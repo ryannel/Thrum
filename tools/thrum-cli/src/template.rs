@@ -70,6 +70,11 @@ const TOP_DOWN: &[TemplateFile] = &[
     file!("top-down", "rules.rs.in", "src/rules.rs"),
 ];
 
+const MULTIPLAYER: &[TemplateFile] = &[
+    file!("multiplayer", "lib.rs.in", "src/lib.rs"),
+    file!("multiplayer", "rules.rs.in", "src/rules.rs"),
+];
+
 pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> Result<(), String> {
     let Some(Component::Normal(name)) = folder.components().next_back() else {
         return Err("give the new game folder a Cargo package name".to_owned());
@@ -94,8 +99,23 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
         )
     };
     let patches = patches();
+    let runtime = if template == "multiplayer" {
+        "multiplayer"
+    } else {
+        "pinned-metal"
+    };
+    let play = if template == "multiplayer" {
+        format!(", \"{alias}/pinned-metal\"")
+    } else {
+        String::new()
+    };
+    let requires_play = if template == "multiplayer" {
+        ""
+    } else {
+        "required-features = [\"play\"]\n"
+    };
     let manifest = format!(
-        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[features]\ndefault = [\"play\"]\nplay = [\"{alias}/play\", \"{alias}/ui\"]\n\n[[bin]]\nname = {name:?}\npath = \"src/main.rs\"\nrequired-features = [\"play\"]\n\n[dependencies]\n{alias} = {{ {source}, default-features = false, features = [\"pinned-metal\"] }}\n\n{patches}"
+        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[features]\ndefault = [\"play\"]\nplay = [\"{alias}/play\", \"{alias}/ui\"{play}]\n\n[[bin]]\nname = {name:?}\npath = \"src/main.rs\"\n{requires_play}\n[dependencies]\n{alias} = {{ {source}, default-features = false, features = [{runtime:?}] }}\n\n{patches}"
     );
     let entry = format!("fn main() -> thrum::Result {{\n    {crate_name}::game().run()\n}}\n");
     let test = format!(
@@ -107,6 +127,7 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
         let template_files = match template {
             "platformer" => PLATFORMER,
             "top-down" => TOP_DOWN,
+            "multiplayer" => MULTIPLAYER,
             _ => TWO_D,
         };
         for &(name, data) in template_files {

@@ -319,6 +319,12 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         &self.replica.world
     }
 
+    /// Borrow the world for local screen work between session advances.
+    /// Callers must not advance ticks or change confirmed state through this borrow.
+    pub fn world_mut(&mut self) -> &mut W {
+        &mut self.replica.world
+    }
+
     /// Current connection state, including the host's terminal reason.
     pub fn state(&self) -> &ClientState {
         &self.state

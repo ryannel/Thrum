@@ -92,6 +92,28 @@ impl PlayerLine<'_> {
         self
     }
 
+    /// Show the confirmed pose in a match without predicting this control line.
+    ///
+    /// The line still runs in its written order on every copy of the world.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn steer(_: Query<&Transform2d>) {}
+    /// let mut scene = Scene::<()>::default();
+    /// scene.players().control(steer).unpredicted();
+    /// ```
+    #[cfg(feature = "multiplayer")]
+    #[expect(
+        clippy::return_self_not_must_use,
+        reason = "the declaration also ends a control line"
+    )]
+    pub fn unpredicted(self) -> Self {
+        if let Some(control) = self.control {
+            self.scene.main[control].1.unpredicted = true;
+        }
+        self
+    }
+
     /// Choose how to handle characters whose players are away.
     #[expect(
         clippy::return_self_not_must_use,

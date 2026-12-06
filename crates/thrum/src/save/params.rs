@@ -112,7 +112,12 @@ unsafe impl<T: SaveType> Param for Restored<'_, T> {
     type State = Option<Arc<T>>;
     type Item<'a> = Restored<'a, T>;
 
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = list;
+        #[cfg(feature = "multiplayer")]
+        list.confirmed_only("Restored");
+    }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         *state = if matches!(context.stage, Landing::EnteringScene) {
             context
@@ -134,6 +139,42 @@ impl<T: SaveType> ReadOnly for Restored<'_, T> {}
 
 pub(crate) type RestoredValue = Arc<dyn Any + Send + Sync>;
 
+#[cfg(feature = "multiplayer")]
+#[derive(Clone, Copy, Default)]
+pub(crate) enum ScreenSaveRole {
+    #[default]
+    Local,
+    Guest,
+    WindowlessMatch,
+}
+
+#[cfg(feature = "multiplayer")]
+#[derive(Default)]
+pub(crate) struct ScreenSaveAccess {
+    pub(crate) role: ScreenSaveRole,
+    pub(crate) refused: std::cell::RefCell<Vec<(Slot, &'static str)>>,
+}
+
+#[cfg(feature = "multiplayer")]
+impl ScreenSaveAccess {
+    pub(crate) const fn denied(&self) -> bool {
+        !matches!(self.role, ScreenSaveRole::Local)
+    }
+
+    pub(crate) fn refuse(&self, slot: Slot, restoring: bool) -> bool {
+        let reason = match self.role {
+            ScreenSaveRole::Local => return false,
+            ScreenSaveRole::Guest => "only the host's screen can save or restore in a match",
+            ScreenSaveRole::WindowlessMatch if restoring => {
+                "this match has no host screen. Restore through the lobby's continues declaration"
+            }
+            ScreenSaveRole::WindowlessMatch => "this match has no host screen that can save",
+        };
+        self.refused.borrow_mut().push((slot, reason));
+        true
+    }
+}
+
 /// A frame's view of local save slots and its route to request a capture.
 ///
 /// ```
@@ -152,6 +193,10 @@ impl Saves<'_> {
     /// fn menu(saves: Saves) { let _ = saves.can_save::<Checkpoint>(); }
     /// ```
     pub fn can_save<T: SaveType>(&self) -> bool {
+        #[cfg(feature = "multiplayer")]
+        if self.0.match_saves.denied() {
+            return false;
+        }
         self.0.player == crate::Player::FIRST && self.0.saves.allowed(TypeId::of::<T>())
     }
 
@@ -163,6 +208,10 @@ impl Saves<'_> {
     /// fn bank(saves: Saves) { saves.save::<Checkpoint>(Slot::AUTO); }
     /// ```
     pub fn save<T: SaveType>(&self, slot: Slot) {
+        #[cfg(feature = "multiplayer")]
+        if self.0.match_saves.refuse(slot, false) {
+            return;
+        }
         if self.can_save::<T>() {
             self.0
                 .save_requests

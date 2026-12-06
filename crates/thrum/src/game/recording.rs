@@ -42,12 +42,16 @@ impl Stream {
 }
 const FILE_LIMIT: u64 = 128 * 1024 * 1024;
 const COMMAND_LIMIT: usize = 8;
+// This is the recording format's V1 match budget, even in a solo-only replay build.
+const ADMITTED_COMMAND_LIMIT: usize = SEAT_COUNT * 8;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Start {
     seed: u64,
     scene: restart::Restart,
     tool_entry: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    headless_match: bool,
     starting_values: super::save::StartingValues,
 }
 
@@ -56,17 +60,19 @@ impl Start {
         seed: u64,
         state: &State,
         starting_values: super::save::StartingValues,
+        headless_match: bool,
     ) -> Option<Self> {
         Some(Self {
             seed,
             scene: restart::Restart::at_start(state, state.entry_counts.unwrap_or_default())?,
             tool_entry: state.entry_counts.is_some(),
+            headless_match,
             starting_values,
         })
     }
 }
 
-/// A portable record of one solo game's admitted input, with its committed tick digests.
+/// A portable record of a game's admitted input, with its committed tick digests.
 ///
 /// ```
 /// fn last(run: &thrum::Recording) -> Option<(u64, u64)> {
@@ -147,9 +153,16 @@ pub(crate) enum DevEdit {
 pub(super) struct Input {
     frames: [crate::input::frame::RecordedFrame; SEAT_COUNT],
     pause: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pause_by: Option<RecordedPlayer>,
     roster: Vec<RosterChange>,
     restore: Option<super::save::Piece>,
     cancel_restore: bool,
+    #[cfg(feature = "multiplayer")]
+    #[serde(default, skip_serializing_if = "super::save::profile::Input::is_empty")]
+    profile: super::save::profile::Input,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lobby_continue: bool,
     scene: Option<Portable>,
     commands: Vec<(RecordedPlayer, Portable)>,
     settings: Vec<Portable>,
@@ -164,9 +177,16 @@ impl Input {
         Ok(Self {
             frames: input.frames.map(OfferedFrame::record),
             pause: input.pause,
+            pause_by: input.pause_by.map(RecordedPlayer),
             roster: input.roster.clone(),
             restore: input.restore.clone(),
             cancel_restore: input.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            profile: input.profile.clone(),
+            #[cfg(feature = "multiplayer")]
+            lobby_continue: input.lobby_continue,
+            #[cfg(not(feature = "multiplayer"))]
+            lobby_continue: false,
             scene: input.scene.as_deref().map(Portable::new).transpose()?,
             commands: input
                 .commands
@@ -213,11 +233,21 @@ impl Input {
                 "requires a build with dev enabled",
             ));
         }
-        if self.commands.len() > COMMAND_LIMIT + 1
+        if self.lobby_continue && !cfg!(feature = "multiplayer") {
+            return Err(Error::invalid(
+                "recording",
+                "Continue requires a build with multiplayer enabled",
+            ));
+        }
+        if self.commands.len() > ADMITTED_COMMAND_LIMIT
             || self
                 .commands
                 .iter()
                 .any(|(player, _)| player.0.seat() >= SEAT_COUNT)
+            || self
+                .pause_by
+                .as_ref()
+                .is_some_and(|player| self.pause.is_none() || player.0.seat() >= SEAT_COUNT)
             || self.roster.iter().any(|edit| !edit.valid_seat())
         {
             return Err(Error::invalid(
@@ -249,6 +279,25 @@ impl Input {
             .settings
             .into_iter()
             .map(|portable| {
+                #[cfg(feature = "multiplayer")]
+                if let Some(value) = super::multiplayer::lobby::decode_ready(
+                    &portable.name,
+                    &portable.bytes,
+                    &program.content,
+                ) {
+                    return portable
+                        .check(value.map_err(|why| Error::invalid(&portable.name, why))?);
+                }
+                #[cfg(feature = "multiplayer")]
+                if let Some(setup) = program
+                    .lobby_setup
+                    .filter(|setup| setup.name == portable.name)
+                {
+                    return portable.check(
+                        (setup.decode)(&portable.bytes, &program.content)
+                            .map_err(|why| Error::invalid(&portable.name, why))?,
+                    );
+                }
                 let setting = game
                     .shared_settings
                     .iter()
@@ -288,9 +337,14 @@ impl Input {
         Ok(TickInputs {
             frames,
             pause: self.pause,
+            pause_by: self.pause_by.map(|RecordedPlayer(player)| player),
             roster: self.roster,
             restore: self.restore,
             cancel_restore: self.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            profile: self.profile,
+            #[cfg(feature = "multiplayer")]
+            lobby_continue: self.lobby_continue,
             scene,
             commands,
             settings,
@@ -473,6 +527,13 @@ impl TestGame {
         Ok(())
     }
 
+    #[cfg_attr(
+        not(all(feature = "play", target_os = "macos")),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "a native recorded file can fail to write"
+        )
+    )]
     pub(super) fn record_commit(&mut self, input: Input) -> Result {
         let entry = Committed {
             tick: self.runtime.tick(),
@@ -531,7 +592,11 @@ impl Game {
             value,
             run.start.seed,
             super::DEFAULT_HISTORY,
-            &restart::Entry::Replay(run.start.scene, run.start.tool_entry),
+            &restart::Entry::Replay {
+                start: run.start.scene,
+                restore_counts: run.start.tool_entry,
+                headless: run.start.headless_match,
+            },
         )?;
         verify(&game, compare, 0, run.initial_digest)?;
         let mut remaining = run.ticks.into_iter().peekable();
@@ -562,17 +627,7 @@ impl TestGame {
             ));
         }
         let input = entry.input.decode(self)?;
-        self.history
-            .step(
-                &mut self.runtime,
-                &mut self.authority,
-                &mut self.candidate,
-                &input,
-            )
-            .map_err(super::history_error)?;
-        self.candidate.end_motion();
-        self.collect_step_events();
-        self.sync_input_state();
+        self.step_admitted(&input)?;
         verify(self, replay.compare, entry.tick, entry.digest)?;
         if replay.remaining.peek().is_some() {
             self.playback = Some(replay);
@@ -626,5 +681,29 @@ impl super::TestSetup {
     /// The file could not be read, or replay refused it.
     pub fn play_recording(self, file: impl AsRef<Path>) -> Result<TestGame> {
         self.game.play_recording(file)
+    }
+}
+
+#[cfg(all(test, feature = "multiplayer"))]
+mod match_tests {
+    use super::{Error, Recording, Result};
+
+    impl Recording {
+        #[cfg(feature = "multiplayer")]
+        pub(in crate::game) fn checkpoint_is_only_at_entry(&self, slot: crate::Slot) -> bool {
+            self.0.start.starting_values.contains_key(slot.name())
+                && self
+                    .0
+                    .ticks
+                    .iter()
+                    .all(|commit| commit.input.restore.is_none())
+        }
+
+        pub(in crate::game) fn copied_for_replay(&self) -> Result<Self> {
+            Self::from_bytes(
+                &serde_json::to_vec(&self.0)
+                    .map_err(|why| Error::invalid("recording", why.to_string()))?,
+            )
+        }
     }
 }

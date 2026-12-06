@@ -12,6 +12,9 @@ use thrum_core::{
 
 use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, time::PhaseTicks};
 
+#[cfg(feature = "multiplayer")]
+pub(crate) mod image;
+
 pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -27,6 +30,12 @@ pub(crate) trait Value: Send + Sync {
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
     fn copy_box(&self) -> Box<dyn Value>;
+    #[cfg(feature = "multiplayer")]
+    fn read_image_value(
+        &self,
+        reader: &mut thrum_core::profile::StateReader<'_>,
+        content: &crate::content::Catalog,
+    ) -> std::result::Result<Box<dyn Value>, thrum_core::profile::StateDecodeError>;
     fn copy_to(&self, target: &mut dyn Value);
     fn encode_value(&self, digest: &mut Digest<'_>);
     fn visit_content_ids(&self, visit: &mut dyn FnMut(TypeId, u128));
@@ -68,6 +77,18 @@ impl<T: Data> Value for T {
     }
     fn copy_box(&self) -> Box<dyn Value> {
         Box::new(self.clone())
+    }
+    #[cfg(feature = "multiplayer")]
+    fn read_image_value(
+        &self,
+        reader: &mut thrum_core::profile::StateReader<'_>,
+        content: &crate::content::Catalog,
+    ) -> std::result::Result<Box<dyn Value>, thrum_core::profile::StateDecodeError> {
+        use thrum_core::profile::StateDecodeError;
+        reader.charge_allocation(size_of::<T>())?;
+        let value = T::read(&mut crate::data::DataReader::checking(reader, content))
+            .map_err(|_| StateDecodeError::Invalid)?;
+        Ok(Box::new(value))
     }
     fn copy_to(&self, target: &mut dyn Value) {
         target
@@ -189,9 +210,24 @@ impl Resources {
         self.0.iter().filter(|slot| slot.active)
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn value(&self, kind: TypeId) -> Option<&dyn Value> {
+        self.active()
+            .find(|slot| slot.value.id() == kind)
+            .map(|slot| slot.value.as_ref())
+    }
+
     pub(crate) fn get<T: Data>(&self) -> Option<&T> {
         self.active()
             .find_map(|slot| slot.value.any().downcast_ref())
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn get_mut<T: Data>(&mut self) -> Option<&mut T> {
+        self.0
+            .iter_mut()
+            .filter(|slot| slot.active)
+            .find_map(|slot| slot.value.any_mut().downcast_mut())
     }
 
     pub(crate) fn replace<T: Data>(&mut self, value: T) {

@@ -16,6 +16,8 @@ use crate::{
     vec2,
 };
 
+#[cfg(feature = "multiplayer")]
+mod image;
 mod tile_collision;
 mod tiles;
 pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};
@@ -50,7 +52,10 @@ pub(crate) struct Recipe {
 }
 
 impl Recipe {
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(any(
+        all(test, feature = "multiplayer"),
+        all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+    ))]
     pub(crate) fn drawn_layers<'a>(
         &'a self,
         tiles: &'a Tileset,
@@ -65,14 +70,20 @@ impl Recipe {
     }
 }
 
-#[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(any(
+    all(test, feature = "multiplayer"),
+    all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+))]
 pub(crate) struct DrawnLayer<'a> {
     pub(crate) map: u128,
     pub(crate) origin: Vec2,
     pub(crate) sheet: &'a str,
 }
 
-#[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(any(
+    all(test, feature = "multiplayer"),
+    all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+))]
 impl DrawnLayer<'_> {
     pub(crate) fn visit(
         &self,

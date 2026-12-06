@@ -26,14 +26,34 @@ pub(crate) fn run(
     digest: &str,
     browser: &tools_page::Browser,
 ) -> Result<()> {
+    if command.mode == Mode::Serve {
+        let executable = build(cargo, digest, Mode::Serve, false)?;
+        let mut launch = Command::new(executable);
+        launch
+            .current_dir(cargo.directory)
+            .args([
+                "--thrum-serve",
+                command.bind.as_deref().unwrap_or("127.0.0.1:0"),
+            ])
+            .args(&command.game_args);
+        cargo.assets.apply(&mut launch);
+        let status = launch.status()?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(format!("match host exited with {status}").into())
+        };
+    }
     let dev = development(cargo, command);
     if command.mode == Mode::Web {
-        let wasm = build(cargo, digest, true, dev)?;
+        let wasm = build(cargo, digest, Mode::Web, dev)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
         return web::serve(cargo, command, output, &wasm, &watch, dev);
     }
-    let executable = build(cargo, digest, false, dev)?;
-    if command.mode == Mode::Shot
+    let executable = build(cargo, digest, command.mode, dev)?;
+    if command.bind.is_some()
+        || command.join.is_some()
+        || command.mode == Mode::Shot
         || command.record.is_some()
         || command.replay.is_some()
         || command
@@ -41,11 +61,12 @@ pub(crate) fn run(
             .iter()
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
     {
-        let _watch = if command.mode == Mode::Shot {
-            None
-        } else {
-            Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
-        };
+        let _watch =
+            if command.mode == Mode::Shot || command.bind.is_some() || command.join.is_some() {
+                None
+            } else {
+                Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
+            };
         let result = native(cargo, command, &executable, None, None)?.wait()?;
         return if result.success() {
             Ok(())
@@ -140,7 +161,7 @@ pub(super) fn agent_game(
     digest: &str,
 ) -> Result<AgentGame> {
     let is_web = command.mode == Mode::Web;
-    let executable = build(cargo, digest, is_web, true)?;
+    let executable = build(cargo, digest, command.mode, true)?;
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
     let session = Session::new(output)?;
     if is_web {
@@ -239,6 +260,12 @@ fn native(
     let mut launch = Command::new(path);
     launch.args(&command.game_args).current_dir(cargo.directory);
     cargo.assets.apply(&mut launch);
+    if let Some(address) = &command.bind {
+        launch.args(["--thrum-host", address]);
+    }
+    if let Some(ticket) = &command.join {
+        launch.args(["--thrum-join", ticket]);
+    }
     if let Some(link) = link {
         launch
             .arg("--thrum-dev-link")
@@ -365,7 +392,7 @@ fn reload(
     let executable = build(
         &rebuilt,
         &digest,
-        command.mode == Mode::Web,
+        command.mode,
         development(&rebuilt, command),
     )?;
     Ok((executable, assets))
@@ -380,7 +407,7 @@ fn development(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
 }
 
-fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool, dev: bool) -> Result<PathBuf> {
+fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
         .into_iter()
@@ -417,8 +444,13 @@ fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool, dev: bool) -> Result<PathB
         let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
         build.args(["--features", &format!("{name}/dev")]);
     }
-    if wasm {
+    if mode == Mode::Serve {
+        build.arg("--no-default-features");
+    }
+    if mode == Mode::Web {
         build.args(["--target", "wasm32-unknown-unknown"]);
+    }
+    {
         let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
@@ -454,7 +486,7 @@ fn build(cargo: &Cargo<'_>, digest: &str, wasm: bool, dev: bool) -> Result<PathB
                 && has_kind(&artifact["target"], "bin")
         })
         .ok_or("Cargo did not emit the game executable")?;
-    let path = if wasm {
+    let path = if mode == Mode::Web {
         artifact["filenames"]
             .as_array()
             .into_iter()

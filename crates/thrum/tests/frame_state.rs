@@ -179,3 +179,38 @@ fn drawing_prunes_clip_dressing_for_despawned_entities() -> Result {
     assert_eq!(game.screen().__sprite_dressing(sprite), (None, None));
     Ok(())
 }
+
+#[test]
+fn frame_pose_includes_height_and_the_short_turn_between_committed_poses() -> Result {
+    let output = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&output);
+    let mut game = Game::new("Published 3D pose")
+        .tick_rate(4)
+        .scene(move |scene: &mut Scene| {
+            scene
+                .players()
+                .spawn(|| (Transform3d::at(0, 0.5, 0).facing(vec3(-1, 0, -4)),))
+                .control(|at: &mut Transform3d| {
+                    at.position += vec3(1, 2, -2);
+                    at.face(vec3(1, 2, -4));
+                });
+            scene.each_frame(move |poses: Query<'_, &Pose3d>| {
+                let pose = poses.of_player(Player::FIRST).expect("published character");
+                log.lock().unwrap().push(*pose);
+            });
+        })
+        .test()?;
+
+    game.step()?;
+    game.screen().advance(seconds(0.125))?;
+    let pose = output.lock().unwrap()[0];
+    assert_eq!(
+        pose.position.map(f32::to_bits),
+        [0.5_f32, 1.5, -1.0].map(f32::to_bits)
+    );
+    let forward = pose.rotation.forward();
+    assert!(forward.z < -0.9 && forward.y > 0.1 && forward.y < 0.4);
+    let hero = game.character(Player::FIRST)?;
+    assert_eq!(game.get::<Transform3d>(hero)?.position, vec3(1, 2.5, -2));
+    Ok(())
+}

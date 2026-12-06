@@ -5,7 +5,7 @@ mod pose;
 mod request;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
-pub use pose::Pose2d;
+pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
 pub use ui::{ButtonView, Modal, Ui};
 
@@ -296,7 +296,7 @@ pub struct FrameCallback {
 #[diagnostic::on_unimplemented(
     message = "this function takes a parameter unavailable to a frame function",
     note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
-    note = "For a 2D transform in a frame query, ask for `&Pose2d`."
+    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`."
 )]
 pub trait FrameFunction<M> {
     /// Compile the argument loans.
@@ -334,6 +334,8 @@ pub struct FrameContext<'a> {
     pub(crate) save_prefabs: &'a crate::prefab::Catalog,
     pub(crate) save_requests: &'a RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) requested_restore: &'a RefCell<Option<crate::save::params::RestoreRequest>>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
     input: &'a input::ScreenInput,
     looks: &'a RefCell<look::Looks>,
 }
@@ -494,6 +496,19 @@ impl<T: Data> FrameArgument for Res<'_, T> {
                 "the published world has no such resource",
             )
         })
+    }
+}
+
+impl<T: crate::ContentType> FrameArgument for crate::Content<'_, T> {
+    type Scratch = ();
+    type Item<'a> = crate::Content<'a, T>;
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        Ok(context.save_content.read())
     }
 }
 
@@ -806,6 +821,8 @@ pub(crate) struct ScreenState {
     pub(crate) interface: RefCell<ui::Interface>,
     pub(crate) requested_scene: RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) requested_restore: RefCell<Option<crate::save::params::RestoreRequest>>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) match_saves: crate::save::params::ScreenSaveAccess,
     pub(crate) save_requests: RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) seconds: f32,
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
@@ -851,6 +868,12 @@ impl ScreenState {
         } else {
             self.values.insert(kind, RefCell::new(Box::new(value)));
         }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn setting_clone<T: Clone + Send + 'static>(&self) -> Option<T> {
+        let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
+        slot.downcast_ref::<T>().cloned()
     }
 
     pub(crate) fn value<T: Copy + Send + 'static>(&self) -> Option<T> {
@@ -909,6 +932,8 @@ impl ScreenState {
                 requested_pause: &self.requested_pause,
                 requested_scene: &self.requested_scene,
                 requested_restore: &self.requested_restore,
+                #[cfg(feature = "multiplayer")]
+                match_saves: &self.match_saves,
                 save_requests: &self.save_requests,
                 saves: saves.0,
                 save_content: saves.1,

@@ -6,6 +6,7 @@ pub(crate) const SEAT_COUNT: usize = 4;
 
 /// One player's stay in a seat. A later occupant receives a new identity.
 #[derive(Data, Copy, Eq, Hash)]
+#[data(codec = Self)]
 ///
 /// ```
 /// assert_eq!(thrum::Player::FIRST.index(), 0);
@@ -23,6 +24,26 @@ pub(crate) struct RecordingPlayer {
 }
 
 impl Player {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the Data derive lends the value to its alternate codec"
+    )]
+    fn write_fields(&self, writer: &mut crate::data::DataWriter<'_, '_>) {
+        self.seat.write(writer);
+        self.stay.write(writer);
+    }
+
+    fn read_fields(
+        reader: &mut crate::data::DataReader<'_, '_>,
+    ) -> Result<Self, crate::data::InvalidData> {
+        let seat: u8 = reader.field("seat")?;
+        let stay: u32 = reader.field("stay")?;
+        if usize::from(seat) >= SEAT_COUNT || stay == 0 {
+            return Err(crate::data::InvalidData);
+        }
+        Ok(Self { seat, stay })
+    }
+
     /// The first player of a new game.
     ///
     /// ```
@@ -339,17 +360,33 @@ pub struct Roster {
 
 impl Default for Roster {
     fn default() -> Self {
-        let mut roster = Self {
-            stays: [0; SEAT_COUNT],
-            seats: [None; SEAT_COUNT],
-            announce_first: true,
-        };
+        let mut roster = Self::empty();
+        roster.announce_first = true;
         roster.enter(0, false);
         roster
     }
 }
 
 impl Roster {
+    pub(crate) const fn empty() -> Self {
+        Self {
+            stays: [0; SEAT_COUNT],
+            seats: [None; SEAT_COUNT],
+            announce_first: false,
+        }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn validate_image(&self) -> bool {
+        self.seats.iter().enumerate().all(|(seat, entry)| {
+            entry.is_none_or(|entry| {
+                entry.player.seat() == seat
+                    && entry.player.stay == self.stays[seat]
+                    && entry.status != PlayerStatus::Gone
+            })
+        })
+    }
+
     pub(crate) fn identity_counts(&self) -> [u32; SEAT_COUNT] {
         self.stays
     }
@@ -886,9 +923,14 @@ pub(crate) struct TickInputs {
     #[cfg(feature = "dev")]
     pub(crate) time_step: bool,
     pub(crate) pause: Option<bool>,
+    pub(crate) pause_by: Option<Player>,
     pub(crate) scene: Option<crate::runtime::ValueRef>,
     pub(crate) restore: Option<crate::game::save::Piece>,
     pub(crate) cancel_restore: bool,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) lobby_continue: bool,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) profile: crate::game::save::profile::Input,
     pub(crate) commands: Vec<crate::input::command::Message>,
     pub(crate) replies: Vec<crate::input::offer::Reply>,
     pub(crate) roster: Vec<RosterChange>,
@@ -916,9 +958,14 @@ impl Clone for TickInputs {
             #[cfg(feature = "dev")]
             time_step: self.time_step,
             pause: self.pause,
+            pause_by: self.pause_by,
             scene: self.scene.clone(),
             restore: self.restore.clone(),
             cancel_restore: self.cancel_restore,
+            #[cfg(feature = "multiplayer")]
+            lobby_continue: self.lobby_continue,
+            #[cfg(feature = "multiplayer")]
+            profile: self.profile.clone(),
             commands: self.commands.clone(),
             replies: self.replies.clone(),
             roster: self.roster.clone(),
@@ -928,6 +975,7 @@ impl Clone for TickInputs {
 
     fn clone_from(&mut self, source: &Self) {
         self.pause = source.pause;
+        self.pause_by = source.pause_by;
         self.settings.clone_from(&source.settings);
         #[cfg(feature = "dev")]
         {
@@ -938,6 +986,11 @@ impl Clone for TickInputs {
         self.scene.clone_from(&source.scene);
         self.restore.clone_from(&source.restore);
         self.cancel_restore = source.cancel_restore;
+        #[cfg(feature = "multiplayer")]
+        {
+            self.lobby_continue = source.lobby_continue;
+            self.profile.clone_from(&source.profile);
+        }
         self.commands.clone_from(&source.commands);
         self.replies.clone_from(&source.replies);
         self.roster.clone_from(&source.roster);
@@ -953,7 +1006,12 @@ unsafe impl Param for Players<'_> {
     type State = Roster;
     type Item<'t> = Players<'t>;
 
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = list;
+        #[cfg(feature = "multiplayer")]
+        list.confirmed_only("Players");
+    }
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> crate::Result {
         state.clone_from(&context.candidate.state.roster);

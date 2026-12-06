@@ -11,13 +11,16 @@ use crate::{
     save::{Backend, SlotBytes},
 };
 
+#[cfg(feature = "multiplayer")]
+pub(crate) mod profile;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Owner {
     Game,
     Player,
 }
 
-type ConfirmedValue = fn(&State) -> Option<&dyn Value>;
+type ConfirmedValue = fn(&State, Player) -> Option<&dyn Value>;
 type InitialValue =
     fn(Option<&SlotBytes>, &crate::content::Catalog, &State) -> (ValueRef, Result<SlotBytes>);
 
@@ -30,17 +33,23 @@ pub(super) struct Persisted {
     confirmed: ConfirmedValue,
     encode: fn(&dyn Value) -> Result<SlotBytes>,
     matches: fn(&SlotBytes, &crate::content::Catalog) -> bool,
+    #[cfg(feature = "multiplayer")]
+    profile: Option<profile::Spec>,
+    #[cfg(feature = "multiplayer")]
+    layout: u128,
 }
 
 impl Persisted {
     fn new<T: SaveType + Resource + Default>(slot: Slot, owner: Owner) -> Self {
         let (initial, confirmed): (InitialValue, ConfirmedValue) = if owner == Owner::Player {
-            (player_value::<T>, |state| {
+            (player_value::<T>, |state, player| {
                 let profile = state.resources.get::<PerPlayer<T>>()?;
-                Some(profile.get(Player::FIRST)?)
+                Some(profile.get(player)?)
             })
         } else {
-            (game_value::<T>, |state| Some(state.resources.get::<T>()?))
+            (game_value::<T>, |state, _| {
+                Some(state.resources.get::<T>()?)
+            })
         };
         Self {
             slot,
@@ -57,7 +66,21 @@ impl Persisted {
                 SlotBytes::encode(value.any().downcast_ref::<T>().expect("typed progress"))
             },
             matches: |bytes, content| matches!(bytes.read::<T>(content), Loaded::Ready(_)),
+            #[cfg(feature = "multiplayer")]
+            profile: (owner == Owner::Player).then(|| profile::Spec::of::<T>(slot)),
+            #[cfg(feature = "multiplayer")]
+            layout: T::LAYOUT,
         }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn match_descriptor(&self) -> (&str, &str, u128, bool) {
+        (
+            self.slot.name(),
+            self.name,
+            self.layout,
+            self.owner == Owner::Player,
+        )
     }
 }
 
@@ -192,7 +215,7 @@ impl Setup {
             storage.starting.insert(entry.slot.name().into(), input?);
             storage
                 .observed
-                .push((entry.confirmed)(state).map(Value::copy_box));
+                .push((entry.confirmed)(state, Player::FIRST).map(Value::copy_box));
         }
         Ok(storage)
     }
@@ -289,12 +312,62 @@ impl Storage {
     }
 
     pub(super) fn confirmed(&mut self, state: &State, tick: u64, oldest: u64) {
+        self.confirmed_for(state, tick, oldest, true, Some(Player::FIRST));
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn profiles(&self) -> Vec<profile::Spec> {
+        self.persisted
+            .iter()
+            .filter_map(|entry| entry.profile)
+            .collect()
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn local_profile_fixtures(&self) -> Vec<(Slot, SlotBytes)> {
+        self.persisted
+            .iter()
+            .filter(|entry| entry.owner == Owner::Player)
+            .filter_map(|entry| {
+                self.slot_bytes(entry.slot)
+                    .ok()
+                    .flatten()
+                    .map(|bytes| (entry.slot, bytes))
+            })
+            .collect()
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn confirmed_match(
+        &mut self,
+        state: &State,
+        tick: u64,
+        oldest: u64,
+        host: bool,
+        local: Option<Player>,
+    ) {
+        self.confirmed_for(state, tick, oldest, host, local);
+    }
+
+    fn confirmed_for(
+        &mut self,
+        state: &State,
+        tick: u64,
+        oldest: u64,
+        game: bool,
+        local: Option<Player>,
+    ) {
         if matches!(self.backend, Backend::Replay) {
             return;
         }
         for index in 0..self.persisted.len() {
             let entry = &self.persisted[index];
-            let Some(value) = (entry.confirmed)(state) else {
+            let player = match entry.owner {
+                Owner::Game if game => Player::FIRST,
+                Owner::Player if let Some(player) = local => player,
+                _ => continue,
+            };
+            let Some(value) = (entry.confirmed)(state, player) else {
                 continue;
             };
             if self.observed[index]
@@ -338,7 +411,7 @@ impl Storage {
             }
         }
         for (entry, last) in self.persisted.iter().zip(&mut self.observed) {
-            *last = (entry.confirmed)(state).map(Value::copy_box);
+            *last = (entry.confirmed)(state, Player::FIRST).map(Value::copy_box);
         }
         Ok(())
     }
@@ -453,12 +526,16 @@ impl TestSetup {
         reason = "the fixture or restore takes an owned save value"
     )]
     pub fn with_profile(mut self, value: impl SaveType) -> Self {
-        self.game.description.save_setup.fixtures.push((
-            None,
-            Some(Owner::Player),
-            SlotBytes::encode(&value),
-        ));
+        self.add_profile_fixture(SlotBytes::encode(&value));
         self
+    }
+
+    pub(super) fn add_profile_fixture(&mut self, bytes: Result<SlotBytes>) {
+        self.game
+            .description
+            .save_setup
+            .fixtures
+            .push((None, Some(Owner::Player), bytes));
     }
 }
 
@@ -567,6 +644,28 @@ pub(crate) struct Decoder {
     ) -> Result<RestoredValue>,
 }
 
+impl Decoder {
+    pub(super) fn of<T: SaveType>() -> Self {
+        Self {
+            name: type_name::<T>(),
+            max: T::MAX_BYTES + crate::save::HEADER_BYTES,
+            read: |bytes, content, prefabs, tick| match bytes.read_at::<T>(
+                content,
+                Some(prefabs),
+                tick,
+            ) {
+                Loaded::Ready(value) => Ok(Arc::new(value)),
+                Loaded::Newer { version } => Err(Error::invalid(
+                    type_name::<T>(),
+                    format!("newer save version {version}"),
+                )),
+                Loaded::Failed(why) => Err(Error::invalid(type_name::<T>(), why)),
+                _ => Err(Error::invalid(type_name::<T>(), "save is unavailable")),
+            },
+        }
+    }
+}
+
 impl Capture {
     fn new<M, T: SaveType>(capture: impl ReadFunction<M, T>) -> Self {
         let Invocation {
@@ -601,23 +700,7 @@ impl Capture {
                 }),
             })),
             condition: None,
-            decoder: Decoder {
-                name: type_name::<T>(),
-                max: T::MAX_BYTES + crate::save::HEADER_BYTES,
-                read: |bytes, content, prefabs, tick| match bytes.read_at::<T>(
-                    content,
-                    Some(prefabs),
-                    tick,
-                ) {
-                    Loaded::Ready(value) => Ok(Arc::new(value)),
-                    Loaded::Newer { version } => Err(Error::invalid(
-                        type_name::<T>(),
-                        format!("newer save version {version}"),
-                    )),
-                    Loaded::Failed(why) => Err(Error::invalid(type_name::<T>(), why)),
-                    _ => Err(Error::invalid(type_name::<T>(), "save is unavailable")),
-                },
-            },
+            decoder: Decoder::of::<T>(),
         }
     }
 }
@@ -895,9 +978,49 @@ impl Assembly {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn read_image(
+        reader: &mut thrum_core::profile::StateReader<'_>,
+        decoders: &[Decoder],
+    ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
+        use crate::runtime::image::{read_count, read_index, text};
+        use thrum_core::profile::StateDecodeError;
+        let name = text(reader)?;
+        let slot = text(reader)?;
+        let max = decoders
+            .iter()
+            .find(|entry| entry.name == name)
+            .ok_or(StateDecodeError::Invalid)?
+            .max;
+        let total = read_index(reader)?;
+        if total > max {
+            return Err(StateDecodeError::Limit);
+        }
+        if total == 0 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let length = read_count::<u8>(reader, total.saturating_sub(1))?;
+        let data = reader.read_slice(length)?;
+        reader.charge_allocation(
+            name.len()
+                .checked_add(slot.len())
+                .ok_or(StateDecodeError::Limit)?,
+        )?;
+        Ok(Self {
+            name: name.into(),
+            slot: slot.into(),
+            total,
+            bytes: SlotBytes(data.to_vec()),
+        })
+    }
+
     pub(crate) fn encode(&self, digest: &mut thrum_core::profile::Digest<'_>) {
-        use thrum_core::profile::StateEncode;
         digest.bytes(b"thrum restore");
+        self.encode_payload(digest);
+    }
+
+    pub(crate) fn encode_payload(&self, digest: &mut thrum_core::profile::Digest<'_>) {
+        use thrum_core::profile::StateEncode;
         (self.name.len() as u64).encode(digest);
         digest.bytes(self.name.as_bytes());
         (self.slot.len() as u64).encode(digest);
@@ -909,6 +1032,81 @@ impl Assembly {
 }
 
 impl TestGame {
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn stage_match_restore(
+        &mut self,
+        actions: &mut Vec<crate::input::frame::session::Sample>,
+    ) {
+        use crate::input::frame::session::Sample;
+
+        if let Some(request) = self.screen.requested_restore.get_mut().take()
+            && let Some(scene) = self.screen.requested_scene.get_mut().take()
+        {
+            let bytes = self.storage.slot_bytes(request.save.slot);
+            self.queue_restore(scene, request.save, bytes);
+        }
+        let Some(restore) = self.restore.as_mut() else {
+            return;
+        };
+        let budget = (thrum_transport::DATAGRAM_LIMIT - 96)
+            .saturating_sub(actions.iter().map(Sample::wire_bytes).sum::<usize>());
+        if actions.len() + 2 > thrum_network::input_batch::MAX_ACTIONS {
+            return;
+        }
+        let name = restore.save.slot.name();
+        if restore.bytes.0.is_empty() || restore.save.slot.check().is_err() {
+            self.storage
+                .fail(name, "empty checkpoint or invalid slot name");
+            self.restore = None;
+            return;
+        }
+        let program = &self.authority.program;
+        let Some(scene) = Sample::restore_scene(restore.scene.as_ref(), program) else {
+            self.storage.fail(
+                name,
+                "destination scene does not fit an ordered match action",
+            );
+            self.restore = None;
+            return;
+        };
+        let room = Sample::restore_room(name, budget.saturating_sub(6));
+        let remaining = restore.bytes.0.len().saturating_sub(restore.offset);
+        // When the final piece and its destination do not fit together, leave a
+        // byte for a later tick rather than advertising an incomplete scene.
+        let finish =
+            remaining <= Sample::restore_room(name, budget.saturating_sub(6 + scene.wire_bytes()));
+        let count = if finish {
+            remaining
+        } else {
+            room.min(remaining.saturating_sub(1))
+        };
+        if count == 0 {
+            return;
+        }
+        let offset = restore.offset;
+        let end = offset + count;
+        let piece = Piece {
+            name: restore.save.name.into(),
+            slot: name.into(),
+            total: restore.bytes.0.len(),
+            offset,
+            bytes: restore.bytes.0[offset..end].to_vec(),
+        };
+        let Some(action) = Sample::restore_piece(&piece, budget.saturating_sub(6), program) else {
+            self.storage
+                .fail(name, "restore type or piece does not fit a match action");
+            self.restore = None;
+            return;
+        };
+        actions.push(action);
+        if finish {
+            actions.push(scene);
+            self.restore = None;
+        } else {
+            restore.offset = end;
+        }
+    }
+
     fn queue_restore(
         &mut self,
         scene: ValueRef,

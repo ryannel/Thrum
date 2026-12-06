@@ -3578,6 +3578,7 @@ dependencies = [
 name = "thrum-engine"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.4.3",
  "image",
  "js-sys",
  "miniz_oxide 0.9.1",
@@ -3585,6 +3586,7 @@ dependencies = [
  "ron",
  "serde",
  "serde_json",
+ "sha2",
  "smallvec",
  "thrum-app",
  "thrum-asset",
@@ -3592,9 +3594,11 @@ dependencies = [
  "thrum-controls",
  "thrum-core",
  "thrum-derive",
+ "thrum-network",
  "thrum-render",
  "thrum-sim2d",
  "thrum-test-support",
+ "thrum-transport",
  "thrum-ui",
  "wasm-bindgen",
  "wasm-bindgen-futures",

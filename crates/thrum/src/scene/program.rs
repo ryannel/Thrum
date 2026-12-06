@@ -41,6 +41,14 @@ pub(crate) struct Program {
     pub(crate) content: Arc<crate::content::Catalog>,
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
     pub(crate) save_decoders: Vec<crate::game::save::Decoder>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) continue_scene: Option<crate::game::multiplayer::lobby::Selector>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) lobby_setup: Option<crate::game::multiplayer::lobby::SetupWire>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) profiles: Vec<crate::game::save::profile::Spec>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) image_readers: crate::runtime::image::ValueReaders,
     pub(crate) command_readers: Vec<(&'static str, crate::runtime::DecodeValue)>,
     pub(crate) input: crate::input::frame::Maps,
 }
@@ -565,10 +573,7 @@ impl Program {
         } else {
             crate::prefab::staging::Staging::new(&columns, capacity)
         };
-        let mut registry = ComponentRegistry::default();
-        for &column in &columns {
-            column.register(&mut registry)?;
-        }
+        let registry = Self::registry_for(&columns)?;
 
         Self::validate_command_budgets(&main)?;
         let mut command_readers = Vec::new();
@@ -581,13 +586,28 @@ impl Program {
                 command_readers.push((*name, *decode));
             }
         }
+        #[cfg(feature = "multiplayer")]
+        let image_readers = main
+            .iter()
+            .flat_map(Step::signatures)
+            .flat_map(|(_, signature)| &signature.2)
+            .map(|&(kind, schema, id, decode)| ((kind, schema), (id, decode)))
+            .collect();
         let (slots, systems, rule_names) =
             Self::bind_schedule(main, &columns, &scenes, rules_module)?;
         Ok((
             Self {
                 names: Arc::new(names),
                 command_readers,
+                #[cfg(feature = "multiplayer")]
+                image_readers,
                 save_decoders: Vec::new(),
+                #[cfg(feature = "multiplayer")]
+                continue_scene: None,
+                #[cfg(feature = "multiplayer")]
+                lobby_setup: None,
+                #[cfg(feature = "multiplayer")]
+                profiles: Vec::new(),
                 slots,
                 scenes,
                 columns,
@@ -663,22 +683,7 @@ impl Program {
                     }
                 }
             }
-            let mut declared = Signature::accesses(&accesses);
-            if writes_structure {
-                declared.push(Access {
-                    key: AccessKey::External(STRUCTURE),
-                    mode: AccessMode::Write,
-                });
-            }
-            systems.push(RegisteredSystem::direct(
-                SystemSpec {
-                    id: SystemId(id),
-                    stage: Stage::Simulate,
-                    accesses: declared,
-                    after: id.checked_sub(1).map(SystemId).into_iter().collect(),
-                },
-                dispatch,
-            ));
+            systems.push(Self::registered_system(id, &accesses, writes_structure));
             slots.push(Slot {
                 step: Mutex::new(step),
                 columns: accesses,
@@ -688,6 +693,49 @@ impl Program {
             });
         }
         Ok((slots, systems, rule_names))
+    }
+
+    fn registry_for(columns: &[Column]) -> Result<ComponentRegistry> {
+        let mut registry = ComponentRegistry::default();
+        for &column in columns {
+            column.register(&mut registry)?;
+        }
+        Ok(registry)
+    }
+
+    fn registered_system(
+        id: u32,
+        columns: &[(Column, AccessMode)],
+        writes_structure: bool,
+    ) -> RegisteredSystem<Authority> {
+        let mut accesses = Signature::accesses(columns);
+        if writes_structure {
+            accesses.push(Access {
+                key: AccessKey::External(STRUCTURE),
+                mode: AccessMode::Write,
+            });
+        }
+        RegisteredSystem::direct(
+            SystemSpec {
+                id: SystemId(id),
+                stage: Stage::Simulate,
+                accesses,
+                after: id.checked_sub(1).map(SystemId).into_iter().collect(),
+            },
+            dispatch,
+        )
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_runtime_parts(
+        &self,
+    ) -> Result<(ComponentRegistry, Vec<RegisteredSystem<Authority>>)> {
+        let registry = Self::registry_for(&self.columns)?;
+        let systems = (0_u32..)
+            .zip(&self.slots)
+            .map(|(id, slot)| Self::registered_system(id, &slot.columns, slot.permit.is_some()))
+            .collect();
+        Ok((registry, systems))
     }
 
     pub(crate) fn bind(&mut self, runtime: &GameRuntime<Authority>) {
@@ -718,6 +766,25 @@ impl Program {
             }
         }
         Ok(())
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn image_scene_layout(
+        &self,
+        scene: usize,
+        globals: &crate::runtime::Resources,
+    ) -> Option<(
+        crate::runtime::Resources,
+        Option<crate::CellSize>,
+        crate::Away,
+    )> {
+        let plan = self.scenes.get(scene)?;
+        let mut layout = globals.clone();
+        layout.remove_scene();
+        for resource in &plan.resources {
+            layout.install(resource.as_ref(), true);
+        }
+        Some((layout, plan.space_cell, plan.away))
     }
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {
@@ -1353,10 +1420,113 @@ impl Program {
         Ok(())
     }
 
+    fn admit_tick_roster(
+        &self,
+        authority: &Authority,
+        call: &mut Call<'_, '_, '_>,
+        paused: bool,
+        landed: &[(usize, Vec<u8>)],
+    ) -> Result {
+        let state = &mut call.candidate.state;
+        state.resources.update_players(&state.roster, true);
+        if !paused {
+            call.candidate.carried_arrivals = state.entry_characters.len();
+            call.candidate
+                .events
+                .extend(state.entry_characters.drain(..));
+            if std::mem::take(&mut state.roster.announce_first) {
+                call.candidate
+                    .events
+                    .extend(std::iter::once(crate::PlayerJoined {
+                        player: crate::Player::FIRST,
+                    }));
+            }
+        }
+        if !authority.inputs.roster.is_empty() || !landed.is_empty() {
+            call.candidate.player_edits.extend(
+                authority
+                    .inputs
+                    .roster
+                    .iter()
+                    .copied()
+                    .map(crate::player::PlayerEdit::Roster),
+            );
+            call.candidate
+                .player_edits
+                .extend(landed.iter().map(|(seat, _)| {
+                    crate::player::PlayerEdit::Roster(crate::player::RosterChange::Join {
+                        seat: *seat,
+                        bot: false,
+                    })
+                }));
+            let entities = Arc::clone(&call.candidate.entities);
+            let mut scratch = call.slot.scratch.lock().expect("roster scratch");
+            scratch.reset();
+            let result = self.apply_player_edits(call, &entities, &mut scratch, "admit the roster");
+            scratch.release_directory();
+            if result.is_ok() {
+                scratch.submit(
+                    &call.world.read(),
+                    &call.slot.bindings,
+                    call.slot.permit.as_ref().expect("roster structure"),
+                    call.candidate,
+                    call.edits,
+                );
+            }
+            scratch.return_prefab_buffers();
+            result?;
+        }
+        #[cfg(feature = "multiplayer")]
+        for (seat, bytes) in landed {
+            let state = &mut call.candidate.state;
+            if let Some(player) = state.roster.occupant(*seat).map(|entry| entry.player) {
+                crate::game::save::profile::apply(
+                    &self.profiles,
+                    state,
+                    player,
+                    bytes,
+                    &self.content,
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         self.admit_restore(authority, call)?;
-        let has_roster_edits = !authority.inputs.roster.is_empty();
-        if let Some(request) = &authority.inputs.scene {
+        #[cfg(feature = "multiplayer")]
+        let landed = call
+            .candidate
+            .state
+            .resources
+            .get_mut::<crate::game::save::profile::Intake>()
+            .filter(|_| !authority.inputs.profile.is_empty())
+            .map_or_else(Vec::new, |intake| {
+                intake.complete(&authority.inputs.profile, &self.profiles)
+            });
+        #[cfg(not(feature = "multiplayer"))]
+        let landed = [];
+        let has_roster_edits = !authority.inputs.roster.is_empty() || !landed.is_empty();
+        #[cfg(feature = "multiplayer")]
+        let continued = if authority.inputs.lobby_continue {
+            let restored = crate::game::multiplayer::lobby::read_checkpoint(
+                authority,
+                call.candidate,
+                call.tick,
+            )?;
+            let scene = self
+                .continue_scene
+                .as_ref()
+                .map(|selector| selector.pick(&restored))
+                .transpose()?;
+            call.candidate.restored = Some(restored);
+            scene
+        } else {
+            None
+        };
+        #[cfg(not(feature = "multiplayer"))]
+        let continued: Option<crate::runtime::ValueRef> = None;
+        if let Some(request) = continued.as_ref().or(authority.inputs.scene.as_ref()) {
             let from = &self.scenes[call.candidate.state.scene];
             if !from.accepts.contains(&request.id()) {
                 return Err(Error::refused(
@@ -1399,7 +1569,7 @@ impl Program {
                     game_tick: call.tick.saturating_sub(1),
                     ..crate::runtime::PauseState::default()
                 });
-            pause.by = request.then_some(crate::Player::FIRST);
+            pause.by = request.then(|| authority.inputs.pause_by.unwrap_or(crate::Player::FIRST));
         }
         for setting in &authority.inputs.settings {
             state.resources.admit_setting(setting.as_ref())?;
@@ -1460,47 +1630,7 @@ impl Program {
                     );
             }
         }
-        let state = &mut call.candidate.state;
-        state.resources.update_players(&state.roster, true);
-        if !paused {
-            call.candidate.carried_arrivals = state.entry_characters.len();
-            call.candidate
-                .events
-                .extend(state.entry_characters.drain(..));
-            if std::mem::take(&mut state.roster.announce_first) {
-                call.candidate
-                    .events
-                    .extend(std::iter::once(crate::PlayerJoined {
-                        player: crate::Player::FIRST,
-                    }));
-            }
-        }
-        if has_roster_edits {
-            call.candidate.player_edits.extend(
-                authority
-                    .inputs
-                    .roster
-                    .iter()
-                    .copied()
-                    .map(crate::player::PlayerEdit::Roster),
-            );
-            let entities = Arc::clone(&call.candidate.entities);
-            let mut scratch = call.slot.scratch.lock().expect("roster scratch");
-            scratch.reset();
-            let result = self.apply_player_edits(call, &entities, &mut scratch, "admit the roster");
-            scratch.release_directory();
-            if result.is_ok() {
-                scratch.submit(
-                    &call.world.read(),
-                    &call.slot.bindings,
-                    call.slot.permit.as_ref().expect("roster structure"),
-                    call.candidate,
-                    call.edits,
-                );
-            }
-            scratch.return_prefab_buffers();
-            result?;
-        }
+        self.admit_tick_roster(authority, call, paused, &landed)?;
         let state = &mut call.candidate.state;
         let number = TickNumber(state.tick_number(call.tick));
         state.offers.synchronize(

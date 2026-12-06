@@ -73,7 +73,7 @@ impl<G: TickGame> GameRuntime<G> {
         output.clear();
         let mut buffer = StateBytes::new(usize::MAX);
         buffer.bytes = std::mem::take(output);
-        self.encode_world_image(identity, resources, &mut buffer)?;
+        self.encode_world_image(identity, &mut buffer, |sink| resources.encode(sink))?;
         *output = buffer.bytes;
         Ok(())
     }
@@ -91,17 +91,33 @@ impl<G: TickGame> GameRuntime<G> {
         resources: &impl StateDecode,
         output: &mut StateBytes,
     ) -> Result<(), WorldImageError> {
+        self.write_world_image_with(identity, output, |sink| resources.encode(sink))
+    }
+
+    /// Write a bounded image using a contextual codec for game-owned state.
+    ///
+    /// # Errors
+    /// The registered columns lack a codec or the output is too large.
+    ///
+    /// # Panics
+    /// A tick previously unwound while committing.
+    pub fn write_world_image_with(
+        &self,
+        identity: RuleSetIdentity,
+        output: &mut StateBytes,
+        encode: impl FnOnce(&mut Digest<'_>),
+    ) -> Result<(), WorldImageError> {
         self.assert_usable();
         self.world.image_schema().map_err(WorldImageError::Schema)?;
         output.bytes.clear();
-        self.encode_world_image(identity, resources, output)
+        self.encode_world_image(identity, output, encode)
     }
 
     fn encode_world_image(
         &self,
         identity: RuleSetIdentity,
-        resources: &impl StateDecode,
         output: &mut StateBytes,
+        encode: impl FnOnce(&mut Digest<'_>),
     ) -> Result<(), WorldImageError> {
         output.append(&MAGIC);
         output.append(&identity.0);
@@ -109,7 +125,7 @@ impl<G: TickGame> GameRuntime<G> {
         let mut sink = Digest::record(output);
         self.tick.encode(&mut sink);
         self.world.encode_image(&mut sink);
-        resources.encode(&mut sink);
+        encode(&mut sink);
         if output.overflowed {
             return Err(WorldImageError::Size);
         }
@@ -136,6 +152,34 @@ impl<G: TickGame> GameRuntime<G> {
         bytes: &[u8],
         byte_limit: usize,
     ) -> Result<(), WorldImageError> {
+        let decoded = self.restore_world_image_with(identity, bytes, byte_limit, |_, reader| {
+            let state = R::decode(reader)?;
+            if !state.is_finite() {
+                return Err(StateDecodeError::Invalid);
+            }
+            Ok(state)
+        })?;
+        *resources = decoded;
+        Ok(())
+    }
+
+    /// Install an image with a contextual decoder, sharing the core decode
+    /// budget with the game. The decoder sees the image tick and validates the
+    /// game state before any columns are installed.
+    ///
+    /// # Errors
+    /// A decoder, identity, limit or destination check failed. The runtime
+    /// is unchanged on refusal.
+    pub fn restore_world_image_with<R>(
+        &mut self,
+        identity: RuleSetIdentity,
+        bytes: &[u8],
+        byte_limit: usize,
+        decode: impl FnOnce(u64, &mut StateReader<'_>) -> Result<R, StateDecodeError>,
+    ) -> Result<R, WorldImageError> {
+        if self.initial_published || self.tick != 0 || self.world.len() != 0 {
+            return Err(WorldImageError::Destination);
+        }
         let mut reader = StateReader::new(bytes, byte_limit)?;
         if reader.read::<8>()? != MAGIC {
             return Err(StateDecodeError::Invalid.into());
@@ -149,16 +193,12 @@ impl<G: TickGame> GameRuntime<G> {
         }
         let tick = u64::decode(&mut reader)?;
         let world = self.world.decode_image(&mut reader, tick)?;
-        let decoded_resources = R::decode(&mut reader)?;
-        if reader.remaining() != 0 || !decoded_resources.is_finite() {
+        let decoded_resources = decode(tick, &mut reader)?;
+        if !reader.is_finished() {
             return Err(StateDecodeError::Invalid.into());
-        }
-        if self.initial_published || self.tick != 0 || self.world.len() != 0 {
-            return Err(WorldImageError::Destination);
         }
         self.world.install_image(world);
         self.tick = tick;
-        drop(std::mem::replace(resources, decoded_resources));
-        Ok(())
+        Ok(decoded_resources)
     }
 }

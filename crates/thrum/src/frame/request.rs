@@ -37,6 +37,12 @@ impl SceneRequest<'_> {
     /// ```
     pub fn restoring<T: crate::SaveType>(self, slot: crate::Slot) {
         if self.queued {
+            #[cfg(feature = "multiplayer")]
+            if self.context.match_saves.refuse(slot, true) {
+                // Refusing a restore must not leave the plain scene request queued.
+                self.context.requested_scene.borrow_mut().take();
+                return;
+            }
             self.context
                 .requested_restore
                 .replace(Some(crate::save::params::RestoreRequest {
@@ -56,10 +62,19 @@ impl Request<'_> {
     /// fn show(mut request: Request) { request.scene(Results); }
     /// ```
     pub fn scene<S: SceneType>(&mut self, scene: S) -> SceneRequest<'_> {
+        self.value(Arc::new(scene))
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn described_scene(&mut self, scene: crate::runtime::ValueRef) {
+        self.value(scene);
+    }
+
+    fn value(&mut self, scene: crate::runtime::ValueRef) -> SceneRequest<'_> {
         let mut next = self.0.requested_scene.borrow_mut();
         let queued = next.is_none();
         if queued {
-            *next = Some(Arc::new(scene));
+            *next = Some(scene);
         }
         SceneRequest {
             context: self.0,

@@ -43,6 +43,8 @@ pub(crate) struct SceneNames {
     pub(crate) authored: fn(&str) -> Result<ValueRef>,
     pub(crate) schema: u128,
     pub(crate) portable: PortableScene,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) image: crate::runtime::image::ReadValue,
 }
 
 type PortableScene = fn(&[u8], &crate::content::Catalog) -> std::result::Result<ValueRef, String>;
@@ -256,7 +258,10 @@ impl<S: SceneType> Scene<S> {
     /// Scene::<()>::default().accepts::<Results>();
     /// ```
     pub fn accepts<T: SceneType>(&mut self) {
-        let kind = TypeId::of::<T>();
+        self.accepts_id(TypeId::of::<T>());
+    }
+
+    pub(crate) fn accepts_id(&mut self, kind: TypeId) {
         if !self.definition.accepts.contains(&kind) {
             self.definition.accepts.push(kind);
         }
@@ -417,6 +422,8 @@ impl<S: SceneType> Scene<S> {
             id: TypeId::of::<S>(),
             schema: S::SCHEMA_ID,
             portable: crate::game::restart::decode::<S>,
+            #[cfg(feature = "multiplayer")]
+            image: crate::runtime::image::read_value::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),
             authored: |text| S::__authored(text).map(|value| -> ValueRef { Arc::new(value) }),
         };

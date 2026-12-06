@@ -1,0 +1,380 @@
+use thrum_core::{
+    WorldEpoch,
+    profile::{StateBytes, StateDecodeError},
+    sim::{ExecutionMode, GameRuntime, InputFrame, RuleSetIdentity, RuntimeHistory},
+};
+use thrum_network::session::{Host, RosterEvents, SLOTS, Settings, World};
+
+use super::Result;
+use crate::{
+    Error, TestGame,
+    input::frame::session::{Sample, Wire},
+    player::TickInputs,
+    runtime::{Authority, Candidate, State},
+    save::params::ScreenSaveRole,
+};
+
+struct Baseline<'a> {
+    identity: RuleSetIdentity,
+    expected: u64,
+    bytes: &'a [u8],
+    limit: usize,
+}
+
+impl Baseline<'_> {
+    fn decode(
+        self,
+        runtime: &mut GameRuntime<Authority>,
+        authority: &Authority,
+        capacity: usize,
+    ) -> Result<State> {
+        let state = runtime
+            .restore_world_image_with(self.identity, self.bytes, self.limit, |tick, reader| {
+                if tick != self.expected {
+                    return Err(StateDecodeError::Invalid);
+                }
+                State::read_image(reader, &authority.program, &authority.state, tick, capacity)
+            })
+            .map_err(|why| Error::invalid("match baseline", why.to_string()))?;
+        let world = runtime.read();
+        let bad_entity = (0..u32::try_from(capacity)
+            .map_err(|_| Error::invalid("match baseline", "invalid world capacity"))?)
+            .filter_map(|slot| world.live_at_slot(slot))
+            .any(|slot| slot.stable_id().0 == 0 || slot.stable_id().0 > state.next_entity);
+        if bad_entity {
+            return Err(Error::invalid(
+                "match baseline",
+                "an entity exceeds the image identity counter",
+            ));
+        }
+        for entry in state.roster.iter() {
+            if entry
+                .character
+                .is_some_and(|entity| runtime.handle(entity.stable()).is_none())
+            {
+                return Err(Error::invalid(
+                    "match baseline",
+                    "roster character is not in the world",
+                ));
+            }
+        }
+        for entity in state
+            .tree
+            .attached_entities()
+            .chain(state.tree.hidden_entities())
+        {
+            if runtime.handle(entity.stable()).is_none()
+                || state
+                    .tree
+                    .parent(entity)
+                    .is_some_and(|parent| runtime.handle(parent.stable()).is_none())
+            {
+                return Err(Error::invalid(
+                    "match baseline",
+                    "an entity family references a missing entity",
+                ));
+            }
+        }
+        Ok(state)
+    }
+}
+
+pub(super) struct MatchWorld {
+    pub(super) game: TestGame,
+    pub(super) identity: RuleSetIdentity,
+    pub(super) limit: usize,
+    role: Role,
+    local_stay: Option<crate::Player>,
+    profile_send: Option<(Vec<u8>, usize)>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Role {
+    Listen,
+    Headless,
+    Replica { windowed_host: bool },
+}
+
+impl Role {
+    const fn screen_saves(self) -> ScreenSaveRole {
+        match self {
+            Self::Listen => ScreenSaveRole::Local,
+            Self::Replica {
+                windowed_host: true,
+            } => ScreenSaveRole::Guest,
+            Self::Headless
+            | Self::Replica {
+                windowed_host: false,
+            } => ScreenSaveRole::WindowlessMatch,
+        }
+    }
+
+    const fn is_authority(self) -> bool {
+        !matches!(self, Self::Replica { .. })
+    }
+}
+
+impl MatchWorld {
+    pub(super) fn epoch(&self) -> WorldEpoch {
+        self.game.runtime.epoch()
+    }
+
+    pub(super) fn host(
+        self,
+        mut settings: Settings,
+        id: [u8; 16],
+        now: u64,
+    ) -> Result<Host<Self, Wire>> {
+        let listen = match self.role {
+            Role::Listen => true,
+            Role::Headless => false,
+            Role::Replica { .. } => {
+                return Err(Error::invalid(
+                    "match host",
+                    "a replica cannot host a match",
+                ));
+            }
+        };
+        let options = self.game.multiplayer.as_ref().ok_or_else(|| {
+            Error::invalid("match host", "declare Multiplayer::players before hosting")
+        })?;
+        let player_limit = *options.players.end();
+        let rate = self.game.authority.program.rate();
+        settings.tick_us = (1_000_000 + rate / 2) / rate;
+        // SESSION releases an away seat on a commit, with one tick the
+        // shortest possible reservation.
+        settings.grace = u16::try_from(options.grace.ticks(rate).max(1)).map_err(|_| {
+            Error::invalid(
+                "match grace period",
+                "the duration exceeds 65535 game ticks",
+            )
+        })?;
+        let seed = self.game.authority.state.seed;
+        let wire = self.wire();
+        Host::with_player_limit(self, wire, settings, id, seed, listen, now, player_limit)
+            .map_err(|why| Error::invalid("match host", why.to_string()))
+    }
+
+    pub(super) fn wire(&self) -> Wire {
+        Wire::registered(&self.game.authority.program)
+    }
+
+    pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {
+        let mut world = Self {
+            game,
+            identity,
+            limit,
+            role,
+            local_stay: matches!(role, Role::Listen).then_some(crate::Player::FIRST),
+            profile_send: None,
+        };
+        world.game.match_screen = Some(match role {
+            Role::Listen => super::MatchScreen::Seated(0),
+            Role::Headless => super::MatchScreen::NoWindow,
+            Role::Replica { .. } => super::MatchScreen::Loading,
+        });
+        world.game.screen.match_saves.role = role.screen_saves();
+        #[cfg(feature = "dev")]
+        {
+            world.game.dev_access = crate::game::dev::Access::MatchReadOnly;
+        }
+        world
+    }
+
+    pub(super) fn profile_piece(&mut self, seat: usize) -> Option<Sample> {
+        use crate::game::save::profile::{CHUNK, Intake, packed};
+        let progress = self
+            .game
+            .authority
+            .state
+            .resources
+            .get::<Intake>()?
+            .offset(seat)?;
+        let (bytes, offset) = self.profile_send.get_or_insert_with(|| {
+            (
+                packed(&self.game.authority.program.profiles, &self.game.storage),
+                progress,
+            )
+        });
+        if *offset >= bytes.len() {
+            return None;
+        }
+        let end = offset.saturating_add(CHUNK).min(bytes.len());
+        Some(Sample::profile_piece(
+            u32::try_from(bytes.len()).ok()?,
+            u32::try_from(*offset).ok()?,
+            &bytes[*offset..end],
+        ))
+    }
+
+    pub(super) fn sent_profile_piece(&mut self) {
+        if let Some((bytes, offset)) = &mut self.profile_send {
+            *offset = offset
+                .saturating_add(crate::game::save::profile::CHUNK)
+                .min(bytes.len());
+        }
+    }
+
+    pub(super) fn bind_local(&mut self, slot: Option<usize>) -> Option<crate::Player> {
+        let player = slot
+            .and_then(|seat| self.game.authority.state.roster.occupant(seat))
+            .filter(|entry| entry.status != crate::PlayerStatus::Bot)
+            .map(|entry| entry.player);
+        if self.local_stay.is_none() && player.is_some() {
+            self.local_stay = player;
+            self.profile_send = None;
+            self.confirm_owned_saves();
+        }
+        player.filter(|player| Some(*player) == self.local_stay)
+    }
+
+    fn confirm_owned_saves(&mut self) {
+        self.game.storage.confirmed_match(
+            &self.game.authority.state,
+            self.game.runtime.tick(),
+            self.game.history.oldest_tick(),
+            self.role.is_authority(),
+            self.local_stay,
+        );
+    }
+}
+
+impl TestGame {
+    fn reset_match_screen(&mut self, baseline_tick: u64) {
+        if let Some(events) = &mut self.frames_events {
+            *events = crate::frame::EventRing::default();
+            let baseline = events.counts_through(None);
+            for callback in self.frames.iter_mut().flatten() {
+                callback.rewind(baseline_tick, &baseline, true);
+            }
+        }
+        self.shown_scene = None;
+        self.input_scene = None;
+        self.inputs = TickInputs::default();
+        self.restore = None;
+        self.pending_commands.clear();
+        self.screen.outbox.get_mut().clear();
+        self.screen.replies.get_mut().clear();
+        self.screen.requested_pause.take();
+        self.screen.requested_restore.get_mut().take();
+        self.screen.last_page = None;
+        self.screen.reset_pose_cuts();
+        self.sampler.resume(&self.authority.state.input);
+        self.sync_input_state();
+    }
+}
+
+impl World for MatchWorld {
+    type Action = Sample;
+    type Error = Error;
+
+    fn tick(&self) -> u64 {
+        self.game.committed_tick()
+    }
+
+    fn identity(&self) -> RuleSetIdentity {
+        self.identity
+    }
+
+    fn step(&mut self, frames: &[InputFrame<Sample>; SLOTS], events: RosterEvents) -> Result {
+        #[cfg(feature = "dev")]
+        self.game.__dev_pump();
+        let windowed = matches!(
+            self.role,
+            Role::Listen
+                | Role::Replica {
+                    windowed_host: true
+                }
+        );
+        self.game.commit_session_input(frames, events, windowed)?;
+        let saves = std::mem::take(&mut self.game.candidate.save_requests);
+        if self.role.is_authority() {
+            self.game.save_committed_requests(saves);
+        }
+        self.confirm_owned_saves();
+        #[cfg(feature = "dev")]
+        self.game.publish_dev_tick();
+        Ok(())
+    }
+
+    fn digest(&self) -> u64 {
+        self.game.digest()
+    }
+
+    fn digest_with_parts(
+        &self,
+        partial: &mut dyn FnMut(thrum_network::session::DigestPart),
+    ) -> u64 {
+        self.game
+            .runtime
+            .world_digest(&self.game.authority.state, |schema, digest| {
+                partial((schema.0, digest));
+            })
+            .expect("the SDK only registers portable columns")
+    }
+
+    fn image(&self, destination: &mut StateBytes) -> Result {
+        self.game
+            .runtime
+            .write_world_image_with(self.identity, destination, |sink| {
+                self.game.authority.state.write_image(sink);
+            })
+            .map_err(|why| Error::invalid("match baseline", why.to_string()))
+    }
+
+    fn restore(&mut self, tick: u64, image: &[u8]) -> Result {
+        self.restore_baseline(tick, image)
+    }
+}
+
+impl MatchWorld {
+    fn restore_baseline(&mut self, tick: u64, image: &[u8]) -> Result {
+        let epoch = WorldEpoch(
+            self.epoch()
+                .0
+                .checked_add(1)
+                .ok_or_else(|| Error::invalid("match baseline", "world epochs exhausted"))?,
+        );
+        let game = &mut self.game;
+        let capacity = game.runtime.read().capacity();
+        let (mut registry, systems) = game.authority.program.match_runtime_parts()?;
+        if game.authority.state.presentation {
+            crate::game::register_picture_columns(
+                &mut registry,
+                game.frames
+                    .iter()
+                    .flatten()
+                    .flat_map(|callback| callback.columns.iter().copied()),
+            )?;
+        }
+        let mut runtime =
+            GameRuntime::new_published_with_rule_boundaries(epoch, capacity, registry, systems)
+                .map_err(|why| Error::invalid("match baseline", why.to_string()))?;
+        let state = Baseline {
+            identity: self.identity,
+            expected: tick,
+            bytes: image,
+            limit: self.limit,
+        }
+        .decode(&mut runtime, &game.authority, capacity)?;
+
+        // Change no live state until the fresh runtime and every reference
+        // into it have been validated. Keep the existing compiled game,
+        // local screen values, settings backend, slots and dev connection.
+        runtime.set_execution_mode(ExecutionMode::Rayon);
+        game.authority.program.bind(&runtime);
+        game.authority.state = state;
+        game.authority.events.clear();
+        game.authority.inputs = TickInputs::default();
+        game.candidate = Candidate {
+            attempt: game.candidate.attempt,
+            ..Candidate::default()
+        };
+        runtime.publish_initial(&mut game.authority, &mut game.candidate);
+        game.history = RuntimeHistory::new(&runtime, &game.authority, game.history_ticks);
+        game.runtime = runtime;
+        game.reset_match_screen(tick);
+        self.confirm_owned_saves();
+        Ok(())
+    }
+}

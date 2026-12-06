@@ -93,3 +93,24 @@ fn the_dev_feature_uses_no_extra_native_dependency_and_only_a_shared_browser_clo
     args.extend(["--features", "dev"]);
     assert!(packages(&closure(&args)).contains("web-time"));
 }
+
+#[test]
+fn multiplayer_is_opt_in_and_does_not_require_a_renderer() {
+    for target in ["aarch64-apple-darwin", "wasm32-unknown-unknown"] {
+        let default = closure(&["--target", target]);
+        assert!(!packages(&default).contains("thrum-network"), "{default}");
+
+        let host = closure(&[
+            "--target",
+            target,
+            "--no-default-features",
+            "--features",
+            "multiplayer",
+        ]);
+        let packages = packages(&host);
+        assert!(packages.contains("thrum-network"), "{host}");
+        for absent in ["thrum-app", "thrum-render", "wgpu", "winit"] {
+            assert!(!packages.contains(absent), "{host}");
+        }
+    }
+}

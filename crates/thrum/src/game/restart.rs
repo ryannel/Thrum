@@ -32,6 +32,27 @@ impl EntryCounts {
         }
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>) {
+        self.entity.write(writer);
+        self.piece.write(writer);
+        self.scene.write(writer);
+        self.stays.write(writer);
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn read_image(
+        reader: &mut StateReader<'_>,
+    ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
+        use crate::runtime::image::read_data;
+        Ok(Self {
+            entity: read_data(reader)?,
+            piece: read_data(reader)?,
+            scene: read_data(reader)?,
+            stays: read_data(reader)?,
+        })
+    }
+
     pub(super) fn restore(self, state: &mut State) {
         state.entry_counts = Some(self);
         // Installation advances the count for the entry that is being rebuilt.
@@ -44,20 +65,62 @@ impl EntryCounts {
 
 pub(super) enum Entry {
     Ordinary,
+    #[cfg(feature = "multiplayer")]
+    Match {
+        headless: bool,
+        startup_slot: bool,
+        test_content: Option<Arc<crate::content::Catalog>>,
+    },
     Fresh,
     Resume(Restart),
-    Replay(Restart, bool),
+    Replay {
+        start: Restart,
+        restore_counts: bool,
+        headless: bool,
+    },
 }
 
 impl Entry {
+    #[cfg(feature = "multiplayer")]
+    pub(super) const fn holds_lobby_checkpoint(&self) -> bool {
+        matches!(
+            self,
+            Self::Match {
+                startup_slot: true,
+                ..
+            } | Self::Replay { .. }
+        )
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) const fn reports_lobby_checkpoint(&self) -> bool {
+        matches!(
+            self,
+            Self::Match {
+                startup_slot: true,
+                headless: true,
+                test_content: None
+            }
+        )
+    }
+
+    pub(super) const fn starts_without_player(&self) -> bool {
+        match self {
+            #[cfg(feature = "multiplayer")]
+            Self::Match { headless, .. } => *headless,
+            Self::Replay { headless, .. } => *headless,
+            _ => false,
+        }
+    }
+
     pub(super) fn select(
         &self,
         value: &mut ValueRef,
         scenes: &[(SceneNames, crate::scene::Definition)],
         content: &crate::content::Catalog,
     ) -> Result<Option<String>> {
-        if let Self::Replay(restart, _) = self {
-            *value = restart
+        if let Self::Replay { start, .. } = self {
+            *value = start
                 .resolve(scenes, content)
                 .map_err(|why| crate::Error::invalid("recording entry", why))?;
         }
@@ -71,10 +134,18 @@ impl Entry {
     }
 
     pub(super) fn restore_counts(&self, state: &mut State) {
+        if self.starts_without_player() {
+            state.roster = crate::player::Roster::empty();
+        }
         match self {
-            Self::Ordinary | Self::Replay(_, false) => (),
             Self::Fresh => state.entry_counts = Some(EntryCounts::default()),
-            Self::Resume(restart) | Self::Replay(restart, true) => restart.counts.restore(state),
+            Self::Resume(restart)
+            | Self::Replay {
+                start: restart,
+                restore_counts: true,
+                ..
+            } => restart.counts.restore(state),
+            _ => (),
         }
     }
 }

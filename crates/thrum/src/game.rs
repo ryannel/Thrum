@@ -32,6 +32,12 @@ mod checked;
 #[cfg(feature = "dev")]
 mod dev;
 mod input;
+#[cfg(feature = "multiplayer")]
+pub(crate) mod multiplayer;
+#[cfg(feature = "multiplayer")]
+pub use multiplayer::{
+    HostPanel, Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+};
 pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
@@ -92,6 +98,16 @@ struct Description {
     persisted: Vec<save::Persisted>,
     captures: Vec<save::Capture>,
     save_setup: save::Setup,
+    #[cfg(feature = "multiplayer")]
+    multiplayer: Option<Multiplayer>,
+    #[cfg(feature = "multiplayer")]
+    lobby_start: Option<ValueRef>,
+    #[cfg(feature = "multiplayer")]
+    lobby_checkpoint: Option<multiplayer::lobby::Continue>,
+    #[cfg(feature = "multiplayer")]
+    lobby_setup: Option<multiplayer::lobby::SetupWire>,
+    #[cfg(feature = "multiplayer")]
+    lobby_selector: Option<multiplayer::lobby::SetupSelector>,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -208,6 +224,16 @@ impl Game {
             persisted: Vec::new(),
             captures: Vec::new(),
             save_setup: save::Setup::default(),
+            #[cfg(feature = "multiplayer")]
+            multiplayer: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_start: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_checkpoint: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_setup: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_selector: None,
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
         })
@@ -250,11 +276,21 @@ impl Game {
         self.start_with_entry(value, seed, history_ticks, &restart::Entry::Ordinary)
     }
 
+    fn start_with_entry(
+        self,
+        value: ValueRef,
+        seed: u64,
+        history_ticks: NonZeroUsize,
+        entry: &restart::Entry,
+    ) -> Result<TestGame> {
+        self.boot(value, seed, history_ticks, entry)
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "ordered startup of the initial committed world and its screen"
     )]
-    fn start_with_entry(
+    fn boot(
         self,
         mut value: ValueRef,
         seed: u64,
@@ -273,6 +309,16 @@ impl Game {
             persisted,
             captures,
             save_setup,
+            #[cfg(feature = "multiplayer")]
+            multiplayer,
+            #[cfg(feature = "multiplayer")]
+            lobby_start,
+            #[cfg(feature = "multiplayer")]
+            mut lobby_checkpoint,
+            #[cfg(feature = "multiplayer")]
+            lobby_setup,
+            #[cfg(feature = "multiplayer")]
+            lobby_selector,
             content,
             fixtures,
             settings,
@@ -288,6 +334,16 @@ impl Game {
                 "invalid tick rate",
                 "Use a positive tick rate of at most one billion ticks per second.",
             ));
+        }
+        #[cfg(feature = "multiplayer")]
+        if let Some(selector) = &lobby_selector {
+            selector.check(rules_module)?;
+            if lobby_setup.is_none_or(|wire| wire.kind != selector.setup.kind) {
+                return Err(Error::invalid(
+                    "Lobby",
+                    "the Start selector and host panel use different setup types",
+                ));
+            }
         }
         let scenes = scenes.into_iter().collect::<Result<Vec<_>>>()?;
         settings.into_iter().collect::<Result<()>>()?;
@@ -307,14 +363,24 @@ impl Game {
             .map(serde_json::from_str)
             .transpose()
             .map_err(|error| Error::invalid("embedded content", error.to_string()))?;
-        let content = crate::content::Catalog::compile(
-            content,
-            fixtures,
-            embedded.as_ref(),
-            initial_values,
-            &prefabs,
-            |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
-        )?;
+        let compile_content = || {
+            crate::content::Catalog::compile(
+                content,
+                fixtures,
+                embedded.as_ref(),
+                initial_values,
+                &prefabs,
+                |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
+            )
+        };
+        let content = match entry {
+            #[cfg(feature = "multiplayer")]
+            restart::Entry::Match {
+                test_content: Some(content),
+                ..
+            } => Arc::clone(content),
+            _ => compile_content()?,
+        };
         let restart_warning = entry.select(&mut value, &scenes, &content)?;
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
@@ -337,8 +403,23 @@ impl Game {
             crate::runtime::check_value(resource.as_ref())?;
             state.resources.install(resource.as_ref(), false);
         }
-        let storage = save_setup.start(persisted, &mut state, &content)?;
-        let decoders = save::check_captures(&captures, rules_module, &mut columns)?;
+        let mut storage = save_setup.start(persisted, &mut state, &content)?;
+        let _ = &mut storage;
+        #[cfg(feature = "multiplayer")]
+        let profiles = storage.profiles();
+        #[cfg(feature = "multiplayer")]
+        if !profiles.is_empty() {
+            state
+                .resources
+                .install(&save::profile::Intake::default(), false);
+        }
+        let mut decoders = save::check_captures(&captures, rules_module, &mut columns)?;
+        let _ = &mut decoders;
+        #[cfg(feature = "multiplayer")]
+        if let Some(checkpoint) = &lobby_checkpoint {
+            checkpoint.check(rules_module)?;
+            checkpoint.register(&mut decoders, &mut columns);
+        }
         let global = state.resources.types();
         let views: Vec<_> = scenes
             .iter()
@@ -396,18 +477,7 @@ impl Game {
             rules_module,
         )?;
         if visible {
-            let pose = Column::of::<crate::Transform2d>();
-            (pose.publish)(&mut registry, true)?;
-            let mut selected = vec![pose.key];
-            for column in frame_columns.into_iter().chain([
-                Column::of::<crate::Shape2d>(),
-                Column::of::<crate::Sprite>(),
-            ]) {
-                if !selected.contains(&column.key) {
-                    (column.publish)(&mut registry, false)?;
-                    selected.push(column.key);
-                }
-            }
+            register_picture_columns(&mut registry, frame_columns)?;
         }
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
             WorldEpoch(0),
@@ -426,6 +496,17 @@ impl Game {
         runtime.set_execution_mode(ExecutionMode::Rayon);
         program.bind(&runtime);
         program.save_decoders = decoders;
+        #[cfg(feature = "multiplayer")]
+        {
+            program.lobby_setup = lobby_setup;
+            program.profiles = profiles;
+        }
+        #[cfg(feature = "multiplayer")]
+        {
+            program.continue_scene = lobby_checkpoint
+                .as_mut()
+                .and_then(multiplayer::lobby::Continue::take_selector);
+        }
         state.presentation = visible;
         state.random_runs = program.rule_names.run_counters();
         state.input.clone_from(&program.input);
@@ -443,6 +524,16 @@ impl Game {
         runtime
             .edit_current(&mut authority, &mut candidate)
             .map_err(operation_result)?;
+        #[cfg(feature = "multiplayer")]
+        if entry.holds_lobby_checkpoint()
+            && let Some(checkpoint) = &lobby_checkpoint
+        {
+            checkpoint.seed(
+                &mut authority,
+                &mut storage,
+                entry.reports_lobby_checkpoint(),
+            );
+        }
         assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
         if let Some(events) = &mut events {
             events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
@@ -461,7 +552,12 @@ impl Game {
             initial_digest: None,
             rules_digest: rules_module.and_then(RulesModule::digest),
             initial_entry: rules_module.and_then(RulesModule::digest).and_then(|_| {
-                recording::Start::new(seed, &authority.state, storage.starting.clone())
+                recording::Start::new(
+                    seed,
+                    &authority.state,
+                    storage.starting.clone(),
+                    entry.starts_without_player(),
+                )
             }),
             storage,
             captures,
@@ -486,8 +582,18 @@ impl Game {
             local_settings,
             shared_settings,
             settings_storage: crate::settings::Storage::default(),
+            #[cfg(feature = "multiplayer")]
+            multiplayer,
+            #[cfg(feature = "multiplayer")]
+            match_screen: None,
+            #[cfg(feature = "multiplayer")]
+            lobby_start,
+            #[cfg(feature = "multiplayer")]
+            lobby_selector,
             #[cfg(feature = "dev")]
             dev_link: None,
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            dev_access: dev::Access::Solo,
             #[cfg(feature = "dev")]
             dev_key,
         };
@@ -499,6 +605,26 @@ impl Game {
         }
         Ok(game)
     }
+}
+
+fn register_picture_columns(
+    registry: &mut thrum_core::sim::ComponentRegistry,
+    frame_columns: impl IntoIterator<Item = Column>,
+) -> Result {
+    let pose = Column::of::<crate::Transform2d>();
+    (pose.publish)(registry, true)?;
+    let mut selected = vec![pose.key];
+    for column in frame_columns.into_iter().chain([
+        Column::of::<crate::Shape2d>(),
+        Column::of::<crate::Sprite>(),
+    ]) {
+        if !selected.contains(&column.key) {
+            let temporal = column.key == Column::of::<crate::Transform3d>().key;
+            (column.publish)(registry, temporal)?;
+            selected.push(column.key);
+        }
+    }
+    Ok(())
 }
 
 #[doc = example!("A scene whose type can supply the game's starting value.", "# use thrum::__derive::FirstScene;", "# #[derive(Scene, Default)] struct Play;", "let _: Play = Play::first_value();")]
@@ -734,8 +860,18 @@ pub struct TestGame {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     settings_storage: crate::settings::Storage,
+    #[cfg(feature = "multiplayer")]
+    multiplayer: Option<Multiplayer>,
+    #[cfg(feature = "multiplayer")]
+    match_screen: Option<multiplayer::MatchScreen>,
+    #[cfg(feature = "multiplayer")]
+    lobby_start: Option<ValueRef>,
+    #[cfg(feature = "multiplayer")]
+    lobby_selector: Option<multiplayer::lobby::SetupSelector>,
     #[cfg(feature = "dev")]
     dev_link: Option<Box<crate::dev::Connection>>,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    dev_access: dev::Access,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }
@@ -961,6 +1097,17 @@ impl TestGame {
         Ok(())
     }
 
+    /// The oldest unanswered offer of this type for a player.
+    ///
+    /// ```
+    /// let game = thrum::Game::new("Trades").scene(|_: &mut thrum::Scene| {}).test()?;
+    /// assert!(game.offer::<u32>(thrum::Player::FIRST).is_none());
+    /// # Ok::<(), thrum::Error>(())
+    /// ```
+    pub fn offer<T: Data>(&self, player: crate::Player) -> Option<crate::Pending<T>> {
+        self.authority.state.offers.pending(player)
+    }
+
     /// Read the current players.
     ///
     /// ```
@@ -1134,6 +1281,25 @@ impl TestGame {
             self.publish_dev_tick();
         }
         Ok(stepped)
+    }
+
+    // A replay, like a replica, steps the input it was given. It must not
+    // sample the screen, read the local save slot, or re-admit commands.
+    fn step_admitted(&mut self, input: &TickInputs) -> Result {
+        self.candidate
+            .level_cache
+            .discard_before(self.history.oldest_tick());
+        let result = self.history.step(
+            &mut self.runtime,
+            &mut self.authority,
+            &mut self.candidate,
+            input,
+        );
+        self.candidate.end_motion();
+        result.map_err(history_error)?;
+        self.collect_step_events();
+        self.sync_input_state();
+        Ok(())
     }
 
     fn collect_step_events(&mut self) {

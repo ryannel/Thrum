@@ -162,6 +162,8 @@ impl TestGame {
     ) -> Result {
         self.record_pending_command_waits();
         self.prepare_save_picture();
+        #[cfg(feature = "multiplayer")]
+        self.prepare_lobby_picture();
         let state = &self.authority.state;
         let world = self.runtime.read();
         let screen = &mut self.screen;
@@ -220,6 +222,10 @@ impl TestGame {
         )?;
         let saves = std::mem::take(self.screen.save_requests.get_mut());
         self.save_committed_requests(saves);
+        #[cfg(feature = "multiplayer")]
+        for (slot, reason) in self.screen.match_saves.refused.get_mut().drain(..) {
+            self.storage.fail(slot.name(), reason);
+        }
         self.persist_settings()?;
         let screen = &mut self.screen;
         if let Some(mut camera) = screen.value::<crate::Camera2d>() {
