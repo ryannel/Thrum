@@ -37,7 +37,7 @@ pub(super) struct Bands {
     scope: Option<usize>,
     film: Option<Vec<[f32; 4]>>,
     film_index: Option<FilmIndex>,
-    hollow_minima: Option<[Vec<f64>; BODY_LIMIT]>,
+    hollow_bounds: Option<[HollowBounds; BODY_LIMIT]>,
     heights: Vec<u32>,
     open_levels: Vec<(usize, u64)>,
     levels: Vec<Level>,
@@ -80,10 +80,10 @@ impl Bands {
             self.film_index
                 .get_or_insert_with(|| FilmIndex::prepare(film))
         });
-        let minima = self
-            .hollow_minima
-            .get_or_insert_with(|| hollow_minima(hollows));
-        self.levels = levels(map, hollows, minima, eye, scope, film.zip(index.as_deref()));
+        let bounds = self
+            .hollow_bounds
+            .get_or_insert_with(|| hollow_bounds(hollows));
+        self.levels = levels(map, hollows, bounds, eye, scope, film.zip(index.as_deref()));
         self.valid = true;
         self.scope = scope;
         self.heights.clear();
@@ -148,7 +148,7 @@ impl Pick {
 fn levels(
     map: &Map,
     hollows: &HollowReceivers<'_>,
-    minima: &[Vec<f64>; BODY_LIMIT],
+    bounds: &[HollowBounds; BODY_LIMIT],
     eye_height: f64,
     open_sea: Option<usize>,
     film: Option<(&MirrorFilm<'_>, &FilmIndex)>,
@@ -170,7 +170,7 @@ fn levels(
                 candidates.extend(receivers.display.iter().enumerate().filter_map(
                     |(label, pair)| {
                         let height = f64::from(f32::from_bits(pair[0]));
-                        (height > minima[body][label]).then_some((height, label))
+                        (height > bounds[body].minima[label]).then_some((height, label))
                     },
                 ));
                 let film = film.filter(|(film, _)| film.matches(hollow));
@@ -261,6 +261,7 @@ pub(super) fn select(
         film,
     );
     let levels = &mut bands.levels;
+    let bounds = bands.hollow_bounds.as_ref().expect("prepared bed bounds");
     for level in &mut *levels {
         level.pixels = 0;
     }
@@ -270,11 +271,12 @@ pub(super) fn select(
             let ndc = |index: u32, count: u32| (index as f32 + 0.5) * 2.0 / count as f32 - 1.0;
             let near = world_from_clip * Vec4::new(ndc(x, GRID[0]), ndc(y, GRID[1]), 1.0, 1.0);
             let ray = near.truncate() / near.w - eye;
-            if ray.y.abs() >= f32::EPSILON
+            if ray.y <= -f32::EPSILON
                 && let Some(first) = first_water(
                     map,
                     levels,
                     &hollows,
+                    bounds,
                     open_sea,
                     film,
                     eye.as_dvec3(),
@@ -308,19 +310,29 @@ fn hollow_receivers<'a>(map: &'a Map, mut display: &'a [[u32; 2]]) -> HollowRece
     })
 }
 
-fn hollow_minima(hollows: &HollowReceivers<'_>) -> [Vec<f64>; BODY_LIMIT] {
+struct HollowBounds {
+    minima: Vec<f64>,
+    top: f64,
+}
+
+fn hollow_bounds(hollows: &HollowReceivers<'_>) -> [HollowBounds; BODY_LIMIT] {
     std::array::from_fn(|body| {
         let Some(receiver) = &hollows[body] else {
-            return Vec::new();
+            return HollowBounds {
+                minima: Vec::new(),
+                top: f64::NEG_INFINITY,
+            };
         };
         let hollow = receiver.hollow;
         let mut minima = vec![f64::INFINITY; hollow.hollow_count()];
+        let mut top = f64::NEG_INFINITY;
         for (&height, &label) in hollow.heights().iter().zip(hollow.labels()) {
+            top = top.max(height);
             if let Some(minimum) = minima.get_mut(label as usize) {
                 *minimum = minimum.min(height);
             }
         }
-        minima
+        HollowBounds { minima, top }
     })
 }
 
@@ -328,6 +340,7 @@ fn first_water(
     map: &Map,
     levels: &[Level],
     hollows: &HollowReceivers<'_>,
+    bounds: &[HollowBounds; BODY_LIMIT],
     open_sea: Option<usize>,
     film: Option<&MirrorFilm<'_>>,
     eye: DVec3,
@@ -371,34 +384,179 @@ fn first_water(
         if let Some((film, receiver)) = film
             .zip(receiver)
             .filter(|(film, receiver)| level.has_film && film.matches(receiver.hollow))
+            && let Some(t) = film_hit(film, receiver, level.height, eye, ray, closest)
         {
-            let plane_t = (level.height - eye.y) / ray.y;
-            let band_contains =
-                |bed: f64| (0.0..=HOLLOWS_BAND_HEIGHT).contains(&(bed - level.height));
-            if level.height <= eye.y
-                && plane_t >= 1.0
-                && let Some(bed) = film
-                    .bed(eye + plane_t * ray)
-                    .filter(|&bed| band_contains(bed))
-            {
-                let t = (bed - eye.y) / ray.y;
-                let point = eye + t * ray;
-                if t >= 1.0
-                    && t < closest
-                    && film.height(point).is_some_and(band_contains)
-                    && receiver.standing_at(point).is_none()
-                {
-                    first = Some(index);
-                    closest = t;
-                }
+            first = Some(index);
+            closest = t;
+        }
+    }
+    let index = first?;
+    if levels[index].key.hollows {
+        // A hollows rectangle replaces the coarse bed, not its occlusion.
+        // The closest water is the only candidate: any bed in front of it
+        // also hides every later intersection on this ray.
+        let covered = |point: DVec3| {
+            hollows.iter().flatten().any(|r| {
+                let (origin, spacing, size) = r.hollow.lattice();
+                (0..2).all(|axis| {
+                    (origin[axis]..origin[axis] + spacing * size[axis] as f64)
+                        .contains(&point[axis * 2])
+                })
+            })
+        };
+        if hollows.iter().zip(bounds).any(|(r, bounds)| {
+            r.as_ref()
+                .is_some_and(|r| hollows_occlude(r.hollow, bounds.top, eye, ray, closest))
+        }) || coarse_occludes(map.bed(), eye, ray, closest, covered)
+        {
+            return None;
+        }
+    } else if coarse_occludes(map.bed(), eye, ray, closest, |_| false) {
+        return None;
+    }
+    Some(index)
+}
+
+fn lattice_interval(
+    origin: [f64; 2],
+    end: [f64; 2],
+    eye: DVec3,
+    ray: DVec3,
+    entry: f64,
+    exit: f64,
+) -> Option<(f64, f64)> {
+    let (mut entry, mut exit) = (entry, exit);
+    for (axis, coordinate) in [0, 2].into_iter().enumerate() {
+        let start = eye[coordinate];
+        let direction = ray[coordinate];
+        if direction == 0.0 {
+            if !(origin[axis]..=end[axis]).contains(&start) {
+                return None;
+            }
+        } else {
+            let a = (origin[axis] - start) / direction;
+            let b = (end[axis] - start) / direction;
+            entry = entry.max(a.min(b));
+            exit = exit.min(a.max(b));
+        }
+    }
+    (entry < exit).then_some((entry, exit))
+}
+
+fn film_hit(
+    film: &MirrorFilm<'_>,
+    receiver: &HollowReceiver<'_>,
+    plane: f64,
+    eye: DVec3,
+    ray: DVec3,
+    closest: f64,
+) -> Option<f64> {
+    let upper = plane + HOLLOWS_BAND_HEIGHT;
+    let clip = (
+        ((upper - eye.y) / ray.y).max(1.0),
+        ((plane - eye.y) / ray.y).min(closest),
+    );
+    let mut found = None;
+    visit_cells(film.lattice(), eye, ray, clip, |cell, entry, leave| {
+        let bed = film.bed(cell);
+        let t = (bed - eye.y) / ray.y;
+        let point = eye + t * ray;
+        if (plane..=upper).contains(&bed)
+            && (entry..=leave).contains(&t)
+            && t < closest
+            && film
+                .height(point)
+                .is_some_and(|h| h.to_bits() == bed.to_bits())
+            && receiver.standing_at(point).is_none()
+        {
+            found = Some(t);
+            true
+        } else {
+            false
+        }
+    });
+    found
+}
+
+fn hollows_occlude(hollow: &Hollows, top: f64, eye: DVec3, ray: DVec3, hit: f64) -> bool {
+    // Only the descending part at or below the highest bed can be hidden.
+    let entry = ((top - eye.y) / ray.y).max(1.0);
+    visit_cells(
+        hollow.lattice(),
+        eye,
+        ray,
+        (entry, hit),
+        |cell, _, leave| hollow.heights()[cell] > ray.y.mul_add(leave, eye.y) + 1e-6,
+    )
+}
+
+/// Traverse each crossed cell interval. A point march can skip a ridge
+/// where a ray just clips the cell's corner.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clipped cell indices are explicitly constrained to the lattice"
+)]
+fn visit_cells(
+    (origin, spacing, size): ([f64; 2], f64, [usize; 2]),
+    eye: DVec3,
+    ray: DVec3,
+    (entry, exit): (f64, f64),
+    mut visit: impl FnMut(usize, f64, f64) -> bool,
+) -> bool {
+    let end = std::array::from_fn(|i| origin[i] + spacing * size[i] as f64);
+    if [0, 2]
+        .into_iter()
+        .any(|c| ray[c] == 0.0 && eye[c] >= end[c / 2])
+    {
+        return false;
+    }
+    let Some((mut entry, exit)) = lattice_interval(origin, end, eye, ray, entry, exit) else {
+        return false;
+    };
+    let start = eye + entry * ray;
+    let coordinates = [0, 2];
+    let mut at = coordinates.map(|c| {
+        let axis = c / 2;
+        let offset = (start[c] - origin[axis]) / spacing;
+        (if ray[c] < 0.0 {
+            offset.ceil() - 1.0
+        } else {
+            offset.floor()
+        })
+        .clamp(0.0, (size[axis] - 1) as f64) as usize
+    });
+    loop {
+        let next = coordinates.map(|c| {
+            let i = c / 2;
+            let edge = (at[i] + usize::from(ray[c] > 0.0)) as f64;
+            if ray[c] == 0.0 {
+                f64::INFINITY
+            } else {
+                (edge.mul_add(spacing, origin[i]) - eye[c]) / ray[c]
+            }
+        });
+        let leave = next[0].min(next[1]).min(exit);
+        if leave > entry && visit(at[1] * size[0] + at[0], entry, leave) {
+            return true;
+        }
+        if leave >= exit {
+            return false;
+        }
+        entry = entry.max(leave);
+        for axis in 0..2 {
+            if next[axis] <= leave {
+                let step = if ray[coordinates[axis]] > 0.0 { 1 } else { -1 };
+                let Some(cell) = at[axis]
+                    .checked_add_signed(step)
+                    .filter(|&i| i < size[axis])
+                else {
+                    return false;
+                };
+                at[axis] = cell;
             }
         }
     }
-    first.filter(|&index| {
-        // The contribution's hollows bed replaces the coarse map bed in its
-        // rectangle. In particular that coarse bed can sit over a pothole.
-        levels[index].key.hollows || !bed_occludes(map.bed(), eye, ray, closest)
-    })
 }
 
 // Only march the part of the ray inside the authored bed. Sampling twice
@@ -408,36 +566,27 @@ fn first_water(
     clippy::cast_sign_loss,
     reason = "clipped bed interval limits the sample count"
 )]
-fn bed_occludes(bed: &Bed, eye: DVec3, ray: DVec3, hit: f64) -> bool {
+fn coarse_occludes(
+    bed: &Bed,
+    eye: DVec3,
+    ray: DVec3,
+    hit: f64,
+    replaced: impl Fn(DVec3) -> bool,
+) -> bool {
     let (origin, spacing, size) = bed.lattice();
-    let mut entry: f64 = 1.0;
-    let mut exit = hit;
-    for (axis, coordinate) in [0, 2].into_iter().enumerate() {
-        let low = origin[axis];
-        let high = low + spacing * (size[axis] - 1) as f64;
-        let start = eye[coordinate];
-        let direction = ray[coordinate];
-        if direction.abs() <= f64::EPSILON {
-            if !(low..=high).contains(&start) {
-                return false;
-            }
-        } else {
-            let a = (low - start) / direction;
-            let b = (high - start) / direction;
-            entry = entry.max(a.min(b));
-            exit = exit.min(a.max(b));
-        }
-    }
-    if entry >= exit {
+    let end = std::array::from_fn(|i| origin[i] + spacing * (size[i] - 1) as f64);
+    let Some((entry, exit)) = lattice_interval(origin, end, eye, ray, 1.0, hit) else {
         return false;
-    }
+    };
     let stride = 0.5 * spacing / ray.x.abs().max(ray.z.abs());
     let steps = ((exit - entry) / stride).ceil().max(1.0) as u32;
     (0..steps).any(|i| {
         let t = (exit - entry).mul_add((f64::from(i) + 0.5) / f64::from(steps), entry);
         let point = eye + ray * t;
-        bed.height([point.x, point.z])
-            .is_some_and(|height| height > point.y)
+        !replaced(point)
+            && bed
+                .height([point.x, point.z])
+                .is_some_and(|height| height > point.y)
     })
 }
 
@@ -559,6 +708,7 @@ mod tests {
                 &map,
                 &bands.levels,
                 &hollows,
+                bands.hollow_bounds.as_ref().expect("prepared bed bounds"),
                 None,
                 Some(&film),
                 eye,
@@ -597,13 +747,45 @@ mod tests {
         let direction = DVec3::new(1.0, -0.2, 0.0);
         // The far plane is reached beyond the ridge and the first plane
         // is reached before the slope. An eye over the ridge sees the far plane.
-        assert!(bed_occludes(&bed, eye, direction * 0.1, 50.0));
-        assert!(!bed_occludes(&bed, eye, direction * 0.1, 17.0));
-        assert!(!bed_occludes(
+        assert!(coarse_occludes(&bed, eye, direction * 0.1, 50.0, |_| false));
+        assert!(!coarse_occludes(&bed, eye, direction * 0.1, 17.0, |_| {
+            false
+        }));
+        assert!(!coarse_occludes(
             &bed,
             eye + DVec3::Y * 4.0,
             direction * 0.5,
-            10.0
+            10.0,
+            |_| false,
+        ));
+    }
+
+    #[test]
+    fn a_ray_that_clips_one_corner_still_meets_the_hollows_bed() {
+        let hollow = Hollows::new(
+            [0.0; 2],
+            1.0,
+            [3, 3],
+            vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+            vec![thrum_water_model::NO_HOLLOW; 9],
+            vec![],
+        )
+        .expect("one-cell ridge");
+        // The horizontal ray lies just over the (1,1) corner for only
+        // two centimetres. Both travel directions must visit it.
+        let left = DVec3::new(0.0, 0.65, 2.02);
+        let right = DVec3::new(2.02, 0.65, 0.0);
+        let ray = |a, b| (b - a + DVec3::NEG_Y * 0.2) / 3.0;
+        assert!(hollows_occlude(&hollow, 1.0, left, ray(left, right), 3.0));
+        assert!(hollows_occlude(&hollow, 1.0, right, ray(right, left), 3.0));
+        let missed = left - DVec3::Z * 0.04;
+        let target = right - DVec3::Z * 0.04;
+        assert!(!hollows_occlude(
+            &hollow,
+            1.0,
+            missed,
+            ray(missed, target),
+            3.0
         ));
     }
 
@@ -643,7 +825,8 @@ mod tests {
         .expect("prepared map");
         let display = [0.02_f32, 0.0, 0.125, 0.25].map(|level| [level.to_bits(); 2]);
         let hollows = hollow_receivers(&map, &display);
-        let mut bands = levels(&map, &hollows, &hollow_minima(&hollows), 2.0, None, None);
+        let bounds = hollow_bounds(&hollows);
+        let mut bands = levels(&map, &hollows, &bounds, 2.0, None, None);
         assert_eq!(
             bands
                 .iter()
@@ -661,7 +844,7 @@ mod tests {
             (6.5, 0.25, 6),
         ] {
             let ray = (DVec3::new(x, height, 0.5) - eye) * 0.5;
-            let index = first_water(&map, &bands, &hollows, None, None, eye, ray)
+            let index = first_water(&map, &bands, &hollows, &bounds, None, None, eye, ray)
                 .expect("visible standing water at the submitted height");
             bands[index].pixels += area;
         }

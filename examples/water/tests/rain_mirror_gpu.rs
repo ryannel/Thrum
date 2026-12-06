@@ -1,6 +1,12 @@
 //! Exercise the prepared rain yard's secondary views on its shipping path.
 #[cfg(target_os = "macos")]
+#[path = "rain_mirror_gpu/shelf.rs"]
+mod shelf;
+#[cfg(target_os = "macos")]
 mod support;
+#[cfg(target_os = "macos")]
+#[path = "rain_mirror_gpu/visibility.rs"]
+mod visibility;
 
 thrum_test_support::macos_gpu_test! {
 fn wet_yard_submits_distinct_mirror_planes() {
@@ -417,5 +423,23 @@ fn the_lower_mirror_keeps_the_posts_foot_and_the_film_keeps_the_wall() {
 thrum_test_support::macos_gpu_test! {
 fn sheltered_dry_paving_cannot_take_a_submitted_puddle_slot() {
     oracle::check_sheltered_slot();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_ridge_keeps_hidden_water_out_of_the_only_mirror_view() {
+    let Some(gpu) = thrum_test_support::gpu("rain mirror occlusion", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    visibility::check(&gpu);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_dry_shelf_cannot_set_the_plane_inside_a_served_band() {
+    let Some(gpu) = thrum_test_support::gpu("rain dry shelf plane", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    shelf::check(&gpu);
 }
 }

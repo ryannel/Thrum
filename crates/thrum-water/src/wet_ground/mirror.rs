@@ -1,5 +1,5 @@
 use super::{ADMISSION_ROW, CLASS_TEXELS, HEADER, HOLLOW_START};
-use glam::{DVec3, Vec3};
+use glam::{DVec3, Vec2, Vec3};
 
 mod index;
 pub(crate) use index::FilmIndex;
@@ -71,8 +71,13 @@ impl<'a> MirrorFilm<'a> {
         Some(grid[1] as usize * self.0.width + grid[0] as usize)
     }
 
-    pub(crate) fn bed(&self, point: DVec3) -> Option<f64> {
-        Some(f64::from(self.0.cells[self.cell_at(point)?][0]))
+    pub(crate) fn lattice(&self) -> ([f64; 2], f64, [usize; 2]) {
+        let ground = self.0;
+        (ground.origin, ground.spacing, [ground.width, ground.height])
+    }
+
+    pub(crate) fn bed(&self, id: usize) -> f64 {
+        f64::from(self.0.cells[id][0])
     }
 
     pub(crate) fn height(&self, point: DVec3) -> Option<f64> {
@@ -109,6 +114,24 @@ impl<'a> MirrorFilm<'a> {
         )
     }
 
+    fn exposure_ranges(&self, id: usize, bed: f32, slope: f32) -> [[f32; 2]; 3] {
+        let ground = self.0;
+        let [x, z] = ground.origin;
+        let step = ground.spacing;
+        let x = (id % ground.width) as f64 * step + x;
+        let z = (id / ground.width) as f64 * step + z;
+        crate::canopy::packed_exposure_ranges(
+            [
+                Vec2::new(x as f32, z as f32),
+                Vec2::new((x + step) as f32, (z + step) as f32),
+            ],
+            bed,
+            sky_reach(slope),
+            ground.rows,
+            ground.field,
+        )
+    }
+
     // Reject dry classes and both the submerged and held regions. Coverage
     // inside an open cell is filtered by the film shader at pixel resolution.
     fn admits(&self, [bed, label, class, pit]: [f32; 4], [x, z]: [f64; 2], slope: f32) -> bool {
@@ -132,17 +155,26 @@ impl<'a> MirrorFilm<'a> {
         if open.max(half).max(quarter) <= 0.0 {
             return false;
         }
-        let normal_up = (1.0 + slope * slope).sqrt().recip();
-        let exposure = self.exposure(x, z, bed) * (0.25 + 0.75 * normal_up);
-        let mix = |a: f32, b: f32, t: f32| (1.0 - t).mul_add(a, t * b);
-        let surface = if exposure >= 0.5 {
-            mix(half, open, 2.0 * exposure - 1.0)
-        } else if exposure >= 0.25 {
-            mix(quarter, half, 4.0 * exposure - 1.0)
-        } else {
-            quarter * (4.0 * exposure)
-        };
-        let relief_lost = shape[0] * (slope / shape[1].max(1e-20)).clamp(0.0, 1.0);
-        surface > relief_lost
+        let exposure = self.exposure(x, z, bed) * sky_reach(slope);
+        film_surface([quarter, half, open], exposure) > lost_relief(shape, slope)
     }
+}
+
+fn sky_reach(slope: f32) -> f32 {
+    0.25 + 0.75 * (1.0 + slope * slope).sqrt().recip()
+}
+
+fn film_surface([quarter, half, open]: [f32; 3], exposure: f32) -> f32 {
+    let mix = |a: f32, b: f32, t: f32| (1.0 - t).mul_add(a, t * b);
+    if exposure >= 0.5 {
+        mix(half, open, 2.0 * exposure - 1.0)
+    } else if exposure >= 0.25 {
+        mix(quarter, half, 4.0 * exposure - 1.0)
+    } else {
+        quarter * (4.0 * exposure)
+    }
+}
+
+fn lost_relief(shape: [f32; 4], slope: f32) -> f32 {
+    shape[0] * (slope / shape[1].max(1e-20)).clamp(0.0, 1.0)
 }

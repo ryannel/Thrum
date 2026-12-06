@@ -2,7 +2,7 @@
 use thrum_water_model::CanopyGrid;
 
 mod packed;
-pub(super) use packed::exposure as packed_exposure;
+pub(super) use packed::{exposure as packed_exposure, exposure_ranges as packed_exposure_ranges};
 
 pub(super) const COLUMNS_WGSL: &str = include_str!("canopy.wgsl");
 
