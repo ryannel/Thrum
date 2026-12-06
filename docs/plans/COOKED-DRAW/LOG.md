@@ -81,3 +81,9 @@
 - 2026-12-06 Moved the cooked-only variant to explicit forward and secondary fragment entries
   after the shader-text guard refused source rewrites. Both paths use one material reader and
   light step, while receiver inputs, coverage and motion still come from the original geometry.
+
+- 2026-12-06 Built the WP2 review repair by replacing the normal map's repeated grooves
+  and rebuilding the joined witness from uneven, fractured beds. Independent asset swaps
+  separated the normal-map streaks from the rounded mesh shelves. Submitted Metal and
+  hardware Chrome walks covered both grazing Suns. With the new assets held fixed, all
+  eight pre-WP2 neutral comparisons remained exact. [Review repair evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP2/review-fix/report.md)

@@ -166,8 +166,8 @@
           "statement": "On native Mac, authored metres per repeat and relief strength independently control ridge spacing and directional shading on the cooked rock face. The relief stays attached and stable as it recedes.",
           "target": "mac-metal",
           "inspect": "Walk past the authored face at normal size, cross the slope and tile join, then move away. 1. Does it read as weathered rock at the scale of the roadside cliffs in Far Cry 5? 2. In matched near views under two grazing Sun directions, do the lit and shaded sides of identifiable ridges change with the light, and does that local response disappear with detail disabled? Keep the mesh, albedo and surface factors fixed. 3. Use one of those near views with detail enabled. Starting from the recorded placement binding each time, double only metres per repeat, then separately lower only relief strength to a second positive value. Using the known span of the face along a projection axis, do repeats of the same ridge land one authored repeat apart in world metres at both scales? Does the second weaken relief at the original ridge positions? Record the authored values with the three views. 4. In reconstructed motion do features stay attached across the slope and tile join and diminish without streaks, crawling highlights or a visible band? Record the resolved product and recipe, material samples, resident and upload bytes and capture-off frame times with load for the enabled and neutral walks.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP2/review-fix/report.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md"
         },
@@ -176,8 +176,8 @@
           "statement": "On hardware Chrome, authored metres per repeat and relief strength independently control ridge spacing and directional shading on the cooked rock face. The relief stays attached and stable as it recedes.",
           "target": "chrome-webgpu",
           "inspect": "Walk past the authored face at normal size, cross the slope and tile join, then move away. 1. Does it read as weathered rock at the scale of the roadside cliffs in Far Cry 5? 2. In matched near views under two grazing Sun directions, do the lit and shaded sides of identifiable ridges change with the light, and does that local response disappear with detail disabled? Keep the mesh, albedo and surface factors fixed. 3. Use one of those near views with detail enabled. Starting from the recorded placement binding each time, double only metres per repeat, then separately lower only relief strength to a second positive value. Using the known span of the face along a projection axis, do repeats of the same ridge land one authored repeat apart in world metres at both scales? Does the second weaken relief at the original ridge positions? Record the authored values with the three views. 4. In reconstructed motion do features stay attached across the slope and tile join and diminish without streaks, crawling highlights or a visible band? Record the resolved product and recipe, material samples, resident and upload bytes and capture-off frame times with load for the enabled and neutral walks.",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP2/review-fix/report.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md"
         },
