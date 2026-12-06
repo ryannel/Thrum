@@ -220,7 +220,8 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
             status = self.git("status", "--porcelain", "--ignored=matching")
             index = self.git("ls-files", "--stage")
             head = self.git("rev-parse", "HEAD")
-            path.write_bytes(edited)
+            if edited is not None:
+                path.write_bytes(edited)
             if stage:
                 self.git("add", str(path.relative_to(self.root)))
             self.assertEqual(self.git("status", "--porcelain", "--ignored=matching"), status)
@@ -228,11 +229,14 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
             self.assertEqual(self.git("rev-parse", "HEAD"), head)
         out, err = queued.communicate(timeout=FIXTURE_WAIT_SECONDS)
         self.assertEqual(queued.returncode, expected, (out, err))
-        self.assertEqual([row[0] for row in self.rows()], ["begin"] if expected == 0 else [])
+        self.assertEqual([row[0] for row in self.rows()], [] if expected == 75 else ["begin"])
+        if expected != 75:
+            self.assertEqual(Path(self.rows()[0][3]).resolve(), self.root.resolve())
         if expected == 75:
             self.assertIn(b"checkout changed", err)
         print(f"queued {path.relative_to(self.root)}: same HEAD, index and status, "
               f"exit={queued.returncode}, child starts={len(self.rows())}", flush=True)
+        self.events.unlink(missing_ok=True)
 
     def test_queued_clean_paths_bind_raw_bytes_under_git_conversion(self):
         changes = (
@@ -280,6 +284,52 @@ if 'HOLDER' not in os.environ and Path('local.cfg').read_text() == 'fail':
         self.assert_queued_change(real_runner, b"changed referent of a selected tool",
                                   CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER="./tmp/run-test")
         self.assert_queued_change(noise, b"rewritten output does not invalidate either snapshot", expected=0)
+
+    def test_queued_env_runner_binds_utility_not_its_arguments(self):
+        (self.root / ".gitignore").write_text("/target/\n")
+        (self.root / ".cargo").mkdir()
+        (self.root / "target").mkdir()
+        config = self.root / ".cargo/config.toml"
+        config.write_text('[target.cfg_fixture]\nrunner = ["/usr/bin/env", "./target/local-runner", '
+                          '"./target/unrelated-output"]\n')
+        runner = self.root / "target/local-runner"
+        runner.write_text("#!/bin/sh\nexit 37\n")
+        runner.chmod(0o755)
+        noise = self.root / "target/unrelated-output"
+        noise.touch()
+        self.git("add", ".gitignore", ".cargo")
+        self.program("""event('begin')
+import subprocess
+raise SystemExit(subprocess.call(['/usr/bin/env', './target/local-runner']))
+""")
+        key = "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER"
+        self.assert_queued_change(runner, None, expected=37, **{key: "/usr/bin/env ./target/local-runner"})
+        self.assert_queued_change(runner, b"#!/bin/sh\nexit 0\n",
+                                  **{key: "env PATH=./target local-runner"})
+        self.assert_queued_change(runner, b"#!/bin/sh\nexit 37\n")
+        self.assert_queued_change(noise, b"new output", expected=37)
+
+    def test_queued_clippy_config_binds_search_directory_and_referent(self):
+        (self.root / ".gitignore").write_text("/target/\n")
+        (self.root / ".cargo").mkdir()
+        selected = self.root / "target/actual-config"
+        (selected / "nested").mkdir(parents=True)
+        alias = self.root / "target/config"
+        alias.symlink_to("actual-config/nested", target_is_directory=True)
+        (self.root / ".cargo/config.toml").write_text(
+            '[env]\nCLIPPY_CONF_DIR = { value = "target/config", relative = true }\n')
+        settings = selected / "settings"
+        settings.write_text("fail")
+        (selected / ".clippy.toml").symlink_to("settings")
+        self.git("add", ".gitignore", ".cargo")
+        self.program("""event('begin')
+if Path('target/actual-config/.clippy.toml').read_text() == 'fail':
+ raise SystemExit(37)
+""")
+        self.assert_queued_change(settings, None, expected=37, CLIPPY_CONF_DIR="./target/config")
+        self.assert_queued_change(settings, b"pass", CLIPPY_CONF_DIR="./target/config")
+        self.assert_queued_change(settings, b"fail")
+        self.assert_queued_change(selected / "nested/clippy.toml", b"new higher-priority config")
 
     def test_queued_rustflags_can_select_a_linker_from_build_outputs(self):
         (self.root / ".gitignore").write_text("/target/\n")

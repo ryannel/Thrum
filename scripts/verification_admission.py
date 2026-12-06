@@ -151,9 +151,11 @@ BUILD_TOOLS = ("rustc", "rustc-wrapper", "rustc-workspace-wrapper", "rustdoc")
 TARGET_TOOLS = ("linker", "runner")
 
 
+def executable_search(base, path):
+    return os.pathsep.join(str(base / entry) for entry in path.split(os.pathsep))
+
+
 def cargo_tool_input(digest, base, search, value):
-    if isinstance(value, list):
-        value = value[0] if value else ""
     if not value:
         return
     if not isinstance(value, str):
@@ -168,6 +170,67 @@ def cargo_tool_input(digest, base, search, value):
             return
         path = Path(found)
     fingerprint(digest, path, missing=True)
+    return path
+
+
+def env_utility(args, root, search):
+    offset = 0
+    for arg in args:
+        if not arg.startswith("-"):
+            break
+        offset += 1
+        if arg == "--":
+            break
+        if arg == "-i":
+            search = executable_search(root, os.confstr("CS_PATH"))
+        elif arg != "-v":
+            # Options such as -S and -C change argv or the lookup directory.
+            # Do not admit a request using a lookup we cannot establish.
+            raise ValueError("unverifiable env option in Cargo runner")
+    for index in range(offset, len(args)):
+        name, separator, value = args[index].partition("=")
+        if not separator:
+            return args[index:], search
+        if name == "PATH":
+            search = executable_search(root, value)
+    return [], search
+
+
+def cargo_runner_inputs(digest, base, root, search, runner):
+    # Cargo strings split on whitespace, while an array already holds argv.
+    if isinstance(runner, str):
+        runner = runner.split()
+    if runner is None or runner == []:
+        return
+    if not isinstance(runner, list) or any(not isinstance(arg, str) for arg in runner):
+        raise ValueError("unverifiable Cargo runner")
+    while runner:
+        tool, *args = runner
+        path = cargo_tool_input(digest, base, search, tool)
+        if path is None or (path.name != "env" and path.resolve().name != "env"):
+            break
+        # Cargo resolves the configured executable, not its arguments. env
+        # selects its utility in the caller's cwd. Stop at an ordinary
+        # executable rather than treating its own arguments as inputs.
+        runner, search = env_utility(args, root, search)
+        base = root
+
+
+def clippy_inputs(digest, directory):
+    from merge_verify import CLIPPY_CONFIG
+
+    tag(digest, os.fsencode(directory))
+    try:
+        directory = directory.resolve(strict=True)
+    except (FileNotFoundError, NotADirectoryError):
+        tag(digest, b"absent Clippy configuration directory")
+        return
+    # Clippy canonicalizes its start directory before searching up, so
+    # the parents of a symlink's referent matter, not just its named path.
+    tag(digest, os.fsencode(directory))
+    for parent in (directory, *directory.parents):
+        for name in CLIPPY_CONFIG:
+            fingerprint(digest, parent / name, missing=True, capture=True)
 
 
 def compiler_tool_inputs(digest, base, search, flags):
@@ -211,6 +274,13 @@ def cargo_config_inputs(digest, root, path, search, *, missing=True, parents=())
         cargo_config_inputs(digest, root, path.parent / name, search, missing=optional,
                             parents=(*parents, resolved))
     base = path.parent.parent
+    settings = config.get("env", {})
+    if isinstance(settings, dict) and "CLIPPY_CONF_DIR" in settings:
+        setting = settings["CLIPPY_CONF_DIR"]
+        if isinstance(setting, str):
+            clippy_inputs(digest, root / setting)
+        elif isinstance(setting, dict) and isinstance(setting.get("value"), str):
+            clippy_inputs(digest, (base if setting.get("relative") is True else root) / setting["value"])
     build = config.get("build", {})
     targets = config.get("target", {})
     if (not isinstance(build, dict) or not isinstance(targets, dict)
@@ -219,15 +289,16 @@ def cargo_config_inputs(digest, root, path, search, *, missing=True, parents=())
     for table, keys in [(build, BUILD_TOOLS), *((t, TARGET_TOOLS) for t in targets.values())]:
         for key in keys:
             value = table.get(key)
-            if key == "runner" and isinstance(value, str):
-                value = value.split()
-            cargo_tool_input(digest, base, search, value)
+            if key == "runner":
+                cargo_runner_inputs(digest, base, root, search, value)
+            else:
+                cargo_tool_input(digest, base, search, value)
         for key in ("rustflags", "rustdocflags"):
             compiler_tool_inputs(digest, root, search, table.get(key, []))
 
 
 def cargo_inputs(digest, root, names):
-    search = os.pathsep.join(str(root / path) for path in os.get_exec_path())
+    search = executable_search(root, os.pathsep.join(os.get_exec_path()))
     home = root / os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
     configs = {*(parent / name for parent in (root, *root.parents) for name in names),
                home / "config", home / "config.toml"}
@@ -238,8 +309,10 @@ def cargo_inputs(digest, root, names):
         if (key in tools | {"CARGO", "RUSTFMT", "THRUM_PYTHON"}
                 or key.startswith("CARGO_BUILD_") and key.removeprefix("CARGO_BUILD_") in tools):
             cargo_tool_input(digest, root, search, value)
-        elif key.startswith("CARGO_TARGET_") and key.endswith(("_LINKER", "_RUNNER")):
-            cargo_tool_input(digest, root, search, value.split() if key.endswith("_RUNNER") else value)
+        elif key.startswith("CARGO_TARGET_") and key.endswith("_RUNNER"):
+            cargo_runner_inputs(digest, root, root, search, value)
+        elif key.startswith("CARGO_TARGET_") and key.endswith("_LINKER"):
+            cargo_tool_input(digest, root, search, value)
         elif key in ("CARGO_ENCODED_RUSTFLAGS", "CARGO_ENCODED_RUSTDOCFLAGS"):
             compiler_tool_inputs(digest, root, search, value.split("\x1f"))
         elif (key in ("RUSTFLAGS", "RUSTDOCFLAGS", "CARGO_BUILD_RUSTFLAGS", "CARGO_BUILD_RUSTDOCFLAGS")
@@ -281,6 +354,10 @@ def checkout_identity(root, common, args):
     # Explicit tools selected by Cargo are inputs even under an otherwise
     # excluded build directory. Do not fingerprint the rest of that directory.
     cargo_inputs(digest, root, CARGO_CONFIG)
+    for key in ("CLIPPY_CONF_DIR", "CARGO_MANIFEST_DIR"):
+        if key in os.environ:
+            clippy_inputs(digest, root / os.environ[key])
+            break
     for parent in root.parents:
         for name in (*RUSTFMT_CONFIG, *CLIPPY_CONFIG):
             fingerprint(digest, parent / name, missing=True)
