@@ -1583,8 +1583,8 @@
           "statement": "An installed tool generates the multiplayer template outside the checkout. The generated game checks, builds and tests as written. The book\u2019s multiplayer chapter teaches starting alone, hosting and joining by ticket with the same rules, explains what is predicted locally, and its commands and code compile against the public SDK.",
           "check": "python3 scripts/sdk_crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/template-proof.md",
           "verdict": "",
           "review": ""
         },
