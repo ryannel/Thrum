@@ -68,7 +68,7 @@ struct SurfMoments {
     variance: f32,
 }
 
-fn surf_moments_lanes(point: vec2<f32>, cell: Cell, stages: StageBlend, transformed: bool,
+fn surf_moments_lanes(point: vec2<f32>, cell: Cell, column: SurfColumn,
     floor_depth: f32, fade: f32, gain: f32, anchor: vec2<f32>, dt: f32, chop: f32,
     count: u32, local: bool, first: u32, stride: u32) -> SurfMoments {
     var result: SurfMoments;
@@ -82,8 +82,10 @@ fn surf_moments_lanes(point: vec2<f32>, cell: Cell, stages: StageBlend, transfor
         var vector = wave.vector;
         if cell.inside && wavelength >= 20.0 && wavelength <= 640.0 {
             var shore = ShoreSample(0.0, vec2(0.0), 1.0, true);
-            if transformed {
-                shore = shore_sample(cell, point, stages, wave.shore_sector, wavelength, local);
+            if column.joined {
+                shore = surf_join_sample(column.join, cell, point, wave.shore_sector, wavelength, local);
+            } else if column.transformed {
+                shore = shore_sample(cell, point, column.stages, wave.shore_sector, wavelength, local);
             }
             amplitude *= sqrt(max(0.0, shore.exposure));
             if shore.valid {
@@ -168,11 +170,18 @@ struct SurfColumn {
     cell: Cell,
     stages: StageBlend,
     transformed: bool,
+    joined: bool,
+    join: SurfJoin,
     empty: SurfPoint,
 }
 
 fn surf_column(point: vec2<f32>, body: u32, row: MapRow, stage: f32,
     heights: vec4<f32>, count: u32) -> SurfColumn {
+    return surf_column_at(point, body, row, stage, heights, count, false);
+}
+
+fn surf_column_at(point: vec2<f32>, body: u32, row: MapRow, stage: f32,
+    heights: vec4<f32>, count: u32, previous: bool) -> SurfColumn {
     var column: SurfColumn;
     var empty: SurfPoint;
     empty.short_weight = 1.0;
@@ -196,19 +205,44 @@ fn surf_column(point: vec2<f32>, body: u32, row: MapRow, stage: f32,
     let draw = SWASH_C * swash / (1.0 - SWASH_C);
     var fade = f32(depth > 0.0);
     if swash > 0.0 { fade = smoothstep(draw, 0.5 * swash, depth); }
-    let record = surf.bodies[body];
-    let transformed = cell.inside && record.count > 0u;
+    var record = surf.bodies[body];
     var stages: StageBlend;
-    if transformed { stages = surf_stages(record, stage); }
+    var join: SurfJoin;
+    var joined = SURF_JOIN_ENABLED && cell.inside && map.bodies[body].layers.x == 2u;
+    var direct_stage = stage;
+    if joined {
+        join = surf_join(point, cell, body, previous);
+        for (var id = 0u; id < map.size_count_sea.z; id++) {
+            if join.weights[id] == 1.0 {
+                record = surf.bodies[id];
+                direct_stage = surf_body_at(id, previous).level.y;
+                joined = false;
+                break;
+            }
+        }
+    }
+    let transformed = cell.inside && record.count > 0u;
+    if transformed { stages = surf_stages(record, direct_stage); }
     let ratio = depth / max(swash, 1e-20);
     var contour = vec3(0.0);
-    if transformed && swash > 0.0 && depth < 4.0 * map.origin_spacing_margin.w {
-        contour = shore_contour(cell, stages);
+    if swash > 0.0 && depth < 4.0 * map.origin_spacing_margin.w {
+        if joined {
+            for (var id = 0u; id < map.size_count_sea.z; id++) {
+                let weight = join.weights[id];
+                let receiver = surf.bodies[id];
+                if weight > 0.0 && receiver.count > 0u {
+                    let receiver_stage = surf_stages(receiver, surf_body_at(id, previous).level.y);
+                    contour += weight * shore_contour(cell, receiver_stage);
+                }
+            }
+        } else if transformed {
+            contour = shore_contour(cell, stages);
+        }
     }
     let support = smoothstep(0.0, 1.0, contour.z);
     let inner = support * (1.0 - smoothstep(0.35, 0.85, ratio));
     return SurfColumn(true, depth, floor_depth, swash, fade, ratio, contour, support, inner,
-        cell, stages, transformed, empty);
+        cell, stages, transformed, joined, join, empty);
 }
 
 fn surf_column_moments(column: SurfColumn, point: vec2<f32>, row: MapRow, anchor: vec2<f32>,
@@ -219,7 +253,7 @@ fn surf_column_moments(column: SurfColumn, point: vec2<f32>, row: MapRow, anchor
         position += column.contour.xy / column.contour.z;
         at = map_cell(position);
     }
-    return surf_moments_lanes(position, at, column.stages, column.transformed && at.inside,
+    return surf_moments_lanes(position, at, column,
         column.floor_depth, column.fade, row.gains.x, anchor, dt, chop, count, local, first, stride);
 }
 

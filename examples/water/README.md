@@ -294,7 +294,14 @@ and its reference captures retain their original presentation settings.
 For a capture-off Gale timing pair at the Showcase render extent, run
 `python3 scripts/water_cost.py check --scene gale --extent showcase --recipes`
 under the GPU lock. The check saves the two recipe receipts independently and
-rejects missing pass timestamps. It is not a built-in display measurement.
+rejects missing pass timestamps. The built-in display has a separate witness.
+
+To check the submerged sea-mouth strip in the connected island, set
+`THRUM_WATER_PROOF=connected-shore-depth`, `THRUM_WATER_OUTPUT` to an output
+folder, and `THRUM_ASSET_STORE` to the cooked store. Run
+`cargo test --locked --offline --release -p water-scene --test proof_gpu`
+under the GPU lock. The MetalFX proof compares reverse-Z at six matching
+pixels in the wet and terrain-only submissions.
 
 To prepare the attended display witness, build `water-scene` in release and
 cook the scene's assets. Launch that release binary under the

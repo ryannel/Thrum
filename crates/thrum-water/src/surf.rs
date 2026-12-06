@@ -46,6 +46,7 @@ pub(crate) struct SurfGpu {
     pyramid: TextureView,
     settings: wgpu::Buffer,
     bytes: [u64; 4],
+    joins: bool,
 }
 
 impl SurfGpu {
@@ -58,14 +59,16 @@ impl SurfGpu {
             + include_str!("surf/transform.wgsl")
     }
 
-    pub(crate) fn source(group: u32, first: u32) -> String {
+    pub(crate) fn source(group: u32, first: u32, joins: bool) -> String {
         Self::transform_source(group, first)
+            + &format!("const SURF_JOIN_ENABLED = {joins};\n")
+            + include_str!("surf/join.wgsl")
             + include_str!("surf.wgsl")
             + include_str!("surf/shoaling.wgsl")
     }
 
-    pub(crate) fn query_source(group: u32, first: u32) -> String {
-        Self::source(group, first)
+    pub(crate) fn query_source(group: u32, first: u32, joins: bool) -> String {
+        Self::source(group, first, joins)
             + &format!(
                 "const ONE_SHEET = {QUERY_ONE_SHEET}u; const WAVE_LANES = {QUERY_WAVE_LANES}u;\n"
             )
@@ -234,7 +237,15 @@ impl SurfGpu {
             pyramid: view(pyramid, D2),
             settings,
             bytes,
+            joins: (0..BODY_LIMIT).filter_map(|id| map.body(id)).any(|body| {
+                matches!(&body.kind, thrum_water_model::BodyKind::Chart(chart)
+                    if chart.ends.iter().any(|end| !end.is_brink()))
+            }),
         })
+    }
+
+    pub(crate) fn has_joins(&self) -> bool {
+        self.joins
     }
 
     pub(crate) fn layout(

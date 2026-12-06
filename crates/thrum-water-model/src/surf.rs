@@ -377,11 +377,56 @@ impl Surf {
         depth: f64,
         swash: f64,
     ) -> Option<([f64; 2], f64)> {
-        self.transforms
-            .get(body)?
-            .as_ref()
-            .filter(|_| swash > 0.0 && depth < 4.0 * map.profile.margin_height)
-            .and_then(|transform| transform.contour(map.bodies[body].stage.value, point))
+        if swash <= 0.0 || depth >= 4.0 * map.profile.margin_height {
+            return None;
+        }
+        if let Some(transform) = &self.transforms[body] {
+            return transform.contour(map.bodies[body].stage.value, point);
+        }
+        let [dx, dz, coverage] = self.contour_offset(map, body, point);
+        (coverage > 0.0).then(|| {
+            (
+                [point[0] + dx / coverage, point[1] + dz / coverage],
+                coverage,
+            )
+        })
+    }
+
+    fn contour_offset(&self, map: &Map, body: usize, point: [f64; 2]) -> [f64; 3] {
+        if let Some(transform) = &self.transforms[body] {
+            return transform
+                .contour(map.bodies[body].stage.value, point)
+                .map_or([0.0; 3], |(reference, coverage)| {
+                    [
+                        (reference[0] - point[0]) * coverage,
+                        (reference[1] - point[1]) * coverage,
+                        coverage,
+                    ]
+                });
+        }
+        let mut contour = [0.0; 3];
+        if let BodyKind::Chart(chart) = &map.bodies[body].kind {
+            let mut total = 1.0;
+            let own = map.own_level(body, point);
+            for end in chart.ends.iter().filter(|end| !end.is_brink()) {
+                let other = map.row(end.body, point);
+                let weight = map.join_weight(end, point, own, other.level);
+                if weight <= 0.0 {
+                    continue;
+                }
+                let source = self.contour_offset(map, end.body, point);
+                if weight >= 1.0 {
+                    return source;
+                }
+                let relative = weight / (1.0 - weight);
+                total += relative;
+                for (offset, source) in contour.iter_mut().zip(source) {
+                    *offset += relative * source;
+                }
+            }
+            contour.iter_mut().for_each(|offset| *offset /= total);
+        }
+        contour
     }
 
     fn transform(

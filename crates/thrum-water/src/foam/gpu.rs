@@ -305,8 +305,8 @@ impl Foam {
             bind_group_layouts: &[Some(&group_layout)],
             immediate_size: 0,
         });
-        let shore = if surf.is_some() {
-            SurfGpu::source(0, SURF_FIRST) + include_str!("shore.wgsl")
+        let shore = if let Some(surf) = surf {
+            SurfGpu::source(0, SURF_FIRST, surf.has_joins()) + include_str!("shore.wgsl")
         } else {
             "fn foam_wet(_level: u32, _local: vec2<i32>, plain: bool) -> bool { return plain; }
              fn stranded_shore(_local: vec2<i32>) -> bool { return false; }

@@ -541,15 +541,18 @@ fn write_surf_answer(station: u32, point: QueryPoint, result: QueryWave) {
     if point.body != 0xffffffffu {
         if (point.flags & 1u) == 0u {
             answer = plain_query(point, gains.x);
-        } else if surf.bodies[point.body].count > 0u && point.gains.x * settings.heights.x > 0.0 {
+        } else if point.gains.x * settings.heights.x > 0.0 {
             let depth = point.level_current_bed.x - point.level_current_bed.w;
             let swash = min(settings.swash_margin.x * length(settings.heights * point.gains),
                 settings.swash_margin.y);
             if swash > 0.0 && depth < 4.0 * map.origin_spacing_margin.w {
-                let stages = surf_stages(surf.bodies[point.body], point.surf_stage.x);
-                let contour = shore_contour(map_cell(point.position), stages);
-                gains = vec4(gains.x, gains.yzw * contour_short_weight(
-                    depth, swash, contour.z, depth + answer.wave.displacement.y));
+                let row = MapRow(point.level_current_bed.xyz, point.gains);
+                let column = surf_column(point.position, point.body, row,
+                    point.surf_stage.x, settings.heights, settings.components);
+                if column.transformed || column.joined {
+                    gains = vec4(gains.x, gains.yzw * contour_short_weight(
+                        depth, swash, column.contour.z, depth + answer.wave.displacement.y));
+                }
             }
         }
     }

@@ -198,7 +198,7 @@ impl Cache {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let source = Self::compute_source(measure_work, map.source(0));
+        let source = Self::compute_source(measure_work, map.source(0), surf.has_joins());
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -335,7 +335,7 @@ impl Cache {
         pass.dispatch_workgroups(self.dispatch_count.div_ceil(GROUP_WIDTH), 1, 1);
     }
 
-    pub(super) fn compute_source(measure_work: bool, map_source: String) -> String {
+    pub(super) fn compute_source(measure_work: bool, map_source: String, joins: bool) -> String {
         let observer = if measure_work {
             format!(
                 "@group(0) @binding({WORK_BINDING}) var<storage, read_write> work: array<atomic<u32>>;
@@ -346,7 +346,7 @@ impl Cache {
         };
         map_source
             + include_str!("../column/records.wgsl")
-            + &SurfGpu::source(0, COMPUTE_SURF_BINDING)
+            + &SurfGpu::source(0, COMPUTE_SURF_BINDING, joins)
             + &Self::ring_source(true, false)
             + &observer
             + include_str!("cache.wgsl")

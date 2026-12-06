@@ -32,11 +32,10 @@ struct CacheSample {
 
 fn surf_component(i: u32) -> Component { return components[i]; }
 
-fn cache_column(point: vec2<f32>, body: u32, previous: bool) -> SurfColumn {
-    let row = cache_row(point, body, previous);
+fn cache_column(point: vec2<f32>, body: u32, row: MapRow, previous: bool) -> SurfColumn {
     let record = map.bodies[body];
     let stage = select(record.level.y, record.level.z - record.level.x, previous);
-    return surf_column(point, body, row, stage, cache_settings.heights, cache_settings.components);
+    return surf_column_at(point, body, row, stage, cache_settings.heights, cache_settings.components, previous);
 }
 
 fn cache_row(point: vec2<f32>, body: u32, previous: bool) -> MapRow {
@@ -44,9 +43,15 @@ fn cache_row(point: vec2<f32>, body: u32, previous: bool) -> MapRow {
     let stage = select(record.level.y, record.level.z - record.level.x, previous);
     var row = MapRow(vec3(record.level.x + stage, 0.0, 0.0), record.gains);
     if record.layers.x == 2u {
-        let answer = map_sample(point);
-        if answer.body == body { row = answer.row; }
-        row.water.x += stage - record.level.y;
+        let cell = map_cell(point);
+        var rows: array<MapRow, BODY_LIMIT>;
+        for (var i = 0u; i <= body; i++) {
+            rows[i] = map_body(point, cell, surf_body_at(i, previous), &rows);
+        }
+        row = rows[body];
+        if cell.inside && !chart_contains(cell, record) {
+            row = continued_chart(cell, record, row);
+        }
     }
     return row;
 }
@@ -77,12 +82,21 @@ fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
 fn cache_sample(point: vec2<f32>, body: u32, previous: bool, footprint: u32) -> CachePair {
     let record = map.bodies[body];
     let dt = cache_settings.chop_dt.y;
-    let same_stage = record.level.x + record.level.y == record.level.z;
+    var same_stage = record.level.x + record.level.y == record.level.z;
+    if previous && record.layers.x == 2u {
+        // A receiving body can change stage while the chart itself stays put.
+        for (var id = 0u; id < body; id++) {
+            let receiver = map.bodies[id];
+            same_stage = same_stage && receiver.level.x + receiver.level.y == receiver.level.z;
+        }
+    }
     let row = cache_row(point, body, false);
-    var pair = cache_evaluate(cache_column(point, body, false), point, row, dt, true, previous && same_stage, footprint);
+    let column = cache_column(point, body, row, false);
+    var pair = cache_evaluate(column, point, row, dt, true, previous && same_stage, footprint);
     if previous && !same_stage {
         let old_row = cache_row(point, body, true);
-        pair.before = cache_evaluate(cache_column(point, body, true), point, old_row, dt, false, false, CACHE_PREVIOUS_STAGE).now;
+        let old_column = cache_column(point, body, old_row, true);
+        pair.before = cache_evaluate(old_column, point, old_row, dt, false, false, CACHE_PREVIOUS_STAGE).now;
     }
     return pair;
 }

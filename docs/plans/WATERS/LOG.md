@@ -2774,3 +2774,12 @@
   chain. The Apple MetalFX test exercised 21 admitted budgets, including
   active rain, and preserved the complete body-point answers.
   [Governor and water history](../../../.orchestrate/evidence/WATERS/WP11/governor-surface-history.md).
+
+- 2026-12-06 WP11 matched the visible ribbon at the island mouth to the
+  uncovered terrain in reverse-Z. A drowned chart borrowed the sea's row
+  while its render cache chose the chart's empty shore transform. The
+  water now follows the map's join weights for shore phase and contours,
+  including the receiver's prior stage. A paired Apple MetalFX depth
+  check measured water above the bed at all six former gaps. The whole
+  island appearance remains open.
+  [Connected island proof](../../../.orchestrate/evidence/WATERS/WP11/connected-island-review.md).

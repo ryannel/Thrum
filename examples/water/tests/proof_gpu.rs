@@ -1,5 +1,7 @@
 //! Opt-in submitted-output capture and paired GPU measurement driver.
 #[cfg(target_os = "macos")]
+mod connected_shore_validation;
+#[cfg(target_os = "macos")]
 mod fall_observation;
 #[cfg(target_os = "macos")]
 mod ground_inspection;
@@ -279,6 +281,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     let mode = std::env::var("THRUM_WATER_PROOF").expect("mode");
     let directory = PathBuf::from(std::env::var("THRUM_WATER_OUTPUT").expect("output"));
     std::fs::create_dir_all(&directory).expect("output folder");
+    if mode == "connected-shore-depth" {
+        connected_shore_validation::run(gpu, &directory);
+        return;
+    }
     if matches!(mode.as_str(), "lake-film" | "pond-film") {
         std::fs::write(
             directory.join("fixed.json"),

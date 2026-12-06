@@ -180,6 +180,18 @@ fn cache_moments(column: SurfColumn, point: vec2<f32>, row: MapRow, dt: f32, cur
         cell = map_cell(position);
     }
     let chop = cache_settings.chop_dt.x;
+    if column.joined {
+        var joined: CacheMoments;
+        joined.now = surf_column_moments(column, point, row, cache_settings.anchor,
+            select(-dt, 0.0, current), chop, cache_settings.components, local, 0u, 1u);
+        if both && dt != 0.0 {
+            joined.before = surf_column_moments(column, point, row, cache_settings.anchor,
+                -dt, chop, cache_settings.components, local, 0u, 1u);
+        } else if both {
+            joined.before = joined.now;
+        }
+        return joined;
+    }
     let relative = position - cache_settings.anchor;
     let edges = (cell.uv < vec2(0.01)) | (cell.uv > vec2(0.99));
     let at = CacheFootprint(cell, position, local && edges.x, local && edges.y);

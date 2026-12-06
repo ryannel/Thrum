@@ -12,7 +12,7 @@ const COMPONENT: &str = include_str!("../column/records.wgsl");
 fn surf_records_match_the_cache_and_query() {
     let source = map_gpu::declarations_at(0)
         + COMPONENT
-        + &SurfGpu::source(0, 7)
+        + &SurfGpu::source(0, 7, false)
         + "fn surf_component(_i: u32) -> Component { var c: Component; return c; }";
     records::named(
         "prepared surf shader",
@@ -22,7 +22,7 @@ fn surf_records_match_the_cache_and_query() {
             record!(SurfRecord, controls, bounds, coarse, bodies, shoaling),
         ],
     );
-    let cache = super::cache::Cache::compute_source(false, map_gpu::declarations_at(0));
+    let cache = super::cache::Cache::compute_source(false, map_gpu::declarations_at(0), false);
     records::named(
         "surf field cache",
         &cache,
@@ -44,10 +44,11 @@ fn surf_records_match_the_cache_and_query() {
     validate(&super::cache::Cache::compute_source(
         true,
         map_gpu::declarations_at(0),
+        true,
     ));
     let query = map_gpu::declarations_at(1)
         + COMPONENT
-        + &SurfGpu::query_source(1, 7)
+        + &SurfGpu::query_source(1, 7, true)
         + crate::column::source(true)
         + crate::flow::UNIFORM_CARRIAGE
         + &crate::interaction::Interaction::sample_source(0, 5, 6, true)
