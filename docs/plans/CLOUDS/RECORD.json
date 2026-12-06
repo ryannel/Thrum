@@ -3879,12 +3879,12 @@
       }
     },
     "WP42": {
-      "definitions": "032c1eff2c576274044f5904d946cb6e69569a624d6287e8cda2bfd8ce49d4d5",
+      "definitions": "7707b367fcf06898f6ab4e3368b5bb365ad8d7ab848c54ada77b2d3429c6b698",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: Bring forward the low-Sun cloud shaping and lig",
-        "at": "2026-12-06T07:59:14Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-06T08:18:47Z"
       }
     }
   },
@@ -4192,11 +4192,15 @@
     {
       "task": "ENVIRONMENT WP1 needs something no plan provides yet. The builder wrote: Bring forward the low-Sun cloud shaping and lighting from CLOUDS WP39, then rerun the unchanged WP1 route on both targets. The builder's handoff, .orchestrate/evidence/ENVIRONMENT/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/environment-c6691ca5 at 79aba7dc5903, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ENVIRONMENT WP1: builder: <where the plan provides it>`.\n\nLead's direction: this is Environment WP1's third stop on the same low-Sun cloud cue, so no more Environment-side experiments on it. CLOUDS just gained WP41 (noon directional light and thin edges, moved ahead of WP38) and is building it now. Decide whether the low-Sun shaping and lighting Environment needs is inside WP41, needs a bounded slice of WP39 moved ahead too, or should be a new bounded Clouds work package. Then make Environment WP1 wait on exactly that, with a clear done-when, keeping the plausible whole-scene bar (references diagnose, never gate). Don't widen Environment WP1's items.\n\nA planner limited to ENVIRONMENT stopped. The end of its report:\nP41 and before WP38. WP41 qualifies two fair-weather noon views. The remaining failure appears during dusk on both targets, when the cloud underside forms repeated parallel bands and loses depth. WP39 can retain its full daylight-to-sunset replay and shared optical-path inspection. [CLOUDS plan](docs/plans/CLOUDS/PLAN.md) \u00b7 [Builder\u2019s handoff](.orchestrate/evidence/ENVIRONMENT/WP1-handoff.md)\n\n**WP42 is done when** CLOUDS delivers a playable renderer/profile checkpoint usable by the forest ground-medium path on Mac Metal and hardware Chrome WebGPU. On each target, watch adjacent actual dusk submissions from the frozen WP1 route at 1280\u00d7720 and recorded speed. The cloud, ground light and hollow mist must read as one plausible mountain evening at shipped-game quality. As the light falls, the thin fringe transmits light, the shaded body retains depth, and repeated parallel contours no longer flatten the bank. Use fixed ticks 225, 238, 246, 275 and 282 to locate a failure. Reference images serve only to diagnose it.\n\nThe project planner should add `CLOUDS:WP42` as ENVIRONMENT WP1\u2019s sole new dependency. Once it lands, the builder can integrate it at the retained `79aba7dc5903` checkpoint, rerun the same route on both targets and refresh the paired committed trace under the existing four items.\n\nI left the plan files untouched. Creating the producer package requires CLOUDS plan edits, which this ENVIRONMENT-only session assigns to the project planner.\n\nBLOCKED: needs CLOUDS's files",
       "at": "2026-12-06T07:59:14Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-06T08:18:47Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T07:59:14Z"
+    "at": "2026-12-06T08:18:47Z"
   },
   "design_history": [
     {
