@@ -42,11 +42,25 @@ pub(super) fn launch(game: Game) -> Result {
                 game.description.save_setup.backend = crate::save::Backend::Browser(browser);
             }
             #[cfg(feature = "multiplayer")]
+            let identity = game
+                .description
+                .multiplayer
+                .is_some()
+                .then(|| game.match_identity())
+                .transpose()
+                .map_err(js)?;
+            #[cfg(feature = "multiplayer")]
             let match_join = canvas
                 .get_attribute("data-join")
                 .map(|ticket| {
                     use super::super::multiplayer::live::MatchTicket;
-                    Ok::<_, Error>((MatchTicket::read(&ticket)?, game.match_identity()?))
+                    let identity = identity.ok_or_else(|| {
+                        Error::invalid(
+                            "match",
+                            "declare Multiplayer::players before joining a match",
+                        )
+                    })?;
+                    Ok::<_, Error>((MatchTicket::read(&ticket)?, identity))
                 })
                 .transpose()
                 .map_err(js)?;
@@ -54,12 +68,8 @@ pub(super) fn launch(game: Game) -> Result {
             let live = match_join.is_some();
             #[cfg(not(feature = "multiplayer"))]
             let live = false;
-            let game = if live {
-                #[cfg(feature = "multiplayer")]
-                let started = game.start_live_match(false, false);
-                #[cfg(not(feature = "multiplayer"))]
-                let started = game.test();
-                started.map_err(js)?
+            let mut game = if live {
+                game.test().map_err(js)?
             } else if let Some(replay) = replay {
                 let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
                 game.open_recording(run).map_err(js)?
@@ -74,6 +84,9 @@ pub(super) fn launch(game: Game) -> Result {
             } else {
                 game.test().map_err(js)?
             };
+            #[cfg(feature = "multiplayer")]
+            game.set_session_identity(identity);
+            let _ = &mut game;
             assets.verify(&game).map_err(js)?;
             #[cfg(feature = "dev")]
             let (game, tools_url) = {

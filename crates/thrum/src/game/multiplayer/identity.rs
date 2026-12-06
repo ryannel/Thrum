@@ -8,7 +8,7 @@ use super::{Game, Result};
 pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
     let description = &game.description;
     let mut hash = Identity(Sha256::new());
-    hash.field(b"thrum-sdk-match-2");
+    hash.field(b"thrum-sdk-match-3");
     hash.field(env!("CARGO_PKG_VERSION").as_bytes());
     hash.field(description.name.as_bytes());
     hash.field(&description.rate.to_le_bytes());
@@ -61,8 +61,9 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
             .map_err(|why| crate::Error::invalid(&description.name, why.to_string()))?;
         hash.field(scene.label.as_bytes());
         hash.field(&names.schema.to_le_bytes());
+        hash.schedule(scene, description.rate);
         let mut callbacks = Vec::new();
-        scene.callback_names(&mut callbacks);
+        scene.auxiliary_callback_names(&mut callbacks);
         hash.number(callbacks.len());
         for callback in callbacks {
             hash.field(callback.as_bytes());
@@ -89,6 +90,68 @@ impl Identity {
 
     fn number(&mut self, value: usize) {
         self.0.update((value as u64).to_le_bytes());
+    }
+
+    fn schedule(&mut self, scene: &crate::scene::Definition, rate: u32) {
+        self.number(scene.first_phase.map_or(0, |phase| phase + 1));
+        self.number(scene.main.len());
+        for (phase, rule) in &scene.main {
+            self.number(phase.map_or(0, |phase| phase + 1));
+            self.rule(rule, rate);
+        }
+        self.rules(&scene.enter, rate);
+        self.rules(&scene.exit, rate);
+        self.number(scene.phases.len());
+        for phase in &scene.phases {
+            self.rules(&phase.enter, rate);
+            self.rules(&phase.exit, rate);
+            match &phase.duration {
+                None => self.field(&[0]),
+                Some(crate::scene::Duration::Fixed(duration)) => {
+                    self.field(&[1]);
+                    self.field(&duration.ticks(rate).to_le_bytes());
+                }
+                Some(crate::scene::Duration::Read(read)) => {
+                    self.field(&[2]);
+                    self.field(read.name.as_bytes());
+                }
+            }
+            match &phase.expiry {
+                None => self.field(&[0]),
+                Some(crate::scene::Expiry::Phase(next)) => {
+                    self.field(&[1]);
+                    self.number(*next);
+                }
+                Some(crate::scene::Expiry::Run(rules)) => {
+                    self.field(&[2]);
+                    self.rules(rules, rate);
+                }
+            }
+        }
+    }
+
+    fn rules(&mut self, rules: &[crate::rule::Rule], rate: u32) {
+        self.number(rules.len());
+        for rule in rules {
+            self.rule(rule, rate);
+        }
+    }
+
+    fn rule(&mut self, rule: &crate::rule::Rule, rate: u32) {
+        self.field(rule.invoke.name.as_bytes());
+        self.field(&[
+            u8::from(rule.control),
+            u8::from(rule.unpredicted),
+            u8::from(rule.even_when_paused),
+        ]);
+        let cadence = rule
+            .cadence
+            .map_or(0, |interval| interval.ticks(rate).max(1));
+        self.field(&cadence.to_le_bytes());
+        self.number(rule.conditions.len());
+        for condition in &rule.conditions {
+            self.field(condition.name.as_bytes());
+        }
     }
 
     fn value(&mut self, value: &dyn crate::runtime::Value) -> Result {

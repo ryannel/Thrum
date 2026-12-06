@@ -89,10 +89,8 @@ pub(super) fn launch(mut game: Game) -> Result {
         .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     game.description.save_setup.backend = backend;
     #[cfg(feature = "multiplayer")]
-    let match_identity = options
-        .table
-        .as_ref()
-        .map(|_| game.match_identity())
+    let match_identity = (game.description.multiplayer.is_some() || options.table.is_some())
+        .then(|| game.match_identity())
         .transpose()?;
     #[cfg(feature = "multiplayer")]
     let live_local = options
@@ -108,8 +106,10 @@ pub(super) fn launch(mut game: Game) -> Result {
             "start in the standard lobby without scene or replay overrides",
         ));
     }
-    let mut game = if let Some(local) = live_local {
-        start_match(game, local)?
+    let mut game = if live_local == Some(true) {
+        start_match(game, true)?
+    } else if live_local == Some(false) {
+        game.test()?
     } else if let Some(replay) = options.replay {
         game.open_recording(crate::Recording::read(replay)?)?
     } else if output.is_some() {
@@ -123,6 +123,8 @@ pub(super) fn launch(mut game: Game) -> Result {
     } else {
         game.test()?
     };
+    #[cfg(feature = "multiplayer")]
+    game.set_session_identity(match_identity);
     if let Some(tick) = options.replay_start {
         if game.playback.is_none() {
             return Err(Error::invalid(

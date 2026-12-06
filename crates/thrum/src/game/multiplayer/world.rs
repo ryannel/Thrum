@@ -380,6 +380,7 @@ impl MatchWorld {
         game.candidate = Candidate {
             attempt: game.candidate.attempt,
             control_emissions: game.candidate.control_emissions.take(),
+            seat_limit: game.candidate.seat_limit,
             ..Candidate::default()
         };
         runtime.publish_initial(&mut game.authority, &mut game.candidate);

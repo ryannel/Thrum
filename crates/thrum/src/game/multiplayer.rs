@@ -10,11 +10,13 @@ mod identity;
 pub(super) mod live;
 pub(crate) mod lobby;
 pub(crate) mod prediction;
+pub(crate) mod screen;
 mod world;
 
 pub use harness::{Link, Peer, TestMatch, TestMatchSetup};
 pub use lobby::{HostPanel, Lobby, StandardLobby};
 pub use prediction::MatchPose;
+pub use screen::{Session, SessionState};
 
 /// Which players may ask to pause a match.
 ///
@@ -62,6 +64,10 @@ pub struct Multiplayer {
 }
 
 impl Multiplayer {
+    pub(super) fn seat_limit(&self) -> usize {
+        *self.players.end()
+    }
+
     /// Declare the range of players for a match, between one and four.
     ///
     /// ```
@@ -365,6 +371,21 @@ impl super::TestGame {
                                 &self.authority.program,
                             );
                         }
+                    } else if let Some((offer, index)) = action.admitted_reply() {
+                        if let Some(reply) =
+                            self.authority
+                                .state
+                                .offers
+                                .reply_at(entry.player, offer, index)
+                        {
+                            input.replies.push(reply);
+                        }
+                    } else if windowed_host
+                        && seat == 0
+                        && input.scene.is_none()
+                        && let Some(scene) = action.admitted_scene_request(&self.authority.program)
+                    {
+                        input.scene = Some(scene);
                     } else if let Some(command) = action.admitted_command(entry.player) {
                         input.commands.push(command);
                     }
@@ -478,7 +499,7 @@ pub(super) mod tests {
                     scene.players().control(reads_crowd).unpredicted();
                 })
         }
-        let Err(error) = TestMatch::new(illegal) else {
+        let Err(error) = TestMatch::fixture(illegal) else {
             panic!("a match cannot predict through Query");
         };
         let error = error.to_string();
@@ -489,7 +510,7 @@ pub(super) mod tests {
             .test()
             .expect("this declaration can still play alone");
 
-        TestMatch::new(opt_out).expect("match starts with the explicit opt-out");
+        TestMatch::fixture(opt_out).expect("match starts with the explicit opt-out");
 
         let reads_events = Game::new("Arena")
             .multiplayer(Multiplayer::players(1..=4))

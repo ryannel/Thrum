@@ -36,8 +36,8 @@ mod input;
 pub(crate) mod multiplayer;
 #[cfg(feature = "multiplayer")]
 pub use multiplayer::{
-    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, StandardLobby, TestMatch,
-    TestMatchSetup,
+    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
+    StandardLobby, TestMatch, TestMatchSetup,
 };
 pub(crate) mod recording;
 pub use recording::Recording;
@@ -520,7 +520,11 @@ impl Game {
             program,
             inputs: TickInputs::default(),
         };
-        let mut candidate = Candidate::default();
+        let mut candidate = Candidate {
+            #[cfg(feature = "multiplayer")]
+            seat_limit: multiplayer.as_ref().map(Multiplayer::seat_limit),
+            ..Candidate::default()
+        };
         runtime.publish_initial(&mut authority, &mut candidate);
         runtime
             .edit_current(&mut authority, &mut candidate)
@@ -598,6 +602,10 @@ impl Game {
             #[cfg(feature = "dev")]
             dev_key,
         };
+        #[cfg(feature = "multiplayer")]
+        {
+            game.screen.session.enabled = game.multiplayer.is_some();
+        }
         game.initialize_settings()?;
         game.record_pose_cuts();
         game.sync_input_state();
@@ -1016,6 +1024,8 @@ impl TestGame {
         self.inputs
             .replies
             .clone_from(self.screen.replies.get_mut());
+        #[cfg(feature = "multiplayer")]
+        self.admit_solo_lobby_setup();
         self.admit_save_input();
         let recording = self.recording.is_some();
         let recorded_attempt = if recording {
@@ -1155,7 +1165,10 @@ impl TestGame {
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
         let mut roster = self.input_roster();
         let seat = if bot {
-            roster.bot_seat([false; SEAT_COUNT])
+            roster.bot_seat(
+                [false; SEAT_COUNT],
+                self.candidate.seat_limit.unwrap_or(SEAT_COUNT),
+            )
         } else {
             roster.person_seat()
         }

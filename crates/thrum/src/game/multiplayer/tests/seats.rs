@@ -15,6 +15,31 @@ const IDENTITY: RuleSetIdentity = RuleSetIdentity([91; 32]);
 #[derive(Resource, Default)]
 pub(in crate::game::multiplayer) struct Arrivals(pub(in crate::game::multiplayer) u32);
 
+#[derive(Resource, Default)]
+pub(in crate::game::multiplayer) struct Award(pub(in crate::game::multiplayer) u32);
+
+fn award_offers(mut offers: Offers<'_, u8>, mut award: ResMut<'_, Award>) {
+    for reply in offers.accept() {
+        award.0 += u32::from(reply.choice);
+    }
+}
+
+fn show_offers(mut ui: Ui<'_>, mut offer: MyOffer<'_, u8>) {
+    if let Some(hand) = offer.open() {
+        ui.modal("Pick one", |ui| {
+            for choice in hand.choices() {
+                if ui
+                    .card(format!("Card {choice}"), "Select")
+                    .key(choice)
+                    .chosen()
+                {
+                    offer.choose(*choice);
+                }
+            }
+        });
+    }
+}
+
 #[expect(
     clippy::needless_pass_by_value,
     reason = "rule parameters are lent by value"
@@ -45,11 +70,13 @@ pub(in crate::game::multiplayer) fn two_seats() -> Game {
 
 pub(in crate::game::multiplayer) fn add_two_seat_rules<S: crate::SceneType>(game: Game) -> Game {
     game.resource(Arrivals::default())
+        .resource(Award::default())
         .scene(|scene: &mut Scene<S>| {
             scene
                 .players()
                 .spawn(|joined: Joined| (Transform2d::at(joined.player.index(), 1),));
-            scene.rules(offer_to_joiners);
+            scene.rules((offer_to_joiners, award_offers));
+            scene.each_frame(show_offers);
         })
 }
 
@@ -217,7 +244,7 @@ fn spawn(joined: Joined) -> impl Spawn {
     (Transform2d::at(joined.player.index(), 1),)
 }
 
-fn with_bots() -> Game {
+fn with_bots<const LIMIT: usize>() -> Game {
     Game::new("Bot stays")
         .add(crate::RulesModule::declared(
             module_path!(),
@@ -227,7 +254,7 @@ fn with_bots() -> Game {
             (None, None, "bot-stays", None),
         ))
         .max_entities(8)
-        .multiplayer(Multiplayer::players(1..=4))
+        .multiplayer(Multiplayer::players(1..=LIMIT))
         .component::<ShotBy>()
         .resource(Filled::default())
         .scene(|scene: &mut Scene| {
@@ -238,9 +265,17 @@ fn with_bots() -> Game {
 
 #[test]
 fn a_person_replaces_the_lowest_bot_on_the_host_replica_and_replay() {
-    let mut table = Table::new(with_bots, true);
-    table.until(|table| table.host.world().game.count::<With<Transform2d>>() == 4);
+    check_bot_replacement::<2>();
+    check_bot_replacement::<4>();
+}
+
+fn check_bot_replacement<const LIMIT: usize>() {
+    let mut table = Table::new(with_bots::<LIMIT>, true);
+    let limit = u32::try_from(LIMIT).unwrap();
+    table.until(|table| table.host.world().game.count::<With<Transform2d>>() == limit);
     let game = &table.host.world().game;
+    assert_eq!(game.players().count(), LIMIT);
+    assert!(game.players().iter().all(|player| player.index() < limit));
     let bot = game.players().iter().nth(1).unwrap();
     assert_eq!(game.players().status(bot), PlayerStatus::Bot);
     let retired = game.character(bot).unwrap();
@@ -265,7 +300,7 @@ fn a_person_replaces_the_lowest_bot_on_the_host_replica_and_replay() {
         recording.digests().find(|&(tick, _)| tick == guest.tick()),
         Some((guest.tick(), guest.digest()))
     );
-    let replay = with_bots()
+    let replay = with_bots::<LIMIT>()
         .play_run(recording.copied_for_replay().unwrap())
         .unwrap();
     assert_eq!(replay.digest(), host.digest());
@@ -282,7 +317,7 @@ fn a_person_replaces_the_lowest_bot_on_the_host_replica_and_replay() {
             .collect::<Vec<_>>()
     };
     let expected = roster(&host.game);
-    assert_eq!(expected.len(), 4);
+    assert_eq!(expected.len(), LIMIT);
     assert_eq!(expected[1].0.index(), 1);
     assert_ne!(expected[1].0, bot);
     assert_ne!(expected[1].2, retired);

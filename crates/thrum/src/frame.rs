@@ -331,6 +331,9 @@ pub struct FrameContext<'a> {
     pub(crate) player: crate::Player,
     pub(crate) replies: &'a RefCell<Vec<crate::input::offer::Reply>>,
     pub(crate) outbox: &'a RefCell<VecDeque<crate::input::command::Message>>,
+    pub(crate) outbox_closed: bool,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) session: &'a crate::game::multiplayer::screen::ScreenSession,
     interface: &'a RefCell<ui::Interface>,
     requested_scene: &'a RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) saves: &'a crate::game::save::Storage,
@@ -830,6 +833,9 @@ pub(crate) struct ScreenState {
     pub(crate) diagnostics: Vec<String>,
     pub(crate) replies: RefCell<Vec<crate::input::offer::Reply>>,
     pub(crate) outbox: RefCell<VecDeque<crate::input::command::Message>>,
+    pub(crate) outbox_closed: bool,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) session: crate::game::multiplayer::screen::ScreenSession,
     pub(crate) interface: RefCell<ui::Interface>,
     pub(crate) requested_scene: RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) requested_restore: RefCell<Option<crate::save::params::RestoreRequest>>,
@@ -961,6 +967,9 @@ impl ScreenState {
                 interface: &self.interface,
                 player: self.player.unwrap_or(crate::Player::FIRST),
                 outbox: &self.outbox,
+                outbox_closed: self.outbox_closed,
+                #[cfg(feature = "multiplayer")]
+                session: &self.session,
                 replies: &self.replies,
                 input: &self.input,
                 looks: &self.looks,

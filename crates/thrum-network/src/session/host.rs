@@ -316,6 +316,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         &mut self.world
     }
 
+    /// Recover the compiled world after the authority has stopped.
+    pub fn into_world(self) -> W {
+        self.world
+    }
+
     /// Authority pacing or terminal state.
     pub fn state(&self) -> HostState {
         self.state

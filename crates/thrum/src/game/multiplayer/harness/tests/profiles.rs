@@ -88,7 +88,7 @@ fn expect_slot(game: &TestGame, best: u16) {
 #[test]
 fn the_profile_lands_before_join_with_or_without_a_datagram_gap() {
     for gap in [false, true] {
-        let mut table = TestMatch::new(lobby).unwrap();
+        let mut table = TestMatch::fixture(lobby).unwrap();
         let fixture = book(7);
         let bytes = crate::save::SlotBytes::encode(&fixture).unwrap().0.len();
         assert!((12 * 1024..12 * 1024 + 128).contains(&bytes));
@@ -134,7 +134,7 @@ fn the_profile_lands_before_join_with_or_without_a_datagram_gap() {
 
 #[test]
 fn confirmed_progress_is_written_for_its_stay_and_invalid_profiles_default() {
-    let mut table = TestMatch::setup(lobby)
+    let mut table = TestMatch::fixture_setup(lobby)
         .with_profile(Book {
             best: 111,
             ..Book::default()

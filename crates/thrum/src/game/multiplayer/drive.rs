@@ -12,7 +12,7 @@ pub(super) fn stage(host: &mut Host<MatchWorld, Wire>, tick: u64) -> Result {
     let world = host.world_mut();
     let mut sample = local_controls(world, Some(0));
     sample.actions.extend(screen_orders(&mut world.game)?);
-    world.game.stage_match_restore(&mut sample.actions);
+    world.game.stage_match_scene(&mut sample.actions)?;
     host.stage_local(tick, sample.axes, sample.actions)
         .map_err(link_error)?;
     host.world_mut().game.sampler.finish();
@@ -37,7 +37,9 @@ pub(super) fn advance_replica(
         }
     }
     if ordered.is_empty() && replica.world().game.my_player().is_ok() {
-        ordered.extend(screen_orders(&mut replica.world_mut().game)?);
+        let game = &mut replica.world_mut().game;
+        game.screen.requested_scene.get_mut().take();
+        ordered.extend(screen_orders(game)?);
     }
     while let Some(action) = ordered.front() {
         match replica.command(action) {
@@ -76,7 +78,42 @@ pub(super) fn advance_replica(
     } else {
         None
     };
+    let closed = matches!(
+        replica.state(),
+        ClientState::Refused(_) | ClientState::Ended(..) | ClientState::Closed(_)
+    );
+    use super::SessionState;
+    let status = match replica.state() {
+        ClientState::Refused(reason) => SessionState::Closed {
+            reason: super::lobby::refusal_message(*reason).into(),
+        },
+        ClientState::Ended(reason, _) => SessionState::Closed {
+            reason: match reason {
+                thrum_network::session::EndReason::Stopped => "The host ended the match.",
+                thrum_network::session::EndReason::AuthorityStep => {
+                    "The host could not continue the match."
+                }
+            }
+            .into(),
+        },
+        ClientState::Closed(reason) => SessionState::Closed {
+            reason: format!("The match connection closed ({reason:?})."),
+        },
+        ClientState::Playing | ClientState::Behind => SessionState::Playing,
+        ClientState::Connecting | ClientState::Negotiating => SessionState::Joining {
+            progress: "Contacting the host",
+        },
+        ClientState::Synchronizing | ClientState::Repairing => SessionState::Joining {
+            progress: "Receiving the match",
+        },
+    };
     let world = replica.world_mut();
+    world.game.screen.session.state = status;
+    world.game.screen.outbox_closed = closed;
+    if closed {
+        world.game.screen.outbox.get_mut().clear();
+        ordered.clear();
+    }
     if let Some(view) = &view
         && view.predicted
         && !view.current.failed
@@ -117,6 +154,13 @@ fn screen_orders(game: &mut TestGame) -> Result<Vec<Sample>> {
         orders.push(Sample::pause(pause));
     }
     game.lobby_orders(&mut orders);
+    let replies = game.screen.replies.get_mut();
+    if !replies.is_empty() {
+        let reply = replies.remove(0);
+        if let Some(index) = game.authority.state.offers.reply_index(&reply) {
+            orders.push(Sample::offer_reply(reply.key().1, index));
+        }
+    }
     let tested = (!game.pending_commands.is_empty()).then(|| game.pending_commands.remove(0));
     let screen = game.screen.outbox.get_mut().pop_front();
     for message in tested.into_iter().chain(screen) {

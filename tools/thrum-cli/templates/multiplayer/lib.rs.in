@@ -1,5 +1,6 @@
 use thrum::prelude::*;
 
+mod art;
 mod rules;
 
 pub fn game() -> Game {
@@ -15,13 +16,53 @@ pub fn game() -> Game {
 fn screen(scene: &mut Scene<rules::Arena>) {
     scene.background(Color::rgb(0.030, 0.044, 0.071));
     scene.camera(Camera2d::fit(24.0, 17.0));
-    scene.each_frame(hud);
+    scene.each_frame((hud, upgrade_cards));
 }
 
-fn hud(mut ui: Ui<'_>, wave: Res<'_, rules::Wave>, players: Players<'_>) {
+fn hud(
+    mut ui: Ui<'_>,
+    wave: Res<'_, rules::Wave>,
+    players: Players<'_>,
+    heroes: Query<'_, (&Player, &rules::Hero)>,
+) {
     ui.top_left(|ui| {
         ui.title(format!("Wave {}", wave.number));
-        ui.text(format!("{} players · {} followers", players.count(), wave.count));
+        let count = players.count();
+        let label = if count == 1 { "player" } else { "players" };
+        ui.text(format!("{count} {label} / {} followers", wave.count));
+        ui.text(format!("Hits {} / Kills {} / Gems {}", wave.hits, wave.kills, wave.gems));
+        ui.text(format!("Upgrades {:?}", wave.upgrades));
+        let mut damage = [0; 4];
+        for (player, hero) in &heroes {
+            damage[player.index() as usize] = hero.damage;
+        }
+        ui.text(format!("Damage {damage:?}"));
+    });
+}
+
+#[derive(LocalActions)]
+struct UpgradeKeys {
+    #[bind(Key::U)]
+    more_damage: Button,
+}
+
+fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>) {
+    let Some(open) = offer.open() else { return };
+    ui.modal("Choose an upgrade", |ui| {
+        for upgrade in open.choices() {
+            let (label, detail) = match upgrade {
+                rules::Upgrade::FasterFire => ("Faster fire", "Shorter time between shots"),
+                rules::Upgrade::MoreDamage => ("More damage", "A stronger shot (U)"),
+                rules::Upgrade::Heal => ("Heal", "Restore full health"),
+            };
+            let card = ui.card(label, detail).key(upgrade);
+            let chosen = if matches!(upgrade, rules::Upgrade::MoreDamage) {
+                card.pressed_by(UpgradeKeys::MORE_DAMAGE).chosen()
+            } else {
+                card.chosen()
+            };
+            if chosen { offer.choose(upgrade.clone()); }
+        }
     });
 }
 
@@ -33,11 +74,15 @@ mod tests {
     fn crowd_plays_alone() -> Result {
         let mut game = game().test()?;
         game.screen().click("Play alone")?;
-        game.step_for(seconds(6))?;
+        game.step_for(seconds(5.5))?;
         assert!(game.in_scene::<rules::Arena>());
         assert_eq!(game.players().count(), 1);
         assert!(game.my_character().is_ok());
+        assert!(game.resource::<rules::Wave>()?.kills > 0);
+        game.screen().choose(rules::Upgrade::MoreDamage)?;
+        game.step_for(seconds(4.5))?;
         assert_eq!(game.resource::<rules::Wave>()?.number, 2);
+        assert_eq!(game.resource::<rules::Wave>()?.upgrades, [1, 0, 0, 0]);
         Ok(())
     }
 
@@ -46,7 +91,7 @@ mod tests {
         let Ok(path) = std::env::var("THRUM_MATCH_TEST_SAVE") else { return Ok(()); };
         let mut game = game().test()?;
         game.screen().click("Play alone")?;
-        game.step_for(seconds(6))?;
+        game.step_for(seconds(10))?;
         let bytes = game.save_bytes(Slot::AUTO)?.expect("the wave saved its checkpoint");
         std::fs::write(path, bytes).expect("write the requested fixture");
         Ok(())

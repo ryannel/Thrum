@@ -1033,10 +1033,10 @@ impl Assembly {
 
 impl TestGame {
     #[cfg(feature = "multiplayer")]
-    pub(super) fn stage_match_restore(
+    pub(super) fn stage_match_scene(
         &mut self,
         actions: &mut Vec<crate::input::frame::session::Sample>,
-    ) {
+    ) -> Result {
         use crate::input::frame::session::Sample;
 
         if let Some(request) = self.screen.requested_restore.get_mut().take()
@@ -1045,20 +1045,32 @@ impl TestGame {
             let bytes = self.storage.slot_bytes(request.save.slot);
             self.queue_restore(scene, request.save, bytes);
         }
-        let Some(restore) = self.restore.as_mut() else {
-            return;
-        };
         let budget = (thrum_transport::DATAGRAM_LIMIT - 96)
             .saturating_sub(actions.iter().map(Sample::wire_bytes).sum::<usize>());
+        let Some(restore) = self.restore.as_mut() else {
+            if let Some(scene) = self.screen.requested_scene.get_mut().as_ref() {
+                let action = Sample::scene_request(scene.as_ref(), &self.authority.program)
+                    .ok_or_else(|| {
+                        Error::invalid(scene.name(), "scene does not fit a match action")
+                    })?;
+                if actions.len() < thrum_network::input_batch::MAX_ACTIONS
+                    && action.wire_bytes() <= budget
+                {
+                    actions.push(action);
+                    self.screen.requested_scene.get_mut().take();
+                }
+            }
+            return Ok(());
+        };
         if actions.len() + 2 > thrum_network::input_batch::MAX_ACTIONS {
-            return;
+            return Ok(());
         }
         let name = restore.save.slot.name();
         if restore.bytes.0.is_empty() || restore.save.slot.check().is_err() {
             self.storage
                 .fail(name, "empty checkpoint or invalid slot name");
             self.restore = None;
-            return;
+            return Ok(());
         }
         let program = &self.authority.program;
         let Some(scene) = Sample::restore_scene(restore.scene.as_ref(), program) else {
@@ -1067,7 +1079,7 @@ impl TestGame {
                 "destination scene does not fit an ordered match action",
             );
             self.restore = None;
-            return;
+            return Ok(());
         };
         let room = Sample::restore_room(name, budget.saturating_sub(6));
         let remaining = restore.bytes.0.len().saturating_sub(restore.offset);
@@ -1081,7 +1093,7 @@ impl TestGame {
             room.min(remaining.saturating_sub(1))
         };
         if count == 0 {
-            return;
+            return Ok(());
         }
         let offset = restore.offset;
         let end = offset + count;
@@ -1096,7 +1108,7 @@ impl TestGame {
             self.storage
                 .fail(name, "restore type or piece does not fit a match action");
             self.restore = None;
-            return;
+            return Ok(());
         };
         actions.push(action);
         if finish {
@@ -1105,6 +1117,7 @@ impl TestGame {
         } else {
             restore.offset = end;
         }
+        Ok(())
     }
 
     fn queue_restore(

@@ -29,6 +29,9 @@ use crate::{Error, TestGame, input::frame::session::Wire};
 use crate::input::frame::session::Sample;
 
 #[cfg(feature = "play")]
+mod screen;
+
+#[cfg(feature = "play")]
 pub(in crate::game) struct MatchTicket {
     carrier: Ticket,
     windowed: bool,
@@ -59,6 +62,8 @@ pub(in crate::game) enum RunningGame {
     Listen(Box<Listen>),
     #[cfg(feature = "play")]
     Guest(Box<Guest>),
+    #[cfg(feature = "play")]
+    Switching,
 }
 
 #[cfg(target_os = "macos")]
@@ -72,8 +77,11 @@ pub(in crate::game) struct Listen {
 
 #[cfg(feature = "play")]
 pub(in crate::game) struct Guest {
-    session: super::prediction::Replica,
+    session: Option<super::prediction::Replica>,
+    ticket: Ticket,
     ordered: VecDeque<Sample>,
+    returning: Option<thrum_network::session::PlayerToken>,
+    retry_at: u64,
 }
 
 impl Deref for RunningGame {
@@ -86,7 +94,9 @@ impl Deref for RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(host) => &host.session.world().game,
             #[cfg(feature = "play")]
-            Self::Guest(peer) => &peer.session.world().game,
+            Self::Guest(peer) => &peer.session().world().game,
+            #[cfg(feature = "play")]
+            Self::Switching => unreachable!("match role is being replaced"),
         }
     }
 }
@@ -99,7 +109,16 @@ impl DerefMut for RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(host) => &mut host.session.world_mut().game,
             #[cfg(feature = "play")]
-            Self::Guest(peer) => &mut peer.session.world_mut().game,
+            Self::Guest(peer) => {
+                &mut peer
+                    .session
+                    .as_mut()
+                    .expect("guest session")
+                    .world_mut()
+                    .game
+            }
+            #[cfg(feature = "play")]
+            Self::Switching => unreachable!("match role is being replaced"),
         }
     }
 }
@@ -107,11 +126,16 @@ impl DerefMut for RunningGame {
 impl RunningGame {
     #[cfg(target_os = "macos")]
     pub(in crate::game) fn listen(
-        game: TestGame,
+        mut game: TestGame,
         identity: RuleSetIdentity,
         address: std::net::SocketAddr,
         windowed: bool,
     ) -> Result<Self> {
+        #[cfg(feature = "play")]
+        if windowed && game.screen.session.home.is_none() {
+            game.save_session_home(mode_identity(identity, true))?;
+        }
+        let _ = &mut game;
         let carrier = thrum_transport::native::Host::start(address, Profile::default())
             .map_err(drive::link_error)?;
         let settings = Settings::default();
@@ -140,15 +164,25 @@ impl RunningGame {
 
     #[cfg(feature = "play")]
     pub(in crate::game) fn join(
-        game: TestGame,
+        mut game: TestGame,
         identity: RuleSetIdentity,
         ticket: &MatchTicket,
     ) -> Result<Self> {
-        #[cfg(target_arch = "wasm32")]
-        use thrum_transport::browser::connect;
-        #[cfg(target_os = "macos")]
-        use thrum_transport::native::connect;
-        let link = connect(&ticket.carrier, Profile::default()).map_err(drive::link_error)?;
+        let link = guest_link(&ticket.carrier)?;
+        game.save_session_home(mode_identity(identity, ticket.windowed))?;
+        Self::join_link(game, identity, ticket, link, 0)
+    }
+
+    #[cfg(feature = "play")]
+    fn join_link(
+        mut game: TestGame,
+        identity: RuleSetIdentity,
+        ticket: &MatchTicket,
+        link: thrum_transport::Link,
+        now: u64,
+    ) -> Result<Self> {
+        let mode = if ticket.windowed { "listen" } else { "serve" };
+        game.screen.session.last_ticket = Some(format!("{mode}/{}", ticket.carrier));
         let world = MatchWorld::new(
             game,
             mode_identity(identity, ticket.windowed),
@@ -157,15 +191,20 @@ impl RunningGame {
                 windowed_host: ticket.windowed,
             },
         );
-        let session = super::prediction::connect(world, link, 0);
+        let session = super::prediction::connect(world, link, now);
         Ok(Self::Guest(Box::new(Guest {
-            session,
+            session: Some(session),
+            ticket: ticket.carrier.clone(),
             ordered: VecDeque::new(),
+            returning: None,
+            retry_at: 0,
         })))
     }
 
     pub(in crate::game) fn advance_match(&mut self, now: Duration) -> Result<Option<u32>> {
         let now = micros(now);
+        #[cfg(feature = "play")]
+        self.apply_screen_request(now)?;
         let before = self.committed_tick();
         match self {
             #[cfg(feature = "play")]
@@ -173,15 +212,9 @@ impl RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(host) => host.advance(now)?,
             #[cfg(feature = "play")]
-            Self::Guest(peer) => {
-                drive::advance_replica(
-                    &mut peer.session,
-                    &mut peer.ordered,
-                    now,
-                    Settings::default().catch_up,
-                    |_| {},
-                )?;
-            }
+            Self::Guest(peer) => peer.advance(now)?,
+            #[cfg(feature = "play")]
+            Self::Switching => unreachable!("match role is being replaced"),
         }
         Ok(Some(
             u32::try_from(self.committed_tick().saturating_sub(before)).unwrap_or(u32::MAX),
@@ -200,8 +233,55 @@ impl RunningGame {
             Self::Solo(_) => None,
             #[cfg(target_os = "macos")]
             Self::Listen(host) => Some(host.session.playout(now)),
-            Self::Guest(peer) => peer.session.playout(now),
+            Self::Guest(peer) => peer.session().playout(now),
+            Self::Switching => unreachable!("match role is being replaced"),
         }
+    }
+}
+
+#[cfg(feature = "play")]
+fn guest_link(ticket: &Ticket) -> Result<thrum_transport::Link> {
+    #[cfg(target_arch = "wasm32")]
+    use thrum_transport::browser::connect;
+    #[cfg(target_os = "macos")]
+    use thrum_transport::native::connect;
+    connect(ticket, Profile::default()).map_err(drive::link_error)
+}
+
+#[cfg(feature = "play")]
+impl Guest {
+    fn session(&self) -> &super::prediction::Replica {
+        self.session.as_ref().expect("guest session")
+    }
+
+    fn advance(&mut self, now: u64) -> Result {
+        use thrum_network::session::ClientState;
+        use thrum_transport::CloseReason;
+
+        if matches!(
+            self.session().state(),
+            ClientState::Closed(CloseReason::TimedOut | CloseReason::Transport)
+        ) && let Some(token) = self.session().token().or(self.returning)
+            && now >= self.retry_at
+        {
+            self.retry_at = now.saturating_add(500_000);
+            if let Ok(link) = guest_link(&self.ticket) {
+                let world = self.session.take().expect("guest session").into_world();
+                self.session = Some(super::prediction::connect(world, link, now).with_token(token));
+                self.returning = Some(token);
+            }
+        }
+        drive::advance_replica(
+            self.session.as_mut().expect("guest session"),
+            &mut self.ordered,
+            now,
+            Settings::default().catch_up,
+            |_| {},
+        )?;
+        if self.session().token().is_some() {
+            self.returning = None;
+        }
+        Ok(())
     }
 }
 
@@ -218,7 +298,11 @@ impl Listen {
             let ticket = format!("{mode}/{ticket}");
             writeln!(std::io::stdout().lock(), "Match ticket {ticket}")
                 .map_err(drive::link_error)?;
-            self.session.world_mut().game.lobby_ticket(ticket);
+            self.session.world_mut().game.lobby_ticket(ticket.clone());
+            self.session.world_mut().game.screen.session.state = super::SessionState::Hosting {
+                ticket: Some(ticket),
+                players: self.session.world().game.players().count(),
+            };
             self.ticket_announced = true;
         }
         if !self.started {
@@ -244,6 +328,12 @@ impl Listen {
             }
         }
         self.session.advance(now, self.session.world().tick());
+        let players = self.session.world().game.players().count();
+        if let super::SessionState::Hosting { players: count, .. } =
+            &mut self.session.world_mut().game.screen.session.state
+        {
+            *count = players;
+        }
         Ok(())
     }
 }
@@ -260,6 +350,7 @@ impl Game {
         identity::describe(self)
     }
 
+    #[cfg(target_os = "macos")]
     pub(in crate::game) fn start_live_match(
         self,
         local: bool,

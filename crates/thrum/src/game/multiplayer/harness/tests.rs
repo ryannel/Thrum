@@ -1,10 +1,147 @@
 use thrum_network::session::{ClientState, Refusal};
 
-use super::super::tests::seats::{Arrivals, two_seats};
+use super::super::tests::seats::{Arrivals, Award, two_seats};
 use crate::prelude::*;
 
 #[derive(Scene, Default)]
 struct Arena;
+
+#[derive(Scene, Default)]
+struct Menu;
+
+fn request_arena(mut ui: Ui<'_>, mut request: Request<'_>) {
+    if ui.button("Enter arena").clicked() {
+        request.scene(Arena);
+    }
+}
+
+fn menu_game() -> Game {
+    Game::new("Menu")
+        .multiplayer(Multiplayer::players(1..=2))
+        .scene(|scene: &mut Scene<Menu>| {
+            scene.accepts::<Arena>();
+            scene.each_frame(request_arena);
+        })
+        .scene(|_: &mut Scene<Arena>| {})
+}
+
+fn count_sketch() {}
+
+fn sketch() -> Game {
+    Game::new("Sketch")
+        .multiplayer(Multiplayer::players(1..=2))
+        .scene(|scene: &mut Scene| {
+            scene.rules(count_sketch);
+        })
+}
+
+fn checked_sketch() -> Game {
+    sketch().add(crate::RulesModule::declared(
+        module_path!(),
+        module_path!(),
+        None,
+        None,
+        (None, None, "checked-sketch", None),
+    ))
+}
+
+#[test]
+fn match_start_requires_a_declared_rules_module() {
+    sketch().test().unwrap().step().unwrap();
+    let Err(error) = TestMatch::new(sketch) else {
+        panic!("match admitted a sketch")
+    };
+    assert!(error.to_string().contains("count_sketch"), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(".add(rules_module!(crate::rules))"),
+        "{error}"
+    );
+    let mut table = TestMatch::new(checked_sketch).unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(table.peer(peer).my_player().is_ok());
+    assert!(table.digests_agree());
+}
+
+#[test]
+fn an_ordinary_scene_request_is_admitted_from_the_listen_host_only() {
+    let mut solo = menu_game().test().unwrap();
+    solo.screen().click("Enter arena").unwrap();
+    solo.step().unwrap();
+    assert!(solo.in_scene::<Arena>());
+
+    let mut table = TestMatch::fixture(menu_game).unwrap();
+    let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
+    table.step_for(seconds(1)).unwrap();
+    table.peer(peer).screen().click("Enter arena").unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(table.host().in_scene::<Menu>());
+    assert!(table.peer(peer).in_scene::<Menu>());
+
+    table.host().screen().click("Enter arena").unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(table.host().in_scene::<Arena>());
+    assert!(table.peer(peer).in_scene::<Arena>());
+    assert!(table.digests_agree());
+}
+
+#[derive(Resource, Default)]
+struct EditRate(u32);
+
+#[derive(Resource, Default)]
+struct EditTotal(u32);
+
+fn accumulate(rate: Res<'_, EditRate>, mut total: ResMut<'_, EditTotal>) {
+    total.0 += rate.0;
+}
+
+fn edited_game() -> Game {
+    Game::new("Table edits")
+        .max_entities(2)
+        .multiplayer(Multiplayer::players(1..=2))
+        .component::<Transform2d>()
+        .resource(EditRate::default())
+        .resource(EditTotal::default())
+        .scene(|scene: &mut Scene| {
+            scene.rules(accumulate);
+        })
+}
+
+#[test]
+fn table_edits_share_one_boundary_with_a_delayed_peer() {
+    let mut table = TestMatch::fixture(edited_game).unwrap();
+    let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
+    table.step_for(seconds(1)).unwrap();
+    let tick = table.host().committed_tick();
+    assert!(table.peer(peer).committed_tick() < tick);
+    table.set_resource(EditRate(1)).unwrap();
+    let entity = table.spawn((Transform2d::at(1, 2),)).unwrap();
+    table.set(entity, Transform2d::at(3, 4)).unwrap();
+    table
+        .run(|mut total: ResMut<'_, EditTotal>| total.0 = 5)
+        .unwrap();
+    assert_eq!(table.host().committed_tick(), tick);
+    assert_eq!(table.peer(peer).committed_tick(), tick);
+    assert_eq!(
+        table
+            .peer(peer)
+            .get::<Transform2d>(entity)
+            .unwrap()
+            .position,
+        vec2(3, 4)
+    );
+    for _ in 0..60 {
+        table.step_for(seconds(1.0 / 60.0)).unwrap();
+        assert!(table.digests_agree());
+        let peer_game = table.peer(peer);
+        assert_eq!(
+            u64::from(peer_game.resource::<EditTotal>().unwrap().0),
+            5 + peer_game.committed_tick() - tick
+        );
+    }
+}
 
 fn picture_game() -> Game {
     Game::new("Pictures")
@@ -21,7 +158,7 @@ fn picture_game() -> Game {
 
 #[test]
 fn host_and_guest_register_independent_frame_callbacks() {
-    let mut table = TestMatch::new(picture_game).unwrap();
+    let mut table = TestMatch::fixture(picture_game).unwrap();
     assert!(table.host().screen().has_text("Picture 1"));
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
     assert!(table.peer(peer).my_player().is_err());
@@ -44,7 +181,7 @@ fn lobby_game() -> Game {
 
 #[test]
 fn public_match_join_reports_full_and_token_resumes_the_same_stay() {
-    let mut table = TestMatch::new(lobby_game).unwrap();
+    let mut table = TestMatch::fixture(lobby_game).unwrap();
     table.host().start().unwrap();
     table.step_for(seconds(0.25)).unwrap();
     assert!(table.host().in_scene::<Arena>());
@@ -96,6 +233,12 @@ fn public_match_join_reports_full_and_token_resumes_the_same_stay() {
     assert_eq!(table.peer(peer).my_character().unwrap(), character);
     assert_eq!(table.peer(peer).offer::<u8>(player).unwrap().offer, offer);
     assert!(table.digests_agree());
+    table.peer(peer).screen().choose(2u8).unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert_eq!(table.host().resource::<Award>().unwrap().0, 2);
+    assert_eq!(table.peer(peer).resource::<Award>().unwrap().0, 2);
+    assert!(table.peer(peer).offer::<u8>(player).is_none());
+    assert!(table.digests_agree());
     table.set_resource(Arrivals(23)).unwrap();
     assert_eq!(table.host().resource::<Arrivals>().unwrap().0, 23);
     assert_eq!(table.peer(peer).resource::<Arrivals>().unwrap().0, 23);
@@ -116,8 +259,19 @@ fn unmodified_solo_rules_run_without_session_from_the_same_lobby() {
     assert_eq!(solo.players().count(), 1);
     assert!(solo.my_character().is_ok());
     // The seat rehearsal does not require the standard lobby to start a game.
-    let mut table = TestMatch::new(two_seats).unwrap();
+    let mut table = TestMatch::fixture(two_seats).unwrap();
     assert_eq!(table.host().players().count(), 1);
+}
+
+#[test]
+fn solo_uses_the_same_offer_choice_as_the_returning_guest() {
+    let mut solo = lobby_game()
+        .start(std::sync::Arc::new(Arena), 0, crate::game::DEFAULT_HISTORY)
+        .unwrap();
+    solo.step_for(seconds(0.4)).unwrap();
+    solo.screen().choose(2u8).unwrap();
+    solo.step_for(seconds(0.5)).unwrap();
+    assert_eq!(solo.resource::<Award>().unwrap().0, 2);
 }
 
 #[derive(Save)]
@@ -187,7 +341,7 @@ fn journey() -> Game {
 #[test]
 fn a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest() {
     for (resume, expected) in [(true, 23), (false, 1)] {
-        let mut table = TestMatch::setup(journey)
+        let mut table = TestMatch::fixture_setup(journey)
             .with_save(Slot::AUTO, Checkpoint(23))
             .start_match_with_no_window()
             .unwrap();
@@ -292,7 +446,7 @@ fn lose_datagrams(table: &mut TestMatch, peer: Peer, lose: bool) {
 
 #[test]
 fn a_late_press_and_one_across_neutral_are_each_admitted_once() {
-    let mut table = TestMatch::new(press_game).unwrap();
+    let mut table = TestMatch::fixture(press_game).unwrap();
     let peer = table.join(Link::default()).unwrap();
     table.step_for(seconds(1)).unwrap();
     for (count, outage) in [(1, seconds(0.1)), (2, seconds(0.65))] {
@@ -311,7 +465,7 @@ fn a_late_press_and_one_across_neutral_are_each_admitted_once() {
 
 #[test]
 fn dropped_frames_through_unpause_do_not_revive_a_paused_press() {
-    let mut table = TestMatch::new(press_game).unwrap();
+    let mut table = TestMatch::fixture(press_game).unwrap();
     let peer = table.join(Link::default()).unwrap();
     table.step_for(seconds(1)).unwrap();
     for _ in 0..5 {

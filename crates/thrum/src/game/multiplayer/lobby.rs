@@ -218,6 +218,7 @@ pub(super) struct Panel {
     ready_requested: Option<bool>,
     can_configure: bool,
     setup_requested: Option<ValueRef>,
+    paste_prompt: bool,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -252,6 +253,12 @@ struct LobbyKeys {
     start: crate::Button,
     #[bind(crate::Key::C)]
     resume: crate::Button,
+    #[bind(crate::Key::H)]
+    host: crate::Button,
+    #[bind(crate::Key::J)]
+    join: crate::Button,
+    #[bind(crate::Key::B)]
+    back: crate::Button,
 }
 
 fn picture(
@@ -259,8 +266,29 @@ fn picture(
     players: Players<'_>,
     mut panel: Screen<'_, Panel>,
     mut request: Request<'_>,
+    mut session: super::Session<'_>,
 ) {
     ui.title("Lobby");
+    if let Some(ticket) = session.dropped_ticket() {
+        session.join(ticket);
+    }
+    if let super::SessionState::Closed { reason } = session.state() {
+        ui.text(reason);
+        if session.can_retry() && ui.button("Try again").clicked() {
+            session.retry();
+        }
+        if ui.button("Back").pressed_by(LobbyKeys::BACK).clicked() {
+            session.leave();
+        }
+        return;
+    }
+    if let super::SessionState::Joining { progress } = session.state() {
+        ui.text(*progress);
+        if ui.button("Back").pressed_by(LobbyKeys::BACK).clicked() {
+            session.leave();
+        }
+        return;
+    }
     if let Some(refused) = panel.refused {
         ui.text(refusal_message(refused));
         return;
@@ -297,11 +325,21 @@ fn picture(
     {
         panel.enter = Some(Entry::Checkpoint);
     }
-    if let Some(start) = &panel.solo_start {
+    if panel.solo_start.is_some() {
+        if session.can_host() && ui.button("Host").pressed_by(LobbyKeys::HOST).clicked() {
+            session.host();
+        }
+        if ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
+            panel.paste_prompt = true;
+        }
+        if panel.paste_prompt {
+            ui.text("Paste the host's ticket to join.");
+        }
         if ui
             .button("Play alone")
             .pressed_by(LobbyKeys::START)
             .clicked()
+            && let Some(start) = &panel.solo_start
         {
             request.described_scene(Arc::clone(start));
         }
@@ -321,6 +359,18 @@ pub(super) const fn refusal_message(reason: Refusal) -> &'static str {
 }
 
 impl TestGame {
+    #[cfg(feature = "play")]
+    pub(in crate::game) fn return_to_solo_lobby(&mut self) {
+        self.match_screen = None;
+        self.screen.player = self.players().iter().next();
+        self.screen.match_saves = Default::default();
+        self.screen.set_value(Panel::default());
+        #[cfg(feature = "dev")]
+        {
+            self.dev_access = crate::game::dev::Access::Solo;
+        }
+    }
+
     /// Press Start in the standard lobby. The scene request is admitted on the match clock.
     ///
     /// # Errors
@@ -427,6 +477,19 @@ impl TestGame {
         }
     }
 
+    pub(in crate::game) fn admit_solo_lobby_setup(&mut self) {
+        let Some(mut panel) = self.screen.setting_clone::<Panel>() else {
+            return;
+        };
+        if panel.solo_start.is_some()
+            && self.screen.requested_scene.get_mut().is_some()
+            && let Some(setup) = panel.setup_requested.take()
+        {
+            self.inputs.settings.push(setup);
+            self.screen.set_value(panel);
+        }
+    }
+
     pub(super) fn admit_ready(
         &self,
         ready: bool,
@@ -462,6 +525,9 @@ impl TestGame {
             ..Panel::default()
         });
         self.match_screen = Some(MatchScreen::Loading);
+        self.screen.session.state = super::SessionState::Closed {
+            reason: refusal_message(reason).into(),
+        };
     }
 
     pub(super) fn controls_lobby(&self, player: crate::Player) -> bool {

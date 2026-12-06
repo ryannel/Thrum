@@ -153,6 +153,10 @@ impl Definition {
                 list_rules(rules, names);
             }
         }
+        self.auxiliary_callback_names(names);
+    }
+
+    pub(crate) fn auxiliary_callback_names(&self, names: &mut Vec<&'static str>) {
         if let Some((_, spawn)) = &self.player_spawn {
             names.push(spawn.name);
         }

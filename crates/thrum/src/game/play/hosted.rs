@@ -1184,6 +1184,15 @@ impl FrameWorld for World {
                 }
                 #[cfg(feature = "ui")]
                 DeviceEvent::Interface(event) => {
+                    #[cfg(feature = "multiplayer")]
+                    if let thrum_ui::Event::Text(text, thrum_ui::TextSource::Paste) = &event
+                        && game.screen.session.enabled
+                        && (text.trim().starts_with("listen/") || text.trim().starts_with("serve/"))
+                    {
+                        *game.screen.session.dropped_ticket.get_mut() =
+                            Some(text.trim().to_owned());
+                        continue;
+                    }
                     if let Some(interface) = &self.interface {
                         interface
                             .lock()
@@ -1234,6 +1243,8 @@ impl FrameWorld for World {
             }
         }
         #[cfg(feature = "multiplayer")]
+        let was_in_match = running.is_match();
+        #[cfg(feature = "multiplayer")]
         if let Some(completed) = running
             .advance_match(now)
             .map_err(|why| FrameError::World(why.to_string()))?
@@ -1257,6 +1268,11 @@ impl FrameWorld for World {
                 projection_lost_ticks: 0,
                 skipped_publications: 0,
             });
+        }
+        #[cfg(feature = "multiplayer")]
+        if was_in_match {
+            self.clock.pause();
+            sync_clock_pause(&mut self.clock, running.authority.state.paused(), now)?;
         }
         let game: &mut TestGame = &mut running;
         let paused = game.authority.state.paused();

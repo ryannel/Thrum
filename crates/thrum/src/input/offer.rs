@@ -28,6 +28,29 @@ pub struct OfferId {
     ordinal: u64,
 }
 
+#[cfg(feature = "multiplayer")]
+impl OfferId {
+    pub(crate) fn match_bytes(self, index: u64) -> [u8; 24] {
+        let mut bytes = [0; 24];
+        bytes[..8].copy_from_slice(&self.entry.to_le_bytes());
+        bytes[8..16].copy_from_slice(&self.ordinal.to_le_bytes());
+        bytes[16..].copy_from_slice(&index.to_le_bytes());
+        bytes
+    }
+
+    pub(crate) fn match_choice(bytes: &[u8]) -> Option<(Self, usize)> {
+        let (id, index) = bytes.split_at_checked(16)?;
+        let (entry, ordinal) = id.split_at_checked(8)?;
+        Some((
+            Self {
+                entry: u64::from_le_bytes(entry.try_into().ok()?),
+                ordinal: u64::from_le_bytes(ordinal.try_into().ok()?),
+            },
+            usize::try_from(u64::from_le_bytes(index.try_into().ok()?)).ok()?,
+        ))
+    }
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(remote = "OfferId")]
 pub(crate) struct RecordingOffer {
@@ -635,6 +658,33 @@ impl Book {
                 .map(|card| card.any().downcast_ref::<T>().expect("typed hand").clone())
                 .collect(),
         })
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn reply_index(&self, reply: &Reply) -> Option<u64> {
+        let (offer, hand) = self.front(reply.player, reply.kind())?;
+        if offer.id != reply.offer {
+            return None;
+        }
+        let index = hand
+            .cards
+            .as_ref()?
+            .iter()
+            .position(|card| card.equals(reply.choice()))?;
+        u64::try_from(index).ok()
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn reply_at(&self, player: Player, offer: OfferId, index: usize) -> Option<Reply> {
+        let entry = self.entries.iter().find(|entry| entry.id == offer)?;
+        let hand = entry.hands.iter().find(|hand| hand.player == player)?;
+        let choice = Arc::clone(hand.cards.as_ref()?.get(index)?);
+        let reply = Reply {
+            player,
+            offer,
+            choice,
+        };
+        self.valid(&reply).then_some(reply)
     }
 
     pub(crate) fn missing(&self, name: &str) -> Vec<Asked> {

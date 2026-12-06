@@ -19,11 +19,13 @@ const LOBBY_READY: u32 = 4;
 const LOBBY_CONTINUE: u32 = 5;
 const LOBBY_SETUP: u32 = 6;
 const PROFILE_PIECE: u32 = 9;
+const OFFER_REPLY: u32 = 10;
+const SCENE_REQUEST: u32 = 11;
 mod restore;
 pub(crate) use restore::take_restore;
 use restore::{RESTORE_PIECE, RESTORE_SCENE};
 
-const FIRST_COMMAND: u32 = 10;
+const FIRST_COMMAND: u32 = 12;
 const RADIX: u64 = 65_535;
 const AXIS_MAX: i32 = 32_767;
 const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
@@ -87,6 +89,8 @@ impl ActionWire<Sample> for Wire {
             LOBBY_START | LOBBY_CONTINUE if view.payload.is_empty() => None,
             LOBBY_READY if matches!(view.payload, [0 | 1]) => None,
             RESTORE_PIECE | RESTORE_SCENE => None,
+            SCENE_REQUEST if view.payload.len() >= 2 => None,
+            OFFER_REPLY if view.payload.len() == 24 => None,
             PROFILE_PIECE
                 if view.payload.len() > 8
                     && view.payload.len() <= 8 + crate::game::save::profile::CHUNK =>
@@ -123,6 +127,21 @@ impl ActionWire<Sample> for Wire {
 }
 
 impl Sample {
+    pub(crate) fn offer_reply(offer: crate::OfferId, index: u64) -> Self {
+        Self {
+            schema: OFFER_REPLY,
+            bytes: SmallVec::from_slice(&offer.match_bytes(index)),
+            value: None,
+        }
+    }
+
+    pub(crate) fn admitted_reply(&self) -> Option<(crate::OfferId, usize)> {
+        if self.schema != OFFER_REPLY {
+            return None;
+        }
+        crate::OfferId::match_choice(&self.bytes)
+    }
+
     pub(crate) fn profile_piece(total: u32, offset: u32, content: &[u8]) -> Self {
         let mut bytes = SmallVec::with_capacity(8 + content.len());
         bytes.extend_from_slice(&total.to_le_bytes());

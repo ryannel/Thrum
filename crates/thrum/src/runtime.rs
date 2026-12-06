@@ -784,6 +784,7 @@ pub(crate) struct Candidate {
     pub(crate) edit_pool: Arc<Mutex<crate::entity::EditPool>>,
     pub(crate) player_edits: Vec<crate::player::PlayerEdit>,
     pub(crate) reserved_seats: [bool; crate::player::SEAT_COUNT],
+    pub(crate) seat_limit: Option<usize>,
 }
 
 impl Candidate {

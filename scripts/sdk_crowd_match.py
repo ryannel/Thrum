@@ -12,7 +12,7 @@ import tempfile
 from urllib.parse import urlencode
 
 import background_launch
-from sdk_outside_game import ROOT, capture, installed, key, process, read_json, run, wait_for, wake_display
+from sdk_outside_game import ROOT, capture, capture_matching, installed, key, process, read_json, run, wait_for, wake_display
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
 NATIVE_START_TIMEOUT = 720
@@ -136,6 +136,21 @@ def first_drawn_wave(rows):
     raise AssertionError("the late joiner did not draw the current wave")
 
 
+def tap(folder, button):
+    key(folder, f"down {button}")
+    key(folder, f"up {button}")
+
+
+def lobby_picture(folder, child, output, label, *text):
+    record = capture_matching(folder, child, label,
+                              lambda frame: all(value in frame["world"]["ui_text"] for value in text),
+                              timeout=45)
+    picture = folder / record["picture"]
+    shutil.copyfile(picture, output / f"{label}.png")
+    shutil.copyfile(picture.with_suffix(".json"), output / f"{label}.json")
+    return record
+
+
 def windowed(tool, game, work, env, output, url):
     run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_plays_alone"], game, env)
     with ExitStack() as stack:
@@ -144,20 +159,32 @@ def windowed(tool, game, work, env, output, url):
         host_log.unlink(missing_ok=True)
         wake_display(host_log)
         recording = work / "match.run"
-        host = native_window(stack, tool, host_log, game, env, host_folder, "--host", "--record", recording)
+        host = native_window(stack, tool, host_log, game, env, host_folder, "--record", recording)
+        lobby_picture(host_folder, host, output, "fresh-mac-lobby", "Play alone", "Host", "Join")
+        tap(host_folder, "H")
         ticket = announced(host, host_log, "Match ticket ")
         (output / "ticket.txt").write_text(ticket + "\n")
         host_ready = capture(host_folder, "lobby", host)
         assert "Start" in host_ready["world"]["ui_text"]
-        key(host_folder, "down F")
-        key(host_folder, "up F")
+        tap(host_folder, "F")
         (host_folder / "trace.request").write_text("trace")
         wait_for_rows(host_folder, output, host, "the host to reach the next wave before joining",
                       lambda row: "Wave 2" in row["ui_text"], timeout=30)
-        peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder, "--join", ticket)
+        peer = native_window(stack, tool, output / "second-mac.log", game, env, peer_folder)
+        lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
+        tap(peer_folder, "J")
+        lobby_picture(peer_folder, peer, output, "paste-ticket-lobby", "Paste the host's ticket to join.")
+        key(peer_folder, f"paste serve/{ticket.split('/', 1)[1]}")
+        lobby_picture(peer_folder, peer, output, "refused-lobby", "This game uses a different rule set.",
+                      "Try again", "Back")
+        tap(peer_folder, "B")
+        lobby_picture(peer_folder, peer, output, "recovered-lobby", "Join", "Play alone")
+        tap(peer_folder, "J")
+        key(peer_folder, f"paste {ticket}")
         (peer_folder / "trace.request").write_text("trace")
         wait_for_rows(peer_folder, output, peer, "second Mac's late join",
                       lambda row: row["match"]["local_seat"] == 1, timeout=NATIVE_START_TIMEOUT)
+        (output / "match-config.json").write_text(json.dumps({"upgrade": True}))
         chrome = browser(stack, ready_browser(url, ticket), work, output)
         browser_result(chrome, output, lambda: (output / "chrome-in-play").is_file(), "Chrome's late join")
         key(host_folder, "down A")
@@ -165,7 +192,8 @@ def windowed(tool, game, work, env, output, url):
         trace = read_browser(chrome, output)
         key(host_folder, "up A")
         key(peer_folder, "up D")
-        match = confirmed(trace, state_rows(host_folder), state_rows(peer_folder))
+        host_rows, peer_rows = state_rows(host_folder), state_rows(peer_folder)
+        match = confirmed(trace, host_rows, peer_rows)
         assert [row["local_seat"] for row in match] == [2, 0, 1]
         assert trace[0]["match"]["scene_type"].endswith("::Arena")
         native_trace = state_rows(peer_folder)
@@ -174,10 +202,19 @@ def windowed(tool, game, work, env, output, url):
         before = {hero["seat"]: hero["position"] for hero in trace[0]["match"]["roster"]}
         after = {hero["seat"]: hero["position"] for hero in match[0]["roster"]}
         assert after[0][0] < before[0][0] and after[1][0] > before[1][0] and after[2][1] > before[2][1], (before, after)
+        selected = match[0]["commit_tick"]
+        compared = [next(row for row in trace if row["match"]["commit_tick"] == selected),
+                    host_rows[selected], peer_rows[selected]]
+        for row in compared:
+            assert "Upgrades [0, 0, 1, 0]" in row["ui_text"], row
+            assert "Damage [1, 1, 2, 0]" in row["ui_text"], row
+            combat = next(line for line in row["ui_text"] if line.startswith("Hits "))
+            assert int(combat.split()[4]) > 0, combat
+        (output / "common-crowd-state.json").write_text(json.dumps(compared, indent=2) + "\n")
         assert chrome.poll() in (None, 0)
         (output / "window-common.json").write_text(json.dumps(match, indent=2) + "\n")
-        (output / "mac-host-trace.json").write_text(json.dumps(state_rows(host_folder), indent=2) + "\n")
-        (output / "mac-peer-trace.json").write_text(json.dumps(state_rows(peer_folder), indent=2) + "\n")
+        (output / "mac-host-trace.json").write_text(json.dumps(host_rows, indent=2) + "\n")
+        (output / "mac-peer-trace.json").write_text(json.dumps(peer_rows, indent=2) + "\n")
         capture(host_folder, "native-play", host)
         for file in ("native-play.json", "native-play.png"):
             shutil.copyfile(host_folder / file, output / file)
@@ -231,7 +268,8 @@ def serve(tool, game, work, env, output, url):
         with ExitStack() as stack:
             host_log = proof / "windowless-host.log"
             host_log.unlink(missing_ok=True)
-            host = stack.enter_context(process(host_log, [tool, "serve", "--slot-directory", slots, "--match-trace", tracefile], game, host_env))
+            host = stack.enter_context(process(host_log, [tool, "serve", "--port", "0",
+                "--slot-directory", slots, "--match-trace", tracefile], game, host_env))
             ticket = announced(host, host_log, "Match ticket ")
             assert {"saved": "holding a valid checkpoint", "empty": "empty slot", "newer": "newer save version"}[name] in host_log.read_text()
             (proof / "match-config.json").write_text(json.dumps({

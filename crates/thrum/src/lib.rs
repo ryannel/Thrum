@@ -48,8 +48,8 @@ pub use game::{
 };
 #[cfg(feature = "multiplayer")]
 pub use game::{
-    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, StandardLobby, TestMatch,
-    TestMatchSetup,
+    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
+    StandardLobby, TestMatch, TestMatchSetup,
 };
 pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{
@@ -245,7 +245,8 @@ pub mod prelude {
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{
-        Link, Lobby, Multiplayer, Pausing, Peer, StandardLobby, TestMatch, TestMatchSetup,
+        Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby, TestMatch,
+        TestMatchSetup,
     };
 }
 

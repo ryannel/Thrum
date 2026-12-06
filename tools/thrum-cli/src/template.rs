@@ -73,6 +73,12 @@ const TOP_DOWN: &[TemplateFile] = &[
 const MULTIPLAYER: &[TemplateFile] = &[
     file!("multiplayer", "lib.rs.in", "src/lib.rs"),
     file!("multiplayer", "rules.rs.in", "src/rules.rs"),
+    file!(
+        "2d",
+        "assets/ship/ship.sheet.ron",
+        "assets/ship/ship.sheet.ron"
+    ),
+    file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
 ];
 
 pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> Result<(), String> {

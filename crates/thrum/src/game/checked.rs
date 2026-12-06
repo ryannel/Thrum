@@ -63,7 +63,15 @@ impl Game {
     }
 
     fn checked_digest(&self) -> Result<(&'static str, Option<&'static str>)> {
-        let module = self.description.rules_module.ok_or_else(|| {
+        let module = self.require_rules_module()?;
+        let digest = module
+            .digest()
+            .ok_or_else(|| missing_pass(&self.description.name))?;
+        Ok((digest, module.packaged_pass()))
+    }
+
+    pub(super) fn require_rules_module(&self) -> Result<crate::RulesModule> {
+        self.description.rules_module.ok_or_else(|| {
             let mut callbacks = Vec::new();
             for (_, scene) in self
                 .description
@@ -84,11 +92,7 @@ impl Game {
                 ),
                 "Put them in mod rules { .. } and add .add(rules_module!(crate::rules)).",
             )
-        })?;
-        let digest = module
-            .digest()
-            .ok_or_else(|| missing_pass(&self.description.name))?;
-        Ok((digest, module.packaged_pass()))
+        })
     }
 }
 

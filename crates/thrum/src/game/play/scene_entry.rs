@@ -60,11 +60,25 @@ pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInpu
         let Some((action, key)) = line.split_once(' ') else {
             continue;
         };
+        #[cfg(all(feature = "ui", feature = "multiplayer"))]
+        if action == "paste" {
+            events
+                .lock()
+                .expect("SDK proof input")
+                .push(DeviceEvent::Interface(thrum_ui::Event::Text(
+                    key.to_owned(),
+                    thrum_ui::TextSource::Paste,
+                )));
+            continue;
+        }
         let key = match key {
             "D" => crate::Key::D,
             "A" => crate::Key::A,
             "F" => crate::Key::F,
             "C" => crate::Key::C,
+            "H" => crate::Key::H,
+            "J" => crate::Key::J,
+            "B" => crate::Key::B,
             _ => continue,
         };
         if let Some(pressed) = match action {

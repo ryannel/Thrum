@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web] [--scene <name>] [--record <file>|--replay <file>]\n       thrum serve [--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web] [--scene <name>] [--record <file>|--replay <file>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -138,11 +138,23 @@ pub(crate) fn parse(
                 game.bind = Some("127.0.0.1:0".into());
             }
             "--bind" if matches!(game.mode, Mode::Mac | Mode::Serve) => {
+                if game.mode == Mode::Serve && game.bind.is_some() {
+                    return Err("specify one of --port or --bind once".into());
+                }
                 let address = argument(&mut input, &option)?;
                 let address: std::net::SocketAddr = address
                     .parse()
                     .map_err(|why| format!("invalid bind address: {why}"))?;
                 game.bind = Some(address.to_string());
+            }
+            "--port" if game.mode == Mode::Serve => {
+                if game.bind.is_some() {
+                    return Err("specify one of --port or --bind once".into());
+                }
+                let port = argument(&mut input, &option)?
+                    .parse::<u16>()
+                    .map_err(|why| format!("invalid port: {why}"))?;
+                game.bind = Some(std::net::SocketAddr::from(([127, 0, 0, 1], port)).to_string());
             }
             "--join" if matches!(game.mode, Mode::Mac | Mode::Web) && game.join.is_none() => {
                 game.join = Some(argument(&mut input, &option)?);

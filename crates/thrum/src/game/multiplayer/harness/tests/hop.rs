@@ -68,7 +68,7 @@ fn game() -> Game {
 
 #[test]
 fn the_late_join_baseline_carries_the_confirmed_hops_height_and_turn() -> Result {
-    let mut table = TestMatch::new(game)?;
+    let mut table = TestMatch::fixture(game)?;
     let ball = table.host().my_character()?;
     let grounded = table.host().get::<Transform3d>(ball)?;
     table.host().steer(Drive::GO, vec2(1, 0));
@@ -101,7 +101,7 @@ fn the_late_join_baseline_carries_the_confirmed_hops_height_and_turn() -> Result
 fn the_delayed_guests_hop_is_shown_before_confirmation_and_eases_correction() -> Result {
     use thrum_network::session::PredictionEvent;
 
-    let mut table = TestMatch::new(game)?;
+    let mut table = TestMatch::fixture(game)?;
     table.step_for(seconds(0.3))?;
     let peer = table.join(Link::delayed(seconds(0.06)))?;
     table.step_for(seconds(0.9))?;

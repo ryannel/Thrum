@@ -433,10 +433,10 @@ impl Roster {
         })
     }
 
-    pub(crate) fn bot_seat(&self, reserved: [bool; SEAT_COUNT]) -> Option<usize> {
-        self.seats
+    pub(crate) fn bot_seat(&self, reserved: [bool; SEAT_COUNT], limit: usize) -> Option<usize> {
+        self.seats[..limit.min(SEAT_COUNT)]
             .iter()
-            .zip(reserved)
+            .zip(reserved[..limit.min(SEAT_COUNT)].iter().copied())
             .rposition(|(occupant, reserved)| occupant.is_none() && !reserved)
     }
 
@@ -1107,7 +1107,10 @@ impl PlayersMut<'_> {
     /// }
     /// ```
     pub fn add_bot(&mut self) -> Option<Player> {
-        let seat = self.0.roster.bot_seat(self.0.reserved_seats)?;
+        let seat = self.0.roster.bot_seat(
+            self.0.reserved_seats,
+            self.0.seat_limit.unwrap_or(SEAT_COUNT),
+        )?;
         let command = RosterChange::Join { seat, bot: true };
         command.preview(&mut self.0.roster);
         self.0.commands.push(PlayerEdit::Roster(command));
@@ -1183,6 +1186,7 @@ impl PlayersMut<'_> {
 pub struct RosterWrites {
     roster: Roster,
     reserved_seats: [bool; SEAT_COUNT],
+    seat_limit: Option<usize>,
     live: Option<crate::runtime::LiveDirectory>,
     commands: Vec<PlayerEdit>,
 }
@@ -1207,6 +1211,7 @@ unsafe impl Param for PlayersMut<'_> {
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> crate::Result {
         state.roster.clone_from(&context.candidate.state.roster);
         state.reserved_seats = context.candidate.reserved_seats;
+        state.seat_limit = context.candidate.seat_limit;
         state.live = Some(std::sync::Arc::clone(context.entities));
         state.commands.clear();
         Ok(())

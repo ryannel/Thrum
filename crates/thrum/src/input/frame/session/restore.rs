@@ -2,7 +2,7 @@
 
 use smallvec::SmallVec;
 
-use super::{ACTION_BYTES, Sample};
+use super::{ACTION_BYTES, SCENE_REQUEST, Sample};
 use crate::{
     game::save::Piece,
     runtime::{Value, ValueRef},
@@ -39,6 +39,14 @@ impl Sample {
     }
 
     pub(crate) fn restore_scene(scene: &dyn Value, program: &Program) -> Option<Self> {
+        Self::scene_action(RESTORE_SCENE, scene, program)
+    }
+
+    pub(crate) fn scene_request(scene: &dyn Value, program: &Program) -> Option<Self> {
+        Self::scene_action(SCENE_REQUEST, scene, program)
+    }
+
+    fn scene_action(schema: u32, scene: &dyn Value, program: &Program) -> Option<Self> {
         let index = program
             .names()
             .0
@@ -51,7 +59,7 @@ impl Sample {
             scene.encode_value(digest);
         });
         Some(Self {
-            schema: RESTORE_SCENE,
+            schema,
             bytes: SmallVec::from_vec(bytes.into_bytes()?),
             value: None,
         })
@@ -106,6 +114,17 @@ impl Sample {
         if self.schema != RESTORE_SCENE {
             return None;
         }
+        self.decode_scene(program)
+    }
+
+    pub(crate) fn admitted_scene_request(&self, program: &Program) -> Option<ValueRef> {
+        if self.schema != SCENE_REQUEST {
+            return None;
+        }
+        self.decode_scene(program)
+    }
+
+    fn decode_scene(&self, program: &Program) -> Option<ValueRef> {
         let (index, bytes) = self.bytes.split_at_checked(2)?;
         let scene = program
             .names()

@@ -1,7 +1,5 @@
 use std::{
     any::{TypeId, type_name},
-    cell::RefCell,
-    collections::VecDeque,
     marker::PhantomData,
     sync::Arc,
 };
@@ -96,7 +94,7 @@ impl StateEncode for Message {
 /// #[derive(thrum::Command)] struct Buy(u16);
 /// fn send(mut outbox: thrum::Outbox) { let _ = outbox.send(Buy(12)); }
 /// ```
-pub struct Outbox<'a>(&'a RefCell<VecDeque<Message>>, Player);
+pub struct Outbox<'a>(&'a FrameContext<'a>);
 
 impl Outbox<'_> {
     /// Queue a value after this player's earlier commands.
@@ -106,10 +104,13 @@ impl Outbox<'_> {
     /// fn send(mut outbox: thrum::Outbox) { let _ = outbox.send(Buy(12)); }
     /// ```
     pub fn send<T: Command>(&mut self, command: T) -> Delivery {
-        let Some(message) = Message::new(self.1, command) else {
+        if self.0.outbox_closed {
+            return Delivery::Closed;
+        }
+        let Some(message) = Message::new(self.0.player, command) else {
             return Delivery::Closed;
         };
-        self.0.borrow_mut().push_back(message);
+        self.0.outbox.borrow_mut().push_back(message);
         Delivery::Queued
     }
 }
@@ -123,7 +124,7 @@ impl FrameArgument for Outbox<'_> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Outbox<'a>> {
-        Ok(Outbox(context.outbox, context.player))
+        Ok(Outbox(context))
     }
 }
 

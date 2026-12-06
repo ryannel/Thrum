@@ -67,7 +67,11 @@ pub(crate) fn run(
             } else {
                 Some(cargo.assets.watch(cargo.directory, cargo.legacy, false)?)
             };
-        let result = native(cargo, command, &executable, None, None)?.wait()?;
+        let tools = (dev && command.replay.is_none())
+            .then(|| tools_page::Server::start(cargo.directory, false, browser))
+            .transpose()?;
+        let link = tools.as_ref().and_then(|server| server.link.as_ref());
+        let result = native(cargo, command, &executable, None, link)?.wait()?;
         return if result.success() {
             Ok(())
         } else {

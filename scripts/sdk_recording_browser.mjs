@@ -127,6 +127,24 @@ try {
     for (let frame = 0; frame < 90; ++frame) trace.push(await paced());
     await game.key('KeyW', false);
 
+    if (config.upgrade) {
+      await waitFor(async () => {
+        const row = await paced();
+        trace.push(row);
+        return row.ui_text.includes('More damage');
+      }, 'the Chrome guest’s between-wave upgrade offer', 25000);
+      await game.key('KeyU', true);
+      trace.push(await paced());
+      await game.key('KeyU', false);
+      await waitFor(async () => {
+        const row = await paced();
+        trace.push(row);
+        return row.ui_text.includes('Upgrades [0, 0, 1, 0]')
+          && row.ui_text.includes('Damage [1, 1, 2, 0]')
+          && !row.ui_text.includes('More damage');
+      }, 'the same guest’s confirmed damage upgrade', 15000);
+    }
+
     const capture = await game.evaluate('thrum.capture(); true');
     assert(capture);
     const witness = await paced();

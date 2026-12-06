@@ -325,6 +325,11 @@ impl<W: World, Codec: ActionWire<W::Action>, P: PredictedController<W>> Client<W
         &mut self.replica.world
     }
 
+    /// Recover the compiled world to attach it to a fresh connection.
+    pub fn into_world(self) -> W {
+        self.replica.world
+    }
+
     /// Current connection state, including the host's terminal reason.
     pub fn state(&self) -> &ClientState {
         &self.state

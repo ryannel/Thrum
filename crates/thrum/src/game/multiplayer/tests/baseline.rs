@@ -122,7 +122,7 @@ pub(super) fn world(role: Role) -> MatchWorld {
 fn a_test_match_late_join_steers_into_the_host_wall_and_draws_the_selected_tile() {
     use super::super::{Link, TestMatch};
 
-    let mut table = TestMatch::new(game).unwrap();
+    let mut table = TestMatch::fixture(game).unwrap();
     table.step_for(seconds(0.25)).unwrap();
     let peer = table.join(Link::default()).unwrap();
     table.step_for(seconds(0.6)).unwrap();
@@ -346,16 +346,43 @@ fn a_real_session_late_join_installs_the_sdk_world_and_repairs_divergence() {
 
 #[test]
 fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
+    fn count(mut age: ResMut<'_, Age>) {
+        age.0 += 1;
+    }
+
+    fn scheduled(interval: Seconds) -> Game {
+        Game::new("Cadence")
+            .resource(Age::default())
+            .multiplayer(Multiplayer::players(1..=2))
+            .scene(move |scene: &mut Scene| {
+                scene.rules(count.every(interval));
+            })
+    }
+
     let settings = Settings::default();
     let period = u64::from(settings.tick_us);
-    let mut host = world(Role::Listen).host(settings, [3; 16], 0).unwrap();
+    let make_world = |interval, role| {
+        let declaration = scheduled(interval);
+        let identity = super::super::identity::describe(&declaration).unwrap();
+        MatchWorld::new(
+            declaration.test().unwrap(),
+            identity,
+            settings.image_limit as usize,
+            role,
+        )
+    };
+    let mut host = make_world(seconds(1), Role::Listen)
+        .host(settings, [3; 16], 0)
+        .unwrap();
     let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();
-    let mut foreign = world(Role::Replica {
-        windowed_host: true,
-    });
-    foreign.identity = RuleSetIdentity([20; 32]);
+    let foreign = make_world(
+        seconds(2),
+        Role::Replica {
+            windowed_host: true,
+        },
+    );
     let mut client = super::client(foreign, peer, 0);
     host.start(0);
     for step in 1..=90 {
@@ -374,7 +401,7 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
     assert_eq!(client.world().epoch(), WorldEpoch(0));
     assert_eq!(client.world().tick(), 0);
     assert_eq!(host.world().game.players().count(), 1);
-    println!("SESSION refused the different rule-set before play");
+    println!("SESSION refused the same callback at a different cadence before play");
 }
 
 #[test]

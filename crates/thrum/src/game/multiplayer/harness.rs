@@ -89,6 +89,8 @@ pub struct TestMatchSetup {
     factory: fn() -> Game,
     host: TestSetup,
     scene: Option<ValueRef>,
+    #[cfg(test)]
+    synthetic: bool,
 }
 
 impl TestMatchSetup {
@@ -188,7 +190,8 @@ impl TestMatchSetup {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn game() -> Game { Game::new("Room").multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
+    /// mod rules {}
+    /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
     /// let _table = TestMatch::setup(game).start_match().unwrap();
     /// ```
     pub fn start_match(self) -> Result<TestMatch> {
@@ -202,7 +205,8 @@ impl TestMatchSetup {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn game() -> Game { Game::new("Room").multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
+    /// mod rules {}
+    /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
     /// let _table = TestMatch::setup(game).start_match_with_no_window().unwrap();
     /// ```
     pub fn start_match_with_no_window(self) -> Result<TestMatch> {
@@ -212,6 +216,12 @@ impl TestMatchSetup {
     fn boot(self, headless: bool) -> Result<TestMatch> {
         let game = self.host.game;
         game.check_multiplayer()?;
+        #[cfg(not(test))]
+        game.require_rules_module()?;
+        #[cfg(test)]
+        if !self.synthetic {
+            game.require_rules_module()?;
+        }
         let identity = identity::describe(&game)?;
         let rate = game.description.rate;
         let value = self.scene.unwrap_or_else(game.first);
@@ -249,6 +259,8 @@ impl TestMatchSetup {
             history_ticks: self.host.history_ticks,
             endpoints: VecDeque::new(),
             refused: None,
+            #[cfg(test)]
+            synthetic: self.synthetic,
         })
     }
 }
@@ -257,7 +269,8 @@ impl TestMatchSetup {
 ///
 /// ```
 /// use thrum::prelude::*;
-/// fn game() -> Game { Game::new("Room").multiplayer(Multiplayer::players(1..=2)).scene(|_: &mut Scene| {}) }
+/// mod rules {}
+/// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=2)).scene(|_: &mut Scene| {}) }
 /// let mut match_test = TestMatch::new(game).unwrap();
 /// let _peer = match_test.join(Link::default()).unwrap();
 /// ```
@@ -272,6 +285,8 @@ pub struct TestMatch {
     history_ticks: NonZeroUsize,
     endpoints: VecDeque<(u64, u64)>,
     refused: Option<Guest>,
+    #[cfg(test)]
+    synthetic: bool,
 }
 
 type Replica = super::prediction::Replica;
@@ -296,7 +311,8 @@ impl TestMatch {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn game() -> Game { Game::new("Room").multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
+    /// mod rules {}
+    /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
     /// let _table = TestMatch::new(game).unwrap();
     /// ```
     pub fn new(factory: fn() -> Game) -> Result<Self> {
@@ -315,7 +331,22 @@ impl TestMatch {
             factory,
             host: factory().test_setup(),
             scene: None,
+            #[cfg(test)]
+            synthetic: false,
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn fixture_setup(factory: fn() -> Game) -> TestMatchSetup {
+        TestMatchSetup {
+            synthetic: true,
+            ..Self::setup(factory)
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn fixture(factory: fn() -> Game) -> Result<Self> {
+        Self::fixture_setup(factory).start_match()
     }
 
     /// Work with the host's game and, for a listen host, its local screen.
@@ -435,9 +466,89 @@ impl TestMatch {
         reason = "the fixture is owned like TestGame::set_resource"
     )]
     pub fn set_resource<T: Resource>(&mut self, value: T) -> Result {
-        self.host().set_resource(value.clone())?;
+        self.edit_table(|game| game.set_resource(value.clone()))
+    }
+
+    /// Spawn the same bundle on the host and every connected peer between ticks.
+    ///
+    /// # Errors
+    /// A peer cannot reach the edit tick, or the bundle is invalid.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn add(table: &mut TestMatch) -> Result<Entity> {
+    ///     table.spawn((Transform2d::at(1, 2),))
+    /// }
+    /// ```
+    pub fn spawn(&mut self, bundle: impl crate::Spawn + Clone) -> Result<crate::Entity> {
+        self.edit_table(|game| game.spawn(bundle.clone()))
+    }
+
+    /// Write a component on every connected machine between the same two ticks.
+    ///
+    /// # Errors
+    /// A peer cannot reach the edit tick, or the component is invalid or absent.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn place(table: &mut TestMatch, entity: Entity) -> Result {
+    ///     table.set(entity, Transform2d::at(2, 3))
+    /// }
+    /// ```
+    pub fn set<T: crate::data::WritableComponent>(
+        &mut self,
+        entity: crate::Entity,
+        value: T,
+    ) -> Result {
+        self.edit_table(|game| game.set(entity, value.clone()))
+    }
+
+    /// Run a copy of the same rule on every connected machine between ticks.
+    ///
+    /// # Errors
+    /// A peer cannot reach the edit tick, or a world refuses the rule.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn apply(table: &mut TestMatch) -> Result<u32> { table.run(|| 3) }
+    /// ```
+    pub fn run<M, O: Send + 'static>(
+        &mut self,
+        rule: impl crate::rule::RuleFunction<M, O> + Clone,
+    ) -> Result<O> {
+        self.edit_table(|game| game.run(rule.clone()))
+    }
+
+    fn edit_table<T>(&mut self, mut edit: impl FnMut(&mut TestGame) -> Result<T>) -> Result<T> {
+        self.align_for_edit()?;
+        let output = edit(self.host())?;
         for guest in self.peers.iter_mut().filter(|guest| guest.connected) {
-            guest.replica.world_mut().game.set_resource(value.clone())?;
+            edit(&mut guest.replica.world_mut().game)?;
+        }
+        Ok(output)
+    }
+
+    fn align_for_edit(&mut self) -> Result {
+        let tick = self.host.world().tick();
+        let deadline = self.now.saturating_add(5_000_000);
+        while self
+            .peers
+            .iter()
+            .any(|guest| guest.connected && guest.replica.world().tick() != tick)
+        {
+            if self.now >= deadline {
+                return Err(session_error("a peer did not reach the shared edit tick"));
+            }
+            self.now += self.period;
+            let millis = self.now / 1_000;
+            for guest in self.peers.iter_mut().filter(|guest| guest.connected) {
+                guest.carrier.advance(millis);
+            }
+            self.host.advance(self.now, tick);
+            for guest in self.peers.iter_mut().filter(|guest| guest.connected) {
+                guest.carrier.advance(millis);
+                guest.advance(self.now)?;
+            }
         }
         Ok(())
     }
@@ -461,6 +572,12 @@ impl TestMatch {
         }
         let game = setup.game;
         game.check_multiplayer()?;
+        #[cfg(not(test))]
+        game.require_rules_module()?;
+        #[cfg(test)]
+        if !self.synthetic {
+            game.require_rules_module()?;
+        }
         let identity = identity::describe(&game)?;
         let value = (game.first)();
         let content = Arc::clone(&self.host.world().game.authority.program.content);
