@@ -200,8 +200,7 @@ def assemble(image, scratch, package, evidence):
         ) + "\n")
         # First get the assembled package on the Mac; the recipe below runs
         # only from an independent copy with no engine source in its context.
-        run("docker", "cp", f"{cid}:/package", scratch / "assembled")
-    shutil.copytree(scratch / "assembled", package, symlinks=True, dirs_exist_ok=True)
+        run("docker", "cp", f"{cid}:/package", package)
 
 
 def mac_build(scratch):
@@ -220,6 +219,26 @@ def mac_build(scratch):
         target / "wasm32-unknown-unknown/release/match_proof.wasm")
     shutil.copyfile(ROOT / "examples/match-proof/socket_player.js", artifacts / "socket_player.js")
     return proof, artifacts, json.loads(output(proof, "identity"))["crowd"]
+
+
+def prepare(image, scratch, ready, evidence):
+    ready.mkdir()
+    assemble(image, scratch, ready / "package", evidence)
+    proof, artifacts, rule_set = mac_build(scratch)
+    shutil.copytree(artifacts, ready / "web")
+    write_json(ready / "build.json", {"commit": revision(), "proof": str(proof),
+                                     "rule_set": rule_set, "builder": image})
+
+
+def deploy_prepared(scratch, ready, evidence, args):
+    built = json.loads((ready / "build.json").read_text())
+    assert built["commit"] == revision(), "prepare the service and players again for this revision"
+    with tempfile.TemporaryDirectory(prefix="thrum-operator-package-") as outside:
+        package = Path(outside).resolve()
+        assert not package.is_relative_to(ROOT)
+        shutil.copytree(ready / "package", package, symlinks=True, dirs_exist_ok=True)
+        play(built["builder"], package, scratch, evidence, Path(built["proof"]), ready / "web", built["rule_set"],
+             args.udp_bind_ip, args.advertised_ip)
 
 
 def tcp_port():
@@ -483,6 +502,10 @@ def check_match_receipt(evidence):
     assert match["commit"] == image["commit"]
     assert proof_source_matches(match["commit"], conformance_only=False), "The container proof must be run on the changed inputs"
     assert (image["os"], image["architecture"], image["user"]) == ("linux", "arm64", "65532:65532")
+    assert image["bytes"] > 0
+    app_files = {line.split()[0].lstrip("./") for line in (evidence / "image-list.txt").read_text().splitlines()
+                 if line.split()[0].lstrip("./").startswith("match/")}
+    assert app_files == {"match/host", "match/host/host", "match/thrum-matches"}
     assert not Path(match["package_build_context"]).is_relative_to(ROOT)
     assert match["proof_crowd_bodies"] == BODIES
     for key, address in zip(("first_match", "second_match"), match["published_ticket_addresses"], strict=True):
@@ -500,14 +523,20 @@ def check_match_receipt(evidence):
     assert all(row["state"].startswith("Ended(Stopped,") for row in stopped.values())
     terminal = match["terminal_container_state"]
     assert not terminal["Running"] and terminal["ExitCode"] == terminal["Pid"] == 0
+    assert match["first_host_under_load"]["cpu_seconds"] > 0
+    for data in (evidence / "process-before.json", evidence / "process-after.json"):
+        samples = json.loads(data.read_text())["samples"]
+        assert len(samples) == 3 and samples[0]["pid"] == 1
+        assert all(sample["uid"] == 65532 for sample in samples)
     print(f"Verified container match receipt from {match['commit']} against {revision()}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("linux-conformance", "container-match", "conformance-receipt",
-                                           "container-receipt", "mac-build"))
+                                           "container-receipt", "prepare", "mac-build"))
     parser.add_argument("--evidence", required=True, type=Path)
+    parser.add_argument("--prepared", type=Path, help="directory to save or reuse the build before taking the Chrome lock")
     parser.add_argument("--udp-bind-ip", default="127.0.0.1")
     parser.add_argument("--advertised-ip", default="127.0.0.1")
     args = parser.parse_args()
@@ -527,18 +556,21 @@ def main():
             mac_build(scratch)
             return
         assert platform.system() == "Darwin" and platform.machine() == "arm64"
+        if args.action == "container-match" and args.prepared is not None:
+            deploy_prepared(scratch, args.prepared.resolve(), evidence, args)
+            return
         image = builder_image()
         print(f"commit {revision()}, Linux builder image {image}", flush=True)
         if args.action == "linux-conformance":
             conformance(image, scratch, evidence)
+        elif args.action == "prepare":
+            if args.prepared is None:
+                parser.error("prepare requires --prepared")
+            prepare(image, scratch, args.prepared.resolve(), evidence)
         else:
-            with tempfile.TemporaryDirectory(prefix="thrum-operator-package-") as outside:
-                package = Path(outside).resolve()
-                assert not package.is_relative_to(ROOT)
-                assemble(image, scratch, package, evidence)
-                proof, artifacts, rule_set = mac_build(scratch)
-                play(image, package, scratch, evidence, proof, artifacts, rule_set,
-                     args.udp_bind_ip, args.advertised_ip)
+            ready = scratch / "prepared"
+            prepare(image, scratch, ready, evidence)
+            deploy_prepared(scratch, ready, evidence, args)
 
 
 if __name__ == "__main__":
