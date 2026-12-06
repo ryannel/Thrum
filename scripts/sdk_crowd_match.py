@@ -11,6 +11,7 @@ import sys
 import tempfile
 from urllib.parse import urlencode
 
+import background_launch
 from sdk_outside_game import ROOT, capture, installed, key, process, read_json, run, wait_for
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
@@ -289,7 +290,8 @@ def main():
         output.mkdir(parents=True, exist_ok=True)
         (output / "pass.json").unlink(missing_ok=True)
     log = EVIDENCE / cases[0] / "run.log"
-    with tempfile.TemporaryDirectory(prefix="thrum-wp5-") as work:
+    with background_launch.native_entry(existing=mode == "template"), \
+            tempfile.TemporaryDirectory(prefix="thrum-wp5-") as work:
         work = Path(work)
         assert not work.resolve().is_relative_to(ROOT), "the game must be outside the engine checkout"
         tool, revision, env, binding = installed(work, log)
