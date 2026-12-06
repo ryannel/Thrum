@@ -391,27 +391,23 @@ fn first_water(
         }
     }
     let index = first?;
-    if levels[index].key.hollows {
-        // A hollows rectangle replaces the coarse bed, not its occlusion.
-        // The closest water is the only candidate: any bed in front of it
-        // also hides every later intersection on this ray.
-        let covered = |point: DVec3| {
-            hollows.iter().flatten().any(|r| {
-                let (origin, spacing, size) = r.hollow.lattice();
-                (0..2).all(|axis| {
-                    (origin[axis]..origin[axis] + spacing * size[axis] as f64)
-                        .contains(&point[axis * 2])
-                })
+    // Occlusion belongs to the terrain along the ray, not the body at its
+    // end. Inside a hollows rectangle only the fine bed exists. Any bed
+    // blocking the closest water also blocks every later intersection.
+    let replaced = |point: DVec3| {
+        hollows.iter().flatten().any(|r| {
+            let (origin, spacing, size) = r.hollow.lattice();
+            (0..2).all(|axis| {
+                (origin[axis]..origin[axis] + spacing * size[axis] as f64)
+                    .contains(&point[axis * 2])
             })
-        };
-        if hollows.iter().zip(bounds).any(|(r, bounds)| {
-            r.as_ref()
-                .is_some_and(|r| hollows_occlude(r.hollow, bounds.top, eye, ray, closest))
-        }) || coarse_occludes(map.bed(), eye, ray, closest, covered)
-        {
-            return None;
-        }
-    } else if coarse_occludes(map.bed(), eye, ray, closest, |_| false) {
+        })
+    };
+    if hollows.iter().zip(bounds).any(|(r, bounds)| {
+        r.as_ref()
+            .is_some_and(|r| hollows_occlude(r.hollow, bounds.top, eye, ray, closest))
+    }) || coarse_occludes(map.bed(), eye, ray, closest, replaced)
+    {
         return None;
     }
     Some(index)
@@ -583,10 +579,9 @@ fn coarse_occludes(
     (0..steps).any(|i| {
         let t = (exit - entry).mul_add((f64::from(i) + 0.5) / f64::from(steps), entry);
         let point = eye + ray * t;
-        !replaced(point)
-            && bed
-                .height([point.x, point.z])
-                .is_some_and(|height| height > point.y)
+        bed.height([point.x, point.z])
+            .is_some_and(|height| height > point.y)
+            && !replaced(point)
     })
 }
 
