@@ -28,7 +28,9 @@ or roughness. The separate outcrop is unbound in every arm. See the [asset prove
 On Mac, supply a cooked store in `THRUM_ASSET_STORE` and an output path in `THRUM_CLIFF_PROOF`
 when launching the binary. Select `fixed` (the default), `realtime` or capture-off `cost` via
 `THRUM_CLIFF_MODE`. The output gives the real adapter, recipe and submitted products. The
-fixed and realtime drivers record the ordinary T2 image and its submission. The cost driver
+fixed and realtime drivers record the ordinary T2 image and its submission. For a realtime
+walk under the second Sun, set `THRUM_CLIFF_SUN=b` on Mac or pass `sun=b` with the Chrome query.
+The cost driver
 reads completed frame CPU and GPU timing without starting the image tap.
 
 On Chrome, launch the web scene with `THRUM_SCENE_WEB_CAPTURE=1`, then pass its printed URL

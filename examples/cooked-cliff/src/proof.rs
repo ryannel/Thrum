@@ -197,7 +197,12 @@ fn save(
 }
 
 fn walk(host: &mut Host, device: &wgpu::Device, out: &Path, readback: bool) -> Result<()> {
-    host.parameters(r#"{"camera.walk":0}"#)?;
+    let start = if scene::setting("sun").as_deref() == Some("b") {
+        r#"{"camera.walk":0,"sun.elevation":9,"sun.azimuth":251}"#
+    } else {
+        r#"{"camera.walk":0}"#
+    };
+    host.parameters(start)?;
     host.invalidate_history();
     for _ in 0..24 {
         host.step()?;

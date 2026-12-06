@@ -1,8 +1,10 @@
 """Bake the cooked cliff's glTF tiles and periodic linear RGB detail (stdlib only)."""
 from pathlib import Path
+from functools import lru_cache
 import hashlib
 import json
 import math
+import random
 import struct
 import zlib
 
@@ -44,17 +46,46 @@ def scan_height(u, v):
             + g * ((1 - f) * SCAN[hi] + f * SCAN[hi + 1])) / 2048
 
 
+@lru_cache(maxsize=16384)
+def slab_site(column, row, seed):
+    rng = random.Random((column * 73856093) ^ (row * 19349663) ^ seed)
+    return (rng.uniform(.10, .90), rng.uniform(.12, .88),
+            rng.uniform(.40, 1.0), rng.uniform(-.45, .45), rng.uniform(-.45, .45))
+
+
+def fractured_beds(u, v, seed, period=None):
+    """Bedded plates with offset joints, bevels and individually inclined faces."""
+    column, row = math.floor(u), math.floor(v)
+    first, second = math.inf, math.inf
+    face = 0.0
+    for y in range(row - 2, row + 3):
+        for x in range(column - 2, column + 3):
+            i, j = (x, y) if period is None else (x % period[0], y % period[1])
+            ox, oy, height, pitch, dip = slab_site(i, j, seed)
+            dx, dy = u - x - ox, v - y - oy
+            distance = dx * dx + dy * dy
+            if distance < first:
+                second, first = first, distance
+                face = height + pitch * dx + dip * dy
+            elif distance < second:
+                second = distance
+    edge = min(1.0, (second - first) / .56)
+    # The joint is continuous, with a steep chipped shoulder and a broader face.
+    return face * edge * (1.45 - .45 * edge)
+
+
 def normal_map():
     def relief(i, j):
         u, v = i / SIZE, j / SIZE
-        ru = TAU * u
-        phase = TAU * (v + .048 * math.sin(ru) + .015 * math.sin(3 * ru + 1.1))
-        strata = math.sin(phase) + .38 * math.sin(3 * phase + .6)
-        broken = .65 + .22 * math.sin(3 * ru + .8 * math.sin(phase)) + .13 * math.sin(7 * ru - 2 * phase)
-        ledge = broken * (.035 * math.tanh(2.4 * strata) + .011 * math.sin(8 * phase + 1.5 * math.sin(2 * ru)))
-        fracture = .003 * math.tanh(3.2 * math.sin(2 * ru + 2.4 * math.sin(TAU * v)))
-        grit = .0015 * math.sin(19 * ru + 7 * TAU * v) * math.sin(13 * ru - 11 * TAU * v)
-        return ledge + fracture + grit + .032 * scan_height(u, v) + .012 * scan_height(v + .24, u - .11)
+        # Vary the strike and spacing of the joints without a straight line or a phase break.
+        bend_u = .65 * math.sin(TAU * v + .8 * math.cos(TAU * u))
+        bend_v = .48 * math.sin(TAU * u + .9 * math.sin(TAU * v))
+        plates = fractured_beds(4 * u + bend_u, 7 * v + bend_v, 173, (4, 7))
+        chips = fractured_beds(9 * u + .7 * math.sin(TAU * (u + 2 * v)),
+                               13 * v + .8 * math.cos(TAU * (2 * u - v)), 751, (9, 13))
+        scan = scan_height(u + v + .11 * math.sin(3 * TAU * v),
+                           v - u + .12 * math.sin(2 * TAU * u))
+        return .035 * plates + .006 * chips + .018 * scan
 
     heights = [[relief(i, j) for i in range(SIZE)] for j in range(SIZE)]
     rgb = bytearray()
@@ -73,28 +104,15 @@ def point(x, t):
     slope = .56 - .47 * (0.5 + 0.5 * math.tanh(x * .5))
     crown = 5.3 + .62 * math.sin(.49 * x) + .24 * math.sin(1.33 * x + .4)
     y = t * crown
-    # Short, staggered shelves fracture a thicker stack of buttresses. A few disappear into
-    # joints rather than cutting across the whole wall at one elevation.
-    rock = 0.0
-    for i, elevation in enumerate((.27, .61, .98, 1.48, 1.76, 2.26, 2.65, 3.11, 3.42, 3.85,
-                                   4.12, 4.53, 4.83, 5.18, 5.48, 5.83)):
-        height = (elevation + .084 * x + .10 * math.sin(.9 * x + i * .76)
-                  + .043 * math.sin(3.1 * x + i * 1.38))
-        d = y - height
-        # The lower edge is steep. The visible upper tread eases back into the hill.
-        width = .12 + .05 * (.5 + .5 * math.sin(i * 2.31 + x))
-        shelf = math.exp(-((d - .06) / width)**2) * (.5 + .5 * math.tanh(d / .045))
-        breakage = .22 + .78 * (.5 + .5 * math.sin(x * 1.6 + i * .81 + .31 * math.sin(x * 1.9)))**.6
-        rock += (.15 + .22 * (.5 + .5 * math.sin(i * 2.41))) * shelf * breakage
-    ribs = (.27 * math.sin(1.37 * x + .09 * y)
-            + .19 * math.sin(2.46 * x - .24 * y)
-            + .11 * math.tanh(2.1 * math.sin(3.41 * x + .14 * y))
-            + .043 * math.sin(8.7 * x - 1.45 * y))
-    # Give the intervening face actual broken stone between the broad shelves and the normal map.
-    # This geometry uses the same world coordinates on both sides of the tile join.
-    chunks = .53 * scan_height(x / 4.7 + .13 + .055 * y, y / 3.35 + .09 * x)
-    splits = .22 * scan_height(.35 - y / 3.35 + .045 * x, x / 5.2 + .05 * y)
-    macro = (rock + ribs + chunks + splits) * min(1., 5 * t)
+    # Break the tilted beds at different positions and depths on every rib.
+    bedding = y - .12 * x + .08 * math.sin(x * 1.25 + .7 * y)
+    slabs = fractured_beds(x / 1.34 + .30 * y, bedding / .57, 259)
+    joints = fractured_beds(x / .53 - .41 * y, (y + .24 * x) / .36, 1441)
+    ribs = (.30 * math.sin(1.37 * x + .09 * y)
+            + .20 * math.sin(2.46 * x - .24 * y)
+            + .10 * math.tanh(2.1 * math.sin(3.41 * x + .14 * y)))
+    chips = .19 * scan_height(x / 4.7 + .13 + .055 * y, y / 3.35 + .09 * x)
+    macro = ribs + .49 * slabs + .16 * joints + chips
     # Ease backwards after the upper break so the witness reads as a cut in rising ground.
     reach = max(0., t - .85)
     return (x, y, macro - y * slope - 44 * reach * reach)
@@ -150,7 +168,5 @@ def mesh(name, x0, x1, columns, rows, origin=0):
 
 if __name__ == '__main__':
     normal_map()
-    png(OUT / 'textures/stone.png', 1, 1, bytes([255] * 3))
     mesh('shoulder', -7., 0., 72, 92, -7.)
     mesh('cliff', 0., 7., 72, 92)
-    mesh('neutral', 0., 4., 42, 92)

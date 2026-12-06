@@ -174,6 +174,10 @@ async function fixed(put) {
 
 async function walk(put, readback) {
   game.edit_control('camera.walk', 0);
+  if (new URLSearchParams(location.search).get('sun') === 'b') {
+    game.edit_control('sun.elevation', 9);
+    game.edit_control('sun.azimuth', 251);
+  }
   game.mark_capture_camera_cut();
   const times = [];
   const exports = new Set();
