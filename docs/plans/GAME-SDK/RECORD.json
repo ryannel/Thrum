@@ -3913,7 +3913,117 @@
     },
     "WP5": {
       "definitions": "c3a9f1d991d283af530abd2c8f3a25b828a8b1b1c894f7ba3f418dc0a2eda90c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "10aac158241d7e15aca082611a7d6be8eb827f16",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "fail",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "fail",
+            "WP5.11": "pass",
+            "WP5.12": "pass",
+            "WP5.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "Rule-set identity omits rule cadence",
+              "item": "WP5.1",
+              "repeat": false
+            },
+            {
+              "name": "Match input drops replies to open offers",
+              "repeat": false
+            },
+            {
+              "name": "The standard lobby cannot host or join a ticketed match",
+              "item": "WP5.10",
+              "repeat": false
+            },
+            {
+              "name": "The three-process crowd omits the reference game\u2019s combat and upgrades",
+              "item": "WP5.10",
+              "repeat": false
+            },
+            {
+              "name": "An accepted host scene request never reaches a match tick",
+              "repeat": false
+            },
+            {
+              "name": "Bots occupy seats above the declared player limit",
+              "item": "WP5.4",
+              "repeat": false
+            },
+            {
+              "name": "Table resource edits take effect at different match ticks",
+              "item": "WP5.4",
+              "repeat": false
+            },
+            {
+              "name": "Live guests cannot reclaim their seat after a dropped connection",
+              "item": "WP5.4",
+              "repeat": false
+            },
+            {
+              "name": "Play alone discards the lobby panel choice",
+              "repeat": false
+            },
+            {
+              "name": "Frame functions lack the public Session parameter",
+              "repeat": false
+            },
+            {
+              "name": "TestMatch admits a sketch without a rules module",
+              "repeat": false
+            },
+            {
+              "name": "TestMatch lacks table-wide spawn, set and run",
+              "repeat": false
+            },
+            {
+              "name": "Mac dev matches start without a dev link",
+              "repeat": false
+            },
+            {
+              "name": "thrum serve rejects its documented port option",
+              "repeat": false
+            },
+            {
+              "name": "The multiplayer template omits its sprite sheet",
+              "repeat": false
+            },
+            {
+              "name": "Outbox reports queued after the match has ended",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails three of its thirteen items. A guest with different rule timing entered play, a two-seat roster held four players, and the standard Mac lobby offered no way to host or join. Three-process play and checkpoint transfer worked, but choosing a card awarded its value only in solo play, and the host and guest digests agreed even with the offer still unanswered.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 304482,
+            "cached": 19864576,
+            "output": 45074,
+            "turns": 1
+          },
+          "at": "2026-12-06T18:54:24Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner (5 Dec) released every hold: \"Let's get everything out of held, now's the time to get stuff done.\" GAME-SDK WP5 (c",

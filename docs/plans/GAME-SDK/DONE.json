@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1470,10 +1470,10 @@
           "statement": "The SDK\u2019s multiplayer feature admits the network dependency and a solo build without it excludes it. In TestMatch a late join installs the host\u2019s world, including a rule-added wall and the tile sheet the scene selected. The peer meets the wall and draws the selected tiles. A rule-set mismatch is refused before play. With identical input, post-baseline gameplay traffic stays independent of whether the world holds zero or 700 enemies. A divergent peer recovers the confirmed state. Read back the roster, entity fields and digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -1483,8 +1483,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/prediction-trace.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.3",
@@ -1493,18 +1493,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.4",
           "statement": "In a game declaring Multiplayer::players(1..=2), a newcomer tries to join a listen host while its guest is present and again while that guest is away within grace. On each attempt SESSION answers Hello with Refusal::Full, TestMatch::join returns the match-full error, and the newcomer's standard lobby says the match is full. Neither attempt produces a join event or a character. The guest returns with their token within grace to the same seat, character and open offer. At a full table, a person replaces a bot. Host, joiner and replay agree on seats and characters, and the bot's earlier shot names nobody. Between wreck and relaunch, my_player() returns the seated player. Setting a resource through TestMatch changes it on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.5",
@@ -1513,8 +1513,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.6",
@@ -1523,8 +1523,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.7",
@@ -1533,8 +1533,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.8",
@@ -1543,8 +1543,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.9",
@@ -1553,8 +1553,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.10",
@@ -1562,10 +1562,10 @@
           "check": "python3 scripts/sdk_crowd_match.py windowed",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.11",
@@ -1575,8 +1575,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/serve/proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.12",
@@ -1585,8 +1585,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/template-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
           "id": "WP5.13",
@@ -1596,12 +1596,84 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/feature-tier-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Rule-set identity omits rule cadence",
+          "item": "WP5.1",
+          "repeat": false
+        },
+        {
+          "name": "Match input drops replies to open offers",
+          "repeat": false
+        },
+        {
+          "name": "The standard lobby cannot host or join a ticketed match",
+          "item": "WP5.10",
+          "repeat": false
+        },
+        {
+          "name": "The three-process crowd omits the reference game\u2019s combat and upgrades",
+          "item": "WP5.10",
+          "repeat": false
+        },
+        {
+          "name": "An accepted host scene request never reaches a match tick",
+          "repeat": false
+        },
+        {
+          "name": "Bots occupy seats above the declared player limit",
+          "item": "WP5.4",
+          "repeat": false
+        },
+        {
+          "name": "Table resource edits take effect at different match ticks",
+          "item": "WP5.4",
+          "repeat": false
+        },
+        {
+          "name": "Live guests cannot reclaim their seat after a dropped connection",
+          "item": "WP5.4",
+          "repeat": false
+        },
+        {
+          "name": "Play alone discards the lobby panel choice",
+          "repeat": false
+        },
+        {
+          "name": "Frame functions lack the public Session parameter",
+          "repeat": false
+        },
+        {
+          "name": "TestMatch admits a sketch without a rules module",
+          "repeat": false
+        },
+        {
+          "name": "TestMatch lacks table-wide spawn, set and run",
+          "repeat": false
+        },
+        {
+          "name": "Mac dev matches start without a dev link",
+          "repeat": false
+        },
+        {
+          "name": "thrum serve rejects its documented port option",
+          "repeat": false
+        },
+        {
+          "name": "The multiplayer template omits its sprite sheet",
+          "repeat": false
+        },
+        {
+          "name": "Outbox reports queued after the match has ended",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP4",
