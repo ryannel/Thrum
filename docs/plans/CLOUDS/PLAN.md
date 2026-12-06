@@ -106,13 +106,17 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 Before WP38 resumes, repair the blunt right shoulder, level lower outline and merged sunlit lobes in WP37’s fixed noon view. Compare one candidate, with at most one structural revision. Judge the whole sky at player size on Metal and portable Chrome. [Shoulder design and inspection](DESIGN.md#the-fair-banks-lower-shoulder-wp40)
 
+## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them
+
+Start a local lighting trial from the retained WP38 work on `build/session` at `29a66d4675a9`. Its production source matches the built `55f5a2712` playable and includes WP40’s shoulder. Use the seed-39 fair 40 m owner and opposite holds on Mac Metal and portable Chrome WebGPU. Work on incoming sunlight and diffuse escape together. Hand the qualified local commit, both playable builds and their held-view recipes to WP38. [Noon lighting design](DESIGN.md#noon-light-on-the-retained-banks-wp41) · [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md) · [Retained playable and recipes](../../../.orchestrate/evidence/CLOUDS/WP38/noon-relief/playable/README.md)
+
 ## WP38 Banks, clearings and wisps keep their shape as the player turns and walks
 
-After WP40, resume the saved implementation on `build/clouds-afff34b4` at `17cdbf82ca64` (runtime `9b0b03c82`) and integrate the qualified shoulder. Carry forward the field, reconstruction, conservative skips, keyed witnesses and playable replay recipes. On the combined build, rerun the held dense comparison, the 2 m and 40 m fair pans, and the fair and broken translating turn, cut and return on Metal and portable Chrome. Keep the first submitted frame after each cut with its history receipt. Use an overload-free Chrome take. Record actual fresh and skipped rays and live cloud uploads on both targets to complete the device evidence. Judge whether the whole unmarked sky in motion would pass in a shipped high-end game at player size. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md) · [Playable and replay recipes](../../../.orchestrate/evidence/CLOUDS/WP38/playable/README.md)
+Resume from WP41’s qualified lighting on the retained `29a66d4675a9` field and reconstruction. Integrate the runtime with the current tree. On that final build, rerun the broken 40 m held dense-current/production pair, the fair and broken pans at 2 m and 40 m, and both fair and broken translating turn/cut/return takes on Metal and portable Chrome. Keep the first submitted frame and history receipt at each cut. Use Chrome takes free of overload and timestamp clamps. Judge the whole unmarked scene at player size under WP38.1–2. The handoff records WP38.3’s earlier two-device evidence. Refresh the affected keyed, work and GPU measurements on both targets for substantive changes, including the new lighting cost. Merge the combined runtime after all three WP38 items pass. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md) · [Playable and replay recipes](../../../.orchestrate/evidence/CLOUDS/WP38/noon-relief/playable/README.md)
 
 ## WP39 Sunlight picks out crowns, rims and sheltered cores over the valley
 
-Carry the selected field through a day. Deliver the same playable noon-to-sunset passage on both targets. Include the land under the sky.
+Carry WP41’s noon lighting on the WP38-qualified field through low Sun and sunset. Noon opens the integrated daylight replay. WP39 owns the 10° hold, descent, terrain response and shared optical-path inspection. Deliver the same playable passage on both targets.
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 

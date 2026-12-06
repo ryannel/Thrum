@@ -2232,6 +2232,34 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP41",
+      "name": "At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them",
+      "status": "not_started",
+      "quality_bar": "Judge the whole fair noon valley at ordinary gameplay size and exposure on each target. A plausible sky at shipped high-end game quality passes. The retained views and optical controls locate the failure and explain changes.",
+      "items": [
+        {
+          "id": "WP41.1",
+          "statement": "In both held noon views on Mac Metal, sunlight gives the banks depth and the opposite bank has a thin, transmitting fringe attached to its shaded body.",
+          "inspect": "Would the whole unmarked valley sky pass for fair-weather cumulus in a shipped high-end game at player size in both views? Record yes or no for each and the first visible giveaway on a no. Independently run the retained seed-39 fair 40 m noon recipes at ordinary gameplay exposure on this target, first at the owner\u2019s eye, then at the translated opposite eye. (1) On the owner\u2019s upper-right bank and the opposite upper-left bank, can you follow sunward shoulders into sheltered recesses that give the connected body depth? (2) At the opposite overhang, does the thin fringe visibly transmit sky and taper into the opening while remaining attached to a shaded body? Keep an unmarked T2 fixed frame from each hold with the playable revision, recipe and effective settings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP41.2",
+          "statement": "In both held noon views on portable Chrome WebGPU, sunlight gives the banks depth and the opposite bank has a thin, transmitting fringe attached to its shaded body.",
+          "inspect": "Would the whole unmarked valley sky pass for fair-weather cumulus in a shipped high-end game at player size in both views? Record yes or no for each and the first visible giveaway on a no. Independently run the retained seed-39 fair 40 m noon recipes at ordinary gameplay exposure on this target, first at the owner\u2019s eye, then at the translated opposite eye. (1) On the owner\u2019s upper-right bank and the opposite upper-left bank, can you follow sunward shoulders into sheltered recesses that give the connected body depth? (2) At the opposite overhang, does the thin fringe visibly transmit sky and taper into the opening while remaining attached to a shaded body? Keep an unmarked T2 fixed frame from each hold with the playable revision, recipe and effective settings.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
       "status": "blocked",
@@ -2271,7 +2299,8 @@
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
-        "CLOUDS:WP40"
+        "CLOUDS:WP40",
+        "CLOUDS:WP41"
       ],
       "blocked": {
         "reason": "needs_dependency",
