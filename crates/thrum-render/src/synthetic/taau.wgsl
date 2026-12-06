@@ -201,12 +201,12 @@ fn pack_fine(fraction: f32, age: u32) -> f32 {
 }
 fn shown_fraction(stable: f32, coarse: f32, age: u32) -> f32 {
     // When the raster only occasionally sees a layer, do not emit its
-    // instantaneous high-resolution peak. Wait for phase continuity or
-    // for the current footprint to have substantial area support.
+    // instantaneous high-resolution peak. Use the current area estimate
+    // until repeated phase observations support the narrower aperture.
     let continuity = smoothstep(12.0,28.0,f32(age));
     let area = smoothstep(0.20,0.42,coarse);
     let supported = min(stable,mix(0.62,1.0,area)*coarse);
-    return mix(supported,stable,max(continuity,area));
+    return mix(supported,stable,continuity);
 }
 fn layer_history(p: vec2<f32>, expected: vec2<f32>, extent: vec2<u32>) -> vec4<f32> {
     if !history_position(p,extent) { return vec4(0.0); }
@@ -294,6 +294,7 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     local_colour: array<vec3<f32>,9>, local_depth: array<vec3<f32>,3>) -> CoverageMatch {
     var layers: array<vec4<f32>,2>;
     var broad_mass = vec2(0.0);
+    var unmodelled = vec4(0.0);
     var wide_colour: array<vec3<f32>,2>;
     var min_y = vec2(1e30);
     var max_y = vec2(-1e30);
@@ -341,15 +342,21 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
             let z = abs((params.previous_view*world_at(at,raw_depth)).z);
             let relative = abs(z-sought)/tolerance;
             let layer = select(1u,0u,relative.x < relative.y);
-            if relative[layer] > 1.0 { continue; }
             let delta = vec2<f32>(r)-phase;
-            let narrow = max(0.0,history_filter(delta.x))*max(0.0,history_filter(delta.y));
             let broad = coverage_filter(delta.x,true)*coverage_filter(delta.y,true);
-            let w = .82*narrow+.18*broad*(1.0/(3.25*3.25));
-            if w <= 0.0 { continue; }
+            if broad <= 0.0 { continue; }
             var rgb_sample: vec3<f32>;
             if near { rgb_sample = local_colour[(r.y+1)*3+r.x+1]; }
             else { rgb_sample = textureLoad(colour,at,0).rgb; }
+            if relative[layer] > 1.0 {
+                // Coverage history describes only the modelled pair.
+                // Other currently visible opaque taps retain their own
+                // area and current colour, without becoming either layer.
+                unmodelled += broad*vec4(rgb_sample,1.0);
+                continue;
+            }
+            let narrow = max(0.0,history_filter(delta.x))*max(0.0,history_filter(delta.y));
+            let w = .82*narrow+.18*broad*(1.0/(3.25*3.25));
             layers[layer] += w*vec4(rgb_sample,1.0);
             broad_mass[layer] += broad;
             wide_colour[layer] += broad*rgb_sample;
@@ -398,7 +405,12 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     // brightness range. A uniform neutral footprint still has zero range.
     let evidence = 3.0*max(abs(current_y-vec2(anchor)),0.5*(max_y-min_y));
     let correction = clamp(bounded_y-current_y,-evidence,evidence)*(.95*old.y*(1.0-reaction));
-    let colour_value = mix(max(vec3(0.0),bg+vec3(correction.y)),max(vec3(0.0),fg+vec3(correction.x)),shown);
+    let pair_colour = mix(max(vec3(0.0),bg+vec3(correction.y)),max(vec3(0.0),fg+vec3(correction.x)),shown);
+    // Normalise over the full current aperture, not only the taps
+    // admitting history. A lone bright tap cannot fill a receiver just
+    // because most of its actual surface fell outside the two tags.
+    let matched = broad_mass.x+broad_mass.y;
+    let colour_value = (matched*pair_colour+unmodelled.rgb)/(matched+unmodelled.a);
     var current_depths = depths;
     if !held {
         current_depths = abs(vec2((params.view*world_at(support[0],textureLoad(depth,support[0],0))).z,
@@ -612,7 +624,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         var front_mask = 0u;
         var back_mask = 0u;
         var broad_mass = vec2(0.0);
-            for (var i = 0; i < side*side; i++) {
+        for (var i = 0; i < side*side; i++) {
             let w = tap_weights[i];
             if w > 0.0 {
                 let sample = taps[i].rgb;
