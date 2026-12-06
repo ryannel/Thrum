@@ -31,6 +31,32 @@
         "by": "plan",
         "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
         "at": "2026-12-05T13:55:48Z"
+      },
+      "ready_for_review": {
+        "commit": "055432e8bcb60a2ca6f116882af3a1922836dcd1",
+        "checked": "055432e8bcb60a2ca6f116882af3a1922836dcd1",
+        "at": "2026-12-06T20:46:59Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "visible",
+        "usage": {
+          "input": 908808,
+          "cached": 181107456,
+          "output": 188986,
+          "turns": 8
+        },
+        "session_usage": {
+          "input": 908808,
+          "cached": 181107456,
+          "output": 188986,
+          "turns": 8
+        }
       }
     },
     "WP2": {
