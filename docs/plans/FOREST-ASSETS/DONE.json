@@ -47,7 +47,7 @@
     {
       "id": "WP1",
       "name": "Restore and view a licensed riverbank asset kit",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
