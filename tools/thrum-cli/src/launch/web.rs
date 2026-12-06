@@ -1,4 +1,5 @@
 use std::{
+    fmt::Write as _,
     fs,
     io::{self, BufRead, BufReader, Read, Write},
     net::{Shutdown, TcpListener, TcpStream},
@@ -165,7 +166,6 @@ fn initial(
             .replace('"', "&quot;")
             .replace('<', "&lt;")
             .replace('>', "&gt;");
-        use std::fmt::Write as _;
         write!(scene, " data-join=\"{ticket}\"")?;
     }
     let page = GamePage {
