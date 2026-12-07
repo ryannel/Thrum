@@ -186,7 +186,7 @@
     {
       "id": "WP6",
       "name": "A friend can resolve an invite through the operator\u2019s HTTPS proxy on this Mac while another client is at its limit",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Through the operator\u2019s configured proxy, a friend with room gets the same ticket as a direct caller. The proxy and service each enforce the allowance they own in mechanism 5.",
       "items": [
         {
