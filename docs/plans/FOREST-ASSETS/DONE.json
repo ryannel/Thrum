@@ -174,7 +174,7 @@
     {
       "id": "WP3",
       "name": "See a deer and bird move under the valley light",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "FAUNA:WP1"
       ],
@@ -212,17 +212,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_access",
-        "what": "Allow running `python3 /Users/ryannel/.claude/plugins/cache/ryannel-skills/orchestrate/3.9.1/skills/orchestration/lead/scripts/agent_loop.py merge --worktree .` (denied both in-sandbox and unsandboxed) to merge commit `872fb17ff` onto `origin/main`.",
-        "work": {
-          "commit": "872fb17ffd0b178df9e762006b23b6135d21b481",
-          "branch": "build/forest-assets-ff03e040",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/FOREST-ASSETS/WP3-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
