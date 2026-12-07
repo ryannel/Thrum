@@ -206,7 +206,7 @@
     {
       "id": "WP7",
       "name": "A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The local Compute Engine stand-in accepts the documented zonal requests. The proof host supplies the certificate and runs the match independently of the service, just as a player with a live invite needs.",
       "items": [
         {
@@ -214,8 +214,8 @@
           "statement": "Through the match service, creates from two fixture localities select their configured Google Cloud zones and an unmapped client selects the default. An accepted insert whose reply is lost is retried with the same request ID and creates one instance. A pending operation yields no ticket. A completed operation with an error yields the existing host-start refusal. A running instance whose host reports a different rule set yields the other-build refusal. A failed launch leaves no resolvable code and frees its place once the stand-in confirms cleanup. Guard: CPU tests of the adapter against a loopback stand-in checking the Compute Engine request paths, bodies and responses.",
           "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^google_cloud::/)' --no-tests=fail",
           "target": "stand_in:google-cloud",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/item-check.json",
           "verdict": "",
           "review": ""
         },
@@ -225,8 +225,8 @@
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py surviving-match",
           "ask": "Which process owns the host\u2019s input during the restart, which private record restores the invite, and which local endpoints received the adapter\u2019s requests?",
           "target": "stand_in:google-cloud",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/surviving-match-_e7n8vrs/observations.json",
           "verdict": "",
           "review": ""
         },
@@ -235,8 +235,8 @@
           "statement": "At a one-match limit, the local stand-in accepts an insert and withholds its reply. Kill the service before it records the operation or issues an invite. Start a fresh service on the same directory with the insert still unresolved. A second create returns full. The stand-in\u2019s request history identifies one allocation in the original zone, with the original instance name and request ID on any retry. Let the original start wait expire and the insert finish with an instance. While deletion is pending, a create still returns full. Once the stand-in confirms deletion, its inventory is empty and the next create succeeds. Record: the admission results, operation history and inventory at each transition.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py pending-allocation",
           "target": "stand_in:google-cloud",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/pending-allocation-eu7l4of4/observations.json",
           "verdict": "",
           "review": ""
         },
@@ -245,8 +245,8 @@
           "statement": "At a one-match limit, resolve an issued code to its pinned ticket, then kill the service. While it is down, let the proof host reach its longest time and exit. Keep the supervisor, its first report and the running instance available. Start a fresh service on the same directory. With instance deletion held pending, the first resolve of the old code returns the existing no-such-match refusal (HTTP 404 with JSON reason no_such_match) and a create returns full. After the stand-in confirms deletion, its inventory is empty and a new create succeeds. Record: the supervisor\u2019s status for the original host, the instance inventory and both service outcomes.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP7/check.py ended-during-restart",
           "target": "stand_in:google-cloud",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/ended-during-restart-krthx_uc/observations.json",
           "verdict": "",
           "review": ""
         }

@@ -74,3 +74,9 @@
   on this Mac that the friend received the original ticket before the two excess local refusals completed. The
   proxy's busy gave origin permission, the service's early busy did not, and a retry after release returned the
   original ticket. Neither a public deployment nor throughput was tested. [Target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP6/verification.md).
+- 2026-12-07 WP7 adds the loopback Compute Engine launcher and a private restartable match directory.
+  On the Mac stand-in, the same native client stayed in its seat and agreed with the host's digests
+  before, during and after the service's SIGKILL. The original code resolved to the same pinned ticket.
+  A lost insert reply preserved the original zone, request ID and capacity. A host that ended during
+  downtime refused its old invite before cleanup, and a place reopened only after confirmed deletion.
+  No live Google Cloud resources were used. [Target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP7/verification.md).

@@ -325,6 +325,14 @@
     "device": "Trusted HTTPS and Linux arm64 Compose on this Apple Silicon Mac. No public deployment or throughput qualification.",
     "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP6/verification.md"
   },
+  "match_hosting_wp7": {
+    "scope": "MATCH-HOSTING WP7 native host and invite recovery with a loopback Compute Engine stand-in",
+    "implementation": "The match service persists launch identity before insert and the checked invite before replying. The stand-in's independent supervisor owns host input and retains the first launch report and exit status. Resolve confirms the same live instance, host and pin.",
+    "correctness": "Native host and client agree before, during and after SIGKILL and restart of the service with the same invite, seat and pinned ticket. An unresolved insert and a pending delete retain their place. An old code returns no_such_match when the host exited while the service was down.",
+    "visuals": "No rendered scene is part of this headless proof.",
+    "device": "Apple Silicon Mac with independent native processes and loopback Compute Engine and supervisor endpoints. Live Google Cloud, public UDP and regional reachability are not qualified.",
+    "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP7/verification.md"
+  },
   "mac_unattended_launch": {
     "scope": "PLATFORM-RUNTIME-MAC WP6 background windows and display routing",
     "implementation": "Repository native window checks and captures create a temporary extended display and pass its name to accessory AppKit windows. A supervised lease drains those children before releasing the display. Browser automation uses owned headless profiles or returns the tools URL. Physical-panel qualification remains attended.",
