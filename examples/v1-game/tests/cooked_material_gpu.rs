@@ -190,8 +190,8 @@ fn drain(material: &MaterialReload) -> Vec<MaterialOutcome> {
 /// The lines of the capture directory's outcome log, when capture mode is on.
 fn recorded() -> Option<Vec<String>> {
     let directory = std::env::var_os("THRUM_G6_MATERIAL_CAPTURE_DIR")?;
-    let log = std::fs::read_to_string(PathBuf::from(directory).join("outcomes.txt"))
-        .unwrap_or_default();
+    let log =
+        std::fs::read_to_string(PathBuf::from(directory).join("outcomes.txt")).unwrap_or_default();
     Some(log.lines().map(str::to_owned).collect())
 }
 
