@@ -10,7 +10,10 @@ use std::f64::consts::{PI, TAU};
 pub const HEAPED_PLUME_SIDE: usize = 33;
 const PLUME_INTERVALS: usize = HEAPED_PLUME_SIDE - 1;
 const INTERVALS: f64 = PLUME_INTERVALS as f64;
-const PROFILE_COUNT: usize = 4;
+const TONGUE_PROFILE: usize = 4;
+const SHEARED_PROFILE: usize = TONGUE_PROFILE + 1;
+const RISING_PROFILE: usize = SHEARED_PROFILE + 1;
+const PROFILE_COUNT: usize = RISING_PROFILE + 1;
 const COLUMN_SUBINTERVALS: u32 = 16;
 // Each half-width is bounded by this fraction of the air-frame pitch.
 const BANK_HALF_WIDTH: f64 = 1.12;
@@ -149,7 +152,7 @@ impl Field {
         self.profile.pitch * BANK_REACH
     }
 
-    fn regional_weather(&self, centre: [f64; 2], coverage: f64) -> [f64; 4] {
+    fn regional_weather(&self, centre: [f64; 2], coverage: f64) -> [f64; 7] {
         let [x, z] = centre.map(|axis| axis / self.profile.pitch);
         let broad = self.noise([x / 4.7 + 2.535, z / 3.4 + 0.77, 0.0], 311);
         let margin = self.noise([x / 2.4 - 0.27, z / 2.0 + 0.39, 0.0], 312);
@@ -159,11 +162,20 @@ impl Field {
         let broken = smooth((margin - 0.46) / 0.25);
         let wetness = (0.78 * broad + 0.22 * margin) - broken * (0.10 + 0.23 * (1.0 - broad));
         let threshold = 1.16 - 1.32 * coverage;
-        let growth = smooth((wetness - threshold + 0.16) / 0.38);
+        // A broad dry corridor is not uniformly empty. Intermediate-moisture
+        // tongues of the finer regional field support isolated lower ranks.
+        // The driest interiors and the main (higher) updraft regime keep
+        // their original envelope, including the staggered bank at the front.
+        let tongue = smooth((margin - 0.40) / 0.08)
+            * (1.0 - smooth((margin - 0.53) / 0.11))
+            * smooth((broad - 0.07) / 0.10)
+            * (1.0 - smooth((broad - 0.24) / 0.23));
+        let local_wetness = wetness + tongue * (0.565 - wetness).max(0.0);
+        let growth = smooth((local_wetness - threshold + 0.16) / 0.38);
         // Open saddles between the compact updrafts of the drier bank
         // margins without thinning their individual condensed interiors.
-        let overlap = 0.82 + 0.18 * smooth((broad - 0.48) / 0.32);
-        let spread = (1.0 - 0.43 * broken) * overlap;
+        let spread_base = 0.82 + 0.18 * smooth((broad - 0.48) / 0.32);
+        let spread = (1.0 - 0.43 * broken) * spread_base;
         // Localized updrafts can be narrow without having to be short.
         // Leave the cloud bases level but avoid scaling both axes together.
         let rise = 1.0 - 0.36 * broken * (1.0 - smooth((broad - 0.55) / 0.33));
@@ -173,7 +185,13 @@ impl Field {
         let front = smooth((wetness - 0.43) / 0.078)
             * (1.0 - smooth((wetness - 0.561) / 0.025))
             * (1.0 - broken);
-        [growth, spread, rise, front]
+        // The coverage envelope alone makes sites disappear but leaves the
+        // survivors looking like one row of similar puffs. Broad moist lobes
+        // favour wide overlapping crowns. Across their tongues and saddles,
+        // select shallow stretched banks between the upright ones.
+        let overlap = smooth((broad - 0.44) / 0.34);
+        let shelf = smooth((margin - 0.33) / 0.37).max(tongue);
+        [growth, spread, rise, front, overlap, shelf, tongue]
     }
 
     /// Visit every evolved bank of one air-frame lattice site.
@@ -191,10 +209,19 @@ impl Field {
         mut visit: impl FnMut(HeapedPlume),
     ) {
         let kind = self.kind(parameters.kind);
-        let share = share * (1.0 - kind.deck);
+        // Keep the banks in intermediate weather optically thick where a
+        // mature updraft has formed. Uniformly diluting them by the deck
+        // share leaves the core in the erosion band, so the whole bank
+        // reads as stipple. Retire the heaped form into the closed ceiling.
+        let share = share * (1.0 - smooth((kind.deck - 0.38) / 0.62));
         if parameters.coverage <= 0.0 || share <= 0.0 {
             return;
         }
+        // Intermediate weather puts more condensate into each surviving
+        // updraft instead of stamping a faint one at nearly every site.
+        // Keep clearings regional, including in the horizon ranks.
+        let broken = 4.0 * kind.deck * (1.0 - kind.deck);
+        let coverage = parameters.coverage * (1.0 - 0.26 * broken);
         let depth = self.types[self.types.len() - 1].depth;
         let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
         for g in [generation.wrapping_sub(1), generation] {
@@ -203,13 +230,29 @@ impl Field {
             if !(0.0..1.0).contains(&age) {
                 continue;
             }
-            let [growth, spread, rise, front] =
-                self.regional_weather(cell.centre, parameters.coverage);
+            let [growth, spread, rise, front, overlap, shelf, tongue] =
+                self.regional_weather(cell.centre, coverage);
             if growth == 0.0 {
                 continue;
             }
             let random = |stream| self.random(i, j, g, stream);
-            let profile = (random(304) * PROFILE_COUNT as f64) as usize;
+            // Region selects the profile independently of age and the coverage
+            // control, so two published keys never switch this generation's form.
+            let ordinary = (random(304) * TONGUE_PROFILE as f64) as usize;
+            let profile = if tongue > 0.62 && front < 0.18 {
+                TONGUE_PROFILE
+            } else if front < 0.18 && overlap > 0.85 && ordinary == 1 {
+                // In the wettest interior, a thin lower shoulder feeds
+                // concentrated crowns instead of a broad, deep common foot.
+                RISING_PROFILE
+            } else if front < 0.18 && overlap > 0.24 && (ordinary == 2 || random(310) > 0.62) {
+                // In the humid interior, relief comes from an inclined trail
+                // of uneven updrafts, not from making every base wider. The
+                // staggered front and the low tongues keep their own forms.
+                SHEARED_PROFILE
+            } else {
+                ordinary
+            };
             let mature_depth = 0.18 + 0.82 * cell.depth;
             // Stagger the mature banks along a regional front. The small
             // sites in the transition between dry and humid air occupy
@@ -229,22 +272,36 @@ impl Field {
             // existing horizontal reach is conservative for point and bin queries.
             let origin_x = cell.centre[0]
                 + pitch * (0.77 * sheltered - 0.28 * leading) * across * (1.0 - across);
-            let origin_z = (j as f64 + along + 0.90 * front * (0.05 + 0.52 * rear - along)) * pitch;
+            let free = 1.0 - smooth(front / 0.45);
+            let stagger = 0.58 * free * (2.0 * shelf - 1.0);
+            let origin_z = (j as f64
+                + along
+                + 0.90 * front * (0.05 + 0.52 * rear - along)
+                + stagger * along * (1.0 - along))
+                * pitch;
             let height = (depth[0] + (depth[1] - depth[0]) * mature_depth)
                 * (0.64 + 0.36 * growth)
                 * (0.86 + 0.14 * random(306))
                 * rise
-                * (1.0 + 0.12 * sheltered - 0.03 * leading);
+                * (1.0 + 0.12 * sheltered - 0.03 * leading)
+                * (1.0 - 0.55 * free * shelf * (1.0 - 0.48 * cell.depth));
             let width = self.profile.pitch
                 * (0.31 + (BANK_HALF_WIDTH - 0.31) * growth)
                 * (0.69 + 0.31 * random(307))
                 * (0.72 + 0.28 * mature_depth)
                 * spread
                 * (1.0 - 0.12 * leading - 0.14 * sheltered);
+            let stretch = 1.0 + free * (0.50 * overlap + 0.40 * shelf - 0.22);
+            let transverse = 0.61 + 0.32 * random(303) - 0.06 * free * shelf;
+            let half_width = [
+                (width * stretch).min(pitch * BANK_HALF_WIDTH),
+                (width * (transverse + 0.16 * free * overlap * (1.0 - shelf)))
+                    .min(pitch * BANK_HALF_WIDTH),
+            ];
             let (sin, cos) = (TAU * random(301) - 0.38 * leading).sin_cos();
             visit(HeapedPlume {
                 origin: [origin_x, kind.base, origin_z],
-                half_width: [width, width * (0.61 + 0.32 * random(303))],
+                half_width,
                 height,
                 heading: [cos, sin],
                 profile,
@@ -548,6 +605,43 @@ mod tests {
             }
         }
         assert!(wet_pair && dry_pair);
+    }
+
+    #[test]
+    fn intermediate_deck_has_regional_clearings_not_an_overcast_ceiling() {
+        let plumes = weather();
+        let puffs = weather().with_heaped_form(HeapedForm::Puffs);
+        let base = plumes.kind(1.0);
+        let deck = Type { deck: 0.58, ..base };
+        let parameters = Parameters {
+            coverage: 0.726,
+            kind: 0.42,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        };
+        let mut opened_pair = false;
+        let mut substantial_pair = false;
+        for z in -16..=16 {
+            for x in -16..16 {
+                let pitch = plumes.profile.pitch;
+                let points = [x, x + 1].map(|i| [f64::from(i) * pitch, f64::from(z) * pitch]);
+                let old = points.map(|p| puffs.deck(p, 0.0, parameters, deck).0);
+                let broken = points.map(|p| plumes.deck(p, 0.0, parameters, deck).0);
+                opened_pair |=
+                    old.iter().all(|&d| d > 0.25) && broken.iter().all(|&d| d.abs() < f64::EPSILON);
+                substantial_pair |= broken.iter().all(|&d| d > 0.05);
+                let overcast = Type { deck: 1.0, ..base };
+                let full = Parameters {
+                    coverage: 1.0,
+                    ..parameters
+                };
+                assert_eq!(
+                    plumes.deck(points[0], 0.0, full, overcast).0.to_bits(),
+                    puffs.deck(points[0], 0.0, full, overcast).0.to_bits()
+                );
+            }
+        }
+        assert!(opened_pair && substantial_pair);
     }
 
     #[test]

@@ -21,44 +21,90 @@ BANKS = (
         ((.17, .23, .12), (.25, .17, .27)),
     ),
     (
-        # Unequal updrafts, with a folded lower shoulder and a soft
-        # saddle rather than a full-width opaque slab under the crowns.
-        ((-.08, .22, .02), (.82, .21, .53)),
-        ((-.42, .49, -.21), (.31, .40, .40)),
-        ((-.31, .67, -.23), (.25, .31, .30)),
-        ((.00, .40, -.13), (.27, .29, .38)),
-        ((.31, .54, .23), (.33, .38, .36)),
-        ((.26, .71, .35), (.22, .28, .26)),
-        ((.51, .41, .11), (.30, .30, .30)),
-        ((.60, .28, -.17), (.28, .21, .28)),
-        ((-.19, .30, .40), (.31, .21, .32)),
-        ((-.50, .35, .02), (.31, .27, .35)),
+        # Unequal updrafts rising out of a broad, softly undulating cumulus base.
+        # Keep the crowns rounded well below the box top so distant silhouettes
+        # never clip into flat bars.
+        ((-.08, .24, .02), (.66, .18, .48)),
+        ((-.40, .43, -.18), (.30, .28, .34)),
+        ((-.28, .58, -.20), (.23, .22, .25)),
+        ((.02, .37, -.10), (.28, .22, .32)),
+        ((.29, .46, .20), (.31, .28, .32)),
+        ((.24, .61, .29), (.21, .21, .23)),
+        ((.46, .35, .09), (.28, .21, .28)),
+        ((.50, .25, -.16), (.26, .17, .26)),
+        ((-.18, .27, .34), (.30, .18, .28)),
+        ((-.46, .31, .05), (.28, .20, .30)),
     ),
     (
-        # Unequal rolled shoulders connected diagonally above the feet.
-        # The connecting saddle is not a slab the same depth as the towers.
-        ((-.36, .51, .19), (.40, .37, .44)),
-        ((-.51, .35, .28), (.26, .24, .33)),
-        ((-.62, .31, .12), (.24, .17, .29)),
-        ((-.29, .33, .24), (.25, .16, .29)),
-        ((-.39, .38, -.26), (.22, .21, .29)),
-        ((-.03, .44, -.02), (.32, .20, .33)),
-        ((.30, .52, -.29), (.39, .42, .34)),
-        ((.51, .38, -.38), (.25, .19, .23)),
-        ((.22, .36, -.22), (.23, .18, .27)),
-        ((.37, .34, .18), (.32, .17, .28)),
+        # Asymmetric cumulus cluster with a broad lower body and varied
+        # rounded domes instead of a straight diagonal bar or clipped top.
+        ((-.04, .24, .02), (.64, .17, .46)),
+        ((-.35, .42, .16), (.34, .27, .36)),
+        ((-.48, .30, .24), (.26, .19, .29)),
+        ((-.52, .26, .04), (.25, .16, .26)),
+        ((-.22, .30, .22), (.26, .17, .28)),
+        ((-.32, .33, -.24), (.25, .19, .28)),
+        ((.02, .41, -.04), (.30, .23, .31)),
+        ((.28, .48, -.22), (.32, .29, .30)),
+        ((.46, .32, -.30), (.25, .18, .24)),
+        ((.32, .28, .18), (.30, .17, .27)),
     ),
     (
         # A taller leading updraft and a shorter rear updraft overlap in
         # depth. Tie them together above their feet so the lower shoulder
         # can recede without cutting the shaded interior into two banks.
-        ((-.43, .29, -.12), (.43, .26, .48)),
-        ((-.17, .25, .42), (.36, .21, .35)),
+        ((-.36, .28, -.08), (.44, .22, .44)),
+        ((-.14, .26, .34), (.36, .20, .34)),
         ((.26, .43, .29), (.38, .36, .39)),
         ((.12, .59, .25), (.25, .27, .27)),
-        ((.42, .42, -.39), (.32, .25, .36)),
-        ((.49, .43, -.5), (.22, .21, .27)),
-        ((.06, .37, -.02), (.52, .16, .43)),
+        ((.40, .40, -.36), (.32, .24, .34)),
+        ((.44, .39, -.42), (.22, .20, .24)),
+        ((.56, .32, .22), (.24, .18, .24)),
+        ((.06, .37, -.02), (.50, .16, .42)),
+    ),
+    (
+        # A low cumulus shoulder carried along one side of a rising bank.
+        # Keep trailing lobes softly rounded and overlapping so distant
+        # horizon silhouettes never thin into flat bars or detached squares.
+        ((-.36, .38, -.08), (.38, .27, .42)),
+        ((-.24, .51, -.16), (.27, .26, .28)),
+        ((-.06, .34, -.06), (.36, .22, .36)),
+        ((.12, .29, .04), (.36, .20, .32)),
+        ((.30, .33, .16), (.32, .19, .26)),
+        ((.44, .34, .20), (.26, .17, .22)),
+        ((.32, .27, -.14), (.30, .18, .24)),
+        ((.46, .26, -.16), (.24, .17, .20)),
+    ),
+    (
+        # Asymmetric bank with a broad multi-lobed cumulus base and staggered
+        # rounded towers. Avoids a straight diagonal ridge, downward V-tip
+        # stalactites, or flat ceiling clipping.
+        ((-.06, .24, .02), (.62, .17, .48)),
+        ((-.44, .26, -.26), (.32, .18, .31)),
+        ((-.30, .42, -.28), (.31, .25, .30)),
+        ((-.44, .50, -.30), (.24, .22, .26)),
+        ((-.10, .34, -.06), (.34, .19, .31)),
+        ((.12, .39, .14), (.32, .22, .32)),
+        ((.26, .48, .24), (.30, .26, .29)),
+        ((.42, .56, .18), (.23, .23, .24)),
+        ((.46, .29, .34), (.28, .17, .25)),
+        ((.34, .27, -.16), (.30, .17, .26)),
+        ((-.22, .26, .28), (.29, .16, .25)),
+    ),
+    (
+        # Wet-interior cumulus bank raising uneven rounded crowns out of a
+        # broad, organic lower body while staying below the top margin.
+        ((-.04, .25, -.02), (.64, .18, .46)),
+        ((-.38, .41, .12), (.30, .25, .29)),
+        ((-.44, .51, .08), (.26, .24, .28)),
+        ((-.32, .60, .04), (.23, .21, .24)),
+        ((-.16, .38, .05), (.31, .20, .29)),
+        ((.12, .45, -.12), (.35, .23, .30)),
+        ((.28, .49, -.22), (.30, .25, .28)),
+        ((.34, .60, -.18), (.22, .20, .23)),
+        ((.32, .31, .14), (.34, .16, .26)),
+        ((.50, .34, .20), (.28, .14, .20)),
+        ((-.52, .29, -.18), (.27, .15, .22)),
     ),
 )
 
@@ -67,16 +113,16 @@ BANKS = (
 # leading pair keeps the original join and recess. The roll transitions
 # across the two updrafts, not in a horizontal plane.
 LEEWARDS = (
-        ((-.50, .23, -.22), (.30, .17, .31)),
-        ((-.37, .35, -.11), (.34, .23, .44)),
-        ((-.17, .25, .44), (.30, .17, .32)),
-        ((-.15, .41, .18), (.32, .18, .31)),
-        ((.22, .50, .26), (.37, .34, .42)),
-        ((.23, .67, .24), (.26, .28, .29)),
-        ((.45, .34, .41), (.28, .21, .26)),
-        ((.38, .44, -.25), (.27, .29, .31)),
-        ((.52, .48, -.51), (.24, .20, .24)),
-        ((.13, .47, -.11), (.36, .15, .34)),
+        ((-.42, .26, -.18), (.34, .18, .32)),
+        ((-.30, .36, -.08), (.36, .23, .40)),
+        ((-.14, .26, .34), (.34, .18, .32)),
+        ((-.12, .39, .14), (.34, .20, .32)),
+        ((.20, .45, .24), (.36, .29, .38)),
+        ((.22, .60, .22), (.26, .24, .27)),
+        ((.40, .34, .34), (.28, .20, .26)),
+        ((.36, .40, -.22), (.28, .24, .30)),
+        ((.44, .41, -.40), (.24, .20, .24)),
+        ((.10, .38, -.08), (.42, .17, .36)),
 )
 
 
@@ -99,8 +145,8 @@ def plume_buds(bank, index):
             up = random.uniform(.10, .87)
             span = sqrt(1.0 - up * up)
             direction = (span * cos(angle), up, span * sin(angle))
-            radial = random.uniform(.73, .92)
-            size = random.uniform(.31, .49)
+            radial = random.uniform(.56, .74)
+            size = random.uniform(.35, .50)
             subcentre = tuple(c + r * d * radial for c, r, d in zip(centre, radius, direction))
             subaxes = tuple(r * size * random.uniform(.83, 1.17) for r in radius)
             lobes.append((subcentre, subaxes))
@@ -119,13 +165,24 @@ def voxel(profile, x, y, z):
         + .025 * cos(21 * z - 19 * x + 22 * y),
     )
     depth = max(inside(point, centre, radius) for centre, radius in profile)
-    border = min(1.0 - abs(x), 1.0 - abs(z), 2.0 * (1.0 - y))
-    return round(255 * min(1.0, max(0.0, min(depth, border) / .34)))
+    base_floor = .10 + .03 * sin(5.0 * x + 3.0 * z) + .02 * cos(9.0 * z - 7.0 * x)
+    base_fade = smooth((y - base_floor) / .09)
+    border = min(max(0.0, 1.0 - (x * x + z * z)), 2.0 * (1.0 - y))
+    return round(255 * base_fade * min(1.0, max(0.0, min(depth, border) / .34)))
 
 
 def smooth(t):
     t = min(1.0, max(0.0, t))
     return t * t * (3.0 - 2.0 * t)
+
+
+def rising_bank_voxel(profile, x, y, z):
+    # The low flank sheds condensate toward its free end. Fade into the
+    # adjoining body in all three axes and keep the upper crown dense.
+    along = smooth((-x - .48) / .37)
+    below = smooth((.48 - y) / .13)
+    outside = smooth((.09 - z) / .32)
+    return round(voxel(profile, x, y, z) * (1.0 - .60 * along * below * outside))
 
 
 def lattice_noise():
@@ -164,10 +221,10 @@ def folded_underside(noise, x, y, z, index):
     body = noise(4.0 * u + offset, 6.0 * y + 3.7, 4.4 * v)
     detail = noise(10.3 * u + offset, 12.0 * y + 4.3, 10.1 * v + 5.2)
     variation = .74 * body + .26 * detail
-    low = smooth(y / .16) * (1.0 - smooth((y - .38) / .31))
+    low = smooth((y - .08) / .18) * (1.0 - smooth((y - .38) / .31))
     edge = smooth((u + .27 + .44 * body) / .85)
     opening = smooth((1.0 + noise(3.0 * v + 8.0, 5.6 * u, 7.3 * y + offset)) / 1.65)
-    return y + low * (.23 * variation - .32 * edge * opening)
+    return y + low * (.10 * variation - .18 * edge * opening)
 
 
 def rolled_bank_voxel(noise):
@@ -186,7 +243,7 @@ def rolled_bank_voxel(noise):
                  z + .16 * warp(x, y, z, 11.0))
         fill = .28 + .72 * smooth((y - .085 - .17 * fold) / .25)
         depth = max(inside(point, centre, radius) for centre, radius in profile)
-        border = min(1.0 - abs(x), 1.0 - abs(z), 2.0 * (1.0 - y))
+        border = min(max(0.0, 1.0 - (x * x + z * z)), 2.0 * (1.0 - y))
         return round(fill * 255 * min(1.0, max(0.0, min(depth, border) / .35)))
 
     return sample
@@ -218,8 +275,8 @@ def bake():
     rolled_bank = rolled_bank_voxel(noise)
     leewards = plume_buds(LEEWARDS, 3)
     for index, bank in enumerate(BANKS):
-        # Shape the lower flanks in the grid shared by view and Sun.
-        sample = rolled_bank if index in (0, 2) else voxel
+        # Retain the lower folds on the rolled profiles in their shared grid.
+        sample = {0: rolled_bank, 2: rolled_bank, 6: rising_bank_voxel}.get(index, voxel)
         profile = plume_buds(bank, index)
         def at(x, y, z):
             folded = folded_underside(noise, x, y, z, index)

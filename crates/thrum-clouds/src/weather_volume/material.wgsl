@@ -15,3 +15,15 @@ fn weather_firm(profile: f32, threshold: f32) -> f32 {
     }
     return pow(surviving, HEAPED_FIRM_POWER);
 }
+
+// Suppress the lower tail of the threshold variation in weak material.
+// Otherwise isolated low-threshold pockets become opaque dots below a bank.
+fn weather_filtered_firm(profile: f32, thresholds: vec2<f32>) -> f32 {
+    let mean = thresholds.y;
+    var threshold = thresholds.x;
+    if WEATHER_SHARED_KEYS && mean > 0.0 {
+        let limits = PLUME_COHERENCE_RANGE * mean;
+        threshold = mix(mean, threshold, smoothstep(limits.x, limits.y, profile));
+    }
+    return weather_firm(profile, threshold);
+}

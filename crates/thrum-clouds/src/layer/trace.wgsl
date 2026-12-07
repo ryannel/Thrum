@@ -123,12 +123,13 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let toward = mapping.path_border.xyz;
     let upper_direction = normalize(vec3(-toward.x, 1.65, -toward.z));
     var horizon_light = vec4(0.0);
-    var high_sky_light = vec3(0.0);
-    if ground_plume_path && atmosphere.sun_lux.y < 0.0 {
+    var high_sky_light = vec4(0.0);
+    if ground_plume_path && atmosphere.sun_lux.y < 0.02 {
         let horizon = ground_sky_limit(toward, atmosphere.sun_lux.xyz);
-        let afterglow = 1.0 - smoothstep(-0.09, 0.0, atmosphere.sun_lux.y);
+        let after_sunset = 1.0 - smoothstep(-0.015, 0.02, atmosphere.sun_lux.y);
+        let afterglow = after_sunset * smoothstep(-0.085, -0.02, atmosphere.sun_lux.y);
         horizon_light = vec4(horizon.rgb, afterglow * horizon.w);
-        high_sky_light = environment_sky_radiance(upper_direction);
+        high_sky_light = vec4(environment_sky_radiance(upper_direction), after_sunset);
     }
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;

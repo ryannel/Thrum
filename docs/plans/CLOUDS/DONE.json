@@ -2242,8 +2242,8 @@
           "statement": "On Mac Metal the bank has a warm transmitting fringe around a darker body in the last direct light and retains depth into blue hour. The full dusk passage holds up in play without stacked ledges, bands, repeated grooves or another visible defect in the cloud itself.",
           "inspect": "Does the bank seen in the full scene read as a plausible shipped high-end game cloud throughout dusk? Independently replay the frozen forest-day route on Mac Metal with forest-ground and the existing ENVIRONMENT WP3 repair. Watch the entire unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. In the last direct light, does warm light come through the thin fringe while the thick body stays darker? As the direct light fades into blue hour, can you still distinguish overlapping masses in the shaded bank? Watch the underside across adjacent submissions for stacked ledges, bands or repeated grooves. Record the verdict on the cloud as a whole and timestamp any cloud-owned defect. Use fixed ticks 225, 238, 246, 275 and 282 to locate a finding. Retain the playable revisions, launch settings and timestamped take.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP42-review.md"
         },
@@ -2252,8 +2252,8 @@
           "statement": "On hardware Chrome WebGPU the bank has a warm transmitting fringe around a darker body in the last direct light and retains depth into blue hour. The full dusk passage holds up in play without stacked ledges, bands, repeated grooves or another visible defect in the cloud itself.",
           "inspect": "Does the bank seen in the full scene read as a plausible shipped high-end game cloud throughout dusk? Independently replay the frozen forest-day route on hardware Chrome WebGPU with forest-ground and the existing ENVIRONMENT WP3 repair. Watch the entire unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. In the last direct light, does warm light come through the thin fringe while the thick body stays darker? As the direct light fades into blue hour, can you still distinguish overlapping masses in the shaded bank? Watch the underside across adjacent submissions for stacked ledges, bands or repeated grooves. Record the verdict on the cloud as a whole and timestamp any cloud-owned defect. Use fixed ticks 225, 238, 246, 275 and 282 to locate a finding. Retain the playable revisions, launch settings and timestamped take.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP42-review.md"
         }

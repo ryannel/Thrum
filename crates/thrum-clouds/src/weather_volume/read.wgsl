@@ -16,6 +16,7 @@ struct WeatherVolumeView {
     far_index: vec4<u32>,
     far_grid: vec4<f32>,
     far_bases: vec4<f32>,
+    // Older and newer deck shares, and conservative altitude bounds in metres.
     far_decks: vec4<f32>,
     far_words: array<vec4<u32>>,
 }
@@ -41,7 +42,7 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
 
 // Returns the portion of heaped density held in the volume and its weight.
 // The caller joins the uncovered fraction with the mapped column form.
-fn weather_heaped(point: vec3<f32>, threshold: f32) -> vec2<f32> {
+fn weather_heaped(point: vec3<f32>, thresholds: vec2<f32>) -> vec2<f32> {
     let size = weather_volume.grid.x;
     let divisions = weather_volume.grid.yz;
     var result = vec2<f32>(0.0);
@@ -70,8 +71,8 @@ fn weather_heaped(point: vec3<f32>, threshold: f32) -> vec2<f32> {
             let f = fract(uv - 0.5);
             let a = weather_key(atlas, level.atlas.z + (slots % 3u) * blocks, blocks * 4u, y - 0.5, f);
             let b = weather_key(atlas, level.atlas.z + (slots / 3u) * blocks, blocks * 4u, y - 0.5, f);
-            result.x += weight * mix(material.y * weather_firm(a, threshold),
-                                     material.z * weather_firm(b, threshold), material.x);
+            result.x += weight * mix(material.y * weather_filtered_firm(a, thresholds),
+                                     material.z * weather_filtered_firm(b, thresholds), material.x);
         }
         result.y += weight;
         if result.y >= 1.0 { break; }
@@ -138,6 +139,12 @@ fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
 
 fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
     let profile = cell.profile;
+    let brick = min(vec3<u32>(4.0 * uv), vec3(3u));
+    let bit = brick.x + 4u * brick.z + 16u * brick.y;
+    let mask = weather_volume.far_words[weather_volume.far_words[0].y + 2u * profile + mip / 2u];
+    if (mask[2u * (mip % 2u) + bit / 32u] & (1u << (bit % 32u))) == 0u {
+        return 0.0;
+    }
     let side = 1u + (FAR_INTERVALS >> mip);
     let first = select(0u, FAR_L0, mip >= 1u)
         + select(0u, FAR_L1, mip >= 2u) + select(0u, FAR_L2, mip == 3u);
@@ -166,7 +173,7 @@ fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f3
         let uv = cell.local * cell.scale + vec3(0.5, 0.0, 0.5);
         if any(uv <= vec3(0.0)) || any(uv >= vec3(1.0)) { continue; }
         let texels = footprint * f32(FAR_INTERVALS) * max(max(cell.scale.x, cell.scale.z), cell.scale.y);
-        let mip = clamp(log2(max(texels, 1.0)), 0.0, 3.0);
+        let mip = clamp(log2(max(texels, 1.0)), 0.0, 2.0);
         let lo = u32(mip);
         let delay = plume_crown_delay(2.0 * uv.xz - 1.0);
         var value = far_cloud_mip(cell, uv, lo, delay);
@@ -178,15 +185,20 @@ fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f3
     return highest;
 }
 
-fn weather_far_heaped(point: vec3<f32>, footprint: f32, threshold: f32) -> f32 {
+fn weather_far_heaped(point: vec3<f32>, footprint: f32, thresholds: vec2<f32>) -> f32 {
     let local = point - vec3(weather_volume.far_grid.x, 0.0, weather_volume.far_grid.y);
     let bin = far_cloud_bin(local.xz);
     if !far_cloud_bin_valid(bin) { return 0.0; }
     let k = weather_volume.keys;
     let older = far_cloud_profile(far_cloud_range(bin, 0u), local, 0u, footprint);
-    if k.x == 0.0 { return k.y * weather_firm(older, threshold); }
+    if k.x == 0.0 { return k.y * weather_filtered_firm(older, thresholds); }
     let newer = far_cloud_profile(far_cloud_range(bin, 1u), local, 1u, footprint);
-    return mix(k.y * weather_firm(older, threshold), k.z * weather_firm(newer, threshold), k.x);
+    return mix(k.y * weather_filtered_firm(older, thresholds), k.z * weather_filtered_firm(newer, thresholds), k.x);
+}
+
+fn weather_may_have_deck(height: f32, deck: f32) -> bool {
+    let bounds = weather_volume.far_decks;
+    return max(deck, max(bounds.x, bounds.y)) > 0.0 && height >= bounds.z && height <= bounds.w;
 }
 
 // Conservative distance to the next formation or horizontal bin boundary.

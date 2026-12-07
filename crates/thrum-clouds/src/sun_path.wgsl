@@ -27,14 +27,14 @@ fn bilinear(field:texture_2d_array<f32>,coordinate:vec2<f32>,level:i32)->vec4<f3
 
 fn density(point: vec3<f32>, footprint: f32) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
-    var threshold = 0.0;
+    var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
-        threshold = plume_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint);
+        thresholds = plume_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint);
     } else {
-        threshold = weather_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
+        thresholds.x = weather_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
     }
     return procedural_density(point, footprint, p.weather, shape_noise, noise_sampler,
-        uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, threshold).x;
+        uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, thresholds).x;
 }
 
 // The distant index needs no volume filter apron along segments that

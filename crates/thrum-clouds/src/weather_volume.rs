@@ -373,7 +373,7 @@ impl WeatherVolume {
                 .map(Recording::keys)
                 .or_else(|| self.schedule.committed())
         {
-            far.upload(
+            let _ = far.upload(
                 queue,
                 &self.view_data,
                 &self.field,

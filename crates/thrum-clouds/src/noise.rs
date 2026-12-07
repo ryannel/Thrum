@@ -6,9 +6,9 @@ use thrum_render::{
 
 pub(crate) use thrum_cloud_model::{DETAIL_PERIOD, DETAIL_SIZE, SHAPE_PERIOD, SHAPE_SIZE};
 use thrum_cloud_model::{
-    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, PLUME_EDGE_FLOOR, PLUME_EDGE_POWER,
-    PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH, PLUME_SHELTERED_RANGE,
-    PUFF_FINE_STRETCH,
+    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, PLUME_COHERENCE_RANGE,
+    PLUME_EDGE_FLOOR, PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH,
+    PLUME_SHELTERED_RANGE, PLUME_THRESHOLD_MEAN, PUFF_FINE_STRETCH,
 };
 
 #[expect(
@@ -47,6 +47,7 @@ pub(crate) fn heaped_noise(origin: [f64; 2], plumes: bool) -> [f32; 4] {
 pub(crate) fn heaped_constants() -> String {
     let [sx, sy, sz] = PLUME_FINE_STRETCH;
     let [ox, oy, oz] = HEAPED_FINE_OFFSET;
+    let [c0, c1] = PLUME_COHERENCE_RANGE;
     let [e0, e1] = PLUME_EXPOSED_RANGE;
     let [s0, s1] = PLUME_SHELTERED_RANGE;
     let [base, exposed, sheltered] = PLUME_EXPOSURE;
@@ -62,6 +63,8 @@ pub(crate) fn heaped_constants() -> String {
          const PLUME_EXPOSED_RANGE: vec2<f32> = vec2({e0}, {e1});
          const PLUME_SHELTERED_RANGE: vec2<f32> = vec2({s0}, {s1});
          const PLUME_EXPOSURE: vec3<f32> = vec3({base}, {exposed}, {sheltered});
+         const PLUME_COHERENCE_RANGE: vec2<f32> = vec2({c0}, {c1});
+         const PLUME_THRESHOLD_MEAN: f32 = {PLUME_THRESHOLD_MEAN};
          const PLUME_EDGE_POWER: f32 = {PLUME_EDGE_POWER};
          const PLUME_EDGE_FLOOR: f32 = {PLUME_EDGE_FLOOR};"
     )

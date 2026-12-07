@@ -223,15 +223,15 @@ impl CloudSelection {
             config.seed = 39;
             config.model.period = 160.0;
             config.model.pitch = 2850.0;
-            config.model.puff_fade = 940.0;
+            config.model.puff_fade = 460.0;
             config.model.puff_erosion = 0.62;
             config.model.erosion = 0.67;
             for (ty, (depth, deck)) in config.types.iter_mut().zip([
                 ([460.0, 800.0], 0.0),
                 ([620.0, 1020.0], 0.0),
-                ([1850.0, 3700.0], 0.0),
+                ([1600.0, 2900.0], 0.0),
             ]) {
-                ty.base = 1320.0;
+                ty.base = 1460.0;
                 ty.depth = depth;
                 ty.deck = deck;
                 ty.profile = [0.65, 0.35];
@@ -298,10 +298,8 @@ impl CloudSelection {
         let forest = self == Self::Ground(GroundWeather::ForestMist);
         (self == Self::Sky || self.world_light()).then_some(thrum_clouds::SkyProfile {
             extent,
-            // The broad plume profile is filtered at the march footprint.
-            step: if forest {
-                72.0
-            } else if self.local_volumes() {
+            // Match the local-volume march stride so fine cumulus erosion stays crisp.
+            step: if forest || self.local_volumes() {
                 42.0
             } else {
                 15.0

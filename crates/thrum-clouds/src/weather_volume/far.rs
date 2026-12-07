@@ -3,6 +3,9 @@ use super::{geometry, keys::Keys};
 use crate::{Error, RowStamp, weather::resolve_type};
 use thrum_cloud_model::{Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, Profile, Type};
 
+#[cfg(test)]
+mod tests;
+
 const GRID: u32 = 112;
 const BIN_METRES: f64 = 4096.0;
 const CENTRE_INCREMENT: f64 = 16_384.0;
@@ -37,7 +40,7 @@ impl Far {
         model: Profile,
         keys: Keys,
         air: [f64; 2],
-    ) -> Result<(), Error> {
+    ) -> Result<u64, Error> {
         let origin = air.map(|axis| {
             (axis / CENTRE_INCREMENT).floor() * CENTRE_INCREMENT - f64::from(GRID / 2) * BIN_METRES
         });
@@ -46,7 +49,7 @@ impl Far {
             old.into_iter().zip(stamps).all(|(a, b)| same_weather(a, b))
                 && crate::weather::same_origin(self.origin, origin)
         }) {
-            return Ok(());
+            return Ok(0);
         }
 
         self.stamps = None;
@@ -72,12 +75,14 @@ impl Far {
         }
         let mip_offset = u32::try_from(self.words.len())
             .map_err(|_| Error::DeviceLimit("far cloud profile offset"))?;
-        let mip_words = profile_mips();
+        let packed = profile_mips();
+        let mip_words = &packed.words;
         if mip_words.len() > self.capacity - self.words.len() {
             return Err(Error::DeviceLimit("far cloud density profiles"));
         }
         self.words.extend_from_slice(mip_words);
         self.words[0][0] = mip_offset;
+        self.words[0][1] = mip_offset + packed.occupancy;
         queue.write_buffer(
             buffer,
             ((super::VIEW_HEADER_WORDS + 1 + HEADER_WORDS) * size_of::<geometry::Word>()) as u64,
@@ -86,7 +91,7 @@ impl Far {
         self.origin = origin;
         self.offsets = offsets;
         self.stamps = Some(stamps);
-        Ok(())
+        Ok(size_of_val(self.words.as_slice()) as u64)
     }
 
     #[expect(
@@ -103,6 +108,15 @@ impl Far {
             return [[0; 4]; HEADER_WORDS];
         };
         let [a, b] = stamps.map(|stamp| resolve_type(types, stamp.parameters.kind));
+        // Column windows can have older stamps than the heaped keys.
+        // A mixed type's base and depth interpolate within these bounds.
+        // The small pad includes f32 packing of each column's height sum.
+        let deck_bottom = types.iter().map(|t| t.base).fold(f64::INFINITY, f64::min) - 1.0;
+        let deck_top = types
+            .iter()
+            .map(|t| t.base + t.depth[0])
+            .fold(f64::NEG_INFINITY, f64::max)
+            + 1.0;
         [
             [GRID, self.offsets[0], self.offsets[1], 0],
             [
@@ -113,7 +127,13 @@ impl Far {
             ]
             .map(f32::to_bits),
             [a.base as f32, b.base as f32, model.puff_fade as f32, 0.0].map(f32::to_bits),
-            [a.deck as f32, b.deck as f32, 0.0, 0.0].map(f32::to_bits),
+            [
+                a.deck as f32,
+                b.deck as f32,
+                deck_bottom as f32,
+                deck_top as f32,
+            ]
+            .map(f32::to_bits),
         ]
     }
 }
@@ -133,14 +153,22 @@ const SIDES: [usize; 4] = [
     1 + ((HEAPED_PLUME_SIDE - 1) >> 3),
 ];
 
-fn profile_mips() -> &'static [geometry::Word] {
-    static MIPS: std::sync::OnceLock<Vec<geometry::Word>> = std::sync::OnceLock::new();
+struct ProfileMips {
+    words: Vec<geometry::Word>,
+    occupancy: u32,
+}
+
+fn profile_mips() -> &'static ProfileMips {
+    static MIPS: std::sync::OnceLock<ProfileMips> = std::sync::OnceLock::new();
     MIPS.get_or_init(|| {
         let side = HEAPED_PLUME_SIDE;
         let mut bytes = Vec::new();
+        let mut masks = Vec::new();
         for profile in HEAPED_PLUME_PROFILES.chunks_exact(side.pow(3)) {
             bytes.extend_from_slice(profile);
+            masks.push(profile_occupancy(profile, side));
             for (level, &mip_side) in SIDES.iter().enumerate().skip(1) {
+                let start = bytes.len();
                 let scale = 1 << level;
                 let radius = scale / 2;
                 for y in 0..mip_side {
@@ -162,10 +190,12 @@ fn profile_mips() -> &'static [geometry::Word] {
                         }
                     }
                 }
+                masks.push(profile_occupancy(&bytes[start..], mip_side));
             }
         }
         bytes.resize(bytes.len().next_multiple_of(16), 0);
-        bytes
+        let occupancy = u32::try_from(bytes.len() / 16).expect("profile sizes are fixed");
+        let mut words: Vec<_> = bytes
             .as_chunks::<16>()
             .0
             .iter()
@@ -174,6 +204,37 @@ fn profile_mips() -> &'static [geometry::Word] {
                     u32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("four bytes"))
                 })
             })
-            .collect()
+            .collect();
+        words.extend(
+            masks
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|[a, b]| [a[0], a[1], b[0], b[1]]),
+        );
+        ProfileMips { words, occupancy }
     })
+}
+
+// 4^3 bricks in profile coordinates. Include both trilinear endpoints
+// at each brick boundary. Build after baking the warp, and separately for
+// each filtered mip, whose interpolation can reach beyond a base brick.
+fn profile_occupancy(voxels: &[u8], side: usize) -> [u32; 2] {
+    let mut mask = [0; 2];
+    let intervals = side - 1;
+    for brick in 0..64 {
+        let [x, z, y] = [brick % 4, brick / 4 % 4, brick / 16]
+            .map(|axis| axis * intervals / 4..=((axis + 1) * intervals).div_ceil(4));
+        if y.into_iter().any(|j| {
+            z.clone().any(|k| {
+                let row = (j * side + k) * side;
+                voxels[row + *x.start()..=row + *x.end()]
+                    .iter()
+                    .any(|&v| v != 0)
+            })
+        }) {
+            mask[brick / 32] |= 1 << (brick % 32);
+        }
+    }
+    mask
 }

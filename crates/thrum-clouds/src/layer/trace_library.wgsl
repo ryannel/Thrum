@@ -57,7 +57,7 @@ fn cloud_plume_high_sky(point: vec3<f32>, footprint: f32, sigma: f32, rise: vec3
     return exp(-0.15 * optical_depth) * mix(0.42, 1.0, shoulder);
 }
 
-fn cloud_plume_ambient(depth: vec2<f32>, high_sky: f32, horizon: vec4<f32>, high_sky_light: vec3<f32>) -> vec3<f32> {
+fn cloud_plume_ambient(depth: vec2<f32>, high_sky: f32, horizon: vec4<f32>, high_sky_light: vec4<f32>) -> vec3<f32> {
     let open = exp(-0.22 * depth.x);
     let hemispheric = cloud_ambient[0].rgb;
     // The thin horizon contributes to exposed sides. Cap its luminance
@@ -70,7 +70,7 @@ fn cloud_plume_ambient(depth: vec2<f32>, high_sky: f32, horizon: vec4<f32>, high
     // the horizon stops lighting the foot of the bank. Use the same
     // direction as the upper-cloud depth probe. Its weight is limited
     // to the projected solid angle of the open patch.
-    let upper = mix(1.30 * hemispheric, max(1.30 * hemispheric, 0.80 * high_sky_light), horizon.w);
+    let upper = mix(1.30 * hemispheric, max(1.30 * hemispheric, 0.80 * high_sky_light.rgb), high_sky_light.w);
     let sky = 0.22 * hemispheric + high_sky * upper
         + open * mix(0.26 * hemispheric, side, horizon.w);
     let lower = cloud_ambient[1].rgb * (0.19 / (1.0 + depth.y));

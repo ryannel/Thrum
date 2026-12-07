@@ -4,15 +4,21 @@ mod puff;
 pub use plume::{HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedPlume};
 
 pub use puff::{
-    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, HeapedPuff, PLUME_EDGE_FLOOR,
-    PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH,
-    PLUME_SHELTERED_RANGE, PUFF_FINE_STRETCH, ProceduralColumn, plume_edge_density,
+    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, HeapedPuff, PLUME_COHERENCE_RANGE,
+    PLUME_EDGE_FLOOR, PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH,
+    PLUME_SHELTERED_RANGE, PLUME_THRESHOLD_MEAN, PUFF_FINE_STRETCH, ProceduralColumn,
+    plume_edge_density,
 };
 
 use crate::library::{HASHED_SCALE_MIN, HASHED_SCALE_SPAN};
 use crate::{Directed, Error, Parameters, Shape, ShapeSource, State, smooth, unit};
 use std::f64::consts::PI;
 use std::sync::Arc;
+
+/// Maximum regional opening added between the pure heaped and overcast types.
+pub const PLUME_DECK_OPENING: f64 = 0.34;
+/// Share of the sheet pushed into regional banks at the intermediate types.
+pub const PLUME_DECK_RETREAT: f64 = 0.88;
 
 /// Game-supplied row of the type axis. No engine presets exist.
 #[derive(Clone, Copy, Debug)]
@@ -295,7 +301,17 @@ impl Field {
         } else {
             n
         };
-        let deck = t.deck * smooth((opening - (1.0 - 1.3 * filling)) / 0.2);
+        // Intermediate weather uses banks over a broken deck, not heaped
+        // clouds on top of a ceiling. Raise the regional opening threshold
+        // only for the shared bank field and retain the closed overcast end.
+        let broken = if self.heaped_form == HeapedForm::Plumes {
+            4.0 * t.deck * (1.0 - t.deck)
+        } else {
+            0.0
+        };
+        let threshold = 1.0 - 1.3 * filling + PLUME_DECK_OPENING * broken;
+        let deck =
+            t.deck * (1.0 - PLUME_DECK_RETREAT * broken) * smooth((opening - threshold) / 0.2);
         (deck, t.depth[0] * deck.powf(0.7) * (0.6 + 0.4 * n))
     }
 

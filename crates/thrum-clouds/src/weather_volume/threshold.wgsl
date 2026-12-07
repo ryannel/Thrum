@@ -29,9 +29,27 @@ fn plume_threshold(
     // shortest scale for filtering both the view ray and Sun ray samples.
     let stretched = (point * (HEAPED_COARSE_SCALE * PLUME_FINE_STRETCH) + HEAPED_FINE_OFFSET)
         / HEAPED_PERIOD;
-    let fine = 1.0 - textureSampleLevel(shape, noise,
-        stretched + vec3(phase.z, 0.0, phase.w),
-        erosion_mip(footprint, HEAPED_TEXEL / (HEAPED_COARSE_SCALE * max(PLUME_FINE_STRETCH.x, PLUME_FINE_STRETCH.z)))).r;
+    let fine_texel = HEAPED_TEXEL / (HEAPED_COARSE_SCALE * max(PLUME_FINE_STRETCH.x, PLUME_FINE_STRETCH.z));
+    // At coarse footprints carry the mean erosion, not a thresholded
+    // random value from a feature much smaller than the ray footprint.
+    // Preserve translucent residual extinction in weather_firm.
+    let fine_weight = 1.0 - smoothstep(4.0, 14.0, footprint / fine_texel);
+    var fine = 0.5;
+    if fine_weight > 0.0 {
+        let detail = 1.0 - textureSampleLevel(shape, noise,
+            stretched + vec3(phase.z, 0.0, phase.w), erosion_mip(footprint, fine_texel)).r;
+        fine = mix(fine, detail, fine_weight);
+    }
     let edge = 0.49 * coarse + 0.75 * fine - 0.16;
     return strength * clamp(edge, 0.0, 1.0);
+}
+
+// Both values are in normalized profile space. Readers need the mean
+// as well as the sampled threshold to keep weak fringes coherent.
+fn plume_thresholds(
+    point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
+    phase: vec4<f32>, strength: f32, footprint: f32,
+) -> vec2<f32> {
+    return vec2(plume_threshold(point, shape, noise, phase, strength, footprint),
+        PLUME_THRESHOLD_MEAN * strength);
 }

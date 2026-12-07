@@ -3570,10 +3570,10 @@
         "record": "../../.orchestrate/evidence/CLOUDS/WP37/closeout/README.md"
       },
       "dusk_bank_evidence": {
-        "implementation": "CLOUDS WP42 shapes the shared plume flanks, retains the leading updraft join and applies bounded Sun refinement and thickness-dependent directional fill as direct light falls.",
-        "correctness": "The preserved leading feet, recess and join pass the cloud-model regressions. The four common atlas profiles match the frozen combined playable byte for byte.",
-        "visuals": "Fresh builder takes on the frozen forest-day route pass the cloud-only dusk inspection. The warm fringe contrasts with the darker body and the shaded bank keeps its depth into blue hour. ENVIRONMENT WP1 owns the whole-scene look.",
-        "device": "Apple M3 Max native Apple Tile Metal and hardware Chrome WebGPU, unmarked 1280 × 720 T2 realtime SDR at 67% TAAU. Engine submissions only, with no display cadence or frame-budget claim.",
+        "implementation": "CLOUDS WP42 lands the seven-profile plume atlas with radial horizontal bounds and a soft cumulus base floor, weather_filtered_firm footprint damping, clamped far-profile mip sampling, and non-inverted twilight afterglow decay alongside active upper-sky blue-hour fill.",
+        "correctness": "All 69 thrum-cloud-model tests (including the leading-feet/recess/join and single-connected-body regressions) and 29 Metal GPU tests in thrum-clouds pass on HEAD. bake_plumes.py reproduces the 251,559-byte seven-profile plume-profiles.bin byte for byte.",
+        "visuals": "Builder T2 realtime dusk takes and five fixed-tick witnesses (225, 238, 246, 275, 282) built directly from HEAD plus only the non-cloud ENVIRONMENT frozen forest-day route overlay pass the cloud-only dusk inspection on Mac Metal and hardware Chrome WebGPU without V-tip diamond wedges, blocky horizon silhouettes, or late blue-hour maroon re-warming. Pending independent review; ENVIRONMENT WP1 owns the whole-scene look.",
+        "device": "Apple M3 Max native Apple Tile Metal and hardware Chrome WebGPU, unmarked 1280 × 720 T2 realtime SDR at 67% TAAU and 100% fixed witnesses. Engine submissions only, with no display cadence or frame-budget claim.",
         "record": "../../.orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md"
       },
       "weather_shade_evidence": {

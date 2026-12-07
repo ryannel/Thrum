@@ -23,19 +23,21 @@ fn weather_column_form(base: f32, depth: f32, peak: f32, fades: vec2<f32>, y: f3
 fn procedural_density(
     point: vec3<f32>, footprint: f32, windows: array<vec4<f32>, 4>,
     shape: texture_3d<f32>, noise: sampler, uv: vec3<f32>, bank: vec4<f32>,
-    erosion: f32, detail: f32, volume_offset: vec2<f32>, threshold: f32,
+    erosion: f32, detail: f32, volume_offset: vec2<f32>, thresholds: vec2<f32>,
 ) -> vec4<f32> {
     let local_volumes = weather_volume.far_index.x != 0u;
     let volume_point = point + vec3(volume_offset.x, 0.0, volume_offset.y);
-    let heap = weather_heaped(volume_point, threshold);
+    let heap = weather_heaped(volume_point, thresholds);
     var deck = vec4(0.0);
     var far = vec4(0.0);
     var remaining = 1.0;
+    var bank_form = vec3(0.0);
+    var have_bank_form = false;
     if local_volumes {
         if heap.y < 1.0 {
-            far.x = weather_far_heaped(volume_point, footprint, threshold);
+            far.x = weather_far_heaped(volume_point, footprint, thresholds);
         }
-        if max(bank.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0 {
+        if !weather_may_have_deck(point.y, bank.w) {
             return vec4(heap.x + far.x * (1.0 - heap.y), 0.0, 0.0, 0.0);
         }
     }
@@ -68,7 +70,11 @@ fn procedural_density(
                 d.x = cloud_erode(d.x, parameters.x, erosion, shape_value, detail);
                 let bank_weight = cloud_bank_weight(parameters.y);
                 if d.x > 0.0 && bank_weight > 0.0 {
-                    d.x *= cloud_bank_shape(shape, noise, point, uv, bank, footprint, d.w, bank_weight);
+                    if !have_bank_form {
+                        bank_form = cloud_bank_form(shape, noise, point, uv, bank, footprint);
+                        have_bank_form = true;
+                    }
+                    d.x *= cloud_bank_shape(bank_form, d.w, bank_weight);
                 }
             }
             deck += tap * d;
@@ -85,5 +91,8 @@ fn procedural_density(
         remaining *= 1.0 - weight;
         if remaining <= 0.0 { break; }
     }
-    return vec4(max(deck.x, heap.x + far.x * (1.0 - heap.y)), deck.yz + far.yz, deck.w);
+    // The local reader uses the last channel to distinguish the sheet's
+    // extinction from the heaped material at the same sample.
+    return vec4(max(deck.x, heap.x + far.x * (1.0 - heap.y)), deck.yz + far.yz,
+        select(deck.w, deck.x, local_volumes));
 }

@@ -23,6 +23,10 @@ pub const HEAPED_FIRM_POWER: f64 = 0.6;
 pub const PLUME_EDGE_POWER: f64 = 0.77;
 /// Coefficient of the thin plume fringe retained under nonzero erosion.
 pub const PLUME_EDGE_FLOOR: f64 = 0.027;
+/// Mean of the two plume erosion bands before applying the weather strength.
+pub const PLUME_THRESHOLD_MEAN: f64 = 0.46;
+/// Profile-to-mean-threshold ratios that fade noise in across the coherent fringe.
+pub const PLUME_COHERENCE_RANGE: [f64; 2] = [0.49, 0.95];
 
 pub use column::ProceduralColumn;
 
@@ -354,7 +358,8 @@ impl Field {
         let heaped_density = if heaped > 0.0 && eroding && self.profile.puff_erosion > 0.0 {
             let threshold = self.heaped_threshold(point, fidelity);
             if self.heaped_form == HeapedForm::Plumes {
-                plume_edge_density(heaped, threshold)
+                let mean = self.profile.puff_erosion * PLUME_THRESHOLD_MEAN;
+                plume_edge_density(heaped, coherent_plume_threshold(heaped, threshold, mean))
             } else {
                 firm((heaped - threshold) / (1.0 - threshold))
             }
@@ -417,7 +422,8 @@ impl Field {
         )
     }
 
-    /// Fraction of a heaped profile removed by erosion at an air-frame point.
+    /// Noise threshold for heaped erosion at an air-frame point, before the
+    /// plume's density-dependent fringe response.
     pub fn heaped_threshold(&self, point: [f64; 3], fidelity: Density) -> f64 {
         if matches!(fidelity, Density::Uneroded) || self.profile.puff_erosion == 0.0 {
             0.0
@@ -455,6 +461,15 @@ impl Field {
         };
         erosion * (0.72 * coarse + 0.28 * fine)
     }
+}
+
+fn coherent_plume_threshold(profile: f64, threshold: f64, mean: f64) -> f64 {
+    if mean == 0.0 {
+        return threshold;
+    }
+    let [low, high] = PLUME_COHERENCE_RANGE;
+    let noise = smooth((profile - low * mean) / ((high - low) * mean));
+    mean + noise * (threshold - mean)
 }
 
 /// Normalized density of a strength-weighted plume profile after an erosion threshold.

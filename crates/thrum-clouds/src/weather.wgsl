@@ -66,7 +66,12 @@ fn deck_at(site: vec2<u32>, fraction: vec2<f32>) -> vec2<f32> {
         opening += gaps * (noise(vec3(site, p.lattice_time.x),
                                  vec3(fraction, bitcast<f32>(p.lattice_time.z)), 21u) - 0.5);
     }
-    let coverage = p.deck.y * unit_smooth((opening - (1.0 - 1.3 * filling)) / 0.2);
+    // Keep the regional opening in the committed column, so the view, Sun
+    // and headless readers see the same broad gaps in intermediate weather.
+    let broken = select(0.0, 4.0 * p.deck.y * (1.0 - p.deck.y), HEAPED_PLUMES);
+    let threshold = 1.0 - 1.3 * filling + PLUME_DECK_OPENING * broken;
+    let coverage = p.deck.y * (1.0 - PLUME_DECK_RETREAT * broken)
+        * unit_smooth((opening - threshold) / 0.2);
     return vec2(p.deck.z * pow(coverage, 0.7) * (0.6 + 0.4 * n), coverage);
 }
 

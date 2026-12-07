@@ -42,3 +42,22 @@ fn cluster_extent_fits_each_mature_cell() {
         }
     }
 }
+
+#[test]
+fn weak_plume_fringe_does_not_follow_isolated_noise_crossings() {
+    use super::{PLUME_THRESHOLD_MEAN, coherent_plume_threshold, plume_edge_density};
+
+    let mean = 0.85 * PLUME_THRESHOLD_MEAN;
+    let thresholds = [0.10, 0.58];
+    let weak = thresholds
+        .map(|threshold| plume_edge_density(0.18, coherent_plume_threshold(0.18, threshold, mean)));
+    assert_eq!(weak[0].to_bits(), weak[1].to_bits());
+    assert!(weak[0] > 0.0, "the connected thin fringe remains");
+
+    let crown = thresholds
+        .map(|threshold| plume_edge_density(0.44, coherent_plume_threshold(0.44, threshold, mean)));
+    assert!(
+        crown[0] > crown[1] + 0.1,
+        "the visible billow still has relief"
+    );
+}

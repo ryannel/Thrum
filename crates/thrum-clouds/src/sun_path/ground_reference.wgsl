@@ -13,14 +13,14 @@
 
 fn extinction_at(point: vec3<f32>) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
-    var threshold = 0.0;
+    var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
-        threshold = plume_threshold(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.w);
+        thresholds = plume_thresholds(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.w);
     } else {
-        threshold = weather_threshold(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
+        thresholds.x = weather_threshold(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
     }
     return procedural_density(point, p.erosion.w, p.weather, shape, shape_sampler,
-        uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, threshold).x;
+        uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, thresholds).x;
 }
 
 @compute @workgroup_size(8, 8)
