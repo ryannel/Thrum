@@ -130,7 +130,7 @@
         {
           "verdict": "fail",
           "commit": "1549e5e6c503e8a0cb84c22310391ad57976ae7b",
-          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review-3.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -170,6 +170,36 @@
             "turns": 1
           },
           "at": "2026-12-06T23:13:00Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "5b632114f0e3955fb98f079be7102246e6a3c424",
+          "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "summary": "WP1 passes all six items. On Mac Metal and hardware Chrome, each deer takes a first step and a settling step with its weight over a planted hoof. The two animals keep distinct poses and shadows through the walk, the reflection completes the limb cycle on its own, and the admission, cooking, motion and cost checks pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 131477,
+            "cached": 4556416,
+            "output": 15766,
+            "turns": 1
+          },
+          "at": "2026-12-07T01:59:19Z"
         }
       ],
       "authorised": {
@@ -202,6 +232,13 @@
           "output": 52020,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5b632114f0e3955fb98f079be7102246e6a3c424",
+        "review": ".orchestrate/evidence/FAUNA/WP1-review.md",
+        "checked": "333e2d3e700623d1c357a4260184b91eeacf9c93",
+        "at": "2026-12-07T01:59:19Z"
       }
     },
     "WP2": {
