@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1470,8 +1470,8 @@
           "statement": "The SDK\u2019s multiplayer feature admits the network dependency and a solo build without it excludes it. In TestMatch a late join installs the host\u2019s world, including a rule-added wall and the tile sheet the scene selected. The peer meets the wall and draws the selected tiles. A rule-set mismatch is refused before play. With identical input, post-baseline gameplay traffic stays independent of whether the world holds zero or 700 enemies. A divergent peer recovers the confirmed state. Read back the roster, entity fields and digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/third-review-identity.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
@@ -1600,19 +1600,25 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
+      "failed_reviews": 4,
+      "failed_reviews_with_repeat": 3,
       "findings": [
         {
-          "name": "The handshake admits different prefab component defaults",
+          "name": "The match identity omits the engine simulation build",
           "item": "WP5.1",
-          "different": "The earlier cadence, effective phase selector and tile collision mismatches now refuse. The same prefab key can still have different starting component values and spawn enemies with different health.",
+          "different": "The earlier prefab and content-folder mismatches now refuse. With identical game declarations and records, two builds of the engine collision query return opposite contact normals under the same match identity.",
           "repeat": false
         },
         {
-          "name": "The handshake admits different registered content folders",
+          "name": "The handshake admits incompatible lobby setup decoders",
           "item": "WP5.1",
-          "different": "The repaired tile and phase declarations are identical here. The selected folder for a typed content registration differs within the same embedded file set, so the two worlds read different values for bat.",
+          "different": "The prefab defaults and registered content folders agree. The differing registration is the lobby setup action decoder. After admission the guest stops confirming ticks when the host chooses a map.",
+          "repeat": false
+        },
+        {
+          "name": "A shared test fixture hides changes to file-backed match content",
+          "item": "WP5.1",
+          "different": "Different registered folders now refuse. Here the registered folder is identical and a file inside it has changed. Adding an unrelated shared fixture makes TestMatch reuse the host\u2019s whole catalog and admit the guest.",
           "repeat": false
         }
       ]
