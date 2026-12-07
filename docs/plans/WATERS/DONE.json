@@ -2653,7 +2653,7 @@
     {
       "id": "WP11",
       "name": "On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed",
-      "status": "in_progress",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2770,7 +2770,20 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_access",
+        "items": [
+          "WP11.6"
+        ],
+        "what": "Arrange one attended sitting with the Mac unlocked and its built-in display awake so the agent can record both capture-off cadence runs and obtain Instruments authorization if prompted.",
+        "work": {
+          "commit": "bcfdec658dbeca925351008a74b04578dc43614b",
+          "branch": "build/waters-wp32",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP11-handoff.md"
+      }
     },
     {
       "id": "WP20",
