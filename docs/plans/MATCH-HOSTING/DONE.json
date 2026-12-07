@@ -206,7 +206,7 @@
     {
       "id": "WP7",
       "name": "A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The local Compute Engine stand-in accepts the documented zonal requests. The proof host supplies the certificate and runs the match independently of the service, just as a player with a live invite needs.",
       "items": [
         {
@@ -214,10 +214,10 @@
           "statement": "Through the match service, creates from two fixture localities select their configured Google Cloud zones and an unmapped client selects the default. An accepted insert whose reply is lost is retried with the same request ID and creates one instance. A pending operation yields no ticket. A completed operation with an error yields the existing host-start refusal. A running instance whose host reports a different rule set yields the other-build refusal. A failed launch leaves no resolvable code and frees its place once the stand-in confirms cleanup. Guard: CPU tests of the adapter against a loopback stand-in checking the Compute Engine request paths, bodies and responses.",
           "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^google_cloud::/)' --no-tests=fail",
           "target": "stand_in:google-cloud",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/item-check.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -227,8 +227,8 @@
           "target": "stand_in:google-cloud",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/surviving-match-_e7n8vrs/observations.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -237,8 +237,8 @@
           "target": "stand_in:google-cloud",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/pending-allocation-eu7l4of4/observations.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md"
         },
         {
           "id": "WP7.4",
@@ -247,12 +247,24 @@
           "target": "stand_in:google-cloud",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/ended-during-restart-krthx_uc/observations.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The native stand-in rejects its configured default zone",
+          "item": "WP7.1",
+          "repeat": false
+        },
+        {
+          "name": "Recovery publishes an unissued invite after the creator is gone",
+          "item": "WP7.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP4",

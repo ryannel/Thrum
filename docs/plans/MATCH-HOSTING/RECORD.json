@@ -411,7 +411,48 @@
     },
     "WP7": {
       "definitions": "515bf55d07fa4ea06ded1b8088d14adf70091ba432f3f0141f9793459a48a580",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "74dc0d8a7953e710a08cf57b59a3a39b76400eea",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md",
+          "items": {
+            "WP7.1": "fail",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "The native stand-in rejects its configured default zone",
+              "item": "WP7.1",
+              "repeat": false
+            },
+            {
+              "name": "Recovery publishes an unissued invite after the creator is gone",
+              "item": "WP7.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails WP7.1. The native stand-in rejects the default zone its service configures, and a fast recovery after an interrupted create makes an unissued invite resolvable. WP7.2 through WP7.4 pass, including native player traffic across a service restart and retention of capacity until deletion is confirmed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 87346,
+            "cached": 2311808,
+            "output": 10792,
+            "turns": 1
+          },
+          "at": "2026-12-07T05:08:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3",
