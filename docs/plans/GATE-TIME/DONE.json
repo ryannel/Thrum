@@ -1284,7 +1284,7 @@
     {
       "id": "WP27",
       "name": "Independent checkouts can verify concurrently and a queued check judges its requested inputs",
-      "status": "blocked",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP27.1",
@@ -1330,17 +1330,7 @@
           "name": "Queued checks omit the configuration selected by CLIPPY_CONF_DIR",
           "repeat": false
         }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "what": "Allow unsandboxed execution of `agent_loop.py merge --worktree .` (or run the checked merge for `build/gate-time-25288dc8` at `c23945521` from a session permitted to run it) so `GATE-TIME` `WP27` can land on `origin/main`.",
-        "work": {
-          "commit": "c2394552187ae9fc6abf853ac10edcd12a00dbfe",
-          "branch": "build/gate-time-25288dc8",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/GATE-TIME/WP27-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP29",
