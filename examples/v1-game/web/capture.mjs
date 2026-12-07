@@ -94,6 +94,12 @@ async function runCapture() {
   if (spriteField) return captureSpriteField();
   let text = await (await fetch('/'+(query.get('route') ?? 'moving-v1.json'))).text();
   const route = JSON.parse(text);
+  const forestDawn = forestDay && mode === 'realtime'
+    ? route.origin_tick + route.checkpoints.find(key => key.name === 'dawn-cut')?.tick
+    : undefined;
+  if (forestDay && mode === 'realtime' && !Number.isSafeInteger(forestDawn)) {
+    fail('forest-day needs the authored dawn checkpoint');
+  }
   const view = cloudView ? await (await fetch('/capture-view.json')).json() : undefined;
   if (view) {
     route.render_extent = view.extent;
@@ -426,11 +432,11 @@ async function runCapture() {
         record.actions.push({kind: 'forest F1 resume', tick: before, timestamp});
       }
     }
-    const forestSkip = forestDay && mode === 'realtime' && !skippedJump && before >= 374 && before < 380;
+    const forestSkip = forestDawn !== undefined && !skippedJump && before >= forestDawn - 6 && before < forestDawn;
     const previousPresented = forestDay ? Number(game.presented()) : null;
     if (forestSkip) {
       game.skip_forest_draw(timestamp);
-      skippedJump = game.committed_tick() >= 380;
+      skippedJump = game.committed_tick() >= forestDawn;
     } else {
       game.frame(timestamp);
     }

@@ -1080,7 +1080,22 @@ async fn record(
     let writer = capture
         .then(|| start_writer(scenario, encoding, disk_limit, recovery_mode))
         .transpose()?;
+    let forest = scenario == "forest-day";
     let route = requested_route(scenario)?;
+    let dawn_tick = crate::forest_day::DAWN_TICK;
+    if forest {
+        let authored_dawn = route.as_ref().and_then(|route| {
+            let origin = route["origin_tick"].as_u64()?;
+            let dawn = route["checkpoints"]
+                .as_array()?
+                .iter()
+                .find(|key| key["name"] == "dawn-cut")?;
+            origin.checked_add(dawn["tick"].as_u64()?)
+        });
+        if authored_dawn != Some(dawn_tick) {
+            return Err("forest-day dawn checkpoint must match the world edit".to_owned());
+        }
+    }
     let scale_origin = if capture_output == RuntimeCaptureOutput::ScaleTraceImages {
         Some(
             route
@@ -1119,7 +1134,6 @@ async fn record(
         OpportunityClock::new(origin, requested_hz, timebase).map_err(|error| error.to_string())?;
     let mut menu_take =
         (scenario == "sprites-menu" && mode == "realtime").then(menu::Take::default);
-    let forest = scenario == "forest-day";
     let mut forest_pause = None;
     let mut forest_skipped_jump = false;
     let mut running = false;
@@ -1281,10 +1295,11 @@ async fn record(
         let step = WorkClock::start().map_err(|e| e.to_string())?;
         let admission_usage = driver.capture_usage();
         let omissions_before = driver.omissions();
-        let forest_skip = forest && !forest_skipped_jump && (374..380).contains(&tick_before);
+        let forest_skip =
+            forest && !forest_skipped_jump && (dawn_tick - 6..dawn_tick).contains(&tick_before);
         let report = if forest_skip {
             let report = driver.skip_draw().map_err(|error| error.to_string())?;
-            forest_skipped_jump = report.tick >= 380;
+            forest_skipped_jump = report.tick >= dawn_tick;
             report
         } else if elapsed_observation {
             // The elapsed-time capture has no future display to target.

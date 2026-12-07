@@ -18,7 +18,7 @@ pub struct GroundConfig {
 }
 
 impl GroundConfig {
-    fn heights(&self) -> [f32; 4] {
+    fn heights(&self) -> [f32; 3] {
         surface_heights(&self.surface, &self.fog)
     }
 }
@@ -27,7 +27,7 @@ impl GroundConfig {
     clippy::cast_possible_truncation,
     reason = "bound the uploaded f32 heights"
 )]
-fn surface_heights(surface: &Surface, fog: &Ground) -> [f32; 4] {
+fn surface_heights(surface: &Surface, fog: &Ground) -> [f32; 3] {
     let mut terrain_min = f32::INFINITY;
     let mut terrain_max = f32::NEG_INFINITY;
     let mut datum_max = f32::NEG_INFINITY;
@@ -42,7 +42,7 @@ fn surface_heights(surface: &Surface, fog: &Ground) -> [f32; 4] {
         let pooled = datum_max + row.depth as f32 - row.depression as f32;
         top.max((1.0 - pooling) * even + pooling * pooled)
     });
-    [terrain_min, fog_top, terrain_max, 0.0]
+    [terrain_min, fog_top, terrain_max]
 }
 
 #[repr(C)]
@@ -57,7 +57,8 @@ struct GroundFrame {
     upper_heights: [f32; 2],
     has_active_rows: u32,
     top_variation: f32,
-    ground_heights: [f32; 4],
+    ground_heights: [f32; 3],
+    sun_angular_radius: f32,
 }
 
 #[repr(C)]
@@ -285,7 +286,11 @@ impl GroundField {
         self.parameters.upper_heights = heights.map(|value| value as f32);
     }
 
-    pub(super) fn heights(&self) -> [f32; 4] {
+    pub(super) fn set_sun_angular_radius(&mut self, radians: f32) {
+        self.parameters.sun_angular_radius = radians;
+    }
+
+    pub(super) fn heights(&self) -> [f32; 3] {
         self.parameters.ground_heights
     }
 
@@ -497,7 +502,7 @@ mod tests {
                 thrum_test_support::record!(
                     GroundFrame as "GroundFrame",
                     origin, spacing, shore_margin, travel, time, seed, upper_heights,
-                    has_active_rows, top_variation, ground_heights
+                    has_active_rows, top_variation, ground_heights, sun_angular_radius
                 ),
                 thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch),
             ],

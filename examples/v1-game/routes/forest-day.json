@@ -13,7 +13,7 @@
     {"tick": 89, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
     {"tick": 130, "eye": [-23, 244, -57], "yaw_degrees": -57, "pitch_degrees": -5},
     {"tick": 178, "eye": [-55, 150, -137], "yaw_degrees": -45, "pitch_degrees": 4},
-    {"tick": 435, "eye": [-55, 150, -137], "yaw_degrees": -45, "pitch_degrees": 4}
+    {"tick": 460, "eye": [-55, 150, -137], "yaw_degrees": -45, "pitch_degrees": 4}
   ],
   "cuts": [],
   "checkpoints": [
@@ -23,11 +23,11 @@
     {"tick": 130, "name": "held-sunset-pan-mid"},
     {"tick": 178, "name": "held-sunset-pan-end"},
     {"tick": 251, "name": "blue-hour"},
-    {"tick": 270, "name": "nightfall"},
-    {"tick": 325, "name": "before-midnight"},
-    {"tick": 326, "name": "after-midnight"},
-    {"tick": 349, "name": "dawn-cut"},
-    {"tick": 430, "name": "ordinary-dawn"}
+    {"tick": 293, "name": "nightfall"},
+    {"tick": 356, "name": "before-midnight"},
+    {"tick": 357, "name": "after-midnight"},
+    {"tick": 380, "name": "dawn-cut"},
+    {"tick": 455, "name": "ordinary-dawn"}
   ],
   "overlay": "off"
 }

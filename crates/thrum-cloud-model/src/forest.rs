@@ -195,12 +195,12 @@ impl ForestDay {
             clouds.set_target(target)?;
         }
         if phase.mist != self.phase.mist {
-            // Let the liquid-water pocket read independently of broad
-            // clear-air haze, especially along the sunward valley.
-            let (amount, moisture, range) = if phase.mist {
-                (0.8, 1.0, 150_000.0)
+            // Condensate outlines the hollow; the wider air path separates
+            // the distant ridges even where no liquid-water pocket is present.
+            let (amount, moisture, range, spectral_slope) = if phase.mist {
+                (0.8, 1.0, 45_000.0, 1.2)
             } else {
-                (0.0, 0.0, 244_000.0)
+                (0.0, 0.0, 244_000.0, 0.0)
             };
             let amounts: Vec<f64> = ground
                 .ok_or(Error::Invalid)?
@@ -209,6 +209,7 @@ impl ForestDay {
                 .map(|row| if row.radiative { amount } else { 0.0 })
                 .collect();
             clouds.ground_mut().set_targets(&amounts, moisture, range)?;
+            clouds.ground_mut().set_angstrom_target(spectral_slope)?;
         }
         clouds.step_forest(tick, dt, scale)?;
         if let Some(ground) = ground.filter(|_| clouds.ground().radiative_day()) {

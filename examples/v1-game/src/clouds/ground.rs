@@ -167,34 +167,34 @@ pub(crate) fn for_content(
         cooling_seconds: 10_800.0,
         // Morning insolation thins the shallow forest pockets as the
         // ordinary solar day advances.
-        warming_seconds: if forest { 420.0 } else { 3600.0 },
+        warming_seconds: if forest { 320.0 } else { 3600.0 },
     };
     let mut rows = vec![
         Fog {
             liquid_water: match preset {
-                _ if forest => 0.000_090,
+                _ if forest => 0.000_128,
                 GroundWeather::DawnMist => 0.000_018,
                 GroundWeather::FarMist | GroundWeather::SeaFog => 0.000_012,
                 _ => 0.000_054,
             },
             droplet_radius: 10e-6,
             depth: match preset {
-                _ if forest => 47.0,
+                _ if forest => 65.0,
                 GroundWeather::FarMist | GroundWeather::DawnMist | GroundWeather::SeaFog => 37.0,
                 _ => 36.0,
             },
             depression: 12.0,
-            softness: if forest { 16.0 } else { 18.0 },
+            softness: if forest { 9.0 } else { 18.0 },
             // The forest route looks diagonally along local hollows.
             // A finite drifting pocket lets the ridge emerge through
             // the veil instead of filling the skyline at one height.
             pooling: if forest { 0.48 } else { 1.0 },
             drifting: forest,
             affinity: Affinity::Land,
-            centre: if forest { [-290.0, -210.0] } else { [0.0; 2] },
-            radius: if forest { [510.0, 300.0] } else { [1.0; 2] },
+            centre: if forest { [-214.0, -296.0] } else { [0.0; 2] },
+            radius: if forest { [370.0, 139.0] } else { [1.0; 2] },
             noise: if forest { 0.98 } else { 0.18 },
-            noise_scale: if forest { 64.0 } else { 85.0 },
+            noise_scale: if forest { 24.0 } else { 85.0 },
             radiative: true,
         },
         Fog {
@@ -216,16 +216,29 @@ pub(crate) fn for_content(
         },
     ];
     if forest {
-        // A second pocket in the next hollow leaves the shoulder between
-        // them clear. Both pockets use the same cooling, wind and light.
+        // The hollow has two separated ribbons at different heights, plus
+        // the farther pocket. Clear air between them keeps the terrain visible
+        // when there is no direct sunlight to distinguish the droplets.
         rows.push(Fog {
-            liquid_water: 0.000_052,
-            centre: [-420.0, -580.0],
-            radius: [235.0, 178.0],
-            depth: 33.0,
+            liquid_water: 0.000_064,
+            centre: [-390.0, -363.0],
+            radius: [315.0, 160.0],
+            depth: 43.0,
+            softness: 16.0,
+            pooling: 0.30,
+            ..rows[0]
+        });
+        // A broader, soft-topped ribbon lies below the farther saddle.
+        // It is distinct from the cliff-foot mist even when both are shaded.
+        rows.push(Fog {
+            liquid_water: 0.000_062,
+            centre: [-900.0, -980.0],
+            radius: [490.0, 240.0],
+            depth: 78.0,
+            softness: 31.0,
             pooling: 0.33,
             depression: 9.0,
-            noise_scale: 43.0,
+            noise_scale: 70.0,
             ..rows[0]
         });
     }
@@ -235,9 +248,9 @@ pub(crate) fn for_content(
         // substituting the mean density for every sample in the valley.
         // The small filaments evolve on the weather clock. The footprint
         // still travels with the world wind and cools with the solar clock.
-        fog.with_noise_stretch([2.4, 1.35])?
-            .with_noise_rate(32.0)?
-            .with_top_variation(18.0)?
+        fog.with_noise_stretch([2.6, 0.78])?
+            .with_noise_rate(64.0)?
+            .with_top_variation(28.0)?
     } else {
         fog
     };

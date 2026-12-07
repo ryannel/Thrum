@@ -48,7 +48,7 @@ fn fastest_wraps_the_sun_without_accelerating_wind_or_prediction() {
     let mut day = initial(10.0);
     for (index, edit) in TICKS[..2].iter().enumerate() {
         let phase = day.phase().sample(1.0);
-        let travel = day.clouds().travel()[0];
+        let travel = day.clouds().travel();
         let time = day.clouds().time();
         step(&mut day, edit).expect("valid forest replay fixture");
         let cloud = day.clouds();
@@ -59,7 +59,8 @@ fn fastest_wraps_the_sun_without_accelerating_wind_or_prediction() {
         };
         close(day.cloud_height_wind()[0], 10.0);
         close(day.cloud_height_wind()[1], 0.0);
-        close(cloud.travel()[0] - travel, 1.0 / 6.0);
+        close(cloud.travel()[0] - travel[0], 1.0 / 6.0);
+        close(cloud.travel()[1] - travel[1], 0.0);
         close(cloud.time() - time, evolution);
         close(day.phase().sample(1.0), (phase + advance).rem_euclid(1.0));
         close(
@@ -148,6 +149,10 @@ fn refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only() {
     assert_eq!(day, before);
     attempt(&mut day, 1, DayChange::LowMist(true), -12.0).expect("valid forest replay fixture");
     let cooling = day.clouds().ground().cooling();
+    assert!(day.clouds().ground().visual_range() < before.clouds().ground().visual_range());
+    assert!(
+        day.clouds().ground().angstrom_exponent() > before.clouds().ground().angstrom_exponent()
+    );
     assert!(day.clouds().ground().amount(0, true) > 0.0);
     close(day.clouds().ground().amount(1, false), 0.0);
     close(
@@ -166,4 +171,10 @@ fn refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only() {
     close(day.clouds().ground().cooling(), cooling);
     attempt(&mut day, 4, DayChange::Hold(false), 50.0).expect("valid forest replay fixture");
     assert!(day.clouds().ground().cooling() < cooling);
+    let misted = day.clone();
+    attempt(&mut day, 5, DayChange::LowMist(false), 50.0).expect("valid forest replay fixture");
+    assert!(day.clouds().ground().visual_range() > misted.clouds().ground().visual_range());
+    assert!(
+        day.clouds().ground().angstrom_exponent() < misted.clouds().ground().angstrom_exponent()
+    );
 }

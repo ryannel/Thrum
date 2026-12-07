@@ -36,7 +36,12 @@ fn fill_ground_band(@builtin(global_invocation_id) id: vec3<u32>) {
         let at = distance + 0.5 * select(end - distance, fog_step, fog_step > 0.0);
         let sample = point + direction * at;
         let surface = ground_surface(sample.xz);
-        if sample.y < surface.x { visibility = 0.0; }
+        // The highest apparent obstruction crosses the finite Sun disc.
+        // Filter its angular clearance before storing the sparse band, so
+        // one grazing ray cannot switch a whole fog cell on or off.
+        let half_disc = max(1e-4, at * ground_frame.sun_angular_radius);
+        let direct = smoothstep(-half_disc, half_disc, sample.y - surface.x);
+        visibility = min(visibility, direct);
         if fog_step > 0.0 && ground_frame.has_active_rows != 0u {
             tau += fog_step * ground_extinction(sample, surface, true);
         }

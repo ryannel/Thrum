@@ -6,6 +6,7 @@ use crate::simulation::{Command, Weather};
 
 const START: f64 = 16.4 / 24.0;
 const WIND: [f64; 2] = [2.0, 0.0];
+pub(crate) const DAWN_TICK: u64 = 411;
 
 pub(crate) fn weather(ground: &Arc<Ground>) -> Result<Weather, thrum_cloud_model::Error> {
     let mut state = State::new(sky(0.0), 12.0, 0)?;
@@ -29,21 +30,27 @@ fn sky(coverage: f64) -> Parameters {
 fn span(tick: u64, first: u64, last: u64, from: f64, to: f64) -> f64 {
     let tick_count = |n| f64::from(u16::try_from(n).expect("dusk spans fit in u16"));
     let fraction = tick_count(tick - first) / tick_count(last - first);
-    fraction.mul_add(to - from, from)
+    // Bank density is nonlinear at emergence. Give the first and last
+    // weather keys a zero coverage slope so lobes form and disperse.
+    let eased = fraction * fraction * (3.0 - 2.0 * fraction);
+    eased.mul_add(to - from, from)
 }
 
 pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
     use DayChange::{Hold, Jump, LowMist, Rate, Sky};
     let changes: &[DayChange] = match tick {
         50 => &[LowMist(true), Sky(sky(0.25))],
-        111 | 288 => &[Rate(DayRate::Fastest)],
+        85 => &[Sky(sky(0.66))],
+        111 | 327 => &[Rate(DayRate::Fastest)],
         119 => &[Hold(true)],
-        210 => &[Hold(false), Rate(DayRate::TimeLapse), Sky(sky(0.64))],
-        275 => &[Sky(sky(0.60))],
-        // Thin the banks after dark, keeping the opening broad and gradual
-        // even at the fastest preset. Leave the ridge clear at midnight.
-        300..=331 => &[Sky(sky(span(tick, 299, 331, 0.60, 0.0)))],
-        380 => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
+        210 => &[Hold(false), Rate(DayRate::TimeLapse)],
+        211..=275 => &[Sky(sky(span(tick, 210, 275, 0.66, 0.74)))],
+        // A small coverage change near the deck threshold opens a wide
+        // area. Ease across just that narrow interval through twilight,
+        // then clear the remaining optical depth once the sky is dark.
+        300..=344 => &[Sky(sky(span(tick, 299, 344, 0.74, 0.66)))],
+        345..=373 => &[Sky(sky(span(tick, 344, 373, 0.66, 0.0)))],
+        DAWN_TICK => &[Jump(6.55 / 24.0), Rate(DayRate::Ordinary), Sky(sky(0.12))],
         _ => &[],
     };
     out.extend(

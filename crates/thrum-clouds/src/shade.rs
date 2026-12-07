@@ -578,6 +578,9 @@ impl SceneContribution for Shade {
                     sky.invalidate_ground();
                 }
                 ground.field.set_upper_heights(gpu.sun.frame_heights);
+                ground
+                    .field
+                    .set_sun_angular_radius(environment.true_sun.angular_radius_radians);
                 ground.field.upload(&gpu.queue, &state, travel);
                 ground
                     .phases

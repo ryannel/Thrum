@@ -28,6 +28,6 @@ pub(super) static HARVARD: [[f32; 4]; STAR_COUNT] = {
 #[cfg(feature = "proving")]
 pub(super) static FOREST_NIGHT: [[f32; 4]; STAR_COUNT] = {
     let mut stars = [[0.0; 4]; STAR_COUNT];
-    unpack(&mut stars, 0.35);
+    unpack(&mut stars, 0.22);
     stars
 };

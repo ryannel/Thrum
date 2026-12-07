@@ -14,7 +14,7 @@ const HEIGHT_STEP_M: f32 = 12.0;
 const MIN_INTERVALS: f32 = 8.0;
 const PORTABLE_MAX_LAYERS: u32 = 256;
 
-fn top_m([terrain_min, fog_top, terrain_max, _]: [f32; 4]) -> f32 {
+fn top_m([terrain_min, fog_top, terrain_max]: [f32; 3]) -> f32 {
     // A ray from any top node must start above the highest fog it could
     // cross. Leave room for the surface heights stored as half floats.
     let padding = HEIGHT_STEP_M.max(terrain_min.abs().max(terrain_max.abs()) / 2048.0);
@@ -208,7 +208,7 @@ impl Band {
         queue: &wgpu::Queue,
         camera: [f64; 2],
         travel: [f64; 2],
-        heights: [f32; 4],
+        heights: [f32; 3],
     ) {
         let snap = f64::from(SPACING_M);
         let origin = std::array::from_fn(|i| {

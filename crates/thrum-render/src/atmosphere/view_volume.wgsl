@@ -104,8 +104,15 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     joint_medium.hi = Segment(baseline.hi.radiance + correction.hi.radiance, baseline.hi.transmission);
                 }
                 if has_medium {
-                    joint_medium.lo = extend_ray(joint_medium.lo, joint_step(single_lo + multi_lo + source[0] / VOLUME_HISTORY_GAIN, sigma_lo, direct[0], medium, terrain, delta));
-                    joint_medium.hi = extend_ray(joint_medium.hi, joint_step(single_hi + multi_hi + source[1] / VOLUME_HISTORY_GAIN, sigma_hi, direct[1], medium, terrain, delta));
+                    var medium_sun = 1.0;
+                    if medium.y > 0.0 {
+                        // The medium coefficient represents the whole segment.
+                        // Resolve direct shadow over that same support instead
+                        // of lighting all the condensate from one moving jitter.
+                        medium_sun = medium_shadow(eye, direction, start, end);
+                    }
+                    joint_medium.lo = extend_ray(joint_medium.lo, joint_step(single_lo + multi_lo + source[0] / VOLUME_HISTORY_GAIN, sigma_lo, direct[0], medium, medium_sun, delta));
+                    joint_medium.hi = extend_ray(joint_medium.hi, joint_step(single_hi + multi_hi + source[1] / VOLUME_HISTORY_GAIN, sigma_hi, direct[1], medium, medium_sun, delta));
                 }
                 relative *= exp(-medium.x * delta);
             }
@@ -152,6 +159,21 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
     var diffuse = 0.0;
     if VOLUME_HAS_MEDIUM { diffuse = ambient + (night - relative * baseline_night) / NIGHT_LUT_GAIN; }
     textureStore(trans_out, xy, terminal_layer, vec4(0.0, 0.0, 0.0, diffuse));
+}
+
+fn medium_shadow(eye: vec3<f32>, direction: vec3<f32>, start: f32, end: f32) -> f32 {
+    // Three-point Gauss–Legendre integration on the segment. Unshadowed
+    // cells still yield one, and fully occluded cells still yield zero.
+    let a = mix(start, end, 0.112701665);
+    let b = mix(start, end, 0.5);
+    let c = mix(start, end, 0.887298335);
+    let pa = eye + direction * a;
+    let pb = eye + direction * b;
+    let pc = eye + direction * c;
+    let va = volume_medium_visibility(pa, a);
+    let vb = volume_medium_visibility(pb, b);
+    let vc = volume_medium_visibility(pc, c);
+    return (5.0 * (va + vc) + 8.0 * vb) / 18.0;
 }
 
 fn joint_step(source: vec4<f32>, sigma: vec4<f32>, direct: vec4<f32>,

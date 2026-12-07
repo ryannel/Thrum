@@ -9,7 +9,8 @@ struct GroundFrame {
     upper_heights: vec2<f32>,
     has_active_rows: u32,
     top_variation: f32,
-    ground_heights: vec4<f32>,
+    ground_heights: vec3<f32>,
+    sun_angular_radius: f32,
 }
 struct GroundRow {
     shape: vec4<f32>,  // depth, depression, softness, pooling

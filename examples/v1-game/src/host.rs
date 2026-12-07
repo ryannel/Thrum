@@ -860,11 +860,12 @@ impl GameSetup {
         let sky = self.clouds.sky_profile(extent)?;
         #[cfg(feature = "proving")]
         if self.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
-            // Keep the ground's joint fog trace and bound the work of the
-            // distant layer's separate march on the proving route.
+            // Resolve the grazing beams against the bank before handing
+            // them to the shared Sun-path windows. Keep the per-pixel stops.
             return Some(thrum_clouds::SkyProfile {
-                step: 22.5,
-                light_samples: 2,
+                step: 28.0,
+                light_samples: 1,
+                refresh_stride: 2,
                 ..sky
             });
         }
