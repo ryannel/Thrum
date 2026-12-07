@@ -109,3 +109,8 @@
   one installation record per path. Verified on M3 Max Metal: both records and per-path images
   written; reverting the drain fails the self-check. Ordering assertions unchanged.
   [Repair evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP3/capture-fix/report.md)
+
+- 2026-12-07 Rebased the WP2 Chrome capture budget fix onto current main after WP3 landed.
+  The tracked driver budgets the route's allowed submissions at the full gzip bound for each
+  frame and reports upload failures directly. No rendering, assets or capture cadence changed.
+  [Repair and target evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP2/capture-repair/report.md)

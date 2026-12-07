@@ -1,12 +1,30 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import { captureReceiver } from './browser_capture_receiver.mjs';
 import { uploadCapture } from '../examples/v1-game/web/capture_upload.mjs';
+import { captureIntervalMs, captureLimits, walkMs } from '../examples/cooked-cliff/source/capture_limits.mjs';
+
+test('cooked cliff capture budgets the whole route even for incompressible frames', () => {
+  const frameBytes = 1280 * 720 * 4;
+  const encoded = gzipSync(randomBytes(frameBytes), { level: 1 }).length;
+  assert.ok(encoded > frameBytes);
+  const walk = captureLimits('realtime', frameBytes);
+  // An opportunity just before the endpoint can be followed by one after it.
+  const fastOpportunities = Math.ceil(walkMs / captureIntervalMs) + 1;
+  assert.ok(walk.record_limit >= fastOpportunities);
+  assert.ok(encoded * fastOpportunities > 512 * 1024 * 1024);
+  assert.ok(walk.output_allowance >= encoded * fastOpportunities);
+  const fixed = captureLimits('fixed', frameBytes);
+  assert.equal(fixed.record_limit, 2);
+  assert.ok(fixed.output_allowance >= 2 * encoded);
+  assert.deepEqual(captureLimits('cost', frameBytes), { record_limit: 0, output_allowance: 0 });
+});
 
 async function fixture(t, dropAcknowledgement = false, spoolRaw = false) {
   await fs.mkdir('tmp', { recursive: true });

@@ -37,3 +37,8 @@ On Chrome, launch the web scene with `THRUM_SCENE_WEB_CAPTURE=1`, then pass its 
 to `node examples/cooked-cliff/source/chrome.mjs URL OUTPUT PROFILE MODE detail=on`.
 Use a fresh dedicated profile and repeat with the other bindings as needed. The capture-off
 Chrome walk measures frame-call CPU and queue completion, not GPU-only pass time.
+
+To record both arms under Sun B, use a fresh output directory and run
+`node examples/cooked-cliff/source/chrome.mjs URL OUTPUT PROFILE realtime 'detail=off&sun=b' 'detail=on&sun=b'`.
+Allow up to about 1.5 GiB of frame storage per realtime arm at 1280 × 720. The driver
+budgets every capture opportunity without relying on the frames compressing well.

@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { captureReceiver } from '../../../scripts/browser_capture_receiver.mjs';
+import { captureIntervalMs, captureLimits, walkMs } from './capture_limits.mjs';
 
 const [url, folder, profile, mode, ...queries] = process.argv.slice(2);
 assert(url && folder && profile && queries.length && ['fixed','realtime','cost'].includes(mode),
@@ -172,7 +173,7 @@ async function fixed(put) {
   }
 }
 
-async function walk(put, readback) {
+async function walk(put, readback, durationMs, intervalMs) {
   game.edit_control('camera.walk', 0);
   if (new URLSearchParams(location.search).get('sun') === 'b') {
     game.edit_control('sun.elevation', 9);
@@ -182,6 +183,7 @@ async function walk(put, readback) {
   const times = [];
   const exports = new Set();
   const routeTime = new Map();
+  let uploadFailure;
   let exported = 0, skipped = 0;
   const origin = await new Promise(cliff.raf);
   let next = 0;
@@ -189,13 +191,17 @@ async function walk(put, readback) {
   if (readback) game.begin_capture();
   function drain() {
     if (!readback) return;
+    if (uploadFailure) throw uploadFailure;
     game.frame_ready();
     for (let image; (image = game.capture());) {
       const serial = Number(/submission=(\d+)/.exec(image.frame)[1]);
       if (!routeTime.has(serial)) throw Error('captured a frame outside the walk');
       const delivery = put(image, exported++, routeTime.get(serial));
       exports.add(delivery);
-      delivery.then(() => exports.delete(delivery), e => cliff.errors.push(String(e)));
+      delivery.then(() => exports.delete(delivery), error => {
+        exports.delete(delivery);
+        uploadFailure ??= error;
+      });
     }
     if (game.capture_omissions()) throw Error('walk omitted a submitted image');
   }
@@ -203,9 +209,9 @@ async function walk(put, readback) {
     const stamp = await new Promise(cliff.raf);
     const elapsed = stamp - origin;
     if (elapsed < next) { drain(); continue; }
-    next = elapsed + (readback ? 32 : 0);
+    next = elapsed + (readback ? intervalMs : 0);
     if (exports.size >= 7 || !game.frame_ready()) { skipped++; drain(); continue; }
-    game.edit_control('camera.walk', Math.min(12, Math.round(elapsed) / 1000), stamp);
+    game.edit_control('camera.walk', Math.min(durationMs, Math.round(elapsed)) / 1000, stamp);
     const prior = submitNumber();
     const start = performance.now();
     game.frame(stamp);
@@ -219,7 +225,7 @@ async function walk(put, readback) {
       }
     } else skipped++;
     drain();
-    if (elapsed >= 12000) break;
+    if (elapsed >= durationMs) break;
   }
   const expected = submitNumber() - before;
   if (readback) {
@@ -230,6 +236,7 @@ async function walk(put, readback) {
     }
     if (exported !== expected) throw Error(`exported ${exported}/${expected} submitted frames`);
     await Promise.all(exports);
+    if (uploadFailure) throw uploadFailure;
     game.end_capture();
   }
   if (expected < 60) throw Error(`only ${expected} walk submissions`);
@@ -273,7 +280,7 @@ try {
     const out = path.join(folder, query.replaceAll(/[^a-z0-9._-]/gi, '_'));
     await fs.mkdir(path.join(out, 'frames'), {recursive: true});
     const manifest = {mode, query, commit, browser, gpu, wasm, extent: [width,height], records: [],
-      record_limit: 1024, export_slots: 8, export_peak: 0, output_allowance: 512 * 1024 * 1024};
+      ...captureLimits(mode, bytes), export_slots: 8, export_peak: 0};
     let failed;
     const capture = captureReceiver(out, bytes, manifest, error => {failed = error;});
     server = createServer((request, response) => {
@@ -311,7 +318,8 @@ try {
         if (!response.ok) throw Error(await response.text());
       };`);
     if (mode === 'fixed') await evaluate(`(${fixed.toString()})(putCliff)`);
-    else manifest.walk = await evaluate(`(${walk.toString()})(putCliff, ${mode === 'realtime'})`);
+    else manifest.walk = await evaluate(
+      `(${walk.toString()})(putCliff, ${mode === 'realtime'}, ${walkMs}, ${captureIntervalMs})`);
     await Promise.all(capture.pending);
     if (failed) throw failed;
     manifest.observed = await evaluate(`({adapter: cliff.adapter, bindings: cliff.probe, copies: cliff.batches, errors: cliff.errors, submissions: cliff.submits, reconstructionPasses: cliff.reconstructionPasses,
