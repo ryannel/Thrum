@@ -191,7 +191,39 @@
     },
     "WP3": {
       "definitions": "4328a36610d2d028cfd356a6e45211b36c587ff6774f1dfc3df9d5f9c6beb858",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "afbd718c350b2b7a94c7d3b49ffc2a5cab9a1527",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP3-review.md",
+          "items": {
+            "WP3.1": "pass"
+          },
+          "findings": [
+            {
+              "name": "The ready-before-content capture omits both material installation records",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3.1 passes on both Metal draw paths. The test checks the hook immediately after each submission, so it detects promotion one submission early or late even if the test thread is preempted. WP3 fails on a separate regression in the test\u2019s optional capture mode, which lost the installation record for each path.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 81407,
+            "cached": 4334464,
+            "output": 8989,
+            "turns": 1
+          },
+          "at": "2026-12-07T09:24:21Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Mus",
