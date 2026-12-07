@@ -1277,7 +1277,9 @@
           "check": "cd scripts && python3 -m unittest test_shape_rules test_shape_ratchet",
           "id": "WP28.2"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP27",
@@ -1355,7 +1357,9 @@
           "review": "",
           "id": "WP29.2"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP30",
@@ -1373,7 +1377,7 @@
           "id": "WP30.1"
         },
         {
-          "statement": "The builder workflow runs only touched-crate GPU tests during development, records the module’s GPU tests and required item proofs before Ready for Review and preserves them across an unrelated change only while their effective inputs match.",
+          "statement": "The builder workflow runs only touched-crate GPU tests during development, records the module\u2019s GPU tests and required item proofs before Ready for Review and preserves them across an unrelated change only while their effective inputs match.",
           "ask": "Follow a shared-crate candidate and a CPU-only candidate from edit to review. Which commands, cases, revisions and verdicts are recorded, and where does a changed GPU input invalidate the proof?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1382,7 +1386,9 @@
           "review": "",
           "id": "WP30.2"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP31",
@@ -1411,7 +1417,9 @@
           "check": "cargo test --locked --offline -p thrum-render --test wgsl_records",
           "id": "WP31.2"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP32",
@@ -1439,7 +1447,9 @@
           "review": "",
           "id": "WP32.2"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP33",
@@ -1467,7 +1477,9 @@
           "check": "cd scripts && python3 -m unittest test_merge_window",
           "id": "WP33.2"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",

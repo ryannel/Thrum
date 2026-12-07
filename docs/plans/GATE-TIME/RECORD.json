@@ -21,7 +21,15 @@
       "output": 5951,
       "turns": 1
     },
-    "at": "2026-12-06T02:33:05Z"
+    "at": "2026-12-06T02:33:05Z",
+    "items_owed": [
+      "WP28",
+      "WP29",
+      "WP30",
+      "WP31",
+      "WP32",
+      "WP33"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3153,6 +3161,60 @@
           "incomplete_turns": 3
         }
       }
+    },
+    "WP28": {
+      "definitions": "4f8b686214a217179bf424fe116272ddbb4c6233d316a67c1d2b51d091eb16ce",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
+        "at": "2026-12-07T05:53:14Z"
+      }
+    },
+    "WP29": {
+      "definitions": "6a2f072ec8c8e5e66df6a5c544d77db19266f6b19e6a9dd668e4deecb9fbc315",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
+        "at": "2026-12-07T05:53:14Z"
+      }
+    },
+    "WP30": {
+      "definitions": "d91f13b1ed7fa56a80b5c13ced064299be117557b643d20e39dfa79bd34ef9d5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
+        "at": "2026-12-07T05:53:14Z"
+      }
+    },
+    "WP31": {
+      "definitions": "6516dedab54cfd3ea4d5cced7ea2919567cdbdaf8fc16bd79da72d0b2247a714",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
+        "at": "2026-12-07T05:53:14Z"
+      }
+    },
+    "WP32": {
+      "definitions": "9b47902ccf9e114b28a2d5fa28bf10b444880d6e966d35aa4dfe5d96606ddd1f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
+        "at": "2026-12-07T05:53:14Z"
+      }
+    },
+    "WP33": {
+      "definitions": "b8daef3b3a6fda15eeac24dafce2841abe74cc3aa4b9cfd768d2c1914d93ab87",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
+        "at": "2026-12-07T05:53:14Z"
+      }
     }
   },
   "tasks": [
@@ -3295,11 +3357,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-06T02:28:58Z"
+    },
+    {
+      "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the tests we do on merge, we have enough problems merging as it is without each one blocking the GPU. Let's think about what risks we're willing to accept and how we mitigate those as much as possible via other means.' Plan the work that makes the merge check GPU-free and puts the accepted risks in writing. Evidence from the last four days: GPU tests are 352 of 580 merge-check tests and 91-93% of its test time; the check takes about 15 minutes; about one run in six of 391 failed, almost all on GPU tests at the 10 s limit, often even when rerun alone (mostly water-scene river_gpu, foam_scene_gpu, wet_shore_gpu, lens_gpu), plus repeat flakes in cooked_material_gpu, examples/water/tests/support/island.rs, thrum-transport ticket_address and thrum-matches fixture; 54 of 176 merge requests were rejected, median wait 37 min, p90 about 4 h. Each builder's own ./dev check also runs every GPU test, which is what saturates the one GPU. The approved policy: (1) The merge check keeps formatting, lint, build, CPU tests, architecture and test-count ratchets and the docs check, never waits for the GPU, and aims for a few minutes. (2) GPU tests run on main on a schedule, with bisect and failures routed to the owning module, revert as the alternative; the accepted risk is a GPU-only regression reaching main and being caught within about two hours. (3) Changes to shared render or GPU crates add a short targeted GPU check, under a minute. (4) Shared contracts get CPU tests through the synthetic renderer and small worlds so most cross-module breaks still fail at merge. (5) Builders run GPU tests only for the crates they touch, and still prove their module's GPU tests before review. (6) A test that fails under load but passes alone moves to the main tier and its owning module gets a fix package. (7) The GPU test count only goes down, added to the existing ratchets; new proofs are CPU-first. Write the accepted risks and their mitigations where the proof rules live (ORCHESTRATE.md and the thrum-engineering skill's test block), keep each change small and measured, decide the order relative to WP27 (concurrent verification), and order the first package to build next.",
+      "at": "2026-12-07T05:53:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-06T02:28:58Z"
+    "at": "2026-12-07T05:53:14Z"
   },
   "design_history": [
     {
