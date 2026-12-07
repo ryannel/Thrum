@@ -7,9 +7,14 @@ fn reference(stored: [f64; 3], inverse: f32) -> [f64; 3] {
     if peak <= 0.76 {
         return colour;
     }
-    let compressed = 1.0 - 0.24 * 0.24 / (peak - 0.52);
-    let retained = 1.0 / (1.0 + 0.15 * (peak - compressed));
-    colour.map(|value| compressed * (1.0 - retained) + value / peak * compressed * retained)
+    let legacy = 1.0 - 0.24 * 0.24 / (peak - 0.52);
+    let retained = 1.0 / (1.0 + 0.15 * (peak - legacy));
+    let base = 0.90 - 0.14 * 0.14 / (peak - 0.62);
+    let log_peak = peak.log2();
+    let t = ((log_peak - 16.68) / (17.22 - 16.68)).clamp(0.0, 1.0);
+    let smooth = t * t * (3.0 - 2.0 * t);
+    let detailed = base + 0.10 * smooth;
+    colour.map(|value| detailed * (1.0 - retained) + value / peak * detailed * retained)
 }
 
 fn display_byte(linear: f64) -> u8 {
