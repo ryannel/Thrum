@@ -229,7 +229,68 @@
     },
     "WP3": {
       "definitions": "4b46e6ece2b53832f700e5712635735b066ca7c41ad1189f2faf6618fd7f41a5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "547e8d414deaa3348b5e9c53395f3b5c7c99aa6e",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md",
+          "items": {
+            "WP3.1": "fail",
+            "WP3.2": "fail",
+            "WP3.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Deer and hawk read as unwelded cylinder mannequins rather than shipped-game wildlife on Mac Metal",
+              "item": "WP3.1",
+              "repeat": false
+            },
+            {
+              "name": "Deer jaw detaches in drink, forelegs crouch forward at 107 degrees, and hooves snap across walk seams on Mac Metal",
+              "item": "WP3.1",
+              "repeat": false
+            },
+            {
+              "name": "Perched hawk wings splay 0.69 m laterally, flight feathers leave comb gaps, and wings snap at glide entry on Mac Metal",
+              "item": "WP3.1",
+              "repeat": false
+            },
+            {
+              "name": "Deer and hawk read as unwelded cylinder mannequins rather than shipped-game wildlife on Chrome WebGPU",
+              "item": "WP3.2",
+              "repeat": false
+            },
+            {
+              "name": "Deer jaw detaches in drink, forelegs crouch forward at 107 degrees, and hooves snap across walk seams on Chrome WebGPU",
+              "item": "WP3.2",
+              "repeat": false
+            },
+            {
+              "name": "Perched hawk wings splay 0.69 m laterally, flight feathers leave comb gaps, and wings snap at glide entry on Chrome WebGPU",
+              "item": "WP3.2",
+              "repeat": false
+            },
+            {
+              "name": "Standalone looping clips append a duplicate closing frame that stalls SkinnedProduct::sample and slips planted hooves at loop wrap",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails visual and motion inspection on Mac Metal (`WP3.1`) and hardware Chrome WebGPU (`WP3.2`). At gameplay distance both animals read as articulated cylinder mannequins rather than shipped-game wildlife: the deer's unwelded lower-jaw rod detaches when sipping, its forelegs buckle forward into a 107\u00b0 crouch while drinking, grounded hooves teleport 22.8 cm across unblended walk transitions and a mid-walk packed-clip seam, and the perched hawk's folded forearm feathers splay 0.69 m sideways while its flight wings leave comb-like gaps to the spar. Clean credential-free local restores, pins and MIT rights clearance (`WP3.3`) pass, though the standalone looping clips append a duplicate closing frame that stalls `SkinnedProduct::sample` at loop wrap.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12080563,
+            "output": 106650,
+            "turns": 1
+          },
+          "at": "2026-12-07T16:15:25Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
