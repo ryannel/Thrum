@@ -228,7 +228,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "An unattended native window run needs no owner setup or free area on the built-in panel. Its real Metal windows draw on a temporary extended display without interrupting the owner's work. When the run ends, its display disappears. Physical refresh and smoothness evidence comes from the built-in panel.",
       "items": [
         {
@@ -261,8 +261,8 @@
           "check": "python3 scripts/check_background_windows.py launchers",
           "lock": "chrome",
           "ask": "Do the observed child arguments, environments and window receipts cover direct builder launches through the wrapper, standalone checks and captures, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe F1 opening the tools page and a click response? Do the operator instructions show background launch, explicit screen selection and physical-panel qualification, with the original proof assertions preserved?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/launchers/20261206-063023/result.json",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         },
@@ -282,8 +282,8 @@
           "statement": "After normal exit, a forced game crash or launcher SIGKILL, the run's helper, game processes and virtual display disappear within the check's bounded timeout without a subsequent run or manual cleanup. For SIGKILL, an observer outside the run records a live game window on the run's display before the kill. After the kill it must observe that none of the run's windows remain on any display while the OS still lists the run's display ID, then observe that ID disappear. A concurrent run keeps its own display through its neighbour's teardown and releases it on exit. Pre-existing displays retain their IDs and arrangement, including the physical main display.",
           "target": "mac-metal",
           "check": "python3 scripts/check_background_windows.py lifetime",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/lifetime/20261206-064052/result.json",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
           "lock": "gpu",
@@ -300,27 +300,19 @@
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Unattended extent check switches to built-in fullscreen",
-          "item": "WP6.3",
-          "repeat": false
-        },
-        {
-          "name": "Standalone native MCP driver opens on the built-in panel",
-          "item": "WP6.3",
-          "repeat": false
-        },
-        {
-          "name": "Window capture records the original monitor\u2019s backing scale",
-          "item": "WP6.3",
-          "repeat": false
-        },
-        {
-          "name": "Windowed match relay survives launcher SIGKILL",
+          "name": "SDK crowd proof detaches its native game from display cleanup",
           "item": "WP6.5",
+          "different": "The SESSION match now drains its relay and both peers. The SDK crowd proof launches its Mac players through a different subprocess helper that creates a separate session.",
+          "repeat": false
+        },
+        {
+          "name": "Governor and paired window checks bypass display allocation",
+          "item": "WP6.3",
+          "different": "Full extent now refuses unattended fullscreen, standalone MCP leases a screen, and placed capture geometry is correct. The governor and paired commands are separate windowed entry points omitted from display allocation.",
           "repeat": false
         }
       ]

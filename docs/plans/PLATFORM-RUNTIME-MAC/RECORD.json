@@ -440,7 +440,7 @@
         {
           "verdict": "fail",
           "commit": "3e7215e4cb0672fd83ebaca3f3aa1b5a9e973b22",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review-1.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -488,6 +488,50 @@
             "turns": 1
           },
           "at": "2026-12-06T05:00:18Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "b06081d2e4a4d9ee6fccaf589475d4d2f197afb5",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "fail",
+            "WP6.4": "pass",
+            "WP6.5": "fail",
+            "WP6.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "SDK crowd proof detaches its native game from display cleanup",
+              "item": "WP6.5",
+              "different": "The SESSION match now drains its relay and both peers. The SDK crowd proof launches its Mac players through a different subprocess helper that creates a separate session.",
+              "repeat": false
+            },
+            {
+              "name": "Governor and paired window checks bypass display allocation",
+              "item": "WP6.3",
+              "different": "Full extent now refuses unattended fullscreen, standalone MCP leases a screen, and placed capture geometry is correct. The governor and paired commands are separate windowed entry points omitted from display allocation.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails two of six items. The four earlier findings are resolved, including capture on a 1\u00d7 secondary display and teardown of the SESSION relay. Two registered presentation checks still launch without a temporary display, and the SDK crowd proof starts its native game outside the process group its display helper drains.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 135369,
+            "cached": 5337088,
+            "output": 18829,
+            "turns": 1
+          },
+          "at": "2026-12-07T03:59:44Z"
         }
       ],
       "authorised": {
