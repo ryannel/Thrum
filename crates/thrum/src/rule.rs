@@ -373,6 +373,13 @@ pub struct Rule {
     pub(crate) phases: Vec<Arc<dyn PhaseSelection>>,
 }
 
+impl Rule {
+    pub(crate) fn allows_phase(&self, phase: Option<&dyn Any>) -> bool {
+        self.phases.is_empty()
+            || phase.is_some_and(|phase| self.phases.iter().all(|selection| selection.has(phase)))
+    }
+}
+
 pub(crate) struct Condition {
     pub(crate) name: &'static str,
     pub(crate) signature: Signature,

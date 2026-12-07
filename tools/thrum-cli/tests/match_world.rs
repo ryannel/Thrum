@@ -48,6 +48,22 @@ fn a_different_rule_set_is_refused_before_play() {
 }
 
 #[test]
+fn a_different_effective_rule_phase_is_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::tests::baseline::hello_compares_effective_rule_phases",
+        "SESSION refused the same callback in a different phase before play",
+    );
+}
+
+#[test]
+fn a_different_tileset_gameplay_recipe_is_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::tests::baseline::hello_compares_the_tilesets_gameplay_glyph_recipe",
+        "SESSION refused absent collision, one-way, layer, tile size and mark changes before play",
+    );
+}
+
+#[test]
 fn gameplay_traffic_does_not_scale_with_crowd_size() {
     rehearsal(
         "game::multiplayer::tests::baseline::post_baseline_traffic_does_not_scale_with_700_extra_enemies",

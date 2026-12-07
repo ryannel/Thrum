@@ -4,6 +4,12 @@ use thrum::prelude::*;
 #[derive(Scene, Default)]
 pub(super) struct Arena;
 
+#[derive(Scene)]
+pub(super) struct Ended {
+    pub wave: u16,
+    pub kills: u32,
+}
+
 #[derive(Phase)]
 enum Stage {
     Wave,
@@ -50,7 +56,7 @@ pub(super) enum Upgrade {
 }
 
 #[derive(Component)]
-struct Health(u32);
+pub(super) struct Health(pub u32);
 
 #[derive(Resource, Default)]
 pub(super) struct Wave {
@@ -63,6 +69,7 @@ pub(super) struct Wave {
 }
 
 pub(super) fn arena(scene: &mut Scene<Arena>) {
+    scene.accepts::<Ended>();
     scene.space2d(Space2d::cells(2));
     scene.resource(Wave::default());
     scene.players().spawn(hero).control(steer);
@@ -72,6 +79,7 @@ pub(super) fn arena(scene: &mut Scene<Arena>) {
         .on_enter(populate)
         .rules((follow, fire_at_nearest, move_bodies, shots_hit, enemies_die, collect_gems))
         .rules(enemies_hurt_heroes.every(seconds(0.35)))
+        .rules(heroes_fall)
         .on_exit(clear_wave)
         .lasts(seconds(5))
         .then(Stage::Intermission);
@@ -80,6 +88,12 @@ pub(super) fn arena(scene: &mut Scene<Arena>) {
         .rules(take_upgrades)
         .lasts(seconds(4))
         .then(Stage::Wave);
+}
+
+fn heroes_fall(heroes: Query<'_, &Health, With<Hero>>, wave: Res<'_, Wave>, mut scenes: Scenes<'_>) {
+    if !heroes.is_empty() && heroes.iter().all(|health| health.0 == 0) {
+        scenes.go_to(Ended { wave: wave.number, kills: wave.kills });
+    }
 }
 
 fn hero(joined: Joined) -> impl Spawn {

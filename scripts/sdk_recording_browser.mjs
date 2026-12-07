@@ -181,6 +181,16 @@ try {
     await save('chrome-play.json', {mode: 'fixed', record: submitted.record, witness});
     trace.push(witness);
     await save('chrome-match-trace.json', trace);
+    if (config.defeat) {
+      const ended = [];
+      await waitFor(async () => {
+        const row = await paced();
+        if (!row.match?.scene_type.endsWith('::Ended')) return false;
+        if (row.ui_text.includes('Defeat')) ended.push(row);
+        return ended.length >= 12;
+      }, 'the last hero to fall and the defeat screen to draw', 90000);
+      await save('chrome-defeat.json', ended);
+    }
     await game.close();
   } else if (mode === 'replay') {
     const expected = JSON.parse(await fs.readFile(path.join(output, 'mac-end.json'), 'utf8'));

@@ -110,6 +110,18 @@ pub(super) struct Hosted {
     interface_script: Option<thrum_app::InterfaceScript>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     window_interface: WindowInterface,
+    #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+    ticket_clipboard: TicketClipboard,
+}
+
+#[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+type TicketClipboard = Arc<Mutex<ClipboardExchange>>;
+
+#[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+#[derive(Default)]
+struct ClipboardExchange {
+    copy: Option<String>,
+    written: Option<bool>,
 }
 
 #[cfg(target_os = "macos")]
@@ -199,6 +211,8 @@ impl Hosted {
             interface_script: None,
             #[cfg(all(feature = "ui", target_os = "macos"))]
             window_interface: Arc::default(),
+            #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+            ticket_clipboard: Arc::default(),
         })
     }
 
@@ -372,6 +386,8 @@ impl Hosted {
             rows: Vec::with_capacity(capacity as usize + 32),
             changes: Vec::new(),
             prior_submission: Cell::new(None),
+            #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+            ticket_clipboard: Arc::clone(&self.ticket_clipboard),
             #[cfg(feature = "ui")]
             interface,
             assets,
@@ -741,6 +757,25 @@ impl Game for Hosted {
     #[cfg(all(feature = "ui", target_os = "macos"))]
     fn interface_script(&self) -> Option<&thrum_app::InterfaceScript> {
         self.interface_script.as_ref()
+    }
+
+    #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+    fn take_clipboard_copy(&mut self) -> Option<String> {
+        self.ticket_clipboard
+            .lock()
+            .expect("ticket clipboard")
+            .copy
+            .take()
+    }
+
+    #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+    fn clipboard_result(&mut self, access: thrum_app::ClipboardAccess, allowed: bool) {
+        if matches!(access, thrum_app::ClipboardAccess::Write) {
+            self.ticket_clipboard
+                .lock()
+                .expect("ticket clipboard")
+                .written = Some(allowed);
+        }
     }
 
     #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -1423,6 +1458,8 @@ pub(super) struct Source {
     prior_submission: Cell<Option<u64>>,
     #[cfg(feature = "ui")]
     interface: Option<Arc<Mutex<interface::Display>>>,
+    #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+    ticket_clipboard: TicketClipboard,
     assets: AssetReader,
     retained: RefCell<Retained>,
 }
@@ -1564,8 +1601,22 @@ impl Source {
         let screen = &mut game.screen;
         screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
         let extent = extent.map(|axis| axis as f32);
+        #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+        if let Some(written) = self
+            .ticket_clipboard
+            .lock()
+            .expect("ticket clipboard")
+            .written
+            .take()
+        {
+            game.screen.session.ticket_copy_result = Some(written);
+        }
         game.draw_sample(dt, Some(alpha), Some(extent))
             .map_err(|error| error.to_string())?;
+        #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+        if let Some(ticket) = game.screen.session.ticket_copy.get_mut().take() {
+            self.ticket_clipboard.lock().expect("ticket clipboard").copy = Some(ticket);
+        }
         let mut camera = game.screen.value::<Camera2d>().unwrap_or_default();
         let target = match camera.target {
             Target::Point => None,

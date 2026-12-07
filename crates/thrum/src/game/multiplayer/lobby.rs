@@ -212,7 +212,7 @@ pub(super) struct Panel {
     entry: Entry,
     refused: Option<Refusal>,
     enter: Option<Entry>,
-    ticket: Option<String>,
+    seats: Option<usize>,
     ready: Option<ReadyMarks>,
     local: Option<crate::Player>,
     ready_requested: Option<bool>,
@@ -259,6 +259,8 @@ struct LobbyKeys {
     join: crate::Button,
     #[bind(crate::Key::B)]
     back: crate::Button,
+    #[bind(crate::Key::Y)]
+    copy_ticket: crate::Button,
 }
 
 fn picture(
@@ -293,8 +295,31 @@ fn picture(
         ui.text(refusal_message(refused));
         return;
     }
-    if let Some(ticket) = &panel.ticket {
-        ui.text(ticket);
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    if let super::SessionState::Hosting {
+        ticket: Some(ticket),
+        ..
+    } = session.state()
+    {
+        if ui
+            .button("Copy match ticket")
+            .pressed_by(LobbyKeys::COPY_TICKET)
+            .clicked()
+        {
+            session.copy_ticket(ticket);
+        }
+        match session.ticket_copy_result() {
+            Some(true) => ui.text("Match ticket copied."),
+            Some(false) => ui.text("Could not copy ticket."),
+            None => {}
+        }
+    }
+    if let Some(limit) = panel.seats {
+        let held = players
+            .iter()
+            .filter(|&player| players.status(player) != crate::PlayerStatus::Bot)
+            .count();
+        ui.text(format!("Seats {held} / {limit}"));
     }
     for player in players.iter() {
         let ready = panel
@@ -415,6 +440,10 @@ impl TestGame {
             .multiplayer
             .as_ref()
             .map_or(1, |options| *options.players.start());
+        panel.seats = self
+            .multiplayer
+            .as_ref()
+            .map(|options| *options.players.end());
         let here = self
             .players()
             .iter()
@@ -444,13 +473,6 @@ impl TestGame {
         } else {
             Entry::Fresh
         };
-        self.screen.set_value(panel);
-    }
-
-    #[cfg(target_os = "macos")]
-    pub(super) fn lobby_ticket(&mut self, ticket: String) {
-        let mut panel = self.screen.setting_clone::<Panel>().unwrap_or_default();
-        panel.ticket = Some(ticket);
         self.screen.set_value(panel);
     }
 

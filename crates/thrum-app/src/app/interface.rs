@@ -25,10 +25,7 @@ impl<G: WindowGame + 'static> App<G> {
             .game
             .interface_input(event, self.origin.elapsed())
             .map_err(|error| error.to_string())?;
-        if let Some(text) = self.game.take_clipboard_copy() {
-            self.game
-                .clipboard_result(ClipboardAccess::Write, copy(&text));
-        }
+        self.flush_clipboard_copy();
         match reply {
             KeyResponse::Ignored => Ok(()),
             KeyResponse::Edited => self.controls_edited(),
@@ -36,6 +33,13 @@ impl<G: WindowGame + 'static> App<G> {
                 self.input_changed();
                 Ok(())
             }
+        }
+    }
+
+    pub(super) fn flush_clipboard_copy(&mut self) {
+        if let Some(text) = self.game.take_clipboard_copy() {
+            self.game
+                .clipboard_result(ClipboardAccess::Write, copy(&text));
         }
     }
 

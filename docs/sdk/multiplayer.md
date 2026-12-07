@@ -15,8 +15,9 @@ Choose **Play alone** in the lobby. Step out of the crowd with WASD or the arrow
 
 ## Start a match
 
-In a fresh Mac lobby, choose **Host**. The lobby shows a match ticket. Send the complete ticket
-to the other players. In another Mac lobby, choose **Join** and paste that ticket. If joining
+In a fresh Mac lobby, choose **Host**. The roster shows how many seats are held and the seat limit.
+Choose **Copy match ticket** and paste the complete ticket into a message to the other players.
+In another Mac lobby, choose **Join** and paste that ticket. If joining
 is refused, the lobby explains why and offers **Try again** or **Back**. A Chrome player can
 open the game with the ticket using the command below. Once the players are seated, the host
 presses **Start**.

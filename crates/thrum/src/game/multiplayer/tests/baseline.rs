@@ -89,14 +89,18 @@ fn character(joined: Joined) -> impl Spawn {
 }
 
 fn game() -> Game {
+    tiled(Tileset::new("cobble").solid('#', WALL).draws('#', "wall"))
+}
+
+fn tiled(tiles: Tileset) -> Game {
     let mut game = Game::new("Match baseline")
         .max_entities(8)
         .multiplayer(Multiplayer::players(1..=4))
         .component::<Hero>()
         .resource(Age::default())
         .settings::<Feel>()
-        .scene(|scene: &mut Scene| {
-            scene.tiles(Tileset::new("cobble").solid('#', WALL).draws('#', "wall"));
+        .scene(move |scene: &mut Scene| {
+            scene.tiles(tiles);
             scene.players().spawn(character).control(hop);
             scene.rules((tick, commanded));
         });
@@ -366,10 +370,73 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
             })
     }
 
+    assert_rule_set_refused(scheduled(seconds(1)), scheduled(seconds(2)));
+    println!("SESSION refused the same callback at a different cadence before play");
+}
+
+#[test]
+fn hello_compares_effective_rule_phases() {
+    #[derive(Phase, Copy)]
+    enum Stage {
+        Active,
+        Waiting,
+    }
+
+    fn count(mut age: ResMut<'_, Age>) {
+        age.0 += 1;
+    }
+
+    fn scheduled(stage: Stage, stacked: bool) -> Game {
+        fixture_game(
+            Game::new("Phases")
+                .resource(Age::default())
+                .multiplayer(Multiplayer::players(1..=2))
+                .scene(move |scene: &mut Scene| {
+                    scene.phases(Stage::Active);
+                    scene.phase(Stage::Waiting);
+                    if stacked {
+                        scene.rules(count.during((Stage::Waiting, Stage::Active)).during(stage));
+                    } else {
+                        scene.rules(count.during(stage));
+                    }
+                }),
+        )
+    }
+    let active = scheduled(Stage::Active, false);
+    let stacked = scheduled(Stage::Active, true);
+    let describe = super::super::identity::describe;
+    assert_eq!(describe(&active).unwrap(), describe(&stacked).unwrap());
+    assert_rule_set_refused(active, scheduled(Stage::Waiting, false));
+    println!("SESSION refused the same callback in a different phase before play");
+}
+
+#[test]
+fn hello_compares_the_tilesets_gameplay_glyph_recipe() {
+    let base = || Tileset::new("cobble").draws('#', "wall");
+    let describe = super::super::identity::describe;
+    let host = || fixture_game(tiled(base().solid('#', WALL)));
+    let cosmetic = fixture_game(tiled(
+        Tileset::new("snow").draws('#', "ice").solid('#', WALL),
+    ));
+    assert_eq!(describe(&host()).unwrap(), describe(&cosmetic).unwrap());
+    for different in [
+        base(),
+        base().one_way('#', WALL),
+        base().solid('#', Layer::new("other")),
+        base().solid('#', WALL).tile_size(2),
+        base().solid('#', WALL).marks('#', Mark::new("start")),
+    ] {
+        assert_rule_set_refused(host(), fixture_game(tiled(different)));
+    }
+    println!(
+        "SESSION refused absent collision, one-way, layer, tile size and mark changes before play"
+    );
+}
+
+fn assert_rule_set_refused(host_game: Game, guest_game: Game) {
     let settings = Settings::default();
     let period = u64::from(settings.tick_us);
-    let make_world = |interval, role| {
-        let declaration = scheduled(interval);
+    let make_world = |declaration: Game, role| {
         let identity = super::super::identity::describe(&declaration).unwrap();
         MatchWorld::new(
             declaration.test().unwrap(),
@@ -378,14 +445,14 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
             role,
         )
     };
-    let mut host = make_world(seconds(1), Role::Listen)
+    let mut host = make_world(host_game, Role::Listen)
         .host(settings, [3; 16], 0)
         .unwrap();
     let mut memory = Memory::new(Profile::default(), Conditioner::default()).unwrap();
     let [peer, authority] = memory.connect().unwrap();
     host.connect(authority, 0).unwrap();
     let foreign = make_world(
-        seconds(2),
+        guest_game,
         Role::Replica {
             windowed_host: true,
         },
@@ -408,7 +475,6 @@ fn the_session_refuses_a_different_identity_before_installing_a_baseline() {
     assert_eq!(client.world().epoch(), WorldEpoch(0));
     assert_eq!(client.world().tick(), 0);
     assert_eq!(host.world().game.players().count(), 1);
-    println!("SESSION refused the same callback at a different cadence before play");
 }
 
 #[test]

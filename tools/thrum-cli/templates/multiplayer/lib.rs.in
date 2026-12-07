@@ -11,6 +11,15 @@ pub fn game() -> Game {
         .save(rules::capture)
         .lobby(Lobby::standard().ready_up().starts(rules::Arena).continues::<rules::Journey>(Slot::AUTO))
         .scene((rules::arena, screen))
+        .scene(ended)
+}
+
+fn ended(scene: &mut Scene<rules::Ended>) {
+    scene.background(Color::rgb(0.030, 0.044, 0.071));
+    scene.each_frame(|mut ui: Ui<'_>| {
+        ui.title("Defeat");
+        ui.text("The last hero fell.");
+    });
 }
 
 fn screen(scene: &mut Scene<rules::Arena>) {
@@ -31,7 +40,8 @@ fn hud(
         let count = players.count();
         let label = if count == 1 { "player" } else { "players" };
         ui.text(format!("{count} {label} / {} followers", wave.count));
-        ui.text(format!("Hits {} / Kills {} / Gems {}", wave.hits, wave.kills, wave.gems));
+        ui.text(format!("Hits {} / Kills {}", wave.hits, wave.kills));
+        ui.text(format!("Gems {}", wave.gems));
         ui.text(format!("Upgrades {:?}", wave.upgrades));
         let mut damage = [0; 4];
         for (player, hero) in &heroes {
@@ -95,6 +105,59 @@ mod tests {
         game.step_for(seconds(10))?;
         let bytes = game.save_bytes(Slot::AUTO)?.expect("the wave saved its checkpoint");
         std::fs::write(path, bytes).expect("write the requested fixture");
+        Ok(())
+    }
+
+    #[test]
+    fn crowd_ends_after_the_last_hero_falls_alone_and_in_a_match() -> Result {
+        let mut solo = game().test()?;
+        solo.screen().click("Play alone")?;
+        solo.step_until(seconds(60), |game| Ok(game.in_scene::<rules::Ended>()))?;
+        let ended = solo.scene::<rules::Ended>()?;
+        assert!(ended.wave > 0 && ended.kills > 0);
+        println!("Solo defeat at tick {}: {ended:?}", solo.committed_tick());
+        solo.step_for(seconds(10))?;
+        assert_eq!(solo.scene::<rules::Ended>()?, ended);
+
+        let mut table = TestMatch::new(game)?;
+        let guest = table.join(Link::delayed(seconds(0.12)))?;
+        table.step_for(seconds(0.5))?;
+        table.host().start()?;
+        for _ in 0..60 {
+            table.step_for(seconds(1))?;
+            if table.host().in_scene::<rules::Ended>() {
+                break;
+            }
+        }
+        let ended = table.host().scene::<rules::Ended>()?;
+        assert!(ended.wave > 0 && ended.kills > 0);
+        println!("Match defeat at tick {}: {ended:?}", table.host().committed_tick());
+        table.step_for(seconds(10))?;
+        assert_eq!(table.host().scene::<rules::Ended>()?, ended);
+        assert_eq!(table.peer(guest).scene::<rules::Ended>()?, ended);
+        assert!(table.digests_agree());
+        println!("Host and delayed guest still agree on the defeat and digest ten seconds later");
+        Ok(())
+    }
+
+    #[test]
+    fn crowd_keeps_playing_while_one_hero_is_up() -> Result {
+        let mut table = TestMatch::new(game)?;
+        let guest = table.join(Link::default())?;
+        table.step_for(seconds(0.5))?;
+        table.host().start()?;
+        table.step_for(seconds(0.5))?;
+        let first = table.host().my_character()?;
+        let last = table.peer(guest).my_character()?;
+        table.set(first, rules::Health(0))?;
+        table.step_for(seconds(0.5))?;
+        assert!(table.host().in_scene::<rules::Arena>());
+        assert!(table.peer(guest).in_scene::<rules::Arena>());
+        assert!(table.host().get::<rules::Health>(last)?.0 > 0);
+        table.set(last, rules::Health(0))?;
+        table.step_for(seconds(0.5))?;
+        assert_eq!(table.host().scene::<rules::Ended>()?, table.peer(guest).scene::<rules::Ended>()?);
+        assert!(table.digests_agree());
         Ok(())
     }
 }

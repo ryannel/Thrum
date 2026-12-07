@@ -77,6 +77,11 @@ impl RunningGame {
         };
         game.screen.session.state = SessionState::Alone;
         game.screen.session.last_ticket = None;
+        #[cfg(target_os = "macos")]
+        {
+            *game.screen.session.ticket_copy.get_mut() = None;
+            game.screen.session.ticket_copy_result = None;
+        }
         game.screen.outbox_closed = false;
         *self = Self::Solo(game);
         Ok(())

@@ -78,6 +78,7 @@ pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInpu
             "C" => crate::Key::C,
             "H" => crate::Key::H,
             "J" => crate::Key::J,
+            "Y" => crate::Key::Y,
             "B" => crate::Key::B,
             _ => continue,
         };

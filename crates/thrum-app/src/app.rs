@@ -1241,7 +1241,10 @@ impl<G: WindowGame + 'static> App<G> {
                 }
                 self.begin_fullscreen_route()?;
                 #[cfg(feature = "interface")]
-                self.step_interface_script()?;
+                {
+                    self.flush_clipboard_copy();
+                    self.step_interface_script()?;
+                }
                 if self.surface_configuration_error.take().is_some() {
                     self.refresh_title();
                 }

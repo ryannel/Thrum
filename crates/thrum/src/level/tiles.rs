@@ -301,6 +301,14 @@ pub(super) struct Glyph {
     tile: Option<String>,
 }
 
+#[cfg(feature = "multiplayer")]
+#[derive(Data)]
+pub(crate) struct MatchGlyph {
+    code: u32,
+    solid: Option<(Layer, bool)>,
+    mark: Option<Mark>,
+}
+
 /// The scene's meaning for each glyph, with its default drawing sheet.
 ///
 /// ```
@@ -325,6 +333,33 @@ impl Default for Tileset {
 }
 
 impl Tileset {
+    // The ordered glyph recipe includes what rules can encounter, not the
+    // chosen sheet or picture used to draw it.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_glyphs(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (MatchGlyph, Option<&'static str>)> + '_ {
+        self.glyphs.iter().map(|(&code, glyph)| {
+            let spawn = glyph
+                .spawn
+                .as_ref()
+                .map(|spawn| spawn.invoke.lock().expect("glyph callback").name);
+            (
+                MatchGlyph {
+                    code: u32::from(code),
+                    solid: glyph.solid,
+                    mark: glyph.mark,
+                },
+                spawn,
+            )
+        })
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) const fn match_tile_size(&self) -> Num {
+        self.size
+    }
+
     #[cfg(any(
         all(test, feature = "multiplayer"),
         all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))

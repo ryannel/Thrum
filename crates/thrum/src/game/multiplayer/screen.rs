@@ -47,6 +47,10 @@ pub(crate) struct ScreenSession {
     pub(in crate::game) intent: RefCell<Option<Intent>>,
     pub(in crate::game) dropped_ticket: RefCell<Option<String>>,
     pub(in crate::game) last_ticket: Option<String>,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(in crate::game) ticket_copy: RefCell<Option<String>>,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(in crate::game) ticket_copy_result: Option<bool>,
     #[cfg(feature = "play")]
     pub(in crate::game) identity: Option<thrum_core::sim::RuleSetIdentity>,
     #[cfg(feature = "play")]
@@ -63,6 +67,16 @@ pub(crate) struct ScreenSession {
 pub struct Session<'a>(&'a ScreenSession);
 
 impl Session<'_> {
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) fn copy_ticket(&self, ticket: &str) {
+        self.0.ticket_copy.borrow_mut().replace(ticket.to_owned());
+    }
+
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) const fn ticket_copy_result(&self) -> Option<bool> {
+        self.0.ticket_copy_result
+    }
+
     /// Read the local screen's current connection state.
     ///
     /// ```

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 from urllib.parse import urlencode
@@ -69,7 +70,7 @@ def native_window(stack, tool, log, game, env, trace, *action):
 
 
 def browser(stack, url, work, output):
-    for name in ('chrome-match-trace.json', 'chrome-in-lobby', 'chrome-in-play', 'start-game'):
+    for name in ('chrome-match-trace.json', 'chrome-defeat.json', 'chrome-in-lobby', 'chrome-in-play', 'start-game'):
         (output / name).unlink(missing_ok=True)
     return stack.enter_context(process(output / "browser-driver.log", ["/usr/bin/caffeinate", "-di", "node",
         ROOT / "scripts/sdk_recording_browser.mjs", "match", url, output, work / "chrome"], ROOT, None))
@@ -98,13 +99,13 @@ def confirmed(browser_rows, native_a, native_b):
     raise AssertionError("the three processes did not retain a common confirmed play tick")
 
 
-def browser_result(child, output, file, label):
+def browser_result(child, output, file, label, timeout=60):
     def read():
         value = file()
         if not value and child.poll() is not None:
             raise RuntimeError(f"Chrome driver exited with status {child.returncode}: {output / 'browser-driver.log'}")
         return value
-    return wait_for(read, label, timeout=60)
+    return wait_for(read, label, timeout=timeout)
 
 
 def read_browser(child, output):
@@ -190,7 +191,7 @@ def dev_reads(url, output):
 
 
 def windowed(tool, game, work, env, output, url):
-    run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_plays_alone"], game, env)
+    run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_", "--", "--nocapture"], game, env)
     with ExitStack() as stack:
         host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
         host_log = output / "window-host.log"
@@ -200,16 +201,16 @@ def windowed(tool, game, work, env, output, url):
         host = native_window(stack, tool, host_log, game, env, host_folder, "--record", recording)
         lobby_picture(host_folder, host, output, "fresh-mac-lobby", "Play alone", "Host", "Join")
         tap(host_folder, "H")
-        ticket = announced(host, host_log, "Match ticket ")
+        announced_ticket = announced(host, host_log, "Match ticket ")
         tools_marker = game / "target/.thrum-tools"
         host_tools = tools_marker.read_text().strip()
+        lobby_picture(host_folder, host, output, "hosting-lobby", "Start", "Seats 1 / 4",
+                      "Player 1 / Here", "Copy match ticket")
+        tap(host_folder, "Y")
+        lobby_picture(host_folder, host, output, "copied-ticket-lobby", "Match ticket copied.")
+        ticket = subprocess.check_output(["/usr/bin/pbpaste"], text=True, timeout=5)
+        assert ticket == announced_ticket, "the lobby did not copy the host's complete ticket"
         (output / "ticket.txt").write_text(ticket + "\n")
-        host_ready = lobby_picture(host_folder, host, output, "hosting-lobby", "Start")
-        assert "Start" in host_ready["world"]["ui_text"]
-        tap(host_folder, "F")
-        (host_folder / "trace.request").write_text("trace")
-        wait_for_rows(host_folder, output, host, "the host to reach the next wave before joining",
-                      lambda row: "Wave 2" in row["ui_text"], timeout=30)
         # Two development windows each own their cooked store. Both use the
         # same generated sources, but the second tool must have its own store.
         peer_env = dict(env, CARGO_TARGET_DIR=str(work / "peer-target"))
@@ -226,11 +227,17 @@ def windowed(tool, game, work, env, output, url):
         tap(peer_folder, "B")
         lobby_picture(peer_folder, peer, output, "recovered-lobby", "Join", "Play alone")
         tap(peer_folder, "J")
+        # Both binaries must be ready before starting the game. Building the
+        # second window is not time that the first hero can spend in combat.
+        tap(host_folder, "F")
+        (host_folder / "trace.request").write_text("trace")
+        wait_for_rows(host_folder, output, host, "the host to reach the next wave before joining",
+                      lambda row: "Wave 2" in row["ui_text"], timeout=30)
         key(peer_folder, f"paste {ticket}")
         (peer_folder / "trace.request").write_text("trace")
         wait_for_rows(peer_folder, output, peer, "second Mac's late join",
                       lambda row: row["match"]["local_seat"] == 1, timeout=NATIVE_START_TIMEOUT)
-        (output / "match-config.json").write_text(json.dumps({"upgrade": True}))
+        (output / "match-config.json").write_text(json.dumps({"upgrade": True, "defeat": True}))
         chrome = browser(stack, ready_browser(url, ticket), work, output)
         browser_result(chrome, output, lambda: (output / "chrome-in-play").is_file(), "Chrome's late join")
         key(host_folder, "down A")
@@ -267,6 +274,18 @@ def windowed(tool, game, work, env, output, url):
         capture(host_folder, "native-play", host)
         for file in ("native-play.json", "native-play.png"):
             shutil.copyfile(host_folder / file, output / file)
+        chrome_defeat = browser_result(chrome, output, lambda: read_json(output / "chrome-defeat.json"),
+                                       "Chrome's defeat screen", timeout=95)
+        lobby_picture(host_folder, host, output, "host-defeat", "Defeat", "The last hero fell.")
+        lobby_picture(peer_folder, peer, output, "peer-defeat", "Defeat", "The last hero fell.")
+        host_ended, peer_ended = state_rows(host_folder), state_rows(peer_folder)
+        ended = [[row, host_ended[tick], peer_ended[tick]] for row in chrome_defeat
+                 for tick in [row["match"]["commit_tick"]] if tick in host_ended and tick in peer_ended]
+        assert ended, "no common committed defeat tick"
+        for rows in ended:
+            assert all(row["match"]["scene_type"].endswith("::Ended") for row in rows), rows
+            assert len({row["match"]["digest"] for row in rows}) == 1, rows
+        (output / "common-defeat.json").write_text(json.dumps(ended, indent=2) + "\n")
     selected = match[0]["commit_tick"]
     fixed = work / "native-fixed"
     plan = work / "native-fixed-plan.json"

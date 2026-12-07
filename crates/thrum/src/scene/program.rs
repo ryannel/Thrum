@@ -206,21 +206,15 @@ impl Step {
 
 impl Rule {
     fn active(&self, names: &Names, state: &State, elapsed: u64, rate: u32) -> bool {
-        if !self.phases.is_empty() {
-            let active = state
-                .phase
-                .map(|index| &names.0[state.scene].phase_values[index]);
-            if active.is_none_or(|phase| {
-                self.phases
-                    .iter()
-                    .any(|selection| !selection.has(phase.any()))
-            }) {
-                return false;
-            }
-        }
-        self.cadence.is_none_or(|interval| {
-            elapsed != 0 && elapsed.is_multiple_of(interval.ticks(rate).max(1))
-        })
+        (self.phases.is_empty()
+            || self.allows_phase(
+                state
+                    .phase
+                    .map(|index| names.0[state.scene].phase_values[index].any()),
+            ))
+            && self.cadence.is_none_or(|interval| {
+                elapsed != 0 && elapsed.is_multiple_of(interval.ticks(rate).max(1))
+            })
     }
 }
 

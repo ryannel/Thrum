@@ -313,7 +313,6 @@ impl Listen {
             let ticket = format!("{mode}/{ticket}");
             writeln!(std::io::stdout().lock(), "Match ticket {ticket}")
                 .map_err(drive::link_error)?;
-            self.session.world_mut().game.lobby_ticket(ticket.clone());
             self.session.world_mut().game.screen.session.state = super::SessionState::Hosting {
                 ticket: Some(ticket),
                 players: self.session.world().game.players().count(),
