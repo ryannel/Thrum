@@ -798,12 +798,29 @@ def lifetime(output, observer, program, physical):
             "windowed_match": full_match, "sdk_windows": sdk}
 
 
+def check_display_deferral(log, fault, operation):
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line.startswith("{")]
+    row = rows[0]
+    assert row["result"] == "deferred" and row["operation"] == operation and row["macOS"] and row["remedy"], row
+    display = row["display_id"]
+    if fault == "mode":
+        assert display and len(rows) == 2, rows
+        cleanup = rows[1]
+        assert cleanup["result"] == "removed_after_failure" and cleanup["removed"], cleanup
+        assert cleanup["display_id"] == display and display not in background_launch.online_displays(), rows
+    else:
+        assert not display and len(rows) == 1, rows
+    return rows
+
+
 def unavailable(output, observer, physical):
-    baseline = background_launch.online_displays()
+    # Check each failed launch's own display. A concurrent run can unplug its
+    # display while the observer is running.
     log = sockets.Log(output / "workspace.jsonl")
     records = {}
     with process([observer, "lifetime", physical["index"]], log.path):
         await_observer(log)
+        wait(lambda: log.events("stack"), "window server sample before fault injection")
         for fault, operation in (("api", "resolve CGVirtualDisplay API"), ("mode", "applySettings")):
             dest = output / fault
             dest.mkdir()
@@ -816,13 +833,7 @@ def unavailable(output, observer, physical):
                 groups.append(run.pid)
                 assert run.wait(timeout=30) == 75
             after = time.monotonic()
-            rows = [json.loads(line) for line in (dest / "launcher.log").read_text().splitlines()
-                    if line.startswith("{")]
-            row = rows[0]
-            assert row["result"] == "deferred" and row["operation"] == operation and row["macOS"] and row["remedy"]
-            assert bool(row["display_id"]) == (fault == "mode"), row
-            if row["display_id"]:
-                assert rows[-1]["removed"] and row["display_id"] not in background_launch.online_displays()
+            rows = check_display_deferral(dest / "launcher.log", fault, operation)
             assert sorted(path.name for path in dest.iterdir()) == ["launcher.log"]
             tools = {}
             for name, command, summary in (
@@ -835,18 +846,13 @@ def unavailable(output, observer, physical):
                     groups.append(run.pid)
                     assert run.wait(timeout=30) == 75
                 assert not target.exists() or (target.is_dir() and not list(target.iterdir())), target
-                reports = [json.loads(line) for line in (dest / f"{name}.log").read_text().splitlines()
-                           if line.startswith("{")]
-                assert reports[0]["operation"] == operation and reports[0]["result"] == "deferred"
-                if reports[0]["display_id"]:
-                    assert reports[-1]["removed"]
-                tools[name] = reports
+                tools[name] = check_display_deferral(dest / f"{name}.log", fault, operation)
             assert not (dest / "window.jsonl").exists()
             assert not any(win["group"] in groups or win["pid"] in groups
                            for sample in log.events("stack") for win in sample["windows"])
-            records[fault] = {"deferral": row, "start": before, "end": after, "entrypoints": tools,
+            records[fault] = {"deferral": rows[0], "cleanup": rows[1:],
+                              "start": before, "end": after, "entrypoints": tools,
                               "launcher_groups": groups}
-    assert baseline <= background_launch.online_displays()
     return records
 
 
