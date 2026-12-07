@@ -1325,7 +1325,7 @@
     {
       "id": "WP29",
       "name": "An hourly main check covers device tests and builders can select touched crates",
-      "status": "blocked",
+      "status": "in_progress",
       "items": [
         {
           "statement": "For the pinned WP28 inventory, the full device command dispatches each displaced case in its required configuration. A package selection for water-scene and thrum-asset-gpu dispatches just their eligible device cases, an empty touched set dispatches none, and absence of the required device cannot produce a passing case. Coverage includes the extra game draw-probe run.",
@@ -1349,17 +1349,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_access",
-        "what": "allow unsandboxed execution of `agent_loop.py merge --worktree .` (or run it from a session with access to `agent_loop.py`) to merge committed checkpoint `811210066` into `main`.",
-        "work": {
-          "commit": "811210066fb735b3953ad7f98b91d68f38f658c0",
-          "branch": "build/gate-time-25288dc8",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/GATE-TIME/WP29-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP30",
