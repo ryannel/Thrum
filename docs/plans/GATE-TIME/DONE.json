@@ -1348,8 +1348,8 @@
           "id": "WP29.1"
         },
         {
-          "statement": "The hourly GPU check runs on a pinned revision under GPU capacity. It and the hourly CPU workspace check partition the previously hourly cases without a gap or duplicate execution in the same variant. A local history with a known last pass, an intervening good change and a persistent fault identifies the first bad revision and its owning module for repair or revert. Unavailable hardware and a deferred run retain the last passing revision. Evidence gives the interval, queue and measured duration against the two-hour detection budget.",
-          "ask": "Read the parsed schedule and local incident drill. Trace last green, first visible failure, retry, bisection and owner handoff, including a revision before the command existed. Do the overdue and unavailable cases stay visible? Does the measured budget cover about two hours from a merge just after the previous run?",
+          "statement": "The hourly GPU and CPU checks partition the previously hourly cases by execution variant. The GPU check pins its main revision and uses GPU capacity. With empty history a confirmed first failure remains visible with no passing ancestor, and pre-merge GPU coverage continues. With a known pass and an intervening good change, a persistent fault is bisected to its first bad revision and routed to its owner. A deferred run and unavailable hardware preserve the last pass.",
+          "ask": "Compare the parsed schedules and case manifests. In the local scheduler drill, trace the first failure and retry from empty history, then establish a complete pass after the command exists. From that pass, does the later fault identify the right commit and owner? Check that overdue and unavailable runs stay visible and that cadence, queue and measured duration account for the roughly two-hour detection budget.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1367,8 +1367,8 @@
       "status": "not_started",
       "items": [
         {
-          "statement": "Changes to either shared crate, a shared WGSL input, and both crates together select the corresponding device checks. A docs-only change and a CPU-only crate change select none. On the Mac the combined group creates a pipeline, submits work and checks its result in under 60 s with built artifacts.",
-          "ask": "Trace the five selections. From the combined run, do the device evidence and end-to-end execution time cover the deduplicated group, including setup? Are build and admission delays reported separately, outside the merge?",
+          "statement": "Individual changes to thrum-render, thrum-asset-gpu, thrum-sea, thrum-water, thrum-clouds, thrum-app, thrum-ui and thrum-engine each select a short device check for that crate. A sea flow shader edit selects the flow pipeline. A shared GPU helper selects its mapped check. Docs-only and thrum-core-only edits select none. On the Mac the deduplicated union for the eight crates checks submitted GPU results in under 60 s with built artifacts.",
+          "ask": "Compare the selector table with the workspace manifests and shared GPU inputs. For one source edit per listed crate, using crates/thrum-sea/src/flow.wgsl alone for sea, trace the selected case to the implementation it exercises. Check the helper and both empty selections. Does the combined log show the matching pipelines, submissions and checked results, including flow, with setup through last assertion under 60 s and build and admission delays reported separately?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1377,8 +1377,8 @@
           "id": "WP30.1"
         },
         {
-          "statement": "The builder workflow runs only touched-crate GPU tests during development, records the module\u2019s GPU tests and required item proofs before Ready for Review and preserves them across an unrelated change only while their effective inputs match.",
-          "ask": "Follow a shared-crate candidate and a CPU-only candidate from edit to review. Which commands, cases, revisions and verdicts are recorded, and where does a changed GPU input invalidate the proof?",
+          "statement": "For a sea-only and a thrum-core-only edit, ./dev gpu-tests --changed selects just the touched crate\u2019s eligible GPU cases and zero cases respectively. The sea candidate\u2019s pre-review record identifies its module GPU suite and required item proofs. An unrelated change preserves reusable proof with identical inputs and a changed GPU input invalidates it.",
+          "ask": "Compare the two explicit selectors\u2019 manifests with the classified inventory. Trace the sea module\u2019s case names, revision, inputs and verdicts through Ready for Review and the two proof-reuse controls.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1397,7 +1397,7 @@
       "items": [
         {
           "statement": "A two-slot extraction applied to the synthetic scene preserves adjacent-tick history, retires a missing row, and resets history on slot reuse. The CPU proof observes the consumed rows. A stale-generation fault fails it.",
-          "ask": "Read the assertions and the failing control on the same small world. Do they exercise the production producer and consumer without device admission, and does a change to either side select the test?",
+          "ask": "Trace publication against full extraction and physical-slot retirement and reuse in the two V1 cases named in the design. Which cases do the producer and consumer edits select? In the two-slot proof, do the consumed rows show the three claimed transitions on CPU, and does the stale-generation control fail?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1427,8 +1427,8 @@
       "status": "not_started",
       "items": [
         {
-          "statement": "For a touched Rust package and a whole-workspace fallback, local and configured checks dispatch exactly the selected CPU cases. With GPU capacity held elsewhere they finish with zero GPU waits or device requests. The whole CPU check includes the mixed targets, scripts, setup, doctests and retries in its accounting. The scheduled record covers the displaced cases before cutover.",
-          "ask": "Trace both ordinary entry points through cached and caller paths. With a held GPU slot and a device-attempt sentinel, do the CPU commands complete, does a deliberate device attempt fail visibly, and does the first scheduled main record account for the displaced cases and features?",
+          "statement": "For a touched Rust package and whole-workspace fallback, ordinary ./dev check and the configured merge command dispatch exactly their selected CPU cases. Each finishes with zero GPU admission requests and zero device attempts. The inventory accounts for mixed targets, scripts, setup, doctests and retries. An injected device attempt fails the CPU lane.",
+          "ask": "Compare the scoped and fallback case manifests and verdicts for both entry points, tracing the configured command through cache and caller execution. Does instrumentation at the GPU admission boundary count zero requests, including uncontended requests? Does the independent device sentinel record zero attempts in the passing runs and visibly fail the injected attempt?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1446,6 +1446,26 @@
           "verdict": "",
           "review": "",
           "id": "WP32.2"
+        },
+        {
+          "id": "WP32.3",
+          "statement": "WP32 has both records required for cutover. The real hourly scheduler has a passing tip record under the registered check name and exact command on a main ancestor, with passing verdicts for the displaced cases and required variants including the draw probe. In a collector replay the post-WP32 marker pins the push enabling both defaults and protects that window\u2019s inputs across routine expiry.",
+          "ask": "Match the real scheduler row and its case log to the inventory used for cutover. Does the bisector\u2019s history lookup admit that revision as a passing ancestor? If the first scheduled attempt failed, trace the retained merge coverage through the subsequent complete scheduled pass. In the collector fixture, does a restart after the enabling push retain the original marker, bindings and streams through expiry?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP32.4",
+          "statement": "From edit through Ready for Review, a thrum-core-only candidate completes the normal builder workflow with zero GPU work when its module has no device proof. For a shared sea edit, ordinary ./dev check completes on CPU and the pre-review record contains the targeted short device check and the module\u2019s GPU suite and required item proofs.",
+          "ask": "Follow the builder instructions on the core and sea candidates. Compare the ordinary check, explicit GPU commands, selected cases, revisions and verdicts. Does the sea record show the under-one-minute check and module proofs outside merge admission?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1483,9 +1503,9 @@
     },
     {
       "id": "WP5",
-      "name": "The first 20 Rust landings after WP26 meet the five-minute target",
+      "name": "The first 20 Rust landings after the GPU-free default meet the five-minute target",
       "status": "parked",
-      "park_reason": "WP26 runs first. After its enabling main push, use python3 scripts/verify_merge_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP26 --archive .orchestrate/evidence/GATE-TIME/merge-verification. Reopen when the audit binds 20 landings, reports a gap needing attribution, or proves a timing miss with the remaining slots set to zero. Resume the contributor guide from a17c1f9d3d78.",
+      "park_reason": "WP32 prepares retention and pins its enabling main push. Reopen when the post-WP32 audit binds 20 ordinary Rust landings, reports a gap needing attribution, or proves a miss even with the remaining slots set to zero. Resume the contributor guide from a17c1f9d3d78.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -1496,14 +1516,14 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The first 20 ordinary Rust landings after the main push that enables WP26 have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. The bundled post-WP26 audit accounts for every push through slot 20, binds 20 distinct successful pre-push invocations started after activation to their ledger times and WP18 streams, and has zero gaps. The record gives each landing\u2019s selection, cache mode, step times, test build, first pass and retries, and explains each time over 600 s from that landing\u2019s streams. It keeps the earlier samples and the post-WP15, post-WP21, post-WP22 and post-WP25 misses at their original boundaries. The contributor guide gives the measured window times and the latest successful workspace-tests and long-tests durations.",
-          "ask": "Does the post-WP26 marker match the first main push that enabled the qualified runner, its UTC time and configured command? Compare the bundled audit with the live archive through slot 20. Trace inclusions, exclusions, memo reuses and fallbacks to their bindings. Do the 20 unique ledger times give both claimed bounds? Do the streams explain each run over 600 s, the historical windows retain their original results and the guide\u2019s times match the records?",
+          "statement": "The first 20 ordinary Rust landings after WP32 enables the GPU-free default have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. The bundled post-WP32 audit accounts for every push through slot 20 and binds 20 distinct successful pre-push invocations started after activation to ledger times and WP18 streams, with zero gaps. Each row gives selection, cache mode, step times, test build, first pass and retries. The record explains each time over 600 s from its streams and retains the earlier windows, including the post-WP26 miss at its original boundary. The contributor guide gives the measured window times and latest successful workspace-tests and long-tests durations.",
+          "ask": "Match the post-WP32 marker to the first main push enabling both GPU-free defaults, its UTC time and configured command. Compare bundled and live audits through slot 20. Trace inclusions, exclusions, memo reuses and fallbacks to their bindings. Do the 20 unique ledger times give both bounds, the streams explain each run over 600 s, and the guide\u2019s times match the records? Does post-WP26 retain its 7 December miss and evidence for the reserved slot?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "check": "python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP26"
+          "check": "python3 scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP32"
         },
         {
           "id": "WP5.2",

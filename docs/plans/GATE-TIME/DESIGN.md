@@ -10,7 +10,7 @@ window missed: [WP24](#wp24-select-test-data-and-script-suites-by-what-reads-the
 [WP25](#wp25-keep-the-test-build-between-checks-and-open-the-next-window) ship before a new
 post-WP25 window opens. Revised 4 December after that window missed both bounds.
 [WP26](#wp26-overlap-the-workspace-test-build-and-test-execution) qualifies a change to the test runner
-before the next [acceptance window](#the-goal) opens. The [7 December GPU-free merge decision](#gpu-free-merge-check) sets the next change to these tiers.
+before the post-WP26 window opens. The [7 December GPU-free merge decision](#gpu-free-merge-check) sets the next change to these tiers.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -109,18 +109,24 @@ were missed. Keep the marker, the 19 rows and both possible bindings in the
 [tracked fixture](../../../tests/fixtures/gate-time/post-WP25/). The reader correctly reports
 incomplete. Only original evidence identifying the verification used can settle the last time.
 
-**WP5 acceptance window.** The boundary is the first main push that enables the qualified WP26
-runner in the ordinary configured command. Record that push's tip, UTC push time and command in
-`WP5/post-WP26/activation.json`. The collector must retain pushes, bindings and original streams
-from that boundary through observation 20 and review. Count only later ordinary Rust landings whose
-verification started after activation. The enabling push and qualification replays contribute zero observations.
-Review fixes and collector restarts keep the original boundary.
+**Post-WP26 window.** The overlap runner reached main at `5f3f3de61` on 5 December at 06:50:15 UTC.
+The 7 December audit bound 19 landings. Sixteen exceeded 300 s, so the five-overrun limit was already
+missed. Push `8e8a9c5a1` reserves the remaining slot. Preserve the marker, bindings, original streams
+and gap at their original boundary. The reader reports incomplete until the gap can be attributed.
+[Activation](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP26/activation.json)
 
-WP5.1 runs `scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP26`. Bundle that
-marker's archive from activation through the first 20 slots, as for post-WP25. Read the same marker
-with `--archive .orchestrate/evidence/GATE-TIME/merge-verification` to check progress and compare
-both audits through the same slot. A gap reserves its place. An incomplete audit and a complete
-miss both exit 1.
+**WP5 acceptance window.** WP32 prepares retention for `WP5/post-WP32` before switching the defaults.
+The live collector pins the first main push, singleton or batch, that enables GPU-free verification for both
+ordinary entry points. Record its tip, UTC push time and configured command in `post-WP32/activation.json`.
+Retain pushes, bindings and original streams through slot 20 and review. Count only later ordinary Rust
+landings whose verification started after activation. Qualification replays, the enabling push and the
+separate four-day queue report supply no substitute observations. Review fixes and collector restarts
+keep the original boundary.
+
+WP5.1 runs `scripts/verify_merge_window.py tests/fixtures/gate-time/post-WP32`. Bundle that
+marker's archive through the first 20 slots. Compare it with the live audit using
+`--archive .orchestrate/evidence/GATE-TIME/merge-verification` through the same push.
+A gap reserves its place. An incomplete audit and a complete miss both exit 1.
 
 Walk actual main pushes in order. Match the pushed non-plan tree and command to its successful pre-push
 verification and the unique invocation in the run ledger and WP18 archive. A Rust landing is one whose check
@@ -1415,8 +1421,8 @@ each pair. A timeline must show a selected case starting before the last workspa
 ready on the broad rebuild. At review, match the selected first-pass cases and required checks
 in each pair and confirm all six commands passed. Enable when the revised runner saves time over
 the three complete commands in total and the broad rebuild finishes sooner than its paired control.
-Use the paired logs to attribute the saving. WP5.1 applies the five-minute bounds to the first
-20 ordinary Rust landings after the enabling push.
+Use the paired logs to attribute the saving. The historical post-WP26 window records the ordinary
+Rust landings after this enabling push.
 
 Add `post-WP26` to the collector before cutover. The live collector pins the actual enabling
 main push even if it is a batch. Exercise expiry with this fourth marker and verify that the
@@ -1442,8 +1448,8 @@ the remaining build and guard cost as well as the GPU time removed.
 while the WP27 builder retains its admission code and items. Finish WP27 before changing the runner it
 qualifies. WP29 establishes the destination and crate selection, WP30 qualifies the short check, and WP31
 supplies CPU contract coverage. WP32 then switches both normal entry points together. WP33 follows up the
-incidents using the same evidence rules. The WP5 post-WP26 sample keeps its original boundary. The 7 December
-decision governs the earlier mechanisms wherever they describe running GPU work at merge.
+incidents using the same evidence rules. WP5 scores the first 20 ordinary Rust landings after the WP32
+switch. The 7 December decision governs the earlier mechanisms wherever they describe running GPU work at merge.
 
 **WP28 — classify the work once.** Inventory the workspace's actual harness cases by package, target and fully
 qualified name, with the feature/build variants in which they run. Include library tests, mixed integration
@@ -1469,25 +1475,37 @@ GPU run and report each selected case and verdict.
 In one landing, register `./dev gpu-tests --workspace` as an hourly main-branch check under the shared GPU lock
 and narrow hourly `./dev check-all` to the complementary CPU selection. This splits the existing hourly work
 without running each fast GPU case twice every hour. Exercise the actual check command in a candidate checkout
-before activation, then retain a scheduled main record before WP32 withdraws coverage. The lead's existing
-dispatcher, last passing revision, retry and first-bad-commit bisect own the incident. Prove the transition
+before activation. Keep merge GPU coverage until the real scheduler records a passing tip run under
+the hourly check's registered name and exact command, on a main ancestor of the cutover. Match the
+run's passing case verdicts to every displaced WP28 case and execution variant, including the draw probe.
+This supplies the passing ancestor the scheduler looks up for a later bisection. With empty history,
+publish the first failure, retry and route a confirmed failure with its case and logs to the owner.
+Record that attribution is pending for lack of a passing ancestor. Keep the existing merge coverage
+and run the hourly command again on repaired main to establish the baseline before switching.
+After that pass, the lead's dispatcher confirms a failure and bisects from the last passing ancestor. Prove the transition
 across the enabling revision, so a missing old command cannot be blamed on an earlier commit. The first failing
 run must be visible while attribution proceeds. Record merge time, scheduled revision, admission delay, run
 duration and age at detection. The budget of about two hours includes cadence, queue and execution. If a slot is
 missed or no device is available, retain the last good revision, leave the run due and report the gap to the
 lead. A missed window supplies no passing verdict. Release still requires every applicable tier on one revision.
 
-**WP30 — short shared-crate check before review.** Start with the shared renderer and cooked GPU residency
-(`thrum-render` and `thrum-asset-gpu`). Include shared GPU implementation inputs they consume, including WGSL.
-Maintain a checked path-to-case mapping as shared crates change. Use existing small device cases to exercise
-real pipeline creation and submitted output at a consumer boundary. A change to both crates uses the
-deduplicated union. Qualify the entire selected group in under 60 s on the Mac with the test artifacts built,
-recording setup, execution and any queue/build time separately. An empty selection or a skipped device case
-cannot count as a pass for a matching change. Run the check in the builder's worktree outside merge admission.
-Before Ready for Review record revision, touched crates, named GPU cases and the module’s GPU suite results,
-including applicable item proofs. Reuse an identical candidate proof where inputs still match. Ordinary CPU or
-docs changes have no automatic device step. A downstream GPU-only failure outside that selection remains covered
-by the scheduled run.
+**WP30 — short shared-crate check before review.** A shared render or GPU crate is an engine library
+that supplies rendering, frame presentation or GPU execution to another workspace package. Use production
+source and Cargo consumer edges to identify it. The current set is `thrum-render`, `thrum-asset-gpu`,
+`thrum-sea`, `thrum-water`, `thrum-clouds`, `thrum-app` (frame hosts), `thrum-ui` (paint lists) and
+`thrum-engine` (SDK play host in `crates/thrum`). Map changes to these crates and their shared GPU inputs,
+including shader sources and the device helpers in `thrum-test-support`, to small existing device cases
+that exercise the affected implementation. Keep the mapping with the workspace inventory as crates change.
+For example, a change confined to `crates/thrum-sea/src/flow.wgsl` must select a case that actually runs
+the sea flow pipeline and checks its result. The water scene already exercises submitted flow output in
+`examples/water/tests/flow_bands_gpu.rs`. A change spanning crates selects the deduplicated union.
+
+Qualify the combined short check on the Mac in under 60 s with artifacts built, from setup through the
+last device assertion. Report build and queue time separately. Run it in the builder's worktree outside
+merge admission. An empty selection or skipped case cannot qualify a matching change. At WP30 prove the
+explicit `./dev gpu-tests --changed` selection and the pre-review proof for the module. Record revision,
+touched crates, named cases, verdicts and required item proofs. Reuse an identical candidate proof while
+its effective inputs match. The ordinary `./dev check` continues its existing coverage until WP32.
 
 **WP31 — exercise both sides of shared contracts on CPU.** Use production data and the synthetic renderer's
 device-independent paths in existing test targets. For C02/C07, drive extraction into
@@ -1496,7 +1514,11 @@ reused by a new generation. Observe changed slots, current/previous transforms a
 consuming scene sees them. For the shared GPU record layout, compare the actual Rust packing and WGSL consumer
 layout on CPU, including field offsets. Extend the existing extraction suite in `tests/extract.rs` and the
 shader reflection checks in `tests/wgsl_records.rs` under `crates/thrum-render`. Reuse existing assertions where
-they already cross the boundary. Prove the selection for a change on each side and demonstrate a failing
+they already cross the boundary. In `examples/v1-game/src/scene.rs`,
+`published_deltas_match_full_visual_extraction_through_churn_and_skips` compares publication with full
+extraction, and `physical_slot_is_used_instead_of_stable_identity_as_gpu_slot` checks retirement and reuse
+in the consumed rows. Cite their existing CPU selections alongside the two-slot assertion.
+Prove the selection for a change on each side and demonstrate a failing
 semantic mutation for each contract. Pixels, device limits and shader execution still require the device tier.
 This package changes tests and selection edges within GATE-TIME's remit and preserves the existing C4 contracts.
 
@@ -1508,16 +1530,22 @@ GPU targets and feature variants where already required. Run formatting, workspa
 architecture and test-count ratchets, exact-baseline guard, selected CPU scripts and the docs check (including
 compiled SDK guide examples). A CPU-only lane must fail visibly on attempted device acquisition, including
 through helpers, rather than silently skipping the proof. Neither GPU lock acquisition nor completion of GPU
-work is in the merge path. Extend the verification-admission fixtures to hold GPU capacity while a CPU caller
-completes. Check for accidental serialization through a shared checkout as well as a named lock. Preserve WP27
-input identity, checkout leases and capacity.
+work is in the merge path. Trace requests at GPU admission for scoped and whole-workspace fallback runs
+of both normal commands, including cache and caller execution. Require zero GPU admission requests, even if a slot is
+free. Independently inject a device attempt and require the CPU lane to fail visibly. On a
+`thrum-core`-only edit trace the ordinary builder check through Ready for Review with zero device work.
+On a shared sea edit trace the same CPU check, the targeted short check, and the module GPU proof
+recorded before review. Check for accidental serialization through a shared checkout as well as a named
+lock. Preserve WP27 input identity, checkout leases and capacity.
 
 Compare a representative scoped and a broad Rust landing against equivalent pre-switch runs at comparable cache
 state and load. Retain the selected case lists, actual device attempts, CPU and guard verdicts, wall and queue
 times, and per-step timings. Qualify cutover on a reduction in total wall time across the paired scoped and
 broad runs. If a pair regresses, attribute the difference before enabling the new default. Use the existing archive to report the median, tail, timeout failures and rejection
 rate for the first four days against the owner's baseline. Report sample sizes and explain any remaining
-dominant cost. The five-minute target informs follow-up work. Elapsed time under load does not refuse an
+dominant cost. WP32 qualifies the post-WP32 marker and retention across expiry in the collector fixtures before
+cutover. The lead verifies the live marker at the enabling push. WP5 judges the five-minute target
+on the resulting ordinary landings. Elapsed time under load does not refuse an
 individual merge. Qualify the four-day readout by replay through the existing merge-window fixtures, including
 an incomplete window and a delayed verdict. The lead reads the live result after cutover without holding a
 builder.
@@ -1605,11 +1633,11 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP28 | Device case inventory and tier metadata in `.config/`, discovery and its fixtures in the repository guard/xtask selection code, shape rule and ratchet tests | WP26 | Read harnesses across the workspace. WP27 keeps its launcher, lease code and qualification inputs |
 | WP27 | Mac admission in `dev`, the admission, merge-cache and archive helpers and their tests in `scripts/`, checkout lease propagation in the xtask test supervisor, and the admission paragraph in `CONTRIBUTING.md` | WP26 | The hourly and merge entry points exercise the existing WP15 cache and WP21 test capacity |
 | WP29 | Device runner and selection in `dev`, xtask and Nextest configuration, scheduling entry and incident instructions in `ORCHESTRATE.md`, local scheduler fixtures | WP28 and WP27 | The lead operates the existing main-check scheduler. Use repository-side dispatch across the activation boundary |
-| WP30 | Shared-crate path and case selection in the device runner, its selection fixtures and builder instructions in `CONTRIBUTING.md` and the engineering test block | WP29 | Use existing render and asset GPU tests, with their owners' assertions |
+| WP30 | Shared-crate path and case selection in the device runner, its selection fixtures and builder instructions in `CONTRIBUTING.md` and the engineering test block | WP29 | Use the shared render and GPU crates and device inputs listed above, with their owners' assertions |
 | WP31 | `crates/thrum-render/tests/extract.rs`, `wgsl_records.rs` beside it, their existing test support, and affected test-selection edges in xtask | WP30 | Exercise C02/C07 and the renderer's host/shader ABI through existing APIs |
-| WP32 | `dev`, xtask check scheduling, admission, selection and reports, their verification fixtures, test-kit device admission, check/guard scripts and their selectors, and the proof rules and contributor guide | WP31 | WP27 checkout and capacity rules apply. Change device-running script dispatch at the tier boundary |
+| WP32 | `dev`, xtask check scheduling, admission, selection and reports, their verification fixtures, test-kit device admission, check/guard scripts and their selectors, the WP18 collector and window tests, and the proof rules and contributor guide | WP31 | WP27 checkout and capacity rules apply. Change device-running script dispatch at the tier boundary |
 | WP33 | Tier metadata, affected case annotations and main-tier list, local reproducers and fixtures, merge archive/window reader and tests, incident and measurement records in the evidence folder | WP32 | The lead assigns repair packages to the owning modules |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP26's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 
@@ -1695,7 +1723,7 @@ adding a suite input would. WP25's retention is proved by the packages Cargo com
 check that follows a whole-workspace check, for a candidate no package outside its selection takes as a build
 input. Its reader is proved by the frozen post-WP22 window read with no gap, and by fixtures of unbound pushes
 that keep their slots.
-WP5 uses the saved wall times in [the window that opens at WP26's enabling push](#the-goal).
+WP5 uses the saved wall times in [the window that opens at WP32's enabling push](#the-goal).
 
 One test binary a package is proved by the names of every test before and after, which a reviewer lists again; by
 the count of test targets; by a check that no open item lost the binary it names; by a scratch test file that the

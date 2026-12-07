@@ -8,9 +8,9 @@ Work in the order below and preserve the engine behaviour each test asserts.
 
 - Assumption: a release point is the V1 exit's closing record or anything published. Every tier runs on one commit there. SHOWCASE's next replan adds the long tests to its closing work package.
 - Assumption: macOS keeps checking each new binary. The owner decides any change to the builders' Developer Tools permissions.
-- Assumption: the owner's rule of 20 November, that a merge runs the tests its change touches and everything runs on main, covers the script suites too. From WP24 a merge runs the suites that read what it changed, and main runs them all each hour.
+- Assumption: the targeted merge rule covers script suites. A merge runs the suites that read its changed inputs. Main runs them all each hour.
 - Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main, as for any other missed edge.
-- Assumption: the merge cache may keep one whole test build, about 14 GB where it kept 8 GiB, above the 30 GB free-space floor.
+- Assumption: the merge cache may keep one whole test build, about 14 GB, above the 30 GB free-space floor.
 
 ## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -72,49 +72,20 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP21 Overlapping Rust checks finish sooner under builder load: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP21-review.md)
 
-## WP22 Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions
+## WP22 Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP22-review.md)
 
-Resume from `da516e2b0` on `build/gate-time-wp22`. Use the archived Cargo logs for the
-[two transitions](DESIGN.md#wp22-restore-merge-cache-reuse-after-water-tests-generate-river-products).
-Carry forward the WP22.1 product and caller fixtures and the WP22.3 expiry fixture. At cutover, trace
-the next eligible singleton and batch invocations and the live collector's first enabling push.
-[WP22 handoff](../../../.orchestrate/evidence/GATE-TIME/WP22-handoff.md)
+## WP23 The test supervisor reports the case outcome and exact retries recover under sustained contention: done
+[review record](RECORD.json)
 
-## WP23 The test supervisor reports the case outcome and exact retries recover under sustained contention
+## WP24 A change to test data or a script runs only the Rust tests and script suites that read it: done
+[review record](RECORD.json)
 
-Use the archived `plunge_gpu` failure and the two water cases whose serial retries expired.
-Exercise the production runner with focused cases while the post-WP22 window collects ordinary landings.
-[Runner work](DESIGN.md#wp23-first-pass-supervision-and-serial-retries-under-sustained-contention)
+## WP25 A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP25-review.md)
 
-## WP24 A change to test data or a script runs only the Rust tests and script suites that read it
-
-The selection lives in `tools/xtask/src/selection.rs` and the script-suite step in `tools/xtask/src/main.rs`.
-`./dev selection --paths` prints what a list of paths selects, and both items' checks read it. The changed
-paths of the 14 frozen landings are in the
-[reader audit](../../../.orchestrate/evidence/GATE-TIME/WP5/dec02-frozen/post-WP22/audit.json). The script suites
-and `tests/fixtures/` belong to their modules, so read them and edit none.
-WP24.1 and WP24.3 are unchanged and passed four reviews on main's code. WP24.2 was replanned after its fourth
-failed review: main's `tools/xtask/src/selection/suites/script_inputs.py` follows path expressions, and this pass
-replaces that with the by-name derivation, whose reason the design gives.
-[Selection work](DESIGN.md#wp24-select-test-data-and-script-suites-by-what-reads-them)
-
-## WP25 A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count
-
-The cache's size and eviction are in `scripts/merge_verify.py`, the collector's window list in
-`scripts/merge_check_archive.py` and the reader in `scripts/verify_merge_window.py`. For WP25.1,
-compare the package selection with Cargo’s compile lines before first dispatch in the paired run logs.
-WP25.2 replays the frozen December 2 window from `tests/fixtures/gate-time/post-WP22/`.
-This landing opened the historical `post-WP25` window.
-[Cache and window work](DESIGN.md#wp25-keep-the-test-build-between-checks-and-open-the-next-window)
-
-## WP26 Selected tests start while the remaining workspace test binaries build
-
-Use the [three qualification changes](DESIGN.md#wp26-overlap-the-workspace-test-build-and-test-execution)
-to compare the existing and revised runner under comparable builder load. Keep the six full command logs
-for review. Read the elapsed time and exit status from each, compare the three-run totals, and compare the
-broad rebuild with its paired control.
-Prepare retention before enabling the qualified runner. Record the enabling main push and UTC time in
-`WP5/post-WP26/activation.json` and check them against the live collector.
+## WP26 Selected tests start while the remaining workspace test binaries build: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 
 ## WP28 Device tests are identifiable and their workspace count can only fall
 
@@ -129,35 +100,32 @@ queued caller inputs in the admission fixtures. Update the contributor guide's F
 
 ## WP29 An hourly main check covers device tests and builders can select touched crates
 
-Prove the scheduled command locally. Retain its first main result before WP32.
+Prove the command and empty-history failure handling locally. After landing, the lead retains the first
+complete scheduled pass on main for the WP32 cutover.
 
 ## WP30 Shared render changes get a GPU check under one minute before review
 
-Time the combined shared-crate check. Record module GPU proof before review.
+Qualify the explicit touched-crate selector, the combined short check for shared render and GPU crates,
+and the module proof before review. WP32 covers the ordinary builder command.
 
 ## WP31 Shared render contracts fail on CPU in a small world
 
-Use production extraction, synthetic scene application and WGSL layout validation.
+Use production extraction, synthetic scene application and WGSL layout validation. Trace the existing
+V1 publication and slot-churn tests alongside the two-slot case.
 
 ## WP32 Merge and builder checks finish without acquiring or waiting for the GPU
 
-Switch both entry points together and reconcile the live proof rules with the command logs.
+Verify the hourly scheduler has a complete passing ancestor and prepare retention for the post-WP32 window.
+Switch both entry points together. Trace GPU admission requests and device attempts on both CPU routes
+and follow the core-only and shared sea edits through the ordinary builder workflow.
 
 ## WP33 Repeat failures reach their owners with evidence and the queue cost is measured
 
 Route confirmed incidents through the lead. Use the existing archives for the four-day follow-up.
 
-## WP5 The first 20 Rust landings after WP26 meet the five-minute target
+## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
 
-Resume the contributor guide from `a17c1f9d3d78`.
-[Mac guide proof](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/contributor-guide.md).
-Keep the completed post-WP21 window, the 14-row post-WP22 miss and the tracked post-WP25 miss.
-The latter has 19 bound rows and a reserved slot at `63330b8bc`. Any later attribution belongs
-with that historical window.
-
-After WP26's enabling push, run the tracked reader on `WP5/post-WP26` in the evidence folder with
-`--archive .orchestrate/evidence/GATE-TIME/merge-verification`. Bundle its marker and original
-inputs through slot 20 in `tests/fixtures/gate-time/post-WP26/`. Compare the bundled and live
-audits through the same push. Other modules' ordinary landings supply the observations. At 20
-with no gaps, update the guide with the measured times. On a miss, retain the figures and the
-boundary and return the dominant cost to planning.
+Resume the [contributor guide](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP25/contributor-guide.md)
+from `a17c1f9d3d78` and reconcile it with WP32. Use the [acceptance window](DESIGN.md#the-goal)
+to compare the bundled and live audits through slot 20. When all 20 ordinary Rust landings are bound,
+update the guide with the measured times. On a miss, preserve the window and return the dominant cost to planning.

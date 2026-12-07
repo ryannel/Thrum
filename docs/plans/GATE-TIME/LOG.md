@@ -541,3 +541,19 @@
 
 - 2026-12-07 Owner, asking about merge contention: “We need to think about the tests we do on merge, we have enough problems merging as it is without each one blocking the GPU. Let's think about what risks we're willing to accept and how we mitigate those as much as possible via other means.” Approving the lead’s proposal: “Yes, plan it”.
   WP28 builds next. It inventories device cases and ratchets their count independently of WP27’s active admission repair. WP29–33 establish scheduled and local GPU proofs, CPU contract coverage, the GPU-free merge, and incident follow-up. The [design](DESIGN.md#gpu-free-merge-check) records the four-day baseline and the accepted two-hour detection window.
+
+- 2026-12-07 Design review, Must Fix 1. WP29 covers a confirmed first failure with empty scheduler history.
+  WP32 keeps merge GPU coverage until the real hourly check records a complete passing ancestor under the
+  name and command its bisector uses.
+- 2026-12-07 Must Fix 2. WP30 identifies the shared render and GPU crates by the rendering work they supply
+  to consumers. Its short-check proof covers each current crate, the sea flow shader, a shared device helper,
+  the combined selection and the empty controls.
+- 2026-12-07 Must Fix 3. WP30 qualifies the explicit changed-crate selector and module proof before review.
+  WP32 traces the ordinary builder command through review for a core-only edit and a shared sea edit.
+- 2026-12-07 Must Fix 4. WP32 measures requests at GPU admission for scoped and whole-workspace CPU checks
+  and separately injects a device attempt. An uncontended slot acquisition now fails the proof.
+- 2026-12-07 Must Fix 5. The post-WP26 audit binds 19 landings, 16 over 300 s, with a gap at `8e8a9c5a1`.
+  Preserve that miss. WP32 pins the push enabling both defaults and WP5 scores the next 20 ordinary Rust
+  landings against the existing median and overrun bounds.
+- 2026-12-07 Review suggestion accepted. WP31 cites the V1 CPU cases for publication against full extraction
+  and physical-slot retirement and reuse so the two-slot proof can build on their existing assertions.
