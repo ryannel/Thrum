@@ -354,7 +354,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Prove material promotion on the first mesh submission (COOKED-DRAW WP3): Not Started · [plan](COOKED-DRAW/PLAN.md)
+- Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md)
+- Prove material promotion on the first mesh submission (COOKED-DRAW WP3): In Progress · [plan](COOKED-DRAW/PLAN.md)
 - The reviewed exit lighting and SDR highlights ship with verified references (APPLE-TILE WP18): Not Started · [plan](APPLE-TILE/PLAN.md)
 - The channel keeps the reflected bank as it meets the sea (WATERS WP34): Not Started · [plan](WATERS/PLAN.md)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42): Not Started · [plan](CLOUDS/PLAN.md)
@@ -446,16 +447,15 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Updating the sky and reflection charts costs less on the governed valley and exit (ATMOSPHERE WP16), 30 Nov · review `.orchestrate/evidence/ATMOSPHERE/WP16-review.md` (cleared)
 - A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window (GAME-SDK WP12), 30 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 - The Mac render worker spends its deadline on work the current display interval needs (APPLE-PRESENTATION WP20), 30 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md` (cleared)
-- Linked game fixtures run within the fast test budget (GAME-SDK WP21), 30 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 
 ## All modules
 
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 7 · Blocked: Needs Hardware |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 7 · In Progress |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
-| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | WP3 of 3 · Not Started |
+| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | WP3 of 3 · In Progress |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | WP18 of 13 · Not Started |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Waiting: On Dependency, ENVIRONMENT:WP2 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
