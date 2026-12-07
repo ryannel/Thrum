@@ -363,7 +363,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1): Not Started · [plan](ENVIRONMENT/PLAN.md) · [latest review](../../.orchestrate/evidence/ENVIRONMENT/WP1-review.md)
 - Walk from the riverbed to a mountain overlook (TERRAIN WP1): In Progress · [plan](TERRAIN/PLAN.md)
-- See a deer and bird move under the valley light (FOREST-ASSETS WP3): Ready for Review · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP3-review.md)
+- See a deer and bird move under the valley light (FOREST-ASSETS WP3): In Progress · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP3-review.md)
 
 ### Recently done
 
@@ -447,7 +447,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The portable Sun filter reproduces Chrome’s retained day scene-linear frames (ATMOSPHERE WP17), 1 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP17-review.md` (cleared)
 - Explain the dry lip and boxy sides of the parked waterfall (RIVERS WP13), 1 Dec · review `.orchestrate/evidence/RIVERS/WP13-review.md` (cleared)
 - A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome (WATERS WP10), 30 Nov · review `.orchestrate/evidence/WATERS/WP10-review.md` (cleared)
-- A frame function can dress a moving world sprite while the GPU interpolates its pose (RENDER-2D WP7), 30 Nov · review `.orchestrate/evidence/RENDER-2D/WP7-review.md` (cleared)
 
 ## All modules
 
@@ -497,5 +496,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | WP1 of 2 · In Progress |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, TERRAIN:WP2, ENVIRONMENT:WP1 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP3 of 5 · Ready for Review |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP3 of 5 · In Progress |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
