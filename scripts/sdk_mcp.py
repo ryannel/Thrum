@@ -294,9 +294,10 @@ def run_target(target, output):
         tool, revision, env, wasm = installed(work, build_log)
         (output / "revision.txt").write_text(revision + "\n")
         env["CARGO_TARGET_DIR"] = str(Path(env["CARGO_TARGET_DIR"]).with_name("mcp"))
-        env["PATH"] += os.pathsep + os.pathsep.join(
-            item for item in (str(Path(wasm).parent), "/usr/bin", "/bin") if item
-        )
+        tools_path = [env["PATH"]]
+        if wasm:
+            tools_path.append(str(Path(wasm).parent))
+        env["PATH"] = os.pathsep.join([*tools_path, "/usr/bin", "/bin"])
         game = work / f"starboard-{os.getpid()}"
         run(build_log, [tool, "new", game, "--template", "2d"], work, env)
         for stem in ("lib", "rules"):
