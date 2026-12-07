@@ -235,7 +235,17 @@
         "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
         "at": "2026-12-05T08:06:27Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "82091993e84a20413b8943a40d9fe54b309a52cd",
+        "checked": "82091993e84a20413b8943a40d9fe54b309a52cd",
+        "at": "2026-12-07T15:40:46Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null
+      }
     },
     "WP4": {
       "definitions": "eb6c3b0a43f0face691ed803ae123d7fbe0d4ce2b1886e2760e40b5dc9db8be2",

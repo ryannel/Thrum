@@ -174,7 +174,7 @@
     {
       "id": "WP3",
       "name": "See a deer and bird move under the valley light",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "FAUNA:WP1"
       ],
