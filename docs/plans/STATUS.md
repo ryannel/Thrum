@@ -360,11 +360,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - Shared render changes get a GPU check under one minute before review (GATE-TIME WP30): Not Started · [plan](GATE-TIME/PLAN.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
-- Walk around a wind-bent conifer and through its understory (VEGETATION WP1): Ready for Review · [plan](VEGETATION/PLAN.md) · [latest review](../../.orchestrate/evidence/VEGETATION/WP1-review.md)
 - See a deer and bird move under the valley light (FOREST-ASSETS WP3): Ready for Review · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
+- Walk around a wind-bent conifer and through its understory (VEGETATION WP1), 7 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP1-review.md)
 - An hourly main check covers device tests and builders can select touched crates (GATE-TIME WP29), 7 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP29-review.md)
 - Independent checkouts can verify concurrently and a queued check judges its requested inputs (GATE-TIME WP27), 7 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP27-review.md)
 - See replacement conifer crowns in the forest light (FOREST-ASSETS WP2), 7 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP2-review.md)
@@ -492,7 +492,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP7 of 8 · In Progress |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Waiting: On Dependency, CLOUDS:WP42 |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP1 of 3 · Ready for Review |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, TERRAIN:WP2, ENVIRONMENT:WP1 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP3 of 5 · Ready for Review |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
