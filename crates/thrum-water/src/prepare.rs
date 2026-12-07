@@ -1410,6 +1410,16 @@ fn surface_pipelines(
         "\nfn footprint_motion(point: vec2<f32>, row: SurfaceRow) -> CascadeMotion { return cascade_motion(point, row.current, row.track, water.carriage.w, water.carriage.y); }\n\
         fn footprint_has_joins(_row: SurfaceRow) -> bool { return false; }"
     });
+    suffix.push_str(if has_rivers && map.is_some_and(MapGpu::sea_receives_river) && mirror {
+        include_str!("optics/mouth.wgsl")
+    } else {
+        "fn mouth_reflection_weight(_body: u32, _point: vec2<f32>) -> f32 { return 0.0; }"
+    });
+    suffix.push_str(if has_rivers {
+        "\nfn mouth_reflection_body(row: SurfaceRow) -> u32 { return row.body; }"
+    } else {
+        "\nfn mouth_reflection_body(_row: SurfaceRow) -> u32 { return 0u; }"
+    });
     let source = assemble(optics, true) + &suffix;
     let module = |source: String| {
         surface
