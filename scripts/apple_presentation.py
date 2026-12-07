@@ -824,10 +824,13 @@ def main():
     if check is None:
         parser.error(f"{args.check} is unavailable on {args.target}")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    windowed = not physical and args.target == "mac-metal" and args.check in {
+    window_checks = {
         "extent", "transition", "configure-fault", "transition-capture",
-        "edr", "edr-modes", "edr-headroom", "edr-route", "governor", "paired",
+        "edr", "edr-modes", "edr-headroom", "edr-route", "paired",
     }
+    if not args.realtime_capture or args.steady:
+        window_checks.add("governor")
+    windowed = not physical and args.target == "mac-metal" and args.check in window_checks
     with background_launch.native_entry(existing=not windowed):
         report = check(output)
         report.update(background_launch.display_metadata())
