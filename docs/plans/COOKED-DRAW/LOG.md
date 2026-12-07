@@ -87,3 +87,10 @@
   separated the normal-map streaks from the rounded mesh shelves. Submitted Metal and
   hardware Chrome walks covered both grazing Suns. With the new assets held fixed, all
   eight pre-WP2 neutral comparisons remained exact. [Review repair evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP2/review-fix/report.md)
+
+- 2026-12-07 User: “Keep it separate from WP2's lighting work and order it to build next.”
+  Nine retained workspace-tests logs since 2 Dec report the same assertion. Its reconstructed
+  draw instant uses an earlier request origin than the duration's producer. WP3 checks the
+  first swap and promotion on the same submission and precedes WP2 in the build order.
+  Trying its exact test selector on the current code hit the ten-second limit once, then
+  reproduced line 499 with a reported request-to-promotion time of 4.042891334 s.

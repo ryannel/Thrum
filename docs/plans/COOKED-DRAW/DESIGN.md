@@ -386,6 +386,28 @@ Ask for these agreements before the builder starts. The builder may build agains
 objects, the change returns here as a re-plan. The builder never redesigns another owner's interface inside this
 work package.
 
+## WP3 Material promotion on the first mesh submission
+
+The ready-before-content GPU test measures the same monotonic clock from two origins. It samples
+`Instant::now()` before constructing the hook and calling `MaterialReload::request`. The request
+stores its own later instant. At promotion, `ReloadTiming::drawn` is the elapsed time since that
+internal instant. Adding it to the test's earlier sample backdates promotion by the gap between
+the samples. A preemption there can make the reconstructed instant precede the swap. The panic
+prints the entire request-to-promotion duration. [Test](../../../examples/v1-game/tests/cooked_material_gpu.rs) ·
+[Timing producer](../../../crates/thrum-asset-gpu/src/material.rs)
+
+The submission path already enforces the order. On the first swap frame, `Live::drawn` selects
+the pending set's bindings and the encoder records whether the frame has a held material and a
+mesh. In `CookedAssets::submitted`, the swap records the drawn generation and installs the set
+before those two flags allow the material to be promoted. [Submission path](../../../crates/thrum-asset-gpu/src/lib.rs)
+
+Confine the repair to the existing test. Keep its empty-store live frames and capture. After
+publishing the mesh, drive one frame at a time and inspect the swap, drawn generation and
+outcomes before driving another. The request stays ready through staging. On the first
+submission with a swap, the drawn generation must match the swap and the outcome must promote
+the requested serial on that same submission. This catches both early and late promotion even
+when successive frames run seconds apart. A deadline bounds lack of progress only.
+
 ## WP2 Shading normals on cooked rock
 
 TERRAIN's near shoulder has a continuous silhouette but reads as smooth, mottled ground. Its G6 hook already varies albedo and roughness. The denser-chart trial added 76,285,952 portable bytes over the same deeper geometry and still failed at walking distance. Ubisoft shows the loss of texel density on steep faces and blends side projections for its close cliffs. Use a shared detail map at a physical scale across placements, with slope-aligned projections and filtered mips. [Terrain trials](../../../.orchestrate/evidence/TERRAIN/WP1/visual-iterations.md) · [Cliff tiling and projection](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=96) · [Lit cliff faces beside trees](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=122)

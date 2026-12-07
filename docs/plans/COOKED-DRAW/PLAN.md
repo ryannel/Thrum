@@ -7,6 +7,12 @@ Cooked draw paths and surface materials belong to G5 under
 ## WP1 Cooked scene draws on adapters without indirect execution, selected from the capability record: done
 [review](../../../.orchestrate/evidence/COOKED-DRAW/WP1-review.md)
 
+## WP3 Prove material promotion on the first mesh submission
+
+Build this next, before WP2. Replace the ordering assertion in the existing ready-before-content
+GPU test with observations taken after each frame on both cooked draw paths.
+[Cause and submission contract](DESIGN.md#wp3-material-promotion-on-the-first-mesh-submission)
+
 ## WP2 Light the relief of near rock on a cooked slope
 
 Use the [authored rock witness](DESIGN.md#wp2-shading-normals-on-cooked-rock) in a small ordinary cooked scene on main. The terrain handoff identifies a CC0 rock-face scan with pinned inputs suitable for baking the witness. [Scan and provenance](../../../.orchestrate/evidence/TERRAIN/WP1/ledge-scree/README.md)
