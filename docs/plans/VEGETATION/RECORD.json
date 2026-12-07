@@ -81,6 +81,28 @@
         "by": "plan",
         "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoul",
         "at": "2026-12-06T22:10:39Z"
+      },
+      "ready_for_review": {
+        "commit": "d34838f4272eabfcfd2d2ccb97892c3899d3c02e",
+        "checked": "d34838f4272eabfcfd2d2ccb97892c3899d3c02e",
+        "at": "2026-12-07T15:38:19Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 509720,
+          "output": 7602,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 509720,
+          "output": 7602,
+          "turns": 1
+        }
       }
     },
     "WP2": {
