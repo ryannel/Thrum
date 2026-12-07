@@ -4231,7 +4231,17 @@
           "output": 59834,
           "turns": 1
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "Trace the simulation build, effective action wire and independently loaded content into each endpoint\u2019s rule-set identity. Prove refusal before play for incompatible peers and advancing confirmed ticks for matching peers.",
+          "host": "codex",
+          "at": "2026-12-07T06:28:49Z"
+        }
+      ],
+      "counted_from": "2026-12-07T06:28:49Z",
+      "counted_after": 4
     }
   },
   "tasks": [

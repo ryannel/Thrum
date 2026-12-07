@@ -1600,8 +1600,8 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "findings": [
         {
           "name": "The match identity omits the engine simulation build",
@@ -1621,7 +1621,8 @@
           "different": "Different registered folders now refuse. Here the registered folder is identical and a file inside it has changed. Adding an unrelated shared fixture makes TestMatch reuse the host\u2019s whole catalog and admit the guest.",
           "repeat": false
         }
-      ]
+      ],
+      "diagnoses": 1
     },
     {
       "id": "WP4",
