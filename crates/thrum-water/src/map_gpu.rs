@@ -815,13 +815,14 @@ impl MapGpu {
     }
 
     pub(super) fn has_sea_mouth(&self) -> bool {
-        let sea = f64::from(self.record.size_count_sea[3]);
+        // Join targets are nonnegative body indices encoded in the shader record.
+        let sea = f64::from(self.record.size_count_sea[3]).to_bits();
         self.record.bodies.iter().any(|body| {
             body.layers[0] == 2
                 && body
                     .joins
                     .iter()
-                    .any(|join| join[2] > 0.0 && f64::from(join[0]) == sea)
+                    .any(|join| join[2] > 0.0 && f64::from(join[0]).to_bits() == sea)
         })
     }
 
