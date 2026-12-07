@@ -538,3 +538,6 @@
   probes now reject both the clean CRLF edit and the replaced linker before check start. The
   Mac fixtures also exercise conversion filters, Cargo includes, tool selection and ordinary
   output churn. [Review repair evidence](../../../.orchestrate/evidence/GATE-TIME/WP27-repair/WP27.3.md)
+
+- 2026-12-07 Owner, asking about merge contention: “We need to think about the tests we do on merge, we have enough problems merging as it is without each one blocking the GPU. Let's think about what risks we're willing to accept and how we mitigate those as much as possible via other means.” Approving the lead’s proposal: “Yes, plan it”.
+  WP28 builds next. It inventories device cases and ratchets their count independently of WP27’s active admission repair. WP29–33 establish scheduled and local GPU proofs, CPU contract coverage, the GPU-free merge, and incident follow-up. The [design](DESIGN.md#gpu-free-merge-check) records the four-day baseline and the accepted two-hour detection window.

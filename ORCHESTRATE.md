@@ -77,8 +77,7 @@ Rules for when a proof runs ([why](docs/plans/ARCHITECTURE.md#proofs-run-once-on
 - **A lock is about capacity.** A command takes one lock, for the device it loads most, around the part that needs
   it. It never takes a second lock and never runs `merge` inside one. `gpu.alone` is only for a run that needs the
   whole GPU, such as all its memory. It doesn't make a timing trustworthy, because builds elsewhere take no lock.
-  The `locks` command lists only the runs that took a lock. The GPU tests inside `./dev check`, a builder's or a
-  merge's, take none, so the GPU can be busy while `gpu` reads free. That is expected, and nothing to report.
+  The `locks` command lists only the runs that took a lock. Before WP32 the legacy check can load the GPU without occupying a slot. From WP32 the check is CPU-only. Builder and scheduled GPU proofs reserve their device time outside the merge.
 - **Nothing waits for a person under a lock.** Before an attended run, check that the console is unlocked and the
   panel awake, and only then take the lock. If they aren't, end `BLOCKED needs_access` at once. A measurement on
   the built-in panel in the quiet window runs as `python3 scripts/panel_sitting.py --record <evidence folder> --
@@ -192,16 +191,18 @@ is in the merge check, under [What keeps the merge tier fast](#what-keeps-the-me
 that builds it: the long tests' move (WP1), the tests behind a Cargo feature (WP6), the side-by-side run and the
 limit on one test (WP8), the selection with the whole run on main (WP7), the guard rules (WP12), the ten-second
 bound (WP9, and WP3 for the water scene), the stop at ten seconds (WP13), one test binary a package (WP11),
-and selection by test data and script-suite inputs (WP24).
+and selection by test data and script-suite inputs (WP24). The 7 December changes below take effect with WP28–32.
 Until its work package is Done, `./dev check` runs what it ran
 before. The two rules for how a test is written need nothing built: they bind a test written or changed from
 21 November 2026, and WP9 and WP3 apply them to the tests over ten seconds that exist.
 
 | Tier | When | What runs | Risk it accepts | How a fault gets back to its cause |
 |---|---|---|---|---|
-| **Merge** | Before every merge | `./dev check`: the build and the lints of the whole workspace, a compile of every test behind a Cargo feature, the repository guards and exact-baseline guard, selected script suites, and the fast tests of the packages the change can reach, run side by side. Then the merging work package's item checks, which test what that work package changed | A fault that only a long run, a full-size world, an exact image or a test outside the selection shows reaches main | The merge is refused, so the cause is the branch |
-| **Main** | On main's tip after merges, by the `Main-branch check` lines under [Rules](#rules), each no more often than its `every` | Exact images; the long tests in a release build and the tests behind a Cargo feature; and every fast test and script suite in the workspace | The fault sits on main for up to the check's interval and one run, and later merges build on it. It costs the module that caused it; nothing ships from main | A failure is run again once, then traced through the commits since the last pass to the first that fails. Each step of the trace is one whole run of the check, so the commit is named some hours after its merge, not within the hour. The lead gives that commit's module the fix as its next task, or reverts the commit |
-| **Work package and release** | Once, when a work package claims Ready for Review; and at a release point, which is the V1 exit's closing record or anything published | A work package's captures, inspections, cost records and sittings, and the test command once more on main's tip, which there is the whole workspace's fast tests unless the merge's own pass is reused. At a release point, everything on the one commit: the whole-workspace check, every main-branch check, and the release's own items | A fault only an eye, a device or a quiet machine shows lasts until the work package that looks, or the release | The review names the item. At a release point the tier that fails names it, as above |
+| **Merge** | Before every merge | From GATE-TIME WP32, formatting, whole-workspace build and lint, feature-test compilation, architecture, reference and test-count guards, docs checks, selected CPU tests and CPU script suites. Even whole-workspace fallback runs on CPU. The merge takes no GPU slot, opens no device and never waits for GPU proof. A typical landing should take a few minutes. | A driver, shader, submission or readback fault can reach main. A missing dependency edge can hide a CPU fault. | A failing merge names the branch. Small worlds exercise shared contracts through the synthetic renderer on CPU. The scheduled GPU and whole-workspace CPU checks cover omissions. |
+| **Main** | After merges | From WP29 an hourly GPU check runs the device cases moved out of merge on a pinned main revision under the GPU lock. The same WP29 landing moves hourly workspace testing to the complementary CPU selection. Exact images, long and feature tests retain their scheduled proofs. | The owner accepts about two hours from merge to detection of a GPU-only regression. A busy or unavailable device can delay a verdict. | Record the first failure immediately. Retry to confirm, bisect from the last pass and route the first failing commit to its owning module for a fix, or revert it. Attribution and repair may take longer. The lead follows up overdue or unjudged runs. |
+| **Work package and release** | During development, before Ready for Review, and at release | Builders select GPU tests only for touched crates. Before review they prove the module's GPU tests on the candidate and retain its required captures, inspections, cost records and sittings. A shared render or GPU crate change also requires a targeted real-device check under one minute, outside merge admission. At release, run the workspace check, all scheduled checks and release items on one revision. | A local sample can miss a downstream GPU consumer. | Keep the case names, revision, duration and verdict with the work package. The scheduled run covers the downstream consumers. |
+
+**Owner decision, 7 December 2026.** The [GATE-TIME rollout](docs/plans/GATE-TIME/DESIGN.md#gpu-free-merge-check) qualifies each replacement before retiring existing coverage. New proofs start on CPU. Use the synthetic renderer's device-independent paths and the smallest world that crosses the shared contract. A test that fails under load and passes in isolation moves to the main tier with its exact case, exposed fault and a fix package for the owning module. A repeat failure in isolation goes to the owning module for diagnosis. Failure to acquire a required device leaves the GPU proof outstanding. The merge ratchets include a count of device-requiring test cases that can only fall. Converting a case to CPU lowers the ceiling once the CPU assertion and any remaining device proof are accounted for.
 
 - **A test in the merge tier is fast: about ten seconds or less**, run alone on this Mac in the build the check
   uses. A test that takes longer is made fast where the time comes from how it was written or built: one case to
@@ -258,12 +259,12 @@ before. The two rules for how a test is written need nothing built: they bind a 
   every merge. *(The suite selection is the planner's reading of the owner's 20 November decision.)*
 - **A shared input selects everything.** A change to the root manifest, the lockfile, the toolchain file, the
   lint configuration, `./dev` itself, `tools/xtask` or the test runner's configuration runs every workspace
-  test and script suite. So does a path the selection has no rule for, or a checkout whose change it cannot
+  test and script suite in the merge tier (CPU-only from WP32). So does a path the selection has no rule for, or a checkout whose change it cannot
   compute. Documents, the plans, `scripts/` and guard data under `.config/` select no Rust tests except where
   a shared input or declared edge covers them. Script suites that read them are selected by their inputs.
 - **The risk the selection accepts.** Nothing finds a new reader when its Rust test edge or script suite
   input goes undeclared. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
-  test and every script suite. A fault missed by the merge selection can sit on main until that check, up to
+  test and every script suite in its tier. From WP29 this is the CPU tier. A fault missed by the merge selection can sit on main until that check, up to
   its interval and one run. Naming the commit can take some hours more. Until that commit
   is fixed or reverted the script still counts main as passing, and two things fail for a fault they did not
   cause. One is a later merge whose selection holds the failing test. The other is every work package's Ready for
@@ -285,8 +286,9 @@ before. The two rules for how a test is written need nothing built: they bind a 
   them)*
 - <a id="what-keeps-the-merge-tier-fast"></a>**What keeps the merge tier fast.** `./dev check` runs tests side by side and ends with the time of each of
   its steps and its ten slowest tests, and from `GATE-TIME` WP12 with the summed time of its tests and of its GPU
-  tests. Those are reports: nothing fails on how long a check takes, because checks run beside builders. Four
+  tests. Those are reports: nothing fails on how long a check takes, because checks run beside builders. The following
   rules do fail a merge, beside the other counts that only fall. *(owner, 21 Nov 2026: "Yes, plan it")*
+  - *The GPU test count only falls*, from WP28. Compare distinct device-requiring cases across the workspace with the ratchet baseline, including feature-gated and long cases. Touched-crate or merge selection never sets the ceiling. Moving or renaming a case leaves its device requirement intact.
   - *The limit on one test.* A test still running at ten seconds is stopped (`GATE-TIME` WP13), and the check
     runs it once more, alone, after the others. The retry has ten seconds. On the Mac, an observation of
     another run executing a test during that retry's first ten seconds grants the same attempt thirty seconds
@@ -310,8 +312,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **A test runs in a process of its own, beside others**, from `GATE-TIME` WP8. It relies on no other test of its binary having run and
   on no static shared with one, so a mutex in a test file does not make tests take turns. A test that needs a
   device to itself joins a group in `.config/nextest.toml`, and one that starts a thread pool is counted there as
-  heavy, in the landing that adds it. A failed test is not run again, but for the one second run of a test the
-  limit stopped. `./dev check` needs cargo-nextest installed, and says so where it is missing.
+  heavy, in the landing that adds it. The merge runner gives a timed-out case one serial retry. Apply the load-only failure rule above to its recorded outcomes. `./dev check` needs cargo-nextest installed, and says so where it is missing.
 - **A change is tested where it is made.** A builder runs the tests of what it touched while it works, and
   `./dev check` once, to merge. When a work package changes what a long test or a test behind a feature
   guards, its item runs the affected test or a focused check of that behaviour. The scheduled `long-tests`

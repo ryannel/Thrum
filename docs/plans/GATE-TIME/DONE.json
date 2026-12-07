@@ -1252,6 +1252,34 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP28",
+      "name": "Device tests are identifiable and their workspace count can only fall",
+      "status": "not_started",
+      "items": [
+        {
+          "statement": "An inventory on one pinned revision accounts for workspace, draw-probe, feature and ignored long cases by package, target, case and configuration. It identifies device-using script or doc-test paths. An unnamed device case, a CPU case in a mixed GPU binary and a feature-only case are selected according to their actual requirements. Missing and stale case entries fail the inventory check.",
+          "ask": "Compare the inventory with harness discovery and the device calls through helpers. Trace the three examples and both invalid fixtures. Do the counts reconcile, with one execution destination for each required variant and the collection time recorded?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP28.1"
+        },
+        {
+          "statement": "The repository ratchet counts distinct device-requiring test cases across the workspace. Its fixtures refuse an increase and a baseline edit above the historical low, preserve the count across a rename, and record a lower ceiling after a CPU conversion.",
+          "ask": "Do the four fixtures use the same classification and historical baseline as the merge guard, including a GPU case inside a mixed binary?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "cd scripts && python3 -m unittest test_shape_rules test_shape_ratchet",
+          "id": "WP28.2"
+        }
+      ]
+    },
+    {
       "id": "WP27",
       "name": "Independent checkouts can verify concurrently and a queued check judges its requested inputs",
       "status": "in_progress",
@@ -1299,6 +1327,145 @@
         {
           "name": "Queued checks omit the configuration selected by CLIPPY_CONF_DIR",
           "repeat": false
+        }
+      ]
+    },
+    {
+      "id": "WP29",
+      "name": "An hourly main check covers device tests and builders can select touched crates",
+      "status": "not_started",
+      "items": [
+        {
+          "statement": "For the pinned WP28 inventory, the full device command dispatches each displaced case in its required configuration. A package selection for water-scene and thrum-asset-gpu dispatches just their eligible device cases, an empty touched set dispatches none, and absence of the required device cannot produce a passing case. Coverage includes the extra game draw-probe run.",
+          "ask": "Compare dispatch manifests with the classified inventory for the full, two-package and empty selections. In one real full run, do actual verdicts cover the manifest including the draw probe, and does a missing-device control with a selected case withhold a pass?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP29.1"
+        },
+        {
+          "statement": "The hourly GPU check runs on a pinned revision under GPU capacity. It and the hourly CPU workspace check partition the previously hourly cases without a gap or duplicate execution in the same variant. A local history with a known last pass, an intervening good change and a persistent fault identifies the first bad revision and its owning module for repair or revert. Unavailable hardware and a deferred run retain the last passing revision. Evidence gives the interval, queue and measured duration against the two-hour detection budget.",
+          "ask": "Read the parsed schedule and local incident drill. Trace last green, first visible failure, retry, bisection and owner handoff, including a revision before the command existed. Do the overdue and unavailable cases stay visible? Does the measured budget cover about two hours from a merge just after the previous run?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP29.2"
+        }
+      ]
+    },
+    {
+      "id": "WP30",
+      "name": "Shared render changes get a GPU check under one minute before review",
+      "status": "not_started",
+      "items": [
+        {
+          "statement": "Changes to either shared crate, a shared WGSL input, and both crates together select the corresponding device checks. A docs-only change and a CPU-only crate change select none. On the Mac the combined group creates a pipeline, submits work and checks its result in under 60 s with built artifacts.",
+          "ask": "Trace the five selections. From the combined run, do the device evidence and end-to-end execution time cover the deduplicated group, including setup? Are build and admission delays reported separately, outside the merge?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP30.1"
+        },
+        {
+          "statement": "The builder workflow runs only touched-crate GPU tests during development, records the module’s GPU tests and required item proofs before Ready for Review and preserves them across an unrelated change only while their effective inputs match.",
+          "ask": "Follow a shared-crate candidate and a CPU-only candidate from edit to review. Which commands, cases, revisions and verdicts are recorded, and where does a changed GPU input invalidate the proof?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP30.2"
+        }
+      ]
+    },
+    {
+      "id": "WP31",
+      "name": "Shared render contracts fail on CPU in a small world",
+      "status": "not_started",
+      "items": [
+        {
+          "statement": "A two-slot extraction applied to the synthetic scene preserves adjacent-tick history, retires a missing row, and resets history on slot reuse. The CPU proof observes the consumed rows. A stale-generation fault fails it.",
+          "ask": "Read the assertions and the failing control on the same small world. Do they exercise the production producer and consumer without device admission, and does a change to either side select the test?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "cargo test --locked --offline -p thrum-render --test extract",
+          "id": "WP31.1"
+        },
+        {
+          "statement": "The CPU merge selection compares the Rust record packed for a synthetic view with the WGSL layout consumed by the renderer. A changed field offset fails a named assertion. Changes on both sides select it.",
+          "ask": "Trace the packed record and parsed shader through the CPU test and its negative control. Do the two path selections include that exact case without device access?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "cargo test --locked --offline -p thrum-render --test wgsl_records",
+          "id": "WP31.2"
+        }
+      ]
+    },
+    {
+      "id": "WP32",
+      "name": "Merge and builder checks finish without acquiring or waiting for the GPU",
+      "status": "not_started",
+      "items": [
+        {
+          "statement": "For a touched Rust package and a whole-workspace fallback, local and configured checks dispatch exactly the selected CPU cases. With GPU capacity held elsewhere they finish with zero GPU waits or device requests. The whole CPU check includes the mixed targets, scripts, setup, doctests and retries in its accounting. The scheduled record covers the displaced cases before cutover.",
+          "ask": "Trace both ordinary entry points through cached and caller paths. With a held GPU slot and a device-attempt sentinel, do the CPU commands complete, does a deliberate device attempt fail visibly, and does the first scheduled main record account for the displaced cases and features?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "cd scripts && python3 -m unittest test_verification_admission",
+          "id": "WP32.1"
+        },
+        {
+          "statement": "The configured merge retains formatting, workspace build, native and Wasm lint, feature compilation, CPU tests, architecture, reference and test-count guards, and the complete docs check. An injected CPU assertion and an invalid docs input independently refuse a merge. Matched scoped and broad replays reduce total wall time across the pair and record old and new duration, case counts, queue, step times and cache mode.",
+          "ask": "Compare step logs, actual CPU verdicts and both negative controls. Does the paired record distinguish wall from summed case time and name any remaining cost above the five-minute aim? Do the live proof rules and contributor commands match what ran?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP32.2"
+        }
+      ]
+    },
+    {
+      "id": "WP33",
+      "name": "Repeat failures reach their owners with evidence and the queue cost is measured",
+      "status": "not_started",
+      "items": [
+        {
+          "statement": "The incident record covers river_gpu, foam_scene_gpu, wet_shore_gpu, lens_gpu, cooked_material_gpu, the water island helper, transport ticket_address and the matches fixture. For each, it names the actual case, revision, owner and loaded/isolated evidence or the missing observation. Each confirmed load-only case has a scheduled destination, preserved assertion, recorded exposure and an owning-module fix package. Cases that also fail alone are routed as defects.",
+          "ask": "Trace one row per named family to its original verdicts and exact case. For each confirmed load-only case, does its scheduled selector include it and its merge selection exclude it? Trace each required repair to its owning package or, for a reproducible regression, the recorded revert.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "id": "WP33.1"
+        },
+        {
+          "statement": "A replayable readout covers a four-day interval of ordinary merge attempts. It reports run and rejection counts with denominators, median and p90 queue wait, median check duration, GPU attempts in merge, and age of scheduled GPU verdicts. The lead can rerun it on the first four days after activation and compare the results with the 7 December figures.",
+          "ask": "Recompute the summary on archived runs and a fixture with an overdue GPU verdict. Are missing records visible and are check failures distinguished from merge rejections? Is the post-cutover interval anchored to the enabling push and reported as incomplete while it is still collecting?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "cd scripts && python3 -m unittest test_merge_window",
+          "id": "WP33.2"
         }
       ]
     },

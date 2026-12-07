@@ -116,12 +116,36 @@ broad rebuild with its paired control.
 Prepare retention before enabling the qualified runner. Record the enabling main push and UTC time in
 `WP5/post-WP26/activation.json` and check them against the live collector.
 
+## WP28 Device tests are identifiable and their workspace count can only fall
+
+Build next. Inventory actual device use and ratchet the count while WP27 finishes its admission repair.
+
 ## WP27 Independent checkouts can verify concurrently and a queued check judges its requested inputs
 
 Use the ordinary Mac launcher for the two overlap trials. Keep the command logs on one clock so the
 reviewer can compare admission, case execution and exit across worktrees. Exercise checkout reuse and
 queued caller inputs in the admission fixtures. Update the contributor guide's FIFO paragraph with the
 [checkout and capacity rules](DESIGN.md#broad-verification-admission-and-early-guards).
+
+## WP29 An hourly main check covers device tests and builders can select touched crates
+
+Prove the scheduled command locally. Retain its first main result before WP32.
+
+## WP30 Shared render changes get a GPU check under one minute before review
+
+Time the combined shared-crate check. Record module GPU proof before review.
+
+## WP31 Shared render contracts fail on CPU in a small world
+
+Use production extraction, synthetic scene application and WGSL layout validation.
+
+## WP32 Merge and builder checks finish without acquiring or waiting for the GPU
+
+Switch both entry points together and reconcile the live proof rules with the command logs.
+
+## WP33 Repeat failures reach their owners with evidence and the queue cost is measured
+
+Route confirmed incidents through the lead. Use the existing archives for the four-day follow-up.
 
 ## WP5 The first 20 Rust landings after WP26 meet the five-minute target
 

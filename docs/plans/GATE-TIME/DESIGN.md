@@ -10,7 +10,7 @@ window missed: [WP24](#wp24-select-test-data-and-script-suites-by-what-reads-the
 [WP25](#wp25-keep-the-test-build-between-checks-and-open-the-next-window) ship before a new
 post-WP25 window opens. Revised 4 December after that window missed both bounds.
 [WP26](#wp26-overlap-the-workspace-test-build-and-test-execution) qualifies a change to the test runner
-before the next [acceptance window](#the-goal) opens.
+before the next [acceptance window](#the-goal) opens. The [7 December GPU-free merge decision](#gpu-free-merge-check) sets the next change to these tiers.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -1423,13 +1423,127 @@ main push even if it is a batch. Exercise expiry with this fourth marker and ver
 frozen post-WP25 fixture still reproduces its reserved slot. A collector-only landing can prepare
 retention without starting the window.
 
+## GPU-free merge check
+
+The owner approved the change on 7 December 2026. Over four days the merge report attributed 352 of 580 cases
+and 91–93% of summed test time to GPU tests. A check took about 15 minutes. About one in six of 391 runs failed,
+almost all on GPU cases at the ten-second limit, often again in isolation. Of 176 merge requests, 54 were
+rejected. Median queue wait was 37 minutes and p90 about four hours. Builder copies of the check load the same
+GPU. Summed case time measures device-test exposure. Wall time from dispatch to exit measures what the builder
+waits for.
+
+A separate documentation-only planner run on 7 December passed in 957 s from dispatch in a fresh caller
+checkout with zero selected Nextest cases. The 2D profile guard took 400 s and the test build/execution step
+took 310 s. Keep this cold run separate from the ordinary Rust landing sample. WP32's paired runs measure
+the remaining build and guard cost as well as the GPU time removed.
+[Configured check record](../../../.orchestrate/evidence/GATE-TIME/merge-verification/aed08e980b2c4c9d975e343118bdd2fb/record.json)
+
+**Order.** Dispatch WP28 next. It inventories cases and installs the count guard alongside the existing guards,
+while the WP27 builder retains its admission code and items. Finish WP27 before changing the runner it
+qualifies. WP29 establishes the destination and crate selection, WP30 qualifies the short check, and WP31
+supplies CPU contract coverage. WP32 then switches both normal entry points together. WP33 follows up the
+incidents using the same evidence rules. The WP5 post-WP26 sample keeps its original boundary. The 7 December
+decision governs the earlier mechanisms wherever they describe running GPU work at merge.
+
+**WP28 — classify the work once.** Inventory the workspace's actual harness cases by package, target and fully
+qualified name, with the feature/build variants in which they run. Include library tests, mixed integration
+targets, ignored long cases, feature-only cases, the separate game draw-probe pass and device work launched by
+scripts or doc tests. Distinguish a unique GPU case for the count from the variants its proof needs. Audit
+adapter/device requests reached through helpers and subprocesses. For example, `drawn_publication` submits work
+despite its name, while parsing WGSL or inspecting a buffer layout is a CPU proof. Compare discovered cases with
+classified cases. Reject missing, stale or ambiguous classifications before dispatch. Reuse classification for
+selection, reports and a whole-workspace historical-low rule alongside `limit-exempt`, `main-tier` and
+`test-binary`. The timing report's name heuristic cannot supply the baseline. A rename or move preserves the
+count, a genuine CPU conversion lowers it, editing the baseline cannot restore a previous high. Record inventory
+size by tier and baseline collection cost on the Mac.
+
+**WP29 — put displaced tests on main first.** Expose one device runner through `./dev gpu-tests --workspace` for
+main, `--changed` for local work, and repeatable `-p <package>` for explicit module proofs. Whole covers every
+formerly merge-eligible device case in each required execution variant, including GPU scripts and the extra draw
+probe. Long, feature and exact-image proofs already scheduled keep their assertions, configurations and
+intervals. When a formerly merge-eligible case also runs at a different feature setting, preserve both. Local
+selection takes the union of directly touched packages, including both sides of a move, with an explicit package
+argument for a shared fixture or module proof. An empty touched set runs zero GPU tests. Require the device on a
+GPU run and report each selected case and verdict.
+
+In one landing, register `./dev gpu-tests --workspace` as an hourly main-branch check under the shared GPU lock
+and narrow hourly `./dev check-all` to the complementary CPU selection. This splits the existing hourly work
+without running each fast GPU case twice every hour. Exercise the actual check command in a candidate checkout
+before activation, then retain a scheduled main record before WP32 withdraws coverage. The lead's existing
+dispatcher, last passing revision, retry and first-bad-commit bisect own the incident. Prove the transition
+across the enabling revision, so a missing old command cannot be blamed on an earlier commit. The first failing
+run must be visible while attribution proceeds. Record merge time, scheduled revision, admission delay, run
+duration and age at detection. The budget of about two hours includes cadence, queue and execution. If a slot is
+missed or no device is available, retain the last good revision, leave the run due and report the gap to the
+lead. A missed window supplies no passing verdict. Release still requires every applicable tier on one revision.
+
+**WP30 — short shared-crate check before review.** Start with the shared renderer and cooked GPU residency
+(`thrum-render` and `thrum-asset-gpu`). Include shared GPU implementation inputs they consume, including WGSL.
+Maintain a checked path-to-case mapping as shared crates change. Use existing small device cases to exercise
+real pipeline creation and submitted output at a consumer boundary. A change to both crates uses the
+deduplicated union. Qualify the entire selected group in under 60 s on the Mac with the test artifacts built,
+recording setup, execution and any queue/build time separately. An empty selection or a skipped device case
+cannot count as a pass for a matching change. Run the check in the builder's worktree outside merge admission.
+Before Ready for Review record revision, touched crates, named GPU cases and the module’s GPU suite results,
+including applicable item proofs. Reuse an identical candidate proof where inputs still match. Ordinary CPU or
+docs changes have no automatic device step. A downstream GPU-only failure outside that selection remains covered
+by the scheduled run.
+
+**WP31 — exercise both sides of shared contracts on CPU.** Use production data and the synthetic renderer's
+device-independent paths in existing test targets. For C02/C07, drive extraction into
+`SyntheticScene::apply_render_columns` with a two-slot world. Exercise adjacent ticks, retirement and a slot
+reused by a new generation. Observe changed slots, current/previous transforms and inactive rows as the
+consuming scene sees them. For the shared GPU record layout, compare the actual Rust packing and WGSL consumer
+layout on CPU, including field offsets. Extend the existing extraction suite in `tests/extract.rs` and the
+shader reflection checks in `tests/wgsl_records.rs` under `crates/thrum-render`. Reuse existing assertions where
+they already cross the boundary. Prove the selection for a change on each side and demonstrate a failing
+semantic mutation for each contract. Pixels, device limits and shader execution still require the device tier.
+This package changes tests and selection edges within GATE-TIME's remit and preserves the existing C4 contracts.
+
+**WP32 — switch the merge and builder defaults.** Intersect the existing changed-package selection with the CPU
+cases. Apply the same partition to whole-workspace fallback, ordinary builder `./dev check`, the configured
+merge command, and its cache and overlap routes. Use the same CPU partition already qualified for hourly `./dev
+check-all`. Include retries, setup scripts, doc tests, and the extra draw-probe step in the accounting. Compile
+GPU targets and feature variants where already required. Run formatting, workspace/native and Wasm lint, build,
+architecture and test-count ratchets, exact-baseline guard, selected CPU scripts and the docs check (including
+compiled SDK guide examples). A CPU-only lane must fail visibly on attempted device acquisition, including
+through helpers, rather than silently skipping the proof. Neither GPU lock acquisition nor completion of GPU
+work is in the merge path. Extend the verification-admission fixtures to hold GPU capacity while a CPU caller
+completes. Check for accidental serialization through a shared checkout as well as a named lock. Preserve WP27
+input identity, checkout leases and capacity.
+
+Compare a representative scoped and a broad Rust landing against equivalent pre-switch runs at comparable cache
+state and load. Retain the selected case lists, actual device attempts, CPU and guard verdicts, wall and queue
+times, and per-step timings. Qualify cutover on a reduction in total wall time across the paired scoped and
+broad runs. If a pair regresses, attribute the difference before enabling the new default. Use the existing archive to report the median, tail, timeout failures and rejection
+rate for the first four days against the owner's baseline. Report sample sizes and explain any remaining
+dominant cost. The five-minute target informs follow-up work. Elapsed time under load does not refuse an
+individual merge. Qualify the four-day readout by replay through the existing merge-window fixtures, including
+an incomplete window and a delayed verdict. The lead reads the live result after cutover without holding a
+builder.
+
+**WP33 — distinguish contention from a failing test.** Start with the exact archived cases under water-scene's
+`river_gpu`, `foam_scene_gpu`, `wet_shore_gpu` and `lens_gpu`, the game's `cooked_material_gpu`, and failures
+involving `examples/water/tests/support/island.rs`, `thrum-transport`'s `ticket_address` and the `thrum-matches`
+fixture. Resolve helper or fixture names to the actual case and assertion. Match the loaded attempt with an
+isolated run on the same revision, inputs, features and limits. Use archived exact reruns when available. Group
+identical causes. A loaded failure with an isolated pass moves to scheduled main coverage with the exposed fault
+recorded and a fix package requested from its owner. Keep its assertion, preserve CPU/GPU identity and verify
+where it now runs. Use the existing planned main-tier exception if a CPU case needs listing. An isolated failure
+is a defect to reproduce and route, regardless of timeout versus assertion. An unpaired observation stays
+unclassified with evidence still needed. For each confirmed load-only failure, deliver a fix package to the lead
+naming the owning module, exact reproducer and loaded/isolated acceptance check. The lead assigns it to the
+owning planner and tracks its ID. Triage can close while the repair proceeds. GATE-TIME owns classification and
+selection, while the owning modules repair their fixtures or code.
+
 ## Interfaces
 
 | Interface | For |
 |---|---|
 | A long test: marked `#[ignore]` with a reason that starts `long:`, in a binary the main-tier list names; the main-branch check `long-tests` runs it | Any module with a test that takes over about ten seconds and cannot be made fast. Its builder adds the binary to the list, with the fault the test leaves unguarded before a merge |
 | The main-tier list, `.config/long-tests.txt`: each long-test binary with its package and build, and each package with tests behind a Cargo feature, with those features, whole or by test binary. The docs check fails a test file or target that names a feature the list does not cover | Any module that adds a long test, or a test behind a Cargo feature in a package the list does not cover whole |
-| The merge selection: `./dev check` runs the tests of the packages a change can reach, by Cargo's graph and the path rules and declared edges of mechanism 4, and from WP24 the script suites whose inputs the change touches; `./dev check-all` runs the whole workspace and every script suite | Every builder. A module that adds a folder outside a package gets the whole workspace on every change there until it adds a path rule. A module that adds a test reading another package's files or the root `tests/fixtures/` at run time declares the edge in the same landing. A module that adds a script suite reading a path outside `scripts/`, or reaching a script by a name its source does not spell, declares that input in the same landing |
+| From WP28 the device-case inventory feeds the count guard. From WP29 `./dev gpu-tests` selects device cases for main and builders. WP32 uses the same inventory for the CPU-only merge | Builders, verification, the lead and the module receiving a failing GPU case |
+| The merge selection: `./dev check` runs the tests of the packages a change can reach, by Cargo's graph and the path rules and declared edges of mechanism 4, and from WP24 the script suites whose inputs the change touches; `./dev check-all` runs the whole workspace and every script suite in its tier (CPU from WP29) | Every builder. A module that adds a folder outside a package gets the whole workspace on every change there until it adds a path rule. A module that adds a test reading another package's files or the root `tests/fixtures/` at run time declares the edge in the same landing. A module that adds a script suite reading a path outside `scripts/`, or reaching a script by a name its source does not spell, declares that input in the same landing |
 | The runner, from WP8: a test runs in a process of its own, beside tests of every other binary, with cargo-nextest installed. From WP13 a test is stopped at ten seconds and rerun once serially under the same limit. WP14 gives `./dev check-all` a 30-second serial retry and reports passes above ten seconds. WP17 stops a running merge retry at ten seconds unless another run is observed executing tests during the retry's first ten seconds, which allows that attempt up to thirty seconds total. `.config/nextest.toml` holds the groups of tests that take turns and the tests counted as heavy. From WP16 `./dev long-tests` runs the tests behind a Cargo feature the same way, a process to each test, under the profile `main-tier`, whose only limit is a hang guard of 120 seconds | Every module that writes a test. A test relies on no other test of its binary having run and on no static it shares with one. A test that needs a device to itself joins a group, and one that starts a thread pool is counted as heavy, in the same landing |
 | Two rules for a test written or changed from 21 November 2026, which [the test tiers](../../../ORCHESTRATE.md#test-tiers) state: it uses the smallest world that shows its behaviour, and it tests logic without a device, leaving a GPU test only what a device alone can show | Every module that writes a test, and every planner and reviewer |
 | The guard rules, from WP12: `limit-exempt`, `main-tier` and `test-binary`, each a count that can only fall. `main-tier` rises only through its version, in a landing that a done-when item asks for. `test-binary` counts the lines of `.config/unplanned-test-binaries.txt`, and fails a test target that is neither on that list nor named by a plan | Every builder: no new exemption from the limit, no main-tier test without an item that asks for it, and a new test in a test file that exists. A landing in any module that deletes, renames or folds a target on that list takes its line off the list, whatever files the module's plan gives it. Every planner: an item that adds a main-tier test says what only it can show; a binary a builder is to create is named by an item's check; and the last check naming a binary that exists is not dropped |
@@ -1488,8 +1602,14 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP24 | The selection and the script-suite step of the check in `tools/xtask/src/`, with their tests and the `selection` help line; in the test tiers of `ORCHESTRATE.md`, the Merge row, the sentence that lists which work package each part binds from, and the bullets *The merge tier is targeted*, *A shared input selects everything* and *The risk the selection accepts*; in `CONTRIBUTING.md`, the `./dev check` row of the tiers table, the paragraph **What `./dev check` runs** and the sentences of **How it selects** about script suites; the replay record in the working folder | WP23 | `tools/xtask` is a shared input, so this landing's own check runs the whole workspace. The script suites and `tests/fixtures/` belong to their modules: this work package reads them and edits none. `REPO-RULES` owns the check command outside the selection and the test runner. WP5's unmerged guide at `16c167f35f50` edits the same row of `CONTRIBUTING.md` and rebases over this landing |
 | WP25 | `scripts/merge_verify.py`, `scripts/merge_check_archive.py` and `scripts/verify_merge_window.py` with their suites, the cache's size and location, and the Mac records and `WP5/post-WP25/activation.json` in the working folder | WP24 | The retained cache grows from 8 GiB to about what one whole-workspace check builds, 14 GB in the frozen window, so the lead checks free disk first. Checkouts that predate the landing keep the earlier launcher until they rebase. The running collector must pin the new window at this landing's push |
 | WP26 | The merge test runner, scheduling, reports and tests in `tools/xtask/src/`, merge-first weights in `.config/nextest.toml` if needed, and the WP18 collector, reader and window tests in `scripts/` | WP25 | The configured command, package selection, whole-workspace build and main checks retain their contracts. The collector records the enabling push |
+| WP28 | Device case inventory and tier metadata in `.config/`, discovery and its fixtures in the repository guard/xtask selection code, shape rule and ratchet tests | WP26 | Read harnesses across the workspace. WP27 keeps its launcher, lease code and qualification inputs |
 | WP27 | Mac admission in `dev`, the admission, merge-cache and archive helpers and their tests in `scripts/`, checkout lease propagation in the xtask test supervisor, and the admission paragraph in `CONTRIBUTING.md` | WP26 | The hourly and merge entry points exercise the existing WP15 cache and WP21 test capacity |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | WP27 and `DEAD-TOOLS` WP2 | Collection starts at WP26's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP29 | Device runner and selection in `dev`, xtask and Nextest configuration, scheduling entry and incident instructions in `ORCHESTRATE.md`, local scheduler fixtures | WP28 and WP27 | The lead operates the existing main-check scheduler. Use repository-side dispatch across the activation boundary |
+| WP30 | Shared-crate path and case selection in the device runner, its selection fixtures and builder instructions in `CONTRIBUTING.md` and the engineering test block | WP29 | Use existing render and asset GPU tests, with their owners' assertions |
+| WP31 | `crates/thrum-render/tests/extract.rs`, `wgsl_records.rs` beside it, their existing test support, and affected test-selection edges in xtask | WP30 | Exercise C02/C07 and the renderer's host/shader ABI through existing APIs |
+| WP32 | `dev`, xtask check scheduling, admission, selection and reports, their verification fixtures, test-kit device admission, check/guard scripts and their selectors, and the proof rules and contributor guide | WP31 | WP27 checkout and capacity rules apply. Change device-running script dispatch at the tier boundary |
+| WP33 | Tier metadata, affected case annotations and main-tier list, local reproducers and fixtures, merge archive/window reader and tests, incident and measurement records in the evidence folder | WP32 | The lead assigns repair packages to the owning modules |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP26's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 
@@ -1504,7 +1624,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 - **A gate on a check's total time, or on the tests' summed time.** Checks run at load averages of 19 to 23, and
   the same tests summed to 820 s in one check and 1,471 s in another. The figures are reported.
 - **A hook in a builder's host.** A Codex builder never runs a Claude hook, so what must hold is in the check.
-- **A `gpu` lock for the whole run on main**, which mechanism 4 settles.
+- **A GPU lock for the CPU workspace check.** WP29 reserves GPU capacity for the scheduled device check.
 - **A check that ties each line of the main-tier list to the item that asked for it.** The version's raise is
   seen in a diff, and a wrong long test costs minutes on main.
 - **Changing other modules' open items so their binaries fold at once.** Open items name 176 binaries in 17
@@ -1526,7 +1646,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
   recorded choice.
 - **A shared test world for the water tests** (the rest of E1-07) and **the test kit**, which are
   [TEST-SUPPORT](../TEST-SUPPORT/DESIGN.md)'s.
-- **A selection finer than a package**, and **a pass reused when a landing touches nothing the check reads**,
+- **Changed-path impact analysis finer than a package** (WP28–32 partition the cases within each selected package by execution tier), and **a pass reused when a landing touches nothing the check reads**,
   which is the script's to offer.
 - **A standing guard that finds a new run-time reader of another package's files.** A search by text misses a
   reader that reaches the path through a helper, and the whole run on main catches what it misses. The declared
@@ -1546,8 +1666,7 @@ main-tier list or a script names. Drop a test, or leave one in a file nothing co
 of one binary. Change a rule, a setting or a skill on the strength of WP10's record. Fail a check on its total time. Add a name to
 the exempt list, or raise a guard rule's count or version in WP12 or WP13. Edit a Done item.
 Change a registered exact baseline, its comparison or its references. Turn a test that ran on this Mac into one
-that skips. Run a failed test again to get a pass, but for the one second run of a test the limit stopped. Select fewer tests than the whole workspace where the selection
-cannot be computed. Change how anything but a test is built.
+that skips. Run a failed test again to get a pass, but for the one second run of a test the limit stopped. Narrow the package set below the whole workspace where the selection cannot be computed. From WP32 the CPU tier applies to that whole set. Change how anything but a test is built.
 
 ## Proof
 

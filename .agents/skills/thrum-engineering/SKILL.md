@@ -77,6 +77,10 @@ unit-test layout and GPU test admission.
 - Prove a behaviour on [the smallest world](references/patterns.md#the-smallest-world) that shows it.
 - Test [logic on the CPU](references/patterns.md#logic-without-a-device) and open a device only for what a GPU alone
   can show, at the test kit's small target.
+- Exercise shared contracts through device-independent parts of the synthetic renderer, using small worlds. A change to either side must select the CPU proof at merge.
+- The [GPU-free merge policy](../../../ORCHESTRATE.md#test-tiers) accepts a GPU-only regression on main for about two hours. The hourly GPU run covers all moved cases. Confirm and bisect a failure, then route the first failing commit to its module for a fix or revert it.
+- Run GPU tests for the crates you touch. Prove the module's GPU tests before review. A shared render or GPU crate change adds a targeted real-device check under one minute outside the merge. Record the revision and result.
+- Move a case that fails under load and passes alone to the main tier and give its owning module a fix package. A case that also fails alone needs diagnosis. The GPU test count only falls. Start each new proof on CPU and preserve the device assertion when moving it.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
 - Add to [an existing test binary](references/patterns.md#an-existing-test-binary).
 - A full-size or long run is [a main-tier test](references/patterns.md#a-main-tier-test) and needs a plan's say.
