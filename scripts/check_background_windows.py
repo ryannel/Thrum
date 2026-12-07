@@ -438,6 +438,26 @@ def standalone_mcp(output, observer, physical):
             "attended_override_refused": "standalone-mcp-denied.log"}
 
 
+def sdk_release_entrypoint(output):
+    # The full release proof builds independent registry consumers. At this
+    # boundary check its public CLI and make the Mac mode reach display admission
+    # before doing package work. Its native placement and steering are proved
+    # by the full mac-metal run.
+    cli = [sys.executable, ROOT / "scripts/sdk_publish_ready.py"]
+    help_result = subprocess.run([*cli, "--help"], env=clean_env(), capture_output=True,
+                                 text=True, timeout=15, check=True)
+    for mode in ("mac-metal", "package", "docs", "chrome-webgpu"):
+        assert mode in help_result.stdout, help_result.stdout
+    (output / "sdk-release-help.log").write_text(help_result.stdout)
+    denied_output = output / "sdk-release-denied"
+    driver = output / "sdk-release-denied.log"
+    with process([*cli, "mac-metal", "--output", denied_output], driver,
+                 env=clean_env(THRUM_VIRTUAL_DISPLAY_FAULT="api")) as run:
+        assert run.wait(timeout=30) == 75 and not denied_output.exists(), driver
+    check_display_deferral(driver, "api", "resolve CGVirtualDisplay API")
+    return {"modes": "sdk-release-help.log", "display_deferral": driver.name}
+
+
 def launchers(stage, output, observer, physical):
     workspace = output / "workspace.jsonl"
     log = sockets.Log(workspace)
@@ -490,6 +510,7 @@ def launchers(stage, output, observer, physical):
     return {**result, "physical_refusals": refusals,
             "presentation_dispatch": presentation_dispatch(output, observer),
             "entrypoints": window_entrypoints(stage, output, observer),
+            "sdk_release": sdk_release_entrypoint(output),
             "standalone_mcp": standalone_mcp(output, observer, physical)}
 
 
