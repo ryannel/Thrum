@@ -2,10 +2,10 @@
   "module": "COOKED-DRAW",
   "adopted": true,
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
-    "commit": "812f5d293a534f511ec9445752e8eac770e50f33",
-    "hash": "dffd57e37894028ca7552ddfc655a9ed362063eb2b6087f8a2a4171b90b039e6",
+    "commit": "2b9b9ef0729cbaa89c9c295312b436fb8c699342",
+    "hash": "e4b0d89dd2a824d752d40938946abb2c809a78725ac7aabb2e8121691907121a",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -14,18 +14,15 @@
       "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.173.0-alpha.4.1",
     "path": "headless",
     "usage": {
-      "input": 78703,
-      "cached": 456064,
-      "output": 2578,
+      "input": 57108,
+      "cached": 573952,
+      "output": 3774,
       "turns": 1
     },
-    "at": "2026-12-05T14:06:42Z",
-    "items_owed": [
-      "WP3"
-    ]
+    "at": "2026-12-07T01:04:15Z"
   },
   "work_packages": {
     "WP1": {
@@ -267,6 +264,32 @@
         "turns": 1
       },
       "at": "2026-12-05T13:56:50Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-2.md",
+      "commit": "812f5d293a534f511ec9445752e8eac770e50f33",
+      "hash": "dffd57e37894028ca7552ddfc655a9ed362063eb2b6087f8a2a4171b90b039e6",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 78703,
+        "cached": 456064,
+        "output": 2578,
+        "turns": 1
+      },
+      "at": "2026-12-05T14:06:42Z",
+      "items_owed": [
+        "WP3"
+      ]
     }
   ]
 }
