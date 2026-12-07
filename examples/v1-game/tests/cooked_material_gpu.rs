@@ -416,8 +416,7 @@ const STEP: Duration = Duration::from_millis(17);
 
 /// A material validated before any cooked content is resident is ready, not drawn: live frames
 /// and a capture submitted without a cooked mesh leave it without an outcome. The first
-/// submission whose frame recorded a resident mesh with it promotes it, after the first set's
-/// swap.
+/// submission that swaps in the mesh must also promote the held material.
 #[test]
 fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh() {
     for path in [CookedDrawPath::Indirect, CookedDrawPath::Direct] {
@@ -451,8 +450,8 @@ fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh_case(path: 
             .expect("rigid placements");
         let stats = assets.stats();
         let material = assets.material();
-        let requested = Instant::now();
-        let serial = material.request(hook("ready/green.wgsl", GREEN));
+        let name = "ready/green.wgsl";
+        let serial = material.request(hook(name, GREEN));
         host.set_game_contribution(Box::new(assets))
             .expect("attach");
         assert_eq!(stats.lock().expect("stats").draw_path, Some(path));
@@ -465,44 +464,73 @@ fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh_case(path: 
             settle(&mut host, &device);
             std::thread::sleep(Duration::from_millis(2));
         }
-        // Submissions without a cooked mesh: more live frames and a capture.
-        let submitted = stats.lock().expect("stats").submitted_frames;
+        let assert_held = |submission| {
+            let outcomes = material.take_outcomes();
+            assert!(
+                outcomes.is_empty(),
+                "{path:?} submission {submission} before the first mesh swap: {outcomes:?}"
+            );
+            assert_eq!(material.ready(), Some(serial));
+            assert_eq!(material.accepted(), None);
+        };
+        let assert_empty_store = |submission| {
+            let stats = stats.lock().expect("stats");
+            assert_eq!(stats.submitted_frames, submission);
+            assert!(stats.swaps.is_empty());
+            assert_eq!(stats.drawn, None);
+            drop(stats);
+            assert_held(submission);
+        };
+
+        // Check each meshless live submission and the capture while the material is held.
+        let mut submitted = stats.lock().expect("stats").submitted_frames;
+        assert_empty_store(submitted);
         for _ in 0..3 {
             clock += STEP;
-            host.drive(clock, None).expect("frame");
+            assert!(host.drive(clock, None).expect("frame").submitted);
+            submitted += 1;
+            assert_empty_store(submitted);
             settle(&mut host, &device);
         }
         capture(&mut host, "ready-before-content");
-        assert!(stats.lock().expect("stats").submitted_frames >= submitted + 4);
-        assert_eq!(material.take_outcomes(), Vec::<MaterialOutcome>::new());
-        assert_eq!(material.ready(), Some(serial));
-        assert_eq!(material.accepted(), None);
-        assert!(stats.lock().expect("stats").drawn.is_none());
-        // Publish content: the first frame that draws it draws the material.
+        submitted += 1;
+        assert_empty_store(submitted);
+
+        // Inspect the contribution immediately after each submission, before advancing again.
         let (_, report) = sources.cook_all();
         assert!(report.failed.is_empty(), "{:?}", report.failed);
-        let (outcome, _) = until_outcome(&material, serial, || {
+        thrum_test_support::wait::until("first cooked mesh swap", Duration::from_secs(30), || {
             clock += STEP;
-            host.drive(clock, None).expect("frame");
+            assert!(host.drive(clock, None).expect("frame").submitted);
+            submitted += 1;
+            let (swapped, drawn) = {
+                let stats = stats.lock().expect("stats");
+                assert_eq!(stats.submitted_frames, submitted);
+                assert!(stats.errors.is_empty(), "loader errors: {:?}", stats.errors);
+                let swapped = match stats.swaps.as_slice() {
+                    [] => None,
+                    [swap] => Some(swap.generation),
+                    swaps => panic!("multiple swaps before the first mesh: {swaps:?}"),
+                };
+                (swapped, stats.drawn)
+            };
+            assert_eq!(drawn, swapped, "{path:?} submission {submitted}");
+            if swapped.is_some() {
+                let outcomes = material.take_outcomes();
+                assert!(
+                    matches!(&outcomes[..],
+                        [MaterialOutcome::Promoted { serial: promoted, name: hook, .. }]
+                            if *promoted == serial && hook == name),
+                    "{path:?} submission {submitted} with the first mesh swap: {outcomes:?}"
+                );
+                assert_eq!(material.ready(), None);
+                assert_eq!(material.accepted().as_deref(), Some(name));
+            } else {
+                assert_held(submitted);
+            }
             settle(&mut host, &device);
+            swapped
         });
-        let MaterialOutcome::Promoted { timing, .. } = outcome else {
-            panic!("{outcome}");
-        };
-        let swapped = stats
-            .lock()
-            .expect("stats")
-            .swaps
-            .first()
-            .expect("a swap")
-            .swapped;
-        assert!(
-            requested + timing.drawn >= swapped,
-            "drawn {:?} before the first set swapped",
-            timing.drawn
-        );
-        assert_eq!(material.ready(), None);
-        assert_eq!(material.accepted().as_deref(), Some("ready/green.wgsl"));
     });
 }
 
