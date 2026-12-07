@@ -228,7 +228,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "An unattended native window run needs no owner setup or free area on the built-in panel. Its real Metal windows draw on a temporary extended display without interrupting the owner's work. When the run ends, its display disappears. Physical refresh and smoothness evidence comes from the built-in panel.",
       "items": [
         {
@@ -315,7 +315,17 @@
           "different": "The SESSION relay and SDK native games now exit with their launcher. The lifetime check fails after successful cleanup because its final comparison requires an independently released display to remain online.",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_access",
+        "what": "Disconnect the Screen Sharing Virtual Display session so the Mac's built-in physical panel is exposed and WindowServer removes helper-owned virtual displays on exit, then rerun the WP6.3 launchers, WP6.5 lifetime, and SDK release proofs.",
+        "work": {
+          "commit": "22c3d9e8b2e81c0480962c418871c7b94759b8c9",
+          "branch": "build/platform-runtime-mac-c813a5fa",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md"
+      }
     }
   ]
 }
