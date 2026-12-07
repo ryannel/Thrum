@@ -1,6 +1,7 @@
 // A graded outlet and its tidal receiver share an optical transition.
 // Use the authored mouth segment on both sides so the handoff does not
-// follow the fragment that happened to win water-map ownership.
+// follow the fragment that happened to win water-map ownership, while
+// keeping the flat receiver side bounded to one join length outside the mouth.
 fn mouth_reflection_weight(slot: u32, point: vec2<f32>) -> f32 {
     let body = surface_body(slot);
     var weight = 0.0;
@@ -16,7 +17,9 @@ fn mouth_reflection_weight(slot: u32, point: vec2<f32>) -> f32 {
             let delta = segment.zw - segment.xy;
             let offset = point - segment.xy;
             let distance = length(offset - delta * clamp(dot(offset, delta) / dot(delta, delta), 0.0, 1.0));
-            weight = max(weight, 1.0 - smoothstep(3.0 * join.y, 5.0 * join.y, distance));
+            let reach_start = select(0.0, 3.0 * join.y, body == id);
+            let reach_end = select(join.y, 5.0 * join.y, body == id);
+            weight = max(weight, 1.0 - smoothstep(reach_start, reach_end, distance));
         }
     }
     return weight;

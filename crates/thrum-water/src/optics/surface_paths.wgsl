@@ -13,16 +13,25 @@ fn water_optical_paths(
     if mirror >= 0 {
         mirror_weight = mirror_surface_weight(mirror, row.level, hollow_surface);
     }
-    var reflected = empty_hit();
-    var through = empty_hit();
-    if BODY_OPTICS && (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {
-        if mirror_weight < 1.0 { reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0); }
-        through = trace_bodies(world, refracted_ray, optics.extinction_sight.w, mask, 0.0);
-    }
     let depth = max(0.0, world.y - row.bed);
     let variance = max(0.0, covariance.x + covariance.z);
     let rough_limit = optics.downwelling_mirror.w;
     var still = 1.0 - smoothstep(rough_limit * 0.5, rough_limit, sqrt(variance));
+    // Only rough water drops local scene reflection above the grade; calm water
+    // keeps its full-coverage planar mirror intact through the mouth and sea.
+    let mouth_rough = 1.0 - still;
+    let mouth = select(
+        0.0,
+        mouth_reflection_weight(body_slot, world.xz) * mouth_rough,
+        !hollow_surface && mirror >= 0 && mouth_rough > 0.0 && depth > 0.04,
+    );
+    let needs_local = mirror_weight < 1.0 || mouth > 0.0;
+    var reflected = empty_hit();
+    var through = empty_hit();
+    if BODY_OPTICS && (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {
+        if needs_local { reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0); }
+        through = trace_bodies(world, refracted_ray, optics.extinction_sight.w, mask, 0.0);
+    }
     if hollow_surface {
         // A steep ripple can send the single scenery ray along the bed,
         // where it jumps between lit banks and empty depth. Fade the
@@ -36,7 +45,7 @@ fn water_optical_paths(
         body = ReflectionLayer(reflected, along, weight);
     }
     var scene = no_reflection(reach);
-    if mirror_weight < 1.0 && SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
+    if needs_local && SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
         scene = scene_reflection(world, reflected_ray, reach, still, body);
     }
     var outgoing: vec3<f32>;
@@ -50,16 +59,15 @@ fn water_optical_paths(
     if mirror >= 0 {
         let light = mirror_light(mirror, world, n, covariance, depth, 0.25);
         var reflected_light = sky * (1.0 - light.a) + fresnel * light.rgb;
-        if !hollow_surface && light.a > 0.0 {
+        if mouth > 0.0 && light.a > 0.0 {
             let luma = vec3(0.2126, 0.7152, 0.0722);
             let local_luma = dot(outgoing, luma);
             let deficit = max(0.0, local_luma - dot(reflected_light, luma));
-            if deficit > 0.0 && depth > 0.04 {
+            if deficit > 0.0 {
                 // Keep local reflected light where the flat receiver plane
                 // overstates the graded surface's loss of sky. Add its actual
                 // colour, not neutral glare. Fade out at the thin sheet
                 // edge so this does not brighten the separate shore film.
-                let mouth = mouth_reflection_weight(body_slot, world.xz);
                 let interior = smoothstep(0.04, 0.24, depth);
                 let share = mouth * interior * 0.94 * deficit / max(local_luma, 0.00001);
                 reflected_light += outgoing * share;
