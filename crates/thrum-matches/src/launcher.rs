@@ -23,7 +23,7 @@ const TICKET_PREFIX: &[u8] = b"thrum1@";
 mod tests;
 
 #[derive(Deserialize)]
-struct Report {
+pub(crate) struct Report {
     event: String,
     ticket: String,
     rule_set: String,
@@ -246,6 +246,23 @@ fn check_report(
     port: u16,
     expected: &str,
 ) -> Result<Ticket, Refusal> {
+    checked_ticket(
+        report,
+        SocketAddr::new(service.config.bind_ip, port),
+        SocketAddr::new(service.config.public_ip, port),
+        expected,
+    )
+}
+
+pub(crate) fn checked_ticket(
+    report: &Report,
+    bind: SocketAddr,
+    public: SocketAddr,
+    expected: &str,
+) -> Result<Ticket, Refusal> {
+    if report.event != "host" {
+        return Err(Refusal::HostDidNotStart);
+    }
     if report.rule_set != expected {
         return Err(Refusal::OtherBuild);
     }
@@ -253,11 +270,10 @@ fn check_report(
         .ticket
         .parse::<Ticket>()
         .map_err(|_| Refusal::HostDidNotStart)?;
-    let address = SocketAddr::new(service.config.bind_ip, port);
-    if ticket.address != address.to_string() {
+    if ticket.address != bind.to_string() {
         return Err(Refusal::HostDidNotStart);
     }
-    Ok(ticket.readdress(SocketAddr::new(service.config.public_ip, port)))
+    Ok(ticket.readdress(public))
 }
 
 fn run(

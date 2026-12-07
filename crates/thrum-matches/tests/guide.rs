@@ -55,9 +55,13 @@ fn settings_table_matches_service_defaults() {
         ("ORIGINS", "Unset".into()),
         ("PROXIES", "Unset".into()),
         ("PROXY_HEADER", "Unset".into()),
+        ("GOOGLE_CLOUD", "Unset".into()),
     ];
     assert!(
-        default.origins.is_empty() && default.proxies.is_empty() && default.proxy_header.is_none()
+        default.origins.is_empty()
+            && default.proxies.is_empty()
+            && default.proxy_header.is_none()
+            && default.google_cloud.is_none()
     );
     let guide = guide();
     let documented = table(&guide, "## Service settings\n");

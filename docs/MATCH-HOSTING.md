@@ -1,8 +1,8 @@
 # Operating the match service
 
 The match service starts one headless host per match and lets a game find that host by invite code. Clients
-send create and resolve requests to the service, then play over UDP directly with the host. A restart starts
-with no matches or codes. The service holds neither seats nor saves.
+send create and resolve requests to the service, then play over UDP directly with the host. With the
+one-machine recipe, a restart starts with no matches or codes. The service holds neither seats nor saves.
 
 ## The operator's package
 
@@ -96,6 +96,7 @@ comma-separated. Leave optional settings unset when unused, including both setti
 | `THRUM_MATCH_ORIGINS` | Unset | List of allowed browser origins, with scheme and port if nondefault, no trailing slash |
 | `THRUM_MATCH_PROXIES` | Unset | Trusted connecting IPs or CIDRs for the proxy |
 | `THRUM_MATCH_PROXY_HEADER` | Unset | Header in which the trusted proxy writes its client's IP |
+| `THRUM_MATCH_GOOGLE_CLOUD` | Unset | JSON settings for the local Google Cloud restart proof |
 
 Counts and deadlines must be positive. The service rejects durations whose whole seconds exceed 365 days.
 Hosts decide seats and rejoin grace independently of these bounds.
@@ -245,3 +246,23 @@ by its own clients. It records both sides of the HTTPS proxy and tears down the 
 ```sh
 python3 scripts/match_hosting_proxy.py proxy-admission --evidence /path/to/records
 ```
+
+## Local Google Cloud restart proof
+
+`THRUM_MATCH_GOOGLE_CLOUD` selects the local Compute Engine launcher instead of the one-machine launcher.
+It takes a JSON object with `directory`, `compute`, `supervisor`, `project`, `default_zone` and optional
+`zones` (an object mapping admitted client IP addresses to zones). Use loopback socket addresses for
+both endpoints and fixture identifiers. The first configured UDP port is the host port on each instance.
+The bind address, empty and longest times, and stop wait are carried in instance metadata. The host
+binary is provided by the stand-in rather than started by the service.
+
+Keep the private directory and both endpoints unchanged when restarting the service. Only one service
+can own the directory at a time. An invite resolves after instance inspection and the supervisor confirm
+the same host and pinned ticket. An ended host's invite stops resolving even while deletion is pending.
+Pending inserts, live invites and instances not yet confirmed absent all count toward the match limit.
+The directory stores reservations and pins, not seats, tokens, saves or certificate keys.
+
+To replay on the native Mac with the proof host and client, run
+`python3 scripts/match_hosting_google_cloud.py surviving-match`. The two failure cases take
+`pending-allocation` and `ended-during-restart` instead. This mode does not connect to Google Cloud.
+Authentication, VM setup and public reachability are not part of this proof.

@@ -73,6 +73,9 @@ fn settings() -> std::io::Result<Config> {
             }
         };
     }
+    if let Some(value) = env("THRUM_MATCH_GOOGLE_CLOUD")? {
+        settings.google_cloud = Some(serde_json::from_str(&value).map_err(std::io::Error::other)?);
+    }
     read!(listen, "LISTEN");
     read!(bind_ip, "BIND_IP");
     read!(public_ip, "PUBLIC_IP");

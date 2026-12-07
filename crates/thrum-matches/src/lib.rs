@@ -1,6 +1,7 @@
 //! The match directory and launcher. Players connect to hosts directly.
 
 mod config;
+mod google_cloud;
 mod http;
 mod invite;
 mod launcher;
@@ -8,6 +9,7 @@ mod log;
 mod rates;
 
 pub use config::{Config, ConfigError, ProxyNetwork};
+pub use google_cloud::CloudConfig;
 
 use std::{
     collections::HashMap,
@@ -122,6 +124,7 @@ struct Service {
     stop: AtomicBool,
     admission: Mutex<Admission>,
     matches: Mutex<Matches>,
+    cloud: Option<google_cloud::Cloud>,
     creates: Mutex<Rates>,
     misses: Mutex<Rates>,
     clock: Box<dyn Fn() -> Duration + Send + Sync>,
@@ -219,12 +222,16 @@ impl Service {
             }
             rates.count(address, now);
         }
-        let (port, code) = self
-            .matches
-            .lock()
-            .expect("matches")
-            .reserve(&self.config, rule_set.clone())?;
-        let ticket = launcher::launch(self, port, rule_set)?;
+        let (code, ticket) = if let Some(cloud) = &self.cloud {
+            cloud.create(self, address, rule_set)?
+        } else {
+            let (port, code) = self
+                .matches
+                .lock()
+                .expect("matches")
+                .reserve(&self.config, rule_set.clone())?;
+            (code, launcher::launch(self, port, rule_set)?)
+        };
         let code = std::str::from_utf8(&code).expect("ASCII invite code");
         Ok(Reply::json(
             &json!({"code": code, "ticket": ticket.to_string()}),
@@ -233,21 +240,32 @@ impl Service {
 
     fn resolve(&self, address: IpAddr, request: &Resolve) -> Result<Reply, Refusal> {
         let now = (self.clock)();
-        let mut rates = self.misses.lock().expect("resolve rates");
-        if !rates.available(address, now, self.config.misses_per_minute) {
-            return Err(Refusal::TooManyRequests);
-        }
-        let matches = self.matches.lock().expect("matches");
-        if let Some(host) = invite::normalize(&request.code)
-            .and_then(|code| matches.by_code.get(&code))
-            .and_then(|port| matches.by_port.get(port))
-            && let Some(ticket) = &host.ticket
         {
-            return if request.rule_set == host.rule_set {
+            let mut rates = self.misses.lock().expect("resolve rates");
+            if !rates.available(address, now, self.config.misses_per_minute) {
+                return Err(Refusal::TooManyRequests);
+            }
+        }
+        let found = invite::normalize(&request.code).and_then(|code| {
+            if let Some(cloud) = &self.cloud {
+                cloud.resolve(code)
+            } else {
+                let matches = self.matches.lock().expect("matches");
+                let host = matches.by_port.get(matches.by_code.get(&code)?)?;
+                Some((host.rule_set.clone(), host.ticket.clone()?))
+            }
+        });
+        if let Some((rule_set, ticket)) = found {
+            return if request.rule_set == rule_set {
                 Ok(Reply::json(&json!({"ticket": ticket.to_string()})))
             } else {
                 Err(Refusal::OtherBuild)
             };
+        }
+        let now = (self.clock)();
+        let mut rates = self.misses.lock().expect("resolve rates");
+        if !rates.available(address, now, self.config.misses_per_minute) {
+            return Err(Refusal::TooManyRequests);
         }
         rates.count(address, now);
         Err(Refusal::NoSuchMatch)
@@ -290,7 +308,10 @@ impl Service {
                 self.resolve(address, &body)
             }
             ("GET", "/health") if body.is_empty() => {
-                let (used, _) = self.matches.lock().expect("matches").usage(&self.config);
+                let used = self.cloud.as_ref().map_or_else(
+                    || self.matches.lock().expect("matches").usage(&self.config).0,
+                    google_cloud::Cloud::usage,
+                );
                 Ok(Reply::json(
                     &json!({"in_use": used, "allowed": self.config.matches}),
                 ))
@@ -384,6 +405,11 @@ pub fn serve(
 ) -> io::Result<()> {
     config.validate().map_err(io::Error::other)?;
     listener.set_nonblocking(true)?;
+    let cloud = config
+        .google_cloud
+        .clone()
+        .map(google_cloud::Cloud::open)
+        .transpose()?;
     let (log, logs) = Log::open();
     let service = Arc::new(Service {
         config,
@@ -392,11 +418,15 @@ pub fn serve(
         stop: AtomicBool::new(false),
         admission: Mutex::default(),
         matches: Mutex::default(),
+        cloud,
         creates: Mutex::default(),
         misses: Mutex::default(),
     });
     service.log(format!("listening {}", listener.local_addr()?));
     let result = thread::scope(|scope| {
+        if let Some(cloud) = &service.cloud {
+            scope.spawn(|| cloud.run(&service));
+        }
         let result = loop {
             if stop() {
                 break Ok(());
