@@ -155,7 +155,7 @@
     {
       "id": "WP3",
       "name": "Prove material promotion on the first mesh submission",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "On both cooked draw paths the test distinguishes promotion one submission early, on the first mesh submission, and one submission late, regardless of scheduling gaps.",
       "items": [
         {
