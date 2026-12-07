@@ -533,13 +533,23 @@ fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh_case(path: 
             };
             assert_eq!(drawn, swapped, "{path:?} submission {submitted}");
             if swapped.is_some() {
-                let before = recorded();
+                // Other tests append to the same log in parallel, so count only this hook's lines.
+                let installed = format!("({name}) installed");
+                let records = || {
+                    recorded().map(|lines| {
+                        lines
+                            .iter()
+                            .filter(|line| line.contains(&installed))
+                            .count()
+                    })
+                };
+                let before = records();
                 let outcomes = drain(&material);
-                if let (Some(before), Some(after)) = (before, recorded()) {
-                    let added = &after[before.len()..];
-                    assert!(
-                        matches!(added, [line] if line.contains(name)),
-                        "{path:?}: capture mode must record the promotion once: {added:?}"
+                if let (Some(before), Some(after)) = (before, records()) {
+                    assert_eq!(
+                        after,
+                        before + 1,
+                        "{path:?}: capture mode must record the promotion once"
                     );
                 }
                 assert!(
