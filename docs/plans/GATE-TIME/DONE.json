@@ -1254,14 +1254,14 @@
     {
       "id": "WP28",
       "name": "Device tests are identifiable and their workspace count can only fall",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "statement": "An inventory on one pinned revision accounts for workspace, draw-probe, feature and ignored long cases by package, target, case and configuration. It identifies device-using script or doc-test paths. An unnamed device case, a CPU case in a mixed GPU binary and a feature-only case are selected according to their actual requirements. Missing and stale case entries fail the inventory check.",
           "ask": "Compare the inventory with harness discovery and the device calls through helpers. Trace the three examples and both invalid fixtures. Do the counts reconcile, with one execution destination for each required variant and the collection time recorded?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP28/audit.md",
           "verdict": "",
           "review": "",
           "id": "WP28.1"
@@ -1270,8 +1270,8 @@
           "statement": "The repository ratchet counts distinct device-requiring test cases across the workspace. Its fixtures refuse an increase and a baseline edit above the historical low, preserve the count across a rename, and record a lower ceiling after a CPU conversion.",
           "ask": "Do the four fixtures use the same classification and historical baseline as the merge guard, including a GPU case inside a mixed binary?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP28/ratchet.md",
           "verdict": "",
           "review": "",
           "check": "cd scripts && python3 -m unittest test_shape_rules test_shape_ratchet",

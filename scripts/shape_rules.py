@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import device_tests
 import evidence_store
 
 from shape_matchers import (CODE, RULES, SOURCE_SUFFIXES, dependency_sites, evidence_path_lines, game_names, limit_exempt, main_tier_lines, mask,
@@ -85,8 +86,10 @@ def inventory(root, honor_pins=False):
     sites["limit-exempt"], refused = limit_exempt(root, paths)
     sites["main-tier"] = [(LONG_TESTS, line) for line, _ in main_tier_lines(root, paths)]
     sites["test-binary"], unplanned = test_binary(root, paths, manifests)
+    sites[device_tests.RULE], unclassified = device_tests.guard(root, paths, manifests)
     refusals = [(path, line, "limit-exempt", why) for path, line, why in refused]
     refusals += [(path, line, "test-binary", why) for path, line, why in unplanned]
+    refusals += [(path, line, device_tests.RULE, why) for path, line, why in unclassified]
     for relative in paths:
         path = Path(relative)
         if not path.parts or path.parts[0] not in {"crates", "examples", "tools", "scripts"}:
@@ -151,6 +154,11 @@ def inventory(root, honor_pins=False):
     return {"schema": 1, "rules": counts}, sites, pins
 
 
+def history_key(rule, version):
+    # This workspace ceiling never resets on a version change.
+    return rule, None if rule == device_tests.RULE else version
+
+
 def history_errors(root, baseline, sites=None):
     if not owns_history(root):
         return [], "shape_rules: no Git history; tree counts only"
@@ -167,13 +175,13 @@ def history_errors(root, baseline, sites=None):
             continue
         past = json.loads(shown.stdout)
         for rule, entry in past["rules"].items():
-            key = (rule, entry["version"])
+            key = history_key(rule, entry["version"])
             total = sum(entry["files"].values())
             if key not in lows or total <= lows[key][0]:
                 lows[key] = (total, entry["files"], revision)
     errors = []
     for rule, entry in baseline["rules"].items():
-        low = lows.get((rule, entry["version"]))
+        low = lows.get(history_key(rule, entry["version"]))
         total = sum(entry["files"].values())
         if low and total > low[0]:
             errors.append(f"{rule}: total {total} exceeds historical low {low[0]} at {low[2]}")

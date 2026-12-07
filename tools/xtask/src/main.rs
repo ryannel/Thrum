@@ -1,6 +1,7 @@
 //! Small host-only contributor command runner.
 
 use std::{
+    collections::BTreeMap,
     env,
     error::Error,
     io::Write,
@@ -560,6 +561,7 @@ fn nextest_version(text: &str) -> Option<(u64, u64, u64)> {
 struct CheckRecord {
     steps: Vec<(String, std::time::Duration, bool)>,
     tests: Vec<TestTime>,
+    requirements: TestRequirements,
     /// Each test the limit stopped and its second run alone.
     reruns: Vec<Rerun>,
     rerun_limit: RerunLimit,
@@ -769,27 +771,65 @@ impl CheckRecord {
                 writeln!(out, "{line}")?;
             }
         }
-        for line in summed_times(&self.tests) {
+        for line in summed_times(&self.tests, &self.requirements) {
             writeln!(out, "{line}")?;
         }
         Ok(())
     }
 }
 
-/// Whether a test counts as a GPU test in the closing lines: its binary or its name says `gpu` or
-/// `metal`, as GATE-TIME's measurement of 21 November counted them. A GPU test named otherwise is not
-/// counted.
-fn gpu_named(test: &TestTime) -> bool {
-    let name = test.name.to_ascii_lowercase();
-    name.contains("gpu") || name.contains("metal")
+/// Exact Nextest case identities, split by the two builds the check reports.
+#[derive(Default)]
+struct TestRequirements {
+    workspace: BTreeMap<String, bool>,
+    draw_probe: BTreeMap<String, bool>,
 }
 
-/// The two closing lines on the tests' time: the summed time of every test the run ran, and of its
-/// GPU tests. Reports only; nothing fails on either.
-fn summed_times(tests: &[TestTime]) -> [String; 2] {
-    let all = tests.iter().fold(0.0_f64, |sum, test| sum + test.seconds);
-    let gpu: Vec<&TestTime> = tests.iter().filter(|test| gpu_named(test)).collect();
-    let gpu_seconds = gpu.iter().fold(0.0_f64, |sum, test| sum + test.seconds);
+impl TestRequirements {
+    fn from_inventory(text: &str) -> Self {
+        let mut result = Self::default();
+        for row in text.lines().filter(|row| !row.starts_with('#')) {
+            let fields = row.split('\t').collect::<Vec<_>>();
+            let [binary, name, requirement, variants, _] = fields.as_slice() else {
+                continue;
+            };
+            for variant in variants.split(", ") {
+                let map = match variant {
+                    "workspace" => &mut result.workspace,
+                    "draw-probe" => &mut result.draw_probe,
+                    _ => continue,
+                };
+                map.insert(format!("{binary} {name}"), *requirement == "device");
+            }
+        }
+        result
+    }
+
+    fn device(&self, test: &TestTime) -> Option<bool> {
+        let map = if test.probe {
+            &self.draw_probe
+        } else {
+            &self.workspace
+        };
+        map.get(&test.name).copied()
+    }
+}
+
+/// The two closing lines on the tests' time: every test and the device subset.
+/// Reports only. The repository guard validates the inventory separately.
+fn summed_times(tests: &[TestTime], requirements: &TestRequirements) -> [String; 2] {
+    let (mut all, mut gpu_seconds, mut gpu, mut unknown) = (0.0, 0.0, 0, 0);
+    for test in tests {
+        all += test.seconds;
+        match requirements.device(test) {
+            Some(true) => {
+                gpu += 1;
+                gpu_seconds += test.seconds;
+            }
+            Some(false) => {}
+            None => unknown += 1,
+        }
+    }
     let share = if all > 0.0 {
         100.0 * gpu_seconds / all
     } else {
@@ -802,9 +842,8 @@ fn summed_times(tests: &[TestTime]) -> [String; 2] {
             tests.len()
         ),
         format!(
-            "GPU tests' summed time: {gpu_seconds:.1} s over {} tests, {share:.0}% of the summed time; a GPU \
-             test here is one whose binary or name says `gpu` or `metal`, so one named otherwise is not counted",
-            gpu.len()
+            "GPU tests' summed time: {gpu_seconds:.1} s over {gpu} tests, {share:.0}% of the summed time; \
+             workspace device-test inventory, {unknown} unclassified results"
         ),
     ]
 }
@@ -814,14 +853,8 @@ fn summed_times(tests: &[TestTime]) -> [String; 2] {
 /// `CARGO_TARGET_DIR` says, and the check reads its JUnit report from here.
 const NEXTEST_STORE: &str = "target/nextest";
 
-/// The draw-probe pass runs only the cooked-asset tests that assert on the draw probe; the
-/// workspace pass runs every cooked-asset test against the production build.
-const DRAW_PROBE_TESTS: &[&str] = &[
-    "a_fetched_edit_swaps_in_and_reuses_unchanged_products",
-    "a_publication_larger_than_staging_streams_through_the_bounded_ring",
-    "a_newer_publication_supersedes_an_upload_still_being_filled",
-    "adapter_less_public_host_selects_direct",
-];
+/// The second cooked-asset build runs the cases that assert on the draw probe.
+const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 
 /// `./dev check`: run the required steps and report the time of each step that ran and the
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
@@ -832,6 +865,9 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
     let store = root.join(NEXTEST_STORE);
     let mut record = CheckRecord {
         started: Some(started),
+        requirements: TestRequirements::from_inventory(&std::fs::read_to_string(
+            root.join(".config/device-tests.tsv"),
+        )?),
         admit_first_pass: !all
             && cfg!(target_os = "macos")
             && env::var_os("THRUM_MERGE_CAPACITY_DIR").is_some(),
@@ -957,7 +993,18 @@ fn run_check_step(
 
 fn draw_probe_tests(record: &mut CheckRecord, store: &Path) -> TaskResult {
     // Qualification-only observations inspect the real bound buffers and commands.
-    let filter = DRAW_PROBE_TESTS
+    let names = std::fs::read_to_string(DRAW_PROBE_TESTS)?;
+    let names = names
+        .lines()
+        .filter_map(|line| {
+            let name = line.split('#').next()?.trim();
+            (!name.is_empty()).then_some(name)
+        })
+        .collect::<Vec<_>>();
+    if names.is_empty() {
+        return Err("draw-probe case list is empty".into());
+    }
+    let filter = names
         .iter()
         .map(|name| format!("test(={name})"))
         .collect::<Vec<_>>()
@@ -979,10 +1026,10 @@ fn draw_probe_tests(record: &mut CheckRecord, store: &Path) -> TaskResult {
     )?;
     let ran = record.tests.len() - before;
     // The report was read, so a count other than the list's is a renamed or removed test.
-    if ran != DRAW_PROBE_TESTS.len() {
+    if ran != names.len() {
         return Err(format!(
             "the draw-probe pass ran {ran} tests where it names {}; a test it names was renamed or removed",
-            DRAW_PROBE_TESTS.len()
+            names.len()
         )
         .into());
     }
@@ -1189,12 +1236,13 @@ mod tests {
     }
 
     use super::{
-        NEXTEST_STORE, RerunLimit, TestTime, feature_test_command, junit_times, main_tier_list,
-        nextest_version, passes_after_reruns, rerun_filter, rerun_lines, reruns, summed_times,
+        NEXTEST_STORE, RerunLimit, TestRequirements, TestTime, feature_test_command, junit_times,
+        main_tier_list, nextest_version, passes_after_reruns, rerun_filter, rerun_lines, reruns,
+        summed_times,
     };
     use crate::nextest::strip_filters;
 
-    /// The closing lines add every test's time, and the times of those named `gpu` or `metal`.
+    /// Device time follows exact case and variant, not the name of the test or its target.
     #[test]
     fn summed_times_add_every_test_and_the_gpu_named_ones() {
         let test = |name: &str, seconds: f64, probe: bool| TestTime {
@@ -1205,27 +1253,28 @@ mod tests {
             retry: None,
             probe,
         };
+        let requirements = TestRequirements::from_inventory(concat!(
+            "thrum-render::mixed\tpublication\tdevice\tworkspace, draw-probe\tsource.rs\n",
+            "thrum-render::mixed\tparse_gpu_layout\tcpu\tworkspace\tsource.rs\n",
+            "thrum-render::mixed\tparse_gpu_layout\tdevice\tdraw-probe\tsource.rs\n",
+        ));
         let tests = [
-            test("thrum-sea::frames_gpu wind_change", 3.0, false),
-            test("thrum-render metal::pipeline_cache_survives", 1.5, false),
-            test("v1-game::cooked_assets_gpu adapter_less", 0.5, true),
-            test("thrum-core::clock advances", 5.0, false),
-            test("thrum-render::contracts GPU_upper_case", 2.0, false),
+            test("thrum-render::mixed publication", 3.0, false),
+            test("thrum-render::mixed parse_gpu_layout", 5.0, false),
+            test("thrum-render::mixed parse_gpu_layout", 2.0, true),
+            test("thrum-render::mixed unknown", 2.0, false),
         ];
-        let [all, gpu] = summed_times(&tests);
+        let [all, gpu] = summed_times(&tests, &requirements);
         assert!(
-            all.starts_with("tests' summed time: 12.0 s over the 5 tests cargo-nextest ran"),
+            all.starts_with("tests' summed time: 12.0 s over the 4 tests cargo-nextest ran"),
             "{all}"
         );
         assert!(
-            gpu.starts_with("GPU tests' summed time: 7.0 s over 4 tests, 58% of"),
+            gpu.starts_with("GPU tests' summed time: 5.0 s over 2 tests, 42% of"),
             "{gpu}"
         );
-        assert!(
-            gpu.contains("binary or name says `gpu` or `metal`"),
-            "{gpu}"
-        );
-        let [none, none_gpu] = summed_times(&[]);
+        assert!(gpu.contains("1 unclassified results"), "{gpu}");
+        let [none, none_gpu] = summed_times(&[], &requirements);
         assert!(
             none.starts_with("tests' summed time: 0.0 s over the 0 tests cargo-nextest ran"),
             "{none}"

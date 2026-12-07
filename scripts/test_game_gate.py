@@ -41,7 +41,7 @@ test_role="support"
 [boundaries]
 proving_ground="scratch-game"
 ''')
-        for script in ("game_gate.py", "shape_rules.py", "shape_matchers.py", "evidence_store.py"):
+        for script in ("game_gate.py", "shape_rules.py", "shape_matchers.py", "evidence_store.py", "device_tests.py"):
             self.write(self.engine / "scripts" / script, (ROOT / "scripts" / script).read_text())
         self.init(self.engine)
         self.manifest = '[package]\nname="scratch-game"\nversion="0.1.0"\nedition="2021"\n[dependencies]\nengine={path="../../thrum/crates/engine"}\n'

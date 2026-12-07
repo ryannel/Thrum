@@ -129,6 +129,15 @@ Cargo feature. Those feature tests are built and linted before a merge and run o
 selected Rust tests side by side with cargo-nextest, every doc test, and the game's draw-probe tests when
 `v1-game` is selected. An unchanged crate's build is reused.
 
+[The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
+test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.
+Run `python3 scripts/device_tests.py discover tmp/device-inventory` and
+`python3 scripts/device_tests.py verify tmp/device-inventory` to reconcile classifications against the Mac
+harness lists without running the tests. The repository guard checks source anchors on every merge and
+holds the workspace-wide distinct device case count at or below its historical low. Use
+`python3 scripts/shape_rules.py tighten` after a count falls. Scripts that launch device proofs are
+[listed separately](.config/device-test-paths.tsv).
+
 **Merge Cargo cache on macOS.** Orchestrate's configured command can check an equivalent committed candidate in
 one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge-cargo/checkout`. Cargo keeps its
 normal `target/` there. The cache holds an exclusive lease through the check and cleanup, with one candidate

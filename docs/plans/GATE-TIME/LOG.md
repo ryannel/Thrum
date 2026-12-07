@@ -557,3 +557,10 @@
   landings against the existing median and overrun bounds.
 - 2026-12-07 Review suggestion accepted. WP31 cites the V1 CPU cases for publication against full extraction
   and physical-slot retirement and reuse so the two-slot proof can build on their existing assertions.
+- 2026-12-07 WP28 registered 903 distinct device cases across the workspace, independent of touched
+  packages and repeated build variants. The same case classification drives the check's GPU timing
+  report and the historical-low guard. The Mac audit matched 3,648 case/configuration entries across
+  all 20 builds, and the four count controls passed. A second Mac audit traced the status-switch device
+  request and seven CPU cases, and separated the opt-in water-cloud capture from its inert workspace run.
+  No test tier changed.
+  [Inventory and check evidence](../../../.orchestrate/evidence/GATE-TIME/WP28/audit.md).

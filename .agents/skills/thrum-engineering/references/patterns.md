@@ -215,6 +215,18 @@ let texels = target.read(&device, &queue);
 A test whose subject is a size, such as a resize or a tiled recipe, keeps its own target and says why in a
 comment. A plan item that adds a GPU test says what only the device shows.
 
+The `device-tests` rule counts distinct registered device cases across the whole workspace.
+Update [the test inventory](../../../../.config/device-tests.tsv) when a test is added, moved, renamed,
+changes device requirement, or changes the build in which it runs. Classify by what the case actually
+does through helpers and subprocesses, not by its name or target. A device case uses one slot even if
+multiple configurations execute it. A CPU conversion lowers the ceiling after
+`python3 scripts/shape_rules.py tighten`. An edit to the stored count cannot raise an earlier low.
+Use `python3 scripts/device_tests.py discover tmp/device-inventory` and then
+`python3 scripts/device_tests.py verify tmp/device-inventory` on the Mac to reconcile with the actual
+harnesses when changing a test configuration. The ordinary repository guard checks source anchors
+and the count without compiling another test build. Record standalone device proof paths in
+[the path inventory](../../../../.config/device-test-paths.tsv), separately from the harness count.
+
 <a id="simulated-time"></a>
 
 *Step simulated time, never wait on the clock.* The engine's clock takes time as an argument, so a test that

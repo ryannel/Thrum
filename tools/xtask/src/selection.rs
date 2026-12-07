@@ -30,6 +30,10 @@ const SHARED_INPUTS: &[(&str, &str)] = &[
     ("dev.ps1", "`./dev` itself"),
     ("tools/xtask/", "`tools/xtask`, the check itself"),
     (".config/long-tests.txt", "the test runner's configuration"),
+    (
+        ".config/draw-probe-tests.txt",
+        "the test runner's configuration",
+    ),
     (".config/nextest.toml", "the test runner's configuration"),
 ];
 
@@ -700,6 +704,7 @@ mod tests {
             "tools/xtask/src/main.rs",
             "tools/xtask/Cargo.toml",
             ".config/long-tests.txt",
+            ".config/draw-probe-tests.txt",
             ".config/nextest.toml",
         ] {
             let why = whole(&picked(&["crates/thrum-rain-model/src/lib.rs", path])).to_owned();

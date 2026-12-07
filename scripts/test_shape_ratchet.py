@@ -111,6 +111,71 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(recorded, shapes.inventory(self.root)[0])
         self.assertEqual(sum(recorded["rules"]["string-errors"]["files"].values()), 2)
 
+    def _device_cases(self, *cases):
+        self.write("crates/engine/tests/it.rs", "\n".join(
+            f"#[test]\nfn {name}() {{ {body} }}" for name, body, _ in cases
+        ))
+        self.write(shapes.device_tests.INVENTORY, "\n".join(
+            f"engine::it\t{name}\t{requirement}\tworkspace\tcrates/engine/tests/it.rs"
+            for name, _, requirement in cases
+        ))
+        self.write(shapes.device_tests.PATHS, "# no script or doc device paths\n")
+
+    def _register_device_cases(self):
+        # The repository had no device rule before the inventory was registered.
+        baseline_path = self.root / shapes.BASELINE
+        previously = json.loads(baseline_path.read_text())
+        del previously["rules"]["device-tests"]
+        shapes.save_baseline(baseline_path, previously)
+        self.git("add", ".")
+        self.git("commit", "--amend", "--no-edit", "-q")
+        gpu = ("publication", "open_device();", "device")
+        cpu = ("parse_layout", "parse();", "cpu")
+        self._device_cases(gpu, cpu)
+        self.assertEqual(self.tighten(), [])
+        self.commit()
+        return gpu, cpu
+
+    def test_device_count_refuses_an_increase_in_a_mixed_target(self):
+        gpu, cpu = self._register_device_cases()
+        added = ("new_publication", "open_device();", "device")
+        self._device_cases(gpu, cpu, added)
+        self.assertIn("device-tests: total 2 exceeds historical low 1", "\n".join(self.tighten()))
+
+    def test_device_count_stays_the_same_when_a_case_is_renamed(self):
+        gpu, cpu = self._register_device_cases()
+        renamed = ("submitted_publication", gpu[1], gpu[2])
+        self._device_cases(renamed, cpu)
+        self.assertEqual(self.tighten(), [])
+        self.commit()
+        self.assertEqual(self.check(), [])
+        self.assertEqual(shapes.inventory(self.root)[0]["rules"]["device-tests"]["files"],
+                         {"crates/engine/tests/it.rs": 1})
+
+    def test_device_count_records_the_lower_ceiling_after_cpu_conversion(self):
+        gpu, cpu = self._register_device_cases()
+        self._device_cases((gpu[0], "compare_cpu_publications();", "cpu"), cpu)
+        self.assertEqual(self.tighten(), [])
+        self.commit()
+        self.assertEqual(self.check(), [])
+        self.assertEqual(shapes.inventory(self.root)[0]["rules"]["device-tests"]["files"], {})
+        self._device_cases(gpu, cpu)
+        self.assertIn("device-tests: total 1 exceeds historical low 0", "\n".join(self.tighten()))
+
+    def test_device_count_refuses_a_baseline_edit_above_the_historical_low(self):
+        gpu, cpu = self._register_device_cases()
+        original = shapes.inventory(self.root)[0]
+        self._device_cases((gpu[0], "compare_cpu_publications();", "cpu"), cpu)
+        self.assertEqual(self.tighten(), [])
+        self.commit()
+
+        # Only the baseline is inflated, and even a version edit does not reset this rule.
+        original["rules"]["device-tests"]["version"] += 1
+        shapes.save_baseline(self.root / shapes.BASELINE, original)
+        self.assertIn("device-tests: total 1 exceeds historical low 0", "\n".join(self.check()))
+        self.commit()
+        self.assertIn("device-tests: total 1 exceeds historical low 0", "\n".join(self.check()))
+
     def test_new_rule_and_version_start_history(self):
         baseline = json.loads((self.root / shapes.BASELINE).read_text())
         del baseline["rules"]["path-attribute"]

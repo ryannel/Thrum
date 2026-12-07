@@ -26,6 +26,7 @@ RULES = {
     "test-readback": (1, "tests", "read back with thrum_test_support::readback::{buffer, texture}, or append a Readback to the encoder under test and wait on its submission"),
     "test-deadline": (1, "tests", "wait with thrum_test_support::wait::until, which fails the test at its deadline"),
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
+    "device-tests": (1, "logic-without-a-device", "classify the exact case and every build in .config/device-tests.tsv; move logic to the CPU and run shape_rules.py tighten when the device count falls"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
     # Raise the version only in a landing that a done-when item asks for: a new version starts its count again.
     # Version 2: GATE-TIME M3.1 and M3.4 mark the water scene's moored foam run, moored wake tests and float off track.

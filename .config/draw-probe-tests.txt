@@ -1,0 +1,5 @@
+# The extra v1-game cooked-asset cases that assert on the draw probe.
+a_fetched_edit_swaps_in_and_reuses_unchanged_products
+a_publication_larger_than_staging_streams_through_the_bounded_ring
+a_newer_publication_supersedes_an_upload_still_being_filled
+adapter_less_public_host_selects_direct

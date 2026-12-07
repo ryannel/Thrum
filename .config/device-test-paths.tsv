@@ -1,0 +1,93 @@
+# Path	Existing destination	Device work (separate from the distinct harness-case count)
+scripts/apple_archive_proof.py	module proof	Metal pipeline archive round trip
+scripts/apple_creation_proof.py	module proof	Metal pipeline creation captures
+scripts/apple_display_proof.py	module proof	Native renderer presentation runs
+scripts/apple_fullscreen_proof.py	module proof	Native renderer presentation runs
+scripts/apple_governor_proof.py	module proof	Native window arms and renderer load
+scripts/apple_metallib_proof.py	module proof	Native Metal library and pipeline loading
+scripts/apple_output_scale_proof.py	module proof	Native renderer presentation runs
+scripts/apple_paired_proof.py	module proof	Native renderer paired arms
+scripts/apple_presentation.py	module proof	Native or simulator submitted presentation
+scripts/apple_tile_m0.py	module proof	Apple tile scenes and Metal comparison
+scripts/apple_tile_m1.py	exact-images	Native tile image capture and parity
+scripts/apple_tile_m2.py	exact-images	Native tile image capture and parity
+scripts/atmosphere_chart_cost.py	module proof	Native cloud chart and atmosphere capture subprocess
+scripts/atmosphere_cost.py	module proof	Native atmosphere timing subprocess
+scripts/capture_admission_proof.py	module proof	Metal admission and readback
+scripts/capture_cloud_library.py	module proof	Offscreen cloud renderer
+scripts/capture_mesh_rows.py	module proof	T2 native capture through live cooked edits
+scripts/capture_v1_browser.mjs	browser proof	Chrome WebGPU canvas captures
+scripts/capture_v1_runtime.py	module proof	Native window and offscreen renderer
+scripts/capture_v1_simulator.py	simulator proof	iOS simulator renderer
+scripts/capture_water.py	module proof	Water scene offscreen renderer
+scripts/check_background_windows.py	module proof	AppKit window proof that submits Metal frames
+scripts/check_clouds_browser.mjs	browser proof	WebGPU cloud scene checks
+scripts/check_content_edits_browser.mjs	browser proof	WebGPU draw after content edits
+scripts/check_content_edits_native.py	module proof	Native draw after content edits
+scripts/check_environment_browser.mjs	browser proof	WebGPU environment scene checks
+scripts/check_interface_browser.mjs	browser proof	WebGPU interface scene checks
+scripts/check_interface_modal_browser.mjs	browser proof	WebGPU interface scene checks
+scripts/check_interface_status_browser.mjs	browser proof	WebGPU interface scene checks
+scripts/check_interface_text_browser.mjs	browser proof	WebGPU interface scene checks
+scripts/check_lent_browser.mjs	browser proof	WebGPU lent product checks
+scripts/check_mesh_rows_browser.mjs	browser proof	WebGPU mesh row checks
+scripts/check_mirror_browser.mjs	browser proof	WebGPU mirror scene checks
+scripts/check_rain_valley_browser.mjs	browser proof	WebGPU rain scene checks
+scripts/check_sprite_sheets_browser.mjs	browser proof	WebGPU sprite sheet checks
+scripts/check_sprites_browser.mjs	browser proof	WebGPU sprite renderer checks
+scripts/check_starter_browser.mjs	browser proof	WebGPU starter renderer checks
+scripts/check_starter_live_reload.py	module proof	Native scene follows live reload
+scripts/check_taau_browser.mjs	browser proof	WebGPU TAAU checks
+scripts/check_temporal_browser.mjs	browser proof	WebGPU temporal checks
+scripts/check_v1_browser.mjs	browser proof	WebGPU game checks
+scripts/check_water_browser.mjs	browser proof	WebGPU water scene checks
+scripts/cloud_cadence_capture.py	module proof	Native cloud cadence capture
+scripts/cloud_cost.py	module proof	Native cloud timing runs including the opt-in capture_selected_water_weather case
+scripts/content_loop_proof.py	module proof	Live rendered edit endpoints
+scripts/cooked_draw_browser.mjs	browser proof	WebGPU cooked draw
+scripts/cooked_draw_cost.py	module proof	Native cooked draw probe subprocess
+scripts/cooked_draw_indirect.py	module proof	Subprocess runs the native draw probe
+scripts/cooked_draw_ios_sim.py	simulator proof	iOS cooked draw
+scripts/cooked_draw_parity.py	module proof	Native and browser submitted draw comparison
+scripts/culling_cost.py	module proof	Native render route with capture disabled
+scripts/effect_graph_limits.mjs	browser proof	Chrome WebGPU storage limits and submission
+scripts/environment_products.py	module proof	Native and browser atmosphere parity and cost
+scripts/exact_baselines.py	exact-images	Verify dispatches native and browser captures; guard is CPU-only
+scripts/exact_baselines_native.py	exact-images	Native renderer subprocesses selected by the baseline registry
+scripts/exact_images_dispatch.py	exact-images	Dispatcher verifies a rendered-image record
+scripts/game_sdk_proof.py	module proof	Named SDK native and browser rendering arms
+scripts/game_ui.py	module proof	Native and WebGPU UI scenes
+scripts/game_ui_crowd.py	module proof	Native and WebGPU crowd UI scenes
+scripts/game_ui_crowd_browser.mjs	browser proof	WebGPU Crowd page input and submitted pixels
+scripts/game_ui_menu.py	module proof	Live Mac rendered menu
+scripts/game_ui_sim.py	simulator proof	iOS V1 interface witness
+scripts/game_ui_status.py	module proof	Native submitted status frames and cost
+scripts/host_overload.py	simulator proof	Booted simulator app under render load
+scripts/host_witness/run_live_witness.py	module proof	Native view and Metal loss witness subprocesses
+scripts/mesh_stage_capture.py	module proof	Metal native and fallback scenes
+scripts/mesh_stage_cost.py	module proof	Release draw-probe measurement
+scripts/mesh_stage_proof.py	module proof	Serial Metal draw-probe cases excluded by the main-tier list
+scripts/native_motion_schedule.py	native-motion	Native numbered-frame and renderer qualification
+scripts/prove_sprite_sheets_mac.py	module proof	Native submitted sprites
+scripts/prove_vegetation_stand.py	module proof	Native vegetation scene
+scripts/qualify_mac_m2.py	module proof	Attended native Metal window and trace arms
+scripts/rain_cost.py	module proof	Native offscreen rain and yard passes
+scripts/rain_valley_cost.py	module proof	Rendered valley timing
+scripts/ray_tracing_cost.py	module proof	Runs ignored Metal ray timing cases
+scripts/ray_tracing_proof.py	module proof	Native ray rendering witnesses
+scripts/recipe_cost.py	module proof	Native Metal recipe benchmark subprocess
+scripts/render2d.py	module proof	Native and browser sprite qualification
+scripts/render2d_crisp.py	module proof	Native sprite qualification
+scripts/render2d_crowd.py	module proof	Native and browser sprite qualification
+scripts/render2d_crowd_browser.mjs	browser proof	Chrome WebGPU Crowd replay
+scripts/render2d_edr.py	module proof	Native extended-range sprite qualification
+scripts/render2d_sim.py	simulator proof	iOS sprite qualification
+scripts/review_interface_menu.py	module proof	T2 rendered Mac menu interaction
+scripts/run_v1_showcase.py	module proof	Native, simulator and browser render witnesses including ignored reconstruction cases
+scripts/session_windowed.py	module proof	Native and browser game render endpoints
+scripts/showcase_cost_capture.py	module proof	Native showcase render timing
+scripts/showcase_frames.py	native-motion	Native renderer captures
+scripts/sweep_v1_exit.py	module proof	Native V1 scene sweep
+scripts/view_volume.py	module proof	Native and browser view-volume captures
+scripts/view_volume_ridge.py	module proof	Native ridge view-volume captures
+scripts/water_cost.py	module proof	Native water scene cost

@@ -41,6 +41,66 @@ class Fixture(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(shapes.check(self.root, rule, [path]), [])
 
+    def test_device_inventory_uses_case_and_variant_not_binary_names(self):
+        inventory = shapes.device_tests
+        source = "crates/engine/tests/it.rs"
+        self.write(source, """#[test]
+fn publication() { open_device(); }
+#[test]
+fn parse_gpu_layout() { parse(); }
+#[cfg_attr(feature = "trace", test)]
+fn measure() { open_device(); }
+#[cfg(any(feature = "trace", test))]
+pub fn open_device() {}
+""")
+        self.write(".config/long-tests.txt", "engine features=trace it\n")
+        self.write(inventory.PATHS, "# none\n")
+        first = f"engine::it\tpublication\tdevice\tworkspace, feature:engine:trace\t{source}\n"
+        second = f"engine::it\tparse_gpu_layout\tcpu\tworkspace, feature:engine:trace\t{source}\n"
+        third = f"engine::it\tmeasure\tdevice\tfeature:engine:trace\t{source}\n"
+        self.write(inventory.INVENTORY, first + second + third)
+        entries = inventory.load(self.root)
+        suites = {(variant, "engine::it", name)
+                  for variant, names in [("workspace", ["publication", "parse_gpu_layout"]),
+                                         ("feature:engine:trace", ["publication", "parse_gpu_layout", "measure"])]
+                  for name in names}
+        self.assertEqual(inventory.compare(entries, suites), [])
+        self.assertEqual(inventory.select(entries, "workspace", device=True), {("engine::it", "publication")})
+        self.assertEqual(inventory.select(entries, "workspace", device=False), {("engine::it", "parse_gpu_layout")})
+        self.assertEqual(inventory.select(entries, "feature:engine:trace", device=True),
+                         {("engine::it", "publication"), ("engine::it", "measure")})
+        self.assertEqual(len(self.sites(inventory.RULE)), 2)  # Publication appears in two builds.
+
+        self.write(inventory.INVENTORY, first + second)
+        self.assertEqual(inventory.compare(inventory.load(self.root), suites),
+                         ["missing classification: feature:engine:trace engine::it measure"])
+        self.assertIn("missing classification for measure", "\n".join(shapes.check(self.root)))
+        self.write(inventory.INVENTORY, first + second + third.replace("measure", "removed"))
+        self.assertEqual(inventory.compare(inventory.load(self.root), suites),
+                         ["missing classification: feature:engine:trace engine::it measure",
+                          "stale classification: feature:engine:trace engine::it removed"])
+        self.assertIn("stale test anchor", "\n".join(shapes.check(self.root)))
+        self.write(inventory.INVENTORY, first + first + second + third)
+        with self.assertRaisesRegex(ValueError, "ambiguous classification"):
+            inventory.load(self.root)
+
+    def test_device_discovery_preserves_ignored_cases_but_selects_only_long_ones_for_release(self):
+        inventory = shapes.device_tests
+        raw = {"rust-suites": {"engine::it": {"status": "listed", "testcases": {
+            "layout": {"ignored": False},
+            "samples": {"ignored": True},
+        }}}}
+        self.assertEqual(list(inventory.nextest_cases(raw, "workspace", None, None)),
+                         [("workspace", "engine::it", "layout"), ("ignored:workspace", "engine::it", "samples")])
+        variant = "long:engine:it:release"
+        self.assertEqual(list(inventory.nextest_cases(raw, variant, True, None)),
+                         [(variant, "engine::it", "samples")])
+        self.assertEqual(list(inventory.nextest_cases(raw, "draw-probe", None, {"layout"})),
+                         [("draw-probe", "engine::it", "layout")])
+        raw["rust-suites"]["engine::it"]["status"] = "skipped"
+        with self.assertRaisesRegex(ValueError, "was not listed"):
+            list(inventory.nextest_cases(raw, "workspace", None, None))
+
     def test_string_errors(self):
         self.pair("string-errors", "pub async fn load() -> Result<\n Vec<(u8, u8)>, String\n> { todo!() }",
                   "pub async fn load() -> Result<Vec<(u8, u8)>, LoadError> { todo!() }")
@@ -740,7 +800,7 @@ slow-timeout = { period = "10s" }
 
     def test_the_pattern_entries_exist_and_name_their_rules(self):
         patterns = (Path(shapes.ROOT) / shapes.PATTERNS).read_text()
-        for rule in ("limit-exempt", "main-tier", "test-binary"):
+        for rule in ("limit-exempt", "main-tier", "test-binary", "device-tests"):
             section = shapes.RULES[rule][1]
             self.assertIn(f'<a id="{section}"></a>', patterns)
             entry = patterns.split(f'<a id="{section}"></a>', 1)[1].split("<a id=", 1)[0]
