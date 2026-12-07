@@ -90,7 +90,7 @@
     {
       "id": "WP5",
       "name": "See the shoulder fir\u2019s boughs overlap on the backlit forest walk",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -103,8 +103,8 @@
           "inspect": "Run the restored walking delivery on Mac Metal in the grove at 34c61cd0c62e, with its camera, plantings, low Sun and WP4 close spruce. View the T2 fixed still-air take and the realtime crosswind walk on the cutout path at normal size and 1\u00d7 speed. 1. Could this shoulder fir beside the spruce belong in the backlit forest on the Mount Shann approach? 2. As the camera turns from 4.8 to 5.6 s, can you follow a projecting bough across foliage farther back, with drooping shoots at different depths? 3. In the 7.6 s hold, do overlapping boughs give the middle and lower crown weight, with irregular openings that let you distinguish it from the trees behind? Adjoining shaded boughs may share a dark mass.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP5/fourth/inspection.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -113,8 +113,8 @@
           "inspect": "Run the restored walking delivery on hardware Chrome WebGPU in the grove at 34c61cd0c62e, with its camera, plantings, low Sun and WP4 close spruce. View the T2 fixed still-air take and the realtime crosswind walk on the cutout path at normal size and 1\u00d7 speed. 1. Could this shoulder fir beside the spruce belong in the backlit forest on the Mount Shann approach? 2. As the camera turns from 4.8 to 5.6 s, can you follow a projecting bough across foliage farther back, with drooping shoots at different depths? 3. In the 7.6 s hold, do overlapping boughs give the middle and lower crown weight, with irregular openings that let you distinguish it from the trees behind? Adjoining shaded boughs may share a dark mass.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP5/fourth/inspection.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP5-review.md"
         },
         {
           "id": "WP5.3",
@@ -123,8 +123,8 @@
           "ask": "Trace the Mac and Chrome take receipts to their target publications. Does a clean restore of each reproduce the recorded mesh, material, texture and mask hashes, including the cutout drawn on that target and the retained WP4 spruce? Trace the fir to its editable master, bake recipe and redistribution record. At the planted root and the projecting fork, do geometry and cutout agree on pivot, scale and principal boughs? On each cooked deforming mesh, do base-level linear UV0 samples reproduce the zero root and the two marked tips\u2019 distinct authored weights?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP5/fourth/restore-trace.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP5-review.md"
         }
       ],
       "failed_reviews": 0,

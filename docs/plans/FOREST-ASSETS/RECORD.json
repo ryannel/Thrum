@@ -296,7 +296,35 @@
     },
     "WP5": {
       "definitions": "4d157de1743a1c01e75273c17bc2b53194f1363eca4519c8bee31feadb64f982",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "0f328fea9ed3ce2cae7e1e9059b2c56f5a3a628d",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass"
+          },
+          "summary": "WP5 passes all three items. On Mac Metal and hardware Chrome, the projecting fir bough crosses the darker rear tree during the turn, and the opening beneath it remains visible when the camera stops. Fresh restores reproduced the exact publication drawn on both targets, including the retained spruce and the fir\u2019s two distinct tip weights.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 120410,
+            "cached": 8349440,
+            "output": 20731,
+            "turns": 1
+          },
+          "at": "2026-12-07T08:01:35Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoul",
@@ -327,6 +355,13 @@
           "output": 87121,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0f328fea9ed3ce2cae7e1e9059b2c56f5a3a628d",
+        "review": ".orchestrate/evidence/FOREST-ASSETS/WP5-review.md",
+        "checked": "17efa7cf2f866a09683778545d1c5ac8ccc7147d",
+        "at": "2026-12-07T08:01:35Z"
       }
     }
   },
