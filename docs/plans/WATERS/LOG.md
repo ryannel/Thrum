@@ -2841,3 +2841,10 @@
   shore film and mouthless sea maps stay unchanged. Verified on Apple M3 Max Metal: the 2 m pan
   and matched stills remove the dark band, the 40 m hill and Trade views hold, and WP34.2 passes.
   [WP34 evidence](../../../.orchestrate/evidence/WATERS/WP34/continuation/README.md)
+- 2026-12-07 WP34 review fix (`e0a20a4ea`): gated the mouth local-reflection fill by roughness
+  (`1.0 - still`), kept `trace_bodies` and `scene_reflection` available across the `0.10 m`
+  departure threshold whenever the fill is active, and bounded the flat sea-receiver side of
+  `mouth_reflection_weight` to one join length (`12 m`). Verified on Apple M3 Max Metal across
+  Calm (step and bleaching eliminated), Breeze, Strong, Trade (matched stills, 80-frame 1× pan,
+  40 m hill, byte-identical WP14.4 Trade island), and WP34.2.
+  [WP34 calm-fix evidence](../../../.orchestrate/evidence/WATERS/WP34/continuation/calm-fix/README.md)
