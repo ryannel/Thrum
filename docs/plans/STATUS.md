@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 46 modules done · 23 in progress · 2 to come
+22 of 46 modules done · 22 in progress · 2 to come
 
 ### Needs you now
 
@@ -354,7 +354,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Light the relief of near rock on a cooked slope (COOKED-DRAW WP2): Ready for Review · [plan](COOKED-DRAW/PLAN.md) · [latest review](../../.orchestrate/evidence/COOKED-DRAW/WP2-review.md)
 - The reviewed exit lighting and SDR highlights ship with verified references (APPLE-TILE WP18): Not Started · [plan](APPLE-TILE/PLAN.md)
 - The channel keeps the reflected bank as it meets the sea (WATERS WP34): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP34-review.md)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP42-review.md)
@@ -362,10 +361,12 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Shared render changes get a GPU check under one minute before review (GATE-TIME WP30): Not Started · [plan](GATE-TIME/PLAN.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
+- Walk from the riverbed to a mountain overlook (TERRAIN WP1): Not Started · [plan](TERRAIN/PLAN.md)
 - See a deer and bird move under the valley light (FOREST-ASSETS WP3): In Progress · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP3-review.md)
 
 ### Recently done
 
+- Light the relief of near rock on a cooked slope (COOKED-DRAW WP2), 7 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP2-review.md)
 - Prove material promotion on the first mesh submission (COOKED-DRAW WP3), 7 Dec · [review](../../.orchestrate/evidence/COOKED-DRAW/WP3-review.md)
 - Walk around a wind-bent conifer and through its understory (VEGETATION WP1), 7 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP1-review.md)
 - An hourly main check covers device tests and builders can select touched crates (GATE-TIME WP29), 7 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP29-review.md)
@@ -453,7 +454,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
 | 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 7 · Blocked: Needs Access |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
-| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | WP2 of 3 · Ready for Review |
+| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | WP18 of 13 · Not Started |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Waiting: On Dependency, ENVIRONMENT:WP2 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
@@ -491,7 +492,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP7 of 8 · In Progress |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Waiting: On Dependency, CLOUDS:WP42 |
-| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
+| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | WP1 of 2 · Not Started |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, TERRAIN:WP2, ENVIRONMENT:WP1 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP3 of 5 · In Progress |
