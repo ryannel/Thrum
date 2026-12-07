@@ -564,3 +564,10 @@
   request and seven CPU cases, and separated the opt-in water-cloud capture from its inert workspace run.
   No test tier changed.
   [Inventory and check evidence](../../../.orchestrate/evidence/GATE-TIME/WP28/audit.md).
+- 2026-12-07 WP27 review repair. Admission now follows the utility named by a
+  Cargo `env` runner and fingerprints the Clippy configuration search named by
+  the caller. On the Mac, changing either input during the wait returned 75
+  before execution. Unchanged queued controls preserved Cargo's exit 37 and
+  Clippy's exit 101. The fixtures also covered configuration precedence,
+  symlink referents, and unrelated output churn. No scheduling or lease
+  controls changed. [Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP27/queued-tools/WP27.3.md)
