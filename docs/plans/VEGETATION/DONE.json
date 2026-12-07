@@ -4,7 +4,7 @@
     {
       "id": "WP3",
       "name": "Reject incomplete shadow timings and substituted wind takes",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Replaying complete stand receipts reproduces the measured Sun cost. Removing a measured pass or substituting a wind take visibly fails the same checker used for WP1.",
       "items": [
