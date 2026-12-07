@@ -2653,7 +2653,7 @@
     {
       "id": "WP34",
       "name": "The channel keeps the reflected bank as it meets the sea",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "The graded channel reads as one watercourse, as in WP9\u2019s Red Dead Redemption 2 stream. The retained low-Sun hill view sets the ridge and pine reflection, and WP14.4 sets the softened island reflection on Trade sea.",
       "items": [
         {
@@ -2679,7 +2679,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_access",
+        "what": "Run `agent_loop.py merge --worktree .` for WATERS WP34 on rebased commit `4f5510376` from a session with permission to execute merge.",
+        "work": {
+          "commit": "4f5510376eab4d112a0f49e08888d9bcf87b19e1",
+          "branch": "build/waters-9b7a2074",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP34-handoff.md"
+      }
     },
     {
       "id": "WP11",
