@@ -2234,7 +2234,7 @@
     {
       "id": "WP42",
       "name": "The cloud bank keeps its depth as dusk crosses the forest hollow",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "Seen in play over the forest hollow, the cloud bank reads as a plausible volume through the full dusk passage at shipped high-end game quality. Red Dead Redemption 2's mountain weather and the earlier route captures are diagnostic references.",
       "items": [
         {
@@ -2298,17 +2298,7 @@
           "name": "Maturity ledger dusk_bank_evidence claims passing dusk visuals and four-profile equivalence",
           "repeat": false
         }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "what": "After the mid-session server restart, both `rm -rf orchestrate` (to clear the stray untracked `orchestrate/` folder) and `agent_loop.py merge --worktree .` are refused inside the sandbox (`Operation not permitted`) and denied unsandboxed permission; granting permission to remove `orchestrate/` and run `agent_loop.py merge --worktree .` on `6a37451a6` will finish the merge immediately.",
-        "work": {
-          "commit": "6a37451a6dd1a88bc4264ee6734a342cdfe5f74a",
-          "branch": "build/clouds-f5beb8d3",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/CLOUDS/WP42-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP41",
