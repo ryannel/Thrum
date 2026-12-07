@@ -408,6 +408,10 @@ submission with a swap, the drawn generation must match the swap and the outcome
 the requested serial on that same submission. This catches both early and late promotion even
 when successive frames run seconds apart. A deadline bounds lack of progress only.
 
+WP3.1 runs this single GPU case through `./dev check-all --replay`. If nextest stops the
+case at ten seconds, the workspace runner retries it once, serially, with a thirty-second
+limit. A promotion assertion fails the check immediately. [Workspace test limits](../../../CONTRIBUTING.md)
+
 ## WP2 Shading normals on cooked rock
 
 TERRAIN's near shoulder has a continuous silhouette but reads as smooth, mottled ground. Its G6 hook already varies albedo and roughness. The denser-chart trial added 76,285,952 portable bytes over the same deeper geometry and still failed at walking distance. Ubisoft shows the loss of texel density on steep faces and blends side projections for its close cliffs. Use a shared detail map at a physical scale across placements, with slope-aligned projections and filtered mips. [Terrain trials](../../../.orchestrate/evidence/TERRAIN/WP1/visual-iterations.md) · [Cliff tiling and projection](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=96) · [Lit cliff faces beside trees](https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf#page=122)

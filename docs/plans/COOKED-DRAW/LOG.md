@@ -94,3 +94,7 @@
   first swap and promotion on the same submission and precedes WP2 in the build order.
   Trying its exact test selector on the current code hit the ten-second limit once, then
   reproduced line 499 with a reported request-to-promotion time of 4.042891334 s.
+
+- 2026-12-07 Design review Must Fix 1. WP3.1 now selects the ready-before-content case in
+  `v1-game::it` through the workspace replay command. A ten-second timeout gets one serial
+  retry capped at thirty seconds. An early or late promotion fails on the first observation.

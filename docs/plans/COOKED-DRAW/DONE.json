@@ -161,7 +161,7 @@
         {
           "id": "WP3.1",
           "statement": "On the direct and indirect paths the requested hook stays ready and unaccepted, with no outcome, across meshless live submissions, the empty-store capture and any staging frames before the first swap. The first submitted frame that swaps in the mesh reports the swapped generation as drawn, emits exactly one Promoted outcome for the requested serial, clears ready and accepts that hook. Guard: the existing ready-before-content GPU test observes the real contribution's submission and promotion together.",
-          "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p v1-game --test it -E 'test(=cooked_material_gpu::a_material_ready_before_content_is_drawn_only_with_the_first_mesh)' --no-tests fail",
+          "check": "./dev check-all --replay 'binary_id(=v1-game::it) & test(=cooked_material_gpu::a_material_ready_before_content_is_drawn_only_with_the_first_mesh)'",
           "ask": "After publishing content, does the test inspect outcomes and swap state before driving another frame, so that promotion before the first mesh swap or one submission later would each fail? Does it decide that order independently of elapsed time?",
           "lock": "gpu",
           "target": "mac-metal",
