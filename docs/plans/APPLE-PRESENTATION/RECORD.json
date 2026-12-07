@@ -3204,7 +3204,33 @@
     },
     "WP26": {
       "definitions": "e401886b81f1ad441a5f2b6e81862aa44a151a05435fb531e60ce1778ed568c1",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "41d83dc8504bb8f996902ce8f2ebe3bf1a67aaf8",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP26-review.md",
+          "items": {
+            "WP26.1": "pass"
+          },
+          "summary": "WP26 passes. At the original 64 \u00d7 64 output size, the repaired dark green beam crosses the pale post as one opaque object and stays in front when it stops. The earlier shader lets a pale line cut through the same beam, and the difference is visible on the arrival submission.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 76623,
+            "cached": 1758208,
+            "output": 7981,
+            "turns": 1
+          },
+          "at": "2026-12-07T06:51:35Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
@@ -3235,6 +3261,13 @@
           "output": 33146,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "41d83dc8504bb8f996902ce8f2ebe3bf1a67aaf8",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP26-review.md",
+        "checked": "42367dc47d95707d42d1c6c99dbf61558014ab4e",
+        "at": "2026-12-07T06:51:35Z"
       }
     }
   },

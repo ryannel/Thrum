@@ -1582,7 +1582,7 @@
     {
       "id": "WP26",
       "name": "A nearer moving beam stays in front of a thin post",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP26.1",
@@ -1593,8 +1593,8 @@
           "ask": "Does the hardware fixture exercise the selected production resolve with the post visible through warm-up and the beam carrying its motion? At 0.81 over 0.80, did the reviewed shader show the pale post through the dark green beam? On the repaired shader, does the covered centre read as the beam from frame 54 through 99 with valid history, as in the current-only and already-in-place controls at matching pose and jitter? Verify that the registered command requires the close case and the two earlier separations.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP26/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP26-review.md"
         }
       ],
       "quality_bar": "At the output\u2019s original size the dark green beam reads as one opaque object crossing in front of the pale post, as it does in the current-only and present-from-start controls.",
