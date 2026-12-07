@@ -4,7 +4,7 @@
     {
       "id": "WP3",
       "name": "Reject incomplete shadow timings and substituted wind takes",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Replaying complete stand receipts reproduces the measured Sun cost. Removing a measured pass or substituting a wind take visibly fails the same checker used for WP1.",
       "items": [
@@ -13,8 +13,8 @@
           "statement": "For both target formats, the stand checker accepts complete sample timings and distinct wind receipts, and refuses an absent or null Sun pass timestamp or a still-air take reused as crosswind in either capture mode.",
           "target": "mac-metal",
           "check": "python3 scripts/test_vegetation_cost.py",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP3/proof.md",
           "verdict": "",
           "review": ""
         }

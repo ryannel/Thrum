@@ -42,3 +42,9 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   · [Timing record](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json)
 
 - 2026-12-06 WP1 now depends on FOREST-ASSETS WP5 for the shoulder fir. WP3 can land the receipt and timing repairs from the retained builder branch before the new stand is ready. [Builder handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md)
+
+- 2026-12-07 WP3.1. Ported the complete Sun timestamp and distinct wind receipt guards without the grove trials.
+  The device-free regression passed on the Mac Metal host. Replay of the original Metal and hardware Chrome fixtures
+  reproduced both timing reports and refused absent or null timestamps and substituted fixed or realtime takes.
+  This is historical replay, not qualification of a new stand or new performance evidence.
+  [WP3 proof](../../../.orchestrate/evidence/VEGETATION/WP3/proof.md)
