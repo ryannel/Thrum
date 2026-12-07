@@ -1595,3 +1595,8 @@
   SESSION refused the other build before admission, and the matching build agreed on 20 advancing confirmed
   ticks. The lobby setup edit and changed-file fixture control also passed.
   [Admission evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/build-admission/proof.md)
+- 2026-12-07 Rebuilt the installed crowd after the admission change. Both Macs and Chrome matched
+  at tick 1901 in Wave 4 and again at defeat. The paired Metal and WebGPU submissions use that tick.
+  The renderer-free host's valid checkpoint, empty slot and newer-version slot each reached matching
+  confirmed play on all three processes. [Windowed](../../../.orchestrate/evidence/GAME-SDK/WP5/build-admission/windowed/proof.md) ·
+  [Windowless](../../../.orchestrate/evidence/GAME-SDK/WP5/build-admission/serve/proof.md)
