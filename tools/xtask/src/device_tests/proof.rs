@@ -235,8 +235,7 @@ pub(crate) fn write_proof_record(
     let touched_packages: Vec<String> = manifest
         .packages
         .as_ref()
-        .map(|pkgs| pkgs.keys().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|pkgs| pkgs.keys().cloned().collect());
     let verdict_rows: Vec<Value> = verdicts
         .iter()
         .map(|verdict| {
@@ -359,12 +358,11 @@ pub(crate) fn check_proof_record(
     let saved_hashes: BTreeMap<String, String> = record
         .get("input_hashes")
         .and_then(Value::as_object)
-        .map(|obj| {
+        .map_or_default(|obj| {
             obj.iter()
                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     let mut changed = Vec::new();
     for (path, hash) in &current.file_hashes {
