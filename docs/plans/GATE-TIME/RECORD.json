@@ -3156,7 +3156,31 @@
     },
     "WP28": {
       "definitions": "4f8b686214a217179bf424fe116272ddbb4c6233d316a67c1d2b51d091eb16ce",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "1b905240757fff2aaea3c17a8e91b2bb6f737cf3",
+          "review": ".orchestrate/evidence/GATE-TIME/WP28-review.md",
+          "items": {
+            "WP28.1": "pass",
+            "WP28.2": "pass"
+          },
+          "summary": "WP28 passes both items. Its registry accounts for all 3,648 Mac harness case/configuration entries discovered across the 20 builds on pinned revision `43429abae6df` (plus three non-host `target:*` entries across 2,827 distinct cases), identifies 903 distinct device-requiring cases by actual adapter and helper calls rather than test names, and reconciles with zero unclassified results on the whole-workspace merge check. The `device-tests` shape rule and its four scratch-history fixtures enforce the 903-case workspace ceiling through the repository guard, preserving the count across renames and moves while refusing increases, baseline inflation, and version resets after a CPU conversion.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9628736,
+            "output": 110257,
+            "turns": 1
+          },
+          "at": "2026-12-07T11:18:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
@@ -3171,6 +3195,13 @@
         "effort": "high",
         "observed": {},
         "cli": null
+      },
+      "done": {
+        "by": "review",
+        "commit": "1b905240757fff2aaea3c17a8e91b2bb6f737cf3",
+        "review": ".orchestrate/evidence/GATE-TIME/WP28-review.md",
+        "checked": "18c9098624bba2c09b1c3fd1013e3bc4908b4f5d",
+        "at": "2026-12-07T11:18:29Z"
       }
     },
     "WP29": {

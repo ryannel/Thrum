@@ -1254,7 +1254,7 @@
     {
       "id": "WP28",
       "name": "Device tests are identifiable and their workspace count can only fall",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "statement": "An inventory on one pinned revision accounts for workspace, draw-probe, feature and ignored long cases by package, target, case and configuration. It identifies device-using script or doc-test paths. An unnamed device case, a CPU case in a mixed GPU binary and a feature-only case are selected according to their actual requirements. Missing and stale case entries fail the inventory check.",
@@ -1262,8 +1262,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP28/audit.md",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP28-review.md",
           "id": "WP28.1"
         },
         {
@@ -1272,8 +1272,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP28/ratchet.md",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP28-review.md",
           "check": "cd scripts && python3 -m unittest test_shape_rules test_shape_ratchet",
           "id": "WP28.2"
         }
