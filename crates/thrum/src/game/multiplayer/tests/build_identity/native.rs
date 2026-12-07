@@ -123,9 +123,13 @@ fn join(game: TestGame, refused: bool) {
                 println!("refused RuleSet with no seat, baseline, or committed tick");
                 return;
             }
-            ClientState::Playing if world.tick() > previous => {
+            ClientState::Playing => {
                 assert!(!refused, "an incompatible peer entered play");
-                assert_eq!(world.game.players().count(), 1);
+                // The baseline can predate the tick that commits the seat.
+                if world.tick() <= previous || world.game.players().count() != 1 {
+                    std::thread::sleep(Duration::from_millis(4));
+                    continue;
+                }
                 previous = world.tick();
                 sample(&world.game);
                 samples += 1;
