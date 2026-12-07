@@ -1573,14 +1573,14 @@
         "scope": "Fixed T2 submissions on Apple M3 Max Metal and hardware Chrome WebGPU. APPLE-TILE WP18 owns activation and registered reference review."
       },
       "WP25": {
-        "implementation": "The optional portable resolve validates current opaque visibility before consulting depth-tagged coverage. It reprojects very small accepted motion, clips luminance against current per-layer support, keeps current chroma, and accounts for unmatched taps as current-only area. No attachment, pass or shipping default changes.",
-        "functional_validation": "Hardware Chrome passed 96 reveal arms, 32 moving or already-covered beam arms and 40 moving-light arms at native and half draw. Both axes preserve the nearer opaque beam during the final moving submission and throughout the hold. The original reveal and vacated-light assertions pass.",
-        "experienced_quality": "Two governed Chrome T2 realtime days retain the central and right ridge groups through dusk at half and native draw. Matched stage and scale controls retain the previously flashing central detail. Portable Metal dims the same groups with the terrain, and both realtime flythroughs keep the balloon contours and baskets through the twelve watch ticks.",
+        "implementation": "The opt-in portable guide eases a positive lift toward the full current aperture when foreground area is sparse. Narrow area may support that lift where the two current wide colour estimates already show strong contrast. The pass reuses its reads, history and attachments, with no change to shipping selection.",
+        "functional_validation": "Hardware Chrome passed 128 reveal and existing overlap arms and 40 moving-light arms at native and half draw. The selected resolve had zero wrong exposed wall pixels and zero wrong vacated light pixels. The distinct 0.81 crossing stays with WP26.",
+        "experienced_quality": "The selected production shader was builder-inspected through a 1280 by 720 realtime Chrome dusk at half draw. The central and far-right groups dim with the terrain without the reviewed recurring central flash. A fresh matched stage probe identifies the correction at the resolve. Independent review remains owed.",
         "platform_performance": {
-          "browser": "Capture-off M3 Max Chrome at 1280×720 output from 640×360. Portable TAAU median/p95 was 0.262/0.918 ms stock and 2.884/3.539 ms selected. Whole timed GPU span was 4.325/16.581 ms stock and 16.450/22.413 ms selected. The pair has exclusive Chrome admission but shared machine load, so it is a sizing witness, not a quiet-machine estimate or a display cadence measurement."
+          "browser": "Capture-off hardware Chrome at 1280 by 720 from 640 by 360 under shared load. Portable TAAU median/p95 was 0.786/0.983 ms stock and 2.884/3.408 ms selected. Whole GPU span was 15.270/21.053 ms stock and 17.039/22.453 ms selected. No quiet-machine or display-cadence claim."
         },
-        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/footprint/README.md",
-        "scope": "T2 hardware Chrome and Portable Metal engine submissions. Activation and registered reference review belong to APPLE-TILE WP18."
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/README.md",
+        "scope": "T2 hardware Chrome engine submissions and hardware Chrome production-shader fixtures. APPLE-TILE WP18 owns activation and registered reference review."
       }
     }
   },

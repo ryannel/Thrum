@@ -410,7 +410,20 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     // admitting history. A lone bright tap cannot fill a receiver just
     // because most of its actual surface fell outside the two tags.
     let matched = broad_mass.x+broad_mass.y;
-    let colour_value = (matched*pair_colour+unmodelled.rgb)/(matched+unmodelled.a);
+    let total_area = matched+unmodelled.a;
+    let guided_colour = (matched*pair_colour+unmodelled.rgb)/total_area;
+    let spatial_colour = (wide_colour[0]+wide_colour[1]+unmodelled.rgb)/total_area;
+    // Narrow area alone can promote a low-contrast return into a flash.
+    // Allow it to sharpen a peak only when the two *wide* current colour
+    // estimates establish strong contrast. A centred bright dot still
+    // has that evidence even when its wide area is small.
+    let wide_y = vec2(ycocg(wide_colour[0]).x,ycocg(wide_colour[1]).x)/broad_mass;
+    let separation = abs(wide_y.x-wide_y.y)/max(wide_y.x+wide_y.y,1e-20);
+    let distinct = smoothstep(0.55,0.8,separation);
+    let near_area = max(broad_mass.x,distinct*current*matched)/total_area;
+    let lift_weight = mix(0.22,1.0,smoothstep(0.13,0.31,near_area));
+    let lifts_spatial = ycocg(guided_colour).x > ycocg(spatial_colour).x;
+    let colour_value = mix(spatial_colour,guided_colour,select(1.0,lift_weight,lifts_spatial));
     var current_depths = depths;
     if !held {
         current_depths = abs(vec2((params.view*world_at(support[0],textureLoad(depth,support[0],0))).z,

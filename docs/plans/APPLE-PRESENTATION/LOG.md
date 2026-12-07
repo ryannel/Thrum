@@ -1022,3 +1022,9 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   was (0.355, 0.411, 0.359) with history and (0.015, 0.100, 0.020) current-only. The registered
   reveal and light cases both passed on this checkout. WP26 has a dedicated case so the earlier
   separations alone cannot satisfy it. [Reviewed readbacks reproduced by the replay](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/diagnosis-845ac63/beam-dark.json)
+
+- 2026-12-07 WP25 limits a lift from the coverage guide when the current area and colour do not support it.
+  The half-draw Chrome dusk retains both groups without the reviewed central square at player size.
+  Both registered hardware checks passed. The optional selector and shipping defaults are unchanged.
+  The capture-off pair records the pass and whole GPU cost under load.
+  [Target proofs and rejected trials](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/README.md)
