@@ -165,8 +165,8 @@
           "ask": "After publishing content, does the test inspect outcomes and swap state before driving another frame, so that promotion before the first mesh swap or one submission later would each fail? Does it decide that order independently of elapsed time?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP3/capture-fix/report.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/COOKED-DRAW/WP3-review.md"
         }

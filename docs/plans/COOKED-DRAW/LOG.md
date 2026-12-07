@@ -103,3 +103,9 @@
   contribution, before advancing another frame. The exact replay passed on Apple M3 Max Metal
   for Indirect and Direct. No runtime code, visual output or performance claim changed.
   [Replay and ordering audit](../../../.orchestrate/evidence/COOKED-DRAW/WP3/index.md)
+
+- 2026-12-07 WP3 review Must Fix: the first-swap drain bypassed the capture-mode recorder. Every
+  outcome drain in the material GPU tests now records through one helper, and capture mode requires
+  one installation record per path. Verified on M3 Max Metal: both records and per-path images
+  written; reverting the drain fails the self-check. Ordering assertions unchanged.
+  [Repair evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP3/capture-fix/report.md)
