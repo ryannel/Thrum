@@ -301,6 +301,32 @@
         "by": "plan",
         "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoul",
         "at": "2026-12-06T22:10:39Z"
+      },
+      "ready_for_review": {
+        "commit": "17efa7cf2f866a09683778545d1c5ac8ccc7147d",
+        "checked": "17efa7cf2f866a09683778545d1c5ac8ccc7147d",
+        "at": "2026-12-07T07:46:17Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 309491,
+          "cached": 86827008,
+          "output": 87121,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 309491,
+          "cached": 86827008,
+          "output": 87121,
+          "turns": 1
+        }
       }
     }
   },

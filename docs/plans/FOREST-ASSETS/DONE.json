@@ -90,7 +90,7 @@
     {
       "id": "WP5",
       "name": "See the shoulder fir\u2019s boughs overlap on the backlit forest walk",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
