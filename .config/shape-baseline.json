@@ -400,7 +400,7 @@
         "examples/v1-game/src/host/scene_source.rs": 2,
         "examples/v1-game/src/main.rs": 2,
         "examples/v1-game/tests/cooked_assets_gpu.rs": 2,
-        "examples/v1-game/tests/cooked_material_gpu.rs": 2,
+        "examples/v1-game/tests/cooked_material_gpu.rs": 1,
         "examples/v1-game/tests/temporal_volume_gpu.rs": 1,
         "scripts/apple_tile_m0.py": 9,
         "scripts/apple_tile_m1.py": 1,

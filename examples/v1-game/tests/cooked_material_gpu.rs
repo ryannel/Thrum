@@ -165,9 +165,13 @@ fn changed_pixels(a: &[u8], b: &[u8]) -> usize {
         .count()
 }
 
+/// The directory capture mode writes to, when it is on.
+fn capture_dir() -> Option<PathBuf> {
+    std::env::var_os("THRUM_G6_MATERIAL_CAPTURE_DIR").map(PathBuf::from)
+}
+
 fn save(name: &str, pixels: &[u8]) {
-    if let Some(directory) = std::env::var_os("THRUM_G6_MATERIAL_CAPTURE_DIR") {
-        let directory = PathBuf::from(directory);
+    if let Some(directory) = capture_dir() {
         std::fs::create_dir_all(&directory).expect("capture directory");
         let mut ppm = format!("P6\n{} {}\n255\n", EXTENT[0], EXTENT[1]).into_bytes();
         for pixel in pixels.as_chunks::<4>().0 {
@@ -189,21 +193,19 @@ fn drain(material: &MaterialReload) -> Vec<MaterialOutcome> {
 
 /// The lines of the capture directory's outcome log, when capture mode is on.
 fn recorded() -> Option<Vec<String>> {
-    let directory = std::env::var_os("THRUM_G6_MATERIAL_CAPTURE_DIR")?;
-    let log =
-        std::fs::read_to_string(PathBuf::from(directory).join("outcomes.txt")).unwrap_or_default();
+    let log = std::fs::read_to_string(capture_dir()?.join("outcomes.txt")).unwrap_or_default();
     Some(log.lines().map(str::to_owned).collect())
 }
 
 /// Keep every outcome's text beside the captures, for review.
 fn record(outcome: &MaterialOutcome) {
-    if let Some(directory) = std::env::var_os("THRUM_G6_MATERIAL_CAPTURE_DIR") {
+    if let Some(directory) = capture_dir() {
         use std::io::Write as _;
         std::fs::create_dir_all(&directory).expect("capture directory");
         let mut log = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(PathBuf::from(directory).join("outcomes.txt"))
+            .open(directory.join("outcomes.txt"))
             .expect("outcome log");
         writeln!(log, "{outcome}").expect("outcome");
     }
