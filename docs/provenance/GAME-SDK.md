@@ -41,3 +41,8 @@ Run `python3 scripts/sdk_publish_ready.py package` on the Mac to assemble the
 release closure with Cargo and build each generated archive. The driver uses
 [sdk_publish_registry.py](../../scripts/sdk_publish_registry.py) to serve these
 archives on loopback. It does not publish to any external registry.
+
+Run the same driver with `mac-metal` to test the installed registry game on a
+temporary display. The proof sends steering input to its own window and records
+its Metal submission and the display ID. The display is removed at exit. The
+`package`, `docs` and `chrome-webgpu` modes do not allocate a native display.
