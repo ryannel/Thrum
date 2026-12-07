@@ -190,12 +190,12 @@
       }
     },
     "WP3": {
-      "definitions": "d4a648ad5d0026812dc052ac12b1ccc9eaddf5a760b7e5e458fcdc9295a1546a",
+      "definitions": "4328a36610d2d028cfd356a6e45211b36c587ff6774f1dfc3df9d5f9c6beb858",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The main-branch workspace-tests check fails intermittently in examples/v1-game/tests/cooked_material_gpu.rs at line 499,",
-        "at": "2026-12-07T00:34:23Z"
+        "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Mus",
+        "at": "2026-12-07T01:15:07Z"
       }
     }
   },
@@ -215,11 +215,15 @@
     {
       "task": "The main-branch workspace-tests check fails intermittently in examples/v1-game/tests/cooked_material_gpu.rs at line 499, a_material_ready_before_content_is_drawn_only_with_the_first_mesh: 'drawn 294.799917ms before the first set swapped' and 'drawn 4.0121545s before the first set swapped'. It failed in nine retained main-check logs since 2 Dec (for example .git/orchestrate/main-checks/workspace-tests/logs/20261207-011414-f7f3f3f8d6d8-80702-594.stderr), twice in a row on f7f3f3f8d, and no commit in the failing range touches cooked material code, so the bisect will misname a culprit. Decide whether this is a real ordering bug (the material drawn before its mesh's swap) or an assertion comparing timings that don't share a clock or that load can reorder, and plan the smallest bounded work package that fixes the cause so the test is reliable under a fully loaded machine. Keep it separate from WP2's lighting work and order it to build next.",
       "at": "2026-12-07T00:34:23Z"
+    },
+    {
+      "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-07T01:15:07Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-07T00:34:23Z"
+    "at": "2026-12-07T01:15:07Z"
   },
   "design_history": [
     {
