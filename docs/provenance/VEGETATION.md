@@ -11,7 +11,7 @@ forest is a visual reference only, not a source for textures, meshes or code.
 
 The selected glTF streams, PNGs and composed planting list are retained cook inputs for the V1 game.
 The planting list, including its crown assignments, has SHA-256
-`0ab485c3ecbc8cfd19cb529ef4e611c0d2366405704d7b39a00515543b292ab4`.
+`89a2539d8f4f3d89278fa15dfc1c91fb487cd592b60e5dc81b8ec8628372da87`.
 The [FOREST-ASSETS delivery](FOREST-ASSETS.md) supplies the WP4 close spruce and the WP5 shoulder fir
 at the retained root placements. Two supporting plantings use the same pinned spruce family at distinct
 scales and headings. The [WP5 target pins](../../examples/v1-game/assets/forest-crowns-source/walking-crown-v2-pins.json)
