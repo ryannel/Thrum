@@ -72,6 +72,22 @@ fn different_scene_rules_are_refused_before_play() {
 }
 
 #[test]
+fn different_prefab_recipes_are_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::tests::catalog_identity::hello_compares_resolved_prefab_defaults_and_children",
+        "Hello refused different inherited prefab defaults, child defaults and part names before play",
+    );
+}
+
+#[test]
+fn different_content_catalogs_are_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::tests::catalog_identity::hello_compares_registered_catalogs_and_loaded_record_bytes",
+        "Hello refused different content selections and selected record bytes before play",
+    );
+}
+
+#[test]
 fn gameplay_traffic_does_not_scale_with_crowd_size() {
     rehearsal(
         "game::multiplayer::tests::baseline::post_baseline_traffic_does_not_scale_with_700_extra_enemies",

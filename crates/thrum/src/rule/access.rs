@@ -132,9 +132,13 @@ impl Column {
 
     pub(crate) fn register(self, registry: &mut ComponentRegistry) -> Result {
         if registry.schema(self.key).is_none() {
-            (self.register)(registry, (self.schema)())?;
+            (self.register)(registry, self.stable_schema())?;
         }
         Ok(())
+    }
+
+    pub(crate) fn stable_schema(self) -> ComponentSchemaId {
+        (self.schema)()
     }
 }
 

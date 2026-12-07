@@ -404,8 +404,7 @@ fn hello_compares_effective_rule_phases() {
     }
     let active = scheduled(Stage::Active, false);
     let stacked = scheduled(Stage::Active, true);
-    let describe = super::super::identity::describe;
-    assert_eq!(describe(&active).unwrap(), describe(&stacked).unwrap());
+    assert_eq!(declared_identity(&active), declared_identity(&stacked));
     assert_rule_set_refused(active, scheduled(Stage::Waiting, false));
     println!("SESSION refused the same callback in a different phase before play");
 }
@@ -421,12 +420,11 @@ fn hello_compares_the_tilesets_gameplay_glyph_recipe() {
     let coin = Prefab::<()>::__declared(&COIN);
 
     let base = || Tileset::new("cobble").draws('#', "wall");
-    let describe = super::super::identity::describe;
     let host = || fixture_game(tiled(base().solid('#', WALL)));
     let cosmetic = fixture_game(tiled(
         Tileset::new("snow").draws('#', "ice").solid('#', WALL),
     ));
-    assert_eq!(describe(&host()).unwrap(), describe(&cosmetic).unwrap());
+    assert_eq!(declared_identity(&host()), declared_identity(&cosmetic));
     for different in [
         base(),
         base().one_way('#', WALL),
@@ -438,8 +436,8 @@ fn hello_compares_the_tilesets_gameplay_glyph_recipe() {
     }
     let spawning = |prefab| fixture_game(tiled(base().solid('#', WALL).spawns('#', prefab)));
     assert_ne!(
-        describe(&spawning(lamp)).unwrap(),
-        describe(&spawning(coin)).unwrap(),
+        declared_identity(&spawning(lamp)),
+        declared_identity(&spawning(coin)),
         "two prefabs reached through the same glyph callback must have different identities"
     );
     println!(
@@ -493,17 +491,20 @@ fn hello_compares_scene_rules_outside_the_main_callback_list() {
     );
 }
 
-fn assert_rule_set_refused(host_game: Game, guest_game: Game) {
+fn declared_identity(game: &Game) -> RuleSetIdentity {
+    super::super::identity::describe(game)
+        .unwrap()
+        .finish(&Default::default(), &Default::default())
+        .unwrap()
+}
+
+pub(super) fn assert_rule_set_refused(host_game: Game, guest_game: Game) {
     let settings = Settings::default();
     let period = u64::from(settings.tick_us);
     let make_world = |declaration: Game, role| {
-        let identity = super::super::identity::describe(&declaration).unwrap();
-        MatchWorld::new(
-            declaration.test().unwrap(),
-            identity,
-            settings.image_limit as usize,
-            role,
-        )
+        let game = declaration.test().unwrap();
+        let identity = game.match_identity().unwrap();
+        MatchWorld::new(game, identity, settings.image_limit as usize, role)
     };
     let mut host = make_world(host_game, Role::Listen)
         .host(settings, [3; 16], 0)

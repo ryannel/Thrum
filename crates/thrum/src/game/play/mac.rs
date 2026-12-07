@@ -89,9 +89,11 @@ pub(super) fn launch(mut game: Game) -> Result {
         .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     game.description.save_setup.backend = backend;
     #[cfg(feature = "multiplayer")]
-    let match_identity = (game.description.multiplayer.is_some() || options.table.is_some())
-        .then(|| game.match_identity())
-        .transpose()?;
+    if options.table.is_some() {
+        game.require_multiplayer()?;
+    } else {
+        game.check_multiplayer()?;
+    }
     #[cfg(feature = "multiplayer")]
     let live_local = options
         .table
@@ -123,8 +125,6 @@ pub(super) fn launch(mut game: Game) -> Result {
     } else {
         game.test()?
     };
-    #[cfg(feature = "multiplayer")]
-    game.set_session_identity(match_identity);
     if let Some(tick) = options.replay_start {
         if game.playback.is_none() {
             return Err(Error::invalid(
@@ -165,8 +165,9 @@ pub(super) fn launch(mut game: Game) -> Result {
     }
     let source = assets.store.clone().map(Into::into);
     #[cfg(feature = "multiplayer")]
-    let mut hosted = if let Some((table, identity)) = options.table.zip(match_identity) {
+    let mut hosted = if let Some(table) = options.table {
         use super::super::multiplayer::live::RunningGame;
+        let identity = game.match_identity()?;
         let running = match table {
             TableMode::Listen(address) => RunningGame::listen(game, identity, address, true)?,
             TableMode::Join(ticket) => RunningGame::join(game, identity, &ticket)?,

@@ -1171,6 +1171,13 @@ pub(crate) struct PreparedChild {
 }
 
 impl Prepared {
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_fields(&self) -> impl Iterator<Item = (u128, &dyn Value)> {
+        self.fields
+            .iter()
+            .map(|field| (field.column().stable_schema().0, field.value()))
+    }
+
     #[cfg(feature = "dev")]
     pub(crate) fn dev_key(&self) -> u128 {
         self.key
@@ -1463,7 +1470,7 @@ impl Catalog {
         self.0.iter().map(|value| (value.key, value.name))
     }
 
-    pub(crate) fn entries(&self) -> impl Iterator<Item = &Prepared> {
+    pub(crate) fn entries(&self) -> impl ExactSizeIterator<Item = &Prepared> {
         self.0.iter().map(Arc::as_ref)
     }
 

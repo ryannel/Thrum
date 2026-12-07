@@ -4,7 +4,7 @@ use thrum_network::session::{ClientState, Host, PlayerToken, Refusal, Settings, 
 use thrum_transport::memory::{Conditioner, Memory};
 
 use super::{
-    Game, Result, drive, identity,
+    Game, Result, drive,
     world::{MatchWorld, Role},
 };
 use crate::{
@@ -213,9 +213,9 @@ impl TestMatchSetup {
 
     fn boot(self, headless: bool) -> Result<TestMatch> {
         let game = self.host.game;
-        game.check_multiplayer()?;
+        game.require_multiplayer()?;
         game.require_rules_module()?;
-        let identity = identity::describe(&game)?;
+        let shared_fixtures = !game.description.fixtures.is_empty();
         let rate = game.description.rate;
         let value = self.scene.unwrap_or_else(game.first);
         let game = game.start_with_entry(
@@ -228,6 +228,7 @@ impl TestMatchSetup {
                 test_content: None,
             },
         )?;
+        let identity = game.match_identity()?;
         let settings = Settings::default();
         let world = MatchWorld::new(
             game,
@@ -249,6 +250,7 @@ impl TestMatchSetup {
             now: 0,
             period: u64::from((1_000_000 + rate / 2) / rate),
             headless,
+            shared_fixtures,
             history_ticks: self.host.history_ticks,
             endpoints: VecDeque::new(),
             refused: None,
@@ -273,6 +275,7 @@ pub struct TestMatch {
     period: u64,
     now: u64,
     headless: bool,
+    shared_fixtures: bool,
     history_ticks: NonZeroUsize,
     endpoints: VecDeque<(u64, u64)>,
     refused: Option<Guest>,
@@ -555,11 +558,14 @@ impl TestMatch {
             setup = setup.with_save_bytes(slot, bytes);
         }
         let game = setup.game;
-        game.check_multiplayer()?;
+        game.require_multiplayer()?;
         game.require_rules_module()?;
-        let identity = identity::describe(&game)?;
         let value = (game.first)();
-        let content = Arc::clone(&self.host.world().game.authority.program.content);
+        // Only rehearsal fixtures require sharing the catalog. Otherwise the
+        // replica loads its own records, just like a separately running game.
+        let test_content = self
+            .shared_fixtures
+            .then(|| Arc::clone(&self.host.world().game.authority.program.content));
         let game = game.start_with_entry(
             value,
             0,
@@ -567,9 +573,10 @@ impl TestMatch {
             &crate::game::restart::Entry::Match {
                 headless: true,
                 startup_slot: false,
-                test_content: Some(content),
+                test_content,
             },
         )?;
+        let identity = game.match_identity()?;
         let world = MatchWorld::new(
             game,
             identity,

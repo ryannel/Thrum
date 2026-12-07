@@ -42,33 +42,24 @@ pub(super) fn launch(game: Game) -> Result {
                 game.description.save_setup.backend = crate::save::Backend::Browser(browser);
             }
             #[cfg(feature = "multiplayer")]
-            let identity = game
-                .description
-                .multiplayer
-                .is_some()
-                .then(|| game.match_identity())
-                .transpose()
-                .map_err(js)?;
-            #[cfg(feature = "multiplayer")]
             let match_join = canvas
                 .get_attribute("data-join")
                 .map(|ticket| {
                     use super::super::multiplayer::live::MatchTicket;
-                    let identity = identity.ok_or_else(|| {
-                        Error::invalid(
-                            "match",
-                            "declare Multiplayer::players before joining a match",
-                        )
-                    })?;
-                    Ok::<_, Error>((MatchTicket::read(&ticket)?, identity))
+                    game.require_multiplayer()?;
+                    MatchTicket::read(&ticket)
                 })
                 .transpose()
                 .map_err(js)?;
             #[cfg(feature = "multiplayer")]
+            if match_join.is_none() {
+                game.check_multiplayer().map_err(js)?;
+            }
+            #[cfg(feature = "multiplayer")]
             let live = match_join.is_some();
             #[cfg(not(feature = "multiplayer"))]
             let live = false;
-            let mut game = if live {
+            let game = if live {
                 game.test().map_err(js)?
             } else if let Some(replay) = replay {
                 let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
@@ -84,9 +75,6 @@ pub(super) fn launch(game: Game) -> Result {
             } else {
                 game.test().map_err(js)?
             };
-            #[cfg(feature = "multiplayer")]
-            game.set_session_identity(identity);
-            let _ = &mut game;
             assets.verify(&game).map_err(js)?;
             #[cfg(feature = "dev")]
             let (game, tools_url) = {
@@ -121,8 +109,9 @@ pub(super) fn launch(game: Game) -> Result {
             };
             let mut warning = game.restart_warning.clone();
             #[cfg(feature = "multiplayer")]
-            let mut hosted = if let Some((ticket, identity)) = match_join {
+            let mut hosted = if let Some(ticket) = match_join {
                 use super::super::multiplayer::live::RunningGame;
+                let identity = game.match_identity().map_err(js)?;
                 let running = RunningGame::join(game, identity, &ticket).map_err(js)?;
                 Hosted::with_game(running, assets, source).map_err(js)?
             } else {

@@ -298,6 +298,13 @@ impl Game {
         history_ticks: NonZeroUsize,
         entry: &restart::Entry,
     ) -> Result<TestGame> {
+        #[cfg(feature = "multiplayer")]
+        let match_declaration = self
+            .description
+            .multiplayer
+            .as_ref()
+            .map(|_| multiplayer::identity::describe(&self))
+            .transpose()?;
         let Description {
             name,
             scenes,
@@ -382,6 +389,10 @@ impl Game {
             } => Arc::clone(content),
             _ => compile_content()?,
         };
+        #[cfg(feature = "multiplayer")]
+        let match_identity = match_declaration
+            .map(|identity| identity.finish(&prefabs, &content))
+            .transpose()?;
         let restart_warning = entry.select(&mut value, &scenes, &content)?;
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
@@ -589,6 +600,8 @@ impl Game {
             settings_storage: crate::settings::Storage::default(),
             #[cfg(feature = "multiplayer")]
             multiplayer,
+            #[cfg(feature = "multiplayer")]
+            match_identity,
             #[cfg(feature = "multiplayer")]
             match_screen: None,
             #[cfg(feature = "multiplayer")]
@@ -873,6 +886,8 @@ pub struct TestGame {
     settings_storage: crate::settings::Storage,
     #[cfg(feature = "multiplayer")]
     multiplayer: Option<Multiplayer>,
+    #[cfg(feature = "multiplayer")]
+    match_identity: Option<thrum_core::sim::RuleSetIdentity>,
     #[cfg(feature = "multiplayer")]
     match_screen: Option<multiplayer::MatchScreen>,
     #[cfg(feature = "multiplayer")]

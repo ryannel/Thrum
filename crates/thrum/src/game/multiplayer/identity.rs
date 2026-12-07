@@ -7,10 +7,10 @@ use thrum_core::profile::StateBytes;
 
 // Handshake identity is not a digest of a running world. In particular a
 // seed, startup save, or the absence of a local host seat cannot change it.
-pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
+pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
     let description = &game.description;
     let mut hash = Identity(Sha256::new());
-    hash.field(b"thrum-sdk-match-4");
+    hash.field(b"thrum-sdk-match-5");
     hash.field(env!("CARGO_PKG_VERSION").as_bytes());
     hash.field(description.name.as_bytes());
     hash.field(&description.rate.to_le_bytes());
@@ -18,7 +18,6 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
     if let Some(rules) = description.rules_module {
         hash.field(rules.package().as_bytes());
         hash.field(rules.digest().unwrap_or_default().as_bytes());
-        hash.field(rules.content().unwrap_or_default().as_bytes());
     }
     if let Some(options) = &description.multiplayer {
         hash.number(*options.players.start());
@@ -52,9 +51,21 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
     for value in &description.resources {
         hash.value(value.as_ref())?;
     }
+    let mut sources: Vec<_> = description
+        .content
+        .iter()
+        .map(crate::content::Source::match_source)
+        .collect();
+    sources.sort_unstable();
+    hash.number(sources.len());
+    for (name, schema, folder) in sources {
+        hash.field(name.as_bytes());
+        hash.field(&schema.to_le_bytes());
+        hash.field(folder.as_os_str().as_encoded_bytes());
+    }
     hash.number(description.columns.len());
     for column in &description.columns {
-        hash.field(column.name.as_bytes());
+        hash.field(&column.stable_schema().0.to_le_bytes());
     }
     hash.number(description.scenes.len());
     for scene in &description.scenes {
@@ -80,12 +91,60 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
             hash.value(value.as_ref())?;
         }
     }
-    Ok(RuleSetIdentity(hash.0.finalize().into()))
+    Ok(hash)
 }
 
-struct Identity(Sha256);
+pub(in crate::game) struct Identity(Sha256);
 
 impl Identity {
+    pub(in crate::game) fn finish(
+        mut self,
+        prefabs: &crate::prefab::Catalog,
+        content: &crate::content::Catalog,
+    ) -> Result<RuleSetIdentity> {
+        let prefabs = prefabs.entries();
+        self.number(prefabs.len());
+        for prefab in prefabs {
+            self.prefab(prefab)?;
+        }
+        let records = content.match_records();
+        self.number(records.len());
+        for ((kind, schema, name), digest) in records {
+            self.field(kind.as_bytes());
+            self.field(&schema.to_le_bytes());
+            self.field(name.as_bytes());
+            self.field(digest);
+        }
+        Ok(RuleSetIdentity(self.0.finalize().into()))
+    }
+
+    fn prefab(&mut self, prefab: &crate::prefab::Prepared) -> Result {
+        self.data(&prefab.key());
+        self.data(&prefab.disabled);
+        let mut required: Vec<_> = prefab
+            .required()
+            .iter()
+            .map(|column| column.stable_schema().0)
+            .collect();
+        required.sort_unstable();
+        self.number(required.len());
+        for schema in required {
+            self.data(&schema);
+        }
+        let mut fields: Vec<_> = prefab.match_fields().collect();
+        fields.sort_unstable_by_key(|(schema, _)| *schema);
+        self.number(fields.len());
+        for (schema, value) in fields {
+            self.data(&schema);
+            self.value(value)?;
+        }
+        self.number(prefab.children.len());
+        for child in &prefab.children {
+            self.data(&child.part);
+            self.prefab(&child.value)?;
+        }
+        Ok(())
+    }
     fn field(&mut self, value: &[u8]) {
         self.number(value.len());
         self.0.update(value);

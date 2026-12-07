@@ -52,8 +52,6 @@ pub(crate) struct ScreenSession {
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(in crate::game) ticket_copy_result: Option<bool>,
     #[cfg(feature = "play")]
-    pub(in crate::game) identity: Option<thrum_core::sim::RuleSetIdentity>,
-    #[cfg(feature = "play")]
     pub(in crate::game) home: Option<(u64, Vec<u8>)>,
 }
 

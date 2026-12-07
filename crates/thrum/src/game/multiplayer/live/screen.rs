@@ -15,7 +15,7 @@ impl RunningGame {
             Some(Intent::Host) => {
                 #[cfg(target_os = "macos")]
                 if let Self::Solo(game) = self
-                    && let Some(identity) = game.screen.session.identity
+                    && let Some(identity) = game.match_identity
                 {
                     game.save_session_home(mode_identity(identity, true))?;
                     if let Some(checkpoint) = &game.lobby_checkpoint {
@@ -36,7 +36,7 @@ impl RunningGame {
         match ticket {
             Ok((ticket, link)) => {
                 self.return_home(now)?;
-                if let Some(identity) = self.screen.session.identity {
+                if let Some(identity) = self.match_identity {
                     self.save_session_home(mode_identity(identity, ticket.windowed))?;
                     *self = Self::join_link(self.take_solo(), identity, &ticket, link, now);
                 }
@@ -103,10 +103,6 @@ fn restore_home(mut world: MatchWorld) -> Result<TestGame> {
 }
 
 impl TestGame {
-    pub(in crate::game) fn set_session_identity(&mut self, identity: Option<RuleSetIdentity>) {
-        self.screen.session.identity = identity;
-    }
-
     pub(super) fn save_session_home(&mut self, identity: RuleSetIdentity) -> Result {
         let mut bytes = StateBytes::new(Settings::default().image_limit as usize);
         self.runtime

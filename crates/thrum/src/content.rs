@@ -364,9 +364,19 @@ impl<T: ContentType> Table for Records<T> {
 pub struct Catalog {
     types: Vec<(TypeId, Box<dyn Table>)>,
     pub(crate) tiles: BTreeMap<u128, crate::Tilemap>,
+    #[cfg(feature = "multiplayer")]
+    match_records: BTreeMap<MatchRecord, [u8; 32]>,
 }
 
+#[cfg(feature = "multiplayer")]
+type MatchRecord = (&'static str, u128, String);
+
 impl Catalog {
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_records(&self) -> &BTreeMap<MatchRecord, [u8; 32]> {
+        &self.match_records
+    }
+
     #[cfg(feature = "play")]
     pub(crate) fn reference_name(&self, kind: TypeId, key: u128) -> Option<&str> {
         self.types
@@ -550,6 +560,8 @@ pub(crate) fn missing(kind: &str, name: &str, nearest: Option<&str>) -> String {
 pub(crate) struct Source {
     folder: PathBuf,
     load: fn(&Path, Option<&BTreeMap<String, String>>, &mut Catalog) -> Result,
+    #[cfg(feature = "multiplayer")]
+    kind: (&'static str, u128),
 }
 
 impl Source {
@@ -563,7 +575,14 @@ impl Source {
         Self {
             folder,
             load: load::<T>,
+            #[cfg(feature = "multiplayer")]
+            kind: (type_name::<T>(), T::SCHEMA),
         }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_source(&self) -> (&'static str, u128, &Path) {
+        (self.kind.0, self.kind.1, &self.folder)
     }
 }
 
@@ -664,6 +683,9 @@ fn load_record<T: ContentType>(path: &Path, text: &str, catalog: &mut Catalog) -
             "Correct the named field in the RON record.",
         )
     })?;
+    // Hash the bytes this catalog loaded, not a second read of the source.
+    #[cfg(feature = "multiplayer")]
+    let record = (type_name::<T>(), T::SCHEMA, name.clone());
     insert(
         catalog,
         Record::<T> {
@@ -672,7 +694,15 @@ fn load_record<T: ContentType>(path: &Path, text: &str, catalog: &mut Catalog) -
             source,
             data,
         },
-    )
+    )?;
+    #[cfg(feature = "multiplayer")]
+    {
+        use sha2::{Digest, Sha256};
+        catalog
+            .match_records
+            .insert(record, Sha256::digest(text.as_bytes()).into());
+    }
+    Ok(())
 }
 
 fn insert<T: ContentType>(catalog: &mut Catalog, record: Record<T>) -> Result {

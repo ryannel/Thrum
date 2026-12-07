@@ -20,7 +20,7 @@ use thrum_transport::Profile;
 use thrum_transport::Ticket;
 
 use super::{
-    Game, Result, drive, identity,
+    Game, Result, drive,
     world::{MatchWorld, Role},
 };
 use crate::{Error, TestGame, input::frame::session::Wire};
@@ -353,17 +353,6 @@ impl Listen {
 }
 
 impl Game {
-    pub(in crate::game) fn match_identity(&self) -> Result<RuleSetIdentity> {
-        self.check_multiplayer()?;
-        if self.description.multiplayer.is_none() {
-            return Err(Error::invalid(
-                "match",
-                "declare Multiplayer::players before starting a match",
-            ));
-        }
-        identity::describe(self)
-    }
-
     #[cfg(target_os = "macos")]
     pub(in crate::game) fn start_live_match(
         self,
@@ -419,7 +408,7 @@ impl Game {
     /// ```
     pub fn run(mut self) -> Result {
         self.__require_rules_pass()?;
-        let identity = self.match_identity()?;
+        self.require_multiplayer()?;
         let package = self
             .description
             .rules_module
@@ -429,6 +418,7 @@ impl Game {
         self.description.save_setup.backend = native_saves(package, options.slots);
         let address = options.address;
         let game = self.start_live_match(false, true)?;
+        let identity = game.match_identity()?;
         let mut running = RunningGame::listen(game, identity, address, false)?;
         let mut trace = options
             .trace

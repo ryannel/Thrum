@@ -5,7 +5,7 @@ use crate::{Error, Result, Seconds, seconds};
 
 mod drive;
 mod harness;
-mod identity;
+pub(super) mod identity;
 #[cfg(any(target_os = "macos", all(feature = "play", target_arch = "wasm32")))]
 pub(super) mod live;
 pub(crate) mod lobby;
@@ -166,6 +166,16 @@ impl Game {
         }
         Ok(())
     }
+
+    pub(super) fn require_multiplayer(&self) -> Result {
+        if self.description.multiplayer.is_none() {
+            return Err(Error::invalid(
+                "match",
+                "declare Multiplayer::players before starting a match",
+            ));
+        }
+        self.check_multiplayer()
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -176,6 +186,11 @@ pub(super) enum MatchScreen {
 }
 
 impl super::TestGame {
+    pub(super) fn match_identity(&self) -> Result<thrum_core::sim::RuleSetIdentity> {
+        self.match_identity
+            .ok_or_else(|| Error::invalid("match", "multiplayer was not declared at startup"))
+    }
+
     /// Read the local picture pose. The replica uses SESSION's controller
     /// endpoints for its own character and the committed endpoints otherwise.
     ///
@@ -420,6 +435,7 @@ impl super::TestGame {
 #[cfg(test)]
 pub(super) mod tests {
     mod baseline;
+    mod catalog_identity;
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
     mod dev_reads;
     mod listen;
