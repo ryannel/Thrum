@@ -3,7 +3,18 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
-export const taauCases = ['taau-reveal', 'taau-light'];
+export const taauCases = ['taau-reveal', 'taau-light', 'taau-crossing'];
+
+const crossingDepths = [
+  { depth: .95, transpose: false, dark: false },
+  { depth: .84, transpose: true, dark: false },
+  { depth: .81, transpose: false, dark: true },
+];
+const crossingName = ({ transpose, dark, moving }) => {
+  const action = moving ? 'crosses' : 'already-across';
+  return transpose ? `close-beam-${action}-bar` : `${dark ? 'dark-' : ''}beam-${action}-post`;
+};
+const arms = ['spatial', 'stock', 'selected-spatial', 'selected'];
 
 export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, waitFor, unloadGamePage }) {
   // The same WGSL and record declarations included by the engine's shader registry.
@@ -18,7 +29,10 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
       expression: 'document.title', returnByValue: true,
     }, sessionId)).result.value === 'TAAU fixture', 10000, 'secure TAAU fixture page');
     const reply = await cdp.call('Runtime.evaluate', {
-      expression: `(${runFixtures})(${JSON.stringify(code)},${mode === 'taau-reveal'})`,
+      expression: `(${runFixtures})(${JSON.stringify(code)},${JSON.stringify(mode)},
+        ${JSON.stringify(crossingDepths.flatMap(shape => [true, false].map(moving => ({
+          ...shape, moving, name: crossingName({ ...shape, moving }),
+        }))))},${JSON.stringify(arms)})`,
       awaitPromise: true, returnByValue: true,
     }, sessionId, timeout);
     if (reply.exceptionDetails) throw new Error(JSON.stringify(reply.exceptionDetails));
@@ -34,8 +48,12 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
         'bright-upright', 'bright-beam', 'bright-incline', 'bright-dot',
         'beam-crosses-post', 'beam-already-across-post', 'close-beam-crosses-bar', 'close-beam-already-across-bar']
       : ['flat', 'incline', 'step', 'warm-corner', 'cool-corner'];
-    const expected = expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
-      ['spatial', 'stock', 'selected-spatial', 'selected'].map(arm => `${fixture}/${side}/${arm}`)));
+    const expected = mode === 'taau-crossing'
+      ? crossingDepths.flatMap(shape => [true, false].flatMap(moving =>
+        (shape.dark ? [64] : [32, 64]).flatMap(side => arms.map(arm =>
+          `${crossingName({ ...shape, moving })}/${side}/${arm}`))))
+      : expectedFixtures.flatMap(fixture => [32, 64].flatMap(side =>
+        arms.map(arm => `${fixture}/${side}/${arm}`)));
     const ran = record.runs.map(r => `${r.fixture}/${r.output}/${r.arm}`);
     if (ran.length !== expected.length || expected.some(key => !ran.includes(key))) {
       throw new Error(`Incomplete hardware fixture matrix (see ${output})`);
@@ -50,7 +68,9 @@ export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, wa
 
 // Runs in Chrome, with the production pass driving its own ping-pong colour
 // and depth. The only other pass is a procedural jittered opaque input.
-async function runFixtures(code, reveal) {
+async function runFixtures(code, mode, crossingScenes, arms) {
+  const reveal = mode === 'taau-reveal';
+  const crossingOnly = mode === 'taau-crossing';
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter || adapter.info.isFallbackAdapter || adapter.info.vendor !== 'apple') {
     throw new Error('Hardware Apple WebGPU adapter required');
@@ -58,13 +78,17 @@ async function runFixtures(code, reveal) {
   const d = await adapter.requestDevice({ requiredFeatures: ['float32-filterable'] });
   const T = GPUTextureUsage, B = GPUBufferUsage;
   const draw = 32;
+  // The spatial aperture reaches past the beam at some phases. Allow
+  // its small current-colour variation, not a second pale surface.
+  const beamColourLimit = .035;
+  const matchedColourLimit = .025;
   const halton = (i, b) => {
     let v = 0, w = 1;
     for (let n = i % 32 + 1; n > 0; n = Math.floor(n / b)) { w /= b; v += (n % b) * w; }
     return v - .5;
   };
   const phases = Array.from({ length: 32 }, (_, i) => [halton(i, 2), halton(i, 3)]);
-  const cases = reveal ? [
+  const cases = crossingOnly ? [] : reveal ? [
     ['broad', 'all(abs(p-vec2f(16.)) < vec2f(8.))'],
     ['2x2', 'all(abs(p-vec2f(17.)) < vec2f(1.))'],
     ['upright', 'abs(p.x-16.5) < .5 && abs(p.y-16.) < 10.'],
@@ -86,15 +110,11 @@ async function runFixtures(code, reveal) {
     { name: 'warm-corner', depth: '.30+.025*abs(p.x-16.5)', tint: '.85,.055,.01' },
     { name: 'cool-corner', depth: '.30+.025*abs(p.x-16.5)', tint: '.015,.15,.85' },
   ];
-  if (reveal) {
+  if (reveal || crossingOnly) {
     // A three-texel opaque beam covers a one-texel background upright.
     // The transposed case reverses motion and narrows the depth separation.
-    for (const transpose of [false, true]) for (const moving of [true, false]) {
-      cases.push({
-        name: transpose ? `close-beam-${moving ? 'crosses' : 'already-across'}-bar`
-          : `beam-${moving ? 'crosses' : 'already-across'}-post`,
-        crossing: { transpose, moving },
-      });
+    for (const { name, ...crossing } of crossingScenes) {
+      if (crossingOnly || !crossing.dark) cases.push({ name, crossing });
     }
   }
   const texture = (n, format, usage) => d.createTexture({ size: [n, n], format, usage });
@@ -122,11 +142,12 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
       const wallLuminance = luminance(wall);
       const contrast = luminance(foreground) - wallLuminance;
       const crossing = fixture.crossing;
+      const beamColour = crossing?.dark ? [.015, .10, .02] : [.03, .60, .03];
       const field = crossing ? `
         let xy = ${crossing.transpose ? 'p.yx' : 'p'};
         let post = abs(xy.x - 16.5) < .5 && abs(xy.y - 16.) < 10.;
         if abs(xy.y - frame.z) < 1.5 {
-          return Surface(vec4f(.03,.60,.03,1.), ${crossing.transpose ? '.84' : '.95'});
+          return Surface(vec4f(${beamColour.join(',')},1.), ${crossing.depth});
         }
         return Surface(vec4f(vec3f(select(.03,.60,post)),1.),select(.20,.80,post));
       ` : reveal ? `
@@ -158,7 +179,7 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' },
       });
       const selectedSpatial = new Map();
-      for (const side of [32, 64]) for (const arm of ['spatial', 'stock', 'selected-spatial', 'selected']) {
+      for (const side of crossing?.dark ? [64] : [32, 64]) for (const arm of arms) {
         const selected = arm.startsWith('selected');
         const useHistory = arm === 'stock' || arm === 'selected';
         const pipe = pipelines[Number(selected)];
@@ -170,7 +191,7 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         const pair = (n, format) => [0, 1].map(() => texture(n, format, T.STORAGE_BINDING | T.TEXTURE_BINDING));
         const H = pair(side, 'rgba16float'), Z = [0, 1].map(() =>
           texture(draw, 'r32float', T.STORAGE_BINDING | T.TEXTURE_BINDING | T.COPY_SRC));
-        const postDepth = fixture.name === 'adjacent-post'
+        const postDepth = fixture.name === 'adjacent-post' || crossing?.dark
           ? d.createBuffer({ size: 8, usage: B.COPY_DST | B.MAP_READ }) : null;
         const params = uniform(240), exposure = uniform(32), frame = uniform(16);
         const read = d.createBuffer({ size: side * side * 8, usage: B.COPY_DST | B.MAP_READ });
@@ -239,6 +260,8 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           let lit = 0, assessed = 0, vacated = 0, wrong = 0, maxError = 0, peak = 0;
           let extraFilterPixels = 0;
           let crossingPixels = 0, crossingWrong = 0, minGreenMargin = 1, postPeak = 0;
+          let beamError = 0;
+          const core = [];
           const key = side * 100 + i;
           const spatialNeutral = arm === 'selected-spatial'
             ? new Uint8Array(side * side) : selectedSpatial.get(key);
@@ -248,11 +271,17 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
             if (crossing) {
               const x = (k % side + .5) * draw / side, y = (Math.floor(k / side) + .5) * draw / side;
               const [across, along] = crossing.transpose ? [y, x] : [x, y];
-              if (Math.abs(across - 16.5) <= .75 && Math.abs(along - beam) <= .75) {
+              const radius = crossing.dark ? .25 : .75;
+              if (Math.abs(across - 16.5) <= radius && Math.abs(along - beam) <= radius) {
                 crossingPixels++;
                 const greenMargin = g - Math.max(r, b);
                 minGreenMargin = Math.min(minGreenMargin, greenMargin);
-                if (greenMargin < .36 || g < .44 || Math.abs(r - b) > .005) crossingWrong++;
+                if (crossing.dark) {
+                  const error = Math.max(...[r, g, b].map((v, j) => Math.abs(v - beamColour[j])));
+                  beamError = Math.max(beamError, error);
+                  if (error > beamColourLimit) crossingWrong++;
+                  core.push([r, g, b]);
+                } else if (greenMargin < .36 || g < .44 || Math.abs(r - b) > .005) crossingWrong++;
               }
               if (Math.abs(across - 16.5) <= .75 && Math.abs(along - 16.) <= 1.) {
                 postPeak = Math.max(postPeak, Math.min(r, g, b));
@@ -303,6 +332,8 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
             }
             if (!reveal || i >= revealFrame) { maxError = Math.max(maxError, err); if (err > .001) wrong++; }
           }
+          const rgba16 = crossing?.dark && [43, 52, 54, 55, 75, 99].includes(i) && selected
+            ? btoa(String.fromCharCode(...new Uint8Array(pixels.buffer))) : undefined;
           read.unmap();
           if (arm === 'selected-spatial') selectedSpatial.set(key, spatialNeutral);
           let depth;
@@ -312,7 +343,9 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
             postDepth.unmap();
           }
           frames.push(crossing
-            ? { i, valid, jitter, beam, crossingPixels, crossingWrong, minGreenMargin, postPeak }
+            ? { i, valid, jitter, beam, crossingPixels, crossingWrong, minGreenMargin, postPeak,
+              ...(crossing.dark && { core, beamError, rgba16, depth: depth[0],
+                motion: i > 0 ? beamAt(i - 1) - beam : 0 }) }
             : { i, valid, jitter, lit, assessed, vacated, wrong, maxError, peak, depth, extraFilterPixels });
         }
         const check = (condition, name) => { if (!condition) failures.push(`${fixture.name}/${side}/${arm}: ${name}`); };
@@ -321,13 +354,23 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
         check(frames.slice(1, reset).every(f => f.valid === useHistory), 'history admission differs from the arm');
         if (crossing) {
           if (crossing.moving) {
-            check(frames.slice(12, 44).every(f => f.postPeak > .20), 'upright absent in the 32-phase warmup');
+            const warmup = frames.slice(12, 44);
+            check(new Set(warmup.map(f => f.jitter.join(','))).size === 32
+              && warmup.every(f => f.postPeak > .20), 'upright absent in the 32-phase warmup');
           }
           // Score the fully covered intersection from the final moving
           // submission through a further cycle, without a forced reset.
           // Current-only and already-in-place controls use exactly this core.
           const overlap = frames.slice(54, reset);
-          check(overlap.every(f => f.crossingPixels > 0 && f.crossingWrong === 0),
+          if (crossing.dark) {
+            const atDepth = (f, expected) => Math.abs(f.depth - 1 / expected) < .001;
+            if (crossing.moving) {
+              check(frames.slice(12, 44).every(f => atDepth(f, .80)), 'jittered warm-up depth is not the post');
+            }
+            check(overlap.every(f => atDepth(f, crossing.depth)), 'jittered intersection depth is not the beam');
+          }
+          check(overlap.every(f => (crossing.dark ? f.crossingPixels === 4 : f.crossingPixels > 0)
+              && f.crossingWrong === 0),
             'near opaque beam lost its colour on ' +
               overlap.filter(f => f.crossingWrong || !f.crossingPixels).map(f => f.i).join(','));
         } else if (reveal) {
@@ -360,10 +403,26 @@ const STATIONARY_COVERAGE=${selection}u;\n${code}`);
           check(frames.slice(1, reset).every(f => f.assessed > 0 && f.wrong === 0),
             'vacated receiver contains stale radiance on ' + frames.slice(1, reset).filter(f => f.wrong).map(f => `${f.i} (${f.wrong})`).join(','));
         }
-        runs.push({ fixture: fixture.name, draw, output: side, arm, frames });
+        runs.push({ fixture: fixture.name, draw, output: side, arm, crossing, frames });
         [col, z, motion, reactive, out, ...H, ...Z, params, exposure, frame, read].forEach(r => r.destroy());
         postDepth?.destroy();
       }
+    }
+    if (crossingOnly) {
+      const arm = (moving, name) => runs.find(r => r.crossing.dark && r.crossing.moving === moving && r.arm === name);
+      const arrival = arm(true, 'selected');
+      const controls = [arm(true, 'selected-spatial'), arm(false, 'selected')];
+      const mismatches = [];
+      for (let i = 54; i < 100; i++) {
+        const f = arrival.frames[i];
+        if (controls.some(({ frames, arm }) => {
+          const c = frames[i];
+          return c.valid !== (arm === 'selected') || f.beam !== c.beam
+            || f.jitter.some((v, j) => v !== c.jitter[j]) || f.core.length !== c.core.length
+            || f.core.some((rgb, k) => rgb.some((v, j) => Math.abs(v - c.core[k][j]) > matchedColourLimit));
+        }) || !f.valid || f.motion !== (i === 54 ? -1 : 0)) mismatches.push(i);
+      }
+      if (mismatches.length) failures.push(`dark beam differs from matched controls on frames ${mismatches.join(',')}`);
     }
     return { adapter: { vendor: adapter.info.vendor, architecture: adapter.info.architecture }, runs, failures };
   } finally {

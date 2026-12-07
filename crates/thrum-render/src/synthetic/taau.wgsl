@@ -289,7 +289,7 @@ struct CoverageMatch {
 // have current weighted taps, even if the inner window missed one. A
 // completely unsampled foreground cannot keep its old radiance or coverage.
 fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
-    output_pixel: vec2<f32>, render_per_output: vec2<f32>, output_extent: vec2<u32>,
+    output_pixel: vec2<f32>, render_per_output: vec2<f32>, output_extent: vec2<u32>, nearest_motion: vec2<f32>,
     prior: vec4<f32>, anchor: f32, invalid: f32,
     local_colour: array<vec3<f32>,9>, local_depth: array<vec3<f32>,3>) -> CoverageMatch {
     var layers: array<vec4<f32>,2>;
@@ -313,7 +313,9 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
     // facet search band.
     let lower = vec2<i32>(floor(phase));
     let offset = fract(phase);
-    var fully_in_front = true;
+    var centre_near = 1e30;
+    var centre_far = 0.0;
+    var covers_with_motion = length(nearest_motion/render_per_output) > 0.0625;
     for (var y = 0; y <= 1; y++) {
         for (var x = 0; x <= 1; x++) {
             let w = mix(1.0-offset.x,offset.x,f32(x))*mix(1.0-offset.y,offset.y,f32(y));
@@ -322,13 +324,26 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
             let at = bounded(p+r,extent);
             let d = local_depth[r.y+1][r.x+1];
             let z = abs((params.previous_view*world_at(at,d)).z);
-            fully_in_front = fully_in_front && d > 0.0 && z < sought.x-exact_tolerance.x;
             if d > 0.0 && z < sought.x-tolerance.x {
                 return CoverageMatch(vec3(0.0),vec4(0.0));
             }
+            centre_near = min(centre_near,z);
+            centre_far = max(centre_far,select(1e30,z,d > 0.0));
+            if covers_with_motion {
+                covers_with_motion = d > 0.0 && z < sought.x
+                    && length(textureLoad(motion,at,0).xy/render_per_output) > 0.0625;
+            }
         }
     }
-    if fully_in_front { return CoverageMatch(vec3(0.0),vec4(0.0)); }
+    // The wider bands below match facets, not visibility. Allow for a
+    // full logarithmic tag step (2^(1/512)-1) and the centre's own depth
+    // variation before treating a stopped face as a separate layer.
+    // During arrival, motion on all covering samples is direct evidence
+    // against this stationary pair even if their depths vary.
+    let centre_margin = min(exact_tolerance.x,0.00136*sought.x+(centre_far-centre_near));
+    if covers_with_motion || centre_far < sought.x-centre_margin {
+        return CoverageMatch(vec3(0.0),vec4(0.0));
+    }
     let lo = vec2<i32>(floor(phase+0.5))-2;
     for (var y = 0; y < 5; y++) {
         for (var x = 0; x < 5; x++) {
@@ -544,7 +559,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         if is_fine_history(prior.a) && prior.r != prior.g {
             let anchor = max(median9(local_y[0],local_y[1],local_y[2]),0.001*luminance_scale);
             guided = guide_coverage(p,extent,params.jitter.xy+phase_offset,
-                output_pixel,render_per_output,output_extent,prior,anchor,disocclusion,local_colour,local_depth);
+                output_pixel,render_per_output,output_extent,velocity,prior,anchor,disocclusion,local_colour,local_depth);
         }
     }
     if guided.state.a < 0.0 {
