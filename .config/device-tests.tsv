@@ -400,9 +400,11 @@ thrum-cli::it	version_match::web::stale_and_absent_locks_are_resolved_without_wr
 thrum-cloud-model	field::plume::tests::committed_columns_bound_independent_point_samples	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::plume::tests::each_profile_has_one_connected_body	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::plume::tests::fair_bank_grows_and_erodes_at_fixed_world_altitudes	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
+thrum-cloud-model	field::plume::tests::intermediate_deck_has_regional_clearings_not_an_overcast_ceiling	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::plume::tests::regional_front_keeps_staggered_origins_inside_their_sites	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::plume::tests::regional_growth_leaves_dry_interiors_and_contiguous_wet_sites	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::puff::tests::cluster_extent_fits_each_mature_cell	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
+thrum-cloud-model	field::puff::tests::weak_plume_fringe_does_not_follow_isolated_noise_crossings	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
 thrum-cloud-model::haze_kind	angstrom_target_changes_only_the_spectral_exponent	cpu	workspace	crates/thrum-cloud-model/tests/haze_kind.rs
 thrum-cloud-model::it	births::births_have_no_generation_beat	cpu	workspace	crates/thrum-cloud-model/tests/births.rs
 thrum-cloud-model::it	conformance::conformance_finds_an_injected_column_and_path_error	cpu	workspace	crates/thrum-cloud-model/tests/conformance.rs
@@ -481,6 +483,7 @@ thrum-clouds	weather::tests::plume_columns_match_the_model_at_each_submitted_tex
 thrum-clouds	weather::tests::row_cadence_bounds_weather_time_through_variable_rates_and_hitches	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather::tests::shader_validates_and_uniform_offsets_match_rust	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather::tests::weather_stores_only_changed_column_payloads	device	workspace	crates/thrum-clouds/src/weather/tests.rs
+thrum-clouds	weather_volume::far::tests::occupied_profile_bricks_include_interpolation_at_both_sides_of_a_face	cpu	workspace	crates/thrum-clouds/src/weather_volume/far/tests.rs
 thrum-clouds::capabilities_gpu	metal_creates_and_runs_only_declared_cloud_capabilities	device	feature:thrum-clouds:thrum-render/creation-counters, workspace	crates/thrum-clouds/tests/capabilities_gpu.rs
 thrum-clouds::capabilities_gpu	metal_creates_and_runs_only_declared_placed_cloud_capabilities	device	feature:thrum-clouds:thrum-render/creation-counters, workspace	crates/thrum-clouds/tests/capabilities_gpu.rs
 thrum-clouds::capabilities_gpu	metal_placed_volume_changes_ground_shade	device	feature:thrum-clouds:thrum-render/creation-counters, workspace	crates/thrum-clouds/tests/capabilities_gpu.rs
