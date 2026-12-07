@@ -3947,14 +3947,26 @@
         "at": "2026-12-06T19:54:14Z"
       },
       "ready_for_review": {
-        "commit": "ab272efa9ebb75fe898c8d796552d9c6724d02ba",
-        "checked": "ab272efa9ebb75fe898c8d796552d9c6724d02ba",
-        "at": "2026-12-07T10:05:40Z",
+        "commit": "f5c255ab4d48e403c12d7647f6edc9e05a509b6b",
+        "checked": "f5c255ab4d48e403c12d7647f6edc9e05a509b6b",
+        "at": "2026-12-07T20:33:40Z",
         "host": "antigravity",
         "model": "gemini-4-neon",
-        "effort": "high",
+        "effort": "medium",
         "observed": {},
-        "cli": null
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 3949356,
+          "output": 29024,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 3949356,
+          "output": 29024,
+          "turns": 2
+        }
       }
     }
   },
