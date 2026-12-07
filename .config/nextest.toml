@@ -94,6 +94,19 @@ slow-timeout = { period = "120s", terminate-after = 1 }
 fail-fast = false
 retries = 0
 
+[profile.gpu-tests]
+# Device tests run by `./dev gpu-tests` on main (hourly, under the shared GPU lock) or locally.
+# Inherits test-groups and threads-required overrides from default. Uses a 60 s hang guard and
+# writes its JUnit report so `./dev gpu-tests` verifies every selected case and verdict.
+slow-timeout = { period = "60s", terminate-after = 1 }
+fail-fast = false
+retries = 0
+
+[profile.gpu-tests.junit]
+path = "junit.xml"
+store-success-output = true
+store-failure-output = true
+
 [test-groups]
 # Each holds the tests of one file that keeps a device mutex for `cargo test`; they take turns
 # with each other, beside every other test. The feature tests of `./dev long-tests`

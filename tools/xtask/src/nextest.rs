@@ -59,6 +59,17 @@ pub(crate) fn junit_times(xml: &str) -> Vec<TestTime> {
     cases(xml).map(|(time, _)| time).collect()
 }
 
+/// Every test case of a cargo-nextest JUnit report together with whether its body reported a
+/// `thrum-gpu-skip:` marker (or a JUnit `<skipped` element).
+pub(crate) fn junit_cases_with_skip(xml: &str) -> Vec<(TestTime, bool)> {
+    cases(xml)
+        .map(|(time, body)| {
+            let gpu_skipped = body.contains("thrum-gpu-skip:") || body.contains("<skipped");
+            (time, gpu_skipped)
+        })
+        .collect()
+}
+
 fn cases(xml: &str) -> impl Iterator<Item = (TestTime, &str)> {
     xml.split("<testcase ").skip(1).filter_map(|case| {
         // The leading space lets the first attribute match like the others.
@@ -301,6 +312,11 @@ pub(crate) fn run_nextest(
     Ok((result, xml))
 }
 
+/// Runs nextest for `./dev gpu-tests` with `THRUM_REQUIRE_GPU=1` enforced on the child process.
+pub(crate) fn run_gpu_nextest(store: &Path, profile: &str, args: &[&str]) -> NextestResult {
+    run_nextest(store, profile, args, false)
+}
+
 /// Applies the same Nextest runner and checks its announced case count without
 /// invoking a second discovery pass on newly linked Mac executables.
 pub(crate) fn run_first_batch(
@@ -350,6 +366,11 @@ fn nextest_command(
     }
     if profile == "merge-rerun" || admitted_retry {
         command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
+    }
+    if profile == "gpu-tests" {
+        command
+            .env("THRUM_REQUIRE_GPU", "1")
+            .env("CARGO_INCREMENTAL", "0");
     }
     Ok(command)
 }

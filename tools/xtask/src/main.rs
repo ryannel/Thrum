@@ -10,6 +10,7 @@ use std::{
 };
 
 mod check_schedule;
+mod device_tests;
 mod merge_build_overlap;
 // platform-only tests: verify Darwin file lease inheritance and process lifecycle for Mac merge checks.
 #[cfg(target_os = "macos")]
@@ -886,13 +887,21 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         return result;
     }
     let mut chosen = None;
+    let cpu_only = all;
+    let cpu_cases = if cpu_only {
+        Some(device_tests::Inventory::read(root)?.workspace_cases(false, None))
+    } else {
+        None
+    };
     let result = record
         .step("selection", |_| {
             let selection = if all {
-                selection::CheckSelection::whole(
-                    "`./dev check-all` runs every test binary and script suite, whatever changed"
-                        .to_owned(),
-                )
+                let count = cpu_cases.as_ref().map_or(0, Vec::len);
+                selection::CheckSelection::whole(format!(
+                    "`./dev check-all` runs the complementary CPU workspace partition ({count} CPU \
+                     cases) and every script suite, whatever changed; `./dev gpu-tests --workspace` \
+                     covers the displaced device cases"
+                ))
             } else {
                 selection::CheckSelection::for_checkout(root)
             };
@@ -905,11 +914,14 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         })
         .and_then(|()| {
             let chosen = chosen.as_ref().ok_or("the selection step chose nothing")?;
+            let run_draw_probe = !cpu_only && game_selected(&chosen.rust);
             check_schedule::run(
                 &mut record,
-                game_selected(&chosen.rust),
-                merge_build_overlap::enabled(),
-                |step, record| run_check_step(step, record, &store, chosen),
+                run_draw_probe,
+                !cpu_only && merge_build_overlap::enabled(),
+                |step, record| {
+                    run_check_step(step, record, &store, chosen, cpu_cases.as_deref())
+                },
             )
         });
     record.summary()?;
@@ -937,11 +949,27 @@ fn workspace_tests(
     }
 }
 
+fn workspace_cpu_tests(
+    record: &mut CheckRecord,
+    store: &Path,
+    cases: &[device_tests::TestCase],
+) -> TaskResult {
+    if cases.is_empty() {
+        return Err("CPU workspace partition is empty".into());
+    }
+    let mut args = vec!["--workspace".to_owned()];
+    args.extend(device_tests::nextest_filter_args(cases));
+    args.push("--no-tests=fail".to_owned());
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    record.nextest(store, false, &arg_refs)
+}
+
 fn run_check_step(
     step: check_schedule::Step,
     record: &mut CheckRecord,
     store: &Path,
     chosen: &selection::CheckSelection,
+    cpu_cases: Option<&[device_tests::TestCase]>,
 ) -> TaskResult {
     use check_schedule::Step;
 
@@ -977,6 +1005,9 @@ fn run_check_step(
         // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
         Step::ClippyFeatureTests => lint_feature_tests(),
         // Build once with workspace features; the selection only decides which tests run.
+        Step::WorkspaceTests if cpu_cases.is_some() => {
+            workspace_cpu_tests(record, store, cpu_cases.unwrap_or(&[]))
+        }
         Step::WorkspaceTests if merge_build_overlap::enabled() => {
             merge_build_overlap::run(record, store, &chosen.rust)
         }
@@ -1068,8 +1099,9 @@ const HELP: &[&str] = &[
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
-    "  check-all              Everything check runs, with every test binary of the workspace whatever changed; stops the parallel attempts at 10 s and the serial reruns at 30 s, and reports reruns that pass above 10 s",
+    "  check-all              Everything check runs, with the complementary CPU workspace test partition and every script suite whatever changed; stops the parallel attempts at 10 s and the serial reruns at 30 s, and reports reruns that pass above 10 s",
     "  check-all --replay <filterset>  Run just the workspace tests matching a nextest filterset, using check-all's normal timeout, serial rerun and verdict",
+    "  gpu-tests (--workspace | --changed | -p <package>...) [--list]  Run the displaced device tests from .config/device-tests.tsv (including the extra game draw-probe pass) with a GPU required and per-case verdicts; --list prints the dispatch manifest only",
     "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
     "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required; the main-branch check long-tests runs it",
     "  check-docs             Links, metadata, design hashes and crate policy",
@@ -1082,28 +1114,46 @@ const HELP: &[&str] = &[
 ];
 
 #[expect(
+    clippy::print_stderr,
+    reason = "the contributor CLI reports failures to stderr before exiting with a status code"
+)]
+fn main() -> std::process::ExitCode {
+    match dispatch() {
+        Ok(code) => std::process::ExitCode::from(code),
+        Err(error) => {
+            eprintln!("error: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+#[expect(
     clippy::print_stdout,
     reason = "the contributor CLI's help command intentionally writes to stdout"
 )]
-fn main() -> TaskResult {
+fn dispatch() -> Result<u8, Box<dyn Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
     if let Some(messages) = env::var_os("THRUM_MERGE_BUILD_MESSAGES") {
-        return merge_build_overlap::cargo_adapter(&args, Path::new(&messages));
+        merge_build_overlap::cargo_adapter(&args, Path::new(&messages))?;
+        return Ok(0);
     }
     if let [command, gate, test @ ..] = args.as_slice()
         && command == "__merge-retry"
     {
-        return merge_retry::run_test(gate.parse()?, test);
+        merge_retry::run_test(gate.parse()?, test)?;
+        return Ok(0);
     }
     #[cfg(target_os = "macos")]
     match args.as_slice() {
         [command, mode, wrapper, test @ ..]
             if command == "__merge-first" && mode == "--supervise" =>
         {
-            return merge_capacity::supervise(wrapper.parse()?, test);
+            merge_capacity::supervise(wrapper.parse()?, test)?;
+            return Ok(0);
         }
         [command, test @ ..] if command == "__merge-first" => {
-            return merge_capacity::run_test(test);
+            merge_capacity::run_test(test)?;
+            return Ok(0);
         }
         _ => {}
     }
@@ -1119,7 +1169,7 @@ fn main() -> TaskResult {
             &thrum_cli::ProcessEnvironment::from_vars(env::vars_os()),
         ) == std::process::ExitCode::SUCCESS
         {
-            Ok(())
+            Ok(0)
         } else {
             Err("game command failed".into())
         };
@@ -1132,6 +1182,11 @@ fn main() -> TaskResult {
             root.display()
         )
         .into());
+    }
+    if let [command, rest @ ..] = args.as_slice()
+        && command == "gpu-tests"
+    {
+        return device_tests::run(&root, rest);
     }
     let valid_args = match args.as_slice() {
         [] | [_] => true,
@@ -1207,7 +1262,7 @@ fn main() -> TaskResult {
         "selection" => print_selection(&root, args.get(1).map(String::as_str))?,
         other => return Err(format!("unknown command {other:?}; see ./dev help").into()),
     }
-    Ok(())
+    Ok(0)
 }
 
 #[cfg(test)]

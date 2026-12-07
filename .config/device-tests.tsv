@@ -2785,6 +2785,12 @@ xtask::bin/xtask	check_schedule::tests::merge_check_step_schedule_dispatches_eac
 xtask::bin/xtask	check_schedule::tests::merge_check_step_schedule_propagates_either_lanes_failure	cpu	workspace	tools/xtask/src/check_schedule.rs
 xtask::bin/xtask	check_schedule::tests::overlapped_success_runs_every_selected_check_once	cpu	workspace	tools/xtask/src/check_schedule.rs
 xtask::bin/xtask	check_schedule::tests::rejecting_guards_never_start_expensive_lanes	cpu	workspace	tools/xtask/src/check_schedule.rs
+xtask::bin/xtask	device_tests::tests::cli_parsing_validates_modes_and_repeatable_packages	cpu	workspace	tools/xtask/src/device_tests.rs
+xtask::bin/xtask	device_tests::tests::filter_args_group_exact_cases_by_binary	cpu	workspace	tools/xtask/src/device_tests.rs
+xtask::bin/xtask	device_tests::tests::inventory_partitions_workspace_and_draw_probe_without_overlap	cpu	workspace	tools/xtask/src/device_tests.rs
+xtask::bin/xtask	device_tests::tests::package_selection_filters_workspace_and_draw_probe_cases	cpu	workspace	tools/xtask/src/device_tests.rs
+xtask::bin/xtask	device_tests::tests::reconcile_junit_catches_skips_failures_timeouts_missing_and_unexpected	cpu	workspace	tools/xtask/src/device_tests.rs
+xtask::bin/xtask	device_tests::tests::touched_packages_take_direct_owners_including_both_sides_of_a_move	cpu	workspace	tools/xtask/src/device_tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_assertion_fails_even_after_passing_late_batch	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_propagates_late_build_failure_after_early_pass	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs

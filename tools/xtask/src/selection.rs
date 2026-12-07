@@ -220,7 +220,7 @@ impl Graph {
     }
 
     /// The package whose folder holds `path`: the deepest, if folders nest.
-    fn owner(&self, path: &str) -> Option<&Package> {
+    pub(crate) fn owner(&self, path: &str) -> Option<&Package> {
         self.packages
             .iter()
             .filter(|package| under(path, &package.folder))

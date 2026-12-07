@@ -44,6 +44,17 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
+        "test_gpu_tests_schedule.py",
+        Inputs {
+            paths: &[
+                "ORCHESTRATE.md",
+                ".config/device-tests.tsv",
+                ".config/draw-probe-tests.txt",
+            ],
+            packages: &[],
+        },
+    ),
+    (
         "test_merge_verify.py",
         Inputs {
             paths: &[".config/nextest.toml"],
