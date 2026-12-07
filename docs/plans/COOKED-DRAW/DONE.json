@@ -177,7 +177,7 @@
     {
       "id": "WP2",
       "name": "Light the relief of near rock on a cooked slope",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP11"
       ],
@@ -215,13 +215,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The documented Chrome walk can exhaust its capture allowance under the second Sun",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

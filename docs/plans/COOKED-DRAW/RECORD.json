@@ -124,7 +124,7 @@
         {
           "verdict": "fail",
           "commit": "d063bfa81e349db9f654f40fac4e61168c120526",
-          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review-2.md",
           "items": {
             "WP2.1": "pass",
             "WP2.2": "pass",
@@ -153,6 +153,30 @@
             "turns": 1
           },
           "at": "2026-12-06T22:41:01Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1b76470141362ad5219d45b572e8726df9a94632",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass"
+          },
+          "summary": "WP2 passes. The one earlier Must Fix is resolved: I ran the tracked Chrome command, unmodified, for the documented Sun B pair. Both walks went over the old 512 MiB limit and still finished, writing a verified receipt for every submitted frame. On both targets the cooked cliff renders exactly as it did in the passing round-2 inspection: all 20 fixed views on each target match byte for byte, the walks and a three-times-faster pass hold up in motion, and the neutral controls still match the pre-WP2 renderer pixel for pixel.",
+          "host": "antigravity",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 5836365,
+            "output": 33037,
+            "turns": 1
+          },
+          "at": "2026-12-07T19:49:29Z"
         }
       ],
       "authorised": {
@@ -182,6 +206,13 @@
           "output": 58890,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1b76470141362ad5219d45b572e8726df9a94632",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP2-review.md",
+        "checked": "839ab294853c88b73f9569c077d1556366ff49fd",
+        "at": "2026-12-07T19:49:29Z"
       }
     },
     "WP3": {
