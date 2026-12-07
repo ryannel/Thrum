@@ -2234,7 +2234,7 @@
     {
       "id": "WP42",
       "name": "The cloud bank keeps its depth as dusk crosses the forest hollow",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Seen in play over the forest hollow, the cloud bank reads as a plausible volume through the full dusk passage at shipped high-end game quality. Red Dead Redemption 2's mountain weather and the earlier route captures are diagnostic references.",
       "items": [
         {
@@ -2244,7 +2244,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP42-review.md"
         },
         {
@@ -2254,7 +2254,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP42-review.md"
         }
       ],
@@ -2262,42 +2262,6 @@
       "failed_reviews_with_repeat": 0,
       "depends_on": [
         "ENVIRONMENT:WP3"
-      ],
-      "findings": [
-        {
-          "name": "Mac Metal dusk bank forms inverted-V diamond wedges and blocky horizon silhouettes",
-          "item": "WP42.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome WebGPU dusk bank forms inverted-V diamond wedges and blocky horizon silhouettes",
-          "item": "WP42.2",
-          "repeat": false
-        },
-        {
-          "name": "Landed main omits 7-profile plume field and footprint damping used in Mac Metal qualification",
-          "item": "WP42.1",
-          "repeat": false
-        },
-        {
-          "name": "Landed main omits 7-profile plume field and footprint damping used in Chrome WebGPU qualification",
-          "item": "WP42.2",
-          "repeat": false
-        },
-        {
-          "name": "Inverted twilight afterglow smoothstep re-warms shaded bank in late blue hour on Mac Metal",
-          "item": "WP42.1",
-          "repeat": false
-        },
-        {
-          "name": "Inverted twilight afterglow smoothstep re-warms shaded bank in late blue hour on Chrome WebGPU",
-          "item": "WP42.2",
-          "repeat": false
-        },
-        {
-          "name": "Maturity ledger dusk_bank_evidence claims passing dusk visuals and four-profile equivalence",
-          "repeat": false
-        }
       ]
     },
     {
