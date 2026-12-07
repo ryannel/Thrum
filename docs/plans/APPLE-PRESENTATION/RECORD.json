@@ -3209,6 +3209,32 @@
         "by": "plan",
         "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
         "at": "2026-12-06T17:16:26Z"
+      },
+      "ready_for_review": {
+        "commit": "42367dc47d95707d42d1c6c99dbf61558014ab4e",
+        "checked": "42367dc47d95707d42d1c6c99dbf61558014ab4e",
+        "at": "2026-12-07T06:46:36Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 379262,
+          "cached": 32774272,
+          "output": 33146,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 379262,
+          "cached": 32774272,
+          "output": 33146,
+          "turns": 1
+        }
       }
     }
   },

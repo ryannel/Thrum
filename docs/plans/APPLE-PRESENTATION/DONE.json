@@ -1582,7 +1582,7 @@
     {
       "id": "WP26",
       "name": "A nearer moving beam stays in front of a thin post",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP26.1",
