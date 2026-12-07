@@ -1,10 +1,10 @@
 {
   "module": "WATERS",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/WATERS/design-review.md",
-    "commit": "1098e2602a8e48a03d1a64f86666c8e48e0259d7",
-    "hash": "afda3cdc2d6dce32c80f67d3f51e2fa24a8601da193bda3d898964792395d4c6",
+    "commit": "255aed79c29c99eff391e456d6754162ed301f73",
+    "hash": "d22d5b4ab5c80aa6f12591da74562cce80a155e7db4a7117cb016e6e49535946",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -13,19 +13,15 @@
       "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.173.0-alpha.4.1",
     "path": "headless",
     "usage": {
-      "input": 51542,
-      "cached": 380672,
-      "output": 2202,
+      "input": 91284,
+      "cached": 1528704,
+      "output": 6300,
       "turns": 1
     },
-    "at": "2026-12-04T19:31:26Z",
-    "items_owed": [
-      "WP34",
-      "WP35"
-    ]
+    "at": "2026-12-07T07:20:06Z"
   },
   "work_packages": {
     "WP1": {
@@ -6955,6 +6951,33 @@
       "at": "2026-12-02T06:01:00Z",
       "unreviewed_revision": "c77001aed7099dbaad19e4a5c7e4072178160fb6",
       "reason": "approved by the round limit without another design review"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/WATERS/design-review-65.md",
+      "commit": "1098e2602a8e48a03d1a64f86666c8e48e0259d7",
+      "hash": "afda3cdc2d6dce32c80f67d3f51e2fa24a8601da193bda3d898964792395d4c6",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 51542,
+        "cached": 380672,
+        "output": 2202,
+        "turns": 1
+      },
+      "at": "2026-12-04T19:31:26Z",
+      "items_owed": [
+        "WP34",
+        "WP35"
+      ]
     }
   ]
 }
