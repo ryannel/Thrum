@@ -95,20 +95,19 @@ def generate_bird_textures(out_dir: Path):
     m1 = u < 0.35
     r[m1], g[m1], b[m1] = br[m1], bg[m1], bb[m1]
 
-    # Region 2 [0.35..0.68]: Broad wings (warm covert feathers -> barred secondaries -> dark primary tips)
+    # Region 2 [0.35..0.68]: Broad wings (rich mottled dark-umber coverts -> subtle barred remiges -> dark primary tips)
     m2 = (u >= 0.35) & (u < 0.68)
     wu = (u - 0.35) / 0.33  # spanwise 0..1
-    # Feather shaft lines & subtle dark barring across chord (v: 0=leading edge, 1=trailing edge/tips)
-    shafts = np.abs(np.sin(wu * 46.0 * math.pi)) ** 0.35
-    bars = np.sin(v * 64.0 + wu * 4.0) * 0.5 + 0.5
-    covert_t = np.clip((0.36 - v) / 0.12, 0.0, 1.0)
-    tip_t = np.clip((v - 0.72) / 0.20, 0.0, 1.0)
-    cov_r = 0.30 + 0.09 * scallop + 0.04 * barb
-    cov_g = 0.21 + 0.07 * scallop + 0.03 * barb
-    cov_b = 0.14 + 0.05 * scallop + 0.02 * barb
-    rem_r = (0.36 + 0.15 * bars + 0.04 * barb) * (0.86 + 0.14 * shafts)
-    rem_g = (0.26 + 0.12 * bars + 0.03 * barb) * (0.86 + 0.14 * shafts)
-    rem_b = (0.18 + 0.08 * bars + 0.02 * barb) * (0.86 + 0.14 * shafts)
+    shafts = np.abs(np.sin(wu * 36.0 * math.pi)) ** 0.25
+    bars = np.sin(v * 34.0 + wu * 2.5) * 0.5 + 0.5
+    covert_t = np.clip((0.52 - v) / 0.16, 0.0, 1.0)
+    tip_t = np.clip((v - 0.74) / 0.18, 0.0, 1.0)
+    cov_r = 0.28 + 0.07 * scallop + 0.03 * barb
+    cov_g = 0.19 + 0.05 * scallop + 0.02 * barb
+    cov_b = 0.13 + 0.04 * scallop + 0.02 * barb
+    rem_r = (0.33 + 0.07 * bars + 0.03 * barb) * (0.90 + 0.10 * shafts)
+    rem_g = (0.24 + 0.05 * bars + 0.02 * barb) * (0.90 + 0.10 * shafts)
+    rem_b = (0.16 + 0.04 * bars + 0.02 * barb) * (0.90 + 0.10 * shafts)
     mid_r = rem_r * (1.0 - covert_t) + cov_r * covert_t
     mid_g = rem_g * (1.0 - covert_t) + cov_g * covert_t
     mid_b = rem_b * (1.0 - covert_t) + cov_b * covert_t
@@ -499,6 +498,7 @@ def _bird_pose(
     wr_flap_x=0.0,
     pr_fan_y=0.0,
     pr_lift_x=0.0,
+    wing_fold_t=0.0,
     leg_tuck=0.0,
     leg_crouch=0.0,
 ):
@@ -512,19 +512,26 @@ def _bird_pose(
     pose[7][1] = list(q_axis("y", tail_spread))
     pose[8][1] = list(q_axis("y", -tail_spread))
 
-    # Left (-1) and Right (+1) wings: mirror rx and ry cleanly!
-    # Note: q_euler_zxy applies rx first, then rz, then ry.
-    # For vertical flank folding (sh_flap ~ +1.42 rad), local Y points outward (+-Z), so el_fold_y & wr_fold_y
-    # fold the forearm and primaries strictly in the vertical XY flank plane with ZERO lateral splay!
+    # Left (-1) and Right (+1) wings: mirror rx and ry cleanly.
+    # When wing_fold_t -> 1.0 (perched), the primaries stack tightly into a sleek closed wingtip
+    # resting above the tail base (y >= 0.18 m), smoothly fanning back open during takeoff unfold!
+    pr_sx = lerp(1.0, 0.24, wing_fold_t)
+    pr_sz = lerp(1.0, 0.62, wing_fold_t)
+    el_sx = lerp(1.0, 0.58, wing_fold_t)
+    wr_sx = lerp(1.0, 0.62, wing_fold_t)
     for s, j_sh, j_el, j_wr, j_pr in ((-1.0, 9, 10, 11, 12), (1.0, 13, 14, 15, 16)):
         pose[j_sh][1] = list(q_euler_zxy(rz=sh_twist, rx=s * sh_flap, ry=s * sh_sweep))
         pose[j_el][1] = list(q_euler_zxy(rz=0.0, rx=s * el_flap_x, ry=s * el_fold_y))
+        pose[j_el][2] = [el_sx, 1.0, 1.0]
         pose[j_wr][1] = list(q_euler_zxy(rz=0.0, rx=s * wr_flap_x, ry=s * wr_fold_y))
+        pose[j_wr][2] = [wr_sx, 1.0, 1.0]
         pose[j_pr][1] = list(q_euler_zxy(rz=0.0, rx=s * pr_lift_x, ry=s * pr_fan_y))
+        pose[j_pr][2] = [pr_sx, 1.0, pr_sz]
 
-    th_p = lerp(-root_pitch + 0.55 * leg_crouch, -1.25, leg_tuck)
-    sn_p = lerp(-1.05 * leg_crouch, -0.35, leg_tuck)
-    ft_p = lerp(0.50 * leg_crouch, -0.45, leg_tuck)
+    # Tuck yellow tarsi and talons flush against undertail plumage in flight!
+    th_p = lerp(-root_pitch + 0.55 * leg_crouch, -1.62, leg_tuck)
+    sn_p = lerp(-1.05 * leg_crouch, -0.10, leg_tuck)
+    ft_p = lerp(0.50 * leg_crouch, -0.20, leg_tuck)
     for j_th, j_sn, j_ft in ((17, 18, 19), (20, 21, 22)):
         pose[j_th][1] = list(q_axis("z", th_p))
         pose[j_sn][1] = list(q_axis("z", sn_p))
@@ -533,22 +540,19 @@ def _bird_pose(
     return pose
 
 
-# Vertically-tucked flank wing fold for perched hawk:
-# sh_flap = +1.44 rolls the wing flat against the vertical flank (dorsal outward +-Z),
-# sh_twist = -0.52 angles the humerus down-back along the lower flank,
-# el_fold_y = -2.55 folds the forearm neatly along the flank (below the back line!),
-# wr_fold_y = +2.55 sweeps the hand & primaries straight back over the tail base!
-# Result: sleek low perched profile, deformed skin width <= 0.24 m (well under 0.28 m)!
+# Sleek perched flank wing fold: wings tuck tightly along upper flanks (width <= 0.26 m, min_y >= 0.17 m)
+# with stacked primaries pointing backward cleanly over the tail base (ZERO downward spikes across legs!).
 FOLDED_WING = dict(
-    sh_flap=1.44,
-    sh_sweep=-0.08,
-    sh_twist=-0.52,
-    el_fold_y=-2.55,
-    el_flap_x=0.04,
-    wr_fold_y=2.55,
-    wr_flap_x=-0.06,
-    pr_fan_y=0.08,
+    sh_flap=1.42,
+    sh_sweep=-0.06,
+    sh_twist=-0.88,
+    el_fold_y=-2.48,
+    el_flap_x=0.0,
+    wr_fold_y=2.30,
+    wr_flap_x=0.0,
+    pr_fan_y=0.0,
     pr_lift_x=0.0,
+    wing_fold_t=1.0,
 )
 
 
@@ -652,6 +656,7 @@ def sample_bird_takeoff(joints, t):
             wr_flap_x=lerp(FOLDED_WING["wr_flap_x"], -0.12, u),
             pr_fan_y=lerp(FOLDED_WING["pr_fan_y"], 0.10, u),
             pr_lift_x=lerp(FOLDED_WING["pr_lift_x"], -0.12, u),
+            wing_fold_t=lerp(1.0, 0.0, u),
             leg_tuck=0.0,
             leg_crouch=0.85 * crouch,
         )

@@ -1,5 +1,5 @@
 diff --git a/examples/clearing/src/gait.rs b/examples/clearing/src/gait.rs
-index 48fc2266e..4199d262c 100644
+index 48fc2266e..a45f3efb5 100644
 --- a/examples/clearing/src/gait.rs
 +++ b/examples/clearing/src/gait.rs
 @@ -1,65 +1,81 @@
@@ -35,20 +35,20 @@ index 48fc2266e..4199d262c 100644
 +    if t <= 1.40 {
 +        return 0.0;
 +    }
-+    if t < 1.80 {
-+        let u = (t - 1.40) / 0.40;
-+        return DEER_WALK_SPEED * 0.40 * (u * u * u * (1.0 - 0.5 * u));
++    if t < 2.00 {
++        let u = (t - 1.40) / 0.60;
++        return DEER_WALK_SPEED * 0.60 * (u * u * u * (1.0 - 0.5 * u));
 +    }
-+    let d_ramp = 0.5 * DEER_WALK_SPEED * 0.40;
-+    if t <= 4.60 {
-+        return d_ramp + DEER_WALK_SPEED * (t - 1.80);
++    let d_ramp = 0.30 * DEER_WALK_SPEED;
++    if t <= 4.40 {
++        return d_ramp + DEER_WALK_SPEED * (t - 2.00);
 +    }
-+    let d_walk = d_ramp + DEER_WALK_SPEED * 2.80;
++    let d_walk = d_ramp + DEER_WALK_SPEED * 2.40;
 +    if t < 5.00 {
-+        let u = (t - 4.60) / 0.40;
-+        return d_walk + DEER_WALK_SPEED * 0.40 * (u - u * u * u + 0.5 * u * u * u * u);
++        let u = (t - 4.40) / 0.60;
++        return d_walk + DEER_WALK_SPEED * 0.60 * (u - u * u * u + 0.5 * u * u * u * u);
 +    }
-+    d_walk + 0.5 * DEER_WALK_SPEED * 0.40
++    d_walk + 0.30 * DEER_WALK_SPEED
  }
  
 -pub(super) fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
@@ -62,7 +62,7 @@ index 48fc2266e..4199d262c 100644
 -        };
 +pub(super) fn deer_sample(seconds: f32) -> AnimationSample {
 +    let t = seconds.max(0.0).rem_euclid(AUDITION_DUR);
-+    let x0 = -1.80_f32;
++    let x0 = -1.70_f32;
 +    let z = 0.25_f32;
 +    AnimationSample {
 +        clip_seconds: t,

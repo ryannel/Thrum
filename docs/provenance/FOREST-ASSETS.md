@@ -147,13 +147,13 @@ deliverables.
 The deterministic Blender 5.2.3 LTS (`e13b728c6880`, Python 3.13.13, NumPy 2.3.4) recipe generates
 editable `.blend` masters (with bound Blender vertex groups and `Armature` modifiers), validated glTF 2.0 exports (no Draco compression), 1024 × 1024 sRGB base-colour
 and linear tangent-space detail-normal PNGs, and `in_place` `.thanim` rigs/clips:
-- **Deer:** 29 joints (including 3-segment hip→stifle→hock→pastern→hoof hindlegs and welded jaw), 8,728 vertices, 16,690 triangles; standalone named clips `deer_idle/clip` (2.4 s, 144 frames),
+- **Deer:** 29 joints (including 3-segment hip→stifle→hock→pastern→hoof hindlegs and seated jaw), 9,020 vertices, 17,158 triangles; standalone named clips `deer_idle/clip` (2.4 s, 144 frames),
   `deer_walk/clip` (1.4 s, 84 frames, 0.46 m stride), `deer_drink/clip` (4.4 s, 265 frames), and continuous audition timeline `deer/clip` (8.6 s, 516 frames).
-- **Bird:** 23 joints, 8,449 vertices, 14,895 triangles; standalone named clips `bird_takeoff/clip` (1.8 s, 109 frames),
+- **Bird:** 23 joints, 8,446 vertices, 14,894 triangles; standalone named clips `bird_takeoff/clip` (1.8 s, 109 frames),
   `bird_flap/clip` (0.7 s, 42 frames), `bird_glide/clip` (2.0 s, 120 frames), and continuous audition timeline `bird/clip` (8.6 s, 516 frames).
 
 Both targets restore deterministically from Git into clean staging via `restore.py` and `thrum-cook` to
-portable generation-1 root `98fce309648464e618b76871d859f41fccbd49aaa934c137a4a34f6c5efddf4c`.
+portable generation-1 root `474d60a031d6c74d1cfc3c84b5a1b594d31aa71c8c809e8ac7c3cb860ddebd44`.
 The audition uses the existing `examples/clearing` contextual floor, pines, tufts and water pool plus a
 Thrum-authored contextual perch stump (`perch.gltf`) via `audition.patch`; no external showcase manifest
 or `examples/clearing` sources on `main` changed.

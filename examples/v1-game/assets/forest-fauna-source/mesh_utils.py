@@ -287,6 +287,28 @@ def build_remeshed_object(
 
     bm = bmesh.new()
     bm.from_mesh(obj.data)
+    # Remove any tiny disconnected decimation islands (< 16 vertices)
+    bm.verts.ensure_lookup_table()
+    visited = set()
+    islands = []
+    for v in bm.verts:
+        if v.index in visited:
+            continue
+        comp = []
+        stack = [v]
+        visited.add(v.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for e in cur.link_edges:
+                oth = e.other_vert(cur)
+                if oth.index not in visited:
+                    visited.add(oth.index)
+                    stack.append(oth)
+        islands.append(comp)
+    drop = [v for comp in islands if len(comp) < 16 for v in comp]
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context="VERTS")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     uv_layer = bm.loops.layers.uv.verify()
     for f in bm.faces:
@@ -298,6 +320,67 @@ def build_remeshed_object(
     bm.free()
     obj.data.validate(verbose=False)
     return obj
+
+
+def smooth_part_weights(obj, weight_fn, iterations=5, blend=0.55, pin_fn=None):
+    """Apply deterministic Laplacian weight smoothing over the mesh vertex graph to eliminate skinning tears."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+
+    def qpos(co):
+        return (round(float(co.x), 4), round(float(co.y), 4), round(float(co.z), 4))
+
+    w_list = []
+    nbrs = []
+    pinned = []
+    for v in bm.verts:
+        pos = qpos(v.co)
+        acc = {}
+        for ji, w in weight_fn(pos):
+            if w > 1e-6:
+                acc[ji] = acc.get(ji, 0.0) + float(w)
+        tot = sum(acc.values())
+        if tot > 1e-8:
+            acc = {ji: w / tot for ji, w in acc.items()}
+        else:
+            acc = {0: 1.0}
+        w_list.append(acc)
+        nbrs.append([e.other_vert(v).index for e in v.link_edges])
+        pinned.append(bool(pin_fn(pos)) if pin_fn is not None else False)
+
+    for _ in range(iterations):
+        nxt = []
+        for idx, cur in enumerate(w_list):
+            ns = nbrs[idx]
+            if not ns or pinned[idx]:
+                nxt.append(cur)
+                continue
+            avg = {}
+            inv_n = 1.0 / len(ns)
+            for ni in ns:
+                for ji, w in w_list[ni].items():
+                    avg[ji] = avg.get(ji, 0.0) + w * inv_n
+            merged = {}
+            for ji in set(cur.keys()) | set(avg.keys()):
+                val = (1.0 - blend) * cur.get(ji, 0.0) + blend * avg.get(ji, 0.0)
+                if val > 1e-5:
+                    merged[ji] = val
+            top4 = sorted(merged.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+            tot = sum(w for _, w in top4)
+            nxt.append({ji: w / tot for ji, w in top4})
+        w_list = nxt
+
+    lookup = {}
+    for v, wd in zip(bm.verts, w_list):
+        lookup[qpos(v.co)] = sorted(wd.items(), key=lambda kv: (-kv[1], kv[0]))
+    bm.free()
+
+    def smoothed_fn(pos):
+        res = lookup.get(pos)
+        return res if res is not None else weight_fn(pos)
+
+    return smoothed_fn
 
 
 def extract_skinned_mesh(parts, joints):

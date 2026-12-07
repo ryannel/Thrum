@@ -10,12 +10,12 @@ closure (`mac-metal` or `chrome-webgpu`).
 
 - Coordinate frame: right-handed, +Y up, +X forward, metres.
 - Root convention: `in_place` (root X/Z and ground heading stay fixed; vertical heave and body pitch/roll remain local; world translation and heading belong to the scene driver).
-- **Woodland Deer Buck (`deer`)**: 29 joints (3-segment hindlegs, flat-sole hooves, welded jaw), 8,728 vertices, 16,690 triangles, 1024×1024 sRGB `deer_coat.png` + 1024×1024 linear `deer_coat_normal.linear.png`.
-  - Standalone clips (all bound to `deer/skeleton`, exact 60 Hz loop cadence without duplicate closing frames): `deer_idle/clip` (2.4 s, 144 frames), `deer_walk/clip` (1.4 s, 84 frames, 0.46 m stride, 0.68 stance duty, `0.553 mm` engine-sampled loop-wrap slip), `deer_drink/clip` (4.4 s, 265 frames, muzzle at `0.0879 m`, jaw sipping up to `16.04°`, braced foreleg carpus `>= 148.1°`, `0.0000 m` hoof sole error).
-  - Continuous audition timeline: `deer/clip` (8.6 s, 516 frames: idle → smooth step-off → 2 walk cycles → smooth brake/settle → drink).
-- **Woodland Red-Tailed Hawk (`bird`)**: 23 joints, 8,449 vertices, 14,895 triangles, 1024×1024 sRGB `bird_plumage.png` + 1024×1024 linear `bird_plumage_normal.linear.png`.
-  - Standalone clips (all bound to `bird/skeleton`, exact 60 Hz loop cadence): `bird_takeoff/clip` (1.8 s, 109 frames: vertically flank-folded deformed width `0.2541 m` → crouch → wing unfold → launch beats), `bird_flap/clip` (0.7 s, 42 frames, `1.2591 m` peak span with solid cambered secondary web and slotted primary tips), `bird_glide/clip` (2.0 s, 120 frames, `1.2519 m` soaring wingspan with overlapping fanned rufous tail).
-  - Continuous audition timeline: `bird/clip` (8.6 s, 516 frames: takeoff → 4 wingbeats → smooth 0.50 s level-out → soaring glide).
+- **Woodland Deer Buck (`deer`)**: 29 joints (3-segment hindlegs, flat-sole hooves, seated jaw, pinned Laplacian-smoothed skinning), 9,020 vertices, 17,158 triangles, 1024×1024 sRGB `deer_coat.png` + 1024×1024 linear `deer_coat_normal.linear.png`.
+  - Standalone clips (all bound to `deer/skeleton`, exact 60 Hz loop cadence without duplicate closing frames): `deer_idle/clip` (2.4 s, 144 frames), `deer_walk/clip` (1.4 s, 84 frames, 0.46 m stride, 0.68 stance duty, `0.553 mm` engine-sampled loop-wrap slip), `deer_drink/clip` (4.4 s, 265 frames, muzzle at `0.097 m`, jaw sipping up to `15.73°`, braced foreleg carpus `>= 146.14°`, `0.00059 m` max hoof sole error).
+  - Continuous audition timeline: `deer/clip` (8.6 s, 516 frames: idle → staggered 4-beat grounded walk with `>= 2` planted hooves at every frame → smooth brake/settle → drink, `<= 11.25°/frame` max joint step).
+- **Woodland Red-Tailed Hawk (`bird`)**: 23 joints, 8,446 vertices, 14,894 triangles, 1024×1024 sRGB `bird_plumage.png` + 1024×1024 linear `bird_plumage_normal.linear.png`.
+  - Standalone clips (all bound to `bird/skeleton`, exact 60 Hz loop cadence): `bird_takeoff/clip` (1.8 s, 109 frames: sleek flank-folded perched wings `0.2092 m` deformed width, `min_y = 0.156 m` above belly/legs → crouch → wing unfold → launch beats), `bird_flap/clip` (0.7 s, 42 frames, `1.2591 m` peak span with solid cambered secondary web, slotted primary tips, and flush flight leg tuck), `bird_glide/clip` (2.0 s, 120 frames, `1.2519 m` soaring wingspan with overlapping fanned rufous tail).
+  - Continuous audition timeline: `bird/clip` (8.6 s, 516 frames: takeoff → 4 wingbeats → smooth 0.50 s level-out → soaring glide, `<= 9.87°/frame` max joint step).
 
 ## Clean local restore
 

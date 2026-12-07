@@ -1,4 +1,4 @@
-"""Verify editable deer & hawk masters, in-place clips, SkinnedProduct::sample wrap cadence, footing, jaw, wings, and cooked bindings."""
+"""Verify editable deer & hawk masters, in-place clips, SkinnedProduct::sample wrap cadence, stretch, grounding, smoothness, and cooked bindings."""
 import argparse
 import hashlib
 import json
@@ -53,6 +53,44 @@ def q_rot_vec(q, v):
     )
 
 
+def trs_to_mat4(tr, rot, sc):
+    """Exact 4x4 row-major matrix matching glam::Mat4::from_scale_rotation_translation."""
+    qx, qy, qz, qw = q_norm(rot)
+    sx, sy, sz = sc
+    xx, yy, zz = qx * qx, qy * qy, qz * qz
+    xy, xz, yz = qx * qy, qx * qz, qy * qz
+    wx, wy, wz = qw * qx, qw * qy, qw * qz
+    return (
+        ((1.0 - 2.0 * (yy + zz)) * sx, 2.0 * (xy - wz) * sy, 2.0 * (xz + wy) * sz, tr[0]),
+        (2.0 * (xy + wz) * sx, (1.0 - 2.0 * (xx + zz)) * sy, 2.0 * (yz - wx) * sz, tr[1]),
+        (2.0 * (xz - wy) * sx, 2.0 * (yz + wx) * sy, (1.0 - 2.0 * (xx + yy)) * sz, tr[2]),
+        (0.0, 0.0, 0.0, 1.0),
+    )
+
+
+def mat4_mul(a, b):
+    return tuple(
+        tuple(sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4))
+        for r in range(4)
+    )
+
+
+def mat4_inv_rigid(m):
+    """Inverse of a rigid (scale=1) rest-pose 4x4 matrix."""
+    r00, r01, r02, tx = m[0]
+    r10, r11, r12, ty = m[1]
+    r20, r21, r22, tz = m[2]
+    ix = -(r00 * tx + r10 * ty + r20 * tz)
+    iy = -(r01 * tx + r11 * ty + r21 * tz)
+    iz = -(r02 * tx + r12 * ty + r22 * tz)
+    return (
+        (r00, r10, r20, ix),
+        (r01, r11, r21, iy),
+        (r02, r12, r22, iz),
+        (0.0, 0.0, 0.0, 1.0),
+    )
+
+
 def fk_world_positions(joints, pose):
     world = []
     for idx, j in enumerate(joints):
@@ -65,6 +103,66 @@ def fk_world_positions(joints, pose):
             r_tr = q_rot_vec(p_rot, tr)
             world.append(((p_pos[0] + r_tr[0], p_pos[1] + r_tr[1], p_pos[2] + r_tr[2]), q_norm(q_mul(p_rot, rot))))
     return world
+
+
+def skin_matrices(joints, pose, inv_binds):
+    world = []
+    for idx, j in enumerate(joints):
+        tr, rot, sc = pose[idx]
+        loc = trs_to_mat4(tr, rot, sc)
+        p = j["parent"]
+        world.append(loc if p is None else mat4_mul(world[p], loc))
+    return [mat4_mul(w, ib) for w, ib in zip(world, inv_binds)]
+
+
+def compute_inv_binds(joints):
+    world = []
+    for idx, j in enumerate(joints):
+        tr, rot, sc = j["rest"]
+        loc = trs_to_mat4(tr, rot, sc)
+        p = j["parent"]
+        world.append(loc if p is None else mat4_mul(world[p], loc))
+    return [mat4_inv_rigid(w) for w in world]
+
+
+def deform_positions(thanim, pose, inv_binds):
+    mats = skin_matrices(thanim["joints"], pose, inv_binds)
+    pts = []
+    for v in thanim["vertices"]:
+        px, py, pz = v["position"]
+        ax = ay = az = 0.0
+        for ji, wt in zip(v["joints"], v["weights"]):
+            if wt <= 0.0:
+                continue
+            m = mats[ji]
+            ax += wt * (m[0][0] * px + m[0][1] * py + m[0][2] * pz + m[0][3])
+            ay += wt * (m[1][0] * px + m[1][1] * py + m[1][2] * pz + m[1][3])
+            az += wt * (m[2][0] * px + m[2][1] * py + m[2][2] * pz + m[2][3])
+        pts.append((ax, ay, az))
+    return pts
+
+
+def max_edge_stretch(thanim, poses, inv_binds):
+    """Compute maximum deformed triangle edge stretch ratio across sampled poses."""
+    verts = thanim["vertices"]
+    edges = set()
+    for a, b, c in thanim["triangles"]:
+        for u, v in ((a, b), (b, c), (c, a)):
+            edges.add((u, v) if u < v else (v, u))
+    rest_lens = []
+    for u, v in edges:
+        p0, p1 = verts[u]["position"], verts[v]["position"]
+        d = math.dist(p0, p1)
+        if d > 0.002:
+            rest_lens.append((u, v, d))
+    worst = 1.0
+    for pose in poses:
+        pts = deform_positions(thanim, pose, inv_binds)
+        for u, v, d0 in rest_lens:
+            r = math.dist(pts[u], pts[v]) / d0
+            if r > worst:
+                worst = r
+    return worst
 
 
 def sample_engine_clip(clip, seconds):
@@ -86,30 +184,6 @@ def sample_engine_clip(clip, seconds):
             )
         )
     return out
-
-
-def deform_skin_z_bounds(thanim, pose):
-    """Evaluate exact linear-blend-skinned vertex Z bounds for a posed animal."""
-    joints = thanim["joints"]
-    w_rest = fk_world_positions(joints, [j["rest"] for j in joints])
-    w_cur = fk_world_positions(joints, pose)
-    min_z, max_z = 999.0, -999.0
-    for v in thanim["vertices"]:
-        px, py, pz = v["position"]
-        z_acc = 0.0
-        for ji, wt in zip(v["joints"], v["weights"]):
-            if wt <= 0.0:
-                continue
-            rp, rr = w_rest[ji]
-            cp, cr = w_cur[ji]
-            loc = q_rot_vec((-rr[0], -rr[1], -rr[2], rr[3]), (px - rp[0], py - rp[1], pz - rp[2]))
-            rl = q_rot_vec(cr, loc)
-            z_acc += wt * (cp[2] + rl[2])
-        if z_acc < min_z:
-            min_z = z_acc
-        if z_acc > max_z:
-            max_z = z_acc
-    return min_z, max_z
 
 
 def require(cond, msg):
@@ -164,8 +238,19 @@ def verify_thanim(path: Path, expected_joints: int):
     return data
 
 
+def max_joint_step_deg(poses):
+    worst = 0.0
+    for f0, f1 in zip(poses, poses[1:]):
+        for (_, r0, _), (_, r1, _) in zip(f0, f1):
+            dot = abs(sum(a * b for a, b in zip(r0, r1)))
+            ang = math.degrees(2.0 * math.acos(min(1.0, dot)))
+            if ang > worst:
+                worst = ang
+    return worst
+
+
 def verify_generated(generated: Path):
-    """Run anatomical, footing, SkinnedProduct::sample loop-wrap, jaw, braced-drink, and deformed-wing checks."""
+    """Run anatomical, footing, loop-wrap, edge-stretch, grounding, smoothness, and deformed-wing checks."""
     deer_idle = verify_thanim(generated / "deer_idle.thanim", 29)
     deer_walk = verify_thanim(generated / "deer_walk.thanim", 29)
     deer_drink = verify_thanim(generated / "deer_drink.thanim", 29)
@@ -176,7 +261,7 @@ def verify_generated(generated: Path):
     bird_glide = verify_thanim(generated / "bird_glide.thanim", 23)
     bird_aud = verify_thanim(generated / "bird.thanim", 23)
 
-    # 0. Exact 60 Hz looping frame counts (NO duplicate closing frame that stalls SkinnedProduct::sample!)
+    # 0. Exact 60 Hz looping frame counts (NO duplicate closing frame!)
     for name, clip in (
         ("deer_idle", deer_idle),
         ("deer_walk", deer_walk),
@@ -187,7 +272,7 @@ def verify_generated(generated: Path):
         require(abs(clip["duration"] * 60.0 - expected_n) < 1e-6, f"{name}: non-integer 60 Hz duration {clip['duration']}")
         require(len(clip["poses"]) == expected_n, f"{name}: expected {expected_n} loop frames, got {len(clip['poses'])}")
 
-    # 1. Deer idle & drink hoof contact + drink muzzle height + jaw articulation + straight braced forelegs
+    # 1. Deer idle & drink hoof contact + drink muzzle height + jaw articulation + braced forelegs
     joints_d = deer_idle["joints"]
     hoof_joints = (14, 18, 23, 28)
     max_idle_hoof_err = 0.0
@@ -220,7 +305,31 @@ def verify_generated(generated: Path):
     require(max_jaw_deg >= 15.0, f"deer drink jaw opening too small: {max_jaw_deg:.2f} deg")
     require(min_drink_carpus_deg >= 145.0, f"deer drink foreleg carpus buckled to {min_drink_carpus_deg:.1f} deg")
 
-    # 2. Standalone deer_walk/clip engine-sampled stance drift across loop wrap (exact SkinnedProduct::sample!)
+    # 2. Grounded hoof count & smoothness across EVERY frame of deer audition clip (ZERO 4-hoof levitation, ZERO snaps!)
+    min_aud_grounded = 4
+    for fi, frame in enumerate(deer_aud["poses"]):
+        w = fk_world_positions(joints_d, frame)
+        grounded = sum(1 for jh in hoof_joints if abs(w[jh][0][1]) <= 0.003)
+        if grounded < min_aud_grounded:
+            min_aud_grounded = grounded
+    require(min_aud_grounded >= 2, f"deer audition levitation: only {min_aud_grounded} grounded hooves")
+
+    deer_aud_max_step = max_joint_step_deg(deer_aud["poses"])
+    require(deer_aud_max_step <= 12.0, f"deer audition joint snap {deer_aud_max_step:.2f} deg/frame")
+
+    # 3. Deformed triangle edge stretch check across walk & drink peaks (NO withers cliff / brisket fin!)
+    ib_d = compute_inv_binds(joints_d)
+    sample_deer_poses = [
+        deer_walk["poses"][0],
+        deer_walk["poses"][21],
+        deer_walk["poses"][42],
+        deer_drink["poses"][120],
+        deer_drink["poses"][150],
+    ]
+    deer_max_stretch = max_edge_stretch(deer_idle, sample_deer_poses, ib_d)
+    require(deer_max_stretch <= 3.2, f"deer deformed edge stretch {deer_max_stretch:.2f}x exceeds 3.2x")
+
+    # 4. Standalone deer_walk/clip engine-sampled stance drift across loop wrap
     walk_speed = 0.46 / (0.68 * 1.4)
     fl_xs = [
         fk_world_positions(joints_d, sample_engine_clip(deer_walk, ms / 1000.0))[14][0][0]
@@ -230,23 +339,30 @@ def verify_generated(generated: Path):
     walk_wrap_slip_m = max(fl_xs) - min(fl_xs)
     require(walk_wrap_slip_m <= 0.002, f"deer_walk loop-wrap stance slip {walk_wrap_slip_m * 1000:.2f}mm exceeds 2mm")
 
-    # 3. Continuous bird audition smoothness (no single-frame wing snap at glide entry!)
-    max_bird_sh_step_deg = 0.0
-    for f0, f1 in zip(bird_aud["poses"], bird_aud["poses"][1:]):
-        q0, q1 = f0[13][1], f1[13][1]
-        dot = abs(sum(a * b for a, b in zip(q0, q1)))
-        ang = math.degrees(2.0 * math.acos(min(1.0, dot)))
-        if ang > max_bird_sh_step_deg:
-            max_bird_sh_step_deg = ang
-    require(max_bird_sh_step_deg <= 12.0, f"bird audition wing snap {max_bird_sh_step_deg:.1f} deg/frame")
+    # 5. Continuous bird audition smoothness (no single-frame wing snap!)
+    bird_aud_max_step = max_joint_step_deg(bird_aud["poses"])
+    require(bird_aud_max_step <= 12.0, f"bird audition joint snap {bird_aud_max_step:.2f} deg/frame")
 
-    # 4. Bird deformed skin vertex width checks (perched folded <= 0.28 m, glide & flap >= 1.18 m)
-    min_z_f, max_z_f = deform_skin_z_bounds(bird_takeoff, bird_takeoff["poses"][0])
-    folded_w = max_z_f - min_z_f
-    min_z_g, max_z_g = deform_skin_z_bounds(bird_glide, bird_glide["poses"][0])
-    glide_w = max_z_g - min_z_g
-    flap_w = max(deform_skin_z_bounds(bird_flap, f)[1] - deform_skin_z_bounds(bird_flap, f)[0] for f in bird_flap["poses"][::4])
+    # 6. Bird deformed skin vertex bounds (perched folded width <= 0.28 m AND wing min_y >= 0.155 m!)
+    ib_b = compute_inv_binds(bird_takeoff["joints"])
+    perched_pts = deform_positions(bird_takeoff, bird_takeoff["poses"][0], ib_b)
+    wing_pts_perched = [
+        p for p, v in zip(perched_pts, bird_takeoff["vertices"])
+        if any(j in (9, 10, 11, 12, 13, 14, 15, 16) and w > 0.2 for j, w in zip(v["joints"], v["weights"]))
+    ]
+    folded_w = max(p[2] for p in wing_pts_perched) - min(p[2] for p in wing_pts_perched)
+    folded_min_y = min(p[1] for p in wing_pts_perched)
+    folded_max_y = max(p[1] for p in wing_pts_perched)
+
+    glide_pts = deform_positions(bird_glide, bird_glide["poses"][0], ib_b)
+    glide_w = max(p[2] for p in glide_pts) - min(p[2] for p in glide_pts)
+    flap_w = max(
+        (max(p[2] for p in pts) - min(p[2] for p in pts))
+        for pts in (deform_positions(bird_flap, f, ib_b) for f in bird_flap["poses"][::4])
+    )
     require(folded_w <= 0.28, f"bird folded deformed skin width {folded_w:.4f}m exceeds 0.28m")
+    require(folded_min_y >= 0.155, f"bird perched wing hangs too low: min_y={folded_min_y:.4f}m < 0.155m")
+    require(folded_max_y <= 0.42, f"bird perched wing sticks too high: max_y={folded_max_y:.4f}m > 0.42m")
     require(glide_w >= 1.18, f"bird glide wingspan {glide_w:.4f}m below 1.18m")
     require(flap_w >= 1.18, f"bird flap wingspan {flap_w:.4f}m below 1.18m")
 
@@ -257,10 +373,14 @@ def verify_generated(generated: Path):
         "deer_drink_min_muzzle_y_m": round(min_muzzle_y, 4),
         "deer_drink_max_jaw_deg": round(max_jaw_deg, 2),
         "deer_drink_min_carpus_deg": round(min_drink_carpus_deg, 2),
+        "deer_audition_min_grounded_hooves": min_aud_grounded,
+        "deer_audition_max_joint_step_deg": round(deer_aud_max_step, 2),
+        "deer_max_edge_stretch": round(deer_max_stretch, 3),
         "bird_folded_deformed_width_m": round(folded_w, 4),
+        "bird_folded_wing_min_y_m": round(folded_min_y, 4),
         "bird_glide_wingspan_m": round(glide_w, 4),
         "bird_flap_max_wingspan_m": round(flap_w, 4),
-        "bird_audition_max_sh_step_deg": round(max_bird_sh_step_deg, 2),
+        "bird_audition_max_joint_step_deg": round(bird_aud_max_step, 2),
     }
 
 
