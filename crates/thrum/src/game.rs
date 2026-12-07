@@ -371,28 +371,14 @@ impl Game {
             .map(serde_json::from_str)
             .transpose()
             .map_err(|error| Error::invalid("embedded content", error.to_string()))?;
-        let compile_content = || {
-            crate::content::Catalog::compile(
-                content,
-                fixtures,
-                embedded.as_ref(),
-                initial_values,
-                &prefabs,
-                |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
-            )
-        };
-        let content = match entry {
-            #[cfg(feature = "multiplayer")]
-            restart::Entry::Match {
-                test_content: Some(content),
-                ..
-            } => Arc::clone(content),
-            _ => compile_content()?,
-        };
-        #[cfg(feature = "multiplayer")]
-        let match_identity = match_declaration
-            .map(|identity| identity.finish(&prefabs, &content))
-            .transpose()?;
+        let content = crate::content::Catalog::compile(
+            content,
+            fixtures,
+            embedded.as_ref(),
+            initial_values,
+            &prefabs,
+            |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
+        )?;
         let restart_warning = entry.select(&mut value, &scenes, &content)?;
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
@@ -519,6 +505,13 @@ impl Game {
                 .as_mut()
                 .and_then(multiplayer::lobby::Continue::take_selector);
         }
+        #[cfg(feature = "multiplayer")]
+        let match_identity = match_declaration
+            .map(|mut identity| {
+                identity.action_wire(&program);
+                identity.finish(&program.prefabs, &program.content)
+            })
+            .transpose()?;
         state.presentation = visible;
         state.random_runs = program.rule_names.run_counters();
         state.input.clone_from(&program.input);

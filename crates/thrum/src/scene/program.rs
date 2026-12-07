@@ -54,7 +54,7 @@ pub(crate) struct Program {
     pub(crate) profiles: Vec<crate::game::save::profile::Spec>,
     #[cfg(feature = "multiplayer")]
     pub(crate) image_readers: crate::runtime::image::ValueReaders,
-    pub(crate) command_readers: Vec<(&'static str, crate::runtime::DecodeValue)>,
+    pub(crate) command_readers: Vec<crate::input::command::CommandReader>,
     pub(crate) input: crate::input::frame::Maps,
 }
 
@@ -354,7 +354,12 @@ impl Program {
 
     fn validate_command_budgets(main: &[Step]) -> Result {
         for (rule, signature) in main.iter().flat_map(Step::signatures) {
-            for &(_, name, size, _) in &signature.1 {
+            for &crate::input::command::CommandReader {
+                name,
+                max_bytes: size,
+                ..
+            } in &signature.1
+            {
                 let limit = crate::input::frame::ACTION_BYTES;
                 if size > limit {
                     return Err(Error::refused(
@@ -433,7 +438,7 @@ impl Program {
                         .signature
                         .1
                         .iter()
-                        .map(|(kind, _, _, _)| (*phase, *kind))
+                        .map(|reader| (*phase, reader.kind))
                 })
                 .collect();
             let controls = Self::schedule_players(
@@ -596,14 +601,17 @@ impl Program {
         let registry = Self::registry_for(&columns)?;
 
         Self::validate_command_budgets(&main)?;
-        let mut command_readers = Vec::new();
-        for (_, name, _, decode) in main
+        let mut command_readers = Vec::<crate::input::command::CommandReader>::new();
+        for reader in main
             .iter()
             .flat_map(Step::signatures)
             .flat_map(|(_, signature)| &signature.1)
         {
-            if !command_readers.iter().any(|(known, _)| known == name) {
-                command_readers.push((*name, *decode));
+            if !command_readers
+                .iter()
+                .any(|known| known.name == reader.name)
+            {
+                command_readers.push(*reader);
             }
         }
         #[cfg(feature = "multiplayer")]

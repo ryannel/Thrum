@@ -367,7 +367,6 @@ impl Game {
             &super::super::restart::Entry::Match {
                 headless: !local,
                 startup_slot: authority,
-                test_content: None,
             },
         )
     }

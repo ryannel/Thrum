@@ -220,6 +220,8 @@ pub(crate) struct Map {
     name: &'static str,
     bits: usize,
     bytes: usize,
+    #[cfg(feature = "multiplayer")]
+    schema: u128,
     allocate: fn() -> Box<dyn MapValues>,
     capture: (Option<InputContext>, bool),
 }
@@ -229,6 +231,8 @@ impl Map {
         Self {
             id: TypeId::of::<A>(),
             name: type_name::<A>(),
+            #[cfg(feature = "multiplayer")]
+            schema: A::WIRE_SCHEMA,
             bits: A::AXIS_BITS,
             bytes: A::ACTION_BYTES,
             allocate: || Box::new(Values::<A>::default()),
@@ -300,6 +304,15 @@ impl Maps {
                 .iter()
                 .zip(&other.maps)
                 .all(|((_, this), (_, that))| this.seat_matches(that.as_ref(), seat))
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn wire_layout(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (&'static str, u128, usize, usize)> + '_ {
+        self.maps
+            .iter()
+            .map(|(map, _)| (map.name, map.schema, map.bits, map.bytes))
     }
 
     pub(crate) fn capture_bindings(&self) -> impl Iterator<Item = (Option<InputContext>, bool)> {

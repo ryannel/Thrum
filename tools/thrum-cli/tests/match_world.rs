@@ -102,3 +102,27 @@ fn factories_do_not_share_frame_callbacks_between_worlds() {
         "Host and peer frame callbacks retain independent captured state",
     );
 }
+
+#[test]
+fn a_shared_fixture_does_not_mask_changed_file_content() {
+    rehearsal(
+        "game::multiplayer::tests::catalog_identity::a_shared_fixture_does_not_replace_each_ends_file_catalog",
+        "Hello refused changed file-backed health despite the shared fixture",
+    );
+}
+
+#[test]
+fn a_missing_lobby_setup_decoder_is_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::harness::tests::lobby::hello_requires_the_lobby_setup_decoder_not_just_the_resource",
+        "Hello refused incompatible setup decoders before play",
+    );
+}
+
+#[test]
+fn matching_simulation_builds_keep_confirming_ticks() {
+    rehearsal(
+        "game::multiplayer::tests::build_identity::the_collision_build_is_part_of_negotiation",
+        "Matching simulation build advanced",
+    );
+}

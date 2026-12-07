@@ -30,3 +30,6 @@ path = "tests/it.rs"
 [[test]]
 name = "allocations"
 path = "tests/allocations.rs"
+
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }

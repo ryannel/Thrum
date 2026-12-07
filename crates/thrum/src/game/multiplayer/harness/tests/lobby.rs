@@ -107,6 +107,57 @@ fn routes() -> Game {
     describe(Lobby::standard().continues_with(Slot::AUTO, rules::saved))
 }
 
+fn setup_wire(panel: bool) -> Game {
+    let lobby = Lobby::standard().starts(RegionA(1));
+    let game = Game::new("Setup wire")
+        .max_entities(8)
+        .multiplayer(Multiplayer::players(1..=2));
+    let game = if panel {
+        game.lobby(lobby.host_panel(self::panel))
+    } else {
+        game.lobby(lobby).resource(Setup::default())
+    };
+    fixture_game(game.scene(|_: &mut Scene<RegionA>| {}))
+}
+
+#[test]
+fn hello_requires_the_lobby_setup_decoder_not_just_the_resource() {
+    use crate::game::multiplayer::tests::baseline::assert_rule_set_refused;
+
+    // The setup resource and starting scene are identical. In both directions
+    // the only rule-visible difference is who can decode the setup action.
+    let with_fixture = |panel| {
+        setup_wire(panel)
+            .test_setup()
+            .with_content("cave", MapChoice { number: 8 })
+            .game
+    };
+    assert_rule_set_refused(with_fixture(true), with_fixture(false));
+    assert_rule_set_refused(with_fixture(false), with_fixture(true));
+
+    let mut table = TestMatch::setup(|| setup_wire(true))
+        .with_content("cave", MapChoice { number: 8 })
+        .start_match()
+        .unwrap();
+    let peer = table.join(Link::delayed(seconds(0.03))).unwrap();
+    table.step_for(seconds(0.25)).unwrap();
+    let before = table.peer(peer).committed_tick();
+    table.host().screen().click("Map 8").unwrap();
+    table.step_for(seconds(0.5)).unwrap();
+    assert_eq!(table.host().resource::<Setup>().unwrap().0, 8);
+    assert_eq!(table.peer(peer).resource::<Setup>().unwrap().0, 8);
+    let after = table.peer(peer).committed_tick();
+    assert!(after > before + 10);
+    assert!(table.digests_agree());
+    table.step_for(seconds(0.25)).unwrap();
+    assert!(table.peer(peer).committed_tick() > after + 8);
+    assert!(table.digests_agree());
+    println!(
+        "Hello refused incompatible setup decoders before play. The matching guest confirmed Map 8 and advanced from tick {before} through tick {after} to tick {}.",
+        table.peer(peer).committed_tick()
+    );
+}
+
 #[test]
 fn ready_and_setup_travel_with_the_match_and_everyone_returns() {
     use super::super::{Link, TestMatch};

@@ -27,21 +27,25 @@ allowed_workspace_dependencies = ["thrum-audio-format", "thrum-test-support"]
 manifest = "crates/thrum-audio-format/Cargo.toml"
 allowed_workspace_dependencies = []
 
+[packages.thrum-build-id]
+manifest = "crates/thrum-build-id/Cargo.toml"
+allowed_workspace_dependencies = []
+
 [packages.thrum-core]
 manifest = "crates/thrum-core/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
-allowed_workspace_dependencies = []
+allowed_workspace_dependencies = ["thrum-build-id"]
 
 [packages.thrum-sim2d]
 manifest = "crates/thrum-sim2d/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core", "thrum-test-support"]
 
 [packages.thrum-sim3d]
 manifest = "crates/thrum-sim3d/Cargo.toml"
@@ -222,7 +226,7 @@ allowed_workspace_dependencies = []
 
 [packages.thrum-network]
 manifest = "crates/thrum-network/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-transport"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core", "thrum-transport"]
 
 [packages.thrum-matches]
 manifest = "crates/thrum-matches/Cargo.toml"

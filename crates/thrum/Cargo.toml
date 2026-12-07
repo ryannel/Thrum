@@ -187,3 +187,6 @@ required-features = ["dev"]
 test = false
 bench = false
 doc = false
+
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }

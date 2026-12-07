@@ -3471,6 +3471,13 @@ name = "thrum-audio-format"
 version = "0.1.0"
 
 [[package]]
+name = "thrum-build-id"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "thrum-cli"
 version = "0.1.0"
 dependencies = [
@@ -3558,6 +3565,7 @@ dependencies = [
  "divan",
  "rayon",
  "smallvec",
+ "thrum-build-id",
  "thrum-test-support",
  "web-time",
 ]
@@ -3572,6 +3580,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "syn 2.0.119",
+ "thrum-build-id",
 ]
 
 [[package]]
@@ -3591,6 +3600,7 @@ dependencies = [
  "thrum-app",
  "thrum-asset",
  "thrum-asset-gpu",
+ "thrum-build-id",
  "thrum-controls",
  "thrum-core",
  "thrum-derive",
@@ -3634,6 +3644,7 @@ name = "thrum-network"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.3",
+ "thrum-build-id",
  "thrum-core",
  "thrum-transport",
 ]
@@ -3706,6 +3717,7 @@ version = "0.1.0"
 name = "thrum-sim2d"
 version = "0.1.0"
 dependencies = [
+ "thrum-build-id",
  "thrum-core",
  "thrum-test-support",
 ]

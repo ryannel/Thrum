@@ -260,14 +260,14 @@ impl Input {
             .commands
             .into_iter()
             .map(|(RecordedPlayer(player), portable)| {
-                let (_, decode) = program
+                let reader = program
                     .command_readers
                     .iter()
-                    .find(|(name, _)| *name == portable.name)
+                    .find(|reader| reader.name == portable.name)
                     .ok_or_else(|| {
                         Error::invalid(&portable.name, "recorded command is not registered")
                     })?;
-                let value = decode(&portable.bytes, &program.content)
+                let value = (reader.decode)(&portable.bytes, &program.content)
                     .map_err(|why| Error::invalid(&portable.name, why))?;
                 Ok(Message {
                     player,

@@ -55,7 +55,7 @@ impl Wire {
             commands: program
                 .command_readers
                 .iter()
-                .map(|(_, decode)| *decode)
+                .map(|reader| reader.decode)
                 .collect(),
             content: Arc::clone(&program.content),
             setup: program.lobby_setup,
@@ -247,7 +247,7 @@ impl Sample {
         let index = program
             .command_readers
             .iter()
-            .position(|(name, _)| *name == message.name())?;
+            .position(|reader| reader.name == message.name())?;
         let schema = u32::try_from(index).ok()?.checked_add(FIRST_COMMAND)?;
         let mut bytes = thrum_core::profile::StateBytes::new(ACTION_BYTES);
         bytes.record(|digest| message.value.encode_value(digest));

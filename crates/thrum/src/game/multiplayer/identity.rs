@@ -10,8 +10,16 @@ use thrum_core::profile::StateBytes;
 pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
     let description = &game.description;
     let mut hash = Identity(Sha256::new());
-    hash.field(b"thrum-sdk-match-5");
-    hash.field(env!("CARGO_PKG_VERSION").as_bytes());
+    hash.field(b"thrum-sdk-match-6");
+    for build in [
+        env!("THRUM_SIMULATION_BUILD"),
+        thrum_core::SIMULATION_BUILD,
+        thrum_sim2d::SIMULATION_BUILD,
+        thrum_network::SIMULATION_BUILD,
+        thrum_derive::simulation_build!(),
+    ] {
+        hash.field(build.as_bytes());
+    }
     hash.field(description.name.as_bytes());
     hash.field(&description.rate.to_le_bytes());
     hash.field(&description.capacity.to_le_bytes());
@@ -97,6 +105,29 @@ pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
 pub(in crate::game) struct Identity(Sha256);
 
 impl Identity {
+    // Use the layouts the replica will actually decode, not a second traversal
+    // of declarations. Command slots are positional and maps are ordered.
+    pub(in crate::game) fn action_wire(&mut self, program: &crate::scene::Program) {
+        let maps = program.input.wire_layout();
+        self.number(maps.len());
+        for (name, schema, axis_bits, action_bytes) in maps {
+            self.field(name.as_bytes());
+            self.data(&schema);
+            self.number(axis_bits);
+            self.number(action_bytes);
+        }
+        self.number(program.command_readers.len());
+        for reader in &program.command_readers {
+            self.field(reader.name.as_bytes());
+            self.data(&reader.schema);
+        }
+        self.number(usize::from(program.lobby_setup.is_some()));
+        if let Some(setup) = program.lobby_setup {
+            self.field(setup.name.as_bytes());
+            self.data(&setup.schema);
+        }
+    }
+
     pub(in crate::game) fn finish(
         mut self,
         prefabs: &crate::prefab::Catalog,

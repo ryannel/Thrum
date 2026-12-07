@@ -1,6 +1,12 @@
 //! Select the native backend for the SDK's normal Mac build.
 
 fn main() {
+    if std::env::var_os("CARGO_FEATURE_MULTIPLAYER").is_some() {
+        thrum_build_id::emit(
+            &["src", "build.rs"],
+            &["src/bin", "src/game/play", "src/game/play.rs"],
+        );
+    }
     // Web's host-side rules probe runs validation, never the Metal renderer.
     println!("cargo:rustc-check-cfg=cfg(native_pinned_metal)");
     println!("cargo:rerun-if-changed=build.rs");

@@ -361,6 +361,9 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
         Err(crate::Error::invalid(field, "no input action by that name"))
     }
 
+    #[doc(hidden)]
+    const WIRE_SCHEMA: u128 = Self::SCHEMA_ID;
+
     /// Write the sampled fields in declaration order.
     #[doc(hidden)]
     ///

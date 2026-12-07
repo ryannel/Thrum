@@ -125,6 +125,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut action_bytes = Vec::new();
     let mut action_fields = Vec::new();
     let mut sent_fields = Vec::new();
+    let mut wire_roles = Vec::new();
     let mut field_bindings = Vec::new();
     let mut dev_bindings = Vec::new();
     let mut mouse_look = false;
@@ -196,6 +197,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 ::thrum::Action::new(|map| &mut map.#field_name);
         });
         defaults.push(quote!(#field_name: ::core::default::Default::default()));
+        wire_roles.push(u128::from(sent));
         if sent {
             action_bytes.push(quote!(<#ty as ::thrum::Data>::MAX_ENCODED_BYTES));
             sent_fields.push(field_name);
@@ -213,6 +215,9 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let implementation = if shared {
         quote! {
             impl ::thrum::Actions for #name {
+                const WIRE_SCHEMA: u128 = ::thrum::__derive::schema_id(
+                    "action wire", &[<Self as ::thrum::Data>::SCHEMA_ID, #(#wire_roles),*],
+                );
                 const AXIS_BITS: usize = 0_usize #(.saturating_add(#axis_bits))*;
                 const ACTION_BYTES: usize = 0_usize #(.saturating_add(#action_bytes))*;
 
@@ -904,4 +909,12 @@ pub fn settings(input: TokenStream) -> TokenStream {
     settings::expand(&input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+/// The source build of the SDK's rule and wire derives.
+#[doc(hidden)]
+#[proc_macro]
+pub fn simulation_build(_: TokenStream) -> TokenStream {
+    let build = env!("THRUM_SIMULATION_BUILD");
+    quote::quote!(#build).into()
 }

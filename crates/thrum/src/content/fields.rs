@@ -71,13 +71,13 @@ impl<'a> FieldCheck<'a> {
         source: &'a str,
         key: u128,
         tiles: &'a mut BTreeMap<u128, Tilemap>,
-        glyphs: &'a dyn Fn(char) -> bool,
+        glyphs: Option<&'a dyn Fn(char) -> bool>,
     ) -> Self {
         Self {
             source,
             path: String::new(),
             stage: Stage::Bind { key, tiles },
-            glyphs: Some(glyphs),
+            glyphs,
         }
     }
 
@@ -180,15 +180,8 @@ impl<'a> FieldCheck<'a> {
     }
 
     pub(crate) fn map(&mut self, map: &mut Tilemap) -> Result {
-        for (cell, glyph) in map.cells() {
-            if glyph != ' ' && self.glyphs.is_some_and(|names| !names(glyph)) {
-                return Err(Error::refused(
-                    "T0604",
-                    self.location(),
-                    format!("unknown glyph {glyph:?} at cell {cell:?}"),
-                    "Declare this glyph in the scene's Tileset or replace it in the map.",
-                ));
-            }
+        if let Some(glyphs) = self.glyphs {
+            check_glyphs(map, glyphs, || self.location())?;
         }
         if let Stage::Bind { key, tiles } = &mut self.stage {
             let key = crate::data::schema_hash(*key, self.path.as_bytes());
@@ -204,6 +197,24 @@ impl<'a> FieldCheck<'a> {
         }
         Ok(())
     }
+}
+
+pub(super) fn check_glyphs(
+    map: &Tilemap,
+    names: &dyn Fn(char) -> bool,
+    location: impl FnOnce() -> String,
+) -> Result {
+    for (cell, glyph) in map.cells() {
+        if glyph != ' ' && !names(glyph) {
+            return Err(Error::refused(
+                "T0604",
+                location(),
+                format!("unknown glyph {glyph:?} at cell {cell:?}"),
+                "Declare this glyph in the scene's Tileset or replace it in the map.",
+            ));
+        }
+    }
+    Ok(())
 }
 
 macro_rules! serde_fields {

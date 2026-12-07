@@ -55,6 +55,62 @@ fn hello_compares_registered_catalogs_and_loaded_record_bytes() {
 }
 
 #[test]
+fn a_shared_fixture_does_not_replace_each_ends_file_catalog() {
+    use std::{fs, path::PathBuf, sync::OnceLock};
+
+    static FOLDER: OnceLock<PathBuf> = OnceLock::new();
+    fn game() -> Game {
+        use super::fixture_game;
+        fixture_game(
+            Game::new("File and fixture")
+                .max_entities(8)
+                .multiplayer(Multiplayer::players(1..=2))
+                .content::<EnemyData>(FOLDER.get().unwrap())
+                .scene(|_: &mut Scene| {}),
+        )
+    }
+
+    let scratch = thrum_test_support::Scratch::new("wp5-file-catalog");
+    FOLDER.set(scratch.path().to_path_buf()).unwrap();
+    let record = scratch.join("bat.ron");
+    fs::write(&record, "(health: 10)").unwrap();
+    let mut table = TestMatch::setup(game)
+        .with_content("moth", EnemyData { health: 3 })
+        .start_match()
+        .unwrap();
+    table.step_for(seconds(0.25)).unwrap();
+    let bat = test_id::<EnemyData>("bat");
+    let moth = test_id::<EnemyData>("moth");
+    fs::write(&record, "(health: 25)").unwrap();
+    assert_eq!(game().test().unwrap().content(bat).unwrap().health, 25);
+    assert_eq!(table.join(Link::default()).unwrap_err().code(), "T0802");
+    assert_eq!(table.host().players().count(), 1);
+    assert_eq!(table.host().content(bat).unwrap().health, 10);
+    assert_eq!(table.host().content(moth).unwrap().health, 3);
+
+    fs::write(&record, "(health: 10)").unwrap();
+    let peer = table.join(Link::default()).unwrap();
+    let before = table.peer(peer).committed_tick();
+    table.step_for(seconds(0.5)).unwrap();
+    assert!(table.peer(peer).committed_tick() > before + 10);
+    assert_eq!(table.host().players().count(), 2);
+    assert_eq!(table.peer(peer).players().count(), 2);
+    let read = |game: &crate::TestGame| {
+        (
+            game.content(bat).unwrap().health,
+            game.content(moth).unwrap().health,
+        )
+    };
+    assert_eq!(read(table.host()), (10, 3));
+    assert_eq!(read(table.peer(peer)), (10, 3));
+    assert!(table.digests_agree());
+    println!(
+        "Hello refused changed file-backed health despite the shared fixture. Matching file and fixture peers read 10 and 3 and advanced from tick {before} to {}.",
+        table.peer(peer).committed_tick()
+    );
+}
+
+#[test]
 fn hello_compares_resolved_prefab_defaults_and_children() {
     use std::process::Command;
 

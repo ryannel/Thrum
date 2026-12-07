@@ -59,3 +59,6 @@ path = "tests/world_image_untrusted/main.rs"
 [[test]]
 name = "driven_world"
 path = "tests/driven_world.rs"
+
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }

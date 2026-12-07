@@ -185,6 +185,16 @@ impl<T> Default for CommandRead<T> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct CommandReader {
+    pub(crate) kind: TypeId,
+    pub(crate) name: &'static str,
+    pub(crate) max_bytes: usize,
+    pub(crate) decode: crate::runtime::DecodeValue,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) schema: u128,
+}
+
 // SAFETY: Commands lend an owned copy of only this type and finish consumption at the rule boundary.
 #[expect(unsafe_code, reason = "trusted SDK command adapter")]
 unsafe impl<T: Command> Param for Commands<'_, T> {
@@ -200,12 +210,14 @@ unsafe impl<T: Command> Param for Commands<'_, T> {
             TypeId::of::<T>(),
             crate::runtime::image::read_value::<T>,
         ));
-        list.0.1.push((
-            TypeId::of::<T>(),
-            type_name::<T>(),
-            T::MAX_ENCODED_BYTES,
-            crate::game::restart::decode::<T>,
-        ));
+        list.0.1.push(CommandReader {
+            kind: TypeId::of::<T>(),
+            name: type_name::<T>(),
+            max_bytes: T::MAX_ENCODED_BYTES,
+            decode: crate::game::restart::decode::<T>,
+            #[cfg(feature = "multiplayer")]
+            schema: T::SCHEMA_ID,
+        });
     }
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {

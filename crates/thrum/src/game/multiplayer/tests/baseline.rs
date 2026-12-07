@@ -501,7 +501,7 @@ fn declared_identity(game: &Game) -> RuleSetIdentity {
         .unwrap()
 }
 
-pub(super) fn assert_rule_set_refused(host_game: Game, guest_game: Game) {
+pub(in crate::game::multiplayer) fn assert_rule_set_refused(host_game: Game, guest_game: Game) {
     let settings = Settings::default();
     let period = u64::from(settings.tick_us);
     let make_world = |declaration: Game, role| {

@@ -88,6 +88,7 @@ impl Link {
 pub struct TestMatchSetup {
     factory: fn() -> Game,
     host: TestSetup,
+    shared_fixtures: Vec<crate::content::Fixture>,
     scene: Option<ValueRef>,
 }
 
@@ -114,7 +115,8 @@ impl TestMatchSetup {
     /// let _setup = TestMatch::setup(game).with_content("bat", Enemy { speed: num(4) });
     /// ```
     pub fn with_content<T: ContentType>(mut self, name: impl Into<String>, value: T) -> Self {
-        self.host = self.host.with_content(name, value);
+        self.shared_fixtures
+            .push(crate::content::Fixture::of(name.into(), value));
         self
     }
 
@@ -212,10 +214,13 @@ impl TestMatchSetup {
     }
 
     fn boot(self, headless: bool) -> Result<TestMatch> {
-        let game = self.host.game;
+        let mut game = self.host.game;
         game.require_multiplayer()?;
         game.require_rules_module()?;
-        let shared_fixtures = !game.description.fixtures.is_empty();
+        let shared_fixtures = self.shared_fixtures;
+        game.description
+            .fixtures
+            .extend(shared_fixtures.iter().cloned());
         let rate = game.description.rate;
         let value = self.scene.unwrap_or_else(game.first);
         let game = game.start_with_entry(
@@ -225,7 +230,6 @@ impl TestMatchSetup {
             &crate::game::restart::Entry::Match {
                 headless,
                 startup_slot: true,
-                test_content: None,
             },
         )?;
         let identity = game.match_identity()?;
@@ -275,7 +279,7 @@ pub struct TestMatch {
     period: u64,
     now: u64,
     headless: bool,
-    shared_fixtures: bool,
+    shared_fixtures: Vec<crate::content::Fixture>,
     history_ticks: NonZeroUsize,
     endpoints: VecDeque<(u64, u64)>,
     refused: Option<Guest>,
@@ -322,6 +326,7 @@ impl TestMatch {
         TestMatchSetup {
             factory,
             host: factory().test_setup(),
+            shared_fixtures: Vec::new(),
             scene: None,
         }
     }
@@ -557,15 +562,13 @@ impl TestMatch {
         for (slot, crate::save::SlotBytes(bytes)) in held {
             setup = setup.with_save_bytes(slot, bytes);
         }
-        let game = setup.game;
+        let mut game = setup.game;
         game.require_multiplayer()?;
         game.require_rules_module()?;
         let value = (game.first)();
-        // Only rehearsal fixtures require sharing the catalog. Otherwise the
-        // replica loads its own records, just like a separately running game.
-        let test_content = self
-            .shared_fixtures
-            .then(|| Arc::clone(&self.host.world().game.authority.program.content));
+        game.description
+            .fixtures
+            .extend(self.shared_fixtures.iter().cloned());
         let game = game.start_with_entry(
             value,
             0,
@@ -573,7 +576,6 @@ impl TestMatch {
             &crate::game::restart::Entry::Match {
                 headless: true,
                 startup_slot: false,
-                test_content,
             },
         )?;
         let identity = game.match_identity()?;

@@ -342,3 +342,6 @@ impl CircleIndex {
         })
     }
 }
+
+#[doc(hidden)]
+pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");

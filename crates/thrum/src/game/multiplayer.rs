@@ -434,7 +434,8 @@ impl super::TestGame {
 
 #[cfg(test)]
 pub(super) mod tests {
-    mod baseline;
+    pub(super) mod baseline;
+    mod build_identity;
     mod catalog_identity;
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
     mod dev_reads;
@@ -473,7 +474,6 @@ pub(super) mod tests {
             &crate::game::restart::Entry::Match {
                 headless: true,
                 startup_slot: true,
-                test_content: None,
             },
         )?;
         Ok(super::world::MatchWorld::new(

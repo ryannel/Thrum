@@ -313,7 +313,7 @@ impl Parameter {
 #[derive(Clone, Default)]
 pub(crate) struct Signature(
     pub(crate) Vec<Parameter>,
-    pub(crate) Vec<(TypeId, &'static str, usize, crate::runtime::DecodeValue)>,
+    pub(crate) Vec<crate::input::command::CommandReader>,
     #[cfg(feature = "multiplayer")]
     pub(crate)  Vec<(
         crate::runtime::image::ValueKind,

@@ -267,11 +267,25 @@ impl<T: ContentType> Id<T> {
     }
 }
 
+enum RecordData<T> {
+    Loaded(T),
+    Fixture(Arc<T>),
+}
+
+impl<T> RecordData<T> {
+    fn get(&self) -> &T {
+        match self {
+            Self::Loaded(data) => data,
+            Self::Fixture(data) => data,
+        }
+    }
+}
+
 struct Record<T> {
     id: Id<T>,
     name: String,
     source: String,
-    data: T,
+    data: RecordData<T>,
 }
 
 struct Records<T> {
@@ -325,13 +339,16 @@ impl<T: ContentType> Table for Records<T> {
             if self.by_id.insert(record.id.key, index).is_some() {
                 return Err(Error::invalid(&record.source, "duplicate content identity"));
             }
-            let mut check = FieldCheck::bind(
-                &record.source,
-                schema_id(&record.name, &[T::SCHEMA]),
-                tiles,
-                glyphs,
-            );
-            record.data.check(&mut check)?;
+            // Shared fixtures have already bound their immutable tile keys.
+            if let RecordData::Loaded(data) = &mut record.data {
+                let mut check = FieldCheck::bind(
+                    &record.source,
+                    schema_id(&record.name, &[T::SCHEMA]),
+                    tiles,
+                    Some(glyphs),
+                );
+                data.check(&mut check)?;
+            }
         }
         Ok(())
     }
@@ -339,7 +356,7 @@ impl<T: ContentType> Table for Records<T> {
     fn validate(&self, catalog: &Catalog) -> Result {
         for record in &self.entries {
             let mut check = FieldCheck::validate(&record.source, catalog);
-            record.data.references(&mut check)?;
+            record.data.get().references(&mut check)?;
         }
         Ok(())
     }
@@ -347,8 +364,8 @@ impl<T: ContentType> Table for Records<T> {
     fn validate_game(&self, catalog: &Catalog) -> Result {
         for record in &self.entries {
             let mut check = FieldCheck::game_validators(&record.source, catalog);
-            check.validate_record(&record.data)?;
-            record.data.references(&mut check)?;
+            check.validate_record(record.data.get())?;
+            record.data.get().references(&mut check)?;
         }
         Ok(())
     }
@@ -437,7 +454,7 @@ impl Catalog {
             (source.load)(&source.folder, embedded, &mut result)?;
         }
         for fixture in fixtures {
-            (fixture.0)(&mut result)?;
+            (fixture.0)(&mut result, &glyphs)?;
         }
         for (_, table) in &mut result.types {
             table.bind(&mut result.tiles, &glyphs)?;
@@ -586,20 +603,56 @@ impl Source {
     }
 }
 
-type Insert = Box<dyn FnOnce(&mut Catalog) -> Result + Send + Sync>;
+type Insert = dyn Fn(&mut Catalog, &dyn Fn(char) -> bool) -> Result + Send + Sync;
 
-pub(crate) struct Fixture(Insert);
+#[derive(Clone)]
+pub(crate) struct Fixture(Arc<Insert>);
+
+enum FixtureValue<T> {
+    Authored(T),
+    Bound(Arc<T>, BTreeMap<u128, crate::Tilemap>),
+}
 
 impl Fixture {
     pub(crate) fn of<T: ContentType>(name: String, data: T) -> Self {
-        Self(Box::new(move |catalog| {
+        let value = Mutex::new(Some(FixtureValue::Authored(data)));
+        let source = format!("fixture {name}");
+        let id = Id::new(&name);
+        Self(Arc::new(move |catalog, glyphs| {
+            let mut value = value.lock().expect("content fixture");
+            if matches!(*value, Some(FixtureValue::Authored(_))) {
+                let Some(FixtureValue::Authored(mut data)) = value.take() else {
+                    unreachable!()
+                };
+                // A fixture need not implement Clone. Bind its stable tile keys
+                // once, then share only its immutable record and tile values.
+                let mut tiles = BTreeMap::new();
+                let bound = data.check(&mut FieldCheck::bind(
+                    &source,
+                    schema_id(&name, &[T::SCHEMA]),
+                    &mut tiles,
+                    None,
+                ));
+                if let Err(error) = bound {
+                    *value = Some(FixtureValue::Authored(data));
+                    return Err(error);
+                }
+                *value = Some(FixtureValue::Bound(Arc::new(data), tiles));
+            }
+            let Some(FixtureValue::Bound(data, tiles)) = &*value else {
+                unreachable!("fixture is bound");
+            };
+            for (&key, map) in tiles {
+                fields::check_glyphs(map, glyphs, || source.clone())?;
+                catalog.tiles.insert(key, map.clone());
+            }
             insert(
                 catalog,
                 Record {
-                    id: Id::new(&name),
-                    source: format!("fixture {name}"),
-                    name,
-                    data,
+                    id,
+                    source: source.clone(),
+                    name: name.clone(),
+                    data: RecordData::Fixture(Arc::clone(data)),
                 },
             )
         }))
@@ -692,7 +745,7 @@ fn load_record<T: ContentType>(path: &Path, text: &str, catalog: &mut Catalog) -
             id: Id::new(&name),
             name,
             source,
-            data,
+            data: RecordData::Loaded(data),
         },
     )?;
     #[cfg(feature = "multiplayer")]
@@ -758,7 +811,7 @@ impl<'t, T: ContentType> Content<'t, T> {
         table
             .by_id
             .get(&id.key)
-            .map(|&index| &table.entries[index].data)
+            .map(|&index| table.entries[index].data.get())
     }
 
     fn entries(self) -> &'t [Record<T>] {
@@ -790,7 +843,7 @@ impl<'t, T: ContentType> Content<'t, T> {
     pub fn iter(self) -> impl ExactSizeIterator<Item = (Id<T>, &'t T)> {
         self.entries()
             .iter()
-            .map(|record| (record.id, &record.data))
+            .map(|record| (record.id, record.data.get()))
     }
 }
 

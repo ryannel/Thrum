@@ -82,6 +82,7 @@ pub(crate) struct SetupWire {
     pub(crate) kind: TypeId,
     pub(crate) name: &'static str,
     pub(crate) decode: DecodeValue,
+    pub(crate) schema: u128,
 }
 
 impl SetupWire {
@@ -89,6 +90,7 @@ impl SetupWire {
         Self {
             kind: TypeId::of::<T>(),
             name: type_name::<T>(),
+            schema: T::SCHEMA_ID,
             decode: crate::game::restart::decode::<T>,
         }
     }

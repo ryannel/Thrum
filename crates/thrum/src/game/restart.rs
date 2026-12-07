@@ -69,7 +69,6 @@ pub(super) enum Entry {
     Match {
         headless: bool,
         startup_slot: bool,
-        test_content: Option<Arc<crate::content::Catalog>>,
     },
     Fresh,
     Resume(Restart),
@@ -99,7 +98,6 @@ impl Entry {
             Self::Match {
                 startup_slot: true,
                 headless: true,
-                test_content: None
             }
         )
     }

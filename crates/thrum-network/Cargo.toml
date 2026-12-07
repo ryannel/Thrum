@@ -24,3 +24,6 @@ path = "tests/it.rs"
 [[test]]
 name = "error_types"
 path = "tests/error_types.rs"
+
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }
