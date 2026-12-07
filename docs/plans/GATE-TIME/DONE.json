@@ -1331,8 +1331,8 @@
           "statement": "For the pinned WP28 inventory, the full device command dispatches each displaced case in its required configuration. A package selection for water-scene and thrum-asset-gpu dispatches just their eligible device cases, an empty touched set dispatches none, and absence of the required device cannot produce a passing case. Coverage includes the extra game draw-probe run.",
           "ask": "Compare dispatch manifests with the classified inventory for the full, two-package and empty selections. In one real full run, do actual verdicts cover the manifest including the draw probe, and does a missing-device control with a selected case withhold a pass?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP29/record.md#wp291--device-runner-dispatch-manifests-full-run-and-missing-device-control",
           "verdict": "",
           "review": "",
           "id": "WP29.1"
@@ -1341,8 +1341,8 @@
           "statement": "The hourly GPU and CPU checks partition the previously hourly cases by execution variant. The GPU check pins its main revision and uses GPU capacity. With empty history a confirmed first failure remains visible with no passing ancestor, and pre-merge GPU coverage continues. With a known pass and an intervening good change, a persistent fault is bisected to its first bad revision and routed to its owner. A deferred run and unavailable hardware preserve the last pass.",
           "ask": "Compare the parsed schedules and case manifests. In the local scheduler drill, trace the first failure and retry from empty history, then establish a complete pass after the command exists. From that pass, does the later fault identify the right commit and owner? Check that overdue and unavailable runs stay visible and that cadence, queue and measured duration account for the roughly two-hour detection budget.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP29/record.md#wp292--hourly-partition-schedule-registration-local-scheduler-drill-and-detection-budget",
           "verdict": "",
           "review": "",
           "id": "WP29.2"
