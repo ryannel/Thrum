@@ -77,3 +77,61 @@ before inspecting the fixed view and 1× walk.
 
 See the [redistribution and recovery record](../../../../docs/provenance/FOREST-ASSETS.md) and
 the [walking-height delivery](../../../../docs/plans/FOREST-ASSETS/DESIGN.md#walking-height-crown-delivery).
+
+## Version 2 for the backlit grove (WP5)
+
+The [revised fir master](shoulder-fir-v2.json) keeps the original stem and pivot.
+Its new tier schedule spaces the older boughs unevenly. An asymmetric fork near the
+middle has two separately pitched, drooping limbs. Each limb's wood, opaque
+needles and local cutout groups are placed on the same curved axes. The two
+limbs also supply the contrasting tip samples in the restore receipt. The
+WP4 spruce, bark and bark mask are unchanged, as are the original WP4 and
+trail-to-skyline pins and restores.
+
+The [version-2 pins](walking-crown-v2-pins.json) identify complete portable
+publications for Mac Metal and hardware Chrome WebGPU. Restore them from a clean
+checkout of the exact grove rather than applying the WP4 audition patch there.
+The grove already binds the crown products and records the existing material,
+plantings and camera. The restore checks those inputs against the pinned grove
+and compares the full product inventory, source hashes and cooked UV0 samples
+with the selected target pin.
+
+If the unmerged grove is no longer in the local object store, recover its
+[12 KiB incremental bundle](../../../../.orchestrate/evidence/FOREST-ASSETS/WP5/grove-34c61cd0c.bundle)
+with `git bundle unbundle`. The bundle needs its base `d4ed42525ba1` from Thrum.
+
+From the Thrum root, with the recorded Blender toolchain and retained cooker:
+
+```sh
+p="$PWD/examples/v1-game/assets/forest-crowns-source"
+work="$PWD/tmp/walking-v2"
+mkdir -p "$work"
+git worktree add --detach "$work/grove" 34c61cd0c62e
+git worktree add --detach "$work/cook" d8f9af0579a8
+(
+  cd "$work/cook"
+  cargo build --locked --offline --release -p thrum-cook
+)
+for target in mac-metal chrome-webgpu; do
+  python3 -B "$p/restore_walk_v2.py" --checkpoint "$work/grove" \
+    --cooker "$work/cook/target/release/thrum-cook" \
+    --target "$target" --output "$work/$target"
+done
+(
+  cd "$work/grove"
+  cargo build --locked --offline --release -p v1-game --features proving
+  sh examples/v1-game/web/build.sh --proving
+  mkdir -p tmp
+)
+```
+
+From the grove, run `scripts/prove_vegetation_stand.py run` with
+`--take fixed-still --take walk-crosswind` and the corresponding version-2 store.
+Use `--binary target/release/v1-game` for Metal and
+`--web-root target/v1-game-web-proving` for Chrome, with a new output under the
+grove's `tmp/`. Use the same capture locks and native finalize command as above.
+The replay keeps the fixture's 17.28 solar hour, 1280 × 720 extent, cutout
+material, focal roots and orbit. Compare the drawn publication in both takes
+with the target's restore receipt. The 4.8 and 5.6 s views show the turn,
+and 7.6 s is after the camera settles. VEGETATION still owns wind, shadow and
+stand-cost qualification.

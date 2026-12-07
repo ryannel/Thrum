@@ -37,6 +37,26 @@ foliage base-colour textures and their paired linear weight textures have base e
 not a device timing or canopy draw budget. VEGETATION still owns wind, caster and stand-cost
 qualification. The two crowns are not a full far-view family.
 
+## Backlit-grove shoulder fir
+
+WP5 adds the [version-2 shoulder-fir master and restore](../../examples/v1-game/assets/forest-crowns-source/README.md#version-2-for-the-backlit-grove-wp5)
+under the repository's MIT licence. The retained original stem, new tier schedule and
+two separately authored shoot groups are procedural Thrum work. The recipe uses no external
+geometry, textures, private library assets or paid generation. The original WP4 spruce and
+shared bark products restore byte-for-byte, and the WP4 and WP2 pins are unchanged.
+
+The fork's woody limbs, opaque foliage and cutouts share one placement origin and use the same
+bent bough axes. Each cutout atlas is baked from the same foliage geometry as its opaque mesh.
+The two limb samples use separately authored weights and both match the same base-level
+linear RG bytes in opaque and cutout. The fir's shared wood has 3,930 triangles. Its foliage has
+186,198 opaque or 7,944 cutout triangles, with 2048 × 2048 cutout colour and wind
+atlases. These are asset counts, not measured frame or canopy budgets.
+
+The selected Blender and cooker toolchain is the one recorded for WP4 above.
+The version-2 pins include the complete portable publication plus the source hashes for the
+fixture's existing material binding and defaults, which are compiled into the grove rather
+than stored as a separate cooked material. No external showcase manifest changed.
+
 ## Trail-to-skyline plant family
 
 WP2 retains the exact WP4 spruce and fir geometry, cutouts, wood and masks. The

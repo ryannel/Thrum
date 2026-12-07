@@ -13,12 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bake
 
 
-def bend(root, heading, reach, pitch, arch, breadth, elbow):
+def bend(root, heading, reach, pitch, arch, breadth, elbow, curtain=1.):
     side = (-heading[2], 0., heading[0])
 
     def branch(s, w, v):
         turn = reach*(w*breadth+elbow*s*s)
-        y = reach*(pitch*s-arch*math.sin(math.pi*s)+v*breadth)
+        y = reach*(pitch*s-arch*math.sin(math.pi*s)+v*breadth*curtain)
         return bake.add(bake.add(bake.add(root, heading, reach*s), side, turn), bake.UP, y)
 
     return branch
@@ -29,8 +29,8 @@ def heading(degrees):
     return math.cos(angle), 0., math.sin(angle)
 
 
-def branch_tube(mesh, branch, path_weights, radius):
-    ts = (0., .20, .39, .54, .77, 1.)
+def branch_tube(mesh, branch, path_weights, radius, junction=None):
+    ts = (0., .20, .39 if junction is None else junction, .54, .77, 1.)
     bake.tube(mesh, [branch(t, 0., 0.) for t in ts],
               [radius*((1-t)**1.39+.036) for t in ts],
               [path_weights(t) for t in ts], 6)
@@ -143,25 +143,30 @@ def fir(folder, retained, master):
             reach = length*rng.uniform(.78, 1.15)
             arch = rng.uniform(.055, .15)
             elbow = rng.uniform(-.21, .19)
-            branch = bend(stem(base_height), heading(azimuth), reach, pitch, arch, breadth, elbow)
-            packet = (6+(tier+j)%2 if (tier, j) in hanging_boughs else (tier+3*j)%4)
+            hanging = (tier, j) in hanging_boughs
+            if hanging:
+                # Old growth hangs in uneven curtains instead of widening another tier.
+                reach *= (.77, .97, .87)[(tier+j)%3]
+            branch = bend(stem(base_height), heading(azimuth), reach, pitch, arch,
+                          breadth, elbow, curtain=1.45 if hanging else 1.)
+            packet = (6+(tier+j)%2 if hanging else (tier+3*j)%4)
             basal = (.88*(base_height/height)**1.3, 0.)
 
             def branch_weights(t):
                 blend = min(1., t/.3)
                 return bake.add(basal, bake.sub(weights(packet, t), basal), blend)
 
-            branch_tube(wood, branch, branch_weights, .021+.028*reach)
+            attach = fork['attachment'] if [tier, j] == fork['bough'] else None
+            branch_tube(wood, branch, branch_weights, .021+.028*reach, junction=attach)
             emit(branch, packet)
-            if [tier, j] == fork['bough']:
-                attach = fork['attachment']
+            if attach is not None:
                 junction = branch(attach, 0., 0.)
                 skeleton = {'stem_join_m': branch(0, 0, 0), 'junction_m': junction, 'limbs': {}}
                 for i, limb in enumerate(fork['limbs'], 4):
                     length_m = limb['length_m']
                     axis = heading(azimuth+limb['azimuth_offset'])
                     shoot = bend(junction, axis, length_m, limb['pitch'], limb['arch'],
-                                 limb['breadth'], (-1)**i*.14)
+                                 limb['breadth'], (-1)**i*.14, limb['curtain'])
                     branch_tube(wood, shoot, lambda t: weights(i, t), .064)
                     emit(shoot, i, limb['name'])
                     skeleton['limbs'][limb['name']] = {
