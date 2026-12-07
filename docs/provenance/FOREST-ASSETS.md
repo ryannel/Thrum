@@ -133,3 +133,28 @@ recipes' measured mean roughness factors, not per-texel roughness maps. The area
 moss around the prop margins and damp exposed stone along the runnel.
 Both props are authored at unit size in metres with +Y up and the intended ground plane at local Y = 0.
 [Restore, product pins and target replay](../../examples/v1-game/assets/riverbank-kit-source/README.md).
+
+## Forest fauna (WP3)
+
+WP3 delivers an adult woodland deer buck (`deer`) and a woodland red-tailed hawk (`bird`).
+The [editable master specs, Blender 5.2.3 LTS build/retopology/rig/bake recipes, verification checks and exact portable pins](../../examples/v1-game/assets/forest-fauna-source/)
+are original Thrum-authored work under the repository's [MIT licence](../../LICENSE).
+No external asset-library bytes, Tripo3D tasks, remote generation credits, or service credentials
+(`TRIPO_API_KEY`) were used or are required to restore either target closure. Rights-limited candidates
+(`owner-library-coastal-wildlife`) are explicitly excluded from both `mac-metal` and `chrome-webgpu`
+deliverables.
+
+The deterministic Blender 5.2.3 LTS (`e13b728c6880`, Python 3.13.13, NumPy 2.3.4) recipe generates
+editable `.blend` masters, validated glTF 2.0 exports (no Draco compression), 1024 × 1024 sRGB base-colour
+and linear tangent-space detail-normal PNGs, and `in_place` `.thanim` rigs/clips:
+- **Deer:** 27 joints, 7,032 vertices, 12,152 triangles; standalone named clips `deer_idle/clip` (2.4 s),
+  `deer_walk/clip` (1.4 s, 0.46 m stride), `deer_drink/clip` (4.4 s), and packed audition timeline `deer/clip`.
+- **Bird:** 23 joints, 7,995 vertices, 12,968 triangles; standalone named clips `bird_takeoff/clip` (1.8 s),
+  `bird_flap/clip` (0.72 s), `bird_glide/clip` (2.0 s), and packed audition timeline `bird/clip`.
+
+Both targets restore deterministically from Git into clean staging via `restore.py` and `thrum-cook` to
+portable generation-1 root `d4a6fcf5a8a835aa25ea4b407e5f42f1fb53a4c65dbc578dd370df1632469652`.
+The audition uses the existing `examples/clearing` contextual floor, pines, tufts and water pool plus a
+Thrum-authored contextual perch stump (`perch.gltf`) via `audition.patch`; no external showcase manifest
+or `examples/clearing` sources on `main` changed.
+[Restore, clips and target replay](../../examples/v1-game/assets/forest-fauna-source/README.md).
