@@ -12,6 +12,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720 with still wind. This is neither a wind-motion nor a frame-cost qualification.",
     "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP4/resume/inspection.md"
   },
+  "forest_assets_backlit_shoulder": {
+    "scope": "FOREST-ASSETS WP5 shoulder fir in the retained backlit grove",
+    "implementation": "The version-2 editable fir assembly bakes a projecting two-depth fork and grouped hanging lower boughs to matching cutout and opaque meshes with paired wind masks. The WP4 spruce remains byte-identical.",
+    "correctness": "Both strict clean target restores match the full portable publication. Cooked UV0 returns zero at the shared wood root and the same two distinct tip weights in both foliage streams. T2 receipts match the restore root and compiled grove inputs.",
+    "visuals": "The builder and a fresh reader judged fixed still air and the elapsed crosswind walk on both targets. The projecting bough crosses farther foliage during the turn, and the overlap and irregular gaps retain crown weight and separation at the hold.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU at 1280 × 720. No whole-forest quality, viewer cadence, wind correctness or cost qualification.",
+    "evidence": "../../.orchestrate/evidence/FOREST-ASSETS/WP5/fourth/inspection.md"
+  },
   "forest_assets_plant_family": {
     "scope": "FOREST-ASSETS WP2 staged understory and matched trail-to-skyline crown representations",
     "implementation": "The retained spruce and fir masters add reduced needle geometry, paired colour and depth-normal atlases, and 18 octahedral views. They stage beside the selected woodland fern.",

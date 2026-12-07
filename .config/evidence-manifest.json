@@ -5259,6 +5259,22 @@
     },
     {
       "kind": "local",
+      "path": "docs/evidence/FOREST-ASSETS/WP5/chrome-webgpu-t2.tar",
+      "size": 190815232,
+      "sha256": "57798298967f64d313fe38ac922bd5ce5672a4ebe8ec7a5c2e2b1040981b8058",
+      "date": "2026-12-07T00:06:27.591470+00:00",
+      "store": "/Users/ryannel/Workspace/thrum/.git/orchestrate/evidence/FOREST-ASSETS/WP5/fourth/lossless-store"
+    },
+    {
+      "kind": "local",
+      "path": "docs/evidence/FOREST-ASSETS/WP5/mac-metal-t2.tar",
+      "size": 172933632,
+      "sha256": "a746bab1288f15f94b857d91eebf3877471e25f93074e82059289e16740593ca",
+      "date": "2026-12-07T00:06:27.218073+00:00",
+      "store": "/Users/ryannel/Workspace/thrum/.git/orchestrate/evidence/FOREST-ASSETS/WP5/fourth/lossless-store"
+    },
+    {
+      "kind": "local",
       "path": "docs/evidence/GAME-UI/WP2-counting-1.zst",
       "size": 45858300,
       "sha256": "ab5a2b560811ac54b73fbd3036c80e3411f75fccf3d56ba0d64c2c534ecf588e",
