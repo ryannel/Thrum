@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 
+from check_canopy_cost import PIN, pinned_publications
 from run_v1_showcase import store_root
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,6 @@ ARMS = ('geometry', 'cutout', 'off')
 TARGETS = ('mac-metal', 'chrome-webgpu')
 VISUAL_TAKES = ('fixed-still', 'fixed-crosswind', 'walk-still', 'walk-crosswind')
 MEASUREMENT_TAKES = ('cover-geometry', 'cover-cutout', 'cost-off', 'cost-cutout', 'cost-geometry')
-PIN = ASSETS.parent / 'forest-crowns-source/walking-crown-pins.json'
 
 
 def write(path, value):
@@ -66,6 +66,8 @@ def run(args):
     params = target / 'params.json'
     write(params, {'world.paused': True, 'sky.solar_time': SOLAR_HOURS})
     root = store_root(args.store)
+    if root != pinned_publications()[args.target]:
+        raise ValueError(f'{args.target}: the store is not the accepted WP5 walking publication')
     route = read(ROOT / 'examples/v1-game/routes/moving-v1.json')
     route['cooked_root'] = root
     route['overlay'] = 'off'
@@ -158,9 +160,11 @@ def retain(args):
     evidence = args.evidence
     targets = ('mac-metal', 'chrome-webgpu')
     identities = {target: read(args.output / target / 'identity.json') for target in targets}
-    pins = {(identity['revision'], identity['cooked_root']) for identity in identities.values()}
-    if len(pins) != 1:
-        raise ValueError('visual proof targets disagree on the revision or cooked publication')
+    if len({identity['revision'] for identity in identities.values()}) != 1:
+        raise ValueError('visual proof targets disagree on the revision')
+    pins = pinned_publications()
+    if any(identity['cooked_root'] != pins[target] for target, identity in identities.items()):
+        raise ValueError('visual proof did not use each target’s accepted walking publication')
     evidence.mkdir(parents=True, exist_ok=True)
     for target, identity in identities.items():
         target_output = args.output / target
@@ -275,7 +279,7 @@ def timing(path, target, identity):
 def pack(args):
     record = {
         'wind': 'still', 'solar_hours': SOLAR_HOURS, 'viewport': VIEWPORT,
-        'reservation': read(args.output / 'reservation.json'), 'delivery_pin_sha256': sha(PIN),
+        'reservation': read(args.output / 'reservation.json'), 'delivery_pin_sha256': sha(ROOT / PIN),
         'plantings_sha256': sha(ASSETS / 'plantings.json'), 'targets': {},
         'attribution': 'Matched enabled and disabled medians in the shared opaque and Sun map passes. '
         'A separate raster replay counts pre-depth candidates, surviving alpha samples and unique affected pixels. '
@@ -284,9 +288,8 @@ def pack(args):
     for target in TARGETS:
         folder = args.output / target
         identity = read(folder / 'identity.json')
-        for key in ('revision', 'cooked_root'):
-            if record.setdefault(key, identity[key]) != identity[key]:
-                raise ValueError(f'{target} does not match the first {key} stamp')
+        if record.setdefault('revision', identity['revision']) != identity['revision']:
+            raise ValueError(f'{target} does not match the first revision stamp')
         arms = {name: timing(folder / f'cost-{name}', target, identity) for name in ARMS}
         for name in ARMS[:2]:
             probe = timing(folder / f'cover-{name}', target, identity)
@@ -312,6 +315,7 @@ def pack(args):
         record['targets'][target] = {
             'takes': receipts, 'selected': 'cutout', 'path': 'portable-indexed-instancing', 'arms': arms,
             'adapter': arms['cutout']['adapter'], 'binary_sha256': identity['binary_sha256'],
+            'cooked_root': identity['cooked_root'],
         }
     args.evidence.mkdir(exist_ok=True, parents=True)
     write(args.evidence / 'stand.json', record)
@@ -325,8 +329,10 @@ def measure(args):
     if reservation['work_package'] != 'VEGETATION WP1' or not reservation['lease']:
         raise ValueError('run measure in the WP1 foreground quiet window')
     began = time.time()
-    for target in TARGETS:
+    stores = {'mac-metal': args.mac_store, 'chrome-webgpu': args.chrome_store}
+    for target, store in stores.items():
         args.target = target
+        args.store = store
         args.take = MEASUREMENT_TAKES
         folder = args.output / target
         if any((folder / take).exists() for take in args.take):
@@ -347,8 +353,14 @@ if __name__ == '__main__':
     parser.add_argument('--take', action='append')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--store', type=Path)
+    parser.add_argument('--mac-store', type=Path)
+    parser.add_argument('--chrome-store', type=Path)
     parser.add_argument('--web-root', type=Path, default=Path('target/vegetation-web'))
     parser.add_argument('--binary', type=Path, default=Path('target/debug/v1-game'))
     parser.add_argument('--evidence', type=Path, default=Path('.orchestrate/evidence/VEGETATION/WP1'))
     opts = parser.parse_args()
+    if opts.action == 'run' and not (opts.target and opts.store):
+        parser.error('run requires --target and --store')
+    if opts.action == 'measure' and not (opts.mac_store and opts.chrome_store):
+        parser.error('measure requires --mac-store and --chrome-store')
     {'run': run, 'retain': retain, 'measure': measure, 'pack': pack}[opts.action](opts)

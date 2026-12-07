@@ -168,13 +168,13 @@ impl Bound {
             .collect()
     }
 
-    /// Meshlets submitted to the main view's indexed compute cull.
     pub(crate) fn commit_foliage(&self) {
         for batch in &self.foliage {
             batch.submitted();
         }
     }
 
+    /// Meshlets submitted to the main view's indexed compute cull.
     pub(crate) fn meshlets(&self) -> u32 {
         self.indirect_meshlets
     }

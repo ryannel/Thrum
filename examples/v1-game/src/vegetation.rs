@@ -25,6 +25,7 @@ struct Plantings {
 struct WalkingCrowns {
     close_spruce: usize,
     shoulder_fir: usize,
+    spruce_companions: Vec<usize>,
 }
 
 pub(crate) fn prepare(
@@ -45,21 +46,33 @@ pub(crate) fn prepare(
         "geometry" => false,
         _ => return Err("vegetation path must be cutout, geometry or off".into()),
     };
-    let mut plants: Plantings =
-        serde_json::from_str(PLANTINGS).map_err(|error| error.to_string())?;
-    // Retain every planting transform from the walking stand. Only these two
-    // specimens use the restored walking crown delivery.
+    let plants: Plantings = serde_json::from_str(PLANTINGS).map_err(|error| error.to_string())?;
     let WalkingCrowns {
         close_spruce,
         shoulder_fir,
+        spruce_companions,
     } = plants.walking_crowns;
-    if close_spruce == shoulder_fir || close_spruce.max(shoulder_fir) >= plants.trees.len() {
-        return Err("invalid or duplicate walking crown planting".into());
+    let mut crown_indices = std::collections::BTreeSet::new();
+    for index in [close_spruce, shoulder_fir]
+        .into_iter()
+        .chain(spruce_companions.iter().copied())
+    {
+        if index >= plants.trees.len() || !crown_indices.insert(index) {
+            return Err("invalid or duplicate walking crown planting".into());
+        }
     }
     let spruce = plants.trees[close_spruce];
     let shoulder = plants.trees[shoulder_fir];
-    plants.trees.remove(close_spruce.max(shoulder_fir));
-    plants.trees.remove(close_spruce.min(shoulder_fir));
+    let companions: Vec<_> = spruce_companions
+        .into_iter()
+        .map(|index| plants.trees[index])
+        .collect();
+    let (rear_trees, trees): (Vec<_>, Vec<_>) = plants
+        .trees
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, plant)| (!crown_indices.contains(&index)).then_some(plant))
+        .partition(|(root, _, _)| root[0] < -22.0);
     let material = |base_colour, roughness| CookedMaterial {
         base_colour,
         roughness,
@@ -77,28 +90,57 @@ pub(crate) fn prepare(
             .material(material([1., 1., 1., 1.], 0.94))
     }));
     if mode != "off" {
-        draws.extend(crown_draws("close-spruce", spruce, wind, cutout));
-        draws.extend(crown_draws("shoulder-fir", shoulder, wind, cutout));
+        draws.extend(crown_draws(
+            "close-spruce",
+            &[spruce],
+            wind,
+            cutout,
+            [1.; 4],
+        ));
+        draws.extend(crown_draws(
+            "shoulder-fir",
+            &[shoulder],
+            wind,
+            cutout,
+            [1.; 4],
+        ));
+        draws.extend(crown_draws(
+            "close-spruce",
+            &companions,
+            wind,
+            cutout,
+            [0.95, 0.97, 0.91, 1.],
+        ));
+        let (tree_mesh, tree_texture, tree_mask) = if cutout {
+            ("conifer-sprays", "spray", "cutout-wind")
+        } else {
+            ("conifer-needles", "needles", "wind")
+        };
         for (mesh, texture, mask, alpha, plants, colour) in [
             (
                 "conifer-wood",
                 "bark",
                 "wind",
                 false,
-                &plants.trees,
+                &trees,
                 [1., 1., 1., 1.],
             ),
             (
-                if cutout {
-                    "conifer-sprays"
-                } else {
-                    "conifer-needles"
-                },
-                if cutout { "spray" } else { "needles" },
-                if cutout { "cutout-wind" } else { "wind" },
+                tree_mesh,
+                tree_texture,
+                tree_mask,
                 cutout,
-                &plants.trees,
+                &trees,
                 [1., 1., 1., 1.],
+            ),
+            ("conifer-wood", "bark", "wind", false, &rear_trees, [1.; 4]),
+            (
+                tree_mesh,
+                tree_texture,
+                tree_mask,
+                cutout,
+                &rear_trees,
+                [1.53, 1.62, 1.73, 1.],
             ),
             (
                 "fern",
@@ -106,7 +148,7 @@ pub(crate) fn prepare(
                 "wind",
                 false,
                 &plants.ferns,
-                [1.3, 1.64, 0.75, 1.],
+                [1.28, 1.50, 0.81, 1.],
             ),
             (
                 "grass",
@@ -114,7 +156,7 @@ pub(crate) fn prepare(
                 "wind",
                 false,
                 &plants.grass,
-                [1.35, 1.36, 0.63, 1.],
+                [1.51, 1.33, 0.71, 1.],
             ),
         ] {
             // Fixed cells limit the main-view work without reallocating instance streams. Root
@@ -159,42 +201,51 @@ pub(crate) fn prepare(
     Ok((camera, cooked))
 }
 
-fn crown_draws(crown: &str, plant: Plant, wind: [f32; 2], cutout: bool) -> [MeshPlacement; 2] {
-    let instances = cells(&[plant])
-        .into_values()
-        .next()
-        .expect("one crown planting");
+fn crown_draws<'a>(
+    crown: &'a str,
+    plants: &[Plant],
+    wind: [f32; 2],
+    cutout: bool,
+    colour_factor: [f32; 4],
+) -> impl Iterator<Item = MeshPlacement> + 'a {
     let foliage = if cutout { "cutout" } else { "geometry" };
-    [
+    let parts = [
         (
             "wood",
             "crown-bark".to_string(),
             "crown-wood-wind".to_string(),
             false,
+            [1.; 4],
         ),
         (
             foliage,
             format!("{crown}-{foliage}"),
             format!("{crown}-{foliage}-wind"),
             cutout,
+            colour_factor,
         ),
-    ]
-    .map(|(part, colour, mask, alpha)| {
-        MeshPlacement::new(
-            format!("meshes/{crown}-{part}"),
-            format!("textures/{colour}"),
-        )
-        .material(CookedMaterial {
-            base_colour: [1., 1., 1., 1.],
-            roughness: 0.84,
-            ..CookedMaterial::default()
-        })
-        .foliage(FoliageBatch {
-            wind_mask: format!("textures/{mask}"),
-            wind,
-            cutout: alpha,
-            instances: instances.clone(),
-        })
+    ];
+    cells(plants).into_values().flat_map(move |instances| {
+        parts
+            .clone()
+            .into_iter()
+            .map(move |(part, colour, mask, alpha, base_colour)| {
+                MeshPlacement::new(
+                    format!("meshes/{crown}-{part}"),
+                    format!("textures/{colour}"),
+                )
+                .material(CookedMaterial {
+                    base_colour,
+                    roughness: 0.84,
+                    ..CookedMaterial::default()
+                })
+                .foliage(FoliageBatch {
+                    wind_mask: format!("textures/{mask}"),
+                    wind,
+                    cutout: alpha,
+                    instances: instances.clone(),
+                })
+            })
     })
 }
 
@@ -239,7 +290,7 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
     // the held frame. The fixed comparison at 3.9 s keeps its original camera.
     let toward_shoulder = ((t - 0.55) / 0.45).clamp(0.0, 1.0);
     let look = toward_shoulder * toward_shoulder * (3.0 - 2.0 * toward_shoulder);
-    let yaw = (-eye[0]).atan2(eye[2] + 4.8) + 0.40 * look;
+    let yaw = (-eye[0]).atan2(eye[2] + 4.8) + 0.59 * look;
     let pitch = (1.81 - 1.85 * eased).atan2(radius);
     (eye, pitch, yaw)
 }

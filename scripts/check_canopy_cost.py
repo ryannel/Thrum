@@ -10,7 +10,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = 'examples/v1-game/assets'
-PIN = f'{ASSETS}/forest-crowns-source/walking-crown-pins.json'
+PIN = f'{ASSETS}/forest-crowns-source/walking-crown-v2-pins.json'
 PLANTINGS = f'{ASSETS}/vegetation/plantings.json'
 EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json')
 # The walking fixture records the full ten-cascade Sun graph, with three extra
@@ -44,7 +44,7 @@ def digest(value, size):
 def identity(receipt, record, row):
     return (receipt['source_revision'] == record['revision']
             and receipt['binary_sha256'] == row['binary_sha256']
-            and receipt['cooked_root'] == record['cooked_root']
+            and receipt['cooked_root'] == row['cooked_root']
             and receipt['plantings_blake3'] == record['plantings_blake3'])
 
 
@@ -61,7 +61,7 @@ def visual(folder, target, row, record):
                 or visual['mode'] != mode or visual['wind'] != wind
                 or visual['complete'] is not True
                 or not visual['records']
-                or visual['cooked_root'] != record['cooked_root']
+                or visual['cooked_root'] != row['cooked_root']
                 or diag['drawn'] != 1 or diag['draw_path'] != 'Some(Direct)' or diag['errors']
                 or not identity(visual | {
                     'cooked_root': diag['cooked_root'], 'plantings_blake3': diag['plantings_blake3'],
@@ -82,6 +82,13 @@ def hardware(adapter, target):
         raise ValueError(f'{target} is not the hardware target')
 
 
+def pinned_publications():
+    pins = json.loads((ROOT / PIN).read_bytes())
+    if pins['version'] != 2 or set(pins['targets']) != set(TARGETS):
+        raise ValueError('missing accepted WP5 walking pins for both targets')
+    return {target: pins['targets'][target]['audition_generation_1'] for target in TARGETS}
+
+
 def source(record):
     reservation = record['reservation']
     claim = reservation['claim']
@@ -94,7 +101,7 @@ def source(record):
         built = subprocess.check_output(['git', 'show', f'{record["revision"]}:{path}'], cwd=ROOT)
         if sha(built) != record[key] or sha((ROOT / path).read_bytes()) != record[key]:
             raise ValueError(f'{path} does not match the capture revision and this checkout')
-    return json.loads((ROOT / PIN).read_bytes())['targets']
+    return pinned_publications()
 
 
 def receipt(arm, target):
@@ -131,15 +138,15 @@ def validate(record, folder):
             or set(record['targets']) != set(TARGETS)):
         raise ValueError('not the matched, backlit walking-height stand on both targets')
     if not all(digest(record[key], length) for key, length in
-               [('revision', 40), ('cooked_root', 64), ('plantings_sha256', 64), ('plantings_blake3', 64)]):
+               [('revision', 40), ('plantings_sha256', 64), ('plantings_blake3', 64)]):
         raise ValueError('missing source, cooked product or placement identity')
     if len(record['camera']['eye']) != 3 or len(record['camera']['orientation']) != 2:
         raise ValueError('missing matched camera')
     pins = source(record)
     for target, row in record['targets'].items():
         hardware(row['adapter'], target)
-        if record['cooked_root'] != pins[target]['audition_generation_1']:
-            raise ValueError(f'{target} did not render the accepted WP4 publication')
+        if row['cooked_root'] != pins[target]:
+            raise ValueError(f'{target} did not render the accepted WP5 publication with the retained WP4 spruce')
         if row['selected'] not in ARMS[:2] or row['path'] != 'portable-indexed-instancing':
             raise ValueError('missing selected crown representation or pipeline')
         if set(row['arms']) != set(ARMS) or not digest(row['binary_sha256'], 64):

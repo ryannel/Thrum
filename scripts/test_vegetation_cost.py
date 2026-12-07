@@ -53,11 +53,12 @@ class StandVisual(unittest.TestCase):
         self.assertEqual(capture_wind('chrome-webgpu', manifest, runtime), 'crosswind')
 
     def test_rehashed_receipt_cannot_replace_the_other_wind_take(self):
-        record = {'revision': 'a' * 40, 'cooked_root': 'b' * 64, 'plantings_blake3': 'c' * 64}
+        record = {'revision': 'a' * 40, 'plantings_blake3': 'c' * 64}
         row = {'binary_sha256': 'd' * 64, 'selected': 'cutout', 'takes': {}}
         with TemporaryDirectory() as temp:
             folder = Path(temp)
-            for target in cost.TARGETS:
+            for target, root in zip(cost.TARGETS, ('b' * 64, 'e' * 64)):
+                row['cooked_root'] = root
                 (folder / target).mkdir()
                 receipts = {}
 
@@ -70,15 +71,35 @@ class StandVisual(unittest.TestCase):
                     receipts[take] = {
                         'target': target, 'mode': mode, 'wind': wind, 'complete': True,
                         'source_revision': record['revision'], 'binary_sha256': row['binary_sha256'],
-                        'cooked_root': record['cooked_root'], 'adapter': 'Apple M3 Max Metal',
+                        'cooked_root': root, 'adapter': 'Apple M3 Max Metal',
                         'records': [{'rgba_sha256': f'{index:064x}'}],
                         'diagnostics': {'drawn': 1, 'draw_path': 'Some(Direct)', 'errors': [],
-                                        'cooked_root': record['cooked_root'],
+                                        'cooked_root': root,
                                         'plantings_blake3': record['plantings_blake3'],
                                         'crown_representation': 'cutout'},
                     }
                     write(take, receipts[take])
                 cost.visual(folder, target, row, record)
+                take = 'fixed-still'
+                original = receipts[take]
+                path = folder / target / f'{take}-receipt.json'
+                path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    cost.visual(folder, target, row, record)
+                for key, bad in (('crown_representation', 'geometry'), ('crown_representation', None),
+                                 ('cooked_root', 'f' * 64)):
+                    with self.subTest(target=target, key=key, bad=bad):
+                        diagnostic = original['diagnostics'].copy()
+                        if bad is None:
+                            del diagnostic[key]
+                            expected = KeyError
+                        else:
+                            diagnostic[key] = bad
+                            expected = ValueError
+                        write(take, original | {'diagnostics': diagnostic})
+                        with self.assertRaises(expected):
+                            cost.visual(folder, target, row, record)
+                write(take, original)
                 for take in ('fixed', 'walk'):
                     still, crosswind = f'{take}-still', f'{take}-crosswind'
                     with self.subTest(target=target, take=take):
