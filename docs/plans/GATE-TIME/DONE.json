@@ -1354,14 +1354,14 @@
     {
       "id": "WP30",
       "name": "Shared render changes get a GPU check under one minute before review",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "statement": "Individual changes to thrum-render, thrum-asset-gpu, thrum-sea, thrum-water, thrum-clouds, thrum-app, thrum-ui and thrum-engine each select a short device check for that crate. A sea flow shader edit selects the flow pipeline. A shared GPU helper selects its mapped check. Docs-only and thrum-core-only edits select none. On the Mac the deduplicated union for the eight crates checks submitted GPU results in under 60 s with built artifacts.",
           "ask": "Compare the selector table with the workspace manifests and shared GPU inputs. For one source edit per listed crate, using crates/thrum-sea/src/flow.wgsl alone for sea, trace the selected case to the implementation it exercises. Check the helper and both empty selections. Does the combined log show the matching pipelines, submissions and checked results, including flow, with setup through last assertion under 60 s and build and admission delays reported separately?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP30/record.md#wp301--shared-rendergpu-crate-short-device-check-under-60-s",
           "verdict": "",
           "review": "",
           "id": "WP30.1"
@@ -1370,8 +1370,8 @@
           "statement": "For a sea-only and a thrum-core-only edit, ./dev gpu-tests --changed selects just the touched crate\u2019s eligible GPU cases and zero cases respectively. The sea candidate\u2019s pre-review record identifies its module GPU suite and required item proofs. An unrelated change preserves reusable proof with identical inputs and a changed GPU input invalidates it.",
           "ask": "Compare the two explicit selectors\u2019 manifests with the classified inventory. Trace the sea module\u2019s case names, revision, inputs and verdicts through Ready for Review and the two proof-reuse controls.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP30/record.md#wp302--explicit---changed-selection-pre-review-record-and-proof-reuse-controls",
           "verdict": "",
           "review": "",
           "id": "WP30.2"
