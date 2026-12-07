@@ -4026,7 +4026,7 @@
         {
           "verdict": "fail",
           "commit": "53097e8ef3231485530ddbf643b1bf8679768a53",
-          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review-2.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "pass",
@@ -4091,6 +4091,57 @@
             "turns": 1
           },
           "at": "2026-12-07T00:23:58Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "beeb2541357012485c964eac6bda5810af255790",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "pass",
+            "WP5.11": "pass",
+            "WP5.12": "pass",
+            "WP5.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "The handshake admits different prefab component defaults",
+              "item": "WP5.1",
+              "different": "The earlier cadence, effective phase selector and tile collision mismatches now refuse. The same prefab key can still have different starting component values and spawn enemies with different health.",
+              "repeat": false
+            },
+            {
+              "name": "The handshake admits different registered content folders",
+              "item": "WP5.1",
+              "different": "The repaired tile and phase declarations are identical here. The selected folder for a typed content registration differs within the same embedded file set, so the two worlds read different values for bat.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 passes 12 of 13 items. The standard lobby now shares a usable ticket, shows the seat limit, and the same crowd reaches Defeat in solo and multiplayer play. WP5.1 still fails because Hello accepts peers with different prefab defaults or different registered content folders, and the peers then compute different enemy health at the same tick.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 144720,
+            "cached": 7516032,
+            "output": 23976,
+            "turns": 1
+          },
+          "at": "2026-12-07T03:59:46Z"
         }
       ],
       "authorised": {
