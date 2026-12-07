@@ -98,3 +98,8 @@
 - 2026-12-07 Design review Must Fix 1. WP3.1 now selects the ready-before-content case in
   `v1-game::it` through the workspace replay command. A ten-second timeout gets one serial
   retry capped at thirty seconds. An early or late promotion fails on the first observation.
+
+- 2026-12-07 WP3.1 replaces the reconstructed draw instant with observations of the submitted
+  contribution, before advancing another frame. The exact replay passed on Apple M3 Max Metal
+  for Indirect and Direct. No runtime code, visual output or performance claim changed.
+  [Replay and ordering audit](../../../.orchestrate/evidence/COOKED-DRAW/WP3/index.md)

@@ -155,7 +155,7 @@
     {
       "id": "WP3",
       "name": "Prove material promotion on the first mesh submission",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "On both cooked draw paths the test distinguishes promotion one submission early, on the first mesh submission, and one submission late, regardless of scheduling gaps.",
       "items": [
         {
@@ -165,8 +165,8 @@
           "ask": "After publishing content, does the test inspect outcomes and swap state before driving another frame, so that promotion before the first mesh swap or one submission later would each fail? Does it decide that order independently of elapsed time?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP3/index.md and replay.junit.xml. The exact workspace replay passed on Apple M3 Max Metal, with Indirect and Direct asserted and no skips or retry. Each submitted frame is checked before driving the next. Meshless frames keep the hook ready without an outcome. The first swap reports the drawn generation and exactly one promotion for the requested serial, with ready cleared and the hook accepted.",
           "verdict": "",
           "review": ""
         }
