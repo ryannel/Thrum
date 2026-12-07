@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import background_launch
-from sdk_outside_game import ROOT, capture, capture_matching, installed, key, process, read_json, ready_window, run, wait_for, wake_display
+from sdk_outside_game import ROOT, capture, capture_matching, installed, key, process, read_json, ready_window, run, wait_for, wake_display, window_process
 from t2_writer_probe import package as rgba_to_png
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
@@ -58,9 +58,10 @@ def native_process(stack, log, game, env, trace, command, flag_prefix=""):
     trace.mkdir()
     slots = trace / "slots"
     slots.mkdir()
-    child = stack.enter_context(process(log, ["/usr/bin/caffeinate", "-di", *command,
+    witness = trace / "pid.txt"
+    child = stack.enter_context(window_process(log, ["/usr/bin/caffeinate", "-di", *command,
         f"--{flag_prefix}proof-window", trace, f"--{flag_prefix}slot-directory", slots,
-        f"--{flag_prefix}window-witness", trace / "pid.txt"], game, env))
+        f"--{flag_prefix}window-witness", witness], game, env, witness))
     ready_window(log, trace, child)
     return child
 

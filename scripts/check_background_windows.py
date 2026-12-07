@@ -371,6 +371,45 @@ def physical_refusals(output, lease_env):
     return results
 
 
+def presentation_dispatch(output, observer):
+    # Exercise the CLI and the real display allocator without repeating the
+    # full GPU timing comparisons in the Chrome-locked launcher check.
+    probe = """
+import sys
+from unittest.mock import patch
+import apple_presentation
+import background_launch
+
+mode, target = sys.argv[1:]
+sys.argv = ["apple_presentation.py", mode, "--target", "mac-metal", "--output", target]
+def measure(*args, **kwargs):
+    lease = background_launch.display_metadata()
+    assert lease and lease["display_id"] in background_launch.online_displays()
+    return {"entered_window_measurement": True}
+hook = {"governor": "apple_governor_proof.mac_governor",
+        "paired": "apple_paired_proof.mac_paired"}[mode]
+with patch(hook, side_effect=measure) as called:
+    apple_presentation.main()
+    called.assert_called_once()
+"""
+    results = {}
+    baseline = background_launch.online_displays()
+    for mode in ("governor", "paired"):
+        dest = output / f"{mode}-dispatch"
+        driver = output / f"{mode}-dispatch.log"
+        env = clean_env(PYTHONPATH=str(ROOT / "scripts"))
+        with process([sys.executable, "-c", probe, mode, dest], driver, env=env) as run:
+            assert run.wait(timeout=45) == 0, driver
+        lease = command_display(driver)
+        report = json.loads((dest / f"{mode}.json").read_text())
+        assert report["entered_window_measurement"] and report["display_id"] == lease["display_id"]
+        assert report["display_name"] == lease["name"] and report["refresh_timing"] == "simulated"
+        assert lease["display_id"] not in baseline | background_launch.online_displays()
+        assert lease["display_id"] not in {row["id"] for row in screens(observer)}
+        results[mode] = str((dest / f"{mode}.json").relative_to(output))
+    return results
+
+
 def standalone_mcp(output, observer, physical):
     sdk = output / "standalone-mcp"
     journal = output / "standalone-mcp-window.jsonl"
@@ -449,6 +488,7 @@ def launchers(stage, output, observer, physical):
                 "sdk_input": "sdk/background-input.json", "owner": "interactive",
                 "attended": {"THRUM_BACKGROUND": "0", "THRUM_REQUIRE_BUILTIN_DISPLAY": "1"}}
     return {**result, "physical_refusals": refusals,
+            "presentation_dispatch": presentation_dispatch(output, observer),
             "entrypoints": window_entrypoints(stage, output, observer),
             "standalone_mcp": standalone_mcp(output, observer, physical)}
 
@@ -616,6 +656,82 @@ def interrupted_match(output, log):
                 wait(lambda: not live_pid(pid), "failed proof relay cleanup", seconds=5)
 
 
+def interrupted_sdk_windows(output, log, program):
+    output.mkdir()
+    driver = output / "launcher.log"
+    # Both SDK call forms share native_process. Use a Metal game from this
+    # checkout and adapt only its command line and PID witness to that boundary.
+    launcher = """
+import os
+from pathlib import Path
+import signal
+import sys
+from contextlib import ExitStack
+import background_launch
+from sdk_crowd_match import native_process
+
+program, output = map(Path, sys.argv[1:])
+shim = '''
+import os
+from pathlib import Path
+import sys
+program, journal, control, x = sys.argv[1:5]
+witness = Path(sys.argv[-1])
+witness.write_text(f"pid {os.getpid()}" + chr(10))
+os.execv(program, [program, "window-host", journal, control, "3600", x])
+'''
+with background_launch.native_entry(), ExitStack() as stack:
+    for label, x, prefix in (("run", "32", ""), ("direct", "180", "thrum-")):
+        command = [sys.executable, "-c", shim, program, output / f"{label}.game.jsonl",
+                   output / f"{label}.control", x]
+        native_process(stack, output / f"{label}.log", Path.cwd(),
+                       dict(os.environ, THRUM_WINDOW_REPORT=str(output / f"{label}.window.jsonl")),
+                       output / label, command, flag_prefix=prefix)
+    (output / "ready").touch()
+    signal.pause()
+"""
+    env = clean_env(PYTHONPATH=str(ROOT / "scripts"), THRUM_FRAMES="3600")
+    with process([sys.executable, "-c", launcher, program, output], driver, env=env) as run:
+        def sdk_windows():
+            assert run.poll() is None, driver
+            journals = [sockets.Log(output / f"{label}.window.jsonl").events("first_submission")
+                        for label in ("run", "direct")]
+            if (output / "ready").exists() and all(journals):
+                return [events[0] for events in journals]
+
+        windows = wait(sdk_windows, "both SDK subprocesses submitted on Metal")
+        lease = next(json.loads(line) for line in driver.read_text().splitlines()
+                     if line.startswith("{") and '"result": "ready"' in line)
+        display = lease["display_id"]
+        pids = {window["pid"] for window in windows}
+        groups = {pid: os.getpgid(pid) for pid in pids}
+        for pid, group in groups.items():
+            if group != run.pid:
+                # Close an escaped test window while its display is still available.
+                os.kill(pid, signal.SIGTERM)
+                wait(lambda: not live_pid(pid), "escaped SDK game cleanup", seconds=5)
+        assert len(pids) == 2 and set(groups.values()) == {run.pid}, groups
+        assert all(window["display"] == display for window in windows), windows
+        before = wait(lambda: next((row for row in log.events("stack") if all(
+            observed_on_display(row, window, display) for window in windows)), None),
+            "outside observer saw both SDK windows")
+        killed = time.monotonic()
+        run.kill()
+        assert run.wait(timeout=6) == -signal.SIGKILL
+        empty = wait(lambda: next((row for row in log.events("stack")
+            if row["time"] >= killed and display in row["online"] and not any(
+                win["pid"] in pids or win["group"] == run.pid for win in row["windows"])), None),
+            "SDK windows gone before unplug", seconds=10)
+        gone = wait(lambda: next((row for row in log.events("stack")
+            if row["time"] > empty["time"] and display not in row["online"]), None),
+            "SDK display removed", seconds=10)
+        wait(lambda: not any(live_pid(pid) for pid in pids | {lease["helper_pid"]}),
+             "SDK games and display helper exited", seconds=10)
+        return {"lease": lease, "windows": windows, "groups": groups,
+                "before": before, "windows_gone": empty, "display_gone": gone,
+                "remaining_processes": []}
+
+
 def lifetime(output, observer, program, physical):
     baseline_screens = screens(observer)
     baseline = background_launch.online_displays()
@@ -669,15 +785,17 @@ def lifetime(output, observer, program, physical):
                      display not in background_launch.online_displays(), f"{arm} teardown", seconds=10)
                 records[arm].update(lease=lease, game=window)
         full_match = interrupted_match(output / "windowed-match-kill", log)
+        sdk = interrupted_sdk_windows(output / "sdk-window-kill", log, program)
         assert all(row["main"] == next(s["id"] for s in baseline_screens if s["main"])
                    for row in log.events("stack"))
         check_no_activation(log, [record["game"]["pid"] for record in records.values()] + [peer_window["pid"]]
-                            + [window["pid"] for window in full_match["windows"]])
+                            + [window["pid"] for run in (full_match, sdk) for window in run["windows"]])
     assert baseline <= background_launch.online_displays()
     after = {row["id"]: row for row in screens(observer)}
     for screen in baseline_screens:
         assert all(after[screen["id"]][key] == screen[key] for key in ("id", "frame", "scale", "builtin", "main"))
-    return {"before": baseline_screens, "after": list(after.values()), "runs": records, "windowed_match": full_match}
+    return {"before": baseline_screens, "after": list(after.values()), "runs": records,
+            "windowed_match": full_match, "sdk_windows": sdk}
 
 
 def unavailable(output, observer, physical):

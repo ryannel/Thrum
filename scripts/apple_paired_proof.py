@@ -100,6 +100,8 @@ def window_arm(output, binary, env, route, name, recipe, reconstruction, headroo
         launch["THRUM_MAC_CAPTURE_CUE"] = json.dumps(cue)
     if frame_rate is not None:
         launch["THRUM_MAC_FRAME_RATE"] = str(frame_rate)
+    if background_launch.display_metadata(launch):
+        launch["THRUM_WINDOW_REPORT"] = str(arm / "window.jsonl")
     with awake_display():
         load = LoadRecord(arm)
         try:

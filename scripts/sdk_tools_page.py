@@ -101,8 +101,7 @@ def proof_key_bindings(tool, opener, game, env, output, log):
         script = work / "input.json"
         record = native_steps(script, inputs)
         with process(log, [tool, "run", "--proof-window", work, "--window-interface-proof", script], game,
-                     dict(env, THRUM_WP29_KEY=binding),
-                     own_session=not background_launch.display_metadata(env)) as game_tool:
+                     dict(env, THRUM_WP29_KEY=binding)) as game_tool:
             wait_for(record.is_file, "native key sequence through the game window handlers", game_tool)
             marker = (game / "target/.thrum-tools").read_text() + "/"
             expected = [marker for key in inputs if key == opens_with]
@@ -220,8 +219,7 @@ def proof(target, output, folder, keys_only, *, smoke=False):
         if keys_only:
             proof_key_bindings(tool, opener, game, env, output, log)
             return
-        with process(launch_log, [tool, "run", *capture_args], game, launch_env,
-                     own_session=not background_launch.display_metadata(launch_env)) as launched:
+        with process(launch_log, [tool, "run", *capture_args], game, launch_env) as launched:
             wait_for(marker.is_file, "the loopback tools server", launched)
             url = marker.read_text() + "/"
             if target == "mac-metal":

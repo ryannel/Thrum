@@ -43,8 +43,10 @@ def snapshot(folder):
 
 
 @contextmanager
-def process(log, command, folder, env, *, own_session=True):
+def process(log, command, folder, env):
     command = list(map(str, command))
+    # The display helper drains the lease owner's group after launcher death.
+    own_session = not background_launch.display_metadata(env)
     with log.open("a") as stream:
         stream.write(f"\n$ {subprocess.list2cmdline(command)}\n")
         stream.flush()
@@ -400,16 +402,21 @@ def current_pid(witness):
 @contextmanager
 def mac_window(log, tool, env, game, folder, *args):
     witness = folder / "pid.txt"
-    owned = bool(background_launch.display_metadata(env))
-    with process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
-                       "--proof-window", folder, "--window-witness", witness],
-                 game, background_launch.environment(env), own_session=not owned) as player:
+    with window_process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
+                              "--proof-window", folder, "--window-witness", witness],
+                        game, background_launch.environment(env), witness) as player:
+        yield player
+
+
+@contextmanager
+def window_process(log, command, game, env, witness):
+    with process(log, command, game, env) as player:
         try:
             yield player
         finally:
             # Leave the lease group intact for the rest of the proof while
             # stopping this window. On launcher death the lease drains it.
-            if owned and player.poll() is None and (pid := current_pid(witness)):
+            if background_launch.display_metadata(env) and (pid := current_pid(witness)):
                 try:
                     if os.getpgid(pid) == os.getpgrp():
                         os.kill(pid, signal.SIGTERM)

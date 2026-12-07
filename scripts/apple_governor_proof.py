@@ -10,6 +10,7 @@ import subprocess
 from statistics import median
 from time import sleep
 
+import background_launch
 from apple_presentation import ROOT, mac_binary, read_rows, run
 from run_v1_showcase import MOVING_ROUTE, SOURCE, store_root
 
@@ -92,6 +93,8 @@ def window_arm(output, binary, env, route, name, *, enabled=True, load=0, therma
                   THRUM_REPORT="1",
                   THRUM_MAC_TRANSITION=str(directory), THRUM_MAC_TRANSITION_ARM="baseline",
                   THRUM_V1_FRAMES="1440" if enabled and load else "1040")
+    if background_launch.display_metadata(launch):
+        launch["THRUM_WINDOW_REPORT"] = str(directory / "window.jsonl")
     with (directory / "game.log").open("w") as log:
         result = subprocess.run([str(binary)],
                                 cwd=ROOT, env=launch, stdout=log, stderr=subprocess.STDOUT,

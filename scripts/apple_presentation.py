@@ -826,7 +826,7 @@ def main():
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     windowed = not physical and args.target == "mac-metal" and args.check in {
         "extent", "transition", "configure-fault", "transition-capture",
-        "edr", "edr-modes", "edr-headroom", "edr-route",
+        "edr", "edr-modes", "edr-headroom", "edr-route", "governor", "paired",
     }
     with background_launch.native_entry(existing=not windowed):
         report = check(output)
