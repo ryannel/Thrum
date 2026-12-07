@@ -1597,6 +1597,16 @@
         },
         "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/README.md",
         "scope": "T2 hardware Chrome engine submissions and hardware Chrome production-shader fixtures. APPLE-TILE WP18 owns activation and registered reference review."
+      },
+      "WP26": {
+        "implementation": "The opt-in portable guide checks the depths and motion of the opaque centre cell before admitting the wider history pair. Tag precision and local depth spread inform the stopped-face veto without retuning facet matching or adding an attachment.",
+        "functional_validation": "The hardware Chrome half-draw 0.81 over 0.80 crossing rejected the reviewed shader on all 46 scored submissions. The repaired shader passed all 46 with valid history, plus the 0.84 and 0.95 controls. The hardware reveal and moving-light cases also passed.",
+        "experienced_quality": "At original output pixels the repaired dark beam reads uninterrupted on arrival and through the stop. The upright remains visible outside the beam. The authored half-draw Chrome dusk excerpt retains both groups.",
+        "platform_performance": {
+          "browser": "At 640 by 360 draw and 1280 by 720 output on hardware Chrome with capture off, portable TAAU median/p95 was 0.786/0.983 ms stock and 2.949/3.473 ms selected. Whole GPU span was 15.434/21.365 ms stock and 17.170/22.754 ms selected. Shared load, not a physical cadence or speed-ranking claim."
+        },
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP26/README.md",
+        "scope": "Hardware Chrome WebGPU on the Apple M3 Max. APPLE-TILE WP18 owns activation and registered reference review."
       }
     }
   },

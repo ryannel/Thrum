@@ -1028,3 +1028,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Both registered hardware checks passed. The optional selector and shipping defaults are unchanged.
   The capture-off pair records the pass and whole GPU cost under load.
   [Target proofs and rejected trials](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/README.md)
+
+- 2026-12-07 WP26 checks the opaque centre before accepting the wider history pair. The reviewed
+  shader shows the pale post across the dark beam at 0.81 over 0.80. Hardware Chrome confirms
+  the repaired intersection stays green at frame 54 and throughout frames 55–99 with valid
+  history, and the 0.84 and 0.95 controls still pass. The reveal and moving-light checks pass.
+  The selected-shader dusk excerpt and capture-off comparison are retained for APPLE-TILE WP18.
+  [Target proofs and handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP26/README.md)
