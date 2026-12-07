@@ -13,12 +13,22 @@ ASSETS = 'examples/v1-game/assets'
 PIN = f'{ASSETS}/forest-crowns-source/walking-crown-pins.json'
 PLANTINGS = f'{ASSETS}/vegetation/plantings.json'
 EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json')
-PASSES = ('synthetic forward opaque', 'synthetic Sun shadow near', 'synthetic Sun shadow far')
+# The walking fixture records the full ten-cascade Sun graph, with three extra
+# outline samples on each of the first three cascades and both height passes.
+# Keep this inventory independent of the measurements it validates.
+SUN_PASSES = (
+    'synthetic Sun shadow near', 'synthetic Sun shadow far',
+    *(f'synthetic Sun cascade {index}' for index in range(2, 10)),
+    *(f'synthetic Sun cascade {index} outline {sample}'
+      for index in range(3) for sample in range(1, 4)),
+    'synthetic Sun air shadow heights', 'synthetic Sun horizon heights',
+)
+PASSES = ('synthetic forward opaque', *SUN_PASSES)
 ARMS = ('geometry', 'cutout', 'off')
 TARGETS = ('mac-metal', 'chrome-webgpu')
 TAKES = {
-    'fixed-still': 'fixed', 'fixed-crosswind': 'fixed',
-    'walk-still': 'realtime', 'walk-crosswind': 'realtime',
+    'fixed-still': ('fixed', 'still'), 'fixed-crosswind': ('fixed', 'crosswind'),
+    'walk-still': ('realtime', 'still'), 'walk-crosswind': ('realtime', 'crosswind'),
 }
 MEASUREMENT_TAKES = ('cover-geometry', 'cover-cutout', 'cost-off', 'cost-cutout', 'cost-geometry')
 
@@ -41,13 +51,15 @@ def identity(receipt, record, row):
 def visual(folder, target, row, record):
     if set(row['takes']) != set(TAKES):
         raise ValueError(f'{target} is missing accepted visual receipts')
-    for take, mode in TAKES.items():
+    seen = set()
+    for take, (mode, wind) in TAKES.items():
         path = folder / target / f'{take}-receipt.json'
         data = path.read_bytes()
         visual = json.loads(data)
         diag = visual['diagnostics']
         if (row['takes'][take] != sha(data) or visual['target'] != target
-                or visual['mode'] != mode or visual['complete'] is not True
+                or visual['mode'] != mode or visual['wind'] != wind
+                or visual['complete'] is not True
                 or not visual['records']
                 or visual['cooked_root'] != record['cooked_root']
                 or diag['drawn'] != 1 or diag['draw_path'] != 'Some(Direct)' or diag['errors']
@@ -56,6 +68,10 @@ def visual(folder, target, row, record):
                 }, record, row)
                 or diag['crown_representation'] != row['selected']):
             raise ValueError(f'{target}/{take} does not match the selected stand')
+        frames = tuple(frame['rgba_sha256'] for frame in visual['records'])
+        if not all(digest(frame, 64) for frame in frames) or frames in seen:
+            raise ValueError(f'{target}/{take} has invalid or reused captured frames')
+        seen.add(frames)
         hardware(visual['adapter'], target)
 
 
@@ -87,26 +103,24 @@ def receipt(arm, target):
         raise ValueError('missing or repeated steady submissions')
     for frame in frames:
         span = frame['frame_ns']
-        if not isinstance(span, (int, float)) or not math.isfinite(span) or span <= 0:
+        if type(span) not in (int, float) or not math.isfinite(span) or span <= 0:
             raise ValueError('nonpositive or invalid whole-frame timestamp')
         # Chrome quantizes hardware timestamps. Equal endpoints report a
         # measured zero for that sample, distinct from an absent query.
         for name in PASSES:
-            value = frame['passes_ns'][name]
-            if (not isinstance(value, (int, float)) or not math.isfinite(value)
+            value = frame['passes_ns'].get(name)
+            if (type(value) not in (int, float) or not math.isfinite(value)
                     or value < 0 or value == 0 and target != 'chrome-webgpu'):
-                raise ValueError(f'invalid pass timestamp: {name}')
-    if any(statistics.median(frame['passes_ns'][name] for frame in frames) <= 0 for name in PASSES):
-        raise ValueError('browser quantization obscured a whole pass measurement')
-    def sun_depth(frame):
-        return sum(value for name, value in frame['passes_ns'].items()
-                   if value is not None and (name.startswith('synthetic Sun shadow ')
-                                             or name.startswith('synthetic Sun cascade ')
-                                             or name in ('synthetic Sun air shadow heights', 'synthetic Sun horizon heights')))
+                raise ValueError(f'{target} missing or invalid pass timestamp: {name}')
+    for name in PASSES:
+        if statistics.median(frame['passes_ns'][name] for frame in frames) <= 0:
+            raise ValueError(f'{target} browser quantization obscured a whole pass measurement: {name}')
     return {
         'whole_ms': statistics.median(row['frame_ns'] for row in frames) / 1e6,
         'opaque_ms': statistics.median(row['passes_ns'][PASSES[0]] for row in frames) / 1e6,
-        'shadow_ms': statistics.median(sun_depth(frame) for frame in frames) / 1e6,
+        # Sum the measured Sun work per submission before taking the median.
+        'shadow_ms': statistics.median(
+            sum(frame['passes_ns'][name] for name in SUN_PASSES) for frame in frames) / 1e6,
         'frames': len(frames),
     }
 

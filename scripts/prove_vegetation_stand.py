@@ -52,6 +52,12 @@ def capture_identity(path, target, identity, manifest, runtime):
     return vegetation
 
 
+def capture_wind(target, manifest, runtime):
+    if target == 'mac-metal':
+        return manifest['environment']['THRUM_VEGETATION_WIND']
+    return runtime['wind']
+
+
 def run(args):
     import os
     target = args.output / args.target
@@ -171,6 +177,9 @@ def retain(args):
             if not manifest['complete'] or not runtime['complete'] or not manifest['records']:
                 raise ValueError(f'{source}: incomplete target run')
             vegetation = capture_identity(source, target, identity, manifest, runtime)
+            wind = capture_wind(target, manifest, runtime)
+            if wind != name.split('-', 1)[1]:
+                raise ValueError(f'{source}: capture wind does not match the take')
             records = manifest['records']
             if target == 'mac-metal':
                 if name.startswith('fixed'):
@@ -191,6 +200,7 @@ def retain(args):
                 'source_revision': identity['revision'], 'binary_sha256': identity['binary_sha256'],
                 'cooked_root': identity['cooked_root'], 'target': target,
                 'mode': manifest.get('mode', runtime.get('mode')),
+                'wind': wind,
                 'adapter': ({'vendor': runtime['adapter'], 'backend': runtime['backend']}
                             if target == 'mac-metal' else manifest['gpu']), 'records': records,
                 'complete': manifest['complete'], 'diagnostics': vegetation,
@@ -233,6 +243,8 @@ def timing(path, target, identity):
             or manifest['records']):
         raise ValueError(f'{path}: incomplete capture-off receipt')
     vegetation = capture_identity(path, target, identity, manifest, runtime)
+    if capture_wind(target, manifest, runtime) != 'still':
+        raise ValueError(f'{path}: timing arm did not hold still air')
     if target == 'mac-metal':
         samples = [{'submission': s['submission_id'], 'frame_ns': s['timed_pass_span_ns'],
                     'passes_ns': dict(s['gpu_pass_ns'])}
