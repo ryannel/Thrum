@@ -379,5 +379,5 @@ judges the record and reruns what it retains.
 |-----------------|-------|------------------------|------------------------|
 | Planner         | -     | gemini-4-carbon high   | claude-fable-5-2 high  |
 | Builder         | -     | gemini-4-neon high     | -                      |
-| Reviewer        | -     | gemini-4-carbon high   |                        |
-| Design reviewer | -     | gemini-4-carbon high   |                        |
+| Reviewer        | -     | claude-opus-5-5 high   |                        |
+| Design reviewer | -     | claude-opus-5-5 high   |                        |
