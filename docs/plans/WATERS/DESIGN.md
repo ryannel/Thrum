@@ -1985,7 +1985,9 @@ footprint, keeping local optics available through the transition. Full coverage 
 still carry its reflected light. Limit the trial to the grade and reuse the existing samples and pass.
 Moving the ray origin left the band in place. A global wave-height fade erased the warm bank on
 rough water. Planar-off is the isolation control. The map, joined surface, film, published body-point
-answers, depth and motion retain their existing authorities.
+answers, depth and motion retain their existing authorities. WP34.2 checks the body-point answers,
+join depths and shore film on shared Metal with nextest’s `main-tier` profile so the cases have
+time to finish under load.
 
 Use the same 2 m camera and matched submissions as the controls. At 12 s these are tick 719 and jitter
 phase 11. Judge the full stills and elapsed pan before the witness, including the 40 m hill and

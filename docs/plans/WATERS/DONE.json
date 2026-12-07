@@ -2669,7 +2669,7 @@
         {
           "id": "WP34.2",
           "statement": "The graded reflection preserves the published Gale body-point answers at radii 0 and 0.2 m, the channel and join depths, and the shore-film contract for ground depth, motion, dry queries, stranded foam and dry foam births.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu --test channel_gpu --test foam_scene_gpu --test-threads 1 -E 'test(=gale_body_answers_match_checkpoint) | test(=submitted_channel_depth_follows_the_chart_and_both_joins) | test(=the_film_leaves_ground_depth)' --no-tests=fail",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu --test channel_gpu --test foam_scene_gpu --test-threads 1 -E 'test(=gale_body_answers_match_checkpoint) | test(=submitted_channel_depth_follows_the_chart_and_both_joins) | test(=the_film_leaves_ground_depth)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
