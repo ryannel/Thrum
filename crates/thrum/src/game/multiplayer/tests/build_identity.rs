@@ -71,5 +71,4 @@ fn the_collision_build_is_part_of_negotiation() {
 }
 
 #[cfg(target_os = "macos")]
-#[path = "build_identity/native.rs"]
 mod native;

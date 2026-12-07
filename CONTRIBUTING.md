@@ -59,6 +59,11 @@ checkout. Use `offscreen` or `mac-metal` under the GPU lock, or `chrome-webgpu` 
 lock. The driver installs the tool, creates an outside 2D game, and saves its transcript and submitted
 pictures under `.orchestrate/evidence/GAME-SDK/WP32/`.
 
+To reproduce the SDK's two-build match admission proof on Mac, commit the candidate locally and run
+`python3 scripts/sdk_match_build_identity.py`. It builds a disposable checkout twice, changes only the
+collision sweep in the second build, then uses the real Mac carrier to check refusal before play and
+advancing, equal confirmed state with a matching peer.
+
 ## Change the smallest complete interaction
 
 Start from [the vision and scope document](docs/plans/VISION.md), your module in [the module list](docs/plans/ARCHITECTURE.md), the owning specification and affected contracts.
