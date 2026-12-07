@@ -1,10 +1,10 @@
 {
   "module": "GATE-TIME",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "f95d7b0efba2023b20e7b784b34ce89b894f325a",
-    "hash": "9dcaedb8212e495d90a13d17dac0039dbc55876bbf2c37984411c9f8e6ceee6c",
+    "commit": "17efa7cf2f866a09683778545d1c5ac8ccc7147d",
+    "hash": "bd2cef08c44b6503c1f6bf154c383738becacdd23ef15985c9de92e2f7343690",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -13,23 +13,15 @@
       "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "codex-cli 0.173.0-alpha.4.1",
     "path": "headless",
     "usage": {
-      "input": 78839,
-      "cached": 1042048,
-      "output": 5951,
+      "input": 107385,
+      "cached": 2559360,
+      "output": 10692,
       "turns": 1
     },
-    "at": "2026-12-06T02:33:05Z",
-    "items_owed": [
-      "WP28",
-      "WP29",
-      "WP30",
-      "WP31",
-      "WP32",
-      "WP33"
-    ]
+    "at": "2026-12-07T07:52:45Z"
   },
   "work_packages": {
     "WP1": {
@@ -4151,6 +4143,37 @@
         "turns": 1
       },
       "at": "2026-12-06T02:24:17Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-33.md",
+      "commit": "f95d7b0efba2023b20e7b784b34ce89b894f325a",
+      "hash": "9dcaedb8212e495d90a13d17dac0039dbc55876bbf2c37984411c9f8e6ceee6c",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 78839,
+        "cached": 1042048,
+        "output": 5951,
+        "turns": 1
+      },
+      "at": "2026-12-06T02:33:05Z",
+      "items_owed": [
+        "WP28",
+        "WP29",
+        "WP30",
+        "WP31",
+        "WP32",
+        "WP33"
+      ]
     }
   ]
 }
