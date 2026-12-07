@@ -21,7 +21,11 @@
       "output": 2202,
       "turns": 1
     },
-    "at": "2026-12-04T19:31:26Z"
+    "at": "2026-12-04T19:31:26Z",
+    "items_owed": [
+      "WP34",
+      "WP35"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2440,12 +2444,12 @@
       }
     },
     "WP11": {
-      "definitions": "532753764a75406bf2d6c8dda70b796452b943edb06fce1060e73a39df3be883",
+      "definitions": "b11867f08f83565355d6cc5c2fa06724696c7307640a0f6e3e9972d056b7a84d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale cr",
-        "at": "2026-11-30T06:12:57Z"
+        "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) s",
+        "at": "2026-12-07T07:16:20Z"
       }
     },
     "WP12": {
@@ -4972,6 +4976,24 @@
         "checked": "21bcf41cae3d529d4ad1fba134d3d0f3581903b0",
         "at": "2026-12-05T09:36:41Z"
       }
+    },
+    "WP34": {
+      "definitions": "d5ce7b7062128e3591171459f945f5459c884d1d0029e6447d1ad5acc3dcab74",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) s",
+        "at": "2026-12-07T07:16:20Z"
+      }
+    },
+    "WP35": {
+      "definitions": "ac0301832b1c006e8df5a112d0b8898045105fcce2080d384b8bbd4b581c45c8",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) s",
+        "at": "2026-12-07T07:16:20Z"
+      }
     }
   },
   "tasks": [
@@ -5326,11 +5348,15 @@
     {
       "task": "WATERS WP30 (gale sea: sharp breaking crests, lip foam trailing downwind, coherent faces up close) reached the module's three-look stop a second time. WP30.3 (portable Metal) and WP30.4 (hardware Chrome) are open; .1/.2/.5/.6 pass. Read .orchestrate/evidence/WATERS/WP30-handoff.md in /Users/ryannel/Workspace/thrum/.claude/worktrees/waters-wp33 (branch tip 2252dffbd6ff) and its ablation records.\n\nThe builder's ablations isolate two causes:\n1. The broad white lane down the face at tick 620 is the direct-sun specular lobe alone. This is the classic symptom of unfiltered slope variance. Current shipped ocean renderers fold sub-pixel and sub-cascade wave slope variance into the microfacet roughness (Bruneton-style ocean lighting / LEAN-Toksvig-style normal-variance filtering, GGX with per-pixel anisotropic roughness from the slope covariance), so the sun glitter narrows near and broadens correctly far away.\n2. The settled crest stays a pale dome because the attempts sharpened it with vertical lift. Sharp gale crests in current practice come from horizontal (choppy) displacement in the spectral/Gerstner sum, with foam driven by the displacement Jacobian going negative at the lip and advected downwind, not from vertical shaping or a crest mask.\n\nDecide the plan route: re-plan WP30's crest geometry and direct-sun shading on those lines with a bounded approach, or park WP30 as a later spike if you judge it not worth it now (WATERS is not on the forest showcase path; the racer will want it later). Bar: plausible shipped-game gale sea, judged as the whole look (owner, 17 and 28 Nov). Keep WP30's passing items.\n",
       "at": "2026-12-05T20:07:37Z"
+    },
+    {
+      "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) shows the sitting alone cannot close it. WP11.2 and WP11.7 need a finished Gale that WP30.3 owns, and WP30's crest and spray work is parked until the racer needs it. WP11.8's dark band across the channel still fails after several experiments: the transition between covered planar and local optics. Its checkpoint d087c281d on build/waters-wp32 has not landed. Reconcile WP11's closeout with the parked WP30: either move the Gale items out of WP11 or release a bounded part of WP30, keeping the published body-point answers and checked contracts. Bound the WP11.8 dark-band work, or move it to its own package if it is experimental. Order the steps so the panel sitting (WP11.6, run through scripts/panel_sitting.py) runs once, on the final merged revision, after the visual changes that alter the assembly. The lead runs needs-access sittings itself; there is no need to wait for the owner.",
+      "at": "2026-12-07T07:16:20Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-05T20:07:37Z"
+    "at": "2026-12-07T07:16:20Z"
   },
   "design_history": [
     {
