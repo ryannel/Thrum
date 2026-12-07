@@ -272,15 +272,6 @@ def native(log, output, tool, game, env, pinned):
             pid = ready_window(live_log, capture, player)
             before, moved = steering(capture, player, "ship")
             assert moved["world"]["pose"][0] > before["world"]["pose"][0] + 0.1
-            if lease:
-                rows = [json.loads(row) for row in journal.read_text().splitlines()]
-                shown, submitted = (next(row for row in rows if row["event"] == event)
-                                    for event in ("game", "first_submission"))
-                assert shown["number"] == submitted["number"]
-                assert all(row["pid"] == pid and row["display"] == lease["display_id"]
-                           and not row["active"] and not row["key"] and row["policy"] == 1
-                           and row["event"] != "became_key" for row in rows), rows
-                save(capture, "display.json", lease)
             rows = (capture / "pid.txt").read_text().splitlines()
             capabilities = json.loads(next(row.removeprefix("capabilities ") for row in rows
                                            if row.startswith("capabilities ")))
@@ -288,6 +279,16 @@ def native(log, output, tool, game, env, pinned):
             assert set(capabilities["admitted"]) & PINS == (PINS if pinned else set())
             save(capture, "capabilities.json", capabilities)
             fixed_native(log, game, env, pid, capture / "fixed", "registry ship", moved, "D")
+        if lease:
+            rows = [json.loads(row) for row in journal.read_text().splitlines()]
+            shown, submitted = (next(row for row in rows if row["event"] == event)
+                                for event in ("game", "first_submission"))
+            assert shown["number"] == submitted["number"] and shown["time"] <= submitted["time"]
+            assert shown["ordered"] and submitted["visible"], (shown, submitted)
+            assert all(row["pid"] == pid and row["display"] == lease["display_id"]
+                       and not row["active"] and not row["key"] and row["policy"] == 1
+                       and row["event"] != "became_key" for row in rows), rows
+            save(capture, "display.json", lease)
     finally:
         shutil.copytree(capture, output, dirs_exist_ok=True)
 
