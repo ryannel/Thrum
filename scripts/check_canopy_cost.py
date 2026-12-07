@@ -89,13 +89,27 @@ def pinned_publications():
     return {target: pins['targets'][target]['audition_generation_1'] for target in TARGETS}
 
 
-def source(record):
-    reservation = record['reservation']
+def check_reservation(reservation, *, targets=None, target=None):
     claim = reservation['claim']
+    target_ok = (reservation.get('targets') == list(targets) if targets is not None
+                 else reservation.get('target') == target)
     if (claim['work_package'] != 'VEGETATION WP1' or claim['lease'] is not True
-            or not digest(claim['id'], 32) or reservation['targets'] != list(TARGETS)
+            or not digest(claim['id'], 32) or not target_ok
             or reservation['takes'] != list(MEASUREMENT_TAKES)
             or not 0 < reservation['finished_unix'] - reservation['started_unix'] <= 1800):
+        raise ValueError('missing completed quiet reservation')
+
+
+def source(record):
+    if 'reservation' in record:
+        check_reservation(record['reservation'], targets=TARGETS)
+    elif 'reservations' in record:
+        reservations = record['reservations']
+        if not isinstance(reservations, dict) or set(reservations) != set(TARGETS):
+            raise ValueError('missing completed quiet reservation')
+        for target in TARGETS:
+            check_reservation(reservations[target], target=target)
+    else:
         raise ValueError('missing completed quiet reservation')
     for path, key in ((PIN, 'delivery_pin_sha256'), (PLANTINGS, 'plantings_sha256')):
         built = subprocess.check_output(['git', 'show', f'{record["revision"]}:{path}'], cwd=ROOT)

@@ -112,5 +112,23 @@ class StandVisual(unittest.TestCase):
                         write(crosswind, receipts[crosswind])
 
 
+class StandReservation(unittest.TestCase):
+    def test_accepts_split_per_target_reservations_and_refuses_incomplete(self):
+        claim = {'work_package': 'VEGETATION WP1', 'lease': True, 'id': 'a' * 32}
+        base = {'claim': claim, 'started_unix': 100.0, 'finished_unix': 280.0,
+                'takes': list(cost.MEASUREMENT_TAKES)}
+        cost.check_reservation(base | {'targets': list(cost.TARGETS)}, targets=cost.TARGETS)
+        for target in cost.TARGETS:
+            cost.check_reservation(base | {'target': target}, target=target)
+        with self.assertRaisesRegex(ValueError, 'quiet reservation'):
+            cost.check_reservation(base | {'target': 'mac-metal'}, target='chrome-webgpu')
+        with self.assertRaisesRegex(ValueError, 'quiet reservation'):
+            cost.check_reservation(base | {'target': 'mac-metal', 'finished_unix': 2000.0},
+                                   target='mac-metal')
+        with self.assertRaisesRegex(ValueError, 'quiet reservation'):
+            cost.check_reservation(base | {'target': 'mac-metal', 'takes': ['cost-off']},
+                                   target='mac-metal')
+
+
 if __name__ == '__main__':
     unittest.main()

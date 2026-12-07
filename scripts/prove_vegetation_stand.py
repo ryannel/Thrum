@@ -277,9 +277,16 @@ def timing(path, target, identity):
 
 
 def pack(args):
+    combined_reservation = args.output / 'reservation.json'
+    if combined_reservation.exists():
+        reservation_fields = {'reservation': read(combined_reservation)}
+    else:
+        reservation_fields = {
+            'reservations': {target: read(args.output / target / 'reservation.json') for target in TARGETS},
+        }
     record = {
         'wind': 'still', 'solar_hours': SOLAR_HOURS, 'viewport': VIEWPORT,
-        'reservation': read(args.output / 'reservation.json'), 'delivery_pin_sha256': sha(ROOT / PIN),
+        **reservation_fields, 'delivery_pin_sha256': sha(ROOT / PIN),
         'plantings_sha256': sha(ASSETS / 'plantings.json'), 'targets': {},
         'attribution': 'Matched enabled and disabled medians in the shared opaque and Sun map passes. '
         'A separate raster replay counts pre-depth candidates, surviving alpha samples and unique affected pixels. '
@@ -329,21 +336,32 @@ def measure(args):
     if reservation['work_package'] != 'VEGETATION WP1' or not reservation['lease']:
         raise ValueError('run measure in the WP1 foreground quiet window')
     began = time.time()
-    stores = {'mac-metal': args.mac_store, 'chrome-webgpu': args.chrome_store}
+    takes = list(args.take or MEASUREMENT_TAKES)
+    if args.target:
+        stores = {args.target: args.store}
+    else:
+        stores = {'mac-metal': args.mac_store, 'chrome-webgpu': args.chrome_store}
     for target, store in stores.items():
         args.target = target
         args.store = store
-        args.take = MEASUREMENT_TAKES
+        args.take = takes
         folder = args.output / target
-        if any((folder / take).exists() for take in args.take):
+        if any((folder / take).exists() for take in takes):
             raise ValueError('quiet measurement needs fresh output for every arm')
         run(args)
     if read(claim)['id'] != reservation['id']:
         raise ValueError('the quiet claim changed during the stand run')
-    write(args.output / 'reservation.json', {
-        'claim': reservation, 'started_unix': began, 'finished_unix': time.time(),
-        'targets': list(TARGETS), 'takes': list(MEASUREMENT_TAKES),
-    })
+    if len(stores) == 1:
+        target = next(iter(stores))
+        write(args.output / target / 'reservation.json', {
+            'claim': reservation, 'started_unix': began, 'finished_unix': time.time(),
+            'target': target, 'takes': takes,
+        })
+    else:
+        write(args.output / 'reservation.json', {
+            'claim': reservation, 'started_unix': began, 'finished_unix': time.time(),
+            'targets': list(TARGETS), 'takes': takes,
+        })
 
 
 if __name__ == '__main__':
@@ -361,6 +379,6 @@ if __name__ == '__main__':
     opts = parser.parse_args()
     if opts.action == 'run' and not (opts.target and opts.store):
         parser.error('run requires --target and --store')
-    if opts.action == 'measure' and not (opts.mac_store and opts.chrome_store):
-        parser.error('measure requires --mac-store and --chrome-store')
+    if opts.action == 'measure' and not ((opts.target and opts.store) or (opts.mac_store and opts.chrome_store)):
+        parser.error('measure requires --target and --store, or --mac-store and --chrome-store')
     {'run': run, 'retain': retain, 'measure': measure, 'pack': pack}[opts.action](opts)
