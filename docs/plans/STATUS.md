@@ -363,7 +363,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GATE-TIME's design: Design Ready for Review · [design](GATE-TIME/DESIGN.md) · [plan](GATE-TIME/PLAN.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
-- See the shoulder fir’s boughs overlap on the backlit forest walk (FOREST-ASSETS WP5): Not Started · [plan](FOREST-ASSETS/PLAN.md)
+- See the shoulder fir’s boughs overlap on the backlit forest walk (FOREST-ASSETS WP5): Ready for Review · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
@@ -448,8 +448,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Linked game fixtures run within the fast test budget (GAME-SDK WP21), 30 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 - A small solved valley keeps the three wetting checks fast (RIVERS WP12), 30 Nov · review `.orchestrate/evidence/RIVERS/WP12-review.md` (cleared)
 - Submitted resume frames stay reproducible when the world worker runs late (EFFECT-GRAPH WP8), 30 Nov · review `.orchestrate/evidence/EFFECT-GRAPH/WP8-review.md` (cleared)
-- The ten-minute fleet checks run in the long tier on main (WATERS WP29), 30 Nov · review `.orchestrate/evidence/WATERS/WP29-review.md` (cleared)
-- A burst of material edits draws the newest hook regardless of compiler scheduling (CREATOR WP5), 30 Nov · review `.orchestrate/evidence/CREATOR/WP5-review.md` (cleared)
 
 ## All modules
 
@@ -499,5 +497,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, FOREST-ASSETS:WP5 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP5 of 5 · Not Started |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP5 of 5 · Ready for Review |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
