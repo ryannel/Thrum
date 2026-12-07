@@ -362,13 +362,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - Independent checkouts can verify concurrently and a queued check judges its requested inputs (GATE-TIME WP27): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP27-review.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): Ready for Review · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
-- The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it (MATCH-HOSTING WP2): Ready for Review · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP2-review.md)
+- A friend can resolve an invite through the operator’s HTTPS proxy on this Mac while another client is at its limit (MATCH-HOSTING WP6): Not Started · [plan](MATCH-HOSTING/PLAN.md)
 - Reject incomplete shadow timings and substituted wind takes (VEGETATION WP3): Not Started · [plan](VEGETATION/PLAN.md)
 - See an articulated animal walk in a lit clearing (FAUNA WP1): In Progress · [plan](FAUNA/PLAN.md) · [latest review](../../.orchestrate/evidence/FAUNA/WP1-review.md)
 - See the shoulder fir’s boughs overlap on the backlit forest walk (FOREST-ASSETS WP5): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
+- The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it (MATCH-HOSTING WP2), 7 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP2-review.md)
 - Two foreground puddles keep their mirror views when a wall hides a larger lake (PUDDLES WP9), 6 Dec · review `.orchestrate/evidence/PUDDLES/WP9-review.md` (cleared)
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7), 6 Dec · review `.orchestrate/evidence/PUDDLES/WP7-review.md` (cleared)
 - The mist in the hollow follows the dusk light on repeat runs (ENVIRONMENT WP3), 6 Dec · [review](../../.orchestrate/evidence/ENVIRONMENT/WP3-review.md)
@@ -492,7 +493,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 2 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
-| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP2 of 8 · Ready for Review |
+| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP6 of 8 · Not Started |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Waiting: On Dependency, CLOUDS:WP42 |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP3 of 3 · Not Started |
