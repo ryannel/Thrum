@@ -133,7 +133,7 @@
     {
       "id": "WP2",
       "name": "See replacement conifer crowns in the forest light",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
       "items": [
@@ -144,7 +144,7 @@
           "inspect": "Run the staged family on Mac and inspect T2 fixed and realtime views at normal viewing size. 1. At walking distance, do the trees and selected understory read together as a layered forest? 2. From below and alongside, do the spruce and fir leaders, branch gaps and tips distinguish them from each other and the rejected library crown? 3. Against the skyline and looking down from the overlook, select full geometry, reduced geometry and the baked view at equal projected size. Does each preserve the chosen crown's outline and gaps? 4. In each fixed view, move the Sun to the opposite side. Does the lit side of the baked crown shift with the full crown while its form holds?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP2/repair/mac-metal/index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md"
         },
         {
@@ -154,7 +154,7 @@
           "inspect": "Run the staged family on hardware Chrome and inspect T2 fixed and realtime views at normal viewing size. 1. At walking distance, do the trees and selected understory read together as a layered forest? 2. From below and alongside, do the spruce and fir leaders, branch gaps and tips distinguish them from each other and the rejected library crown? 3. Against the skyline and looking down from the overlook, select full geometry, reduced geometry and the baked view at equal projected size. Does each preserve the chosen crown's outline and gaps? 4. In each fixed view, move the Sun to the opposite side. Does the lit side of the baked crown shift with the full crown while its form holds?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP2/repair/chrome-webgpu/index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md"
         },
         {
@@ -169,19 +169,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Reduced shoulder fir breaks up the projecting bough at the Metal overlook",
-          "item": "WP2.1",
-          "repeat": false
-        },
-        {
-          "name": "Reduced shoulder fir breaks up the projecting bough at the Chrome overlook",
-          "item": "WP2.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",

@@ -143,7 +143,7 @@
         {
           "verdict": "fail",
           "commit": "ef4177245d4164c6fcdfa9d836b35a9a1a417022",
-          "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -178,6 +178,30 @@
             "turns": 1
           },
           "at": "2026-12-06T18:07:31Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "18c9098624bba2c09b1c3fd1013e3bc4908b4f5d",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass"
+          },
+          "summary": "WP2 passes all three items. Grouping only needles whose attachments and tips share five-centimetre cells restores the shoulder fir's rightward forked spray and notch at the Mac Metal and hardware Chrome overlooks without widening blades or disturbing other crown angles. Clean restores from tracked sources reproduce the portable family root `6bf1be47ae39\u2026`, all 40 portable products, reordered UV0 wind weights and octahedral atlas landmarks on both targets.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 27031941,
+            "output": 107990,
+            "turns": 1
+          },
+          "at": "2026-12-07T11:33:24Z"
         }
       ],
       "authorised": {
@@ -194,6 +218,13 @@
         "effort": "high",
         "observed": {},
         "cli": null
+      },
+      "done": {
+        "by": "review",
+        "commit": "18c9098624bba2c09b1c3fd1013e3bc4908b4f5d",
+        "review": ".orchestrate/evidence/FOREST-ASSETS/WP2-review.md",
+        "checked": "7f63e9d503afb7e954cf644a0a5e9dce78b5a8ec",
+        "at": "2026-12-07T11:33:24Z"
       }
     },
     "WP3": {
