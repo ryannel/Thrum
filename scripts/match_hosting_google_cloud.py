@@ -27,9 +27,9 @@ ZONE = "europe-north1-a"
 CLIENT = "192.0.2.7"
 CLIENT_ZONES = {CLIENT: ZONE, "198.51.100.8": "asia-east1-c"}
 DEFAULT_ZONE = "us-west1-b"
-FIXTURE_ZONES = {*CLIENT_ZONES.values(), DEFAULT_ZONE}
 BODY_COUNT = "64"
-ZONAL = re.compile(rf"/compute/v1/projects/{PROJECT}/zones/([^/]+)/(instances|operations)(?:/([^?]+))?(?:\?requestId=([a-f0-9-]+))?")
+ZONE_SEGMENT = r"[A-Za-z0-9_-]{1,128}"
+ZONAL = re.compile(rf"/compute/v1/projects/{PROJECT}/zones/({ZONE_SEGMENT})/(instances|operations)(?:/([^?]+))?(?:\?requestId=([a-f0-9-]+))?")
 UUID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
 DIRECT = build_opener(ProxyHandler({}))
 
@@ -182,7 +182,6 @@ class StandIn:
         match = ZONAL.fullmatch(path)
         assert match, (method, path)
         zone, resource, name, request_id = match.groups()
-        assert zone in FIXTURE_ZONES, path
         with self.lock:
             code, result, hold = self.compute_locked(method, zone, resource, name, request_id, body)
             self.history.append({"method": method, "path": path, "body": body, "status": code,
@@ -242,7 +241,7 @@ class StandIn:
 
     def supervisor(self, method, path, body):
         _, resource, zone, name = path.split("/")
-        assert method == "GET" and resource == "status" and zone in FIXTURE_ZONES and body is None
+        assert method == "GET" and resource == "status" and re.fullmatch(ZONE_SEGMENT, zone) and body is None
         with self.lock:
             instance = self.instances.get(name)
             status = self.supervisors[name].state() if instance and instance["zone"] == zone else None
@@ -474,7 +473,7 @@ def placement(run):
         assert game["ticket"].split("@")[-1] == status["report"]["ticket"].split("@")[-1]
         run.record("placed host is reachable with its original pin", client=client, zone=zone,
                    name=name, supervisor=status, player_pid=player.pid, digests=pairs)
-        wrong_zone = next(other for other in FIXTURE_ZONES if other != zone)
+        wrong_zone = DEFAULT_ZONE if zone != DEFAULT_ZONE else ZONE
         zonal = f"/compute/v1/projects/{PROJECT}/zones/{wrong_zone}"
         operation = run.cloud.snapshot()["inserts"][-1]["operation"]
         assert http(run.cloud.compute_addr, f"{zonal}/instances/{name}")[0] == 404

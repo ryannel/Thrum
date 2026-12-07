@@ -26,6 +26,12 @@ enum Behaviour {
     OtherBuild,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Deletion {
+    Settle,
+    Hold,
+}
+
 struct Model {
     behaviour: Behaviour,
     name: String,
@@ -35,7 +41,7 @@ struct Model {
     present: bool,
     finish: bool,
     report_visible: bool,
-    delete_complete: bool,
+    deletion: Deletion,
 }
 
 impl Model {
@@ -49,7 +55,7 @@ impl Model {
             present: false,
             finish: !matches!(behaviour, Behaviour::Lost),
             report_visible: true,
-            delete_complete: true,
+            deletion: Deletion::Settle,
         }
     }
 
@@ -155,7 +161,7 @@ impl Model {
             ("GET", "operations/operation-insert") => {
                 response(json!({"name":"operation-insert", "status":"DONE"}))
             }
-            ("GET", "operations/operation-delete") if self.delete_complete => {
+            ("GET", "operations/operation-delete") if self.deletion == Deletion::Settle => {
                 self.present = false;
                 response(json!({"name":"operation-delete", "status":"DONE"}))
             }
@@ -434,7 +440,7 @@ fn restart_retires_unpublished_creates_even_before_their_deadline() {
             let mut model = cloud.model.lock().expect("model");
             model.finish = phase == "Starting";
             model.report_visible = false;
-            model.delete_complete = false;
+            model.deletion = Deletion::Hold;
         }
         let service = cloud.service(&folder);
         let mut pending = service.api.socket(false).expect("pending create");
@@ -481,7 +487,7 @@ fn restart_retires_unpublished_creates_even_before_their_deadline() {
         {
             let mut model = cloud.model.lock().expect("model");
             assert_eq!(model.insert_ids.len(), 1);
-            model.delete_complete = true;
+            model.deletion = Deletion::Settle;
         }
         wait(LIMIT, || (api.health().body["in_use"] == 0).then_some(()));
         assert!(!cloud.model.lock().expect("model").present);
