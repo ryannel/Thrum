@@ -70,7 +70,7 @@ use thrum_render::{
     error::RenderError,
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, FrameWorld, SceneFrame, SceneSource},
-    synthetic::{DisplayOverlay, FrameLighting, SdrToneMap, SyntheticView},
+    synthetic::{DisplayOverlay, FrameLighting, Reconstruction, SdrToneMap, SyntheticView},
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -84,7 +84,6 @@ use std::path::PathBuf;
 use thrum_render::{
     capabilities::DeviceCapabilities,
     runtime::{FrameConfig, FrameHost},
-    synthetic::Reconstruction,
 };
 
 /// Environment variable naming a PNG file: [`run`] renders one frame there without a window.
