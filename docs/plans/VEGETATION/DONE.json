@@ -25,7 +25,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",
@@ -67,17 +67,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "I\u2019ll use the prompting-agents skill for a blind visual read once the takes are ready, and the repo-structure skill to retain the new proof alongside the earlier records.",
-        "work": {
-          "commit": "c7f429e1dd9894d606cc3dd696c09b99a5ef9fee",
-          "branch": "build/vegetation-e9beab80",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/VEGETATION/WP1-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
