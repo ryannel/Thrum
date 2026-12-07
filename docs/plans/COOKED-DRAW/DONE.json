@@ -177,7 +177,7 @@
     {
       "id": "WP2",
       "name": "Light the relief of near rock on a cooked slope",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP11"
       ],

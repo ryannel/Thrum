@@ -162,30 +162,25 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "22ec2131a0654bea362bfa36a8dac0beb893128f",
-        "checked": "22ec2131a0654bea362bfa36a8dac0beb893128f",
-        "at": "2026-12-06T22:29:42Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
+        "commit": "839ab294853c88b73f9569c077d1556366ff49fd",
+        "checked": "839ab294853c88b73f9569c077d1556366ff49fd",
+        "at": "2026-12-07T19:33:04Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
         "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "observed": {},
+        "cli": null,
         "path": "headless",
         "usage": {
-          "input": 392227,
-          "cached": 116396672,
-          "output": 79277,
-          "turns": 3
+          "cached": 9525345,
+          "output": 58890,
+          "turns": 2
         },
         "session_usage": {
-          "input": 1810405,
-          "cached": 303776128,
-          "output": 305531,
-          "turns": 15,
-          "incomplete_turns": 4
+          "input": 0,
+          "cached": 9525345,
+          "output": 58890,
+          "turns": 2
         }
       }
     },
