@@ -48,3 +48,12 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   reproduced both timing reports and refused absent or null timestamps and substituted fixed or realtime takes.
   This is historical replay, not qualification of a new stand or new performance evidence.
   [WP3 proof](../../../.orchestrate/evidence/VEGETATION/WP3/proof.md)
+
+- 2026-12-07 WP1 builder pass on all three items. WP1.1 and WP1.2 keep the target inspection at revision
+  `2ee115d83`, before the rebase onto main as `a01802f0b` (the WP4 close spruce and the WP5 shoulder fir from the
+  version-2 pins, two close spruce companions). WP1.3: ran each target's geometry, cutout and off arms in its own
+  foreground quiet window, on that revision and the binaries that rendered the eight visual takes. The checker passes:
+  cutout whole-frame medians 29.88 ms on Metal and 31.49 ms on Chrome, against 4.42 ms and 4.59 ms with vegetation off.
+  Cutout covered 1.017× geometry on both targets. Fourteen mutated copies of the record were each refused.
+  Probably true, not shown: Chrome's 38–42 host load (work that began before the quiet window) did not skew its GPU
+  spans, which track Metal's within 5 %. [Inspection and timing](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md)
