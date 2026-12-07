@@ -821,7 +821,9 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                                          and observed_on_display(row, peer_window, peer["display_id"])), None)
                         gone = wait(gone_with_neighbor, "run ID removed with neighbor still live", seconds=10)
                         assert other.poll() is None
-                        assert other.wait(timeout=20) == 0
+                        # This waits for the neighbor's own frame budget, not
+                        # just display removal. Shared Metal can draw slowly.
+                        assert other.wait(timeout=45) == 0
                         wait(lambda: not live_pid(peer["helper_pid"]) and not live_pid(peer_window["pid"]) and
                              peer["display_id"] not in background_launch.online_displays(), "neighbor teardown")
                     records[arm] = {"before": before, "windows_gone": empty, "display_gone": gone,
