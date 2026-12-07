@@ -694,3 +694,10 @@
   solid coverage is 0.783 at (942,293) and the sheet raster ends before (943,293). The corrected
   samples support the original diagnosis and the trial's negative stop.
   [Corrected findings](../../../.orchestrate/evidence/RIVERS/WP13/findings-before-trial.md)
+
+- 2026-12-07 Planner, WP6 reopened after WP13's negative stop ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)).
+  Trial `6b3937d8e` (`park/rivers-wp13-trial`) fixed approach depth and exposed an overhanging lip plate from
+  two disconnected curves, two-pixel open-air side shifts and an unseparated contact shelf. Authorized one
+  bounded candidate on `main` (approach-marker repair, one shared 3D transition, rock-occluded outer seams,
+  spray-lull contact separation, Metal/Chrome transect prerequisites, `1×` or ordered-frame viewing at the
+  plausible shipped-game bar, hard unmerged stop after one repair round); `TERRAIN:WP2` uses WP4–WP5's stream.

@@ -688,17 +688,18 @@
     {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "blocked",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West\u2019s broad, shaded descents and broken foam over a wider pale plunge pool, at island-stream scale. A clean-context evaluator judges the whole middle fall in motion from bank to flank on Metal and hardware Chrome before the station views and cost sitting.",
+      "quality_bar": "Plausible shipped-game waterfall at island-stream scale, judged in words as a whole moving feature against Horizon Forbidden West\u2019s broad, shaded descents and broken foam over a wider pale plunge pool and Ghost of Tsushima\u2019s rock-framed banks, never as an exact match to reference images or a physical path. Prerequisite transect and spray-lull diagnostics and a clean-context evaluator judge the middle fall across the bank-to-flank move on Metal and hardware Chrome before station views, contract checks and the cost comparison.",
       "items": [
         {
           "id": "WP6.14",
-          "statement": "At middle gauge the moving river covers the lip and feeds a few uneven tongues framed by rock. The translucent turn accelerates into aerated whitewater whose lower streaks disappear inside the churning plunge pool. The whole fall meets the shipped-game bar on Metal and hardware Chrome.",
-          "inspect": "1. Play both five-second T2 realtime bank-to-flank takes of the same revision at 1\u00d7. Would the whole fall pass in Horizon Forbidden West at this scale? 2. Follow a moving streak across the wet approach and translucent lip. Do tongues of unequal width stretch, accelerate and whiten downhill? From the flank, does water cover the turn without a dry strip or vertical seam, with rock hiding the sheet's side edges? 3. From the bank, does the lower third dissolve into streaks inside dense white impact foam and boil? As spray lifts, can you still trace a rounded end or see a gap above the pool? Either fails. Do spray and mist occupy different depths, with a foreground wisp partially veiling a visible foam patch? Record the clean-context evaluator's yes or no for each take path and revision. A no on either host ends the attempt unmerged. Give the view, time and reason.",
+          "statement": "At middle gauge one shared 3D transition carries the admitted chart-material approach over the curved lip into the airborne sheet, with opaque bank or flank rock hiding both outer edges along the five-second bank-to-flank move and eroded whitewater tongues disappearing into flow-broken boil without a horizontal shelf. Prerequisite flank transects on Metal (3.726 s, submission 34) and hardware Chrome (3.183 s, submission 31) and spray-lull contact captures pass before evaluation, and a clean-context evaluator passes the uninstrumented five-second takes at the plausible shipped-game bar on both hosts within one candidate build and at most one bounded repair round. Record: Metal and Chrome shelf and side transects, separate spray-lull airborne and pool-foam contact captures, both uninstrumented five-second T2 realtime takes and receipts, and the clean-context evaluator's verdicts and viewing method.",
+          "inspect": "1. Review both uninstrumented five-second T2 realtime bank-to-flank takes of the same candidate revision at 1\u00d7 playback, or across every submitted frame in presentation-timestamp order before examining crops, and record the viewing method and its limits: as a whole moving feature at island-stream scale, does the fall read as a plausible waterfall in a shipped game of Horizon Forbidden West\u2019s and Ghost of Tsushima\u2019s class? 2. Follow a moving streak across the wet approach and translucent lip into uneven tongues that stretch, accelerate and whiten downhill; from the flank, does water roll continuously over the turn with no dry rock strip, overhanging lip plate or vertical seam, and does opaque rock hide both lateral edges of the sheet throughout the move? 3. From the bank and through a spray lull, do the lower tongues submerge at staggered depths inside flow-broken white boil without a rounded hem, dark gap, straight horizontal cut or stationary circular foam shelf, while spray and mist occupy distinct depths and a foreground wisp partially veiling visible pool foam crosses in front? Verify the clean-context evaluator's retained yes verdict for both hosts on this exact revision within at most one bounded repair round; a no on either host ends WP6 unmerged.",
+          "ask": "Do the post-gather chart-material approach (with the vertex-geometry approach marker active) and the pre-gather airborne sheet sample one shared 3D transition surface rather than a flat plan-view approach strip and a separate airborne curve, keeping the existing map, solved hydraulic bed, river keys, tick births and impulses unchanged? On the retained Metal (3.726 s, submission 34) and hardware Chrome (3.183 s, submission 31) transects, do the last admitted approach sample and first admitted airborne sample step smoothly in world position, camera depth and geometric tangent without a dry rock gap or overhanging lip plate, and does opaque rock win the depth test in front of the water mesh before pre-discard water raster coverage ends on both flanks? Do the separate spray-lull contact captures isolate airborne sheet coverage from receiving-pool foam and confirm that neither draw forms a horizontal cut or stationary circular shelf?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -743,7 +744,7 @@
         {
           "id": "WP6.4",
           "statement": "On Metal the low and middle falls roll over wet rock and accelerate. Broad folds of whitewater have depth from the flank and enter the moving pool. All three crests and the middle flow in daylight and low sun meet the waterfall inspection.",
-          "inspect": "1. Play the WP6.14 whole Metal take at 1\u00d7 and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. In points 2\u20134, does the thin crest roll into shaded whitewater that gains speed toward the foot? Do near and far tongues hold their depth as the camera moves? Check the trickle gaps, low-sun lighting and the outline at distance. Give the view and time of a failure.",
+          "inspect": "1. Review the WP6.14 whole Metal take at 1\u00d7 playback, or across every submitted frame in presentation-timestamp order before crops (recording the method and its limits), and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. In points 2\u20134, does the thin crest roll into shaded whitewater that gains speed toward the foot? Do near and far tongues hold their depth as the camera moves, with opaque rock concealing both sides of the sheet? Check the trickle gaps, low-sun lighting and the outline at distance. Give the view and time of a failure.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -754,7 +755,7 @@
         {
           "id": "WP6.5",
           "statement": "On Metal the middle fall disappears into the moving boil as local spray rises and falls at different depths. At middle and high flow the boil grades into pale water, broken foam trails and calmer reflective water. Rings travel to the banks. When the lip closes the pool calms against the rock.",
-          "inspect": "1. At 1\u00d7 answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1, for this revision's middle-gauge bank-to-side take. A no fails this item. 2. From the 2 m bank and 15 m overhead views judge the middle-gauge contact by point 5, including the interval between plumes. 3. Follow the middle and high receiving pools and the waterline through closure by point 6. Record a view and time for each failed cue.",
+          "inspect": "1. Across this revision's middle-gauge bank-to-side take (at 1\u00d7 playback or across every submitted frame in presentation-timestamp order before crops, recording the method and its limits), answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1. A no fails this item. 2. From the 2 m bank and 15 m overhead views judge the middle-gauge contact by point 5, including the interval between plumes. 3. Follow the middle and high receiving pools and the waterline through closure by point 6. Record a view and time for each failed cue.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -776,7 +777,7 @@
           "id": "WP6.7",
           "statement": "In hardware Chrome the low and middle falls, all three crests, and the middle and high receiving pools meet the same waterfall inspection as on the Mac. Guard: the fall case reads submitted WebGPU motion and pool foam.",
           "check": "node scripts/check_water_browser.mjs --case fall",
-          "inspect": "1. Play the WP6.14 hardware Chrome T2 realtime take at 1\u00d7 and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. At the flank, does accelerating whitewater enter a churning receiver even when spray clears? 3. Inspect points 2\u20136 at the Metal gauges, distances and light, including the low-sun side and the drying pool. Cite the browser sequence and time of a failure.",
+          "inspect": "1. Review the WP6.14 hardware Chrome T2 realtime take at 1\u00d7 playback, or across every submitted frame in presentation-timestamp order before crops (recording the method and its limits), and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. At the flank, does accelerating whitewater enter a churning receiver even when spray clears, with opaque rock hiding both outer edges? 3. Inspect points 2\u20136 at the Metal gauges, distances and light, including the low-sun side and the drying pool. Cite the browser sequence and time of a failure.",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -842,17 +843,7 @@
           "review": ""
         }
       ],
-      "diagnosed_for_planner_finding": true,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "A revised plan must authorize the next waterfall candidate after WP13\u2019s negative result.",
-        "work": {
-          "commit": "6e8b9cbb240caa3a883fcd61d90ee5ba3be699eb",
-          "branch": "build/rivers-wp13",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/RIVERS/WP6-handoff.md"
-      }
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP11",

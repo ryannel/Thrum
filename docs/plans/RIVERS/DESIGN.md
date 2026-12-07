@@ -209,6 +209,23 @@ transmits the rock. Accelerating streaks broaden into torn whitewater, then disa
 in layered spray, mist and outward-moving foam. [Paired verdicts and frames](../../../.orchestrate/evidence/RIVERS/WP6/joined-sheet/EVALUATOR.md)
 [Candidate](#middle-gauge-geometry) · [Cost account](#cost-account)
 
+**Selection after WP13's diagnostic and trial, 7 December.** WP13 (`90ba26415` and single trial
+`6b3937d8e` on `park/rivers-wp13-trial`) isolated why both flank views still failed on Metal and
+hardware Chrome ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)). Moving the wet-approach
+marker into `surface_vertex_geometry.wgsl` restored winning approach depth across all 29 Metal and 35
+Chrome shelf pixels, and immediately exposed a flat overhanging lip plate because the approach remained a
+plan-view strip interpolated horizontally out to the turn while the airborne sheet emitted its own cubic
+from a separate root and elbow. Moving the outer airborne vertices sideways by up to 0.24 m shifted the
+flank boundary by at most two pixels because the sheet's outer raster edge still terminated in open air
+in front of the slope rather than behind opaque bank or flank rock (*Ghost of Tsushima*'s rock-framed
+falls; *The Last of Us Part II*'s museum water mesh framed by rock and placed effects). A horizontal foam
+shelf also persisted at contact, unseparated between the airborne receiver-clearance fade and the pool's
+local churn patches. Authorize one bounded post-WP13 candidate built on one shared 3D geometric
+transition sampled by both the chart-material approach and the airborne sheet, outer lateral seams tucked
+behind opaque bank or flank rock along the actual bank-to-flank track, and spray-lull separation of
+airborne coverage from pool foam, judged at the owner's plausible shipped-game bar with a hard stop after
+at most one bounded repair round.
+
 ### Judged from first principles
 
 | Inherited choice | Verdict | Why |
@@ -648,59 +665,84 @@ pixels. [Last two takes and receipts](../../../.orchestrate/evidence/RIVERS/WP6/
    code on its separate checkpoint. Only a trial that confirms both corrections and receives two lead
    passes goes forward to WP6.14 on that exact revision.
 
+WP13 closed negative at `7b80bb978` with trial `6b3937d8e` retained unmerged on `park/rivers-wp13-trial`
+([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)). The post-WP13 candidate authorized
+below replaces WP13's two-curve lip and open-air side inset before WP6.14 runs.
+
 #### Middle-gauge geometry
 
-The following describes the parked candidate's intended construction. WP13 tests which part accounts for
-the failed look. Its finding governs any change to this representation.
+Build one bounded post-WP13 candidate on current `main`, adapting the unmerged fall assets, shaders and
+cost harness from `park/rivers-wp13-trial` (`6b3937d8e`) while keeping the existing water map, solved
+hydraulic bed, river keys, tick births and impulses unchanged.
 
-**Carry the visible approach over the lip.** On the keyed island, place the upstream boundary inside the
-visibly running water, far enough back to follow a ripple before it reaches the rock. From that boundary
-one connected mesh spans the final wet approach, the curved lip and the descent. In the ordinary water
-pass after the gather, draw the river grid up to the mesh boundary and the mesh's wet approach from
-there to the turn. Give the grid and approach complementary coverage and use the same chart material
-on both. It refracts the shallow bed from the gather and writes the displayed river surface depth even
-where the bed shows through. Match height, wave displacement, normal and flow phase at the boundary.
-At the turn, tuck the airborne sheet's first row beneath the moving chart surface within the wet span.
-Carry the chart water over that row as the sheet curves out from under it. Blend the streaks and
-surface normal through the overlap so a ripple can be followed over the rock nose. The chart owns
-the visible water and its depth up to the turn. Only airborne faces enter the pre-gather sheet draws.
-Keep the rock below the wet span and nest the lateral edges of the descent in rock or bank geometry
-on both flanks. From the existing side track the bank should frame the moving tongues while leaving
-the wet turn and central impact in view. At trickle the wet width narrows into separate rivulets.
+**Repair the approach marker and sample one shared 3D transition.** Apply the wet-approach marker repair
+in the actual surface vertex-geometry stage (`surface_vertex_geometry.wgsl` in `prepare.rs`) as a tested
+prerequisite so chart-material approach fragments inside the replacement patch are admitted in the
+post-gather water surface pass rather than discarding themselves. Place the upstream boundary inside the
+visibly running chart water, far enough back to follow a ripple before the rock, with complementary
+coverage between the ordinary river grid and the connected approach. Instead of interpolating a flat
+plan-view approach strip to the turn and emitting the airborne sheet from a separate cubic, define **one
+shared 3D transition surface** parameterized across the lip and along the flow from the upstream boundary,
+over the curved rock crest, and down below the displaced receiving surface. Both the post-gather
+chart-material approach (from the upstream boundary to the turn handoff) and the pre-gather airborne
+sheet (from the turn handoff into the plunge pool) sample this single transition curve:
 
-The presentation may curve across surveyed paths, protrude past the chart edge in air and spread within the
-wet receiving reach. The map supplies the wetted launch region, discharge and plunge line at the current
-gauge. Those are anchors. Interpolate or artist-shape the mesh between them at finer resolution than the
-survey. For a fall with no authored shape, generate the strip and its flow direction from the wet lip and
-receiver anchors. A modelled rock nose can shape the visible lip between cells. This releases the optical silhouette
-from the six trajectories, their individual contact patches and the chart footprint. Those constraints made
-a change to one shoulder either fail a 0.55 m test or require shifting the hydraulic brink an entire cell.
-Keep the existing valid hydraulic bed for this candidate. Check banks for dry-rock leaks and both receiving
-stages for a floating foot. Queries, wet/dry selection, tick births and impulses still use the prepared map.
-No other module needs a different definition of a brink.
+- At the upstream boundary, position, wave displacement, surface normal and flow phase match the ordinary
+  chart water, refracting the shallow bed from the gather and writing the displayed river surface depth.
+- Approaching the turn, the chart-material vertices follow the shared curve's vertical roll-down as wave
+  displacement tapers smoothly, rather than projecting horizontal chart level out over open air.
+- At the turn handoff, the shared transition curve is continuous in 3D position and surface tangent. Along
+  any tangent-aligned material handoff band, the last admitted chart-material approach sample and first
+  admitted airborne sheet sample step smoothly in world position, camera depth and geometric tangent,
+  leaving neither a dry rock strip nor an overhanging lip plate. Only airborne faces enter the pre-gather
+  sheet draws.
 
-**Move water through the shape.** Use across-lip distance and downhill travel time as the sheet coordinates.
-Integrate distance divided by local speed along the visible curve, using launch speed and the gain from the
-drop. Scroll the material in that time coordinate so a feature covers more metres per second toward the foot.
-Carry the approach's flow direction and phase across the turn. Shape a few tongues of unequal width
-and projection across the connected mesh. Through the thin upper water, rock is visible between moving
-streaks. Let each tongue whiten at a different distance down the face as its streaks lengthen into
-aerated folds. Light their opaque interiors with the water's Sun and sky. Over the lower third of the
-drop, progressively erode each opaque core and its displaced foam overlay into translucent foam streaks
-of uneven length. Use the same eroded coverage for colour and opaque depth so the round ends of the
-folds leave no solid silhouette against the pool.
+**Hide both outer seams behind opaque rock on the bank-to-flank track.** Keep the existing valid
+hydraulic bed and river keys. Extend and tuck both lateral outer seams of the shared transition mesh
+behind opaque bank or flank rock geometry on the fall island (using the cliff bank and/or opaque rock
+geometry placed outside the solved wet cells) across the entire five-second bank-to-flank camera track,
+including the `3.1–5.0 s` flank views. Opaque rock must win the depth test in front of the water mesh
+before pre-discard water raster coverage ends on both flanks, framing the moving tongues while keeping
+the wet turn and central impact open. At trickle the wet width narrows into separate rivulets. Queries,
+wet/dry selection, tick births and impulses continue to read the prepared map alone.
 
-**Carry the descent into the boil.** Extend the mesh below the locally displaced receiving surface, including
-its passing trough. Let the last visible white streaks overlap the boil at staggered places along the
-displayed plunge line. In one GPU particle batch, throw coarse droplets up and out around the impacts.
-Build a dense centre with overlapping soft mist cards behind, between and in front of the splashes. Stagger their ages, expand and
-erode their masks, and soften intersections with the rock and pool. From the moving bank view the near
-spray crosses the far mist and both obscure the contact. During a lull the churn covers the submerged
-end. Centre dense white impact foam and boil on the fading tongues so they overlap the foot even at the
-start of the take and as spray lifts. On the receiver, drive disturbed normals and broken foam outward from the same impacts into a wider
-patch of pale aerated water. The current carries the outer foam downstream. The existing air and foam
-stocks set its extent and the interaction waves carry the rings. The airborne mist stays local to the
-plunge under decision 24 and shares the [spray budget](#cost-account).
+**Move water through the shape.** Use across-lip distance and downhill travel time integrated along the
+shared transition curve, from launch speed and gravity drop, as the sheet coordinates. Scroll the
+material in that time coordinate so features cover more metres per second toward the foot, carrying the
+approach's flow direction and streak phase across the turn. Shape a few tongues of unequal width and
+projection across the mesh. Thin upper water transmits glimpses of rock between moving streaks; each
+tongue whitens at a different distance down the face into shaded aerated folds lit by the water's Sun and
+sky. Over the lower third of the drop, erode each opaque core and its displaced foam overlay into uneven
+whitewater streaks using matched colour and depth coverage so fold ends leave no rounded solid hem.
+
+**Isolate contact contributors through a spray lull and carry the descent into the boil.** Before
+finalizing the foot, capture airborne sheet coverage and receiving-pool foam separately during a spray
+lull along the bank-to-flank track to identify whether any straight horizontal edge or fixed shelf comes
+from the airborne receiver-clearance fade, the pool's local impact-churn patch, or both. Extend the
+shared transition mesh below the locally displaced receiving surface, including passing troughs, and
+stagger the depths at which individual tongues erode and submerge so no uniform horizontal clearance band
+sits above the waterline. On the receiver, replace any stationary circular churn apron with multi-scale,
+flow-broken impact boil and pale submerged air carried outward and downstream by the existing air and
+foam stocks, while interaction waves carry the rings. In one GPU particle batch within the
+[spray budget](#cost-account), throw coarse droplets and soft mist cards at staggered ages and depths
+behind, between and in front of the impacts, composited after the receiving surface and softened against
+scene depth.
+
+**Prerequisite transect and contact checks (before WP6.14).** Before commissioning the clean-context
+whole-look evaluation, verify three diagnostics on the candidate revision:
+
+1. *Shelf continuity on both hosts:* at the recorded flank poses on M3 Max Metal (`3.726 s`, submission
+   34, tick 389) and hardware Chrome WebGPU (`3.183 s`, submission 31, tick 1219), the approach marker
+   admits chart-material approach fragments up to the turn, and along the shelf transect the last
+   admitted approach sample and first admitted airborne sample step smoothly in world position, camera
+   depth and geometric tangent without a dry rock gap or overhanging lip plate.
+2. *Flank rock occlusion on both hosts:* along both left and right lateral transects at those flank poses
+   (and across the flank turn of the five-second track), an overlap interval exists where opaque bank or
+   flank rock wins the depth comparison in front of the water mesh before pre-discard water raster
+   coverage ends.
+3. *Contact spray-lull separation:* separate spray-lull captures of airborne sheet coverage and
+   receiving-pool foam confirm that neither draw produces a straight horizontal cut or stationary
+   circular shelf at contact.
 
 **What the renderer owes its readers.** Before the gather, draw the solid and thin airborne sheet so the
 pool's optics can read both colours. Opaque coverage writes the nearest visible face, a nearer rock wins,
@@ -715,26 +757,50 @@ material from the game's display time. [WP6.1 depth proof](#proof-and-builder-ha
 
 #### Waterfall inspection
 
-**WP6.14, after WP13.** Use the exact trial revision and the two T2 `realtime` takes accepted by the lead
-in the [parked waterfall diagnostic](#parked-waterfall-diagnostic). Both show the running island at gauge 0.5
-and noon with the interaction windows on the pool. Metal and hardware Chrome use the same bank-to-side
-camera track and normal player framing. Keep the approach, drop and receiving water in frame for the full five-second move, including a
-clear view of the middle contact as the spray lifts. Supply both full-speed movies, submitted times and
-revision to a clean-context evaluator. The evaluator judges the whole look on each host before station crops,
-formal contract work or an unloaded timing sitting. The lead shares the same takes and verdicts with the owner
-for asynchronous steering. [Vision decision 4](../VISION.md#decisions) · [Visual review and human steering](../../design/AI-DEVELOPMENT.md#visual-review-and-human-steering)
+**WP6.14 gate, bar and stop rule.** The visual target is the owner's plausible shipped-game bar
+([ORCHESTRATE](../../../ORCHESTRATE.md#what-is-proved-and-how-hard)): a waterfall that reads in motion as
+a plausible feature in a shipped high-end game at island-stream scale—*Horizon Forbidden West*'s broad,
+shaded descents and broken foam over a wider pale plunge pool, framed by rock banks as in *Ghost of
+Tsushima*—judged in words as a whole look, never as an exact pixel or geometric match to reference images
+or a ballistic reference. Once a candidate passes the three prerequisite transect and spray-lull checks
+above, capture uninstrumented five-second T2 `realtime` bank-to-flank takes of that exact revision on M3
+Max Metal and hardware Chrome WebGPU at gauge 0.5 and noon with interaction windows on the pool, keeping
+approach, drop and receiving water in normal player framing throughout. Supply only the uninstrumented
+takes, their submitted frame receipts, the quality bar and WP6.14's checklist to a clean-context
+evaluator. Because agent tools differ in live video playback, the evaluator and later reviewers judge
+each complete `realtime` take either by playing it at `1×` or by reviewing every submitted frame in
+presentation-timestamp order before inspecting crops, recording the viewing method and its limits
+(ordered frame review establishes shape, motion progression and continuity across views; physical panel
+cadence belongs to presentation). [Vision decision 4](../VISION.md#decisions) ·
+[Visual review and human steering](../../design/AI-DEVELOPMENT.md#visual-review-and-human-steering)
 
-1. **Whole fall.** At 1×, would this pass as a waterfall in *Horizon Forbidden West* at this scale, from bank
-   to flank? Can the eye follow a streak from the wet approach over the translucent lip, accelerating
-   into a few uneven white tongues and disappearing into a moving pool? From the flank, does the river
-   cover the lip continuously, with the banks hiding both side edges and the water clear of vertical seams?
-   As the spray thins, do the lower streaks disappear inside the outward-spreading boil, including under
-   the central fold, without a rounded outline or a dark gap? The airborne spray and mist
-   should occupy visible depth around the impact. From the bank, does a wisp cross in front of a foam
-   patch, partially veiling it as it passes? Record the evaluator's verdict against each take and renderer revision
-   in WP6.14. Two passes open the remaining inspections, contract checks and cost proof immediately. On a no
-   on either host, record the target, time and reason, keep both takes and stop WP6 unmerged for the lead.
-   A new visual candidate needs new direction. Reviewers play the accepted whole first, then use these views.
+**Bounded stop rule.** Allow **one candidate build** of the shared-transition, rock-occluded design and
+**at most one bounded repair round** if a prerequisite transect/contact check or the first clean-context
+evaluation identifies a local defect in the transition handoff, flank rock overlap or contact boil. Two
+clean-context passes in WP6.14 (Metal and hardware Chrome on the same revision) immediately open the
+station inspections (WP6.4, WP6.5, WP6.7), contract checks and WP6.8's cost comparison, and the lead
+shares both takes and verdicts asynchronously with the owner. If a prerequisite check cannot be met
+within the existing hydraulic bed and contracts, or if WP6.14 or WP6.8 still fails on either host after
+that one bounded repair round, stop **unmerged**: retain the candidate and its transects, takes and
+verdicts on a `park/` branch, record the deciding transect or timestamp and draw contributor in
+`.orchestrate/evidence/RIVERS/WP6-handoff.md`, and end `BLOCKED` (`needs_context`) so the lead can ask
+the owner whether to park waterfalls (WP6 and WP11) while the forest valley showcase ships on WP4–WP5's
+delivered stream. Do not invent another mechanism or run WP6.8's unloaded sitting on a rejected look.
+
+1. **Whole fall.** Across the complete five-second take (at `1×` playback or across every submitted frame
+   in presentation-timestamp order before crops, with the viewing method and its limits recorded), would
+   this pass as a plausible waterfall in a shipped high-end game of *Horizon Forbidden West*'s and *Ghost
+   of Tsushima*'s class at island-stream scale, from bank to flank? Can the eye follow a streak from the
+   wet approach over the translucent lip, accelerating into a few uneven white tongues and disappearing
+   into a moving pool? From the flank, does water roll continuously over the lip without a dry strip,
+   overhanging lip plate or vertical seam, with opaque bank or flank rock hiding both side edges? As
+   spray thins, do the lower streaks disappear at staggered depths inside the outward-spreading boil
+   without a rounded hem, dark gap, straight horizontal cut or stationary circular foam shelf? Do
+   airborne spray and mist occupy distinct depths around the impact, with a foreground wisp partially
+   veiling a visible foam patch from the bank? Record the clean-context evaluator's yes or no for each
+   take and revision in WP6.14. Two passes open the remaining inspections, contract checks and cost proof
+   immediately; a no on either host after the single bounded repair round stops WP6 unmerged under the
+   stop rule above. Reviewers inspect the accepted whole takes first, then use the station views below.
 
 2. **Turn at the brink.** At 2 m and 5 m in front and from beside, follow the approach over the lip at
    the low (0.25) and middle gauges. Check the high (1) lip as well. Can you see water gather, roll
@@ -1511,7 +1577,10 @@ dependencies. In addition:
 
 ### WP6 contract checks
 
-After WP6.14 passes on both hosts, use the submitted-coverage proof above for `falls_gpu`.
+After WP6.14 passes on both hosts, use the submitted-coverage proof above for `falls_gpu`. Keep
+`water-scene::falls_gpu` within its four existing device-requiring test cases in `.config/device-tests.tsv`
+under [the GPU test count ratchet](../../../ORCHESTRATE.md#what-keeps-the-merge-tier-fast), placing pure
+transition-curve geometry checks in CPU unit tests.
 For the wet approach, view the small Metal fall's clear, shallow chart obliquely at middle gauge.
 Use a marked bed that distinguishes a refracted sample from the bed seen straight through. Take one
 interior pixel on the river grid and one on the connected approach, straddling the upstream mesh

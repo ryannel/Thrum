@@ -3791,7 +3791,7 @@
       "id": "E1.rivers",
       "name": "Rivers and falls",
       "design": "../plans/RIVERS/DESIGN.md",
-      "current_design_sha256": "bd9f3a8767ed8379c108dce80d404661062ecbcd0d803259006b6cb387c4d8ea",
+      "current_design_sha256": "2c606bf7a86a55677152ea3e9705a631e1dc10906ee69ec3dc7db203209a3056",
       "parent": "E1",
       "contracts": [
         "C08",

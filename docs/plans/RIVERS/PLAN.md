@@ -10,7 +10,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 - Assumption: aim for about two seconds per fast test when run alone on a quiet Mac.
 - Assumption: keep the island's river selection opt-in until `WATERS` closes.
-- Assumption: allow WP13 one diagnostic pass on the parked fall and at most one evidence-backed trial, with zero tuning rounds.
+- Assumption: allow WP6 one shared-transition, rock-occluded waterfall candidate after WP13 with prerequisite transect and spray-lull checks and at most one bounded repair round, stopping unmerged for an owner park decision if either host still fails the plausible shipped-game bar while the forest valley showcase uses WP5's delivered stream.
 - Assumption: use the [WP6 candidate budget](DESIGN.md#cost-account) at the 67% workload on both hosts.
 - Assumption: allow WP11 one build and two tuning rounds per flood cue. If either cue still fails, ask the owner whether to park the flood look.
 - Assumption: RIVERS can close when its two quality controls are declared for the governor. Governor and MetalFX integration can follow.
@@ -49,47 +49,33 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP12 A small solved valley keeps the three wetting checks fast
 
-Each of the three `wetting::` cases solves the same 0.25 m lake valley from scratch in its own process.
-All three passed the first workspace run on `f4096dc5fffe`. All three timed out in the second and took
-16.45–23.38 s even in its serial retry. They check where water can reach as the gauge rises. Only the
-ridge and notch, the hollow, the fall-fed terrace and the lower water that seeds the flood need to
-participate.
-
-Use a compact solved valley with those features and a single solver thread as in WP10. Keep cells on both
-sides of the ridge and along the terrace beyond the join blend. The existing probes below, at and above
-each wetting gauge must see both dry and wet cells, a continuous rise and exact agreement at the top
-sample. Retain the independent flood, dry-cell wave and shore checks and both counterexamples from WP3.8.
-The default suite still crosses the boundary from a real solve to the map.
-
-Keep the three cases in the existing CPU integration target. Record the selected names, their
-first-attempt times and the overlapping builder activity from one focused run under normal load.
+[Review](../../../.orchestrate/evidence/RIVERS/WP12-review.md)
 
 ## WP13 Explain the dry lip and boxy sides of the parked waterfall
 
-Start on `park/rivers-wp6` at `90ba26415`. Reproduce the failed flank frames and capture the sheet and its
-neighbours at the same pixels on Metal and hardware Chrome. Write the finding for each defect before changing
-the look. The [diagnostic procedure](DESIGN.md#parked-waterfall-diagnostic) gives the channels, production
-references and stop rule. [Parked takes and failing times](../../../.orchestrate/evidence/RIVERS/WP6/overlap/EVALUATOR.md)
-
-If both causes support a small correction, try it once on an unmerged derivative. For each host and revision,
-the lead judges the whole take by reviewing every submitted frame in order at its own presentation timestamp.
-Record the method, its limits and the view and time that decided each verdict. A negative or inconclusive
-finding closes the spike on its stopping evidence and leaves WP6 parked.
-
-The parked fall and the single trial each received a no on Metal and hardware Chrome. The trial restored
-water depth at the lip, but its overhanging ledge and straight sides remained visible from the flank.
-The spike closes negative. WP6 stays parked. [Parked verdict and full-sequence addendum](../../../.orchestrate/evidence/RIVERS/WP13/lead-parked-verdict.md) · [Trial verdict](../../../.orchestrate/evidence/RIVERS/WP13/lead-trial-verdict.md)
+[Review](../../../.orchestrate/evidence/RIVERS/WP13-review.md)
 
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
-Resume only on the revision identified by a positive WP13 finding and accepted by the lead on both hosts.
-Give its two uninstrumented takes to the clean-context evaluator for WP6.14. The lead shares the takes and
-verdicts with the owner for asynchronous steering. A no on either host ends the attempt unmerged.
-[Waterfall inspection, point 1](DESIGN.md#waterfall-inspection)
+Build one bounded post-WP13 candidate on current `main`, adapting the unmerged fall work from
+`park/rivers-wp13-trial` (`6b3937d8e`) while keeping the existing water map, solved hydraulic bed, river
+keys, tick births, impulses and `water-scene::falls_gpu`'s four-case GPU test ceiling
+([the GPU test count ratchet](../../../ORCHESTRATE.md#what-keeps-the-merge-tier-fast)). Apply the
+vertex-geometry approach marker repair first, make the post-gather chart-material approach and pre-gather
+airborne sheet sample one shared 3D transition curve, tuck both outer lateral seams behind opaque bank or
+flank rock along the five-second bank-to-flank camera track, and capture airborne coverage and pool foam
+separately during a spray lull before finalizing the foot ([middle-gauge geometry](DESIGN.md#middle-gauge-geometry)).
 
-After two WP6.14 passes, run the remaining station views and [contract checks](DESIGN.md#wp6-contract-checks).
-Measure the accepted revision in [WP6.8's unloaded 67% comparison](DESIGN.md#cost-account).
-A failed budget ends the attempt unmerged. An inconclusive measurement leaves WP6.8 open.
+Verify the three prerequisite checks on Metal (`3.726 s`, submission 34, tick 389) and hardware Chrome
+(`3.183 s`, submission 31, tick 1219) and at the spray-lull contact before commissioning WP6.14's
+clean-context evaluator on both uninstrumented five-second takes. Follow the
+[waterfall inspection and bounded stop rule](DESIGN.md#waterfall-inspection): at most one bounded repair
+round is authorized. After two WP6.14 passes at the plausible shipped-game bar, run the station views,
+[contract checks](DESIGN.md#wp6-contract-checks) and [WP6.8's unloaded 67% comparison](DESIGN.md#cost-account),
+and share takes and verdicts asynchronously with the owner. A failed prerequisite, a WP6.14 rejection on
+either host or a failed WP6.8 budget ends the candidate unmerged on a `park/` branch, records the
+deciding transect or timestamp in `.orchestrate/evidence/RIVERS/WP6-handoff.md` and ends `BLOCKED`
+(`needs_context`) for the owner's park decision.
 
 ## WP11 With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today
 
