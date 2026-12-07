@@ -3086,7 +3086,7 @@
         {
           "verdict": "fail",
           "commit": "e067b07f1fd7c3cd9da1aed6283cb25dbe130039",
-          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review-2.md",
           "items": {
             "WP27.1": "pass",
             "WP27.2": "pass",
@@ -3119,6 +3119,30 @@
             "turns": 1
           },
           "at": "2026-12-06T23:48:35Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "7c8e147afc53750749c15fbc4c447229720146cb",
+          "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md",
+          "items": {
+            "WP27.1": "pass",
+            "WP27.2": "pass",
+            "WP27.3": "pass"
+          },
+          "summary": "WP27 passes all three items, and all four Must Fix findings from the two earlier reviews are resolved. Independent checkouts verify concurrently on this Mac within the shared 14-unit test capacity limit while preserving caller and detached-cache checkout leases across driver and supervisor loss. Queued checks now bind raw tracked bytes, ignored local inputs, delegated Cargo `env` runners, selected linkers, and `CLIPPY_CONF_DIR` / `CARGO_MANIFEST_DIR` search hierarchies, returning 75 with zero check starts when an effective input changes or cannot be verified.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 17988183,
+            "output": 94407,
+            "turns": 1
+          },
+          "at": "2026-12-07T12:54:41Z"
         }
       ],
       "authorised": {
@@ -3151,6 +3175,13 @@
           "output": 55207,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "7c8e147afc53750749c15fbc4c447229720146cb",
+        "review": ".orchestrate/evidence/GATE-TIME/WP27-review.md",
+        "checked": "e76a7138b1b2afb4e806a23e98b9aa6558894e66",
+        "at": "2026-12-07T12:54:41Z"
       }
     },
     "WP28": {

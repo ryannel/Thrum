@@ -1284,7 +1284,7 @@
     {
       "id": "WP27",
       "name": "Independent checkouts can verify concurrently and a queued check judges its requested inputs",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP27.1",
@@ -1320,17 +1320,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Queued checks omit the runner invoked by /usr/bin/env",
-          "repeat": false
-        },
-        {
-          "name": "Queued checks omit the configuration selected by CLIPPY_CONF_DIR",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP29",
