@@ -201,15 +201,24 @@ impl Cloud {
     ) -> Result<([u8; 8], Ticket), Refusal> {
         let config = &service.config;
         let (send, receive) = mpsc::sync_channel(1);
-        let (code, deadline) = self.reserve(config, client, rule_set, send)?;
-        while !service.stopping() && now_ms() < deadline {
+        let launch = self.reserve(config, client, rule_set, send)?;
+        while !service.stopping() && !launch.expired() {
             match receive.recv_timeout(POLL) {
-                Ok(result) => return result.map(|ticket| (code, ticket)),
+                Ok(result) => return result.map(|ticket| (launch.code, ticket)),
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
         }
-        Err(Refusal::HostDidNotStart)
+        // Serialize withdrawal with publishing. If the launcher won, its
+        // durable answer is already queued rather than reported as a failure.
+        self.store
+            .lock()
+            .expect("cloud directory")
+            .abandon(&launch.name);
+        receive
+            .try_recv()
+            .unwrap_or(Err(Refusal::HostDidNotStart))
+            .map(|ticket| (launch.code, ticket))
     }
 
     fn reserve(
@@ -218,7 +227,7 @@ impl Cloud {
         client: IpAddr,
         rule_set: String,
         creator: store::Creator,
-    ) -> Result<([u8; 8], u64), Refusal> {
+    ) -> Result<Reservation, Refusal> {
         let failure = |_| Refusal::HostDidNotStart;
         let mut store = self.store.lock().expect("cloud directory");
         if store.entries().len() >= config.matches {
@@ -246,8 +255,8 @@ impl Cloud {
             deadline_ms,
             phase: Phase::Insert(None),
         };
-        store.add(launch, creator).map_err(failure)?;
-        Ok((code, deadline_ms))
+        store.add(launch.clone(), creator).map_err(failure)?;
+        Ok(launch)
     }
 
     pub(crate) fn resolve(&self, code: [u8; 8]) -> Option<(String, Ticket)> {
@@ -387,14 +396,14 @@ impl Cloud {
                 if op.status != OperationStatus::Done {
                     return Ok(());
                 }
-                if op.error.is_some() || launch.expired() {
+                if op.error.is_some() || !self.can_publish(&launch) {
                     answer = Some(Err(Refusal::HostDidNotStart));
                     Some(retire()?)
                 } else {
                     Some(Phase::Starting)
                 }
             }
-            Phase::Starting if launch.expired() => {
+            Phase::Starting if !self.can_publish(&launch) => {
                 answer = Some(Err(Refusal::HostDidNotStart));
                 Some(retire()?)
             }
@@ -404,7 +413,7 @@ impl Cloud {
                     instance,
                     host,
                     ticket,
-                } if !launch.expired() => {
+                } => {
                     let pinned = ticket.to_string();
                     answer = Some(Ok(ticket));
                     Some(Phase::Live {
@@ -417,7 +426,7 @@ impl Cloud {
                     answer = Some(Err(reason));
                     Some(retire()?)
                 }
-                Host::Running { .. } | Host::Ended => {
+                Host::Ended => {
                     answer = Some(Err(Refusal::HostDidNotStart));
                     Some(retire()?)
                 }
@@ -453,15 +462,29 @@ impl Cloud {
                 Some(_) => Some(retire()?),
             },
         };
+        let mut store = self.store.lock().expect("cloud directory");
+        // The supervisor query ran outside this lock. The create may have
+        // timed out or withdrawn while we waited. Recheck at the only
+        // transition that makes a new invite resolvable.
+        let next = if matches!(answer, Some(Ok(_))) && !store.can_publish(&launch) {
+            answer = Some(Err(Refusal::HostDidNotStart));
+            Some(retire()?)
+        } else {
+            next
+        };
         let name = launch.name.clone();
         let change = next.map(|phase| {
             launch.phase = phase;
             launch
         });
+        store.update(&name, change, answer)
+    }
+
+    fn can_publish(&self, launch: &Reservation) -> bool {
         self.store
             .lock()
             .expect("cloud directory")
-            .update(&name, change, answer)
+            .can_publish(launch)
     }
 }
 

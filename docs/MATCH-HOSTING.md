@@ -259,6 +259,9 @@ binary is provided by the stand-in rather than started by the service.
 Keep the private directory and both endpoints unchanged when restarting the service. Only one service
 can own the directory at a time. An invite resolves after instance inspection and the supervisor confirm
 the same host and pinned ticket. An ended host's invite stops resolving even while deletion is pending.
+If the service restarts before making an invite live, it reconciles the original insert and cleans up,
+even if the instance starts before the original deadline. A reservation that was not made live has no
+resolvable invite.
 Pending inserts, live invites and instances not yet confirmed absent all count toward the match limit.
 The directory stores reservations and pins, not seats, tokens, saves or certificate keys.
 

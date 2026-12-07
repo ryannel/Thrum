@@ -25,6 +25,9 @@ SCRATCH = ROOT / "tmp/match-hosting-wp7"
 PROJECT = "thrum-fixture"
 ZONE = "europe-north1-a"
 CLIENT = "192.0.2.7"
+CLIENT_ZONES = {CLIENT: ZONE, "198.51.100.8": "asia-east1-c"}
+DEFAULT_ZONE = "us-west1-b"
+FIXTURE_ZONES = {*CLIENT_ZONES.values(), DEFAULT_ZONE}
 BODY_COUNT = "64"
 ZONAL = re.compile(rf"/compute/v1/projects/{PROJECT}/zones/([^/]+)/(instances|operations)(?:/([^?]+))?(?:\?requestId=([a-f0-9-]+))?")
 UUID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
@@ -40,10 +43,10 @@ def expect(check, label, timeout=12):
     raise AssertionError(f"Timed out waiting for {label}")
 
 
-def http(address, path, body=None):
+def http(address, path, body=None, client=None):
     data = None if body is None else json.dumps(body).encode()
     request = Request(f"http://{address}{path}", data=data,
-                      headers={"Content-Type": "application/json", "X-Fixture-Client": CLIENT})
+                      headers={"Content-Type": "application/json", "X-Fixture-Client": client or CLIENT})
     try:
         with DIRECT.open(request, timeout=8) as response:
             return response.status, json.load(response)
@@ -153,6 +156,7 @@ class StandIn:
         self.hold_first_insert = hold_first_insert
         self.finish_insert = not hold_first_insert
         self.finish_delete = True
+        self.show_report = True
         self.endpoints = ExitStack()
 
     def snapshot(self):
@@ -178,7 +182,7 @@ class StandIn:
         match = ZONAL.fullmatch(path)
         assert match, (method, path)
         zone, resource, name, request_id = match.groups()
-        assert zone == ZONE, path
+        assert zone in FIXTURE_ZONES, path
         with self.lock:
             code, result, hold = self.compute_locked(method, zone, resource, name, request_id, body)
             self.history.append({"method": method, "path": path, "body": body, "status": code,
@@ -209,39 +213,41 @@ class StandIn:
             return 200, {"name": entry["operation"], "status": "PENDING"}, hold
         if method == "GET" and resource == "instances":
             instance = self.instances.get(name)
-            return ((200, instance) if instance else (404, {})) + (False,)
+            return (200, instance, False) if instance and instance["zone"] == zone else (404, {}, False)
         if method == "DELETE" and resource == "instances":
             assert request_id and UUID.fullmatch(request_id) and request_id not in self.inserts
-            if name not in self.instances:
+            if name not in self.instances or self.instances[name]["zone"] != zone:
                 return 404, {}, False
             if request_id not in self.deletes:
-                self.deletes[request_id] = dict(name=name, id=request_id,
+                self.deletes[request_id] = dict(name=name, zone=zone, id=request_id,
                                                operation=f"delete-{len(self.deletes) + 1}", complete=False)
             entry = self.deletes[request_id]
-            assert entry["name"] == name
+            assert (entry["name"], entry["zone"]) == (name, zone)
             return 200, {"name": entry["operation"], "status": "PENDING"}, False
         assert method == "GET" and resource == "operations", (method, resource, name)
         for entry in self.inserts.values():
-            if entry["operation"] == name:
+            if (entry["operation"], entry["zone"]) == (name, zone):
                 if self.finish_insert and not entry["complete"]:
                     self.start_instance(entry)
                     entry["complete"] = True
                 return 200, {"name": name, "status": "DONE" if entry["complete"] else "RUNNING"}, False
         for entry in self.deletes.values():
-            if entry["operation"] == name:
+            if (entry["operation"], entry["zone"]) == (name, zone):
                 if self.finish_delete and not entry["complete"]:
                     self.supervisors[entry["name"]].close()
                     self.instances.pop(entry["name"])
                     entry["complete"] = True
                 return 200, {"name": name, "status": "DONE" if entry["complete"] else "RUNNING"}, False
-        raise AssertionError(f"Unexpected operation {name}")
+        return 404, {}, False
 
     def supervisor(self, method, path, body):
-        prefix = f"/status/{ZONE}/"
-        assert method == "GET" and path.startswith(prefix) and body is None
+        _, resource, zone, name = path.split("/")
+        assert method == "GET" and resource == "status" and zone in FIXTURE_ZONES and body is None
         with self.lock:
-            name = path.removeprefix(prefix)
-            status = self.supervisors[name].state() if name in self.instances else None
+            instance = self.instances.get(name)
+            status = self.supervisors[name].state() if instance and instance["zone"] == zone else None
+            if status and status["state"] == "running" and not self.show_report:
+                status.update(state="starting", report=None)
             self.history.append({"method": method, "path": path,
                                  "supervisor": None if status is None else
                                  {k: v for k, v in status.items() if k != "report"}})
@@ -322,7 +328,7 @@ class Run:
             THRUM_MATCH_GOOGLE_CLOUD=json.dumps({
                 "directory": str(self.state), "compute": self.cloud.compute_addr,
                 "supervisor": self.cloud.supervisor_addr, "project": PROJECT,
-                "default_zone": "us-west1-b", "zones": {CLIENT: ZONE},
+                "default_zone": DEFAULT_ZONE, "zones": CLIENT_ZONES,
             }),
             THRUM_MATCH_LISTEN=self.endpoint, THRUM_MATCH_PORTS=f"{self.udp}-{self.udp}",
             THRUM_MATCH_PROXIES="127.0.0.1", THRUM_MATCH_PROXY_HEADER="X-Fixture-Client",
@@ -352,18 +358,25 @@ class Run:
     def record(self, label, **values):
         self.observations.append(dict(label=label, wall_ns=time.time_ns(), **values))
 
-    def create(self):
-        return http(self.endpoint, "/create", {"rule_set": self.rule})
+    def create(self, client=None):
+        return http(self.endpoint, "/create", {"rule_set": self.rule}, client=client)
 
-    def new(self, label):
-        result = self.create()
+    def new(self, label, client=None):
+        result = self.create(client)
         assert result[0] == 200 and set(result[1]) == {"code", "ticket"}, result
-        launch = self.snapshot(label, result=result)["inventory"]
+        launch = self.snapshot(label, result=result, client=client or CLIENT)["inventory"]
         assert len(launch) == 1, launch
         return result[1], launch[0]["name"]
 
     def resolve(self, game):
         return http(self.endpoint, "/resolve", {"rule_set": self.rule, "code": game["code"]})
+
+    def player(self, game, label):
+        control = self.scratch / f"{label}.control"
+        control.touch()
+        player = self.start([self.proof, "socket-client", game["ticket"], BODY_COUNT, "bbr", control,
+                             self.scratch / f"{label}.token", "seeded"], label)
+        return player, self.output / f"{label}.jsonl"
 
     def full(self, label):
         result = self.create()
@@ -405,12 +418,8 @@ def surviving_match(run):
     game, name = run.new("original create")
     before = run.resolve(game)
     assert before == (200, {"ticket": game["ticket"]}), before
-    control = run.scratch / "client.control"
-    control.touch()
-    player = run.start([run.proof, "socket-client", game["ticket"], BODY_COUNT, "bbr", control,
-                        run.scratch / "client.token", "seeded"], "native-client")
+    player, player_log = run.player(game, "native-client")
     host_log = run.cloud.supervisors[name].output
-    player_log = run.output / "native-client.jsonl"
     initial = expect(lambda: matching(host_log, player_log, 20), "live client and host agree before kill")
     joined = [row for row in events(player_log, "state") if row["state"] == "Playing"]
     assert len(joined) == 1 and joined[0]["slot"] is not None, joined
@@ -450,37 +459,89 @@ def surviving_match(run):
     retire_replacement(run, replacement)
 
 
-def pending_allocation(run):
+def placement(run):
+    assert run.start_service("placement-service", longest=12) == 0
+    clients = list(CLIENT_ZONES.items()) + [("203.0.113.8", DEFAULT_ZONE)]
+    for index, (client, zone) in enumerate(clients):
+        game, name = run.new("create through the match service", client)
+        launch = run.cloud.snapshot()["inventory"][0]
+        assert launch["zone"] == zone, launch
+        assert run.resolve(game) == (200, {"ticket": game["ticket"]})
+        player, player_log = run.player(game, f"placement-client-{index}")
+        pairs = expect(lambda: matching(run.cloud.supervisors[name].output, player_log),
+                       f"native player exchanges match ticks in {zone}")
+        status = run.status(name)
+        assert game["ticket"].split("@")[-1] == status["report"]["ticket"].split("@")[-1]
+        run.record("placed host is reachable with its original pin", client=client, zone=zone,
+                   name=name, supervisor=status, player_pid=player.pid, digests=pairs)
+        wrong_zone = next(other for other in FIXTURE_ZONES if other != zone)
+        zonal = f"/compute/v1/projects/{PROJECT}/zones/{wrong_zone}"
+        operation = run.cloud.snapshot()["inserts"][-1]["operation"]
+        assert http(run.cloud.compute_addr, f"{zonal}/instances/{name}")[0] == 404
+        assert http(run.cloud.compute_addr, f"{zonal}/operations/{operation}")[0] == 404
+        assert http(run.cloud.supervisor_addr, f"/status/{wrong_zone}/{name}")[0] == 404
+        stop_process(player)
+        retire_replacement(run, name)
+        assert run.resolve(game) == (404, {"reason": "no_such_match"})
+
+
+def pending_allocation(run, phase="lost-reply", late=True):
     run.set_gate("finish_delete", False)
-    assert run.start_service("service-before", longest=6, wait_ms=2500) == 0
+    run.set_gate("finish_insert", phase == "host-starting")
+    run.set_gate("show_report", phase != "host-starting")
+    assert run.start_service("service-before", longest=12, wait_ms=2500 if late else 6500) == 0
     with ThreadPoolExecutor(max_workers=1) as worker:
         first_create = worker.submit(run.create)
-        first = expect(lambda: run.cloud.snapshot()["inserts"], "accepted insert with reply held")[0]
-        record = json.loads((run.state / "directory.json").read_text())["launches"][0]
-        assert record["phase"] == {"Insert": None}
+        first = expect(lambda: run.cloud.snapshot()["inserts"], "one accepted insert")[0]
+        expected = {"lost-reply": {"Insert": None},
+                    "known-operation": {"Insert": first["operation"]},
+                    "host-starting": "Starting"}[phase]
+
+        def at_phase():
+            launches = json.loads((run.state / "directory.json").read_text())["launches"]
+            return launches[0] if launches and launches[0]["phase"] == expected else None
+
+        record = expect(at_phase, f"durable pending phase {expected}")
         assert (record["name"], record["insert_id"], record["zone"]) == (first["name"], first["id"], ZONE)
+        if phase == "host-starting":
+            expect(lambda: run.status(first["name"])["report"], "real host report hidden from the service")
         assert not first_create.done()
-        run.snapshot("original insert accepted without operation reply", record=record)
+        run.snapshot("original create interrupted", record=record, replay=phase)
         run.kill()
         try:
             raise AssertionError(f"Service answered lost create: {first_create.result(timeout=3)}")
-        except (URLError, OSError, ConnectionError):
-            pass
-    assert run.start_service("service-after", longest=6, wait_ms=6000) == 1
-    run.full("restart counts unresolved original insert")
-    retry = expect(lambda: (rows := run.cloud.snapshot()["inserts"]) and rows[0]["attempts"] >= 2 and rows,
-                   "same request ID retried after restart")
+        except OSError as error:
+            run.record("original caller lost its connection", error=str(error))
+
+    assert run.start_service("service-after", longest=12, wait_ms=6500) == 1
+    old_game = {"code": bytes(record["code"]).decode()}
+    run.full("recovered allocation occupies the original place")
+    reply = run.resolve(old_game)
+    assert reply == (404, {"reason": "no_such_match"}), reply
+    run.record("recovered but unissued code refuses before allocation or readiness settles", resolve=reply)
+    if phase == "lost-reply":
+        expect(lambda: run.cloud.snapshot()["inserts"][0]["attempts"] >= 2,
+               "same request ID retried after restart")
+    retry = run.cloud.snapshot()["inserts"]
     assert len(retry) == 1
     assert (retry[0]["id"], retry[0]["name"], retry[0]["zone"]) == (first["id"], first["name"], ZONE)
-    run.snapshot("original identity retried while operation pending")
-    expect(lambda: time.time_ns() // 1_000_000 > record["deadline_ms"], "original start deadline")
-    assert not run.snapshot("original deadline expired with insert pending")["inventory"]
+    if phase != "lost-reply":
+        assert retry[0]["attempts"] == 1
+    run.snapshot("recovery keeps the original insert identity")
+    if late:
+        expect(lambda: time.time_ns() // 1_000_000 > record["deadline_ms"], "original start deadline")
+        assert not run.snapshot("original deadline expired with insert pending")["inventory"]
     run.set_gate("finish_insert", True)
-    deletion = expect(lambda: run.cloud.snapshot()["deletes"], "late instance enters deletion")
+    run.set_gate("show_report", True)
+    deletion = expect(lambda: run.cloud.snapshot()["deletes"], "abandoned instance enters deletion")
     assert len(deletion) == 1 and deletion[0]["name"] == first["name"] and not deletion[0]["complete"]
-    old_game = {"code": bytes(record["code"]).decode()}
-    assert run.resolve(old_game) == (404, {"reason": "no_such_match"})
-    run.full("late instance still counts during deletion")
+    now_ms = time.time_ns() // 1_000_000
+    assert (now_ms >= record["deadline_ms"]) == late, (now_ms, record)
+    reply = run.resolve(old_game)
+    assert reply == (404, {"reason": "no_such_match"}), reply
+    run.snapshot("unissued invite stays invalid through pending deletion", resolve=reply,
+                 deadline_ms=record["deadline_ms"], now_ms=now_ms)
+    run.full("abandoned instance still counts during deletion")
     run.set_gate("finish_delete", True)
     run.empty()
     assert len(run.cloud.snapshot()["inserts"]) == 1
@@ -517,6 +578,10 @@ def ended_during_restart(run):
 
 
 CASES = {
+    "placement": placement,
+    "early-lost-reply": lambda run: pending_allocation(run, "lost-reply", late=False),
+    "early-known-operation": lambda run: pending_allocation(run, "known-operation", late=False),
+    "early-host-starting": lambda run: pending_allocation(run, "host-starting", late=False),
     "surviving-match": surviving_match,
     "pending-allocation": pending_allocation,
     "ended-during-restart": ended_during_restart,
@@ -548,7 +613,7 @@ def main():
         receipt = {"target": "stand_in:google-cloud", "case": args.case, "result": "started",
                    "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                    "system": platform.platform(), "machine": platform.machine(), "build": command, "sha256": hashes}
-        with StandIn(proof, output, args.case == "pending-allocation") as cloud:
+        with StandIn(proof, output, args.case in ("pending-allocation", "early-lost-reply")) as cloud:
             receipt.update(compute=cloud.compute_addr, supervisor=cloud.supervisor_addr, supervisor_pid=os.getpid())
             try:
                 run = Run(service, proof, cloud, output, Path(scratch))

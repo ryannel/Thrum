@@ -34,6 +34,8 @@ struct Model {
     deletes: usize,
     present: bool,
     finish: bool,
+    report_visible: bool,
+    delete_complete: bool,
 }
 
 impl Model {
@@ -46,6 +48,8 @@ impl Model {
             deletes: 0,
             present: false,
             finish: !matches!(behaviour, Behaviour::Lost),
+            report_visible: true,
+            delete_complete: true,
         }
     }
 
@@ -55,6 +59,11 @@ impl Model {
         if path.starts_with("/status/") {
             assert_eq!(method, "GET");
             assert_eq!(path, format!("/status/{}/{}", self.zone, self.name));
+            if !self.report_visible {
+                return response(json!({
+                    "instance_id": "172", "host_id": "host-fixture", "state": "starting"
+                }));
+            }
             let rule = if matches!(self.behaviour, Behaviour::OtherBuild) {
                 OTHER
             } else {
@@ -146,9 +155,12 @@ impl Model {
             ("GET", "operations/operation-insert") => {
                 response(json!({"name":"operation-insert", "status":"DONE"}))
             }
-            ("GET", "operations/operation-delete") => {
+            ("GET", "operations/operation-delete") if self.delete_complete => {
                 self.present = false;
                 response(json!({"name":"operation-delete", "status":"DONE"}))
+            }
+            ("GET", "operations/operation-delete") => {
+                response(json!({"name":"operation-delete", "status":"RUNNING"}))
             }
             ("GET", _) => {
                 assert_eq!(resource, format!("instances/{}", self.name));
@@ -410,5 +422,68 @@ fn operation_error_and_wrong_build_retire_only_after_cleanup() {
         let model = cloud.model.lock().expect("model");
         assert_eq!(model.deletes, 1);
         assert!(!model.present);
+    }
+}
+
+#[test]
+fn restart_retires_unpublished_creates_even_before_their_deadline() {
+    for phase in [json!({"Insert": "operation-insert"}), json!("Starting")] {
+        let folder = Folder::new();
+        let cloud = Endpoint::open(Behaviour::Live);
+        {
+            let mut model = cloud.model.lock().expect("model");
+            model.finish = phase == "Starting";
+            model.report_visible = false;
+            model.delete_complete = false;
+        }
+        let service = cloud.service(&folder);
+        let mut pending = service.api.socket(false).expect("pending create");
+        let body = json!({"rule_set": RULE}).to_string();
+        pending
+            .write_all((crate::fixture::Api::headers("/create", body.len(), "") + &body).as_bytes())
+            .expect("create request");
+        let state = folder.0.join("launches/directory.json");
+        let row = wait(LIMIT, || {
+            let directory: Value =
+                serde_json::from_slice(&std::fs::read(&state).ok()?).expect("atomic directory");
+            let row = &directory["launches"][0];
+            (row["phase"] == phase).then(|| row.clone())
+        });
+        let code = reserved_code(&folder);
+        service.api.resolve(&code).refusal("no_such_match");
+        drop(service);
+        drop(pending);
+
+        let recovered = cloud.service(&folder);
+        let api = recovered.api;
+        api.create().refusal("full");
+        {
+            let mut model = cloud.model.lock().expect("model");
+            model.finish = true;
+            model.report_visible = true;
+        }
+        wait(LIMIT, || {
+            (cloud.model.lock().expect("model").deletes > 0).then_some(())
+        });
+        let deadline = row["deadline_ms"].as_u64().expect("original deadline");
+        assert!(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("wall clock")
+                .as_millis()
+                < u128::from(deadline),
+            "recovery must retire before the deadline, not because of it"
+        );
+        let resolve = api.resolve(&code);
+        assert_eq!(resolve.status, 404);
+        resolve.refusal("no_such_match");
+        api.create().refusal("full");
+        {
+            let mut model = cloud.model.lock().expect("model");
+            assert_eq!(model.insert_ids.len(), 1);
+            model.delete_complete = true;
+        }
+        wait(LIMIT, || (api.health().body["in_use"] == 0).then_some(()));
+        assert!(!cloud.model.lock().expect("model").present);
     }
 }

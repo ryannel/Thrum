@@ -94,6 +94,14 @@ impl Store {
         &self.directory.launches
     }
 
+    pub(super) fn can_publish(&self, launch: &Reservation) -> bool {
+        !launch.expired() && self.creators.contains_key(&launch.name)
+    }
+
+    pub(super) fn abandon(&mut self, name: &str) {
+        drop(self.creators.remove(name));
+    }
+
     fn commit(&mut self, next: Directory) -> io::Result<()> {
         let temporary = self.path.join("directory.next");
         let mut file = private_file(&temporary, true)?;
