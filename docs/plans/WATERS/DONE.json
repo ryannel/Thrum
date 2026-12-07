@@ -2661,8 +2661,8 @@
           "statement": "With production optics enabled the low-Sun uphill mouth has a continuous reflection through the grade, a visible warm bank reflection over rough water and the conforming film on the near bank.",
           "inspect": "Does the full 2 m Apple MetalFX mouth pan at 1\u00d7 read as one watercourse? Compare the merged baseline and candidate at matched camera, forcing, tick, alpha and jitter, including high tide at 12 and 13 s and lower tide at 14 s. Does the dark transverse band disappear while the reflected bank remains visible and the bright fixed film wedges stay gone? From the 40 m hill are the inverted ridge, pine, outlet and horizon legible together? In WP14.4\u2019s 2 and 40 m Trade views does the sea still carry the blurred island reflection?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP34/continuation/README.md",
           "verdict": "",
           "review": ""
         },
@@ -2672,8 +2672,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu --test channel_gpu --test foam_scene_gpu --test-threads 1 -E 'test(=gale_body_answers_match_checkpoint) | test(=submitted_channel_depth_follows_the_chart_and_both_joins) | test(=the_film_leaves_ground_depth)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP34/continuation/WP34.2-local-colour.log",
           "verdict": "",
           "review": ""
         }

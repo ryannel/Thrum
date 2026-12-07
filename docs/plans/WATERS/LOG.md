@@ -2836,3 +2836,8 @@
 - 2026-12-07 Design review Must Fix 1. WP34.2 now runs its three required Metal cases with the
   `main-tier` profile’s 120-second hang guard. The shore-film case passed in 13.43 seconds on the
   shared Mac, beyond the default ten-second cutoff. [Shore-film run](../../../.orchestrate/evidence/WATERS/WP11/mouth-depth-uphill/film-contract.log)
+- 2026-12-07 WP34 landed the graded-mouth reflection handoff (`4758059a6`), retaining local
+  reflected colour across authored chart-to-sea joins while feathering out near zero depth so
+  shore film and mouthless sea maps stay unchanged. Verified on Apple M3 Max Metal: the 2 m pan
+  and matched stills remove the dark band, the 40 m hill and Trade views hold, and WP34.2 passes.
+  [WP34 evidence](../../../.orchestrate/evidence/WATERS/WP34/continuation/README.md)
