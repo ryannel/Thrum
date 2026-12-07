@@ -363,10 +363,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 - Walk around a wind-bent conifer and through its understory (VEGETATION WP1): Not Started · [plan](VEGETATION/PLAN.md) · [latest review](../../.orchestrate/evidence/VEGETATION/WP1-review.md)
-- See replacement conifer crowns in the forest light (FOREST-ASSETS WP2): Ready for Review · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP2-review.md)
+- See a deer and bird move under the valley light (FOREST-ASSETS WP3): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
+- See replacement conifer crowns in the forest light (FOREST-ASSETS WP2), 7 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP2-review.md)
 - Device tests are identifiable and their workspace count can only fall (GATE-TIME WP28), 7 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP28-review.md)
 - See the shoulder fir’s boughs overlap on the backlit forest walk (FOREST-ASSETS WP5), 7 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP5-review.md)
 - A nearer moving beam stays in front of a thin post (APPLE-PRESENTATION WP26), 7 Dec · [review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP26-review.md)
@@ -493,5 +494,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP1 of 3 · Not Started |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP2 of 5 · Ready for Review |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP3 of 5 · Not Started |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
