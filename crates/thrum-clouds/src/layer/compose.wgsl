@@ -82,7 +82,11 @@ fn surface_transport(pixel: vec2<u32>, uv: vec2<f32>, distance: f32, own: vec4<f
     var layer: vec4<f32>;
     if filter_sky {
         if per_pixel {
-            layer = cloud_ground_sky(transport, front, uv, &front_value);
+            var filtered_front = vec4(0.0);
+            layer = cloud_ground_sky(transport, front, uv, &filtered_front);
+            // The local plume's edge moves with the filtered ray. Ground
+            // puffs keep the exact stop's reactive witness from the resolver.
+            if FILTER_GROUND_PLUME_METADATA { front_value = filtered_front; }
         } else {
             layer = sky_transport(uv);
         }

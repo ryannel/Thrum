@@ -286,6 +286,7 @@ impl Layer {
             uniform_entry,
             |binding, storage| texture_entry(binding, storage, false),
             &input,
+            ground_stops && local_volumes && shapes.is_none(),
         );
         let field_pipeline =
             field_pipeline(surface, &compose_layout, &field_layout, ground.is_some());
@@ -574,6 +575,7 @@ fn compose(
     uniform_entry: wgpu::BindGroupLayoutEntry,
     texture_entry: impl Fn(u32, bool) -> wgpu::BindGroupLayoutEntry,
     input: &wgpu::BindGroupLayout,
+    filter_ground_plume_metadata: bool,
 ) -> (wgpu::RenderPipeline, wgpu::BindGroup, wgpu::BindGroupLayout) {
     let device = surface.device;
     let mut sampled = [texture_entry(1, false), texture_entry(2, false)];
@@ -602,7 +604,7 @@ fn compose(
         label: Some(COMPOSE),
         source: wgpu::ShaderSource::Wgsl(
             format!(
-                "{}\n{}\n{}",
+                "const FILTER_GROUND_PLUME_METADATA: bool = {filter_ground_plume_metadata};\n{}\n{}\n{}",
                 include_str!("params.wgsl"),
                 concat!(include_str!("view.wgsl"), include_str!("stop_pixels.wgsl")),
                 include_str!("compose.wgsl")
