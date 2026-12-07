@@ -246,7 +246,7 @@ fn probe() {{
     let point = vec3({x:.2}, {y:.2}, {z:.2});
     let full = weather_threshold(point, shape, noise, vec4(0.0), 0.85, 0.5, true);
     let coarse = weather_threshold(point, shape, noise, vec4(0.0), 0.85, 0.5, false);
-    result = vec2(weather_heaped(point, full).x, weather_heaped(point, coarse).x);
+    result = vec2(weather_heaped(point, vec2(full, 0.0)).x, weather_heaped(point, vec2(coarse, 0.0)).x);
 }}
 "
         )

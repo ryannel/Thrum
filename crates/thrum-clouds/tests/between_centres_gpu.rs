@@ -210,7 +210,7 @@ fn integrate(@builtin(global_invocation_id) id: vec3<u32>) {
     for(var i = 0u; i < COUNTS[id.x]; i++) {
         let p = probe.xyz + vec3(0.0, probe.w * f32(i), 0.0);
         tau += procedural_density(p, 0.0, WINDOWS, shape, noise, p, vec4(0.0),
-            0.0, 0.0, VOLUME_OFFSET, 0.0).x;
+            0.0, 0.0, VOLUME_OFFSET, vec2(0.0)).x;
     }
     results[id.x] = tau * probe.w;
 }

@@ -403,7 +403,7 @@ pub(super) fn read_volume_sample(
 @group(0) @binding(2) var<storage, read_write> output: vec2<f32>;
 @compute @workgroup_size(1)
 fn probe() {{
-    output = weather_heaped(vec3({:.8}, {:.8}, {:.8}), 0.0);
+    output = weather_heaped(vec3({:.8}, {:.8}, {:.8}), vec2(0.0));
 }}
 ",
         point[0] as f32, point[1] as f32, point[2] as f32,
