@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "0915ca7fb262657a0301527742254465c8b61c84",
-          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -75,6 +75,30 @@
             "turns": 1
           },
           "at": "2026-12-06T20:56:43Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "3fe0766e45c446d87c8f3229d48697cbe8571a01",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass"
+          },
+          "summary": "WP1 passes all three items on Mac Metal and hardware Chrome WebGPU. Binding the version-2 shoulder fir (`FOREST-ASSETS` WP5) alongside the close spruce (`FOREST-ASSETS` WP4) and two supporting spruce companions gives the backlit walking stand layered crown depth and irregular sky openings through the approach, turn and held view, while planted roots hold still and branch and ground-shadow motion track the shared UV0 wind deformation. The matched capture-off comparison passes on both targets with cutout selected (`29.88 ms` Metal and `31.49 ms` Chrome median whole-frame GPU spans against `4.42 ms` and `4.59 ms` off, `1.017\u00d7` projected coverage ratio), and the earlier shadow-timestamp and wind-substitution holes in the cost checker remain closed.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 16297131,
+            "output": 74923,
+            "turns": 1
+          },
+          "at": "2026-12-07T16:14:50Z"
         }
       ],
       "authorised": {
@@ -103,6 +127,13 @@
           "output": 7602,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3fe0766e45c446d87c8f3229d48697cbe8571a01",
+        "review": ".orchestrate/evidence/VEGETATION/WP1-review.md",
+        "checked": "d34838f4272eabfcfd2d2ccb97892c3899d3c02e",
+        "at": "2026-12-07T16:14:50Z"
       }
     },
     "WP2": {

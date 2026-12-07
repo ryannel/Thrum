@@ -25,7 +25,7 @@
     {
       "id": "WP1",
       "name": "Walk around a wind-bent conifer and through its understory",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CULLING:WP3",
         "CONTENT-LOOP:WP9",
@@ -42,8 +42,8 @@
           "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md#builder-inspection-wp11-and-wp12--pass",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -52,8 +52,8 @@
           "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. At walking distance, do the delivered close spruce and mid-distance crown give the backlit stand the weight and layered silhouettes of the Mount Shann forest through the orbit and held view? 2. Do roots hold while branches move with different amplitudes and phases? 3. Do the colour and shadow silhouettes follow the same branches without detached shadows or trails?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md#builder-inspection-wp11-and-wp12--pass",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -61,8 +61,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP1-review.md",
           "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py stand --record .orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json"
         }
       ],
