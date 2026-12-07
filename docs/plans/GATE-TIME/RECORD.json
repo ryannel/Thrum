@@ -3236,7 +3236,31 @@
     },
     "WP29": {
       "definitions": "4ace179ab8bbbb23f4070a0211c47fcae42cd537d22869fb9a090cafd09c3624",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "7fcdcb1a3db0243fd6f1d8bbf54381cefa1e5de8",
+          "review": ".orchestrate/evidence/GATE-TIME/WP29-review.md",
+          "items": {
+            "WP29.1": "pass",
+            "WP29.2": "pass"
+          },
+          "summary": "WP29 passes both items. `./dev gpu-tests` dispatches the exact 858 displaced device cases from `.config/device-tests.tsv` (854 `workspace` cases across 13 packages plus the 4 `v1-game` `draw-probe` cases), filters touched or `-p` packages without pulling in reverse dependents, runs zero GPU work on empty or CPU-only selections, and withholds passes via up-front `IOAccelerator` / `THRUM_GPU_AVAILABLE` exit `75`, `THRUM_REQUIRE_GPU=1`, and JUnit `thrum-gpu-skip:` reconciliation. Hourly `ORCHESTRATE.md` scheduling partitions `gpu-tests` (`lock gpu`, `timeout 30m`, pre-enabling `exit 75`) and CPU-only `workspace-tests` (`./dev check-all`, 1,866 CPU cases, no GPU lock) cleanly within the ~2-hour detection budget while retaining pre-merge GPU coverage until WP32.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 8906305,
+            "output": 67856,
+            "turns": 1
+          },
+          "at": "2026-12-07T15:57:11Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 5 Must Fi",
@@ -3251,6 +3275,13 @@
         "effort": "medium",
         "observed": {},
         "cli": null
+      },
+      "done": {
+        "by": "review",
+        "commit": "7fcdcb1a3db0243fd6f1d8bbf54381cefa1e5de8",
+        "review": ".orchestrate/evidence/GATE-TIME/WP29-review.md",
+        "checked": "82091993e84a20413b8943a40d9fe54b309a52cd",
+        "at": "2026-12-07T15:57:11Z"
       }
     },
     "WP30": {
