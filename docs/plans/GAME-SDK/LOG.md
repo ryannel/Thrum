@@ -1589,3 +1589,9 @@
 
 - Hello derives its identity from the resolved prefab catalog and the typed content the world actually loaded. Each prefab entry covers starting component values, inherited variants and ordered children with named parts. Each content source identifies the registered type and folder. Its records carry the bytes read at startup, without a second file read. TestMatch loads each real catalog independently unless it needs to share explicit test fixtures.
 - On the Mac, SESSION refused changes to inherited health, child health, a child part name, the registered content folder and the selected record bytes before installing a baseline. With matching catalogs both peers read health 10, spawned parent and child health 12 and 4, and agreed at confirmed ticks. The named admission check passed all 12 cases and the SDK library run passed all 65. [Admission evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/third-review-identity.md)
+- 2026-12-07 WP5 fourth-review repair: Hello now includes the package-local simulation build and the
+  compiled action wire. TestMatch supplies only shared authored fixtures, and each boot loads and checks its
+  own file-backed content. On Mac, two collision builds of the same game disagreed on a rule-visible normal.
+  SESSION refused the other build before admission, and the matching build agreed on 20 advancing confirmed
+  ticks. The lobby setup edit and changed-file fixture control also passed.
+  [Admission evidence](../../../.orchestrate/evidence/GAME-SDK/WP5/build-admission/proof.md)
