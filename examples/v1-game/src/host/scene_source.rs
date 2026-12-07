@@ -39,36 +39,20 @@ fn aerosol(range: f64, exponent: f64) -> thrum_render::atmosphere::Aerosol {
 }
 
 #[derive(Clone, Copy)]
-enum ExitNightDepth {
-    Stock,
-    Candidate,
-}
-
-#[derive(Clone, Copy)]
-enum ExitLowSunContinuity {
-    Stock,
-    Candidate,
-}
-
-#[derive(Clone, Copy)]
 struct ExitNight {
     weight: f32,
 }
 
 impl ExitNight {
-    fn new(toward_sun_y: f32, enabled: bool) -> Self {
-        // Leave the authored twilight stop on the stock path. Join both
+    fn new(toward_sun_y: f32) -> Self {
+        // Leave the authored twilight stop on the daylight path. Join both
         // endpoints with zero slope so a running sky does not switch profiles.
         const NAUTICAL_END: f32 = -0.207_911_69; // sin(-12 degrees)
         const ASTRONOMICAL_END: f32 = -0.309_017; // sin(-18 degrees)
-        let weight = if enabled {
-            let t =
-                ((toward_sun_y - NAUTICAL_END) / (ASTRONOMICAL_END - NAUTICAL_END)).clamp(0.0, 1.0);
-            t * t * (3.0 - 2.0 * t)
-        } else {
-            0.0
-        };
-        Self { weight }
+        let t = ((toward_sun_y - NAUTICAL_END) / (ASTRONOMICAL_END - NAUTICAL_END)).clamp(0.0, 1.0);
+        Self {
+            weight: t * t * (3.0 - 2.0 * t),
+        }
     }
 
     fn aerial_gain(self) -> f32 {
@@ -501,7 +485,6 @@ pub struct GameScene {
     pub(super) cooked_rows: Option<thrum_asset_gpu::rows::CookedRows>,
     native_witness: thrum_render::synthetic::NativeWitness,
     content: GameContent,
-    exit_night_depth: ExitNightDepth,
     #[cfg(feature = "proving")]
     exit_entities: crate::ExitEntities,
     valley_stars: bool,
@@ -528,7 +511,6 @@ pub struct GameScene {
     pub(super) forced_storage_scale: Option<f32>,
     reconstruction: GameReconstruction,
     sun_shadow_profile: Option<(u32, f32)>,
-    low_sun_continuity: ExitLowSunContinuity,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
@@ -871,11 +853,6 @@ impl GameScene {
             },
             cooked_rows: None,
             content: setup.content,
-            exit_night_depth: if setup.exit_night_depth {
-                ExitNightDepth::Candidate
-            } else {
-                ExitNightDepth::Stock
-            },
             #[cfg(feature = "proving")]
             exit_entities: setup.exit_entities,
             valley_stars: !setup.content.is_field() && setup.valley_stars,
@@ -912,13 +889,6 @@ impl GameScene {
             native_witness: native_witness_selection(),
             reconstruction: setup.reconstruction,
             sun_shadow_profile: setup.sun_shadow_profile,
-            low_sun_continuity: if setup.content == GameContent::Exit
-                && setup.exit_low_sun_continuity
-            {
-                ExitLowSunContinuity::Candidate
-            } else {
-                ExitLowSunContinuity::Stock
-            },
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
@@ -958,9 +928,6 @@ impl GameScene {
             GameContent::Field => field_scene(extent, setup.field_meshes)?,
             GameContent::Exit => {
                 let mut scene = crate::exit_scene::scene()?;
-                scene.view = scene
-                    .view
-                    .with_low_sun_continuity(setup.exit_low_sun_continuity);
                 if setup.valley_stars {
                     let catalogue = &star_catalogue::HARVARD;
                     #[cfg(feature = "proving")]
@@ -1272,10 +1239,6 @@ impl SceneSource<PublishedPage> for GameScene {
         }
         .with_celestial_epoch(cut_epoch)
         .with_native_witness(self.native_witness)
-        .with_low_sun_continuity(
-            self.forest_phase.get().is_some()
-                || matches!(self.low_sun_continuity, ExitLowSunContinuity::Candidate),
-        )
         .with_display_overlay(self.display_overlay)
         .with_jitter_sequence(0, [640, 360])
         .with_reconstruction(self.reconstruction != GameReconstruction::Off);
@@ -1327,13 +1290,8 @@ impl SceneSource<PublishedPage> for GameScene {
         } else {
             sun
         };
-        let exit_night = (self.content == GameContent::Exit).then(|| {
-            ExitNight::new(
-                sun.toward_sun[1],
-                self.forest_phase.get().is_some()
-                    || matches!(self.exit_night_depth, ExitNightDepth::Candidate),
-            )
-        });
+        let exit_night =
+            (self.content == GameContent::Exit).then(|| ExitNight::new(sun.toward_sun[1]));
         let haze = self.ground_aerosol.get();
         #[cfg(feature = "proving")]
         let haze = self.haze.or(haze);
@@ -1395,25 +1353,26 @@ mod tests {
 
     #[test]
     fn exit_night_depth_leaves_twilight_and_day_unchanged_and_eases_into_deep_night() {
-        let policy = |sun_y, enabled| {
-            let night = super::ExitNight::new(sun_y, enabled);
+        let policy = |sun_y| {
+            let night = super::ExitNight::new(sun_y);
             (night.incident_policy(sun_y), night.aerial_gain())
         };
-        assert!(!crate::GameSetup::default().exit_night_depth);
+        // Down to nautical dusk the exit keeps the daylight camera and air.
+        let daylight = |sun_y: f32| (((1.15 * (sun_y / 0.65).clamp(0.0, 1.0) - 0.6), -5.1), 1.0);
         for sun_y in [-0.207_911_69, -0.08, 0.0, 0.65, 1.0] {
-            assert_eq!(policy(sun_y, true), policy(sun_y, false));
+            assert_eq!(policy(sun_y), daylight(sun_y));
         }
-        let ((stock_compensation, stock_limit), stock_gain) = policy(-1.0, false);
-        let full = policy(-1.0, true);
+        let ((stock_compensation, stock_limit), stock_gain) = daylight(-1.0);
+        let full = policy(-1.0);
         let ((full_compensation, full_limit), full_gain) = full;
-        let ((eased_compensation, eased_limit), eased_gain) = policy(-0.25, true);
+        let ((eased_compensation, eased_limit), eased_gain) = policy(-0.25);
         assert!(full_compensation > eased_compensation && eased_compensation > stock_compensation);
         assert!(full_limit < eased_limit && eased_limit < stock_limit);
         assert!(full_gain > eased_gain && eased_gain > stock_gain);
-        assert_eq!(full, policy(-0.4, true));
+        assert_eq!(full, policy(-0.4));
         let mut previous = (stock_limit, stock_gain);
         for step in 1_u16..=100 {
-            let ((_, limit), gain) = policy(-0.2 - f32::from(step) / 800.0, true);
+            let ((_, limit), gain) = policy(-0.2 - f32::from(step) / 800.0);
             assert!(limit <= previous.0 && previous.0 - limit < 0.065);
             assert!(gain >= previous.1 && gain - previous.1 < 0.06);
             previous = (limit, gain);
@@ -1682,7 +1641,6 @@ mod tests {
             cooked_rows: None,
             native_witness: thrum_render::synthetic::NativeWitness::Off,
             content: scene::GameContent::Grid,
-            exit_night_depth: super::ExitNightDepth::Stock,
             #[cfg(feature = "proving")]
             exit_entities: crate::ExitEntities::Draw,
             valley_stars: true,
@@ -1707,7 +1665,6 @@ mod tests {
             temporal_inputs: false,
             reconstruction: GameReconstruction::Off,
             sun_shadow_profile: None,
-            low_sun_continuity: super::ExitLowSunContinuity::Stock,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]

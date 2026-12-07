@@ -632,8 +632,7 @@ impl AtmospherePrepared {
             self.aerial_sky_dirty || self.pending_aerial_dependencies != self.aerial_dependencies;
         let age = self.aerial_age.saturating_add(1);
         let cadence = self.aerial_quality.knobs()[0].value;
-        let solar_stale = view.low_sun_continuity()
-            && aerial_sun_stale(self.resident_aerial_sun, frame.toward_sun);
+        let solar_stale = aerial_sun_stale(self.resident_aerial_sun, frame.toward_sun);
         if self.validity & AERIAL_VALID == 0
             || (dirty && (age >= cadence || view.history_reset() || solar_stale))
         {

@@ -12,17 +12,6 @@ case "$mode" in
   --dev) web=v1-game-web-dev; set -- --features dev-material ;;
   *) echo "usage: build.sh [--proving|--dev]" >&2; exit 2 ;;
 esac
-# Internal exit candidate. Keep the registered WebGPU defaults unless selected.
-case "${THRUM_SDR_HIGHLIGHT_DETAIL:-0}" in
-  0) ;;
-  1) set -- "$@" --features thrum-render/sdr-highlight-detail ;;
-  *) echo "THRUM_SDR_HIGHLIGHT_DETAIL must be 0 or 1" >&2; exit 2 ;;
-esac
-case "${THRUM_STATIONARY_COVERAGE:-0}" in
-  0) ;;
-  1) set -- "$@" --features thrum-render/stationary-coverage ;;
-  *) echo "THRUM_STATIONARY_COVERAGE must be 0 or 1" >&2; exit 2 ;;
-esac
 build_root=${CARGO_TARGET_DIR:-target}
 # A qualification can retain its own page while continuing to share Cargo's build cache.
 web_output=${THRUM_V1_WEB_OUTPUT:-"$build_root/$web"}

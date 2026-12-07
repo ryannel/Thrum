@@ -509,9 +509,7 @@ impl ViewVolume {
                 && frame.provider_epochs == provider_epochs
                 && frame.view.history_epoch() == view.history_epoch()
                 && !view.history_reset()
-                && !(self.medium.is_some()
-                    && view.low_sun_continuity()
-                    && twilight_history_stale(frame.toward_sun, toward_sun))
+                && !(self.medium.is_some() && twilight_history_stale(frame.toward_sun, toward_sun))
         });
         let previous_view = previous.map_or(view, |frame| &frame.view);
         let eye = glam::Vec3::from_array(view.camera_position());

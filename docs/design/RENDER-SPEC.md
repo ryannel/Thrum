@@ -489,7 +489,7 @@ advance history. Future reconstruction retains the sample with its accepted imag
 Display selection is independent of metering. Default `Reinhard` preserves `C_e=e*L`,
 `C_t=C_e/(1+Y(C_e))`, `C_d=C_t/max(1,max(C_t.r,C_t.g,C_t.b))` and existing diagnostic pixels.
 The game selects `NeutralHighlights`: identity below peak `K=0.76`; above it, with `P=max(C_e)`,
-`N=1-(1-K)^2/(P+1-2K)`, `g=1/(1+0.15*(P-N))`, `C_d=N*mix(white,C_e/P,g)`.
+`N=1-(1-K)^2/(P+1-2K)`, `g=1/(1+0.15*(P-N))` and the SDR peak `D` below, `C_d=D*mix(white,C_e/P,g)`.
 This uses [Khronos's highlight shoulder/desaturation](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral)
 without the material/Fresnel shadow offset; it is not a standard PBR Neutral reproduction or material-colour guarantee.
 Evaluate black first and branch before computing reciprocal peak; the reciprocal formulation handles every checked
@@ -499,17 +499,17 @@ and scene-linear colour remain untouched. `[0,1]` is relative to SDR display whi
 before SDR compression. [GT7's 2025 display pipeline](https://www.polyphony.co.jp/publications/) is a later cross-display
 reference requiring explicit display nits and output gamut, rather than an undeclared replacement here.
 
-The internal `sdr-highlight-detail` candidate retains the same knee, resolved exposure and
-colour retention `g`. For `P>K`, its peak is
-`D=0.90-(0.90-K)^2/(P+0.90-2K)+0.10*smoothstep(16.68,17.22,log2(P))`.
+The SDR shoulder keeps the knee, resolved exposure and colour retention `g`. For `P>K`,
+its peak is `D=0.90-(0.90-K)^2/(P+0.90-2K)+0.10*smoothstep(16.68,17.22,log2(P))`.
 The first term rejoins the foot at unit slope. The last tenth of display-linear white
 gives very high exposed radiances multiple 8-bit codes without requiring dither. The stop
 window is a scene-wide calibration from the held clear Sun, not a light or position test.
 At H=1 the SDR and float paths both use `D`; between H=1 and H=2 the float path blends
 `D` into `N` using `smoothstep(1,2,H)`, then adds the unchanged extended-range lift.
-H=2 and above retain the reviewed float curve. The feature adds shoulder arithmetic to
-one existing pass with no extra resource, transfer or exposure flag. The default stays
-registered until the [exit reference review](../plans/ARCHITECTURE.md#ruling-on-the-wp8-retake).
+H=2 and above retain the reviewed float curve built on `N`. The shoulder adds arithmetic to
+one existing pass with no extra resource, transfer or exposure flag. It ships by default since
+the [exit reference review](../plans/ARCHITECTURE.md#ruling-on-the-wp8-retake), which refreshed the
+registered SDR references it moves.
 
 Encode `C_d` to sRGB for the spatial filter, decode its result to
 display-linear for UI composition, then encode the selected output once,

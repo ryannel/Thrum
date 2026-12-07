@@ -296,7 +296,7 @@ fn read_float_target(
     use wgpu::util::DeviceExt as _;
 
     let source = format!(
-        "const SDR_HIGHLIGHT_DETAIL: bool = true;\n{}\nconst WIDTH: u32 = {width}u;\n{}",
+        "{}\nconst WIDTH: u32 = {width}u;\n{}",
         include_str!("../../src/synthetic/display/neutral_highlights.wgsl"),
         r"
 struct Sample {

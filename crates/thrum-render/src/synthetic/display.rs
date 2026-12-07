@@ -66,25 +66,13 @@ pub(super) fn display_selectors(tone_map: SdrToneMap, overlay: DisplayOverlay) -
     tone_map as u32 | (overlay as u32) << DISPLAY_OVERLAY_SHIFT
 }
 
-macro_rules! display_shader {
-    ($detail:literal) => {
-        concat!(
-            "const SDR_HIGHLIGHT_DETAIL: bool = ",
-            $detail,
-            ";\n",
-            wgsl!("synthetic/display/srgb.wgsl"),
-            "\n",
-            wgsl!("synthetic/display/neutral_highlights.wgsl"),
-            "\n",
-            wgsl!("synthetic_display.wgsl"),
-        )
-    };
-}
-
-#[cfg(feature = "sdr-highlight-detail")]
-pub(crate) const SHADER: &str = display_shader!("true");
-#[cfg(not(feature = "sdr-highlight-detail"))]
-pub(crate) const SHADER: &str = display_shader!("false");
+pub(crate) const SHADER: &str = concat!(
+    wgsl!("synthetic/display/srgb.wgsl"),
+    "\n",
+    wgsl!("synthetic/display/neutral_highlights.wgsl"),
+    "\n",
+    wgsl!("synthetic_display.wgsl"),
+);
 
 pub(crate) const DISPLAY_REFERRED_SHADER: &str = concat!(
     wgsl!("synthetic/display/srgb.wgsl"),

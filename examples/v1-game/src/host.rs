@@ -124,10 +124,6 @@ pub struct GameSetup {
     /// Initial display diagnostic; TemporalInputs also prepares stored reconstruction inputs.
     #[cfg(feature = "proving")]
     pub display_overlay: DisplayOverlay,
-    /// Opt in to the exit’s deeper night exposure and stronger aerial perspective.
-    pub exit_night_depth: bool,
-    /// Opt in to the exit’s low-Sun terrain and aerial continuity.
-    pub exit_low_sun_continuity: bool,
     /// Main view's Sun shadow method.
     pub sun_shadow_method: SunShadowMethod,
     /// Optional Sun cascade count and coarsest radius in metres.
@@ -212,8 +208,6 @@ impl Default for GameSetup {
             reconstruction: GameReconstruction::Off,
             #[cfg(feature = "proving")]
             display_overlay: DisplayOverlay::Off,
-            exit_night_depth: false,
-            exit_low_sun_continuity: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_shadow_profile: None,
             sun_penumbra: false,

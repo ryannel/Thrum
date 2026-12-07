@@ -1,4 +1,4 @@
-//! Draw the production display entry points, with the WP24 selection enabled.
+//! Draw the production display entry points.
 use thrum_test_support::readback::{Mip, Readback};
 use wgpu::util::DeviceExt as _;
 
@@ -17,14 +17,9 @@ impl<'a> DisplayAttachment<'a> {
             .into_iter()
             .find(|(name, _)| *name == "Display")
             .expect("composed present shader");
-        let source = source.replace(
-            "const SDR_HIGHLIGHT_DETAIL: bool = false;",
-            "const SDR_HIGHLIGHT_DETAIL: bool = true;",
-        );
-        assert!(source.contains("const SDR_HIGHLIGHT_DETAIL: bool = true;"));
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("selected display transform"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
+            label: Some("production display transform"),
+            source: wgpu::ShaderSource::Wgsl(source),
         });
         Self {
             device,

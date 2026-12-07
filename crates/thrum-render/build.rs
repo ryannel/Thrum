@@ -161,7 +161,9 @@ fn main() {
             ),
             (
                 "STATIONARY_COVERAGE",
-                u32::from(std::env::var_os("CARGO_FEATURE_STATIONARY_COVERAGE").is_some()),
+                // The shipping resolve keeps supported stationary coverage. The
+                // hardware TAAU fixture also compiles 0 as its stock comparison.
+                1,
             ),
         ],
         &[],

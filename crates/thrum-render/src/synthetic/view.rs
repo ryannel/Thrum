@@ -86,7 +86,6 @@ pub struct SyntheticView {
     sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "creation-counters")]
     sun_shadow_readback: SunShadowReadback,
-    low_sun_continuity: bool,
 }
 
 impl Default for SyntheticView {
@@ -124,7 +123,6 @@ impl Default for SyntheticView {
             sun_shadow_profile: None,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
-            low_sun_continuity: false,
         }
     }
 }
@@ -270,7 +268,6 @@ impl SyntheticView {
             sun_shadow_profile: None,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
-            low_sun_continuity: false,
         })
     }
 
@@ -304,18 +301,6 @@ impl SyntheticView {
     #[cfg(feature = "creation-counters")]
     pub(super) fn sun_shadow_readback(&self) -> bool {
         self.sun_shadow_readback == SunShadowReadback::Enabled
-    }
-
-    /// Select the candidate low-Sun terrain filter and aerial freshness bound.
-    /// The emitter, nearby mapped contact shadows and ordinary default remain unchanged.
-    #[must_use]
-    pub fn with_low_sun_continuity(mut self, enabled: bool) -> Self {
-        self.low_sun_continuity = enabled;
-        self
-    }
-
-    pub(crate) fn low_sun_continuity(&self) -> bool {
-        self.low_sun_continuity
     }
 
     /// Select one checked scene-to-display exposure for this view. The
