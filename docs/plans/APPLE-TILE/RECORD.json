@@ -1115,7 +1115,31 @@
     },
     "WP18": {
       "definitions": "d6d5d5360abc46ab8fedacdb912ac4e577efe1cff30baeb680c23d8f98830961",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ae082979bf6d49e22a892db4b9f654db5b30ce3b",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP18-review.md",
+          "items": {
+            "WP18.1": "pass",
+            "WP18.2": "pass"
+          },
+          "summary": "WP18 promotes all four reviewed exit repairs (`APPLE-PRESENTATION` WP24 SDR highlight shoulder, WP25+WP26 stationary TAAU coverage with opaque crossing guard, `ATMOSPHERE` WP21 moonless exit night depth, and WP22 low-Sun aerial and twilight continuity) into the shipping Portable Metal, Apple tile, and Chrome recipes and retires every temporary switch. Independent verification across all 52 native records and 1,924 \u00d7 6 Chrome arm records confirms exact sample and eight-word exposure identity with zero unexplained pixels, while fresh reviewer Metal and Chrome runs on `ae082979bf6d` (`ebc3c0811517`) reproduce all 42 native exact comparisons, the hardware Chrome TAAU fixtures, and the six-stop SDR and `H=2` EDR exit controls. Both items pass with no Must Fix findings.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 28424572,
+            "output": 82722,
+            "turns": 1
+          },
+          "at": "2026-12-07T23:13:24Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
@@ -1143,6 +1167,13 @@
           "output": 19481,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ae082979bf6d49e22a892db4b9f654db5b30ce3b",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP18-review.md",
+        "checked": "ebc3c0811517069ac033a82f00a3e6711b13c71b",
+        "at": "2026-12-07T23:13:24Z"
       }
     }
   },

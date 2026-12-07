@@ -610,7 +610,7 @@
     {
       "id": "WP18",
       "name": "The reviewed exit lighting and SDR highlights ship with verified references",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "APPLE-PRESENTATION:WP24",
         "APPLE-PRESENTATION:WP25",
@@ -627,8 +627,8 @@
           "ask": "Do the native matrices and four Chrome sets use the original sample identities? Do the isolated arms explain all changes at each tap and any changed exposure value under the WP8 retake ruling? Do the combined ordinary exit controls retain the SDR and H=2 cores, moonless depth, continuous dawn and dusk and stable held Chrome scatter?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP18/ATTRIBUTION.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP18-review.md"
         },
         {
           "id": "WP18.2",
@@ -638,8 +638,8 @@
           "check": "python3 scripts/exact_baselines.py guard",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP18/VERIFICATION.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP18-review.md"
         }
       ],
       "failed_reviews": 0,
