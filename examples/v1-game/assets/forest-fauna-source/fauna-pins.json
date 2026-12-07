@@ -3,135 +3,137 @@
   "licence": "MIT",
   "targets": {
     "mac-metal": {
-      "audition_generation_1": "d4a6fcf5a8a835aa25ea4b407e5f42f1fb53a4c65dbc578dd370df1632469652"
+      "audition_generation_1": "98fce309648464e618b76871d859f41fccbd49aaa934c137a4a34f6c5efddf4c"
     },
     "chrome-webgpu": {
-      "audition_generation_1": "d4a6fcf5a8a835aa25ea4b407e5f42f1fb53a4c65dbc578dd370df1632469652"
+      "audition_generation_1": "98fce309648464e618b76871d859f41fccbd49aaa934c137a4a34f6c5efddf4c"
     }
   },
   "portable_delivery": {
     "metrics": {
       "deer_idle_max_hoof_y_err_m": 0.0,
-      "deer_walk_max_stance_slip_m": 5e-05,
+      "deer_walk_loop_wrap_slip_mm": 0.553,
       "deer_drink_max_hoof_y_err_m": 0.0,
-      "deer_drink_min_muzzle_y_m": 0.0672,
-      "deer_drink_max_jaw_deg": 17.76,
-      "bird_folded_width_m": 0.2403,
-      "bird_glide_wingspan_m": 1.2452,
-      "bird_flap_max_wingspan_m": 1.2398
+      "deer_drink_min_muzzle_y_m": 0.0879,
+      "deer_drink_max_jaw_deg": 16.04,
+      "deer_drink_min_carpus_deg": 148.1,
+      "bird_folded_deformed_width_m": 0.2541,
+      "bird_glide_wingspan_m": 1.2519,
+      "bird_flap_max_wingspan_m": 1.2591,
+      "bird_audition_max_sh_step_deg": 9.26
     },
     "products": {
       "bird/clip": {
         "profile": "portable",
-        "hash": "0201bb9d727b533345f08c613418ec51b87498e665019b07a3ee22d117d6d69d",
-        "bytes": 250560,
+        "hash": "aac085c82cba13f4a519038f95eb8d2bd764167b4e5a409543ea18ed96d8e2bb",
+        "bytes": 475040,
         "kind": 10,
-        "file_sha256": "3e75b60dddbbe0620f54232001f773ce9b82c95365127129a1bf9216273f786a"
+        "file_sha256": "aab8ce176cacedc74b7b744ad314b6eebfa4adddbce8847aaba6128c397f294f"
       },
       "bird/skeleton": {
         "profile": "portable",
-        "hash": "ec1bbff7f1d1e9339ff8e2efb9cf896a48568b1d60fed725646fe1411cf28cf6",
+        "hash": "0a8fe9c75c760873da5ea22c44e2f30bee6a210e47b2898caf4a355b5b275341",
         "bytes": 3348,
         "kind": 8,
-        "file_sha256": "622cdfcbdda252bc324d4bcf7284bda6d22eca0da8107f0ec7c99a34098014f9"
+        "file_sha256": "33206821e6878acd3381a8953d30cf80d86de4b258ffcdd714acc056bcf3c601"
       },
       "bird/skin": {
         "profile": "portable",
-        "hash": "15600f6d4579eb45459d7705d48c4c5eb95ed775fcdd5185fef0610dadaf5682",
-        "bytes": 667552,
+        "hash": "8bb8a29ae00bf9e0844e34973bdee3c52400011361b944b580f7f4968a75143f",
+        "bytes": 719732,
         "kind": 9,
-        "file_sha256": "dc19187d7a169527f84a54d4a8ee1f199a0f3d8656662bfc9456f53f376348c3"
+        "file_sha256": "9389e3d09c0bea652f7f56f13f124737af2f94c4dad1f5f85ba6411ead9e4a6b"
       },
       "bird_flap/clip": {
         "profile": "portable",
-        "hash": "ac9ea5b6bab878d1dfda728bb7f6fac9ba86718d45c1c39647f5f29703c8aa7e",
-        "bytes": 40800,
+        "hash": "bc024186f50515eafa86c3149dd01d82d1e84b8c95f3d214594c6e09b066be79",
+        "bytes": 38960,
         "kind": 10,
-        "file_sha256": "30592e38549232564cbe9e459167bfb8ec9fdc2ecc84e1814fedda1ba316638f"
+        "file_sha256": "2ffaa0b65cd3d3b28a44333c6f9e691fb9390f99ad4460c7d03cbf75cebef439"
       },
       "bird_glide/clip": {
         "profile": "portable",
-        "hash": "16bd628523a2c6eb72e4c6702feb1d946df726a16446ce4f3d5541a31df171a2",
-        "bytes": 111640,
+        "hash": "cb58aa2c3cc8a9d3252c57219e2d46279809accacf152c188202ff20031b2861",
+        "bytes": 110720,
         "kind": 10,
-        "file_sha256": "21ae6904e9e4adddc507b7d163284e053dab0d447a02950baf9de4c5cbc6f060"
+        "file_sha256": "e369317fcf9a82354cd4a53daaf71a70e179f46f611a092cf9544387fc9ec957"
       },
       "bird_plumage": {
         "profile": "portable",
-        "hash": "de2e87a62f525ffd635129e8047bf0ec0d146041ddcfd615be7ae568938601a8",
+        "hash": "28a3e225671282ead0a6a52212ab7e4f1e6a65192b5ceb8a03c105a6f7239495",
         "bytes": 5592840,
         "kind": 2,
-        "file_sha256": "1b826f96a3c3ac449754fda355bf358a8b246aaf51ed899e18ec24ba57dcf913"
+        "file_sha256": "5456f6ff1f565f2080c5e6aaff7931d8ab4724e5dfeea18cc2fe8df65bc34cf1"
       },
       "bird_plumage_normal": {
         "profile": "portable",
-        "hash": "f24d50fd000e73e971ed24cdc73a556b5107005ed7038fd69657ddb5ebd13464",
+        "hash": "950f62feabce13889e6c557b5a2d783db7a8207f29d1d89b77deb2dc788c4b3d",
         "bytes": 5592840,
         "kind": 2,
-        "file_sha256": "a36f304455bd86198f616fac6b65e1b89bdc6fe518acdc029f31b37ea2e590ed"
+        "file_sha256": "abb160e77f953c0923ac69a74442ac28114fece53447617bd32b151b53ba41b3"
       },
       "bird_takeoff/clip": {
         "profile": "portable",
-        "hash": "756b0cf72d79eb1d5bf9bc73925b059fcc6d279ae1e5df8632dfc1f986c8acae",
+        "hash": "6ec95cdbce72aecca86bc02aeb0d2055ea47ecb5b7a34668b38b7d273982b82f",
         "bytes": 100600,
         "kind": 10,
-        "file_sha256": "363cb4d4905102eb94139d3bd7216b27771bf2cb3e9f69b6d51c149782611017"
+        "file_sha256": "f83fb9e2d69f1cb4383087566f1007845342320bdcd78ba41ae0518c117524df"
       },
       "deer/clip": {
         "profile": "portable",
-        "hash": "42be385ee1eac38885ccd095b27489c3cbfabfcd2bebe868d64e36d16cc6a08c",
-        "bytes": 532760,
+        "hash": "847d297dff2dc4ae00623c9add89977c53daa9275dbfa90d2084e916039d51ef",
+        "bytes": 598880,
         "kind": 10,
-        "file_sha256": "71e37472c3b36b45a3575b04e7485d3efc3ca7c50dabd7fb6d246e53b1ac9b8a"
+        "file_sha256": "69327f0c77f74ff063b35fdbce80a1e442ea0469d520f42cfc7d817808352c22"
       },
       "deer/skeleton": {
         "profile": "portable",
-        "hash": "de7049383eb19de6f158540793bafb31c0373266f052698b5bfb1114f2771a5b",
-        "bytes": 3908,
+        "hash": "3bd3f818d20db3bc09e70703bedec3c61547522f4ac964dbbb58210e73d79aee",
+        "bytes": 4188,
         "kind": 8,
-        "file_sha256": "55f8b2a3cb98928541fe9c4d5c071baa9b59e384b991d68535857144d4235593"
+        "file_sha256": "8fd44b4477d79133e901664161660f2f3eb66cb37253f55a2e4c8cc44f961c47"
       },
       "deer/skin": {
         "profile": "portable",
-        "hash": "cb01694564928d6f9d04d1771913004515bb66c932f7b8fb4a044dd0f928f5df",
-        "bytes": 596128,
+        "hash": "10a25ab2eed5616008f6a12f5e7bc9dd606ea052e99b279405a3df0195d27f3b",
+        "bytes": 759128,
         "kind": 9,
-        "file_sha256": "6d7de1aee299bf2a97f36e706c8091ea4e6473aaae188ba7ef4bc5ec1610720a"
+        "file_sha256": "c4affdd5b83cb7cd8ad089d2ffc04816a1539b6542224c38d0b62681a71724df"
       },
       "deer_coat": {
         "profile": "portable",
-        "hash": "da17f0718f90b6a1d4eef21510975160427cfc791909ed1f4708df8d4ecfb680",
+        "hash": "4f3313b9498f459deed4274a8c50c7261faa85d85723f61945fb622ffd759a9d",
         "bytes": 5592840,
         "kind": 2,
-        "file_sha256": "41d8217e9880d8f8e289a1c68ca620c77cc1b535954e7fb00839ec379e4d0279"
+        "file_sha256": "437b8a512d126fb34b19349c8ca79b8574124f9d36c83c8c358dc7d017f7c74f"
       },
       "deer_coat_normal": {
         "profile": "portable",
-        "hash": "ee774797a31c69e555c59c5fbb2584abc1f637ffe3a20075a949b5a81fcc5cb8",
+        "hash": "0ca5de26a5a329da20dc03720caf7f54d78c514264f2c85401dc24ab1fb61183",
         "bytes": 5592840,
         "kind": 2,
-        "file_sha256": "f6b24dcde5a2bd56f399330227811c14073852516c128ee8fef88d03742bd629"
+        "file_sha256": "c56c477924129ca519a5c9c0f0e3ee899d114696a8e691fcec1bbee80d9b5d6b"
       },
       "deer_drink/clip": {
         "profile": "portable",
-        "hash": "acbdf26ffb8dc0267243c5d4dd46cd4538ee5eaa5fd9d70d45c9ac2235a22584",
-        "bytes": 286520,
+        "hash": "73201a736b6acff194c0a45c8c8c4ecff5aa1104d1582186956997ea85107174",
+        "bytes": 307720,
         "kind": 10,
-        "file_sha256": "9292c4882ff4b79b35c62b780251d81fe257e365afcb4ad8779410ac1a635375"
+        "file_sha256": "0e12c4ab9d9500ae42ece84468badb443926c9b24212104ae275c24cf04fa2ee"
       },
       "deer_idle/clip": {
         "profile": "portable",
-        "hash": "ea8bd896478687a7324fbfce4dde621c7bd3804d1ce176ed2a1fa78c13e171c1",
-        "bytes": 156920,
+        "hash": "db3f4b12831b7a3d3d9edbc80f3dcfa16c4df61dbb63564c150de25eaa70eb77",
+        "bytes": 167360,
         "kind": 10,
-        "file_sha256": "6fbed40961ce075c05bac27dfcb3d3a6087120ad619f497d0cfc35b043de89f3"
+        "file_sha256": "e4f5e8efd98b0c06a2a65c3d5a76221fd2bd8be9768f3b80c70a220d5a07381a"
       },
       "deer_walk/clip": {
         "profile": "portable",
-        "hash": "fbe3ffef6f8d504dc2a1525922c1a7da82576931caa21fb74cafed2e803dfa52",
-        "bytes": 92120,
+        "hash": "a880450c6d4ecb1ec02e36f3d8714ba9276748df4725fe6cd01e6ae7cd55baec",
+        "bytes": 97760,
         "kind": 10,
-        "file_sha256": "406cd87ddb6eedd8050c14c68880f3e70a19f23438381f556e92cd109695ab50"
+        "file_sha256": "31845e07ec2b512b41ba447ca586a0213a40d7cfe7737c0f5accd9fe084a63b7"
       }
     },
     "rights_clearance": {
@@ -141,28 +143,28 @@
     },
     "editable_sources": {
       "fauna.json": {
-        "bytes": 3172,
-        "sha256": "82fa8f7b83a7100a2d49f8ece52781dcec5bc41904de122abacf33e407920508"
+        "bytes": 3288,
+        "sha256": "faf65a2c79a9cbbca5156e876bef77c9404567a9577d20b27feb6be1bc771ae6"
       },
       "mesh_utils.py": {
-        "bytes": 14623,
-        "sha256": "a949ede10f74e7f31091f301f5ddaea24d6667268f517e2a855f384eaed5b0a2"
+        "bytes": 17763,
+        "sha256": "1a75404480e2daa76c73905c6965522628599250382095c17da2c737c5a2103f"
       },
       "build_deer.py": {
-        "bytes": 41496,
-        "sha256": "b80333538188fe7fed4d8484824491820006a0a88d1bf9e08b71db48e864bb91"
+        "bytes": 43856,
+        "sha256": "3416b538b658a7dbf9de1c848e73fae53ae87b01e6db0d8eeb75ff1bfa3d4d17"
       },
       "build_bird.py": {
-        "bytes": 30459,
-        "sha256": "227a3ca8d78736e95130fde1e3fefe0681f50881ff9d551816e908f48e723f2a"
+        "bytes": 33912,
+        "sha256": "79979fac95ed7afe3f520dfb25c66e7fe434f8bf0c2413b8e2fd97d8083b02ba"
       },
       "build_fauna.py": {
         "bytes": 2351,
         "sha256": "0bc9fb6439adfad496b03aaae295ce4eac6db7dc7846562dad001403597ee332"
       },
       "verify_fauna.py": {
-        "bytes": 10516,
-        "sha256": "418e618940019e1da2e6f3a4f777a2ebafd351ac2e612484a161462c14ba433c"
+        "bytes": 13799,
+        "sha256": "94bb2ee5776e2349b2ab0aa5b281c8683991a74b6929826bf43d3ffe7c5c1a20"
       },
       "restore.py": {
         "bytes": 4277,
@@ -176,62 +178,73 @@
       "numpy": "2.3.4",
       "deer": {
         "species": "Woodland roe/fallow deer buck",
-        "joints": 27,
-        "vertices": 7032,
-        "triangles": 12152,
+        "joints": 29,
+        "vertices": 8728,
+        "triangles": 16690,
         "blend": "deer_master.blend",
         "gltf": "deer.gltf",
         "albedo": "deer_coat.png",
         "normal": "deer_coat_normal.linear.png",
-        "drink_min_muzzle_y_m": 0.0672,
-        "drink_max_jaw_deg": 17.76,
+        "drink_min_muzzle_y_m": 0.0879,
+        "drink_max_jaw_deg": 16.04,
+        "drink_min_foreleg_carpus_deg": 148.1,
         "drink_max_hoof_y_err_m": 0.0,
         "clips": {
           "idle": {
             "file": "deer_idle.thanim",
-            "start_s": 0.0,
-            "duration_s": 2.4
+            "duration_s": 2.4,
+            "frames": 144
           },
           "walk": {
             "file": "deer_walk.thanim",
-            "start_s": 2.4,
             "duration_s": 1.4,
+            "frames": 84,
             "stride_m": 0.46
           },
           "drink": {
             "file": "deer_drink.thanim",
-            "start_s": 3.8,
-            "duration_s": 4.4
+            "duration_s": 4.4,
+            "frames": 265
+          },
+          "audition": {
+            "file": "deer.thanim",
+            "duration_s": 8.6,
+            "frames": 516
           }
         }
       },
       "bird": {
         "species": "Woodland red-tailed hawk",
         "joints": 23,
-        "vertices": 7995,
-        "triangles": 12968,
+        "vertices": 8449,
+        "triangles": 14895,
         "blend": "bird_master.blend",
         "gltf": "bird.gltf",
         "albedo": "bird_plumage.png",
         "normal": "bird_plumage_normal.linear.png",
-        "folded_width_m": 0.2403,
-        "glide_wingspan_m": 1.2452,
-        "flap_max_wingspan_m": 1.2398,
+        "folded_deformed_width_m": 0.2541,
+        "glide_wingspan_m": 1.2519,
+        "flap_max_wingspan_m": 1.2591,
         "clips": {
           "takeoff": {
             "file": "bird_takeoff.thanim",
-            "start_s": 0.0,
-            "duration_s": 1.8
+            "duration_s": 1.8,
+            "frames": 109
           },
           "flap": {
             "file": "bird_flap.thanim",
-            "start_s": 1.8,
-            "duration_s": 0.72
+            "duration_s": 0.7,
+            "frames": 42
           },
           "glide": {
             "file": "bird_glide.thanim",
-            "start_s": 2.52,
-            "duration_s": 2.0
+            "duration_s": 2.0,
+            "frames": 120
+          },
+          "audition": {
+            "file": "bird.thanim",
+            "duration_s": 8.6,
+            "frames": 516
           }
         }
       }

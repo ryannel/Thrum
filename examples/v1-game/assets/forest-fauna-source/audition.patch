@@ -1,8 +1,8 @@
 diff --git a/examples/clearing/src/gait.rs b/examples/clearing/src/gait.rs
-index 48fc2266e..705dedb7d 100644
+index 48fc2266e..4199d262c 100644
 --- a/examples/clearing/src/gait.rs
 +++ b/examples/clearing/src/gait.rs
-@@ -1,65 +1,98 @@
+@@ -1,65 +1,81 @@
 -//! Playback ranges authored by the clearing fixture generator. The rig stays in place.
 +//! Timeline drivers for the FOREST-ASSETS WP3 deer and woodland hawk audition.
  use thrum_asset_gpu::AnimationSample;
@@ -16,49 +16,60 @@ index 48fc2266e..705dedb7d 100644
 -const TRANSITION: f32 = 1.6;
 -const RAMP: f32 = 0.6;
 -const SPEED: f32 = 0.35 / (0.66 * CYCLE);
-+const DEER_IDLE_DUR: f32 = 2.4;
-+const DEER_WALK_START: f32 = 2.4;
-+const DEER_WALK_DUR: f32 = 1.4;
-+const DEER_DRINK_START: f32 = 3.8;
-+const DEER_DRINK_DUR: f32 = 4.4;
++const AUDITION_DUR: f32 = 8.6;
 +const DEER_WALK_SPEED: f32 = 0.46 / (0.68 * 1.4);
  
 -/// Integrate a smoothstep in speed, then continue at the settled walking pace.
 -fn ramp_distance(seconds: f32) -> f32 {
 -    let u = (seconds / RAMP).clamp(0.0, 1.0);
 -    SPEED * (RAMP * u.powi(3) * (1.0 - 0.5 * u) + (seconds - RAMP).max(0.0))
--}
-+const BIRD_TAKEOFF_DUR: f32 = 1.8;
-+const BIRD_FLAP_START: f32 = 1.8;
-+const BIRD_FLAP_DUR: f32 = 0.72;
-+const BIRD_GLIDE_START: f32 = 2.52;
-+const BIRD_GLIDE_DUR: f32 = 2.0;
++fn smoothstep(u: f32) -> f32 {
++    let t = u.clamp(0.0, 1.0);
++    t * t * (3.0 - 2.0 * t)
+ }
  
 -fn route(seconds: f32) -> f32 {
 -    let braking = (seconds - (WALK_TIME - RAMP)).max(0.0);
 -    ramp_distance(seconds) - SPEED * braking + ramp_distance(RAMP) - ramp_distance(RAMP - braking)
-+fn smoothstep(u: f32) -> f32 {
-+    let t = u.clamp(0.0, 1.0);
-+    t * t * (3.0 - 2.0 * t)
++fn audition_deer_travel_x(t: f32) -> f32 {
++    if t <= 1.40 {
++        return 0.0;
++    }
++    if t < 1.80 {
++        let u = (t - 1.40) / 0.40;
++        return DEER_WALK_SPEED * 0.40 * (u * u * u * (1.0 - 0.5 * u));
++    }
++    let d_ramp = 0.5 * DEER_WALK_SPEED * 0.40;
++    if t <= 4.60 {
++        return d_ramp + DEER_WALK_SPEED * (t - 1.80);
++    }
++    let d_walk = d_ramp + DEER_WALK_SPEED * 2.80;
++    if t < 5.00 {
++        let u = (t - 4.60) / 0.40;
++        return d_walk + DEER_WALK_SPEED * 0.40 * (u - u * u * u + 0.5 * u * u * u * u);
++    }
++    d_walk + 0.5 * DEER_WALK_SPEED * 0.40
  }
  
 -pub(super) fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
 -    if mirror {
 -        return AnimationSample {
 -            clip_seconds: seconds.rem_euclid(CYCLE),
-+pub(super) fn deer_sample(seconds: f32) -> AnimationSample {
-+    let t = seconds.max(0.0);
-+    let x0 = -1.65_f32;
-+    let z = 0.25_f32;
-+    if t < 1.4 {
-+        AnimationSample {
-+            clip_seconds: t.rem_euclid(DEER_IDLE_DUR),
-             blend: 1.0,
+-            blend: 1.0,
 -            translation: [MIRROR_X - 0.08, 3.0, -4.18],
 -            active: animal == 1,
 -            casts_shadows: false,
 -        };
--    }
++pub(super) fn deer_sample(seconds: f32) -> AnimationSample {
++    let t = seconds.max(0.0).rem_euclid(AUDITION_DUR);
++    let x0 = -1.80_f32;
++    let z = 0.25_f32;
++    AnimationSample {
++        clip_seconds: t,
++        blend: 1.0,
++        translation: [x0 + audition_deer_travel_x(t), 0.0, z],
++        ..AnimationSample::default()
+     }
 -    let elapsed = seconds.max(0.0);
 -    let walk = (elapsed - DEPARTURE).clamp(0.0, WALK_TIME);
 -    let remaining = DEPARTURE + WALK_TIME - elapsed;
@@ -66,91 +77,66 @@ index 48fc2266e..705dedb7d 100644
 -    // locomotion we sample the full authored pose, never blend its legs to rest.
 -    let (initial_x, z, offset, launch, settle) = if animal == 0 {
 -        (-3.70, 0.23, 0.0, 2.50, 4.25)
-+            translation: [x0, 0.0, z],
-+            ..AnimationSample::default()
-+        }
-+    } else if t < 4.2 {
-+        let walk_t = t - 1.4;
-+        AnimationSample {
-+            clip_seconds: DEER_WALK_START + walk_t.rem_euclid(DEER_WALK_DUR),
-+            blend: 1.0,
-+            translation: [x0 + DEER_WALK_SPEED * walk_t, 0.0, z],
-+            ..AnimationSample::default()
-+        }
-     } else {
+-    } else {
 -        (-1.70, 0.80, 0.43, 6.00, 7.75)
 -    };
 -    let (clip_seconds, blend) = if walk == 0.0 || remaining <= 0.0 {
 -        let idle = (DEPARTURE - elapsed).max(-remaining);
 -        // Only the listening-idle neck and head move in this blend.
-+        let drink_t = (t - 4.2).clamp(0.0, DEER_DRINK_DUR);
-+        AnimationSample {
-+            clip_seconds: DEER_DRINK_START + drink_t,
-+            blend: 1.0,
-+            translation: [x0 + DEER_WALK_SPEED * 2.8, 0.0, z],
-+            ..AnimationSample::default()
-+        }
-+    }
+-        (
+-            IDLE_START + (elapsed + offset).rem_euclid(IDLE_CYCLE),
+-            (idle * 5.0).clamp(0.0, 1.0),
+-        )
+-    } else if walk < TRANSITION {
+-        (launch + walk, 1.0)
+-    } else if remaining <= TRANSITION {
+-        (settle + (TRANSITION - remaining), 1.0)
 +}
 +
 +pub(super) fn bird_sample(seconds: f32) -> AnimationSample {
-+    let t = seconds.max(0.0);
-+    // Perched at (-2.35, 1.32, -0.85) with folded wings, launches at 0.90s,
-+    // flaps upward across clearing, then glides smoothly across the valley sky.
-+    let (clip_seconds, pos) = if t < BIRD_TAKEOFF_DUR {
++    let t = seconds.max(0.0).rem_euclid(AUDITION_DUR);
++    // Perched at (-2.35, 1.32, -0.85) with vertically-folded wings, launches at 0.90s,
++    // flaps upward across clearing, blends smoothly into soaring glide at 4.60..5.10s.
++    let pos = if t < 1.80 {
 +        let lift = if t < 0.90 {
 +            0.0
 +        } else {
 +            smoothstep((t - 0.90) / 0.90)
 +        };
-         (
--            IDLE_START + (elapsed + offset).rem_euclid(IDLE_CYCLE),
--            (idle * 5.0).clamp(0.0, 1.0),
-+            t,
-+            [
-+                -2.35 + 0.90 * lift,
-+                1.32 + 0.56 * lift,
-+                -0.85 + 0.10 * lift,
-+            ],
-+        )
-+    } else if t < 4.68 {
-+        let u = (t - BIRD_TAKEOFF_DUR) / (4.68 - BIRD_TAKEOFF_DUR);
++        [
++            -2.35 + 0.90 * lift,
++            1.32 + 0.56 * lift,
++            -0.85 + 0.10 * lift,
++        ]
++    } else if t < 4.60 {
++        let u = (t - 1.80) / (4.60 - 1.80);
 +        let climb = smoothstep(u);
-+        (
-+            BIRD_FLAP_START + (t - BIRD_TAKEOFF_DUR).rem_euclid(BIRD_FLAP_DUR),
-+            [
-+                -1.45 + 2.30 * u,
-+                1.88 + 0.67 * climb,
-+                -0.75 + 0.30 * u,
-+            ],
-         )
--    } else if walk < TRANSITION {
--        (launch + walk, 1.0)
--    } else if remaining <= TRANSITION {
--        (settle + (TRANSITION - remaining), 1.0)
++        [
++            -1.45 + 2.25 * u,
++            1.88 + 0.67 * climb,
++            -0.75 + 0.30 * u,
++        ]
      } else {
 -        ((offset + walk).rem_euclid(CYCLE), 1.0)
-+        let u = ((t - 4.68) / 3.92).clamp(0.0, 1.0);
-+        (
-+            BIRD_GLIDE_START + (t - 4.68).rem_euclid(BIRD_GLIDE_DUR),
-+            [
-+                0.85 + 2.35 * u,
-+                2.55 - 0.25 * u,
-+                -0.45 + 0.20 * u,
-+            ],
-+        )
++        let u = ((t - 4.60) / 4.00).clamp(0.0, 1.0);
++        [
++            0.80 + 2.40 * u,
++            2.55 - 0.25 * u,
++            -0.45 + 0.20 * u,
++        ]
      };
      AnimationSample {
-         clip_seconds,
+-        clip_seconds,
 -        blend,
 -        translation: [initial_x + route(walk), 0.0, z],
++        clip_seconds: t,
 +        blend: 1.0,
 +        translation: pos,
          ..AnimationSample::default()
      }
  }
 diff --git a/examples/clearing/src/inspection.rs b/examples/clearing/src/inspection.rs
-index 7aa7f0b74..572efd8d1 100644
+index 7aa7f0b74..6350dfbdd 100644
 --- a/examples/clearing/src/inspection.rs
 +++ b/examples/clearing/src/inspection.rs
 @@ -1,4 +1,4 @@
@@ -169,7 +155,7 @@ index 7aa7f0b74..572efd8d1 100644
  type Scene = Offscreen<SkyGame>;
  type Outcome = Result<(), Box<dyn Error>>;
  
-+const FIXED_SAMPLES: [f32; 10] = [0.20, 0.75, 1.35, 2.05, 2.42, 3.15, 5.10, 5.65, 6.00, 8.10];
++const FIXED_SAMPLES: [f32; 10] = [0.20, 0.75, 1.60, 2.50, 3.20, 4.85, 5.80, 6.45, 6.85, 8.30];
 +
  pub(super) fn run(output: &Path) -> Outcome {
      fs::create_dir_all(output)?;
@@ -185,7 +171,7 @@ index 7aa7f0b74..572efd8d1 100644
 -        (0, "departure", None),
 -        (0, "arrival", Some(8.7)),
 -    ] {
-+    for (shot, name) in [(0, "side"), (1, "backlit")] {
++    for (shot, name, capture_realtime) in [(0, "side", true), (1, "backlit", true), (2, "oblique", false)] {
          let directory = output.join(format!("{name}-fixed"));
          fs::create_dir(&directory)?;
          let mut ledger = ledger(&directory)?;
@@ -194,7 +180,7 @@ index 7aa7f0b74..572efd8d1 100644
              parameters(&mut scene, shot, time)?;
              let requested = Instant::now();
              while !scene.step()?.submitted {
-@@ -67,27 +61,27 @@ pub(super) fn run(output: &Path) -> Outcome {
+@@ -67,25 +61,27 @@ pub(super) fn run(output: &Path) -> Outcome {
                  }
              }
              let image = submitted(&mut scene, &device)?;
@@ -211,37 +197,30 @@ index 7aa7f0b74..572efd8d1 100644
              scene.recycle(image);
          }
 -        if let Some(start) = start {
--            realtime(
--                &mut scene,
--                &device,
--                &stats,
++        if capture_realtime {
++            realtime(
++                &mut scene,
++                &device,
++                &stats,
++                &output.join(format!("{name}-takeoff-walk-realtime")),
++                shot,
++                0.0,
++                4.3,
++            )?;
+             realtime(
+                 &mut scene,
+                 &device,
+                 &stats,
 -                &output.join(format!("{name}-realtime")),
--                shot,
++                &output.join(format!("{name}-drink-glide-realtime")),
+                 shot,
 -                start,
--            )?;
--        }
-+        realtime(
-+            &mut scene,
-+            &device,
-+            &stats,
-+            &output.join(format!("{name}-takeoff-walk-realtime")),
-+            shot,
-+            0.0,
-+            4.3,
-+        )?;
-+        realtime(
-+            &mut scene,
-+            &device,
-+            &stats,
-+            &output.join(format!("{name}-drink-glide-realtime")),
-+            shot,
-+            4.2,
-+            4.4,
-+        )?;
++                4.2,
++                4.4,
+             )?;
+         }
      }
-     if scene.omissions() != 0 {
-         return Err(format!("{} submitted images omitted", scene.omissions()).into());
-@@ -101,17 +95,12 @@ fn warm(scene: &mut Scene, device: &wgpu::Device, stats: &Mutex<CookedStats>) ->
+@@ -101,17 +97,12 @@ fn warm(scene: &mut Scene, device: &wgpu::Device, stats: &Mutex<CookedStats>) ->
          scene.step()?;
          wait(device)?;
          while scene.completed()?.is_some() {}
@@ -261,7 +240,7 @@ index 7aa7f0b74..572efd8d1 100644
                  stats.lock().map_err(|_| "cook observation")?.errors
              )
              .into());
-@@ -120,20 +109,6 @@ fn warm(scene: &mut Scene, device: &wgpu::Device, stats: &Mutex<CookedStats>) ->
+@@ -120,20 +111,6 @@ fn warm(scene: &mut Scene, device: &wgpu::Device, stats: &Mutex<CookedStats>) ->
      Ok(())
  }
  
@@ -282,7 +261,7 @@ index 7aa7f0b74..572efd8d1 100644
  fn realtime(
      scene: &mut Scene,
      device: &wgpu::Device,
-@@ -141,6 +116,7 @@ fn realtime(
+@@ -141,6 +118,7 @@ fn realtime(
      directory: &Path,
      shot: usize,
      start: f32,
@@ -290,7 +269,7 @@ index 7aa7f0b74..572efd8d1 100644
  ) -> Outcome {
      fs::create_dir(directory)?;
      let mut ledger = ledger(directory)?;
-@@ -151,7 +127,6 @@ fn realtime(
+@@ -151,7 +129,6 @@ fn realtime(
          let next = clock.next_opportunity();
          let elapsed = next.scenario_time.as_secs_f32();
          drain(scene, directory, &mut ledger, &mut pending)?;
@@ -298,7 +277,7 @@ index 7aa7f0b74..572efd8d1 100644
          if pending.len() < 3 {
              parameters(scene, shot, start + elapsed)?;
              if scene.step_for(&next)?.submitted {
-@@ -168,17 +143,15 @@ fn realtime(
+@@ -168,17 +145,15 @@ fn realtime(
                  count += 1;
              }
          }
@@ -320,7 +299,7 @@ index 7aa7f0b74..572efd8d1 100644
          }
          if !pending.is_empty() {
 diff --git a/examples/clearing/src/main.rs b/examples/clearing/src/main.rs
-index 8942bb23e..9a7064e73 100644
+index 8942bb23e..933ccaf1b 100644
 --- a/examples/clearing/src/main.rs
 +++ b/examples/clearing/src/main.rs
 @@ -1,4 +1,4 @@
@@ -369,7 +348,7 @@ index 8942bb23e..9a7064e73 100644
      clippy::cast_possible_truncation,
      clippy::cast_sign_loss,
 -    reason = "the shot slider admits only finite integers from 0 to 3"
-+    reason = "the shot slider admits only finite integers from 0 to 1"
++    reason = "the shot slider admits only finite integers from 0 to 2"
  )]
  fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
      let mut controls = Controls::new();
@@ -379,7 +358,7 @@ index 8942bb23e..9a7064e73 100644
 -            "View (side, silhouette, mirror, far)",
 -            0.0..=3.0,
 -        )
-+        .slider("clearing.shot", "View (side, backlit)", 0.0..=1.0)
++        .slider("clearing.shot", "View (side, backlit, oblique)", 0.0..=2.0)
          .default(0.0)
          .step(1.0)
          .add()?;
@@ -480,7 +459,7 @@ index 8942bb23e..9a7064e73 100644
      Ok((
          game.with_contribution(Box::new(pool), || ContentStatus::Drawn(1)),
          stats,
-@@ -142,26 +148,20 @@ impl Default for ControlState {
+@@ -142,26 +148,23 @@ impl Default for ControlState {
  #[derive(Clone, Copy, PartialEq, Eq)]
  enum Shot {
      Side,
@@ -488,6 +467,7 @@ index 8942bb23e..9a7064e73 100644
 -    Mirror,
 -    Far,
 +    Backlit,
++    Oblique,
  }
  
  impl Shot {
@@ -498,6 +478,7 @@ index 8942bb23e..9a7064e73 100644
 -            Self::Mirror => 2,
 -            Self::Far => 3,
 +            Self::Backlit => 1,
++            Self::Oblique => 2,
          }
      }
  
@@ -507,10 +488,11 @@ index 8942bb23e..9a7064e73 100644
 -            2 => Self::Mirror,
 -            3 => Self::Far,
 +            1 => Self::Backlit,
++            2 => Self::Oblique,
              _ => Self::Side,
          }
      }
-@@ -169,44 +169,37 @@ impl Shot {
+@@ -169,44 +172,38 @@ impl Shot {
  
  fn camera(shot: Shot) -> Camera {
      match shot {
@@ -522,6 +504,7 @@ index 8942bb23e..9a7064e73 100644
 -        Shot::Side => Camera::look_at([-0.68, 1.52, 7.2], [-0.62, 0.79, 0.25], 39.0),
 +        Shot::Backlit => Camera::look_at([-0.15, 0.85, 7.25], [0.15, 1.22, -0.15], 39.0),
 +        Shot::Side => Camera::look_at([-0.15, 1.55, 7.15], [0.15, 1.18, -0.15], 38.0),
++        Shot::Oblique => Camera::look_at([-4.30, 1.85, 3.85], [-0.95, 1.08, -0.25], 38.0),
      }
  }
  
@@ -575,7 +558,7 @@ index 8942bb23e..9a7064e73 100644
      ]
      .into_iter()
      .enumerate()
-@@ -225,22 +218,15 @@ fn landscape() -> Vec<MeshPlacement> {
+@@ -225,22 +222,15 @@ fn landscape() -> Vec<MeshPlacement> {
          );
      }
      for (i, (x, z, size)) in [
@@ -608,7 +591,7 @@ index 8942bb23e..9a7064e73 100644
      .into_iter()
      .enumerate()
 diff --git a/scripts/check_mirror_browser.mjs b/scripts/check_mirror_browser.mjs
-index 7eebeb2d4..ac18dd1e0 100644
+index 7eebeb2d4..d44e23d1c 100644
 --- a/scripts/check_mirror_browser.mjs
 +++ b/scripts/check_mirror_browser.mjs
 @@ -152,7 +152,7 @@ try {
@@ -620,7 +603,7 @@ index 7eebeb2d4..ac18dd1e0 100644
      return evaluate(`(async ({name, initial, motion, duration, upload, ordinal}) => {
        mirrorManual = true;
        const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
-@@ -223,20 +223,14 @@ try {
+@@ -223,19 +223,15 @@ try {
      })(${JSON.stringify(plan)})`);
    };
    if (clearing) {
@@ -631,17 +614,17 @@ index 7eebeb2d4..ac18dd1e0 100644
 -    ]) {
 -      const fixed = Array.from({length: 13}, (_, i) => start + i * step);
 -      if (name === 'side' || name === 'silhouette') fixed.push(0, 0.35, 7.3, 10.1);
-+    const fixed = [0.20, 0.75, 1.35, 2.05, 2.42, 3.15, 5.10, 5.65, 6.00, 8.10];
-+    for (const [shot, name] of [[0, 'side'], [1, 'backlit']]) {
++    const fixed = [0.20, 0.75, 1.60, 2.50, 3.20, 4.85, 5.80, 6.45, 6.85, 8.30];
++    for (const [shot, name, captureRealtime] of [[0, 'side', true], [1, 'backlit', true], [2, 'oblique', false]]) {
        const params = time => ({'clearing.shot': shot, 'clearing.sample': time});
        for (const [index, time] of fixed.entries()) {
          assert.equal(await runArm(`${name}-fixed-${String(index).padStart(2, '0')}`, params(time)), 1);
        }
 -      if (realtimeStart !== null) {
 -        assert(await runArm(`${name}-realtime`, params(realtimeStart), 'gait') >= 12, `incomplete ${name} motion`);
--      }
-+      assert(await runArm(`${name}-takeoff-walk-realtime`, params(0.0), 'gait') >= 12, `incomplete ${name} takeoff-walk motion`);
-+      assert(await runArm(`${name}-drink-glide-realtime`, params(4.2), 'gait') >= 12, `incomplete ${name} drink-glide motion`);
++      if (captureRealtime) {
++        assert(await runArm(`${name}-takeoff-walk-realtime`, params(0.0), 'gait') >= 12, `incomplete ${name} takeoff-walk motion`);
++        assert(await runArm(`${name}-drink-glide-realtime`, params(4.2), 'gait') >= 12, `incomplete ${name} drink-glide motion`);
+       }
      }
    } else for (const [hour, elevation, azimuth] of [['noon', 51, 130], ['dusk', -5, 262]]) {
-     const pose = (height, tilt) => ({

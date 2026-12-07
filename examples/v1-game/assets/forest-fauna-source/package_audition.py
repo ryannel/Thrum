@@ -10,7 +10,7 @@ import re
 import subprocess
 
 EXTENT = (1280, 720)
-FIXED_SETS = {"side-fixed", "backlit-fixed"}
+FIXED_SETS = {"side-fixed", "backlit-fixed", "oblique-fixed"}
 REALTIME_SETS = {
     "side-takeoff-walk-realtime",
     "side-drink-glide-realtime",

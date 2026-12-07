@@ -185,6 +185,20 @@ def add_loft_to_bm(bm, rings, uv_layer, u_range, v_range, cap_start=True, cap_en
                 pass
 
 
+def add_ellipsoid_to_bm(bm, center, radii, rot_z=0.0, rot_y=0.0, rot_x=0.0, u_seg=14, v_seg=10):
+    """Add an oriented organic ellipsoid volume to bmesh (for sculpting before voxel remesh)."""
+    cx, cy, cz = center
+    rx, ry, rz = radii
+    q = q_euler_zxy(rz=rot_z, rx=rot_x, ry=rot_y)
+    ret = bmesh.ops.create_uvsphere(bm, u_segments=u_seg, v_segments=v_seg, radius=1.0)
+    for v in ret["verts"]:
+        px, py, pz = v.co.x * rx, v.co.y * ry, v.co.z * rz
+        qx, qy, qz = q_rot_vec(q, (px, py, pz))
+        v.co.x = cx + qx
+        v.co.y = cy + qy
+        v.co.z = cz + qz
+
+
 def build_part_object(name, build_fn, subsurf_levels=1, smooth_iters=0, smooth_factor=0.35):
     """Create a Blender mesh object via bmesh, apply Subsurf + optional smooth + outward normals."""
     mesh = bpy.data.meshes.new(name)
@@ -224,6 +238,65 @@ def build_part_object(name, build_fn, subsurf_levels=1, smooth_iters=0, smooth_f
         f.smooth = True
     bm.to_mesh(obj.data)
     bm.free()
+    obj.data.validate(verbose=False)
+    return obj
+
+
+def build_remeshed_object(
+    name,
+    build_fn,
+    uv_fn,
+    voxel_size=0.011,
+    smooth_iters=6,
+    smooth_factor=0.5,
+    decimate_ratio=0.32,
+):
+    """Build intersecting anatomical volumes, weld seamlessly via Voxel Remesh, smooth, decimate, and UV-map."""
+    mesh = bpy.data.meshes.new(name)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    build_fn(bm, uv_layer)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    rem = obj.modifiers.new("VoxelRemesh", "REMESH")
+    rem.mode = "VOXEL"
+    rem.voxel_size = voxel_size
+    rem.use_smooth_shade = True
+
+    if smooth_iters > 0:
+        sm = obj.modifiers.new("Smooth", "SMOOTH")
+        sm.factor = smooth_factor
+        sm.iterations = smooth_iters
+
+    if decimate_ratio < 0.999:
+        dec = obj.modifiers.new("Decimate", "DECIMATE")
+        dec.decimate_type = "COLLAPSE"
+        dec.ratio = decimate_ratio
+
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eval_obj = obj.evaluated_get(depsgraph)
+    eval_mesh = bpy.data.meshes.new_from_object(eval_obj)
+    obj.modifiers.clear()
+    old_mesh = obj.data
+    obj.data = eval_mesh
+    bpy.data.meshes.remove(old_mesh)
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        f.smooth = True
+        fn = f.normal
+        for lp in f.loops:
+            lp[uv_layer].uv = uv_fn(lp.vert.co, fn)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.validate(verbose=False)
     return obj
 
 
@@ -362,8 +435,8 @@ def create_blender_armature(name, joints):
     return arm_obj
 
 
-def attach_material_and_export(name, parts, arm_obj, albedo_path, normal_path, out_dir):
-    """Assign PBR material, parent parts to armature, save editable .blend and export glTF 2.0."""
+def attach_material_and_export(name, parts, arm_obj, albedo_path, normal_path, out_dir, joints=None):
+    """Assign PBR material, bind vertex groups + Armature modifier, save .blend and export glTF 2.0."""
     mat = bpy.data.materials.new(f"{name}_mat")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -385,10 +458,26 @@ def attach_material_and_export(name, parts, arm_obj, albedo_path, normal_path, o
         nt.links.new(n_tex.outputs["Color"], nmap.inputs["Color"])
         nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
-    for obj, _ in parts:
+    for obj, weight_fn in parts:
         obj.data.materials.clear()
         obj.data.materials.append(mat)
         obj.parent = arm_obj
+        if joints is not None:
+            vgs = [obj.vertex_groups.new(name=j["name"]) for j in joints]
+            for v in obj.data.vertices:
+                pos = (round(float(v.co.x), 4), round(float(v.co.y), 4), round(float(v.co.z), 4))
+                acc = {}
+                for ji, w in weight_fn(pos):
+                    if w > 1e-6:
+                        acc[ji] = acc.get(ji, 0.0) + float(w)
+                top4 = sorted(acc.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+                if not top4:
+                    top4 = [(0, 1.0)]
+                total = sum(w for _, w in top4)
+                for ji, w in top4:
+                    vgs[ji].add([v.index], w / total, "REPLACE")
+            arm_mod = obj.modifiers.new("Armature", "ARMATURE")
+            arm_mod.object = arm_obj
 
     blend_path = out_dir / f"{name}_master.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))

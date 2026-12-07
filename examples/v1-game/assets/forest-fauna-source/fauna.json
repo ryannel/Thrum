@@ -24,70 +24,70 @@
     "species": "Woodland roe/fallow deer buck (adult)",
     "key_rate_hz": 60,
     "dimensions_m": {
-      "withers_height": 0.94,
+      "withers_height": 0.96,
       "body_length": 1.08,
-      "poll_height": 1.24,
-      "antler_tip_height": 1.52,
+      "poll_height": 1.26,
+      "antler_tip_height": 1.55,
       "walk_stride_m": 0.46
     },
     "clips": {
       "idle": {
         "standalone": "deer_idle",
-        "start_s": 0.0,
         "duration_s": 2.4,
+        "frames": 144,
         "loop": true,
-        "description": "Grounded alert stance with breathing, neck scan, ear swivels, and subtle jaw chew; all four hooves flat on y = 0."
+        "description": "Grounded alert stance with breathing, neck scan, ear swivels, and subtle chew; all four hooves flat on y = 0."
       },
       "walk": {
         "standalone": "deer_walk",
-        "start_s": 2.4,
         "duration_s": 1.4,
+        "frames": 84,
         "loop": true,
         "stride_m": 0.46,
-        "description": "Four-beat lateral-sequence woodland walk with contact-preserving IK hooves and counter-nodding head/neck."
+        "description": "Four-beat lateral-sequence woodland walk with contact-preserving IK hooves and 3-segment hindlegs; exact 60 Hz looping cadence without duplicate closing frame."
       },
       "drink": {
         "standalone": "deer_drink",
-        "start_s": 3.8,
         "duration_s": 4.4,
+        "frames": 265,
         "loop": false,
-        "description": "Lowers neck and muzzle to bank water level while hooves remain planted, opens and closes jaw in sipping beats, then raises head."
+        "description": "Lowers arched neck and muzzle to bank water level with straight braced forelegs while hooves remain planted, sips with welded jaw, then raises head."
       }
     },
-    "packed_timeline_s": 8.2
+    "audition_timeline_s": 8.6
   },
   "bird": {
     "species": "Woodland red-tailed hawk (adult)",
     "key_rate_hz": 60,
     "dimensions_m": {
-      "body_length": 0.52,
-      "extended_wingspan": 1.24,
+      "body_length": 0.54,
+      "extended_wingspan": 1.25,
       "folded_width_max": 0.28,
       "perch_height_m": 0.0
     },
     "clips": {
       "takeoff": {
         "standalone": "bird_takeoff",
-        "start_s": 0.0,
         "duration_s": 1.8,
+        "frames": 109,
         "loop": false,
-        "description": "Starts perched with wings folded against flanks, crouches, unfolds wings, pushes off perch and transitions into climbing launch beats."
+        "description": "Starts perched with wings vertically folded against flanks (<=0.28 m deformed width), crouches, unfolds wings, pushes off perch into climbing launch beats."
       },
       "flap": {
         "standalone": "bird_flap",
-        "start_s": 1.8,
-        "duration_s": 0.72,
+        "duration_s": 0.7,
+        "frames": 42,
         "loop": true,
-        "description": "Rhythmic woodland raptor wingbeat with extended primary-splayed downstroke and folded-wrist upstroke recovery."
+        "description": "Rhythmic woodland raptor wingbeat with solid cambered secondary web, slotted primary tips, and exact 60 Hz looping cadence."
       },
       "glide": {
         "standalone": "bird_glide",
-        "start_s": 2.52,
         "duration_s": 2.0,
+        "frames": 120,
         "loop": true,
-        "description": "Soaring glide with cambered extended wings, splayed primary tips, fanned tail and retracted talons."
+        "description": "Soaring glide with cambered extended wings, splayed primary tips, overlapping fanned rufous tail and retracted talons."
       }
     },
-    "packed_timeline_s": 4.52
+    "audition_timeline_s": 8.6
   }
 }

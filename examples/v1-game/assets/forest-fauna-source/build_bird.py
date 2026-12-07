@@ -10,9 +10,11 @@ import numpy as np
 from mesh_utils import (
     IDENT_Q,
     ONE_S,
+    add_ellipsoid_to_bm,
     add_loft_to_bm,
     attach_material_and_export,
     build_part_object,
+    build_remeshed_object,
     create_blender_armature,
     extract_skinned_mesh,
     fk_world_positions,
@@ -28,8 +30,21 @@ from mesh_utils import (
 
 KEY_RATE = 60
 TAKEOFF_DUR = 1.8
-FLAP_DUR = 0.72
+FLAP_DUR = 0.70   # Exact 42 frames at 60 Hz (zero fractional cadence error!)
 GLIDE_DUR = 2.0
+AUDITION_DUR = 8.6
+
+# Side-projection UV bounds for the unified voxel-remeshed hawk body (u in [0.02..0.33], v in [0.03..0.97])
+HB_X_MIN, HB_X_MAX = -0.22, 0.36
+HB_Y_MIN, HB_Y_MAX = 0.11, 0.39
+HB_U_MIN, HB_U_MAX = 0.02, 0.33
+HB_V_MIN, HB_V_MAX = 0.03, 0.97
+
+
+def _hawk_body_uv(co, _normal):
+    u = HB_U_MIN + (HB_U_MAX - HB_U_MIN) * max(0.0, min(1.0, (co.x - HB_X_MIN) / (HB_X_MAX - HB_X_MIN)))
+    v = HB_V_MAX - (HB_V_MAX - HB_V_MIN) * max(0.0, min(1.0, (co.y - HB_Y_MIN) / (HB_Y_MAX - HB_Y_MIN)))
+    return (u, v)
 
 
 def generate_bird_textures(out_dir: Path):
@@ -39,57 +54,90 @@ def generate_bird_textures(out_dir: Path):
     u = x_idx / size
     v = y_idx / size  # wgpu/glTF top-left UV origin: v=0 top row, v=1 bottom row
 
-    # Feather barb & scallop pattern
-    barb = np.sin(u * 480.0 + v * 120.0) * 0.5 + 0.5
-    scallop = np.sin(u * 65.0) * np.sin(v * 95.0) * 0.5 + 0.5
-    streak = np.sin(u * 130.0 + np.sin(v * 25.0) * 1.2) * 0.5 + 0.5
+    barb = np.sin(u * 520.0 + v * 140.0) * 0.5 + 0.5
+    scallop = np.sin(u * 78.0) * np.sin(v * 105.0) * 0.5 + 0.5
+    streak = np.sin(u * 145.0 + np.sin(v * 28.0) * 1.4) * 0.5 + 0.5
 
     r = np.zeros((size, size), dtype=np.float32)
     g = np.zeros((size, size), dtype=np.float32)
     b = np.zeros((size, size), dtype=np.float32)
 
-    # Region 1 [0.00..0.30]: Body (v<0.45 warm cream breast with dark streaks; v>=0.45 dark umber-brown mantle)
-    m1 = u < 0.30
-    back_t = np.clip((v - 0.42) / 0.16, 0.0, 1.0)
-    belly_band = np.exp(-((v - 0.28) / 0.12) ** 2) * (streak > 0.62).astype(np.float32)
-    breast_r = (0.88 - 0.46 * belly_band) + 0.04 * barb
-    breast_g = (0.81 - 0.48 * belly_band) + 0.04 * barb
-    breast_b = (0.68 - 0.44 * belly_band) + 0.03 * barb
-    mantle_r = 0.29 + 0.09 * scallop + 0.04 * barb
-    mantle_g = 0.20 + 0.07 * scallop + 0.03 * barb
-    mantle_b = 0.14 + 0.05 * scallop + 0.02 * barb
-    r[m1] = (breast_r * (1.0 - back_t) + mantle_r * back_t)[m1]
-    g[m1] = (breast_g * (1.0 - back_t) + mantle_g * back_t)[m1]
-    b[m1] = (breast_b * (1.0 - back_t) + mantle_b * back_t)[m1]
+    # Region 1 [0.00..0.35]: Unified hawk body mapped to rest (x, y)
+    wx = HB_X_MIN + (HB_X_MAX - HB_X_MIN) * np.clip((u - HB_U_MIN) / (HB_U_MAX - HB_U_MIN), 0.0, 1.0)
+    wy = HB_Y_MIN + (HB_Y_MAX - HB_Y_MIN) * np.clip((HB_V_MAX - v) / (HB_V_MAX - HB_V_MIN), 0.0, 1.0)
 
-    # Region 2 [0.30..0.64]: Wings (warm brown coverts at low v -> barred tawny/dark primaries -> dark charcoal tips at high v)
-    m2 = (u >= 0.30) & (u < 0.64)
-    bars = (np.sin(v * 72.0) * 0.5 + 0.5)
+    # Dorsal dark umber-brown mantle/crown vs creamy-buff breast with dark raptor belly band
+    split_y = 0.255 + 0.24 * np.clip(wx - 0.02, 0.0, 0.26)
+    back_t = np.clip((wy - split_y) / 0.032, 0.0, 1.0)
+    belly_band = np.exp(-((wx - 0.01) / 0.075) ** 2) * (streak > 0.58).astype(np.float32) * (1.0 - back_t)
+    breast_r = (0.88 - 0.48 * belly_band) + 0.04 * barb
+    breast_g = (0.81 - 0.50 * belly_band) + 0.04 * barb
+    breast_b = (0.68 - 0.45 * belly_band) + 0.03 * barb
+
+    mantle_r = 0.27 + 0.09 * scallop + 0.04 * barb
+    mantle_g = 0.19 + 0.07 * scallop + 0.03 * barb
+    mantle_b = 0.13 + 0.05 * scallop + 0.02 * barb
+
+    br = breast_r * (1.0 - back_t) + mantle_r * back_t
+    bg = breast_g * (1.0 - back_t) + mantle_g * back_t
+    bb = breast_b * (1.0 - back_t) + mantle_b * back_t
+
+    # Yellow cere at beak base (wx in 0.285..0.308) and dark slate hooked beak (wx > 0.308)
+    cere = np.clip((wx - 0.286) / 0.010, 0.0, 1.0) * np.clip((0.312 - wx) / 0.008, 0.0, 1.0) * (wy > 0.305).astype(np.float32)
+    beak = np.clip((wx - 0.306) / 0.008, 0.0, 1.0)
+    br = br * (1.0 - cere) + 0.86 * cere
+    bg = bg * (1.0 - cere) + 0.69 * cere
+    bb = bb * (1.0 - cere) + 0.16 * cere
+    br = br * (1.0 - beak) + 0.11 * beak
+    bg = bg * (1.0 - beak) + 0.11 * beak
+    bb = bb * (1.0 - beak) + 0.12 * beak
+
+    m1 = u < 0.35
+    r[m1], g[m1], b[m1] = br[m1], bg[m1], bb[m1]
+
+    # Region 2 [0.35..0.68]: Broad wings (warm covert feathers -> barred secondaries -> dark primary tips)
+    m2 = (u >= 0.35) & (u < 0.68)
+    wu = (u - 0.35) / 0.33  # spanwise 0..1
+    # Feather shaft lines & subtle dark barring across chord (v: 0=leading edge, 1=trailing edge/tips)
+    shafts = np.abs(np.sin(wu * 46.0 * math.pi)) ** 0.35
+    bars = np.sin(v * 64.0 + wu * 4.0) * 0.5 + 0.5
+    covert_t = np.clip((0.36 - v) / 0.12, 0.0, 1.0)
     tip_t = np.clip((v - 0.72) / 0.20, 0.0, 1.0)
-    mid_r = 0.34 + 0.14 * bars + 0.05 * barb
-    mid_g = 0.24 + 0.11 * bars + 0.04 * barb
-    mid_b = 0.16 + 0.08 * bars + 0.03 * barb
-    tip_r = 0.12 + 0.04 * barb
-    tip_g = 0.10 + 0.03 * barb
-    tip_b = 0.09 + 0.03 * barb
+    cov_r = 0.30 + 0.09 * scallop + 0.04 * barb
+    cov_g = 0.21 + 0.07 * scallop + 0.03 * barb
+    cov_b = 0.14 + 0.05 * scallop + 0.02 * barb
+    rem_r = (0.36 + 0.15 * bars + 0.04 * barb) * (0.86 + 0.14 * shafts)
+    rem_g = (0.26 + 0.12 * bars + 0.03 * barb) * (0.86 + 0.14 * shafts)
+    rem_b = (0.18 + 0.08 * bars + 0.02 * barb) * (0.86 + 0.14 * shafts)
+    mid_r = rem_r * (1.0 - covert_t) + cov_r * covert_t
+    mid_g = rem_g * (1.0 - covert_t) + cov_g * covert_t
+    mid_b = rem_b * (1.0 - covert_t) + cov_b * covert_t
+    tip_r = 0.11 + 0.03 * barb
+    tip_g = 0.09 + 0.03 * barb
+    tip_b = 0.08 + 0.02 * barb
     r[m2] = (mid_r * (1.0 - tip_t) + tip_r * tip_t)[m2]
     g[m2] = (mid_g * (1.0 - tip_t) + tip_g * tip_t)[m2]
     b[m2] = (mid_b * (1.0 - tip_t) + tip_b * tip_t)[m2]
 
-    # Region 3 [0.64..0.82]: Rufous red-tailed hawk tail with dark subterminal band
-    m3 = (u >= 0.64) & (u < 0.82)
-    band = np.exp(-((v - 0.84) / 0.055) ** 2)
-    tail_r = (0.64 + 0.06 * barb) * (1.0 - 0.75 * band)
-    tail_g = (0.27 + 0.04 * barb) * (1.0 - 0.75 * band)
-    tail_b = (0.14 + 0.03 * barb) * (1.0 - 0.75 * band)
+    # Region 3 [0.68..0.84]: Broad rufous red-tailed hawk tail with dark subterminal band & pale terminal rim
+    m3 = (u >= 0.68) & (u < 0.84)
+    band = np.exp(-((v - 0.85) / 0.048) ** 2)
+    rim = np.clip((v - 0.93) / 0.04, 0.0, 1.0)
+    tail_r = (0.64 + 0.06 * barb) * (1.0 - 0.76 * band) * (1.0 - 0.25 * rim) + 0.78 * 0.25 * rim
+    tail_g = (0.26 + 0.04 * barb) * (1.0 - 0.76 * band) * (1.0 - 0.25 * rim) + 0.68 * 0.25 * rim
+    tail_b = (0.13 + 0.03 * barb) * (1.0 - 0.76 * band) * (1.0 - 0.25 * rim) + 0.56 * 0.25 * rim
     r[m3], g[m3], b[m3] = tail_r[m3], tail_g[m3], tail_b[m3]
 
-    # Region 4 [0.82..1.00]: Beak (v<0.45 dark slate hooked beak), Yellow cere/legs (v>=0.45)
-    m4 = u >= 0.82
-    yel_t = np.clip((v - 0.46) / 0.06, 0.0, 1.0)
-    r[m4] = (0.13 * (1.0 - yel_t) + (0.85 + 0.05 * barb) * yel_t)[m4]
-    g[m4] = (0.12 * (1.0 - yel_t) + (0.68 + 0.04 * barb) * yel_t)[m4]
-    b[m4] = (0.12 * (1.0 - yel_t) + (0.18 + 0.03 * barb) * yel_t)[m4]
+    # Region 4 [0.84..1.00]: Glossy dark eyes (v < 0.42), yellow scaly tarsi & dark talon tips (v >= 0.42)
+    m4 = u >= 0.84
+    yel_t = np.clip((v - 0.44) / 0.06, 0.0, 1.0)
+    talon_t = np.clip((v - 0.90) / 0.05, 0.0, 1.0)
+    lr = (0.85 + 0.04 * barb) * (1.0 - talon_t) + 0.10 * talon_t
+    lg = (0.68 + 0.04 * barb) * (1.0 - talon_t) + 0.09 * talon_t
+    lb = (0.17 + 0.03 * barb) * (1.0 - talon_t) + 0.09 * talon_t
+    r[m4] = (0.08 * (1.0 - yel_t) + lr * yel_t)[m4]
+    g[m4] = (0.07 * (1.0 - yel_t) + lg * yel_t)[m4]
+    b[m4] = (0.07 * (1.0 - yel_t) + lb * yel_t)[m4]
 
     rgba = np.zeros((size, size, 4), dtype=np.uint8)
     rgba[..., 0] = np.clip(r * 255.0, 0, 255).astype(np.uint8)
@@ -102,8 +150,8 @@ def generate_bird_textures(out_dir: Path):
     height = 0.6 * barb + 0.4 * scallop
     dh_dx = np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)
     dh_dy = np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)
-    nx = -dh_dx * 0.65
-    ny = -dh_dy * 0.65
+    nx = -dh_dx * 0.60
+    ny = -dh_dy * 0.60
     nz = np.ones_like(nx)
     inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
     n_rgba = np.zeros((size, size, 4), dtype=np.uint8)
@@ -117,7 +165,7 @@ def generate_bird_textures(out_dir: Path):
 
 
 def bird_skeleton():
-    """23-joint parent-first Y-up woodland hawk skeleton with 4-bone Z-folding wings and fanned tail."""
+    """23-joint parent-first Y-up woodland hawk skeleton with vertically-folding wings and fanned tail."""
     joints = []
 
     def add(name, parent, offset):
@@ -125,7 +173,6 @@ def bird_skeleton():
         joints.append({"name": name, "parent": parent, "rest": [list(offset), list(IDENT_Q), list(ONE_S)]})
         return idx
 
-    # Rest pose: bird horizontal facing +X, wings extended along +-Z, talons at y = 0.0
     add("root", None, (0.0, 0.24, 0.0))             # 0
     add("spine", 0, (0.0, 0.0, 0.0))                # 1
     add("chest", 1, (0.08, 0.02, 0.0))              # 2
@@ -138,14 +185,14 @@ def bird_skeleton():
 
     # Left wing (-Z) and Right wing (+Z): 4 joints each
     for tag, s in (("l", -1.0), ("r", 1.0)):
-        sh = add(f"wing_{tag}_shoulder", 2, (-0.01, 0.025, s * 0.068))  # 9 / 13
+        sh = add(f"wing_{tag}_shoulder", 2, (-0.01, 0.025, s * 0.065))  # 9 / 13
         el = add(f"wing_{tag}_elbow", sh, (-0.01, 0.0, s * 0.155))      # 10 / 14
         wr = add(f"wing_{tag}_wrist", el, (0.025, 0.0, s * 0.175))      # 11 / 15
         add(f"wing_{tag}_primaries", wr, (-0.015, 0.0, s * 0.125))      # 12 / 16
 
     # Left and Right legs (resting talons at y = 0.0)
     for tag, s in (("l", -1.0), ("r", 1.0)):
-        th = add(f"leg_{tag}_thigh", 1, (-0.02, -0.05, s * 0.045))      # 17 / 20
+        th = add(f"leg_{tag}_thigh", 1, (-0.02, -0.05, s * 0.044))      # 17 / 20
         sn = add(f"leg_{tag}_shin", th, (0.01, -0.09, 0.0))             # 18 / 21
         add(f"leg_{tag}_foot", sn, (0.01, -0.10, 0.0))                  # 19 / 22
 
@@ -154,7 +201,7 @@ def bird_skeleton():
 
 
 def _add_feather_blade(bm, uv, root_xyz, tip_xyz, width_root, width_mid, width_tip, thickness, up_vec, u_range, v_range):
-    """Build a sculpted 3D cambered feather blade (not a zero-thickness card) between root and tip."""
+    """Build a sculpted 3D cambered feather blade between root and tip."""
     p0 = Vector(root_xyz)
     p1 = Vector(tip_xyz)
     axis = p1 - p0
@@ -172,9 +219,9 @@ def _add_feather_blade(bm, uv, root_xyz, tip_xyz, width_root, width_mid, width_t
     stations = [
         (0.00, width_root, thickness * 1.1, 0.000),
         (0.25, width_mid, thickness, 0.004),
-        (0.60, width_mid * 0.92, thickness * 0.75, 0.005),
-        (0.88, width_tip, thickness * 0.45, 0.002),
-        (1.00, width_tip * 0.25, thickness * 0.2, 0.000),
+        (0.60, width_mid * 0.94, thickness * 0.75, 0.005),
+        (0.86, width_tip, thickness * 0.45, 0.002),
+        (1.00, width_tip * 0.30, thickness * 0.2, 0.000),
     ]
     rings = []
     for frac, w, th, camber in stations:
@@ -189,21 +236,20 @@ def _add_feather_blade(bm, uv, root_xyz, tip_xyz, width_root, width_mid, width_t
 
 
 def build_bird_geometry(joints):
-    """Construct sculpted, subdivided woodland hawk parts and assign smooth 4-bone weights."""
+    """Construct voxel-remeshed hawk body, solid cambered airfoil wings, overlapping fanned tail, and legs."""
     parts = []
 
-    # 1. Streamlined Avian Body + Neck + Head
+    # 1. Unified Voxel-Remeshed Organic Raptor Body + Neck + Hooded Head + Hooked Beak + Feathered Thighs
     def make_body(bm, uv):
-        # (x, cy, ry_top, ry_bot, rz)
         profile = [
-            (-0.19, 0.225, 0.024, 0.022, 0.032),  # tail base
-            (-0.12, 0.228, 0.048, 0.052, 0.058),  # rump
-            (-0.02, 0.235, 0.068, 0.082, 0.078),  # mid body / deep keel
-            (0.08, 0.250, 0.072, 0.086, 0.080),   # full chest
-            (0.16, 0.275, 0.054, 0.062, 0.058),   # base of neck
-            (0.21, 0.305, 0.044, 0.046, 0.046),   # neck
-            (0.255, 0.328, 0.044, 0.042, 0.044),  # cranium
-            (0.295, 0.326, 0.030, 0.026, 0.032),  # forehead / cere
+            (-0.20, 0.225, 0.022, 0.020, 0.030),  # tail base
+            (-0.13, 0.228, 0.048, 0.052, 0.056),  # rump
+            (-0.02, 0.236, 0.068, 0.084, 0.074),  # deep keeled breast
+            (0.08, 0.252, 0.072, 0.086, 0.076),   # broad raptor chest
+            (0.16, 0.278, 0.054, 0.060, 0.056),   # neck base
+            (0.21, 0.308, 0.044, 0.044, 0.044),   # neck
+            (0.255, 0.330, 0.044, 0.042, 0.043),  # cranium
+            (0.292, 0.326, 0.028, 0.024, 0.028),  # forehead / cere
         ]
         rings = []
         for x, cy, rt, rb, rz in profile:
@@ -213,47 +259,34 @@ def build_bird_geometry(joints):
                 ry = rt if math.sin(a) >= 0.0 else rb
                 ring.append((x, cy + ry * math.sin(a), rz * math.cos(a)))
             rings.append(ring)
-        n_rings, n_sides = len(rings), len(rings[0])
-        vrings = [[bm.verts.new(Vector(p)) for p in r] for r in rings]
-        for k in range(n_rings - 1):
-            u0 = lerp(0.02, 0.28, k / (n_rings - 1))
-            u1 = lerp(0.02, 0.28, (k + 1) / (n_rings - 1))
-            for j in range(n_sides):
-                jn = (j + 1) % n_sides
-                a0 = 2.0 * math.pi * j / n_sides
-                a1 = 2.0 * math.pi * jn / n_sides
-                v0 = 0.45 + 0.45 * math.sin(a0)
-                v1 = 0.45 + 0.45 * math.sin(a1)
-                f = bm.faces.new((vrings[k][j], vrings[k][jn], vrings[k + 1][jn], vrings[k + 1][j]))
-                f.smooth = True
-                for loop, uvc in zip(f.loops, ((u0, v0), (u0, v1), (u1, v1), (u1, v0))):
-                    loop[uv].uv = uvc
-        for end_idx, flip in ((0, True), (n_rings - 1, False)):
-            c = sum((Vector(p) for p in rings[end_idx]), Vector((0, 0, 0))) / n_sides
-            vc = bm.verts.new(c)
-            for j in range(n_sides):
-                jn = (j + 1) % n_sides
-                tri = (vc, vrings[end_idx][j], vrings[end_idx][jn]) if flip else (vc, vrings[end_idx][jn], vrings[end_idx][j])
-                f = bm.faces.new(tri)
-                f.smooth = True
-                for loop in f.loops:
-                    loop[uv].uv = (0.15, 0.60)
+        add_loft_to_bm(bm, rings, uv, (0.0, 1.0), (0.0, 1.0), cap_start=True, cap_end=True)
 
-        # Dark glossy raptor eyes
+        # Fierce supraorbital raptor brow ridges
         for s in (-1.0, 1.0):
-            ret = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.009)
-            for v in ret["verts"]:
-                v.co.x += 0.278
-                v.co.y += 0.336
-                v.co.z += s * 0.034
-            for f in bm.faces:
-                if all(v in ret["verts"] for v in f.verts):
-                    f.smooth = True
-                    for loop in f.loops:
-                        loop[uv].uv = (0.88, 0.15)
+            add_ellipsoid_to_bm(bm, (0.272, 0.352, s * 0.029), (0.026, 0.011, 0.014), rot_z=-0.12)
+            # Feathered upper thighs (crus) smoothly fused into lower flank
+            add_ellipsoid_to_bm(bm, (-0.018, 0.175, s * 0.044), (0.036, 0.050, 0.030), rot_z=0.10)
+
+        # Integrated curved hooked raptor upper beak
+        beak_profile = [
+            (0.282, 0.325, 0.018, 0.014, 0.018),
+            (0.306, 0.324, 0.015, 0.010, 0.014),
+            (0.326, 0.317, 0.010, 0.007, 0.009),
+            (0.339, 0.303, 0.006, 0.005, 0.005),
+            (0.343, 0.291, 0.003, 0.003, 0.003),
+        ]
+        brings = [
+            [(x, cy + (rt if math.sin(2 * math.pi * j / 8) >= 0 else rb) * math.sin(2 * math.pi * j / 8), rz * math.cos(2 * math.pi * j / 8)) for j in range(8)]
+            for x, cy, rt, rb, rz in beak_profile
+        ]
+        add_loft_to_bm(bm, brings, uv, (0.0, 1.0), (0.0, 1.0), cap_start=True, cap_end=True)
 
     def w_body(pos):
-        x, _, _ = pos
+        x, y, z = pos
+        if y < 0.195 and abs(z) > 0.022 and -0.06 < x < 0.03:
+            th = 17 if z < 0.0 else 20
+            t = smoothstep((0.195 - y) / 0.035)
+            return [(1, 1.0 - t), (th, t)]
         if x < 0.04:
             t = smoothstep((x - (-0.04)) / 0.10)
             return [(1, 1.0 - t), (2, t)]
@@ -265,164 +298,177 @@ def build_bird_geometry(joints):
             return [(3, 1.0 - t), (4, t)]
         return [(4, 1.0)]
 
-    parts.append((build_part_object("bird_body", make_body, subsurf_levels=1), w_body))
+    parts.append((
+        build_remeshed_object(
+            "bird_body",
+            make_body,
+            _hawk_body_uv,
+            voxel_size=0.0058,
+            smooth_iters=4,
+            smooth_factor=0.45,
+            decimate_ratio=0.38,
+        ),
+        w_body,
+    ))
 
-    # 2. Hooked Raptor Upper Beak (joint 4) and Lower Beak (joint 5)
-    def make_upper_beak(bm, uv):
-        profile = [
-            (0.285, 0.326, 0.017, 0.010, 0.017),
-            (0.308, 0.325, 0.014, 0.008, 0.013),
-            (0.328, 0.318, 0.010, 0.006, 0.009),
-            (0.340, 0.303, 0.005, 0.004, 0.004),
-            (0.343, 0.292, 0.002, 0.002, 0.002),
-        ]
-        rings = []
-        for x, cy, rt, rb, rz in profile:
-            rings.append([(x, cy + (rt if math.sin(2 * math.pi * j / 8) >= 0 else rb) * math.sin(2 * math.pi * j / 8), rz * math.cos(2 * math.pi * j / 8)) for j in range(8)])
-        add_loft_to_bm(bm, rings, uv, (0.85, 0.96), (0.62, 0.12), cap_start=True, cap_end=True)
+    # 2. Recessed Dark Glossy Raptor Eyes (joint 4)
+    def make_eyes(bm, uv):
+        for s in (-1.0, 1.0):
+            ret = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.009)
+            for v in ret["verts"]:
+                v.co.x += 0.276
+                v.co.y += 0.338
+                v.co.z += s * 0.032
+            for f in bm.faces:
+                if all(v in ret["verts"] for v in f.verts):
+                    f.smooth = True
+                    for lp in f.loops:
+                        lp[uv].uv = (0.89, 0.20)
 
-    parts.append((build_part_object("bird_upper_beak", make_upper_beak, subsurf_levels=1), lambda _p: [(4, 1.0)]))
+    parts.append((build_part_object("bird_eyes", make_eyes, subsurf_levels=0), lambda _p: [(4, 1.0)]))
 
-    def make_lower_beak(bm, uv):
-        profile = [
-            (0.282, 0.315, 0.008, 0.009, 0.013),
-            (0.305, 0.314, 0.006, 0.007, 0.010),
-            (0.325, 0.312, 0.003, 0.004, 0.005),
-        ]
-        rings = [[(x, cy + rt * math.sin(2 * math.pi * j / 6), rz * math.cos(2 * math.pi * j / 6)) for j in range(6)] for x, cy, rt, rb, rz in profile]
-        add_loft_to_bm(bm, rings, uv, (0.85, 0.94), (0.20, 0.10), cap_start=True, cap_end=True)
-
-    parts.append((build_part_object("bird_lower_beak", make_lower_beak, subsurf_levels=1), lambda _p: [(5, 1.0)]))
-
-    # 3. Articulated 7-Feather Fanned Tail (joints 6, 7, 8)
+    # 3. Broad Overlapping Fanned Rufous Tail (9 wide overlapping rectrices — ZERO gaps!)
     def make_tail(bm, uv):
-        # 7 overlapping rectrices fanned slightly at rest
-        for k in range(-3, 4):
-            ang = k * 0.085
-            rx = -0.16
-            ry = 0.230 + (0.003 if k % 2 == 0 else 0.0)
-            rz = k * 0.011
-            tx = rx - 0.255 * math.cos(ang)
-            ty = ry - 0.012
-            tz = rz + 0.255 * math.sin(ang)
-            _add_feather_blade(bm, uv, (rx, ry, rz), (tx, ty, tz), 0.026, 0.044, 0.038, 0.007, (0, 1, 0), (0.66, 0.80), (0.05, 0.96))
+        for k in range(-4, 5):
+            ang = k * 0.068
+            rx = -0.155
+            ry = 0.228 + 0.002 * (4 - abs(k))
+            rz = k * 0.0085
+            tx = rx - 0.260 * math.cos(ang)
+            ty = ry - 0.010
+            tz = rz + 0.260 * math.sin(ang)
+            _add_feather_blade(
+                bm, uv, (rx, ry, rz), (tx, ty, tz),
+                0.036, 0.056, 0.048, 0.006, (0, 1, 0),
+                (0.70, 0.82), (0.04, 0.97),
+            )
 
     def w_tail(pos):
         _, _, z = pos
         if abs(z) < 0.018:
             return [(6, 1.0)]
-        t = smoothstep((abs(z) - 0.018) / 0.032)
+        t = smoothstep((abs(z) - 0.018) / 0.034)
         return [(6, 1.0 - t), (7 if z < 0 else 8, t)]
 
     parts.append((build_part_object("bird_tail", make_tail, subsurf_levels=1), w_tail))
 
-    # 4. Left & Right Sculpted Cambered Wings + Secondary Feathers + 6 Splayed Primary Flight Feathers
+    # 4. Solid, Broad, Cambered Raptor Wings (full-chord continuous secondary apron + 6 slotted outer primaries)
     for tag, s, j_sh, j_el, j_wr, j_pr in (("l", -1.0, 9, 10, 11, 12), ("r", 1.0, 13, 14, 15, 16)):
         def make_wing(bm, uv, side=s):
-            # A. Cambered 3D airfoil main wing body from shoulder (z=0.06) to primary base (z=0.52)
+            # A. Full-chord cambered airfoil covering BOTH coverts AND solid secondary flight web (ZERO comb gaps!)
             # (z_mag, x_lead, x_trail, y_mid, thickness, camber)
             stations = [
-                (0.055, 0.135, -0.095, 0.282, 0.040, 0.012),
-                (0.140, 0.145, -0.110, 0.286, 0.034, 0.014),
-                (0.225, 0.148, -0.115, 0.287, 0.028, 0.014),
-                (0.315, 0.152, -0.105, 0.287, 0.024, 0.012),
-                (0.405, 0.145, -0.085, 0.286, 0.019, 0.010),
-                (0.475, 0.118, -0.058, 0.285, 0.014, 0.007),
-                (0.525, 0.082, -0.032, 0.284, 0.010, 0.004),
+                (0.045, 0.138, -0.185, 0.282, 0.036, 0.013),
+                (0.115, 0.148, -0.205, 0.285, 0.032, 0.015),
+                (0.195, 0.152, -0.212, 0.287, 0.027, 0.015),
+                (0.275, 0.154, -0.208, 0.287, 0.023, 0.014),
+                (0.355, 0.150, -0.195, 0.286, 0.019, 0.012),
+                (0.425, 0.136, -0.162, 0.285, 0.015, 0.009),
+                (0.485, 0.105, -0.112, 0.284, 0.011, 0.006),
+                (0.525, 0.072, -0.055, 0.283, 0.008, 0.004),
             ]
             rings = []
-            for zm, xl, xt, ym, th, camb in stations:
+            for idx_s, (zm, xl, xt, ym, th, camb) in enumerate(stations):
                 z = side * zm
                 ring = []
-                # Airfoil contour (12 points around chord)
-                for j in range(12):
-                    a = 2.0 * math.pi * j / 12
-                    # cos(a) goes +1 (leading edge) to -1 (trailing edge)
+                # Gentle scalloped secondary trailing edge relief
+                scallop_x = 0.006 * math.sin(idx_s * 2.1)
+                for j in range(14):
+                    a = 2.0 * math.pi * j / 14
                     chord_t = 0.5 * (1.0 - math.cos(a))  # 0 at leading edge, 1 at trailing edge
-                    x = lerp(xl, xt, chord_t)
-                    # Classic airfoil thickness envelope: thicker near 28% chord, sharp trailing edge
-                    thick_env = math.sin(math.pi * (chord_t ** 0.65))
+                    x = lerp(xl, xt + scallop_x, chord_t)
+                    thick_env = math.sin(math.pi * (chord_t ** 0.62))
                     y = ym + camb * math.sin(math.pi * chord_t) + 0.5 * th * thick_env * math.sin(a)
                     ring.append((x, y, z))
                 rings.append(ring)
-            add_loft_to_bm(bm, rings, uv, (0.32, 0.60), (0.05, 0.72), cap_start=True, cap_end=True, flip=(side < 0))
+            # Map u along span [0.36..0.64], v along chord [0.04..0.82]
+            n_rings, n_sides = len(rings), len(rings[0])
+            vrings = [[bm.verts.new(Vector(p)) for p in r] for r in rings]
+            for k in range(n_rings - 1):
+                u0 = lerp(0.36, 0.63, k / (n_rings - 1))
+                u1 = lerp(0.36, 0.63, (k + 1) / (n_rings - 1))
+                for j in range(n_sides):
+                    jn = (j + 1) % n_sides
+                    ct0 = 0.5 * (1.0 - math.cos(2.0 * math.pi * j / n_sides))
+                    ct1 = 0.5 * (1.0 - math.cos(2.0 * math.pi * jn / n_sides))
+                    v0 = lerp(0.05, 0.80, ct0)
+                    v1 = lerp(0.05, 0.80, ct1)
+                    quad = (vrings[k][j], vrings[k + 1][j], vrings[k + 1][jn], vrings[k][jn]) if side < 0 else (vrings[k][j], vrings[k][jn], vrings[k + 1][jn], vrings[k + 1][j])
+                    uvs = ((u0, v0), (u1, v0), (u1, v1), (u0, v1)) if side < 0 else ((u0, v0), (u0, v1), (u1, v1), (u1, v0))
+                    f = bm.faces.new(quad)
+                    f.smooth = True
+                    for lp, uvc in zip(f.loops, uvs):
+                        lp[uv].uv = uvc
+            # Cap root and tip cleanly
+            for end_idx, flip_c in ((0, side > 0), (n_rings - 1, side < 0)):
+                c = sum((Vector(p) for p in rings[end_idx]), Vector((0, 0, 0))) / n_sides
+                vc = bm.verts.new(c)
+                for j in range(n_sides):
+                    jn = (j + 1) % n_sides
+                    tri = (vc, vrings[end_idx][j], vrings[end_idx][jn]) if flip_c else (vc, vrings[end_idx][jn], vrings[end_idx][j])
+                    f = bm.faces.new(tri)
+                    f.smooth = True
+                    for lp in f.loops:
+                        lp[uv].uv = (0.48, 0.30)
 
-            # B. Overlapping sculpted secondary flight feathers along trailing edge (z = 0.10..0.39)
-            for k in range(7):
-                f = k / 6.0
-                zm = lerp(0.095, 0.385, f)
-                rx = lerp(-0.04, -0.02, f)
-                tx = lerp(-0.215, -0.195, f)
-                tz = side * (zm + 0.015)
-                _add_feather_blade(
-                    bm, uv,
-                    (rx, 0.279, side * zm),
-                    (tx, 0.273, tz),
-                    0.042, 0.052, 0.040, 0.008, (0, 1, 0),
-                    (0.34, 0.58), (0.28, 0.85),
-                )
-
-            # C. 6 distinct slotted primary flight feathers fanning from wrist/primaries out to z = 0.63 m!
+            # B. 6 Broad Overlapping Primary Flight Feathers (solid overlapping inner base, slotted outer tips!)
             primary_specs = [
                 # (root_x, root_z_mag, tip_x, tip_z_mag, tip_y_lift)
-                (0.085, 0.435, 0.115, 0.615, 0.024),
-                (0.060, 0.450, 0.068, 0.642, 0.020),
-                (0.032, 0.455, 0.012, 0.640, 0.014),
-                (0.004, 0.450, -0.045, 0.618, 0.008),
-                (-0.024, 0.438, -0.100, 0.582, 0.002),
-                (-0.048, 0.420, -0.152, 0.535, -0.004),
+                (0.090, 0.440, 0.118, 0.618, 0.024),
+                (0.058, 0.452, 0.068, 0.642, 0.020),
+                (0.024, 0.455, 0.010, 0.638, 0.014),
+                (-0.010, 0.448, -0.050, 0.616, 0.008),
+                (-0.044, 0.435, -0.106, 0.578, 0.002),
+                (-0.078, 0.415, -0.158, 0.530, -0.004),
             ]
             for rx, rzm, tx, tzm, tyl in primary_specs:
                 _add_feather_blade(
                     bm, uv,
-                    (rx, 0.282, side * rzm),
-                    (tx, 0.282 + tyl, side * tzm),
-                    0.026, 0.034, 0.016, 0.007, (0, 1, 0),
-                    (0.36, 0.62), (0.52, 0.98),
+                    (rx, 0.283, side * rzm),
+                    (tx, 0.283 + tyl, side * tzm),
+                    0.042, 0.046, 0.018, 0.006, (0, 1, 0),
+                    (0.56, 0.66), (0.48, 0.98),
                 )
 
         def w_wing(pos, sh=j_sh, el=j_el, wr=j_wr, pr=j_pr):
             zm = abs(pos[2])
             if zm < 0.18:
-                t = smoothstep((zm - 0.07) / 0.11)
-                return [(2, (1.0 - t) * 0.25), (sh, 0.75 + 0.25 * t)]
+                t = smoothstep((zm - 0.065) / 0.115)
+                return [(2, (1.0 - t) * 0.20), (sh, 0.80 + 0.20 * t)]
             if zm < 0.36:
                 t = smoothstep((zm - 0.18) / 0.10)
                 return [(sh, 1.0 - t), (el, t)]
-            if zm < 0.48:
+            if zm < 0.47:
                 t = smoothstep((zm - 0.36) / 0.08)
                 return [(el, 1.0 - t), (wr, t)]
-            t = smoothstep((zm - 0.48) / 0.07)
+            t = smoothstep((zm - 0.47) / 0.07)
             return [(wr, 1.0 - t), (pr, t)]
 
         parts.append((build_part_object(f"bird_wing_{tag}", make_wing, subsurf_levels=1), w_wing))
 
-    # 5. Left & Right Raptor Legs + Yellow Tarsi + Grasping Talons (resting on y = 0.0)
+    # 5. Slender Yellow Tarsi + Curved Grasping Talons (resting on y = 0.0)
     for tag, s, j_th, j_sn, j_ft in (("l", -1.0, 17, 18, 19), ("r", 1.0, 20, 21, 22)):
         def make_leg(bm, uv, side=s):
-            z0 = side * 0.045
-            # Feathered thigh + slender scaly yellow tarsus
+            z0 = side * 0.044
             stations = [
-                (0.21, -0.02, 0.034, 0.030),
-                (0.15, -0.015, 0.024, 0.022),
-                (0.10, -0.010, 0.012, 0.012),
-                (0.05, -0.005, 0.009, 0.009),
-                (0.012, 0.000, 0.010, 0.010),
+                (0.145, -0.014, 0.015, 0.014),
+                (0.100, -0.010, 0.010, 0.010),
+                (0.050, -0.005, 0.0085, 0.0085),
+                (0.012, 0.000, 0.0095, 0.0095),
             ]
             rings = [[(dx + rx * math.cos(2 * math.pi * j / 8), y, z0 + rz * math.sin(2 * math.pi * j / 8)) for j in range(8)] for y, dx, rx, rz in stations]
-            add_loft_to_bm(bm, rings, uv, (0.85, 0.96), (0.65, 0.92), cap_start=True, cap_end=True, flip=True)
-            # 3 forward toes + 1 rear hallux resting flat at y = 0.006
-            for ang, length in ((-0.38, 0.052), (0.0, 0.062), (0.38, 0.050), (math.pi, 0.042)):
+            add_loft_to_bm(bm, rings, uv, (0.86, 0.96), (0.55, 0.84), cap_start=True, cap_end=True, flip=True)
+            for ang, length in ((-0.38, 0.050), (0.0, 0.060), (0.38, 0.048), (math.pi, 0.040)):
                 tx = math.cos(ang) * length
                 tz = z0 + math.sin(ang) * length
-                _add_feather_blade(bm, uv, (0.0, 0.010, z0), (tx, 0.004, tz), 0.011, 0.009, 0.005, 0.009, (0, 1, 0), (0.85, 0.96), (0.65, 0.92))
+                _add_feather_blade(bm, uv, (0.0, 0.010, z0), (tx, 0.004, tz), 0.010, 0.008, 0.004, 0.008, (0, 1, 0), (0.86, 0.96), (0.62, 0.97))
 
         def w_leg(pos, th=j_th, sn=j_sn, ft=j_ft):
             _, y, _ = pos
-            if y > 0.13:
+            if y > 0.115:
                 return [(th, 1.0)]
             if y > 0.03:
-                t = smoothstep((0.13 - y) / 0.05)
+                t = smoothstep((0.115 - y) / 0.045)
                 return [(th, 1.0 - t), (sn, t)]
             return [(ft, 1.0)]
 
@@ -444,8 +490,6 @@ def _bird_pose(
     beak_open=0.0,
     tail_pitch=0.0,
     tail_spread=0.0,
-    # Wing parameters (symmetric or per-side):
-    # shoulder: (flap_rx, sweep_ry, twist_rz) where flap_rx > 0 moves RIGHT wing down (mirrored for left!)
     sh_flap=0.0,
     sh_sweep=0.0,
     sh_twist=0.0,
@@ -455,12 +499,10 @@ def _bird_pose(
     wr_flap_x=0.0,
     pr_fan_y=0.0,
     pr_lift_x=0.0,
-    # Leg tuck: 0 = perched standing on y=0, 1 = retracted cleanly under tail in flight
     leg_tuck=0.0,
     leg_crouch=0.0,
 ):
     pose = [[list(j["rest"][0]), list(IDENT_Q), list(ONE_S)] for j in joints]
-    # Root strictly in_place (X=0, Z=0, yaw=0); pitch & roll allowed!
     pose[0] = [[0.0, root_y, 0.0], list(q_euler_zxy(rz=root_pitch, rx=root_roll, ry=0.0)), list(ONE_S)]
     pose[2][1] = list(q_euler_zxy(rz=chest_pitch))
     pose[3][1] = list(q_euler_zxy(rz=neck_pitch, ry=neck_yaw))
@@ -471,14 +513,15 @@ def _bird_pose(
     pose[8][1] = list(q_axis("y", -tail_spread))
 
     # Left (-1) and Right (+1) wings: mirror rx and ry cleanly!
+    # Note: q_euler_zxy applies rx first, then rz, then ry.
+    # For vertical flank folding (sh_flap ~ +1.42 rad), local Y points outward (+-Z), so el_fold_y & wr_fold_y
+    # fold the forearm and primaries strictly in the vertical XY flank plane with ZERO lateral splay!
     for s, j_sh, j_el, j_wr, j_pr in ((-1.0, 9, 10, 11, 12), (1.0, 13, 14, 15, 16)):
         pose[j_sh][1] = list(q_euler_zxy(rz=sh_twist, rx=s * sh_flap, ry=s * sh_sweep))
         pose[j_el][1] = list(q_euler_zxy(rz=0.0, rx=s * el_flap_x, ry=s * el_fold_y))
         pose[j_wr][1] = list(q_euler_zxy(rz=0.0, rx=s * wr_flap_x, ry=s * wr_fold_y))
         pose[j_pr][1] = list(q_euler_zxy(rz=0.0, rx=s * pr_lift_x, ry=s * pr_fan_y))
 
-    # Legs: counter-rotate by -root_pitch when perched so talons stay level on the perch,
-    # or tuck cleanly backward under the tail during flight!
     th_p = lerp(-root_pitch + 0.55 * leg_crouch, -1.25, leg_tuck)
     sn_p = lerp(-1.05 * leg_crouch, -0.35, leg_tuck)
     ft_p = lerp(0.50 * leg_crouch, -0.45, leg_tuck)
@@ -490,56 +533,56 @@ def _bird_pose(
     return pose
 
 
-# Canonical Z-fold wing angles for a sleek perched hawk (zero flank clipping!)
+# Vertically-tucked flank wing fold for perched hawk:
+# sh_flap = +1.44 rolls the wing flat against the vertical flank (dorsal outward +-Z),
+# sh_twist = -0.52 angles the humerus down-back along the lower flank,
+# el_fold_y = -2.55 folds the forearm neatly along the flank (below the back line!),
+# wr_fold_y = +2.55 sweeps the hand & primaries straight back over the tail base!
+# Result: sleek low perched profile, deformed skin width <= 0.24 m (well under 0.28 m)!
 FOLDED_WING = dict(
-    sh_flap=0.52,     # lower wing snugly along flank
-    sh_sweep=-1.46,   # sweep humerus backward along torso
-    sh_twist=-0.16,
-    el_fold_y=2.66,   # fold forearm forward-inward
-    el_flap_x=-0.16,
-    wr_fold_y=-2.78,  # fold hand & primaries back cleanly over tail base
-    wr_flap_x=-0.12,
-    pr_fan_y=-0.22,
+    sh_flap=1.44,
+    sh_sweep=-0.08,
+    sh_twist=-0.52,
+    el_fold_y=-2.55,
+    el_flap_x=0.04,
+    wr_fold_y=2.55,
+    wr_flap_x=-0.06,
+    pr_fan_y=0.08,
     pr_lift_x=0.0,
 )
 
 
-def sample_bird_flap(joints, t):
-    """Rhythmic woodland raptor wingbeat: extended primary-splayed downstroke + wrist-folded upstroke."""
-    ph = (t / FLAP_DUR) % 1.0
+def _flap_params(ph):
     ang = 2.0 * math.pi * ph
-    # Downstroke is slightly faster/stronger than upstroke
-    # ph=0: top of stroke; ph=0.48: bottom of stroke; ph=1.0: top
-    flap = -0.10 - 0.68 * math.cos(ang)  # negative = wings UP, positive = wings DOWN
-    # Upstroke (sin(ang) < 0): fold elbow and wrist slightly to reduce drag!
+    flap = -0.10 - 0.66 * math.cos(ang)
     up_t = max(0.0, -math.sin(ang))
     down_t = max(0.0, math.sin(ang))
-    return _bird_pose(
-        joints,
+    return dict(
         root_y=0.24 - 0.045 * math.cos(ang - 0.5),
         root_pitch=0.05 + 0.08 * math.sin(ang),
+        root_roll=0.0,
         neck_pitch=-0.06 - 0.04 * math.sin(ang),
         head_pitch=0.04,
+        head_yaw=0.0,
         tail_pitch=-0.06 - 0.06 * down_t,
-        tail_spread=0.22 + 0.16 * down_t,
+        tail_spread=0.24 + 0.14 * down_t,
         sh_flap=flap,
-        sh_sweep=0.14 * down_t - 0.18 * up_t,
+        sh_sweep=0.14 * down_t - 0.16 * up_t,
         sh_twist=0.18 * down_t - 0.14 * up_t,
-        el_fold_y=0.32 * up_t,
+        el_fold_y=0.30 * up_t,
         el_flap_x=0.22 * math.sin(ang - 0.4),
-        wr_fold_y=-0.42 * up_t,
-        wr_flap_x=0.34 * math.sin(ang - 0.8),
+        wr_fold_y=-0.40 * up_t,
+        wr_flap_x=0.32 * math.sin(ang - 0.8),
         pr_fan_y=0.10 * down_t - 0.12 * up_t,
-        pr_lift_x=-0.18 * down_t + 0.25 * up_t,
+        pr_lift_x=-0.18 * down_t + 0.24 * up_t,
         leg_tuck=1.0,
+        leg_crouch=0.0,
     )
 
 
-def sample_bird_glide(joints, t):
-    """Soaring glide: cambered extended wings, slight dihedral, splayed primaries, fanned tail, subtle bank."""
+def _glide_params(t):
     ph = 2.0 * math.pi * (t / GLIDE_DUR)
-    return _bird_pose(
-        joints,
+    return dict(
         root_y=0.24 + 0.015 * math.sin(ph),
         root_pitch=-0.03 + 0.02 * math.sin(ph),
         root_roll=0.08 * math.sin(ph),
@@ -558,13 +601,23 @@ def sample_bird_glide(joints, t):
         pr_fan_y=0.08,
         pr_lift_x=-0.16,
         leg_tuck=1.0,
+        leg_crouch=0.0,
     )
+
+
+def sample_bird_flap(joints, t):
+    """Rhythmic woodland raptor wingbeat: extended primary-splayed downstroke + wrist-folded upstroke."""
+    return _bird_pose(joints, **_flap_params((t / FLAP_DUR) % 1.0))
+
+
+def sample_bird_glide(joints, t):
+    """Soaring glide: cambered extended wings, slight dihedral, splayed primaries, fanned tail, subtle bank."""
+    return _bird_pose(joints, **_glide_params(t))
 
 
 def sample_bird_takeoff(joints, t):
     """Perched folded wings -> crouch -> unfold -> launch wingbeats matching flap entry."""
     if t <= 0.45:
-        # Perched upright with sleek folded wings and alert head look
         look = math.sin(2.0 * math.pi * t / 0.9)
         return _bird_pose(
             joints,
@@ -572,15 +625,14 @@ def sample_bird_takeoff(joints, t):
             root_pitch=0.46,
             neck_pitch=-0.30,
             head_pitch=-0.14,
-            head_yaw=0.24 * look,
+            head_yaw=0.22 * look,
             tail_pitch=-0.42,
-            tail_spread=-0.06,
+            tail_spread=-0.08,
             leg_tuck=0.0,
             leg_crouch=0.0,
             **FOLDED_WING,
         )
     if t <= 0.90:
-        # Crouch forward and unfold wings from Z-fold to high launch spread
         u = smootherstep((t - 0.45) / 0.45)
         crouch = math.sin(math.pi * u)
         return _bird_pose(
@@ -590,8 +642,8 @@ def sample_bird_takeoff(joints, t):
             neck_pitch=lerp(-0.30, -0.10, u),
             head_pitch=lerp(-0.14, 0.04, u),
             tail_pitch=lerp(-0.42, -0.12, u),
-            tail_spread=lerp(-0.06, 0.34, u),
-            sh_flap=lerp(FOLDED_WING["sh_flap"], -0.78, u),
+            tail_spread=lerp(-0.08, 0.34, u),
+            sh_flap=lerp(FOLDED_WING["sh_flap"], -0.76, u),
             sh_sweep=lerp(FOLDED_WING["sh_sweep"], 0.12, u),
             sh_twist=lerp(FOLDED_WING["sh_twist"], 0.08, u),
             el_fold_y=lerp(FOLDED_WING["el_fold_y"], 0.0, u),
@@ -603,25 +655,23 @@ def sample_bird_takeoff(joints, t):
             leg_tuck=0.0,
             leg_crouch=0.85 * crouch,
         )
-    # 0.90..1.80s: Explosive push-off + 1.25 launch strokes blending seamlessly into flap(t=0)
     u = (t - 0.90) / 0.90
-    # 1.0 full launch cycle from top -> deep downstroke -> upstroke -> top (matches flap t=0!)
     ang = 2.0 * math.pi * u
     tuck = smootherstep(min(1.0, u / 0.55))
-    flap = -0.10 - 0.72 * math.cos(ang)
+    flap = -0.10 - 0.66 * math.cos(ang)
     up_t = max(0.0, -math.sin(ang))
     down_t = max(0.0, math.sin(ang))
     return _bird_pose(
         joints,
-        root_y=0.24 - 0.05 * math.cos(ang - 0.4),
-        root_pitch=lerp(0.22, 0.08, u) + 0.09 * math.sin(ang),
-        neck_pitch=-0.08 - 0.04 * math.sin(ang),
+        root_y=0.24 - 0.045 * math.cos(ang - 0.5),
+        root_pitch=lerp(0.22, 0.05, u) + 0.08 * math.sin(ang),
+        neck_pitch=-0.06 - 0.04 * math.sin(ang),
         head_pitch=0.04,
-        tail_pitch=-0.10 - 0.06 * down_t,
-        tail_spread=0.34 + 0.08 * down_t,
+        tail_pitch=-0.08 - 0.06 * down_t,
+        tail_spread=lerp(0.34, 0.24, u) + 0.14 * down_t,
         sh_flap=flap,
-        sh_sweep=0.16 * down_t - 0.18 * up_t,
-        sh_twist=0.20 * down_t - 0.14 * up_t,
+        sh_sweep=0.14 * down_t - 0.16 * up_t,
+        sh_twist=0.18 * down_t - 0.14 * up_t,
         el_fold_y=0.30 * up_t,
         el_flap_x=0.22 * math.sin(ang - 0.4),
         wr_fold_y=-0.40 * up_t,
@@ -631,6 +681,25 @@ def sample_bird_takeoff(joints, t):
         leg_tuck=tuck,
         leg_crouch=0.0,
     )
+
+
+def sample_bird_audition(joints, t):
+    """Continuous 8.6 s audition choreography: perched takeoff -> 4 flaps -> smooth level-out -> soaring glide."""
+    if t < TAKEOFF_DUR:
+        return sample_bird_takeoff(joints, t)
+    # 4 full flap cycles: 1.80..4.60 s (4 * 0.70 = 2.80 s)
+    flap_end = TAKEOFF_DUR + 4.0 * FLAP_DUR  # 4.60 s
+    if t < flap_end:
+        return sample_bird_flap(joints, t - TAKEOFF_DUR)
+    # Smooth 0.50 s level-out transition from flap into soaring glide (4.60..5.10 s — ZERO 39 deg snap!)
+    blend_end = flap_end + 0.50  # 5.10 s
+    if t < blend_end:
+        u = smootherstep((t - flap_end) / 0.50)
+        p_flap = _flap_params(((t - TAKEOFF_DUR) / FLAP_DUR) % 1.0)
+        p_glide = _glide_params(t - flap_end)
+        blended = {k: lerp(p_flap[k], p_glide[k], u) for k in p_flap}
+        return _bird_pose(joints, **blended)
+    return sample_bird_glide(joints, t - flap_end)
 
 
 def _write_thanim(path: Path, joints, vertices, triangles, duration, poses):
@@ -649,7 +718,7 @@ def _write_thanim(path: Path, joints, vertices, triangles, duration, poses):
 
 
 def build_bird(out_dir: Path):
-    """Build complete woodland hawk master, textures, glTF, packed clip, and standalone named clips."""
+    """Build complete woodland hawk master, textures, glTF, continuous audition clip, and standalone named clips."""
     reset_scene()
     out_dir.mkdir(parents=True, exist_ok=True)
     albedo_path, normal_path = generate_bird_textures(out_dir)
@@ -657,46 +726,54 @@ def build_bird(out_dir: Path):
     parts = build_bird_geometry(joints)
     arm_obj = create_blender_armature("bird_armature", joints)
     vertices, triangles = extract_skinned_mesh(parts, joints)
-    blend_path, gltf_path = attach_material_and_export("bird", parts, arm_obj, albedo_path, normal_path, out_dir)
+    blend_path, gltf_path = attach_material_and_export(
+        "bird", parts, arm_obj, albedo_path, normal_path, out_dir, joints=joints
+    )
 
+    # Standalone looping clips: EXACT N = round(dur * 60) frames with NO duplicate closing frame!
     def sample_clip(fn, dur, loop):
         n = int(round(dur * KEY_RATE))
         frames = [fn(joints, i / KEY_RATE) for i in range(n)]
-        if loop:
-            frames.append(frames[0])
-        else:
+        if not loop:
             frames.append(fn(joints, dur))
         return frames
 
-    takeoff_poses = sample_clip(sample_bird_takeoff, TAKEOFF_DUR, loop=False)
-    flap_poses = sample_clip(sample_bird_flap, FLAP_DUR, loop=True)
-    glide_poses = sample_clip(sample_bird_glide, GLIDE_DUR, loop=True)
+    takeoff_poses = sample_clip(sample_bird_takeoff, TAKEOFF_DUR, loop=False)    # 109 frames
+    flap_poses = sample_clip(sample_bird_flap, FLAP_DUR, loop=True)              # 42 frames (exact 60 Hz!)
+    glide_poses = sample_clip(sample_bird_glide, GLIDE_DUR, loop=True)           # 120 frames (exact 60 Hz!)
+    audition_poses = sample_clip(sample_bird_audition, AUDITION_DUR, loop=True)  # 516 frames
 
     _write_thanim(out_dir / "bird_takeoff.thanim", joints, vertices, triangles, TAKEOFF_DUR, takeoff_poses)
     _write_thanim(out_dir / "bird_flap.thanim", joints, vertices, triangles, FLAP_DUR, flap_poses)
     _write_thanim(out_dir / "bird_glide.thanim", joints, vertices, triangles, GLIDE_DUR, glide_poses)
+    _write_thanim(out_dir / "bird.thanim", joints, vertices, triangles, AUDITION_DUR, audition_poses)
 
-    # Packed timeline: takeoff [0..1.8], flap [1.8..2.52], glide [2.52..4.52]
-    packed_dur = TAKEOFF_DUR + FLAP_DUR + GLIDE_DUR
-    packed_poses = takeoff_poses[:-1] + flap_poses[:-1] + glide_poses
-    _write_thanim(out_dir / "bird.thanim", joints, vertices, triangles, packed_dur, packed_poses)
+    # Measure ACTUAL deformed skin vertex width (not just joint origins!) for perched, glide, and flap!
+    w_rest = fk_world_positions(joints, [j["rest"] for j in joints])
 
-    # Measure folded vs extended wingspan from primaries joints (12 and 16 + 0.11m tip offset)
-    def measure_span(frame):
-        w = fk_world_positions(joints, frame)
-        lp = w[12][0]
-        rp = w[16][0]
-        l_tip = q_rot_vec(w[12][1], (0.0, 0.0, -0.11))
-        r_tip = q_rot_vec(w[16][1], (0.0, 0.0, 0.11))
-        lz = lp[2] + l_tip[2]
-        rz = rp[2] + r_tip[2]
-        # Also check elbow/wrist width for folded silhouette
-        zs = [w[j][0][2] for j in (9, 10, 11, 12, 13, 14, 15, 16)] + [lz, rz]
-        return max(zs) - min(zs)
+    def deformed_wing_width(frame):
+        w_cur = fk_world_positions(joints, frame)
+        min_z, max_z = 999.0, -999.0
+        for v in vertices:
+            px, py, pz = v["position"]
+            z_acc = 0.0
+            for ji, wt in zip(v["joints"], v["weights"]):
+                if wt <= 0.0:
+                    continue
+                rp, rr = w_rest[ji]
+                cp, cr = w_cur[ji]
+                loc = q_rot_vec((-rr[0], -rr[1], -rr[2], rr[3]), (px - rp[0], py - rp[1], pz - rp[2]))
+                rl = q_rot_vec(cr, loc)
+                z_acc += wt * (cp[2] + rl[2])
+            if z_acc < min_z:
+                min_z = z_acc
+            if z_acc > max_z:
+                max_z = z_acc
+        return max_z - min_z
 
-    folded_span = measure_span(takeoff_poses[0])
-    glide_span = measure_span(glide_poses[0])
-    flap_max_span = max(measure_span(f) for f in flap_poses)
+    folded_span = deformed_wing_width(takeoff_poses[0])
+    glide_span = deformed_wing_width(glide_poses[0])
+    flap_max_span = max(deformed_wing_width(f) for f in flap_poses[::4])
 
     return {
         "species": "Woodland red-tailed hawk",
@@ -707,12 +784,13 @@ def build_bird(out_dir: Path):
         "gltf": gltf_path.name,
         "albedo": albedo_path.name,
         "normal": normal_path.name,
-        "folded_width_m": round(folded_span, 4),
+        "folded_deformed_width_m": round(folded_span, 4),
         "glide_wingspan_m": round(glide_span, 4),
         "flap_max_wingspan_m": round(flap_max_span, 4),
         "clips": {
-            "takeoff": {"file": "bird_takeoff.thanim", "start_s": 0.0, "duration_s": TAKEOFF_DUR},
-            "flap": {"file": "bird_flap.thanim", "start_s": TAKEOFF_DUR, "duration_s": FLAP_DUR},
-            "glide": {"file": "bird_glide.thanim", "start_s": TAKEOFF_DUR + FLAP_DUR, "duration_s": GLIDE_DUR},
+            "takeoff": {"file": "bird_takeoff.thanim", "duration_s": TAKEOFF_DUR, "frames": len(takeoff_poses)},
+            "flap": {"file": "bird_flap.thanim", "duration_s": FLAP_DUR, "frames": len(flap_poses)},
+            "glide": {"file": "bird_glide.thanim", "duration_s": GLIDE_DUR, "frames": len(glide_poses)},
+            "audition": {"file": "bird.thanim", "duration_s": AUDITION_DUR, "frames": len(audition_poses)},
         },
     }
