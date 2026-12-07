@@ -4974,12 +4974,12 @@
       }
     },
     "WP34": {
-      "definitions": "d5ce7b7062128e3591171459f945f5459c884d1d0029e6447d1ad5acc3dcab74",
+      "definitions": "c3b555e74f87157a9c7914f60030ec036a81146506a72dcf4ee0952f7eb8fc4b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) s",
-        "at": "2026-12-07T07:16:20Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-07T07:23:46Z"
       }
     },
     "WP35": {
@@ -5348,11 +5348,15 @@
     {
       "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) shows the sitting alone cannot close it. WP11.2 and WP11.7 need a finished Gale that WP30.3 owns, and WP30's crest and spray work is parked until the racer needs it. WP11.8's dark band across the channel still fails after several experiments: the transition between covered planar and local optics. Its checkpoint d087c281d on build/waters-wp32 has not landed. Reconcile WP11's closeout with the parked WP30: either move the Gale items out of WP11 or release a bounded part of WP30, keeping the published body-point answers and checked contracts. Bound the WP11.8 dark-band work, or move it to its own package if it is experimental. Order the steps so the panel sitting (WP11.6, run through scripts/panel_sitting.py) runs once, on the final merged revision, after the visual changes that alter the assembly. The lead runs needs-access sittings itself; there is no need to wait for the owner.",
       "at": "2026-12-07T07:16:20Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-07T07:23:46Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-07T07:16:20Z"
+    "at": "2026-12-07T07:23:46Z"
   },
   "design_history": [
     {
