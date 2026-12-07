@@ -66,6 +66,11 @@ pub(crate) struct Edge {
 
 pub(crate) const DECLARED_EDGES: &[Edge] = &[
     Edge {
+        path: ".config/shared-gpu-checks.tsv",
+        package: "xtask",
+        reader: "the shared GPU short-check selection and inventory validation tests read the mapping",
+    },
+    Edge {
         path: "crates/thrum-asset-gpu/src/",
         package: "thrum-render",
         reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",

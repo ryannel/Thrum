@@ -314,7 +314,34 @@ pub(crate) fn run_nextest(
 
 /// Runs nextest for `./dev gpu-tests` with `THRUM_REQUIRE_GPU=1` enforced on the child process.
 pub(crate) fn run_gpu_nextest(store: &Path, profile: &str, args: &[&str]) -> NextestResult {
-    run_nextest(store, profile, args, false)
+    run_gpu_nextest_env(store, profile, args, &[])
+}
+
+/// Runs nextest for `./dev gpu-tests` with `THRUM_REQUIRE_GPU=1` and additional env vars.
+pub(crate) fn run_gpu_nextest_env(
+    store: &Path,
+    profile: &str,
+    args: &[&str],
+    extra_env: &[(&str, &str)],
+) -> NextestResult {
+    let (result, xml, _) = run_with_plan_count_env(store, profile, args, false, false, extra_env)?;
+    Ok((result, xml))
+}
+
+/// Pre-builds test binaries for `./dev gpu-tests` without running tests, so build time is
+/// measured separately from setup and device-test execution.
+pub(crate) fn build_gpu_nextest(args: &[&str]) -> TaskResult {
+    let mut full = vec!["nextest", "run", "--locked", "--offline", "--no-run"];
+    full.extend_from_slice(args);
+    let status = Command::new(env!("CARGO"))
+        .args(&full)
+        .env("CARGO_INCREMENTAL", "0")
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("cargo nextest --no-run exited with {status}").into())
+    }
 }
 
 /// Applies the same Nextest runner and checks its announced case count without
@@ -384,6 +411,17 @@ fn run_with_plan_count(
     admitted_retry: bool,
     count: bool,
 ) -> CountedResult {
+    run_with_plan_count_env(store, profile, args, admitted_retry, count, &[])
+}
+
+fn run_with_plan_count_env(
+    store: &Path,
+    profile: &str,
+    args: &[&str],
+    admitted_retry: bool,
+    count: bool,
+    extra_env: &[(&str, &str)],
+) -> CountedResult {
     let junit = store.join(profile).join("junit.xml");
     // A report left by an earlier run must not be read as this one's.
     match std::fs::remove_file(&junit) {
@@ -392,6 +430,9 @@ fn run_with_plan_count(
     }
 
     let mut command = nextest_command(store, profile, args, admitted_retry)?;
+    for (key, value) in extra_env {
+        command.env(key, value);
+    }
     let mut planned = None;
     let status = if count {
         let mut child = command

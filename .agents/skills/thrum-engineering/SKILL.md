@@ -79,7 +79,7 @@ unit-test layout and GPU test admission.
   can show, at the test kit's small target.
 - Exercise shared contracts through device-independent parts of the synthetic renderer, using small worlds. A change to either side must select the CPU proof at merge.
 - The [GPU-free merge policy](../../../ORCHESTRATE.md#test-tiers) accepts a GPU-only regression on main for about two hours. The hourly GPU run covers all moved cases. Confirm and bisect a failure, then route the first failing commit to its module for a fix or revert it.
-- Run GPU tests for the crates you touch. Prove the module's GPU tests before review. A shared render or GPU crate change adds a targeted real-device check under one minute outside the merge. Record the revision and result.
+- Run GPU tests for the crates you touch (`./dev gpu-tests --changed`). Prove the module's GPU tests before review (`./dev gpu-tests -p <package>`). A shared render or GPU crate change adds a targeted real-device check under one minute outside the merge (`./dev gpu-tests --short`, mapped in `.config/shared-gpu-checks.tsv`). Record the revision, inputs, cases, verdicts and required item proofs (`--record <path.json>`) and verify reuse across unrelated edits with `--check-proof <path.json>`.
 - Move a case that fails under load and passes alone to the main tier and give its owning module a fix package. A case that also fails alone needs diagnosis. The GPU test count only falls. Start each new proof on CPU and preserve the device assertion when moving it.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
 - Add to [an existing test binary](references/patterns.md#an-existing-test-binary).

@@ -15,6 +15,7 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | `./dev check` | The merge tier, which runs before every merge: repository checks and their tests, rustfmt, Clippy and V1 game Wasm Clippy for the whole workspace, then the Rust tests (including Mac Metal) of the packages the change since the merge base with `origin/main` can reach, side by side; it prints what it selected and why, runs every test where it cannot be sure, and ends with where its time went. [Tests and the check](#tests-and-the-check) says more |
 | `./dev check-all` | The same with every Rust test of the workspace, whatever changed; the main-branch check `workspace-tests` runs it on main after merges, at most once an hour |
 | `./dev long-tests` | The main tier from `.config/long-tests.txt`, with a GPU required. Runs ignored long tests one binary at a time through Cargo and non-ignored feature tests one case per process through cargo-nextest 0.9.150 or newer |
+| `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <package>`) or the under-one-minute shared render/GPU crate check (`--short`, from `.config/shared-gpu-checks.tsv`) outside merge admission, with `--record` / `--check-proof` for pre-review proof reuse |
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
 | `./dev check-docs` | Local Markdown links/anchors, skill metadata, maturity hashes and dependency policy |
 | `./dev check-web` | Lint/compile the V1 game, starter and kit test targets for `wasm32-unknown-unknown` |
@@ -244,7 +245,9 @@ merge doesn't wait for any of them.
 - one long test, the way `./dev long-tests` runs it:
   `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact movers_keep_their_authored_loops_after_a_stepped_hour`.
   Leave out `--release` for a binary the list builds `debug`;
-- the whole main tier: `./dev long-tests`.
+- the whole main tier: `./dev long-tests`;
+- touched-crate or module GPU tests: `./dev gpu-tests --changed` or `./dev gpu-tests -p <package>` (add `--record <path.json> --module <MOD> --item-proof <desc>` to write a pre-review proof record, and `./dev gpu-tests --check-proof <path.json>` to verify reuse when only unrelated files changed);
+- under-one-minute shared render/GPU crate check before review (outside merge admission): `./dev gpu-tests --short` (mapped in `.config/shared-gpu-checks.tsv`, reporting admission, build, setup and execution times separately).
 
 `cargo test -p <package> --test it <file>::` also runs one file's tests, but in one process on several threads,
 not side by side as the check runs them.

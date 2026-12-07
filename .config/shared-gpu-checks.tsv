@@ -1,0 +1,16 @@
+# Shared render/GPU crate short device-check mapping (GATE-TIME WP30).
+# Columns (tab-separated):
+#   Scope	Path prefix	Nextest binary ID	Fully qualified case	Mode	What it exercises
+# Matching uses longest-prefix match per changed non-doc path, then takes the deduplicated union.
+# Every (Nextest binary ID, Fully qualified case) must appear as a `device` case in `.config/device-tests.tsv`.
+thrum-render	crates/thrum-render/	thrum-render	runtime::tests::submitted_capture::pending_scene_grid_pixels_keep_their_identity_across_surface_viewport_resize	workspace	SyntheticScene + FrameHost render pipeline, Metal submission, viewport resize and submitted pixel readback
+thrum-asset-gpu	crates/thrum-asset-gpu/	thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_direct	workspace	CookedAssets upload, material hook WGSL compile, direct indexed draw pipeline and submitted pixel readback
+thrum-sea-flow	crates/thrum-sea/src/flow.wgsl	water-scene::flow_bands_gpu	submitted_depth_tracks_running_water_in_calm	workspace	Sea flow.wgsl pipeline in water-scene, Metal depth submission, fitted flow current and drawn RMS height assertions
+thrum-sea-flow	crates/thrum-sea/src/flow.rs	water-scene::flow_bands_gpu	submitted_depth_tracks_running_water_in_calm	workspace	Sea flow host/pipeline setup in water-scene, Metal depth submission and flow current assertions
+thrum-sea	crates/thrum-sea/	thrum-sea::it	upload_bytes::live_powers_blend_in_metal_and_upload_only_at_a_publication_change	workspace	Sea GPU compute cascades, power upload/blending on Metal and submitted cascade/long-wave readback
+thrum-water	crates/thrum-water/	thrum-water::fine_level_gpu	tick_query_includes_the_submitted_fine_height	workspace	Water fine-level GPU simulation pipeline, FrameHost submission and submitted height query readback
+thrum-clouds	crates/thrum-clouds/	thrum-clouds::it	transport_gpu::known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps	workspace	Cloud transport.wgsl compute pipeline on Metal, buffer submission and Beer/slab readback assertions
+thrum-app	crates/thrum-app/	thrum-app::game_contract	game_receives_portable_keys_frame_edits_and_offscreen_readback	workspace	Offscreen frame host, Game trait preparation, frame edits and submitted offscreen readback
+thrum-ui	crates/thrum-ui/	thrum-ui::stage_exact	sprite_scene_matches_authored_paint_and_preserves_every_uncovered_pixel	workspace	UI paint-list render pipeline on SDR and float targets, submitted pixel readback vs CPU oracle
+thrum-engine	crates/thrum/	thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored-sdk-sprite	SDK Hosted play host on Offscreen Metal, sprite appearance submission, pixel readback, sparse extraction and replacement camera
+thrum-test-support	crates/thrum-test-support/	thrum-test-support	target::tests::target_is_the_kit_size_and_reads_back_a_draw	workspace	Shared GPU test kit device open, kit render target draw submission and texture readback helper

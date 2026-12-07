@@ -1,12 +1,15 @@
-//! Workspace device-test inventory, touched-crate selection and `./dev gpu-tests` runner
-//! (GATE-TIME WP29).
+//! Workspace device-test inventory, touched-crate selection, short shared-crate checks and
+//! `./dev gpu-tests` runner (GATE-TIME WP29 and WP30).
+
+mod proof;
+mod short;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
     env,
     error::Error,
-    io::Write,
-    path::Path,
+    io::{Read, Write},
+    path::{Path, PathBuf},
     process::Command,
     time::Instant,
 };
@@ -43,11 +46,12 @@ impl TestCase {
     }
 }
 
-/// Parsed `.config/device-tests.tsv` for the workspace and draw-probe execution variants.
+/// Parsed `.config/device-tests.tsv` for the workspace, draw-probe and ignored device variants.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Inventory {
     workspace: BTreeMap<TestCase, bool>,
     draw_probe: BTreeMap<TestCase, bool>,
+    ignored_device: BTreeSet<TestCase>,
 }
 
 impl Inventory {
@@ -95,6 +99,12 @@ impl Inventory {
                 name: (*name).to_owned(),
             };
             for variant in variants.split(", ") {
+                if variant.starts_with("ignored:") {
+                    if device {
+                        inventory.ignored_device.insert(case.clone());
+                    }
+                    continue;
+                }
                 let target = match variant {
                     "workspace" => &mut inventory.workspace,
                     "draw-probe" => &mut inventory.draw_probe,
@@ -110,6 +120,11 @@ impl Inventory {
             }
         }
         Ok(inventory)
+    }
+
+    /// Ignored cases classified as requiring a device (e.g. SDK sprite appearance diagnostic).
+    pub(crate) fn ignored_device_cases(&self) -> &BTreeSet<TestCase> {
+        &self.ignored_device
     }
 
     /// Sorted workspace-variant cases matching `device` (`true` = GPU, `false` = CPU),
@@ -175,41 +190,79 @@ pub(crate) fn nextest_filter_args(cases: &[TestCase]) -> Vec<String> {
 }
 
 /// Parsed CLI options for `./dev gpu-tests`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "CLI flags mirror the independent ./dev gpu-tests options"
+)]
 pub(crate) struct CliOptions {
     pub(crate) workspace: bool,
     pub(crate) changed: bool,
+    pub(crate) short: bool,
     pub(crate) packages: BTreeSet<String>,
     pub(crate) list_only: bool,
+    pub(crate) paths_from_stdin: bool,
+    pub(crate) explicit_paths: Vec<String>,
+    pub(crate) record_path: Option<PathBuf>,
+    pub(crate) check_proof_path: Option<PathBuf>,
+    pub(crate) module: Option<String>,
+    pub(crate) item_proofs: Vec<String>,
+}
+
+const USAGE: &str = "usage: ./dev gpu-tests (--workspace | --changed | --short | -p <package>... | --check-proof <path>) [--paths | --path <path>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]";
+
+fn next_flag_value(args: &[String], index: usize, name: &str) -> Result<String, String> {
+    let Some(value) = args.get(index + 1) else {
+        return Err(format!("missing {name} after {}; {USAGE}", args[index]));
+    };
+    if value.starts_with('-') {
+        return Err(format!(
+            "expected a {name} after {}, got {value:?}",
+            args[index]
+        ));
+    }
+    Ok(value.clone())
 }
 
 pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
-    let mut options = CliOptions {
-        workspace: false,
-        changed: false,
-        packages: BTreeSet::new(),
-        list_only: false,
-    };
+    let mut options = CliOptions::default();
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
             "--workspace" => options.workspace = true,
             "--changed" => options.changed = true,
+            "--short" => options.short = true,
             "--list" | "--manifest" => options.list_only = true,
+            "--paths" => options.paths_from_stdin = true,
+            "--path" => {
+                options
+                    .explicit_paths
+                    .push(next_flag_value(args, index, "path")?);
+                index += 1;
+            }
+            "--record" => {
+                options.record_path = Some(PathBuf::from(next_flag_value(args, index, "path")?));
+                index += 1;
+            }
+            "--check-proof" => {
+                options.check_proof_path =
+                    Some(PathBuf::from(next_flag_value(args, index, "path")?));
+                index += 1;
+            }
+            "--module" => {
+                options.module = Some(next_flag_value(args, index, "module name")?);
+                index += 1;
+            }
+            "--item-proof" => {
+                options
+                    .item_proofs
+                    .push(next_flag_value(args, index, "item proof")?);
+                index += 1;
+            }
             "-p" | "--package" => {
-                let Some(package) = args.get(index + 1) else {
-                    return Err(format!(
-                        "missing package name after {}; usage: ./dev gpu-tests (--workspace | --changed | -p <package>...) [--list]",
-                        args[index]
-                    ));
-                };
-                if package.starts_with('-') {
-                    return Err(format!(
-                        "expected a package name after {}, got {package:?}",
-                        args[index]
-                    ));
-                }
-                options.packages.insert(package.clone());
+                options
+                    .packages
+                    .insert(next_flag_value(args, index, "package name")?);
                 index += 1;
             }
             other if other.starts_with("--package=") => {
@@ -220,20 +273,38 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
                 options.packages.insert(package.to_owned());
             }
             other => {
-                return Err(format!(
-                    "unknown gpu-tests option {other:?}; usage: ./dev gpu-tests (--workspace | --changed | -p <package>...) [--list]"
-                ));
+                return Err(format!("unknown gpu-tests option {other:?}; {USAGE}"));
             }
         }
         index += 1;
     }
-    if options.workspace && (options.changed || !options.packages.is_empty()) {
-        return Err("--workspace cannot be combined with --changed or -p <package>".to_owned());
+    if options.check_proof_path.is_some() {
+        if options.workspace || options.changed || options.short || !options.packages.is_empty() {
+            return Err(
+                "--check-proof cannot be combined with --workspace, --changed, --short or -p"
+                    .to_owned(),
+            );
+        }
+        return Ok(options);
     }
-    if !options.workspace && !options.changed && options.packages.is_empty() {
+    if options.workspace && (options.changed || options.short || !options.packages.is_empty()) {
         return Err(
-            "gpu-tests requires --workspace, --changed, or at least one -p <package>".to_owned(),
+            "--workspace cannot be combined with --changed, --short or -p <package>".to_owned(),
         );
+    }
+    if options.short && (options.changed || !options.packages.is_empty()) {
+        return Err("--short cannot be combined with --changed or -p <package>".to_owned());
+    }
+    if (options.paths_from_stdin || !options.explicit_paths.is_empty())
+        && !options.short
+        && !options.changed
+    {
+        return Err("--paths / --path requires --short or --changed".to_owned());
+    }
+    if !options.workspace && !options.changed && !options.short && options.packages.is_empty() {
+        return Err(format!(
+            "gpu-tests requires --workspace, --changed, --short, --check-proof, or at least one -p <package>; {USAGE}"
+        ));
     }
     Ok(options)
 }
@@ -304,14 +375,17 @@ fn changed_paths_for_gpu(dir: &Path, main: &str) -> Result<(String, Vec<String>)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DispatchManifest {
     pub(crate) scope: String,
+    pub(crate) short_mode: bool,
     pub(crate) packages: Option<BTreeMap<String, String>>,
+    pub(crate) short_reasons: BTreeMap<TestCase, Vec<String>>,
     pub(crate) workspace: Vec<TestCase>,
     pub(crate) draw_probe: Vec<TestCase>,
+    pub(crate) ignored_sdk_sprite: Vec<TestCase>,
 }
 
 impl DispatchManifest {
     pub(crate) fn total_cases(&self) -> usize {
-        self.workspace.len() + self.draw_probe.len()
+        self.workspace.len() + self.draw_probe.len() + self.ignored_sdk_sprite.len()
     }
 
     pub(crate) fn write_manifest(&self, out: &mut impl Write) -> std::io::Result<()> {
@@ -331,15 +405,35 @@ impl DispatchManifest {
                 }
             }
         }
-        writeln!(
-            out,
-            "gpu-tests manifest: {} workspace device cases, {} draw-probe device cases ({} total)",
-            self.workspace.len(),
-            self.draw_probe.len(),
-            self.total_cases()
-        )?;
+        if self.short_mode {
+            writeln!(
+                out,
+                "gpu-tests manifest: {} short device cases ({} workspace, {} ignored-sdk-sprite)",
+                self.total_cases(),
+                self.workspace.len(),
+                self.ignored_sdk_sprite.len()
+            )?;
+        } else {
+            writeln!(
+                out,
+                "gpu-tests manifest: {} workspace device cases, {} draw-probe device cases ({} total)",
+                self.workspace.len(),
+                self.draw_probe.len(),
+                self.total_cases()
+            )?;
+        }
         for case in &self.workspace {
-            writeln!(out, "  manifest\tworkspace\t{}\t{}", case.binary, case.name)?;
+            if let Some(reasons) = self.short_reasons.get(case) {
+                writeln!(
+                    out,
+                    "  manifest\tworkspace\t{}\t{}\t[{}]",
+                    case.binary,
+                    case.name,
+                    reasons.join("; ")
+                )?;
+            } else {
+                writeln!(out, "  manifest\tworkspace\t{}\t{}", case.binary, case.name)?;
+            }
         }
         for case in &self.draw_probe {
             writeln!(
@@ -348,13 +442,66 @@ impl DispatchManifest {
                 case.binary, case.name
             )?;
         }
+        for case in &self.ignored_sdk_sprite {
+            if let Some(reasons) = self.short_reasons.get(case) {
+                writeln!(
+                    out,
+                    "  manifest\t{}\t{}\t{}\t[{}]",
+                    short::ShortMode::IgnoredSdkSprite.label(),
+                    case.binary,
+                    case.name,
+                    reasons.join("; ")
+                )?;
+            } else {
+                writeln!(
+                    out,
+                    "  manifest\t{}\t{}\t{}",
+                    short::ShortMode::IgnoredSdkSprite.label(),
+                    case.binary,
+                    case.name
+                )?;
+            }
+        }
         Ok(())
     }
+}
+
+fn read_input_paths(root: &Path, options: &CliOptions) -> Result<(String, Vec<String>), String> {
+    if options.paths_from_stdin || !options.explicit_paths.is_empty() {
+        let mut paths: BTreeSet<String> = options
+            .explicit_paths
+            .iter()
+            .map(|p| p.trim().to_owned())
+            .filter(|p| !p.is_empty())
+            .collect();
+        if options.paths_from_stdin {
+            let mut input = String::new();
+            std::io::stdin()
+                .read_to_string(&mut input)
+                .map_err(|error| format!("reading paths from stdin: {error}"))?;
+            for line in input.lines() {
+                let trimmed = line.trim();
+                if !trimmed.is_empty() {
+                    paths.insert(trimmed.to_owned());
+                }
+            }
+        }
+        let label = format!("explicit paths ({} paths)", paths.len());
+        return Ok((label, paths.into_iter().collect()));
+    }
+    let (base, paths) = changed_paths_for_gpu(root, MAIN_BRANCH)?;
+    let label = format!(
+        "merge-base {} with {MAIN_BRANCH}, {} paths",
+        base.get(..12).unwrap_or(&base),
+        paths.len()
+    );
+    Ok((label, paths))
 }
 
 pub(crate) fn build_manifest(
     root: &Path,
     inventory: &Inventory,
+    shared: &short::SharedGpuChecks,
     graph: &Graph,
     options: &CliOptions,
 ) -> Result<DispatchManifest, String> {
@@ -367,20 +514,33 @@ pub(crate) fn build_manifest(
     if options.workspace {
         return Ok(DispatchManifest {
             scope: "workspace".to_owned(),
+            short_mode: false,
             packages: None,
+            short_reasons: BTreeMap::new(),
             workspace: inventory.workspace_cases(true, None),
             draw_probe: inventory.draw_probe_cases(true, None),
+            ignored_sdk_sprite: Vec::new(),
+        });
+    }
+    if options.short {
+        let (path_label, paths) = read_input_paths(root, options)?;
+        let selected = shared.select(&paths);
+        let touched = touched_packages_for_paths(graph, &paths);
+        return Ok(DispatchManifest {
+            scope: format!("short ({path_label})"),
+            short_mode: true,
+            packages: Some(touched),
+            short_reasons: selected.reasons,
+            workspace: selected.workspace,
+            draw_probe: Vec::new(),
+            ignored_sdk_sprite: selected.ignored_sdk_sprite,
         });
     }
     let mut selected = BTreeMap::new();
     let mut scope_parts = Vec::new();
     if options.changed {
-        let (base, paths) = changed_paths_for_gpu(root, MAIN_BRANCH)?;
-        scope_parts.push(format!(
-            "changed (merge-base {} with {MAIN_BRANCH}, {} paths)",
-            base.get(..12).unwrap_or(&base),
-            paths.len()
-        ));
+        let (path_label, paths) = read_input_paths(root, options)?;
+        scope_parts.push(format!("changed ({path_label})"));
         for (package, reason) in touched_packages_for_paths(graph, &paths) {
             selected.insert(package, reason);
         }
@@ -404,9 +564,12 @@ pub(crate) fn build_manifest(
     let package_set: BTreeSet<String> = selected.keys().cloned().collect();
     Ok(DispatchManifest {
         scope: scope_parts.join(" + "),
+        short_mode: false,
         packages: Some(selected),
+        short_reasons: BTreeMap::new(),
         workspace: inventory.workspace_cases(true, Some(&package_set)),
         draw_probe: inventory.draw_probe_cases(true, Some(&package_set)),
+        ignored_sdk_sprite: Vec::new(),
     })
 }
 
@@ -446,7 +609,7 @@ pub(crate) enum CaseOutcome {
 }
 
 impl CaseOutcome {
-    fn label(&self) -> &'static str {
+    pub(crate) fn label(&self) -> &'static str {
         match self {
             Self::Pass => "pass",
             Self::Fail => "FAIL",
@@ -563,15 +726,187 @@ fn validate_draw_probe_list(root: &Path, inventory: &Inventory) -> Result<(), St
     Ok(())
 }
 
+fn package_scope_args(workspace_wide: bool, cases: &[TestCase]) -> Vec<String> {
+    if workspace_wide {
+        return vec!["--workspace".to_owned()];
+    }
+    let packages: BTreeSet<&str> = cases.iter().map(TestCase::package).collect();
+    let mut args = Vec::with_capacity(packages.len() * 2);
+    for package in packages {
+        args.push("-p".to_owned());
+        args.push(package.to_owned());
+    }
+    args
+}
+
+fn prebuild_manifest(
+    manifest: &DispatchManifest,
+    workspace_wide: bool,
+) -> Result<(), Box<dyn Error>> {
+    if !manifest.workspace.is_empty() {
+        let mut args = package_scope_args(workspace_wide, &manifest.workspace);
+        args.extend(nextest_filter_args(&manifest.workspace));
+        args.push("--no-tests=fail".to_owned());
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        nextest::build_gpu_nextest(&refs)?;
+    }
+    if !manifest.draw_probe.is_empty() {
+        let mut args = vec![
+            "-p".to_owned(),
+            "v1-game".to_owned(),
+            "--features".to_owned(),
+            "draw-probe".to_owned(),
+            "--test".to_owned(),
+            "cooked_assets_gpu".to_owned(),
+        ];
+        args.extend(nextest_filter_args(&manifest.draw_probe));
+        args.push("--no-tests=fail".to_owned());
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        nextest::build_gpu_nextest(&refs)?;
+    }
+    if !manifest.ignored_sdk_sprite.is_empty() {
+        short::build_sdk_cooker()?;
+        let mut args = package_scope_args(false, &manifest.ignored_sdk_sprite);
+        args.push("--lib".to_owned());
+        args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
+        args.push("--run-ignored".to_owned());
+        args.push("ignored-only".to_owned());
+        args.push("--no-tests=fail".to_owned());
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        nextest::build_gpu_nextest(&refs)?;
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct RunTotals {
+    all_ok: bool,
+    passed: usize,
+    failed: usize,
+    timed_out: usize,
+    skipped: usize,
+    missing: usize,
+    unexpected: usize,
+    verdicts: Vec<CaseVerdict>,
+}
+
+impl RunTotals {
+    fn absorb(&mut self, variant: &'static str, ran_ok: bool, rec: PassReconciliation) {
+        if !ran_ok || !rec.all_passed() {
+            self.all_ok = false;
+        }
+        self.passed += rec.passed;
+        self.failed += rec.failed;
+        self.timed_out += rec.timed_out;
+        self.skipped += rec.skipped;
+        self.missing += rec.missing;
+        self.unexpected += rec.unexpected.len();
+        self.verdicts.extend(rec.verdicts);
+        if !rec.unexpected.is_empty() {
+            drop(writeln!(
+                std::io::stderr().lock(),
+                "gpu-tests: unexpected {variant} cases ran: {}",
+                rec.unexpected.join(", ")
+            ));
+        }
+    }
+}
+
+fn execute_manifest(
+    root: &Path,
+    store: &Path,
+    manifest: &DispatchManifest,
+    workspace_wide: bool,
+) -> Result<(RunTotals, f64, f64), Box<dyn Error>> {
+    let exec_started = Instant::now();
+    let setup_started = Instant::now();
+    let sprite_output = if manifest.ignored_sdk_sprite.is_empty() {
+        None
+    } else {
+        Some(short::prepare_sdk_sprite_fixture(root)?)
+    };
+    let setup_seconds = setup_started.elapsed().as_secs_f64();
+
+    let mut totals = RunTotals {
+        all_ok: true,
+        ..RunTotals::default()
+    };
+
+    if !manifest.workspace.is_empty() {
+        let mut nextest_args = package_scope_args(workspace_wide, &manifest.workspace);
+        nextest_args.extend(nextest_filter_args(&manifest.workspace));
+        nextest_args.push("--no-tests=fail".to_owned());
+        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
+        let (ran, xml) = nextest::run_gpu_nextest(store, "gpu-tests", &arg_refs)?;
+        let rec = reconcile_junit("workspace", &manifest.workspace, &xml);
+        totals.absorb("workspace", ran.is_ok(), rec);
+    }
+
+    if !manifest.draw_probe.is_empty() {
+        let mut nextest_args = vec![
+            "-p".to_owned(),
+            "v1-game".to_owned(),
+            "--features".to_owned(),
+            "draw-probe".to_owned(),
+            "--test".to_owned(),
+            "cooked_assets_gpu".to_owned(),
+        ];
+        nextest_args.extend(nextest_filter_args(&manifest.draw_probe));
+        nextest_args.push("--no-tests=fail".to_owned());
+        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
+        let (ran, xml) = nextest::run_gpu_nextest(store, "gpu-tests", &arg_refs)?;
+        let rec = reconcile_junit("draw-probe", &manifest.draw_probe, &xml);
+        totals.absorb("draw-probe", ran.is_ok(), rec);
+    }
+
+    if !manifest.ignored_sdk_sprite.is_empty() {
+        let output_dir = sprite_output
+            .as_ref()
+            .ok_or("missing SDK sprite fixture output directory")?;
+        let output_str = output_dir.to_string_lossy().into_owned();
+        let mut nextest_args = package_scope_args(false, &manifest.ignored_sdk_sprite);
+        nextest_args.push("--lib".to_owned());
+        nextest_args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
+        nextest_args.push("--run-ignored".to_owned());
+        nextest_args.push("ignored-only".to_owned());
+        nextest_args.push("--no-tests=fail".to_owned());
+        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
+        let (ran, xml) = nextest::run_gpu_nextest_env(
+            store,
+            "gpu-tests",
+            &arg_refs,
+            &[("THRUM_SPRITE_PROOF_OUTPUT", &output_str)],
+        )?;
+        let rec = reconcile_junit("ignored-sdk-sprite", &manifest.ignored_sdk_sprite, &xml);
+        totals.absorb("ignored-sdk-sprite", ran.is_ok(), rec);
+    }
+
+    let execution_seconds = exec_started.elapsed().as_secs_f64();
+    Ok((totals, setup_seconds, execution_seconds))
+}
+
+fn admission_wait_seconds() -> f64 {
+    env::var("THRUM_GPU_ADMISSION_WAIT_SECS")
+        .ok()
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .unwrap_or(0.0)
+}
+
 /// Entry point for `./dev gpu-tests`. Returns a process exit code (`0` pass, `1` failure,
 /// `75` unjudged when the required GPU device is unavailable).
 pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
     let options = parse_cli(args)?;
+    let graph = Graph::read()?;
+    if let Some(proof_path) = &options.check_proof_path {
+        return proof::check_proof_record(root, &graph, proof_path);
+    }
     let inventory = Inventory::read(root)?;
     validate_draw_probe_list(root, &inventory)?;
-    let graph = Graph::read()?;
-    let manifest = build_manifest(root, &inventory, &graph, &options)?;
+    let shared = short::SharedGpuChecks::read(root)?;
+    shared.validate(&inventory)?;
+    let manifest = build_manifest(root, &inventory, &shared, &graph, &options)?;
 
     {
         let mut out = std::io::stdout().lock();
@@ -583,7 +918,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     if manifest.total_cases() == 0 {
         writeln!(
             std::io::stdout().lock(),
-            "gpu-tests: 0 selected device cases; nothing to run ({:.1} s)",
+            "gpu-tests: 0 selected device cases; nothing to run ({:.2} s)",
             started.elapsed().as_secs_f64()
         )?;
         return Ok(0);
@@ -599,74 +934,15 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     }
 
     crate::require_nextest()?;
+    let admission_seconds = admission_wait_seconds();
+    let build_started = Instant::now();
+    prebuild_manifest(&manifest, options.workspace)?;
+    let build_seconds = build_started.elapsed().as_secs_f64();
+
     let store = root.join(NEXTEST_STORE);
-    let mut all_ok = true;
-    let mut total_passed = 0usize;
-    let mut total_failed = 0usize;
-    let mut total_timed_out = 0usize;
-    let mut total_skipped = 0usize;
-    let mut total_missing = 0usize;
-    let mut total_unexpected = 0usize;
-    let mut all_verdicts = Vec::new();
-
-    if !manifest.workspace.is_empty() {
-        let mut nextest_args = vec!["--workspace".to_owned()];
-        nextest_args.extend(nextest_filter_args(&manifest.workspace));
-        nextest_args.push("--no-tests=fail".to_owned());
-        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
-        let (ran, xml) = nextest::run_gpu_nextest(&store, "gpu-tests", &arg_refs)?;
-        let rec = reconcile_junit("workspace", &manifest.workspace, &xml);
-        if ran.is_err() || !rec.all_passed() {
-            all_ok = false;
-        }
-        total_passed += rec.passed;
-        total_failed += rec.failed;
-        total_timed_out += rec.timed_out;
-        total_skipped += rec.skipped;
-        total_missing += rec.missing;
-        total_unexpected += rec.unexpected.len();
-        all_verdicts.extend(rec.verdicts);
-        if !rec.unexpected.is_empty() {
-            writeln!(
-                std::io::stderr().lock(),
-                "gpu-tests: unexpected workspace cases ran: {}",
-                rec.unexpected.join(", ")
-            )?;
-        }
-    }
-
-    if !manifest.draw_probe.is_empty() {
-        let mut nextest_args = vec![
-            "-p".to_owned(),
-            "v1-game".to_owned(),
-            "--features".to_owned(),
-            "draw-probe".to_owned(),
-            "--test".to_owned(),
-            "cooked_assets_gpu".to_owned(),
-        ];
-        nextest_args.extend(nextest_filter_args(&manifest.draw_probe));
-        nextest_args.push("--no-tests=fail".to_owned());
-        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
-        let (ran, xml) = nextest::run_gpu_nextest(&store, "gpu-tests", &arg_refs)?;
-        let rec = reconcile_junit("draw-probe", &manifest.draw_probe, &xml);
-        if ran.is_err() || !rec.all_passed() {
-            all_ok = false;
-        }
-        total_passed += rec.passed;
-        total_failed += rec.failed;
-        total_timed_out += rec.timed_out;
-        total_skipped += rec.skipped;
-        total_missing += rec.missing;
-        total_unexpected += rec.unexpected.len();
-        all_verdicts.extend(rec.verdicts);
-        if !rec.unexpected.is_empty() {
-            writeln!(
-                std::io::stderr().lock(),
-                "gpu-tests: unexpected draw-probe cases ran: {}",
-                rec.unexpected.join(", ")
-            )?;
-        }
-    }
+    let (totals, setup_seconds, execution_seconds) =
+        execute_manifest(root, &store, &manifest, options.workspace)?;
+    let wall_seconds = started.elapsed().as_secs_f64();
 
     {
         let mut out = std::io::stdout().lock();
@@ -675,13 +951,13 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
             "\ngpu-tests verdicts ({} selected):",
             manifest.total_cases()
         )?;
-        for verdict in &all_verdicts {
+        for verdict in &totals.verdicts {
             let timing = verdict
                 .seconds
                 .map_or_else(|| "     -  ".to_owned(), |s| format!("{s:>6.2} s"));
             writeln!(
                 out,
-                "  {:<7}  {timing}  {:<10}  {} {}",
+                "  {:<7}  {timing}  {:<18}  {} {}",
                 verdict.outcome.label(),
                 verdict.variant,
                 verdict.case.binary,
@@ -690,20 +966,54 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
         }
         writeln!(
             out,
-            "gpu-tests summary: {total_passed} passed, {total_failed} failed, {total_timed_out} timed out, \
-             {total_skipped} skipped, {total_missing} missing, {total_unexpected} unexpected \
-             ({} selected, {:.1} s wall)",
+            "gpu-tests timing: admission {admission_seconds:.2} s (outside merge admission), \
+             build {build_seconds:.2} s, setup {setup_seconds:.2} s, \
+             execution {execution_seconds:.2} s (setup through last assertion), \
+             wall {wall_seconds:.2} s"
+        )?;
+        writeln!(
+            out,
+            "gpu-tests summary: {} passed, {} failed, {} timed out, {} skipped, {} missing, {} unexpected ({} selected, {wall_seconds:.1} s wall)",
+            totals.passed,
+            totals.failed,
+            totals.timed_out,
+            totals.skipped,
+            totals.missing,
+            totals.unexpected,
             manifest.total_cases(),
-            started.elapsed().as_secs_f64()
         )?;
     }
 
-    Ok(u8::from(!all_ok))
+    if let Some(record_path) = &options.record_path {
+        let timing = proof::ProofTiming {
+            admission: admission_seconds,
+            build: build_seconds,
+            setup: setup_seconds,
+            execution: execution_seconds,
+            wall: wall_seconds,
+        };
+        proof::write_proof_record(
+            root,
+            &graph,
+            record_path,
+            options.module.as_deref(),
+            &options.item_proofs,
+            &manifest,
+            &totals.verdicts,
+            timing,
+            totals.all_ok,
+        )?;
+    }
+
+    Ok(u8::from(!totals.all_ok))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeSet, path::Path};
+    use std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+    };
 
     use super::{
         CaseOutcome, CliOptions, Inventory, TestCase, nextest_filter_args, parse_cli,
@@ -828,9 +1138,7 @@ mod tests {
             parse_cli(&to_vec(&["--workspace"])).unwrap(),
             CliOptions {
                 workspace: true,
-                changed: false,
-                packages: BTreeSet::new(),
-                list_only: false,
+                ..CliOptions::default()
             }
         );
         assert_eq!(
@@ -843,18 +1151,43 @@ mod tests {
             ]))
             .unwrap(),
             CliOptions {
-                workspace: false,
-                changed: false,
                 packages: ["water-scene", "thrum-asset-gpu"]
                     .into_iter()
                     .map(str::to_owned)
                     .collect(),
                 list_only: true,
+                ..CliOptions::default()
+            }
+        );
+        assert_eq!(
+            parse_cli(&to_vec(&[
+                "--short",
+                "--path",
+                "crates/thrum-sea/src/flow.wgsl",
+                "--list"
+            ]))
+            .unwrap(),
+            CliOptions {
+                short: true,
+                list_only: true,
+                explicit_paths: vec!["crates/thrum-sea/src/flow.wgsl".to_owned()],
+                ..CliOptions::default()
+            }
+        );
+        assert_eq!(
+            parse_cli(&to_vec(&["--check-proof", "tmp/proof.json"])).unwrap(),
+            CliOptions {
+                check_proof_path: Some(PathBuf::from("tmp/proof.json")),
+                ..CliOptions::default()
             }
         );
         assert!(parse_cli(&to_vec(&[])).is_err());
         assert!(parse_cli(&to_vec(&["--workspace", "--changed"])).is_err());
+        assert!(parse_cli(&to_vec(&["--workspace", "--short"])).is_err());
+        assert!(parse_cli(&to_vec(&["--short", "--changed"])).is_err());
         assert!(parse_cli(&to_vec(&["--workspace", "-p", "water-scene"])).is_err());
+        assert!(parse_cli(&to_vec(&["--paths"])).is_err());
+        assert!(parse_cli(&to_vec(&["--check-proof", "a.json", "--short"])).is_err());
     }
 
     #[test]
