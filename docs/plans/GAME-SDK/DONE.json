@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1622,7 +1622,17 @@
           "repeat": false
         }
       ],
-      "diagnoses": 1
+      "diagnoses": 1,
+      "blocked": {
+        "reason": "needs_access",
+        "what": "allow `python3 /Users/ryannel/.claude/plugins/cache/ryannel-skills/orchestrate/3.9.1/skills/orchestration/lead/scripts/agent_loop.py merge --worktree .` to run outside the sandbox, so the branch can be merged.",
+        "work": {
+          "commit": "0d57722a9cd7d9f1d6ad73718dc7ec43e6e1a387",
+          "branch": "build/game-sdk-ba811f56",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GAME-SDK/WP5-handoff.md"
+      }
     },
     {
       "id": "WP4",
