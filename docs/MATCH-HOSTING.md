@@ -175,6 +175,31 @@ per-client limit again once a trusted head supplies the IP. The proxy's shared r
 time before that IP is available to the service. With room in the total, one client's excess requests stay
 at the proxy so another client can get through.
 
+### Run the reference HTTPS proxy
+
+Build the [reference proxy](../crates/thrum-matches/deploy/proxy/) from the engine checkout with Go 1.24
+or later. It uses only the Go standard library and runs separately from the operator's package.
+
+```sh
+(cd crates/thrum-matches/deploy/proxy && go build -o /path/to/match-proxy .)
+/path/to/match-proxy -listen 127.0.0.1:8443 -upstream http://127.0.0.1:8080 \
+  -cert /path/to/cert.pem -key /path/to/key.pem -origins https://game.example -per-client 8
+```
+
+Set `THRUM_MATCH_ORIGINS=https://game.example`, `THRUM_MATCH_UNFINISHED_PER_IP=8` and
+`THRUM_MATCH_PROXY_HEADER=X-Thrum-Client-IP` on the service. Set `THRUM_MATCH_PROXIES` to the address
+the service actually sees for the proxy. Use `127.0.0.1` when both run directly on the same host and
+connect over IPv4 loopback. With Compose, keep the published HTTP port on loopback for a host-side
+proxy, or point the proxy at `http://matches:8080` from the recipe's private bridge. Use the actual peer
+address on that platform or bridge, not necessarily `127.0.0.1`. Limit reachability to the proxy before
+trusting its address. Use a certificate valid for the HTTPS name your clients use, with a chain they trust.
+
+Run **one proxy process per service**. The proxy uses HTTP/1.1 at the client edge, so no client connection
+multiplexes streams. Its process-wide allowance is shared across all client connections. It reads a
+complete head under a three-second deadline before forwarding, overwrites the forwarding header and
+streams the request on its own upstream connection. Do not put this proxy behind an edge that replaces
+the original client connection IP, or run independent replicas against the same service.
+
 ## What a host must do
 
 | Environment value set by the launcher | Contract |
@@ -211,4 +236,12 @@ and joins its hosts from the Mac and Chrome. Use an evidence directory outside G
 ```sh
 python3 scripts/match_hosting_linux.py linux-conformance --evidence /path/to/records
 python3 scripts/match_hosting_linux.py container-match --evidence /path/to/records
+```
+
+Replay the HTTPS admission proof on the same Linux arm64 target on this Mac with Docker, Go and OpenSSL.
+The proof starts a copy of the Compose recipe on a private bridge and uses an ephemeral CA trusted only
+by its own clients. It records both sides of the HTTPS proxy and tears down the containers afterward.
+
+```sh
+python3 scripts/match_hosting_proxy.py proxy-admission --evidence /path/to/records
 ```

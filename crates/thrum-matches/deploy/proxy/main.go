@@ -94,8 +94,8 @@ func (e *edge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Vary", "Origin")
 		w.Header().Set("Connection", "close")
-		if origin := r.Header.Get("Origin"); e.origins[origin] {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
+		if origins := r.Header.Values("Origin"); len(origins) > 0 && e.origins[origins[len(origins)-1]] {
+			w.Header().Set("Access-Control-Allow-Origin", origins[len(origins)-1])
 		}
 		w.WriteHeader(http.StatusServiceUnavailable)
 		fmt.Fprint(w, `{"reason":"busy"}`)

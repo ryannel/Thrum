@@ -123,7 +123,7 @@ def live(scratch, evidence, prepared, package_commit, linux_image):
         runtime = docker("image", "inspect", "-f", "{{.Os}}/{{.Architecture}} {{.Config.User}}", service_image)
         assert runtime == "linux/arm64 65532:65532"
         run("docker", "cp", str(bundle) + "/.", f"{proof}:/tmp")
-        rule = json.loads(output("docker", "exec", service, "/match/host/host", "identity"))["mixed"]
+        rule = json.loads(output("docker", "exec", service, "/match/host/host", "identity"))["crowd"]
         config = {
             "commit": revision(), "package_commit": package_commit, "time_utc": datetime.now(timezone.utc).isoformat(),
             "target": "Linux aarch64 Docker on Apple Silicon Mac", "kernel": identity, "runtime": runtime,
