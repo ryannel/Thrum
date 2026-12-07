@@ -270,3 +270,11 @@ loss after the present call. Times are relative to the measured arm's start.
   validated the 1× pixel grid, five SDK pictures and outside observation of relay and peer exit
   after launcher SIGKILL. No new physical cadence measurement was taken.
   [Repair proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/repair/README.md)
+
+- 2026-12-07 WP6 second review repairs. The governor and paired window checks now allocate
+  a temporary display, and SDK proof subprocesses share the lease's teardown group.
+  The live Mac receipts cover both SDK launch forms and all seven paired window arms.
+  The governor rejected the unloaded timing trial, and the paired offscreen reference
+  reproduced its colour comparison failure with no lease. Both measurement checks retain
+  their original assertions.
+  [Repair proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/review-2/README.md)
