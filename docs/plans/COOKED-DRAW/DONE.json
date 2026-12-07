@@ -155,7 +155,7 @@
     {
       "id": "WP3",
       "name": "Prove material promotion on the first mesh submission",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "On both cooked draw paths the test distinguishes promotion one submission early, on the first mesh submission, and one submission late, regardless of scheduling gaps.",
       "items": [
         {
@@ -172,13 +172,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The ready-before-content capture omits both material installation records",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",

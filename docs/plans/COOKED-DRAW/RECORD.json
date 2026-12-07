@@ -195,7 +195,7 @@
         {
           "verdict": "fail",
           "commit": "afbd718c350b2b7a94c7d3b49ffc2a5cab9a1527",
-          "review": ".orchestrate/evidence/COOKED-DRAW/WP3-review.md",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP3-review-1.md",
           "items": {
             "WP3.1": "pass"
           },
@@ -222,6 +222,28 @@
             "turns": 1
           },
           "at": "2026-12-07T09:24:21Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9b6238d2cb3f022b29862c22439adc64ebbeaa66",
+          "review": ".orchestrate/evidence/COOKED-DRAW/WP3-review.md",
+          "items": {
+            "WP3.1": "pass"
+          },
+          "summary": "WP3 passes on both Metal draw paths. The ready-before-content GPU test inspects the real contribution's submission counter, swap state, drawn generation and material outcomes immediately after each submission, catching promotion one submission early or one submission late independently of elapsed time. The earlier capture-mode regression is resolved: every outcome drain now records through one helper, and capture mode writes both empty-store images and one installation record per draw path.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 14237802,
+            "output": 61466,
+            "turns": 1
+          },
+          "at": "2026-12-07T16:33:14Z"
         }
       ],
       "authorised": {
@@ -238,6 +260,13 @@
         "effort": "medium",
         "observed": {},
         "cli": null
+      },
+      "done": {
+        "by": "review",
+        "commit": "9b6238d2cb3f022b29862c22439adc64ebbeaa66",
+        "review": ".orchestrate/evidence/COOKED-DRAW/WP3-review.md",
+        "checked": "d4ac04d66569cc3840685a90bd62c47d4304165d",
+        "at": "2026-12-07T16:33:14Z"
       }
     }
   },
