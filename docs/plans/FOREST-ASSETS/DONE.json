@@ -133,7 +133,7 @@
     {
       "id": "WP2",
       "name": "See replacement conifer crowns in the forest light",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "Horizon Forbidden West's layered forest and mountain silhouettes from the trail to the skyline.",
       "items": [

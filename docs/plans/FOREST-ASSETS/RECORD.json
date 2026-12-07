@@ -186,32 +186,14 @@
         "at": "2026-12-05T09:07:37Z"
       },
       "ready_for_review": {
-        "commit": "102bf5a41d43973a374db5838a039dfdb01775c6",
-        "checked": "546eccd59c2aa899b5118ff641efbc32b6ded764",
-        "at": "2026-12-06T17:46:41Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.173.0-alpha.4.1",
-        "path": "headless",
-        "usage": {
-          "input": 427015,
-          "cached": 49219840,
-          "output": 107597,
-          "turns": 6,
-          "incomplete_turns": 6
-        },
-        "session_usage": {
-          "input": 427015,
-          "cached": 49219840,
-          "output": 107597,
-          "turns": 6,
-          "incomplete_turns": 6
-        }
+        "commit": "7f63e9d503afb7e954cf644a0a5e9dce78b5a8ec",
+        "checked": "7f63e9d503afb7e954cf644a0a5e9dce78b5a8ec",
+        "at": "2026-12-07T10:33:44Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "high",
+        "observed": {},
+        "cli": null
       }
     },
     "WP3": {
