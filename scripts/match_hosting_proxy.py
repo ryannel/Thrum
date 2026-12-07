@@ -19,7 +19,10 @@ from match_hosting_linux import (
 
 PROXY = ROOT / "crates/thrum-matches/deploy/proxy"
 ORIGIN = "https://game.example"
-SOURCES = ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates", "examples/match-proof")
+# Linux source dependencies of the recipe's service and socket proof host.
+SOURCES = ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo", "crates/thrum-core",
+           "crates/thrum-matches", "crates/thrum-network", "crates/thrum-sim2d",
+           "crates/thrum-transport", "examples/crowd-2d", "examples/match-proof")
 PACKAGE_INPUTS = (*SOURCES, "scripts/package_match_hosting.py")
 PROOF_INPUTS = (*PACKAGE_INPUTS, "scripts/match_hosting_proxy.py", "scripts/match_hosting_linux.py",
                 "docs/MATCH-HOSTING.md")
@@ -30,7 +33,7 @@ def unchanged(commit, inputs, exclude_proxy=False):
     paths = [*inputs]
     if exclude_proxy:
         paths.append(PROXY_PATHSPEC)
-    return not output("git", "diff", "--name-only", commit, revision(), "--", *paths, cwd=ROOT)
+    return not output("git", "diff", "--name-only", commit, "--", *paths, cwd=ROOT)
 
 
 def sha(path):
@@ -63,6 +66,7 @@ def tls(scratch):
 
 
 def live(scratch, evidence, prepared, package_commit, linux_image):
+    assert unchanged(revision(), PROOF_INPUTS), "commit changed proof inputs before running on the target"
     assert (platform.system(), platform.machine()) == ("Darwin", "arm64")
     assert docker("info", "--format", "{{.OSType}}/{{.Architecture}}") == "linux/aarch64"
     package = scratch / "operator-package"

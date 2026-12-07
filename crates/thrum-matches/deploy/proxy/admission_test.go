@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -355,7 +354,7 @@ func TestProxyAdmission(t *testing.T) {
 		Peak   map[string]int `json:"peak_forwarded_per_client"`
 		Events []event        `json:"events"`
 	}{w.peak, w.events})
-	if err != nil || !bytes.HasPrefix(data, []byte("{")) {
+	if err != nil {
 		t.Fatalf("could not encode proof: %v", err)
 	}
 	fmt.Printf("PROXY-PROOF %s\n", data)

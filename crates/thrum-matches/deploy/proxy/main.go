@@ -92,6 +92,7 @@ func (e *edge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !e.admissions.reserve(client) {
 		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Vary", "Origin")
 		w.Header().Set("Connection", "close")
 		if origins := r.Header.Values("Origin"); len(origins) > 0 && e.origins[origins[len(origins)-1]] {
