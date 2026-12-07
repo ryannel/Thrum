@@ -610,7 +610,7 @@
     {
       "id": "WP18",
       "name": "The reviewed exit lighting and SDR highlights ship with verified references",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "APPLE-PRESENTATION:WP24",
         "APPLE-PRESENTATION:WP25",

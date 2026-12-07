@@ -1121,7 +1121,29 @@
         "task": "Diagnose APPLE-PRESENTATION WP25. It has failed review 4 times, 3 of them on an item or a finding an earlier review had ",
         "at": "2026-12-06T17:16:26Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "ebc3c0811517069ac033a82f00a3e6711b13c71b",
+        "checked": "ebc3c0811517069ac033a82f00a3e6711b13c71b",
+        "at": "2026-12-07T22:46:02Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 3362871,
+          "output": 19481,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 3362871,
+          "output": 19481,
+          "turns": 1
+        }
+      }
     }
   },
   "decisions": [
