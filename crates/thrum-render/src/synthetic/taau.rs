@@ -402,9 +402,11 @@ impl TaauTarget {
         let [_, _, jx, jy] = current.pre_exposure_inv_exposure_jitter;
         let [_, _, px, py] = prior.pre_exposure_inv_exposure_jitter;
         let [previous_width, previous_height] = previous.jitter_extent().unwrap_or(output);
-        // A held projection excludes raster jitter. A scale transition must
-        // still use the ordinary previous-depth grid and rejection.
-        let stationary = extent == [previous_width, previous_height]
+        // A held projection excludes raster jitter. A reset frame has no valid
+        // predecessor, and a scale transition must still use the ordinary
+        // previous-depth grid and rejection.
+        let stationary = valid
+            && extent == [previous_width, previous_height]
             && view.view_proj_columns() == previous.view_proj_columns();
         let record = crate::records::ReconstructionParams {
             inverse: view.inverse_view_proj_columns(),

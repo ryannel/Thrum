@@ -924,3 +924,5 @@
   | `chrome-day-scene-linear` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` | `2e58866f75b0ccfa84c417132ead1ea4e60aec235d5f4d0c32c80acd40347c63` | Refreshed (WP18) |
   | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `94763d9d84ab826a891741b92d56f9e64adbf163d3286ae4b9f3510d720b67bb` | Refreshed (WP18) |
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | Unchanged (unaffected) |
+
+- 2026-12-07 WP18 follow-up: gated `TaauTarget::update`'s `stationary` flag on `valid` so a reset frame has no stationary predecessor across an extent/generation switch; verified `generation_transition::metal::mac_host_holds_old_frames_and_only_publishes_latest_generation` and related `thrum-render` TAAU/display/EDR/scale GPU tests on Metal (the registered fixed exact sets run with TAAU off and remain unchanged).
