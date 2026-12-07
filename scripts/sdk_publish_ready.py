@@ -16,9 +16,10 @@ import tarfile
 import tempfile
 import tomllib
 
+import background_launch
 from repo_check import published_closure
-from sdk_outside_game import (ROOT, fixed_native, isolated_path, process,
-                              ready_window, run, steering, wait_for, wake)
+from sdk_outside_game import (ROOT, fixed_native, isolated_path, mac_window,
+                              process, ready_window, run, steering, wait_for)
 from sdk_publish_registry import serve, package_index
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP24"
@@ -125,7 +126,7 @@ def normal_env(scratch):
                 CARGO_REGISTRIES_CRATES_IO_PROTOCOL="sparse")
 
 
-def package(log, scratch, archives, index, workspace, packages):
+def package(log, scratch, archives, index, workspace, packages, evidence):
     rows = []
     with tempfile.TemporaryDirectory(prefix="thrum-package-") as outside:
         extracted = Path(outside).resolve()
@@ -139,7 +140,7 @@ def package(log, scratch, archives, index, workspace, packages):
             rows.append({"crate": name, "bytes": archive.stat().st_size,
                          "needed_by": consumers,
                          "sha256": package_index(archive, False)["cksum"]})
-    save(EVIDENCE, "packaged-list.json", rows)
+    save(evidence, "packaged-list.json", rows)
 
 
 def docs(log, scratch, archives, index, sdk):
@@ -257,7 +258,7 @@ def sources(log, output, game, env, isolate, packages, sdk, version, target, pin
     save(output, "sources.json", records)
 
 
-def native(log, output, tool, game, env, activator, pinned):
+def native(log, output, tool, game, env, pinned):
     # The window reads capture requests from the maker's folder. Retain the
     # captures only after the sandboxed game has stopped using the handoff.
     output.mkdir(parents=True, exist_ok=True)
@@ -265,12 +266,21 @@ def native(log, output, tool, game, env, activator, pinned):
     capture.mkdir()
     live_log = output / "tool.log"
     try:
-        with process(live_log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run",
-                                "--proof-window", capture, "--window-witness", capture / "pid.txt"],
-                     game, env) as player:
-            pid = ready_window(live_log, capture, player, activator)
+        journal = capture / "window.jsonl"
+        lease = background_launch.display_metadata(env)
+        with mac_window(live_log, tool, dict(env, THRUM_WINDOW_REPORT=str(journal)), game, capture) as player:
+            pid = ready_window(live_log, capture, player)
             before, moved = steering(capture, player, "ship")
             assert moved["world"]["pose"][0] > before["world"]["pose"][0] + 0.1
+            if lease:
+                rows = [json.loads(row) for row in journal.read_text().splitlines()]
+                shown, submitted = (next(row for row in rows if row["event"] == event)
+                                    for event in ("game", "first_submission"))
+                assert shown["number"] == submitted["number"]
+                assert all(row["pid"] == pid and row["display"] == lease["display_id"]
+                           and not row["active"] and not row["key"] and row["policy"] == 1
+                           and row["event"] != "became_key" for row in rows), rows
+                save(capture, "display.json", lease)
             rows = (capture / "pid.txt").read_text().splitlines()
             capabilities = json.loads(next(row.removeprefix("capabilities ") for row in rows
                                            if row.startswith("capabilities ")))
@@ -322,7 +332,7 @@ def web_binding(log, game, env, isolate):
     shutil.copy2(binary, command)
 
 
-def exercise(log, scratch, index, packages, version, sdk, revision, target):
+def exercise(log, scratch, index, packages, version, sdk, revision, target, evidence):
     with installed(log, scratch, index, version, revision) as (tool, game, env, isolate):
         manifest = game / "Cargo.toml"
         pinned = manifest.read_text()
@@ -330,9 +340,8 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
         assert len(tomllib.loads(pinned)["patch"]["crates-io"]) == 2
         assert list(tomllib.loads(portable)["dependencies"]) == [sdk]
         assert "patch" not in tomllib.loads(portable)
-        activator = wake(log, game.parent) if target == HOST else None
         for name, body in [("pinned", pinned), ("portable", portable)]:
-            output = EVIDENCE / ("mac-" if target == HOST else "web-") / name
+            output = evidence / ("mac-" if target == HOST else "web-") / name
             if output.exists():
                 shutil.rmtree(output)
             output.mkdir(parents=True)
@@ -348,16 +357,16 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
             if target == HOST:
                 args = ["--no-default-features"] if name == "portable" else []
                 run(log, [*isolate, "cargo", "test", "--locked", *args], game, env)
-                native(log, output, tool, game, env, activator, name == "pinned")
+                native(log, output, tool, game, env, name == "pinned")
             else:
                 chrome(log, output, tool, game, env, scratch)
         feature_only = pinned.split("[patch.crates-io]")[0]
         if target == HOST:
-            recover_native_pin(log, tool, game, env, isolate, pinned, feature_only)
-            workspace_backends(log, tool, game, env, isolate, activator, pinned, portable, sdk, version)
+            recover_native_pin(log, tool, game, env, isolate, pinned, feature_only, evidence)
+            workspace_backends(log, tool, game, env, isolate, pinned, portable, sdk, version, evidence)
         else:
             # Browser-only makers can keep the feature without carrying a Mac patch.
-            output = EVIDENCE / "web-" / "feature-only"
+            output = evidence / "web-" / "feature-only"
             if output.exists():
                 shutil.rmtree(output)
             output.mkdir()
@@ -369,10 +378,10 @@ def exercise(log, scratch, index, packages, version, sdk, revision, target):
             chrome(log, output, tool, game, env, scratch)
 
 
-def recover_native_pin(log, tool, game, env, isolate, pinned, feature_only):
+def recover_native_pin(log, tool, game, env, isolate, pinned, feature_only, evidence):
     manifest = game / "Cargo.toml"
     lock = game / "Cargo.lock"
-    recovery = EVIDENCE / "mac-" / "recovery"
+    recovery = evidence / "mac-" / "recovery"
     recovery.mkdir(exist_ok=True)
     (recovery / "Cargo.toml").write_text(feature_only)
     cargo = [*isolate, "cargo"]
@@ -401,7 +410,7 @@ def recover_native_pin(log, tool, game, env, isolate, pinned, feature_only):
         assert after[name]["source"].startswith("git+" + env["THRUM_SOURCE_URL"])
 
 
-def workspace_backends(log, tool, game, env, isolate, activator, pinned, portable, sdk, version):
+def workspace_backends(log, tool, game, env, isolate, pinned, portable, sdk, version, evidence):
     """Keep the request constant, then move it between Cargo dependency roles."""
     portable = portable.replace("[workspace]\n\n", "")
     root = game.parent
@@ -417,7 +426,7 @@ def workspace_backends(log, tool, game, env, isolate, activator, pinned, portabl
         'default-features = false, features = ["pinned-metal"] }\n'
     )
     (helper / "Cargo.toml").write_text(helper_manifest)
-    output = EVIDENCE / "mac-" / "workspace"
+    output = evidence / "mac-" / "workspace"
     if output.exists():
         shutil.rmtree(output)
     output.mkdir()
@@ -436,7 +445,7 @@ def workspace_backends(log, tool, game, env, isolate, activator, pinned, portabl
                          "normal", "--invert", sdk, "--depth", "0", "--format", "{f}"], game, env)
         assert any("pinned-metal" in line.split(",") for line in tree.splitlines()) == (
             member == "metal-helper"), tree
-    native(log, output / "patched-window", tool, game, env, activator, pinned=False)
+    native(log, output / "patched-window", tool, game, env, pinned=False)
 
     workspace.write_text(base)
     (root / "Cargo.lock").unlink()
@@ -461,10 +470,16 @@ def workspace_backends(log, tool, game, env, isolate, activator, pinned, portabl
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=["package", "mac-metal", "chrome-webgpu", "docs"])
-    check = parser.parse_args().check
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    parser.add_argument("--output", type=Path, default=EVIDENCE, help="directory for the proof records")
+    args = parser.parse_args()
+    with background_launch.native_entry(existing=args.check != "mac-metal"):
+        prove(args.check, args.output.resolve())
+
+
+def prove(check, evidence):
+    evidence.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
-    log = EVIDENCE / (check + ".log")
+    log = evidence / (check + ".log")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     diff = subprocess.check_output(["git", "diff", "HEAD", "--binary"], cwd=ROOT)
     source_id = revision + ":" + hashlib.sha256(diff).hexdigest()
@@ -484,13 +499,13 @@ def main():
             port_file.write_text(index.rsplit(":", 1)[1])
             archives = make_archives(log, scratch, index, names, version, workspace, source_id, sdk)
             if check == "package":
-                package(log, scratch, archives, index, workspace, names)
+                package(log, scratch, archives, index, workspace, names, evidence)
             elif check == "docs":
                 docs(log, scratch, archives, index, sdk)
             else:
                 target = HOST if check == "mac-metal" else WASM
-                exercise(log, scratch, index, names, version, sdk, revision, target)
-    print(f"{check} passed at {revision}; {log.relative_to(ROOT)}")
+                exercise(log, scratch, index, names, version, sdk, revision, target, evidence)
+    print(f"{check} passed at {revision}; {os.path.relpath(log, ROOT)}")
 
 
 if __name__ == "__main__":
