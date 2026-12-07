@@ -1526,7 +1526,7 @@
     {
       "id": "WP25",
       "name": "Distant scatter stays steady in the held Chrome view",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "ATMOSPHERE:WP22"
       ],
@@ -1539,8 +1539,8 @@
           "ask": "At the two original sites (651,350) and (1148,330) on tick 964, do stock and selected have matching scene input, jitter, exposure and accepted predecessor at 640 \u00d7 360 draw into 1280 \u00d7 720? Do the scene-linear reconstruction and submitted SDR show where the selected correction enters the image? Does the capture-off pair give median and p95 for portable TAAU and the whole timed GPU span at the same extent, with load recorded?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/WP25.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
         {
           "id": "WP25.2",
@@ -1549,8 +1549,8 @@
           "inspect": "Play the full 1280 \u00d7 720 hardware Chrome T2 view at original exposure and recorded 1\u00d7 speed, entering dusk before ticks 954\u2013981 and continuing beyond them. Use 640 \u00d7 360 draw in that interval, fixing the supported scale if needed. 1. Does the landscape through dusk read as a plausible shipped-game vista against the New Austin reference? 2. Do the central and far-right groups remain readable as the hillside dims, without a square repeatedly drawing the eye by lighting up and disappearing? Identify any failure by what caught the eye in playback and when. A crop can locate that event afterward.",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/WP25.2.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
         {
           "id": "WP25.3",
@@ -1560,8 +1560,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/WP25.3.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         },
         {
           "id": "WP25.4",
@@ -1571,8 +1571,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP25/closeout/WP25.4.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md"
         }
       ],
       "failed_reviews": 0,
