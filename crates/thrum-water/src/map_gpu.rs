@@ -814,6 +814,17 @@ impl MapGpu {
         self.flow || self.rivers.iter().any(Option::is_some)
     }
 
+    pub(super) fn has_sea_mouth(&self) -> bool {
+        let sea = f64::from(self.record.size_count_sea[3]);
+        self.record.bodies.iter().any(|body| {
+            body.layers[0] == 2
+                && body
+                    .joins
+                    .iter()
+                    .any(|join| join[2] > 0.0 && f64::from(join[0]) == sea)
+        })
+    }
+
     pub(super) fn sea_receives_river(&self) -> bool {
         self.sea_receives_river
     }

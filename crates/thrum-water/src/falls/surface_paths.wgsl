@@ -1,6 +1,6 @@
 fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,
-    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool,
+    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool, _body_slot: u32,
 ) -> OpticalPaths {
     let mask = optics_mask(pixel);
     let reach = optics.reach_slope_scene.x;

@@ -1,7 +1,8 @@
 // A graded outlet and its tidal receiver share an optical transition.
 // Use the authored mouth segment on both sides so the handoff does not
 // follow the fragment that happened to win water-map ownership.
-fn mouth_reflection_weight(body: u32, point: vec2<f32>) -> f32 {
+fn mouth_reflection_weight(slot: u32, point: vec2<f32>) -> f32 {
+    let body = surface_body(slot);
     var weight = 0.0;
     for (var id = 0u; id < map.size_count_sea.z; id++) {
         let chart = map.bodies[id];
@@ -9,7 +10,7 @@ fn mouth_reflection_weight(body: u32, point: vec2<f32>) -> f32 {
         for (var e = 0u; e < chart.layers.w; e++) {
             let join = chart.joins[e];
             let receiver = u32(join.x);
-            if join.z <= 1.0 || receiver != map.size_count_sea.w { continue; }
+            if join.z <= 0.0 || receiver != map.size_count_sea.w { continue; }
             if body != id && body != receiver { continue; }
             let segment = chart.ends[e];
             let delta = segment.zw - segment.xy;

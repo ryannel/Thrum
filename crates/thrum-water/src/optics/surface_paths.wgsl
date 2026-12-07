@@ -1,6 +1,6 @@
 fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,
-    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool,
+    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool, body_slot: u32,
 ) -> OpticalPaths {
     let mask = optics_mask(pixel);
     let reach = optics.reach_slope_scene.x;
@@ -58,7 +58,7 @@ fn water_optical_paths(
                 // receiver overstates the graded surface's loss of the sky.
                 // Keep the bank's colour and bright reflected contribution,
                 // but allow local light into its overly dark return.
-                let mouth = mouth_reflection_weight(mouth_reflection_body(row), world.xz);
+                let mouth = mouth_reflection_weight(body_slot, world.xz);
                 reflected_light += vec3(mouth * 0.94 * deficit);
             }
         }
