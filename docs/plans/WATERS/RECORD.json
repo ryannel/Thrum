@@ -4975,7 +4975,37 @@
     },
     "WP34": {
       "definitions": "c3b555e74f87157a9c7914f60030ec036a81146506a72dcf4ee0952f7eb8fc4b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "b94f37e0e61ed51bb83fd0d7c8c21cf9b8723274",
+          "review": ".orchestrate/evidence/WATERS/WP34-review.md",
+          "items": {
+            "WP34.1": "pass",
+            "WP34.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Calm mouth bleaches bank mirror and steps at 0.1 m departure",
+              "repeat": false
+            }
+          ],
+          "summary": "WP34 fails on one verified Must Fix outside its Trade-only checklist. On `mac-metal` (`AppleTile` with `MetalFX` at 2560\u00d71440), the graded reflection removes the dark transverse band in Trade, Breeze and Strong wind while keeping the warm reflected bank and passing all three `WP34.2` preservation tests. In Calm wind (`THRUM_WATER_CHANNEL=calm`), however, the mouth introduces a razor-sharp horizontal step across the reflected hillside where `mirror_weight` reaches `1.0` (`0.10 m` above sea level) and bleaches 94% of full-coverage shadowed hillside and pine reflections into bright cyan-white sky out to 60 m onto flat sea water.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 29690059,
+            "output": 111200,
+            "turns": 1
+          },
+          "at": "2026-12-07T16:43:36Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
