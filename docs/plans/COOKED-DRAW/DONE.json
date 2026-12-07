@@ -155,7 +155,7 @@
     {
       "id": "WP3",
       "name": "Prove material promotion on the first mesh submission",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "On both cooked draw paths the test distinguishes promotion one submission early, on the first mesh submission, and one submission late, regardless of scheduling gaps.",
       "items": [
         {
@@ -178,7 +178,17 @@
           "name": "The ready-before-content capture omits both material installation records",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_access",
+        "what": "run `python3 /Users/ryannel/.claude/plugins/cache/ryannel-skills/orchestrate/3.9.1/skills/orchestration/lead/scripts/agent_loop.py merge --worktree .` with access outside the sandbox, which this session was refused.",
+        "work": {
+          "commit": "d23e7119aa5a41b26b26808e3e607f1610abc2ee",
+          "branch": "build/cooked-draw-3db18a78",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/COOKED-DRAW/WP3-handoff.md"
+      }
     },
     {
       "id": "WP2",
