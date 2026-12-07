@@ -1,6 +1,6 @@
 use std::{
     io::{self, Read, Write},
-    net::{SocketAddr, TcpStream},
+    net::{Shutdown, SocketAddr, TcpStream},
     time::{Duration, Instant},
 };
 
@@ -30,6 +30,7 @@ pub(super) fn request<T: for<'a> Deserialize<'a>>(
         body.len()
     );
     socket.write_all(request.as_bytes())?;
+    socket.shutdown(Shutdown::Write)?;
     let mut bytes = Vec::new();
     let mut block = [0; 4096];
     loop {

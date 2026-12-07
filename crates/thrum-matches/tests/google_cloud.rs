@@ -257,7 +257,24 @@ fn answer(mut socket: TcpStream, model: &Mutex<Model>) {
         .expect("bounded request");
     let mut reader = BufReader::new(&mut socket);
     let mut line = String::new();
-    reader.read_line(&mut line).expect("request line");
+    match reader.read_line(&mut line) {
+        Ok(0) => return,
+        Ok(_) => {}
+        // A caller can abandon a connect before handing over a request. Do not
+        // tie up the fixture's single acceptor or treat this as an insert.
+        Err(err)
+            if line.is_empty()
+                && matches!(
+                    err.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::ConnectionReset
+                ) =>
+        {
+            return;
+        }
+        Err(err) => panic!("read request line: {err}"),
+    }
     let request = std::mem::take(&mut line);
     let mut words = request.split_ascii_whitespace();
     let method = words.next().expect("method");
@@ -282,12 +299,19 @@ fn answer(mut socket: TcpStream, model: &Mutex<Model>) {
     };
     if let Some((code, body)) = model.lock().expect("model").perform(method, path, &body) {
         let body = body.to_string();
-        write!(
-            socket,
+        let reply = format!(
             "HTTP/1.1 {code} Fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        )
-        .expect("reply");
+            body.len(),
+        );
+        if let Err(error) = socket.write_all(reply.as_bytes()) {
+            assert!(
+                matches!(
+                    error.kind(),
+                    std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset
+                ),
+                "{error}"
+            );
+        }
     }
 }
 
