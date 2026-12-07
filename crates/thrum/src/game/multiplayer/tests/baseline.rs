@@ -494,7 +494,10 @@ fn hello_compares_scene_rules_outside_the_main_callback_list() {
 fn declared_identity(game: &Game) -> RuleSetIdentity {
     super::super::identity::describe(game)
         .unwrap()
-        .finish(&Default::default(), &Default::default())
+        .finish(
+            &crate::prefab::Catalog::default(),
+            &crate::content::Catalog::default(),
+        )
         .unwrap()
 }
 
