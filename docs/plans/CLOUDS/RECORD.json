@@ -3880,7 +3880,67 @@
     },
     "WP42": {
       "definitions": "2cca87a71897de592b7b59c9ed36dfbdf0b3db39f7cf77653d3ae5d47e9674ab",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "907c0b4a9f713e0c0178179b85978b2b14b121e5",
+          "review": ".orchestrate/evidence/CLOUDS/WP42-review.md",
+          "items": {
+            "WP42.1": "fail",
+            "WP42.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Mac Metal dusk bank forms inverted-V diamond wedges and blocky horizon silhouettes",
+              "item": "WP42.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome WebGPU dusk bank forms inverted-V diamond wedges and blocky horizon silhouettes",
+              "item": "WP42.2",
+              "repeat": false
+            },
+            {
+              "name": "Landed main omits 7-profile plume field and footprint damping used in Mac Metal qualification",
+              "item": "WP42.1",
+              "repeat": false
+            },
+            {
+              "name": "Landed main omits 7-profile plume field and footprint damping used in Chrome WebGPU qualification",
+              "item": "WP42.2",
+              "repeat": false
+            },
+            {
+              "name": "Inverted twilight afterglow smoothstep re-warms shaded bank in late blue hour on Mac Metal",
+              "item": "WP42.1",
+              "repeat": false
+            },
+            {
+              "name": "Inverted twilight afterglow smoothstep re-warms shaded bank in late blue hour on Chrome WebGPU",
+              "item": "WP42.2",
+              "repeat": false
+            },
+            {
+              "name": "Maturity ledger dusk_bank_evidence claims passing dusk visuals and four-profile equivalence",
+              "repeat": false
+            }
+          ],
+          "summary": "WP42 fails on both Mac Metal and hardware Chrome WebGPU because the dusk cloud bank does not read as a plausible high-end game cloud at player size, the landed `main` commit omits unmerged seven-profile cloud-field and footprint-damping code that the builder's qualification binary depended on, and an inverted `smoothstep` in the twilight shader re-warms the shaded cloud bank to reddish-maroon after blue hour begins. Independent 1280 \u00d7 720 T2 realtime replays on both targets confirm all three defects in engine submissions.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 30767898,
+            "output": 183582,
+            "turns": 1
+          },
+          "at": "2026-12-07T10:49:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock CLOUDS WP42. The builder wrote: Should WP42 wait for a revised ENVIRONMENT checkpoint, or should ENVIRONMENT WP1",

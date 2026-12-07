@@ -2234,7 +2234,7 @@
     {
       "id": "WP42",
       "name": "The cloud bank keeps its depth as dusk crosses the forest hollow",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Seen in play over the forest hollow, the cloud bank reads as a plausible volume through the full dusk passage at shipped high-end game quality. Red Dead Redemption 2's mountain weather and the earlier route captures are diagnostic references.",
       "items": [
         {
@@ -2242,26 +2242,62 @@
           "statement": "On Mac Metal the bank has a warm transmitting fringe around a darker body in the last direct light and retains depth into blue hour. The full dusk passage holds up in play without stacked ledges, bands, repeated grooves or another visible defect in the cloud itself.",
           "inspect": "Does the bank seen in the full scene read as a plausible shipped high-end game cloud throughout dusk? Independently replay the frozen forest-day route on Mac Metal with forest-ground and the existing ENVIRONMENT WP3 repair. Watch the entire unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. In the last direct light, does warm light come through the thin fringe while the thick body stays darker? As the direct light fades into blue hour, can you still distinguish overlapping masses in the shaded bank? Watch the underside across adjacent submissions for stacked ledges, bands or repeated grooves. Record the verdict on the cloud as a whole and timestamp any cloud-owned defect. Use fixed ticks 225, 238, 246, 275 and 282 to locate a finding. Retain the playable revisions, launch settings and timestamped take.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md#wp421--mac-metal--pass",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CLOUDS/WP42-review.md"
         },
         {
           "id": "WP42.2",
           "statement": "On hardware Chrome WebGPU the bank has a warm transmitting fringe around a darker body in the last direct light and retains depth into blue hour. The full dusk passage holds up in play without stacked ledges, bands, repeated grooves or another visible defect in the cloud itself.",
           "inspect": "Does the bank seen in the full scene read as a plausible shipped high-end game cloud throughout dusk? Independently replay the frozen forest-day route on hardware Chrome WebGPU with forest-ground and the existing ENVIRONMENT WP3 repair. Watch the entire unmarked 1280\u00d7720 T2 realtime dusk passage at recorded speed. In the last direct light, does warm light come through the thin fringe while the thick body stays darker? As the direct light fades into blue hour, can you still distinguish overlapping masses in the shaded bank? Watch the underside across adjacent submissions for stacked ledges, bands or repeated grooves. Record the verdict on the cloud as a whole and timestamp any cloud-owned defect. Use fixed ticks 225, 238, 246, 275 and 282 to locate a finding. Retain the playable revisions, launch settings and timestamped take.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP42/QUALIFICATION.md#wp422--hardware-chrome-webgpu--pass",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CLOUDS/WP42-review.md"
         }
       ],
-      "failed_reviews": 0,
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
         "ENVIRONMENT:WP3"
+      ],
+      "findings": [
+        {
+          "name": "Mac Metal dusk bank forms inverted-V diamond wedges and blocky horizon silhouettes",
+          "item": "WP42.1",
+          "repeat": false
+        },
+        {
+          "name": "Chrome WebGPU dusk bank forms inverted-V diamond wedges and blocky horizon silhouettes",
+          "item": "WP42.2",
+          "repeat": false
+        },
+        {
+          "name": "Landed main omits 7-profile plume field and footprint damping used in Mac Metal qualification",
+          "item": "WP42.1",
+          "repeat": false
+        },
+        {
+          "name": "Landed main omits 7-profile plume field and footprint damping used in Chrome WebGPU qualification",
+          "item": "WP42.2",
+          "repeat": false
+        },
+        {
+          "name": "Inverted twilight afterglow smoothstep re-warms shaded bank in late blue hour on Mac Metal",
+          "item": "WP42.1",
+          "repeat": false
+        },
+        {
+          "name": "Inverted twilight afterglow smoothstep re-warms shaded bank in late blue hour on Chrome WebGPU",
+          "item": "WP42.2",
+          "repeat": false
+        },
+        {
+          "name": "Maturity ledger dusk_bank_evidence claims passing dusk visuals and four-profile equivalence",
+          "repeat": false
+        }
       ]
     },
     {
