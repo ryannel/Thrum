@@ -228,7 +228,7 @@
         {
           "verdict": "fail",
           "commit": "2876182f10877924d47cd46a425aacb7c6d7a604",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review-1.md",
           "items": {
             "WP2.1": "pass",
             "WP2.2": "pass",
@@ -258,6 +258,33 @@
             "turns": 1
           },
           "at": "2026-12-06T19:24:20Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "96dda66f419af3cc761429e2ad3181f5d3c8ef00",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass"
+          },
+          "summary": "WP2 passes all three items. Linux matched the retained simulation results, and two Mac players and one Chrome player each matched their host for 600 consecutive ticks and received the stopped reason. The operator guide now explains both 65,536-address limits and the refusals they produce.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 90136,
+            "cached": 2726016,
+            "output": 10183,
+            "turns": 1
+          },
+          "at": "2026-12-07T00:23:24Z"
         }
       ],
       "authorised": {
@@ -291,6 +318,13 @@
           "output": 128649,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "96dda66f419af3cc761429e2ad3181f5d3c8ef00",
+        "review": ".orchestrate/evidence/MATCH-HOSTING/WP2-review.md",
+        "checked": "054c62cab877e45464cd4661c590b4619f3396bc",
+        "at": "2026-12-07T00:23:24Z"
       }
     },
     "WP0": {
