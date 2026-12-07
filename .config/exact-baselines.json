@@ -35,11 +35,11 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-exit-sun",
+        "anchor": "ruling-on-the-wp8-retake",
         "module": "APPLE-TILE",
-        "milestone": "WP17"
+        "milestone": "WP18"
       },
-      "pin": "a1cb217fa34c3c65eb9809f99233f4578c459613af564528220eb06e7ba13613"
+      "pin": "2780cf3822ae6447cdf100f679526f4f3fe4000d1ec4d2280a6250206c2a9985"
     },
     {
       "id": "chrome-day-sdr",
@@ -55,11 +55,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-exit-sun",
+        "anchor": "ruling-on-the-wp8-retake",
         "module": "APPLE-TILE",
-        "milestone": "WP17"
+        "milestone": "WP18"
       },
-      "pin": "6f80876e420ebde87c16e2efc8177ff3d3c007b88013fff5a23f29f4812cfe78"
+      "pin": "01e136178a558a8b687a6c274b95215195352eb9fa04e8e2c60419c9e69dba12"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -75,11 +75,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-exit-sun",
+        "anchor": "ruling-on-the-wp8-retake",
         "module": "APPLE-TILE",
-        "milestone": "WP17"
+        "milestone": "WP18"
       },
-      "pin": "b0a3d53b874922677bcf7f3d86c9742c99ae7faa93de2f2c50a4a4e54b339de3"
+      "pin": "0a754ac98f1e31f71163dcbeedb31641bbd667bf6ff38572ee1299c39f528f1d"
     },
     {
       "id": "chrome-night-sdr",
@@ -95,12 +95,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-exact-images-and-realtime-motion",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP5",
-        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
+        "anchor": "ruling-on-the-wp8-retake",
+        "module": "APPLE-TILE",
+        "milestone": "WP18"
       },
-      "pin": "9c32467988bff3abcf9c31e7c20653de965974e1a0679798d195d62d16f6718c"
+      "pin": "f0669cdcfe3dabdc5d54fca279d5fcdd02a1c8eca474632dac2f2d3a21a1afae"
     },
     {
       "id": "chrome-night-scene-linear",
