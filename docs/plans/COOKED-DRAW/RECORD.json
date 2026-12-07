@@ -196,6 +196,32 @@
         "by": "plan",
         "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Mus",
         "at": "2026-12-07T01:15:07Z"
+      },
+      "ready_for_review": {
+        "commit": "a7d3e642824f28e9e5efd3aacdec2a23c5a722dc",
+        "checked": "a7d3e642824f28e9e5efd3aacdec2a23c5a722dc",
+        "at": "2026-12-07T09:06:02Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.173.0-alpha.4.1",
+        "path": "headless",
+        "usage": {
+          "input": 182736,
+          "cached": 33325952,
+          "output": 33526,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 182736,
+          "cached": 33325952,
+          "output": 33526,
+          "turns": 1
+        }
       }
     }
   },
