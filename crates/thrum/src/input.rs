@@ -361,6 +361,7 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
         Err(crate::Error::invalid(field, "no input action by that name"))
     }
 
+    /// Stable sampled wire layout, independent of local device bindings.
     #[doc(hidden)]
     const WIRE_SCHEMA: u128 = Self::SCHEMA_ID;
 

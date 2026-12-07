@@ -10,6 +10,7 @@ use std::{
 
 /// Write the calling package's `THRUM_SIMULATION_BUILD` rustc environment value.
 /// Paths are relative to its Cargo manifest and name only shipped sources.
+/// Conventional `tests/` modules and `tests.rs` are skipped.
 ///
 /// # Panics
 /// Cargo's build environment, compiler, or the declared sources are unavailable.
@@ -24,8 +25,18 @@ pub fn emit(inputs: &[&str], exclude: &[&str]) {
     files.sort_unstable();
     let mut hash = Sha256::new();
     field(&mut hash, b"thrum-simulation-build-v1");
-    field(&mut hash, env::var("CARGO_PKG_NAME").unwrap().as_bytes());
-    field(&mut hash, env::var("CARGO_PKG_VERSION").unwrap().as_bytes());
+    field(
+        &mut hash,
+        env::var("CARGO_PKG_NAME")
+            .expect("Cargo package name")
+            .as_bytes(),
+    );
+    field(
+        &mut hash,
+        env::var("CARGO_PKG_VERSION")
+            .expect("Cargo package version")
+            .as_bytes(),
+    );
     compiler(&mut hash);
     for file in files {
         let path = file.to_str().expect("UTF-8 source name");
@@ -63,7 +74,11 @@ fn compiler(hash: &mut Sha256) {
 }
 
 fn collect(root: &Path, path: &Path, exclude: &[&str], files: &mut Vec<PathBuf>) -> io::Result<()> {
-    if exclude.iter().any(|entry| path == Path::new(entry)) {
+    if path
+        .file_name()
+        .is_some_and(|name| name == "tests" || name == "tests.rs")
+        || exclude.iter().any(|entry| path == Path::new(entry))
+    {
         return Ok(());
     }
     let full = root.join(path);

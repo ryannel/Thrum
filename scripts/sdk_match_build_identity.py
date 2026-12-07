@@ -51,7 +51,8 @@ def samples(log):
 def verify(work, evidence):
     tree = work / "engine"
     subprocess.run(["git", "clone", "--quiet", "--shared", str(ROOT), str(tree)], check=True)
-    target = ROOT / "tmp" / "wp5-build-identity" / "target"
+    target = work / "target"
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tree, text=True).strip()
     stock = build(tree, target, work / "stock")
     (tree / SWEEP).write_bytes(subprocess.check_output(
         ["git", "show", f"{BEFORE_SEGMENT_FIX}:{SWEEP}"], cwd=ROOT))
@@ -73,7 +74,7 @@ def verify(work, evidence):
         common = sorted(host.keys() & peer.keys())
         assert len(common) == len(peer) == 20
         assert all(host[tick] == peer[tick] for tick in common)
-    proof = (f"Rules {matching[0]}\nStock build {matching[1]}\nOther build {different[1]}\n"
+    proof = (f"Candidate {revision}\nRules {matching[0]}\nStock build {matching[1]}\nOther build {different[1]}\n"
              f"Downward normal {matching[2]} vs {different[2]}, upward control {matching[3]} for both.\n"
              f"Solo digest {matching[4]} vs {different[4]}. Other build received Refusal::RuleSet "
              "with no seat, baseline or tick.\n"
