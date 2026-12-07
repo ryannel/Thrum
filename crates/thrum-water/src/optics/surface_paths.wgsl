@@ -52,14 +52,17 @@ fn water_optical_paths(
         var reflected_light = sky * (1.0 - light.a) + fresnel * light.rgb;
         if !hollow_surface && light.a > 0.0 {
             let luma = vec3(0.2126, 0.7152, 0.0722);
-            let deficit = max(0.0, dot(outgoing - reflected_light, luma));
-            if deficit > 0.0 {
-                // In the tidal join, a mirror of the neighbouring flat
-                // receiver overstates the graded surface's loss of the sky.
-                // Keep the bank's colour and bright reflected contribution,
-                // but allow local light into its overly dark return.
+            let local_luma = dot(outgoing, luma);
+            let deficit = max(0.0, local_luma - dot(reflected_light, luma));
+            if deficit > 0.0 && depth > 0.04 {
+                // Keep local reflected light where the flat receiver plane
+                // overstates the graded surface's loss of sky. Add its actual
+                // colour, not neutral glare. Fade out at the thin sheet
+                // edge so this does not brighten the separate shore film.
                 let mouth = mouth_reflection_weight(body_slot, world.xz);
-                reflected_light += vec3(mouth * 0.94 * deficit);
+                let interior = smoothstep(0.04, 0.24, depth);
+                let share = mouth * interior * 0.94 * deficit / max(local_luma, 0.00001);
+                reflected_light += outgoing * share;
             }
         }
         outgoing = mix(outgoing, reflected_light, mirror_weight);
