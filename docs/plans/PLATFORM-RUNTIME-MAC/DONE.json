@@ -295,7 +295,7 @@
           "target": "mac-metal",
           "check": "python3 scripts/check_background_windows.py unavailable",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/unavailable/20261205-144407/result.json",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/verify-race/after/unavailable/result.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         }

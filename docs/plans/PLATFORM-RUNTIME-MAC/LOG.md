@@ -278,3 +278,10 @@ loss after the present call. Times are relative to the measured arm's start.
   reproduced its colour comparison failure with no lease. Both measurement checks retain
   their original assertions.
   [Repair proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/review-2/README.md)
+
+- 2026-12-07 WP6.6 verifier repair. A clean main run failed because another
+  run released its display during the fault-injection check. WP6.6 now checks
+  the failed launch's own display ID against CoreGraphics after each entrypoint
+  exits. The same deliberate neighbor teardown reproduced the old failure and
+  passed on the repaired Mac verifier. No launcher behavior changed.
+  [Mac proof and reproduction](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/verify-race/README.md)
