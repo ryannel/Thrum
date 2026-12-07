@@ -3917,7 +3917,7 @@
         {
           "verdict": "fail",
           "commit": "10aac158241d7e15aca082611a7d6be8eb827f16",
-          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review-1.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "pass",
@@ -4022,6 +4022,75 @@
             "turns": 1
           },
           "at": "2026-12-06T18:54:24Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "53097e8ef3231485530ddbf643b1bf8679768a53",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "fail",
+            "WP5.11": "pass",
+            "WP5.12": "pass",
+            "WP5.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "The handshake admits different tile collision rules",
+              "item": "WP5.1",
+              "different": "The earlier mismatch was the cadence of a scheduled callback. Cadence is now checked. A scene can still assign different collision to the same map glyph.",
+              "repeat": false
+            },
+            {
+              "name": "The handshake admits different rule phase selectors",
+              "item": "WP5.1",
+              "different": "The interval on every() is now checked. The selected phase on during() is a separate rule declaration and still collides.",
+              "repeat": false
+            },
+            {
+              "name": "The hosting lobby truncates the ticket players must share",
+              "item": "WP5.10",
+              "different": "Host and Join now start working sessions. The host can obtain the complete ticket in the terminal, while the lobby displays only an unselectable prefix.",
+              "repeat": false
+            },
+            {
+              "name": "The crowd keeps fighting after every hero falls",
+              "item": "WP5.10",
+              "different": "The earlier absence of attacks and upgrades is repaired. With those rules now running, zero-health heroes continue attacking and starting waves instead of entering the defeat scene.",
+              "repeat": false
+            },
+            {
+              "name": "The lobby does not show how many players may join",
+              "item": "WP5.10",
+              "different": "This concerns the seat capacity that worked example F promises to players. It is separate from the repaired host and join controls and combat rules.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails WP5.1 and WP5.10. A guest can enter with different phase or collision rules, and the host and guest can even agree on a digest while disagreeing about a wall. Three-process combat and upgrades work, but the standard lobby hides the usable ticket and seat limit, and the generated crowd continues fighting after its last hero falls.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 184319,
+            "cached": 12331776,
+            "output": 32967,
+            "turns": 1
+          },
+          "at": "2026-12-07T00:23:58Z"
         }
       ],
       "authorised": {
