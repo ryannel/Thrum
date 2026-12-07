@@ -581,9 +581,29 @@ def live_pid(pid):
     return bool(state and not state.startswith("Z"))
 
 
-def wrapper(program, output):
-    return [sys.executable, ROOT / "scripts/background_launch.py", "--record", output / "lease.json", "--",
-            program, "window-host", output / "game.jsonl", output / "control", 3600]
+def wrapper(program, output, *, release=None):
+    command = [program, "window-host", output / "game.jsonl", output / "control", 3600]
+    if release is not None:
+        # Keep a real game drawing until the outside observer has seen its
+        # neighbor disappear. The supervisor then returns normally with the
+        # live game still in the lease group, so the wrapper must drain it.
+        supervise = """
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+release, *command = sys.argv[1:]
+game = subprocess.Popen(command)
+while not Path(release).exists():
+    if game.poll() is not None:
+        sys.exit(f"leased neighbor exited before release: {game.returncode}")
+    time.sleep(.025)
+if game.poll() is not None:
+    sys.exit(f"leased neighbor was not alive at release: {game.returncode}")
+"""
+        command = [sys.executable, "-c", supervise, release, *command]
+    return [sys.executable, ROOT / "scripts/background_launch.py", "--record", output / "lease.json", "--", *command]
 
 
 def observed_on_display(sample, window, display):
@@ -802,9 +822,9 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                 if arm == "launcher-kill":
                     concurrent = output / "concurrent"
                     concurrent.mkdir()
-                    with process(wrapper(program, concurrent), concurrent / "launcher.log",
-                                 env=dict(env, THRUM_FRAMES="420",
-                                          THRUM_WINDOW_REPORT=str(concurrent / "window.jsonl"))) as other:
+                    release_peer = concurrent / "release"
+                    with process(wrapper(program, concurrent, release=release_peer), concurrent / "launcher.log",
+                                 env=clean_env(THRUM_WINDOW_REPORT=str(concurrent / "window.jsonl"))) as other:
                         peer, peer_window, peer_before = live_wrapper(other, concurrent, log)
                         assert peer["display_id"] != display
                         killed = time.monotonic()
@@ -821,9 +841,8 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                                          and observed_on_display(row, peer_window, peer["display_id"])), None)
                         gone = wait(gone_with_neighbor, "run ID removed with neighbor still live", seconds=10)
                         assert other.poll() is None
-                        # This waits for the neighbor's own frame budget, not
-                        # just display removal. Shared Metal can draw slowly.
-                        assert other.wait(timeout=45) == 0
+                        release_peer.touch()
+                        assert other.wait(timeout=20) == 0
                         wait(lambda: not live_pid(peer["helper_pid"]) and not live_pid(peer_window["pid"]) and
                              peer["display_id"] not in background_launch.online_displays(), "neighbor teardown")
                     records[arm] = {"before": before, "windows_gone": empty, "display_gone": gone,
