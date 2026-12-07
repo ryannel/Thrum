@@ -1,7 +1,8 @@
 //! G6 material hook in the game: a game-authored WGSL hook reloads explicitly into the running
 //! scene's cooked meshes, an invalid hook leaves the last pixels drawing with a diagnostic in the
 //! hook's own file and line.
-//! `THRUM_G6_MATERIAL_CAPTURE_DIR` keeps the captures as PPM files.
+//! `THRUM_G6_MATERIAL_CAPTURE_DIR` keeps the captures as PPM files and appends every outcome a
+//! test observes to `outcomes.txt` in that directory.
 #![cfg(not(target_arch = "wasm32"))]
 
 use crate::support;
@@ -143,10 +144,7 @@ fn until_outcome(
     let mut seen = Vec::new();
     loop {
         frame();
-        for outcome in material.take_outcomes() {
-            record(&outcome);
-            seen.push(outcome);
-        }
+        seen.extend(drain(material));
         if let Some(outcome) = seen.iter().find(|outcome| outcome.serial() == Some(serial)) {
             return (outcome.clone(), seen);
         }
@@ -177,6 +175,24 @@ fn save(name: &str, pixels: &[u8]) {
         }
         std::fs::write(directory.join(format!("{name}.ppm")), ppm).expect("capture");
     }
+}
+
+/// Take the pending outcomes, keeping each one's text beside the captures. Every test drains
+/// outcomes only through here, so capture mode records each outcome a test observes.
+fn drain(material: &MaterialReload) -> Vec<MaterialOutcome> {
+    let outcomes = material.take_outcomes();
+    for outcome in &outcomes {
+        record(outcome);
+    }
+    outcomes
+}
+
+/// The lines of the capture directory's outcome log, when capture mode is on.
+fn recorded() -> Option<Vec<String>> {
+    let directory = std::env::var_os("THRUM_G6_MATERIAL_CAPTURE_DIR")?;
+    let log = std::fs::read_to_string(PathBuf::from(directory).join("outcomes.txt"))
+        .unwrap_or_default();
+    Some(log.lines().map(str::to_owned).collect())
 }
 
 /// Keep every outcome's text beside the captures, for review.
@@ -465,7 +481,7 @@ fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh_case(path: 
             std::thread::sleep(Duration::from_millis(2));
         }
         let assert_held = |submission| {
-            let outcomes = material.take_outcomes();
+            let outcomes = drain(&material);
             assert!(
                 outcomes.is_empty(),
                 "{path:?} submission {submission} before the first mesh swap: {outcomes:?}"
@@ -492,7 +508,8 @@ fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh_case(path: 
             assert_empty_store(submitted);
             settle(&mut host, &device);
         }
-        capture(&mut host, "ready-before-content");
+        let image = format!("ready-before-content-{path:?}").to_lowercase();
+        capture(&mut host, &image);
         submitted += 1;
         assert_empty_store(submitted);
 
@@ -516,7 +533,15 @@ fn a_material_ready_before_content_is_drawn_only_with_the_first_mesh_case(path: 
             };
             assert_eq!(drawn, swapped, "{path:?} submission {submitted}");
             if swapped.is_some() {
-                let outcomes = material.take_outcomes();
+                let before = recorded();
+                let outcomes = drain(&material);
+                if let (Some(before), Some(after)) = (before, recorded()) {
+                    let added = &after[before.len()..];
+                    assert!(
+                        matches!(added, [line] if line.contains(name)),
+                        "{path:?}: capture mode must record the promotion once: {added:?}"
+                    );
+                }
                 assert!(
                     matches!(&outcomes[..],
                         [MaterialOutcome::Promoted { serial: promoted, name: hook, .. }]
@@ -623,12 +648,12 @@ fn a_skipped_frame_never_promotes_a_ready_material_case(path: CookedDrawPath) {
         }
         skip(&mut host, &mut clock);
         assert_eq!(stats.lock().expect("stats").submitted_frames, submitted);
-        assert_eq!(material.take_outcomes(), Vec::<MaterialOutcome>::new());
+        assert_eq!(drain(&material), Vec::<MaterialOutcome>::new());
         assert_eq!(material.ready(), Some(serial));
         assert_eq!(material.accepted(), None);
         // The next submitted frame draws it with the mesh and promotes it, once.
         present(&mut host, &mut clock);
-        let outcomes = material.take_outcomes();
+        let outcomes = drain(&material);
         assert!(
             matches!(&outcomes[..], [MaterialOutcome::Promoted { serial: promoted, .. }] if *promoted == serial),
             "{outcomes:?}"
@@ -636,7 +661,7 @@ fn a_skipped_frame_never_promotes_a_ready_material_case(path: CookedDrawPath) {
         for _ in 0..2 {
             present(&mut host, &mut clock);
         }
-        assert_eq!(material.take_outcomes(), Vec::<MaterialOutcome>::new());
+        assert_eq!(drain(&material), Vec::<MaterialOutcome>::new());
         assert_eq!(material.ready(), None);
         assert_eq!(material.accepted().as_deref(), Some("skip/green.wgsl"));
     });
