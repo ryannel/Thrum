@@ -2651,17 +2651,47 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP34",
+      "name": "The channel keeps the reflected bank as it meets the sea",
+      "status": "not_started",
+      "quality_bar": "The graded channel reads as one watercourse, as in WP9\u2019s Red Dead Redemption 2 stream. The retained low-Sun hill view sets the ridge and pine reflection, and WP14.4 sets the softened island reflection on Trade sea.",
+      "items": [
+        {
+          "id": "WP34.1",
+          "statement": "With production optics enabled the low-Sun uphill mouth has a continuous reflection through the grade, a visible warm bank reflection over rough water and the conforming film on the near bank.",
+          "inspect": "Does the full 2 m Apple MetalFX mouth pan at 1\u00d7 read as one watercourse? Compare the merged baseline and candidate at matched camera, forcing, tick, alpha and jitter, including high tide at 12 and 13 s and lower tide at 14 s. Does the dark transverse band disappear while the reflected bank remains visible and the bright fixed film wedges stay gone? From the 40 m hill are the inverted ridge, pine, outlet and horizon legible together? In WP14.4\u2019s 2 and 40 m Trade views does the sea still carry the blurred island reflection?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP34.2",
+          "statement": "The graded reflection preserves the published Gale body-point answers at radii 0 and 0.2 m, the channel and join depths, and the shore-film contract for ground depth, motion, dry queries, stranded foam and dry foam births.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu --test channel_gpu --test foam_scene_gpu --test-threads 1 -E 'test(=gale_body_answers_match_checkpoint) | test(=submitted_channel_depth_follows_the_chart_and_both_joins) | test(=the_film_leaves_ground_depth)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP11",
-      "name": "On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed",
-      "status": "blocked",
+      "name": "Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [
         "APPLE-PRESENTATION:WP7",
-        "APPLE-PRESENTATION:WP8"
+        "APPLE-PRESENTATION:WP8",
+        "WATERS:WP34"
       ],
-      "quality_bar": "A finished sea: the craft driving through a gale at low Sun, wake and foam behind it, as the sea of Sea of Thieves looks at its best, sharp and stable under MetalFX and smooth on the built-in 120 Hz display. And the island seen whole: sea, beach, lake and channel as one water.",
+      "quality_bar": "Under MetalFX the accepted wind progression, surf, lens crossings and mirrored lake hold up beside their portable references in WP10 and WP14. The low-Sun island reads as one connected watercourse from the hill and at its joins. Gale supplies the temporal and cadence routes.",
       "items": [
         {
           "id": "WP11.1",
@@ -2675,8 +2705,8 @@
         },
         {
           "id": "WP11.2",
-          "statement": "On the Apple recipe under MetalFX the sea passes WP10.7's list, the surf and the lens pass WP10.14's, the mirrored lake passes WP14.6's, and Calm through Strong pass WP10.3's still inspection and Gale passes WP30.3's still inspection at noon and low Sun.",
-          "inspect": "WP10.7's, WP10.14's and WP14.6's `realtime` sequences and the stills on the Apple recipe with MetalFX resolved, judged by those lists and against the portable recipe's.",
+          "statement": "On the Apple recipe with MetalFX, Calm through Strong pass WP10.3 at noon and low Sun. The sea passes WP10.7\u2019s temporal inspection, including the low-Sun Gale pan. The surf and lens pass WP10.14 and the mirrored lake passes WP14.6.",
+          "inspect": "At native output and 1\u00d7 playback, do the Apple views hold together beside the matched portable views? Compare Calm, Breeze, Trade and Strong at 1, 10 and 40 m against WP10.3 at both light settings. Apply WP10.7 to the pan, craft, shores, cut and rebuild, WP10.14 to the breaker, lens and underwater light, and WP14.6 to the dawn hold, crossing, pan and cut.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2717,30 +2747,6 @@
           "review": ""
         },
         {
-          "id": "WP11.6",
-          "statement": "ATTENDED SETUP: on the built-in display the capture-off release water scene runs the gale route on both recipes with an OS-reported presented interval for every submission. Each missed refresh is listed and investigated.",
-          "ask": "Does the presented-time witness, as `PLATFORM-RUNTIME-MAC` qualified it, cover the whole route on both recipes with capture off? Is each missed refresh listed with a cause that is fixed, proposed to its owning module, or shown to lie outside the scene?",
-          "target": "mac-metal",
-          "needs": {
-            "type": "access",
-            "what": "Unlock the Mac, wake the built-in display and keep it awake for one sitting. The agent launches, records and reviews; nothing else is needed. Batch it with any other module's attended items."
-          },
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP11.7",
-          "statement": "The whole scene on the Apple recipe reads as a finished sea: the craft at 12 m/s through a gale at low Sun, pitching on the swell, its wake spreading and its foam trailing, the Sun glittering, whitecaps to the horizon.",
-          "inspect": "A `realtime` sequence from a chase view and from 40 m above on the Apple recipe: the hull's waterline, the wake, the trail, the glitter and the horizon.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
           "id": "WP11.8",
           "statement": "From the hill on the Apple recipe at low Sun the island reads as one water: the swell breaking on the beach, the lake still above it with the ridge mirrored in it, the channel between them, in one light, with no seam, step or change of look where two meet.",
           "inspect": "`fixed` stills and a `realtime` pan from 40 m on the hill and from 2 m at each join: the channel's two ends and the beach.",
@@ -2769,21 +2775,54 @@
           "evidence": ".orchestrate/evidence/WATERS/WP11/docs-and-provenance.md",
           "verdict": "",
           "review": ""
-        }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "items": [
-          "WP11.6"
-        ],
-        "what": "Arrange one attended sitting with the Mac unlocked and its built-in display awake so the agent can record both capture-off cadence runs and obtain Instruments authorization if prompted.",
-        "work": {
-          "commit": "bcfdec658dbeca925351008a74b04578dc43614b",
-          "branch": "build/waters-wp32",
-          "pushed": false
         },
-        "handoff": ".orchestrate/evidence/WATERS/WP11-handoff.md"
-      }
+        {
+          "id": "WP11.6",
+          "statement": "On the final merged water assembly the lead records Apple tile and portable in one capture-off release sitting on the built-in panel. Both arms run the 20 s Gale chase at nominal 120 Hz, accepted 12 m/s and 6\u00b0 Sun. The qualified OS witness joins every submission, and every missed nominal refresh has an investigation.",
+          "ask": "Do both arms identify the same merged revision, binary and cooked store as the qualified assembly, the eligible built-in panel and the accepted route? Do the OS-presented intervals account for every submission and list each missed refresh, with evidence of a fix, a proposal to its owning module or a cause outside the scene?",
+          "target": "mac-metal",
+          "needs": {
+            "type": "access",
+            "what": "The lead runs both recipe arms together through scripts/panel_sitting.py after the visual work has landed and passed inspection on the merged revision. The lead handles physical-panel access and the quiet window."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP35",
+      "name": "The finished racer Gale holds up under MetalFX from the chase camera and from 40 m",
+      "status": "parked",
+      "park_reason": "Reopen for the racer after WP30 delivers its accepted exposed Gale. The current water closeout qualifies the existing Gale route for temporal stability and cadence.",
+      "depends_on": [
+        "WATERS:WP30"
+      ],
+      "quality_bar": "Sea of Thieves sets the deck-to-masthead read of a craft driving through a gale at low Sun. WP30\u2019s Black Flag crests and Atlas whitewater set the shape and wind response in the Apple stills.",
+      "items": [
+        {
+          "id": "WP35.1",
+          "statement": "Startup and settled live Gale on the Apple MetalFX recipe meet WP30.3\u2019s crest, face and cap still criteria at noon and low Sun.",
+          "inspect": "Does the whole exposed Gale read as WP30\u2019s accepted portable sea from 1, 10 and 40 m? Compare matched unmarked startup views at noon and low Sun and the settled live Trade-to-Gale 10 m endpoints. Check the low-eye clearance, narrow breaking peaks, coherent faces and irregular caps from near to middle distance.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP35.2",
+          "statement": "On Apple MetalFX the 12 m/s craft pitches through the finished low-Sun Gale, with a spreading wake, trailing foam, glitter and whitecaps to the horizon.",
+          "inspect": "Does the full 1\u00d7 sequence read as a craft driving through the reference gale? In the chase view follow the hull\u2019s waterline over the swell and the breaking crests past it. From 40 m follow the wake opening behind the stern and foam trailing downwind, with distant whitecaps visible outside the glitter.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP20",

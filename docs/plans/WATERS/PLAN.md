@@ -138,25 +138,8 @@ Parked until the racer needs exposed Gale. Resume `build/waters-wp33` at `2252df
 saved mixed-map regression and cleanup. WP30.1/.2/.5/.6 retain their passes. WP30.3/.4 remain open.
 [Handoff, ablations and patch](../../../.orchestrate/evidence/WATERS/WP30-handoff.md)
 
-Try one render-only candidate on portable Metal, with geometry and lighting independently switchable.
-
-- Replace offshore lift with horizontal choppiness in the existing wave sum. Seed foam where the
-  proposed horizontal map's signed determinant crosses zero, before limiting the draw to prevent
-  folds. Register birth and spray to the drawn lip, carry aged stock downwind, and use the limited
-  map for normals, motion and bounds. Preserve body queries, wind response and mixed-map ownership.
-  [Whitecap deformation](https://liris.cnrs.fr/Documents/Liris-5812.pdf)
-- The direct Sun dominates the turn lane. The shader reduces filtered slope covariance to a scalar
-  GGX roughness. With geometry fixed, compare covariance before and after compression. Use the
-  resolved mean for the face normal and unresolved footprint covariance, including sub-cascade
-  variance once, for anisotropic GGX widths and orientation. Look for tight glints on resolved near
-  faces and broader, stable glitter in the distance. Retain the direct Sun and reuse the existing
-  field reads and passes. [Ocean lighting across footprints](https://www-evasion.imag.fr/Publications/2010/BNH10/)
-
-Match the retained forcing, camera, tick and warm-up. Check the foam-hidden summit and stocks.
-Judge the unmarked sea at 1× around ticks 400 and 620, at another break and at startup tick 1007.
-Keep middle-distance caps and low-Sun glitter legible. Park on the first failed whole look.
-Only a convincing candidate earns both production matrices and the integrated cost comparison.
-[Inspection and shipped references](DESIGN.md#gale-crests-and-whitewater-wp30)
+On release, run the [one render-only candidate and its stop rule](DESIGN.md#gale-crests-and-whitewater-wp30).
+WP35 follows the accepted treatment on Apple.
 
 ## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
 
@@ -166,9 +149,26 @@ at 67% render scale and 2560×1440 output. The [full-speed hold](../../../.orche
 shows the player view. The [frames 77 and 91](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/ridge-crossing-detail.png)
 locate the defect for diagnosis.
 
-## WP11 On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed
+## WP34 The channel keeps the reflected bank as it meets the sea
 
-Run WP11.1's check first; if it fails, end `BLOCKED needs_dependency`. WP11.6 needs the owner's attended sitting; do the others first.
+Start from merged shore film at `bcfdec658`. Try the [single graded-reflection change](DESIGN.md#the-graded-channel-mouth-wp34).
+If the mouth or Trade island fails inspection, keep the comparison and return to planning with WP11.8 open.
+
+## WP11 Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence
+
+1. Confirm .1’s prerequisites. Re-establish .1, .3–.5 and .9–.10 from the [indexed proofs](../../../.orchestrate/evidence/WATERS/WP11-handoff.md)
+   where their inputs still match. Record parked Gale work in the ledger.
+2. After WP34 lands, inspect .2’s MetalFX matrix and .8’s whole island. Merge any resulting visual changes
+   and confirm affected views on the final merged revision.
+3. With the other items satisfied, pin that revision for .6. The lead builds and cooks, then runs both capture-off
+   recipes together through `scripts/panel_sitting.py`. Export and investigate after the quiet window,
+   then attach the device result to the ledger for the measured revision.
+   [Sitting procedure](../../../.orchestrate/evidence/WATERS/WP11/attended-run.md)
+
+## WP35 The finished racer Gale holds up under MetalFX from the chase camera and from 40 m
+
+Parked for the racer, after WP30. WP35.1 takes the finished-Gale stills from WP11.2.
+WP35.2 takes the low-Sun craft sequence from WP11.7. [Prior Apple views](../../../.orchestrate/evidence/WATERS/WP11/resumed-fresh-look.md)
 
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 

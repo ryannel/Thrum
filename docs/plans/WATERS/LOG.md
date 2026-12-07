@@ -2829,3 +2829,7 @@
   answers and stranded-foam coverage. The separate dark reflection handoff
   remains open. Neither mirror trial was retained.
   [Paired film controls and mirror trials](../../../.orchestrate/evidence/WATERS/WP11/mouth-depth-uphill/README.md).
+
+- 2026-12-07 User: “either move the Gale items out of WP11 or release a bounded part of WP30, keeping the published body-point answers and checked contracts.” WP30 stays parked. WP35 carries the Apple finished-Gale stills and craft sequence when the racer needs them. WP11 retains Gale temporal, cost and cadence proof.
+- 2026-12-07 WP34 gets one covered-planar/local reflection trial before WP11.8. The checked merge landed the shore-film checkpoint `d087c281d` as `bcfdec658`. A failed trial returns to planning with the band open. [Merge result](../../../.orchestrate/evidence/WATERS/WP11/resumed-checked-merge.log)
+- 2026-12-07 User: “the panel sitting (WP11.6, run through scripts/panel_sitting.py) runs once, on the final merged revision, after the visual changes that alter the assembly.” The lead runs both recipes together after the merged visual inspections.

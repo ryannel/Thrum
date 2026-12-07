@@ -799,10 +799,32 @@ turn only the wind to 90°. Once it settles, follow new spray from a breaking li
 streak its foam leaves downwind. On each host repeat WP10's realtime low-Sun Gale pan with the finished
 treatment and portable TAAU at 2560×1440 output. Judge distant shimmer and glitter smear across
 consecutive submitted frames with valid water history. A fresh reader judges the whole sea before
-seeing diagnostic views. WP30.3 and WP30.4 specify the final target matrices.
+seeing diagnostic views. WP30.3 and WP30.4 specify the portable Metal and Chrome matrices.
+When the racer needs exposed Gale, WP35 inspects the finished treatment on Apple MetalFX at noon and low
+Sun, then follows the 12 m/s craft through it from the chase camera and from 40 m. Until then, WP11 uses
+the existing Gale for temporal stability, capture-off cost and physical cadence.
 [Rare's technical art](https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf) ·
 [Black Flag ocean footage](https://www.youtube.com/watch?v=ga2ipDjr6oE) ·
 [WaveWorks in Atlas](https://developer.nvidia.com/blog/nvidia-waveworks-2-0-debuts-in-grapeshot-games-atlas/)
+
+**Candidate when the racer needs exposed Gale.** Try one render-only candidate on portable Metal, with geometry and lighting independently switchable.
+
+- Replace offshore lift with horizontal choppiness in the existing wave sum. Seed foam where the
+  proposed horizontal map's signed determinant crosses zero, before limiting the draw to prevent
+  folds. Register birth and spray to the drawn lip, carry aged stock downwind, and use the limited
+  map for normals, motion and bounds. Preserve body queries, wind response and mixed-map ownership.
+  [Whitecap deformation](https://liris.cnrs.fr/Documents/Liris-5812.pdf)
+- The direct Sun dominates the turn lane. The shader reduces filtered slope covariance to a scalar
+  GGX roughness. With geometry fixed, compare covariance before and after compression. Use the
+  resolved mean for the face normal and unresolved footprint covariance, including sub-cascade
+  variance once, for anisotropic GGX widths and orientation. Look for tight glints on resolved near
+  faces and broader, stable glitter in the distance. Retain the direct Sun and reuse the existing
+  field reads and passes. [Ocean lighting across footprints](https://www-evasion.imag.fr/Publications/2010/BNH10/)
+
+Match the retained forcing, camera, tick and warm-up. Check the foam-hidden summit and stocks.
+Judge the unmarked sea at 1× around ticks 400 and 620, at another break and at startup tick 1007.
+Keep middle-distance caps and low-Sun glitter legible. Park on the first failed whole look.
+Only a convincing candidate earns both production matrices and the integrated cost comparison.
 
 ### Surf: the shore transform and the breaker
 
@@ -1921,8 +1943,10 @@ scene is drawn a second time, from the camera's mirror image in the water's plan
   its slope covariance and its ray's length cover, as it reads the environment product. A reflection
   therefore softens and stretches as the wind rises, and at its edge it blends onto the sky's. Past the
   coarsest level the scenery's share fades into the environment.
-- **With the other readers.** A registered body is geometry and is in the image, so water with a view casts
-  no screen-space ray for reflection. The rays through the water are unchanged.
+- **With the other readers.** A registered body appears in the mirror image. Where the mirror fully
+  supplies the reflection, the water can skip the local reflection traces. Across the graded channel,
+  the local body, scene and sky paths supply the share left by the mirror blend. Transmission keeps
+  its own rays.
 - **The request.** [`SCENE-VIEWS`](../SCENE-VIEWS/DESIGN.md#slots-and-requests) takes a camera: the water
   gives it a rigid camera at the mirror image of the main one and the plane as its clip plane, asks for the
   view's air to start at the plane, and reads the image by projecting points through the view's own matrix, jitter
@@ -1947,6 +1971,26 @@ surface point off the plane sees scenery from a viewpoint that is off by twice i
 of a near object can be wrong by that parallax, and the image's air starts at the plane and not at the lifted
 point, which moves a term of about a ten-thousandth of the body's radiance by a few per cent. Whatever the view leaves out, other water among it, is not
 reflected.
+
+#### The graded channel mouth (WP34)
+
+At the 2 m uphill camera the dark band crosses water where a covered planar sample first darkens the
+local reflection. The RGB witness separates this region from uncovered sky fallback. On the bank,
+the merged film already follows the opaque bed normal and feathers its depth tolerance.
+[Matched controls, failed trials and coverage witness](../../../.orchestrate/evidence/WATERS/WP11/mouth-depth-uphill/README.md)
+
+Try one render-only change to how the two reflected radiances mix on the graded sheet. Use the
+existing planar projection and filtered coverage to feather the covered contribution over its local
+footprint, keeping local optics available through the transition. Full coverage over the bank must
+still carry its reflected light. Limit the trial to the grade and reuse the existing samples and pass.
+Moving the ray origin left the band in place. A global wave-height fade erased the warm bank on
+rough water. Planar-off is the isolation control. The map, joined surface, film, published body-point
+answers, depth and motion retain their existing authorities.
+
+Use the same 2 m camera and matched submissions as the controls. At 12 s these are tick 719 and jitter
+phase 11. Judge the full stills and elapsed pan before the witness, including the 40 m hill and
+WP14.4’s Trade island views. A failed whole look or regression ends the trial. Keep the comparison
+for replanning and leave WP11.8 open. An accepted treatment lands before the WP11 assembly inspection.
 
 ### Under water
 
@@ -2556,7 +2600,9 @@ The ambition is the display's full refresh, and whole-frame tuning is the later 
 routine measurements are tripwires. WP20 has a separate owner-requested [unloaded cost decision](#breaking-surf-seen-from-the-beach-wp20).
 `water_cost.py check` measures the scene again and fails only when the scene cannot be measured, when the
 committed record lacks part of what a paired record holds, or when a wire the record trips has no investigation
-beside it. Presented cadence on the built-in panel is measured once, attended, in WP11.
+beside it. The lead measures presented cadence once in WP11.6, after WP34 and all other changes to the
+qualified assembly have merged. Both capture-off release arms use the same merged revision, cooked
+store and built-in panel in one quiet window. The other WP11 items are proved before that window.
 
 **The query's age is a contract and not a cost figure.** A game reads it: an answer older than the declared
 maximum is unavailable, and the float it was for falls back to a surface that is not the one drawn. Decision 3
