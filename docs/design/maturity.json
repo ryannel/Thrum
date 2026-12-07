@@ -317,6 +317,14 @@
     "device": "Linux arm64 Docker container on an Apple Silicon Mac, joined by native Mac clients and desktop Chrome through published UDP. The evidence records host RSS and CPU under load. No other Linux architecture or Internet deployment is qualified.",
     "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP2/verification.md"
   },
+  "match_hosting_wp6": {
+    "scope": "MATCH-HOSTING WP6 HTTPS proxy admission on the local Linux recipe",
+    "implementation": "The reference HTTPS proxy reads a complete head under a deadline, writes the peer address, and reserves an unfinished request by client address before opening an upstream connection. It leaves service origin permissions unchanged.",
+    "correctness": "At a proxy allowance of two and a service total of three, a friend got the original ticket while a client held two upstream requests and two excess requests awaited local busy replies with game-origin permission. Three distinct holders filled the service and a fourth got busy without origin permission, then the original ticket after release.",
+    "visuals": "No rendered scene is part of this headless proof.",
+    "device": "Trusted HTTPS and Linux arm64 Compose on this Apple Silicon Mac. No public deployment or throughput qualification.",
+    "evidence": "../../.orchestrate/evidence/MATCH-HOSTING/WP6/verification.md"
+  },
   "mac_unattended_launch": {
     "scope": "PLATFORM-RUNTIME-MAC WP6 background windows and display routing",
     "implementation": "Repository native window checks and captures create a temporary extended display and pass its name to accessory AppKit windows. A supervised lease drains those children before releasing the display. Browser automation uses owned headless profiles or returns the tools URL. Physical-panel qualification remains attended.",

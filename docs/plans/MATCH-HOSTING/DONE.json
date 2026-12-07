@@ -186,7 +186,7 @@
     {
       "id": "WP6",
       "name": "A friend can resolve an invite through the operator\u2019s HTTPS proxy on this Mac while another client is at its limit",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Through the operator\u2019s configured proxy, a friend with room gets the same ticket as a direct caller. The proxy and service each enforce the allowance they own in mechanism 5.",
       "items": [
         {
@@ -194,8 +194,8 @@
           "statement": "Through the guide\u2019s HTTPS proxy and local Linux recipe, use resolve requests with the configured game Origin after a successful preflight. With a service total of three and a proxy allowance of two per client, one client holds two forwarded requests open. A friend gets the original ticket while both held requests and two excess requests from that client are still pending. The first client peaks at two upstream requests. Both excess requests receive the proxy\u2019s HTTP 503 with JSON reason busy and Access-Control-Allow-Origin matching the game origin. With three admitted requests held by distinct clients, a client with room receives the service\u2019s early HTTP 503 with JSON reason busy through the same proxy. Its client-facing response has no Access-Control-Allow-Origin header. After release the same resolve gets the original ticket. Record: the configuration, client address counts, upstream admissions and the status, headers and body on each responding side.",
           "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP6/check.py proxy-admission",
           "target": "stand_in:linux-host",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP6/verification.md",
           "verdict": "",
           "review": ""
         }

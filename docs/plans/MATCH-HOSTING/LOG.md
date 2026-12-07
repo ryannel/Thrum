@@ -70,3 +70,7 @@
   below their allowance, refused fresh addresses at capacity, and recovered space on expiry sweeps.
   The Mac guide checks and loopback rate test passed. Service and container behavior are unchanged.
   [Review repair evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP2/review-fix/guide-review.md).
+- 2026-12-07 WP6 adds the operator's single-process HTTPS proxy and guide. WP6.1 verified on the Linux arm64 recipe
+  on this Mac that the friend received the original ticket before the two excess local refusals completed. The
+  proxy's busy gave origin permission, the service's early busy did not, and a retry after release returned the
+  original ticket. Neither a public deployment nor throughput was tested. [Target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP6/verification.md).
