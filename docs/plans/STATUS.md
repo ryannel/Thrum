@@ -354,7 +354,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Light the relief of near rock on a cooked slope (COOKED-DRAW WP2): In Progress · [plan](COOKED-DRAW/PLAN.md) · [latest review](../../.orchestrate/evidence/COOKED-DRAW/WP2-review.md)
+- Light the relief of near rock on a cooked slope (COOKED-DRAW WP2): Ready for Review · [plan](COOKED-DRAW/PLAN.md) · [latest review](../../.orchestrate/evidence/COOKED-DRAW/WP2-review.md)
 - The reviewed exit lighting and SDR highlights ship with verified references (APPLE-TILE WP18): Not Started · [plan](APPLE-TILE/PLAN.md)
 - The channel keeps the reflected bank as it meets the sea (WATERS WP34): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP34-review.md)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP42-review.md)
@@ -445,9 +445,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Explain the dry lip and boxy sides of the parked waterfall (RIVERS WP13), 1 Dec · review `.orchestrate/evidence/RIVERS/WP13-review.md` (cleared)
 - A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome (WATERS WP10), 30 Nov · review `.orchestrate/evidence/WATERS/WP10-review.md` (cleared)
 - A frame function can dress a moving world sprite while the GPU interpolates its pose (RENDER-2D WP7), 30 Nov · review `.orchestrate/evidence/RENDER-2D/WP7-review.md` (cleared)
-- The residual comparison records what can land at 67% output (V1-FRAME-COST WP7), 30 Nov · review `.orchestrate/evidence/V1-FRAME-COST/WP7-review.md` (cleared)
-- Overlapping Rust checks finish sooner under builder load (GATE-TIME WP21), 30 Nov · review `.orchestrate/evidence/GATE-TIME/WP21-review.md` (cleared)
-- Capture verdicts remain reliable when builders load the Mac (T2-CAPTURE WP5), 30 Nov · review `.orchestrate/evidence/T2-CAPTURE/WP5-review.md` (cleared)
 
 ## All modules
 
@@ -456,7 +453,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
 | 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 7 · Blocked: Needs Access |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
-| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | WP2 of 3 · In Progress |
+| 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | WP2 of 3 · Ready for Review |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | WP18 of 13 · Not Started |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Waiting: On Dependency, ENVIRONMENT:WP2 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
