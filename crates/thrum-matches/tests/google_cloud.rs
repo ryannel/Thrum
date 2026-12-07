@@ -252,8 +252,10 @@ impl Drop for Endpoint {
 }
 
 fn answer(mut socket: TcpStream, model: &Mutex<Model>) {
+    // Darwin may inherit O_NONBLOCK from the listener on accept.
+    socket.set_nonblocking(false).expect("blocking request");
     socket
-        .set_read_timeout(Some(LIMIT))
+        .set_read_timeout(Some(Duration::from_millis(150)))
         .expect("bounded request");
     let mut reader = BufReader::new(&mut socket);
     let mut line = String::new();

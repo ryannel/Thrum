@@ -1,6 +1,6 @@
 use std::{
     io::{self, Read, Write},
-    net::{Shutdown, SocketAddr, TcpStream},
+    net::{SocketAddr, TcpStream},
     time::{Duration, Instant},
 };
 
@@ -20,17 +20,22 @@ pub(super) fn request<T: for<'a> Deserialize<'a>>(
     path: &str,
     body: Option<Value>,
 ) -> io::Result<Option<T>> {
+    let stage = |step, error| io::Error::other(format!("{method} {step}: {error}"));
     let bad = || io::Error::other("invalid local launcher response");
     let deadline = Instant::now() + WAIT;
-    let mut socket = TcpStream::connect_timeout(&endpoint, WAIT)?;
-    socket.set_write_timeout(Some(WAIT))?;
+    let mut socket =
+        TcpStream::connect_timeout(&endpoint, WAIT).map_err(|error| stage("connect", error))?;
+    socket
+        .set_write_timeout(Some(WAIT))
+        .map_err(|error| stage("write timeout", error))?;
     let body = body.map_or_else(String::new, |value| value.to_string());
     let request = format!(
         "{method} {path} HTTP/1.1\r\nHost: {endpoint}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
-    socket.write_all(request.as_bytes())?;
-    socket.shutdown(Shutdown::Write)?;
+    socket
+        .write_all(request.as_bytes())
+        .map_err(|error| stage("write", error))?;
     let mut bytes = Vec::new();
     let mut block = [0; 4096];
     loop {
@@ -38,8 +43,12 @@ pub(super) fn request<T: for<'a> Deserialize<'a>>(
         if remaining.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        socket.set_read_timeout(Some(remaining))?;
-        let read = socket.read(&mut block)?;
+        socket
+            .set_read_timeout(Some(remaining))
+            .map_err(|error| stage("read timeout", error))?;
+        let read = socket
+            .read(&mut block)
+            .map_err(|error| stage("read", error))?;
         if read == 0 {
             break;
         }
