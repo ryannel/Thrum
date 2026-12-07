@@ -492,7 +492,7 @@
         {
           "verdict": "fail",
           "commit": "b06081d2e4a4d9ee6fccaf589475d4d2f197afb5",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review-2.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -532,6 +532,50 @@
             "turns": 1
           },
           "at": "2026-12-07T03:59:44Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "4a766e4781bc4df83da575802d3d4a7eb2315988",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "fail",
+            "WP6.4": "pass",
+            "WP6.5": "fail",
+            "WP6.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "SDK release proof cannot start after the window helper change",
+              "item": "WP6.3",
+              "different": "The governor and paired checks now allocate displays. The SDK release driver still imports the removed wake helper, so all four of its modes exit before running.",
+              "repeat": false
+            },
+            {
+              "name": "Lifetime check rejects a neighboring display\u2019s normal exit",
+              "item": "WP6.5",
+              "different": "The SESSION relay and SDK native games now exit with their launcher. The lifetime check fails after successful cleanup because its final comparison requires an independently released display to remain online.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails two of six items. The SDK release-proof driver exits before it can run any of its four modes, and the lifetime check reports failure when another launcher correctly releases its own display. All six earlier Must Fix findings are resolved, including SDK game cleanup after launcher SIGKILL.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.173.0-alpha.4.1",
+          "path": "headless",
+          "usage": {
+            "input": 145843,
+            "cached": 6654080,
+            "output": 17852,
+            "turns": 1
+          },
+          "at": "2026-12-07T08:20:37Z"
         }
       ],
       "authorised": {
