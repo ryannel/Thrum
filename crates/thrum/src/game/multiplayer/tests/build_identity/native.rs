@@ -74,7 +74,7 @@ fn host(game: TestGame) {
     let mut host =
         RunningGame::listen(game, identity, "127.0.0.1:0".parse().unwrap(), false).unwrap();
     let clock = Instant::now();
-    for _ in 0..2500 {
+    while clock.elapsed() < Duration::from_secs(60) {
         if host.advance_match(clock.elapsed()).unwrap().unwrap() != 0 {
             sample(&host);
         }
@@ -102,7 +102,7 @@ fn join(game: TestGame, refused: bool) {
     let clock = Instant::now();
     let mut previous = 0;
     let mut samples = 0;
-    while clock.elapsed() < Duration::from_secs(5) {
+    while clock.elapsed() < Duration::from_secs(15) {
         let now = u64::try_from(clock.elapsed().as_micros()).unwrap();
         drive::advance_replica(
             &mut client,

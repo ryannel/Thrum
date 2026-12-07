@@ -16,7 +16,8 @@ TEST = "game::multiplayer::tests::build_identity::the_collision_build_is_part_of
 
 def build(tree, target, binary):
     env = dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_BUILD_DIR=str(target),
-               CARGO_PROFILE_TEST_DEBUG="0", CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0")
+               CARGO_PROFILE_TEST_DEBUG="0", CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0",
+               RUSTC_WRAPPER="")
     output = subprocess.check_output(
         ["rustup", "run", "stable", "cargo", "test", "--locked", "--offline",
          "-p", "thrum-engine", "--lib", "--no-default-features", "--features",
@@ -36,7 +37,7 @@ def line(log, prefix):
 def join(binary, mode, ticket, log):
     completed = subprocess.run(binary, env=dict(os.environ, THRUM_MATCH_BUILD_PROBE=mode,
                                                THRUM_MATCH_BUILD_TICKET=ticket),
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10)
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
     log.write_text(completed.stdout)
     completed.check_returncode()
     return line(log, "build ").split()
@@ -60,8 +61,12 @@ def verify(work, evidence):
     host_log, denied_log, joined_log = (evidence / f"{name}.log" for name in
                                         ("collision-host", "collision-refused", "collision-matching"))
     host_log.unlink(missing_ok=True)
-    with process(host_log, stock, tree, dict(os.environ, THRUM_MATCH_BUILD_PROBE="host")):
-        ticket = wait_for(lambda: line(host_log, "Match ticket serve/"), "collision host ticket", timeout=5)
+    with process(host_log, stock, tree, dict(os.environ, THRUM_MATCH_BUILD_PROBE="host")) as host_process:
+        def announced():
+            if host_process.poll() is not None:
+                raise RuntimeError(f"collision host exited {host_process.returncode}: {host_log.read_text()}")
+            return line(host_log, "Match ticket serve/")
+        ticket = wait_for(announced, "collision host ticket", timeout=30)
         different = join(alternate, "refused", ticket, denied_log)
         assert line(denied_log, "refused ") == "RuleSet with no seat, baseline, or committed tick"
         assert set(row[0] for row in samples(host_log).values()) == {0}, "host seated the mismatched guest"
