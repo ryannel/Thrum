@@ -173,58 +173,66 @@ struct CloudBankSun {
     bank_depths: vec2<f32>,
 }
 
-// Resolve the lobe around this receiver before asking the shared Sun
-// product for the rest of the ray. Widen the intervals as they recede
-// from the receiver. The view and this segment read the same weather keys.
-fn cloud_daylight_path(point: vec3<f32>, direction: vec3<f32>, reach: f32,
-                       footprint: f32) -> vec2<f32> {
-    var distance = 0.0;
-    var depth = 0.0;
-    for (var i = 0u; i < 6u && distance < reach && depth < 42.0; i++) {
-        let width = min(reach - distance, 72.0 + 0.42 * distance);
-        let sample = point + direction * (distance + 0.5 * width);
-        depth += width * cloud_density(sample, max(footprint, 0.42 * width));
-        distance += width;
-    }
-    return vec2(distance, depth);
+// Estimate local sky access along a rising path across the bank. The tight
+// near tap resolves lobe-scale recesses and cauliflower crevices; the outer tap
+// gauges broader escape to open sky.
+fn cloud_sky_depth(point: vec3<f32>, direction: vec3<f32>, footprint: f32) -> f32 {
+    let reach = min(540.0, max(0.0, cloud.heights.y - point.y) / direction.y);
+    let front = min(72.0, reach);
+    let tail = reach - front;
+    let near = cloud_density(point + direction * (0.5 * front), max(footprint, 16.0));
+    let far = cloud_coarse_column(point + direction * (front + 0.5 * tail),
+                                  max(footprint, 0.26 * tail)).x;
+    return near * front + far * tail;
 }
 
-fn cloud_daylight_weight(sun_alignment: f32) -> f32 {
-    // Keep the grazing and forward-lit paths, where the narrow droplet
-    // phase and longer shadow intervals dominate the appearance.
-    return smoothstep(0.38, 0.65, mapping.path_border.y)
-        * (1.0 - smoothstep(0.62, 0.84, sun_alignment))
-        * (1.0 - smoothstep(0.0, 0.20, cloud.bank_noise.w));
-}
-
-fn cloud_daylight_source(solar: vec3<f32>, depth: f32, extinction: f32) -> vec3<f32> {
-    // A compact approximation for daylight away from the narrow forward
-    // lobe. The shorter band picks out exposed shoulders while successive
-    // scattering carries some light farther into the recessed billows.
-    let response = 0.0014 + 0.012 * exp(-0.027 * depth)
-        + 0.016 * exp(-0.12 * depth) + 0.030 * exp(-0.51 * depth);
-    // The local heaped form has no analytic deck column from which to
-    // estimate diffuse escape. Grade the sky fill by its material instead:
-    // denser cores are sheltered, and the thin fringe sees more sky.
-    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
-    let fill = mix(0.44, 0.11, smoothstep(0.035, 0.65, profile));
-    return solar * response + fill * (cloud_ambient[0].rgb + cloud_ambient[1].rgb);
-}
-
-fn cloud_daylight_depth(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32,
-                        transmission: f32) -> f32 {
+fn cloud_daylight_source(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32,
+                         transmission: f32, solar: vec3<f32>, phases: vec3<f32>,
+                         extinction: f32, fog_depth: f32) -> vec3<f32> {
     let direction = mapping.path_border.xyz;
-    // Deep samples have very little weight in the final picture. Use
-    // shorter refinement there and rely on the same cached tail.
-    // Keep the receiver's relief into the distant banks. Switching too
-    // early to the coarse columns turns the horizon into bright shelves.
+    let across = vec3(direction.z, 0.0, -direction.x);
+    // Resolve fine local sunward shoulders and crevices on the shared Sun ray,
+    // handing off to the cached Sun product at the last sampled endpoint.
     let local = (1.0 - smoothstep(35000.0, 65000.0, distance))
         * smoothstep(0.025, 0.12, transmission);
-    let extent = max(0.0, cloud.heights.y - point.y) / direction.y;
-    let front = cloud_daylight_path(point, direction, local * extent, footprint);
-    // Both integrals meet at one endpoint on the same Sun ray.
-    let end = world + direction * front.x;
-    return front.y + cloud_sun_depths(end, end.y).x;
+    let extent = max(0.0, cloud.heights.y - point.y);
+    let reach = min(local * 820.0, extent / direction.y);
+    var marched = 0.0;
+    var front = 0.0;
+    for (var i = 0u; i < 6u && marched < reach && front < 42.0; i++) {
+        let width = min(reach - marched, 24.0 + 0.56 * marched);
+        let sample = point + direction * (marched + 0.5 * width);
+        front += width * cloud_density(sample, max(footprint, 0.24 * width));
+        marched += width;
+    }
+    let endpoint = world + direction * marched;
+    let sun_depth = front + cloud_sun_depths(endpoint, endpoint.y).x + fog_depth;
+    let beam = cloud_solar_beam(phases, sun_depth, cloud.scattering.xyz);
+
+    // In a sheltered recess both rising flank paths cross nearby material. On an
+    // exposed shoulder or protruding billow at least one flank opens toward sky.
+    var sky_access = 0.34;
+    if local > 0.0 {
+        let up = vec3(0.0, 0.78, 0.0);
+        let left = cloud_sky_depth(point, normalize(up + across), footprint);
+        let right = cloud_sky_depth(point, normalize(up - across), footprint);
+        let escape = 0.5 * (exp(-0.22 * left) + exp(-0.22 * right));
+        sky_access = mix(sky_access, escape, local);
+    }
+    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
+    let fringe = 1.0 - smoothstep(0.035, 0.55, profile);
+    // Tame unattenuated forward-peak blowout on optically thin fringes so
+    // background sky transmission remains visible through wispy edges.
+    let thin_beam = 1.0 - 0.65 * exp(-1.6 * sun_depth) * fringe;
+    // Keep exposed shoulders crisp and bright while modulating deeper scatter
+    // and sky fill by local sky access so sheltered recesses carve real depth.
+    let scatter = 0.0018
+        + (0.015 * exp(-0.032 * sun_depth) + 0.022 * exp(-0.15 * sun_depth)) * (0.28 + 0.72 * sky_access)
+        + 0.030 * exp(-0.52 * sun_depth);
+    let sky_fill = 0.07 + 0.42 * sky_access * (0.58 + 0.42 * fringe);
+    let lower_fill = 0.06 + 0.18 * sky_access;
+    let ambient = sky_fill * cloud_ambient[0].rgb + lower_fill * cloud_ambient[1].rgb;
+    return solar * (beam * thin_beam + scatter) + ambient;
 }
 
 fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> CloudBankSun {
