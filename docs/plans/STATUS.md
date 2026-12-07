@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 46 modules done · 22 in progress · 3 to come
+21 of 46 modules done · 23 in progress · 2 to come
 
 ### Needs you now
 
@@ -356,18 +356,18 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md)
 - Prove material promotion on the first mesh submission (COOKED-DRAW WP3): Not Started · [plan](COOKED-DRAW/PLAN.md)
-- Distant scatter stays steady in the held Chrome view (APPLE-PRESENTATION WP25): Not Started · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
+- Distant scatter stays steady in the held Chrome view (APPLE-PRESENTATION WP25): In Progress · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md)
 - On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed (WATERS WP11): In Progress · [plan](WATERS/PLAN.md)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42): Not Started · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - Independent checkouts can verify concurrently and a queued check judges its requested inputs (GATE-TIME WP27): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP27-review.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - A friend can resolve an invite through the operator’s HTTPS proxy on this Mac while another client is at its limit (MATCH-HOSTING WP6): Not Started · [plan](MATCH-HOSTING/PLAN.md)
-- Reject incomplete shadow timings and substituted wind takes (VEGETATION WP3): Not Started · [plan](VEGETATION/PLAN.md)
 - See the shoulder fir’s boughs overlap on the backlit forest walk (FOREST-ASSETS WP5): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 
 ### Recently done
 
+- Reject incomplete shadow timings and substituted wind takes (VEGETATION WP3), 7 Dec
 - See an articulated animal walk in a lit clearing (FAUNA WP1), 7 Dec · [review](../../.orchestrate/evidence/FAUNA/WP1-review.md)
 - The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it (MATCH-HOSTING WP2), 7 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP2-review.md)
 - Two foreground puddles keep their mirror views when a wall hides a larger lake (PUDDLES WP9), 6 Dec · review `.orchestrate/evidence/PUDDLES/WP9-review.md` (cleared)
@@ -459,7 +459,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | WP3 of 3 · Not Started |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Waiting: On Dependency, APPLE-PRESENTATION:WP25, APPLE-PRESENTATION:WP26 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Waiting: On Dependency, ENVIRONMENT:WP2 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP25 of 29 · Not Started |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP25 of 29 · In Progress |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 | Done 5 Dec |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
@@ -495,7 +495,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP6 of 8 · Not Started |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Waiting: On Dependency, CLOUDS:WP42 |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Waiting: On Dependency, COOKED-DRAW:WP2 |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP3 of 3 · Not Started |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, FOREST-ASSETS:WP5 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP5 of 5 · Not Started |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
