@@ -122,8 +122,8 @@ def _compile_helper(directory):
     return binary
 
 
-def _query_screens(binary):
-    output = subprocess.check_output([binary, "screens"], text=True, timeout=20)
+def _query_screens(binary, timeout=20):
+    output = subprocess.check_output([binary, "screens"], text=True, timeout=timeout)
     return json.loads(output).get("screens", [])
 
 
@@ -190,9 +190,15 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
             raise DisplayDeferred(line.rstrip())
         deadline = time.monotonic() + 8
         # NSScreen caches its initial view in a short command's AppKit process.
-        # Ask a fresh client, the same view that the next game will have.
+        # Ask fresh clients within one deadline, the same view that the next game
+        # will have. A busy WindowServer can delay an individual client without
+        # making the display undiscoverable.
         while True:
-            screens = _query_screens(binary)
+            remaining = deadline - time.monotonic()
+            try:
+                screens = _query_screens(binary, timeout=max(.5, min(3, remaining)))
+            except subprocess.TimeoutExpired:
+                screens = []
             found = any(screen.get("id") == ready["display_id"] and screen.get("name") == name
                         for screen in screens)
             lingering = [screen for screen in screens

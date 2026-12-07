@@ -375,6 +375,7 @@ def presentation_dispatch(output, observer):
     # Exercise the CLI and the real display allocator without repeating the
     # full GPU timing comparisons in the Chrome-locked launcher check.
     probe = """
+import subprocess
 import sys
 from unittest.mock import patch
 import apple_presentation
@@ -388,9 +389,26 @@ def measure(*args, **kwargs):
     return {"entered_window_measurement": True}
 hook = {"governor": "apple_governor_proof.mac_governor",
         "paired": "apple_paired_proof.mac_paired"}[mode]
-with patch(hook, side_effect=measure) as called:
+check_output = subprocess.check_output
+screen_attempts = 0
+
+def discover(command, **kwargs):
+    global screen_attempts
+    # Discovery queries carry a short per-client timeout; the Screen Sharing
+    # probe before allocation keeps the default and is left alone.
+    if mode == "paired" and command[1:] == ["screens"] and kwargs.get("timeout", 20) <= 3:
+        screen_attempts += 1
+        if screen_attempts == 1:
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+    return check_output(command, **kwargs)
+
+with patch(hook, side_effect=measure) as called, patch("subprocess.check_output", side_effect=discover):
     apple_presentation.main()
     called.assert_called_once()
+if mode == "paired":
+    assert screen_attempts >= 2
+    print(f"Retried timed-out NSScreen probe ({screen_attempts} attempts)")
+
 """
     results = {}
     baseline = background_launch.online_displays()
