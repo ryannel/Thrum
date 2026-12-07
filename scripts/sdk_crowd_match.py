@@ -197,13 +197,20 @@ def windowed(tool, game, work, env, output, url):
         host_log = output / "window-host.log"
         host_log.unlink(missing_ok=True)
         wake_display(host_log)
+        # Open the second window before starting the host's recording. Each
+        # window owns its cooked store, and a cold build may take minutes.
+        tools_marker = game / "target/.thrum-tools"
+        peer_env = dict(env, CARGO_TARGET_DIR=str(work / "peer-target"))
+        peer = native_window(stack, tool, output / "second-mac.log", game, peer_env, peer_folder)
+        lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
+        peer_tools = tools_marker.read_text().strip()
         recording = work / "match.run"
         host = native_window(stack, tool, host_log, game, env, host_folder, "--record", recording)
         lobby_picture(host_folder, host, output, "fresh-mac-lobby", "Play alone", "Host", "Join")
+        host_tools = tools_marker.read_text().strip()
+        assert host_tools != peer_tools
         tap(host_folder, "H")
         announced_ticket = announced(host, host_log, "Match ticket ")
-        tools_marker = game / "target/.thrum-tools"
-        host_tools = tools_marker.read_text().strip()
         lobby_picture(host_folder, host, output, "hosting-lobby", "Start", "Seats 1 / 4",
                       "Player 1 / Here", "Copy match ticket")
         tap(host_folder, "Y")
@@ -211,13 +218,6 @@ def windowed(tool, game, work, env, output, url):
         ticket = subprocess.check_output(["/usr/bin/pbpaste"], text=True, timeout=5)
         assert ticket == announced_ticket, "the lobby did not copy the host's complete ticket"
         (output / "ticket.txt").write_text(ticket + "\n")
-        # Two development windows each own their cooked store. Both use the
-        # same generated sources, but the second tool must have its own store.
-        peer_env = dict(env, CARGO_TARGET_DIR=str(work / "peer-target"))
-        peer = native_window(stack, tool, output / "second-mac.log", game, peer_env, peer_folder)
-        lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
-        peer_tools = tools_marker.read_text().strip()
-        assert host_tools != peer_tools
         tap(peer_folder, "J")
         lobby_picture(peer_folder, peer, output, "paste-ticket-lobby", "Paste the host's ticket.")
         key(peer_folder, f"paste serve/{ticket.split('/', 1)[1]}")
