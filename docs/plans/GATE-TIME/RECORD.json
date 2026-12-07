@@ -3161,6 +3161,16 @@
         "by": "plan",
         "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
         "at": "2026-12-07T05:53:14Z"
+      },
+      "ready_for_review": {
+        "commit": "7f63e9d503afb7e954cf644a0a5e9dce78b5a8ec",
+        "checked": "18c9098624bba2c09b1c3fd1013e3bc4908b4f5d",
+        "at": "2026-12-07T10:34:25Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "high",
+        "observed": {},
+        "cli": null
       }
     },
     "WP29": {
