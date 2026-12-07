@@ -1325,7 +1325,7 @@
     {
       "id": "WP29",
       "name": "An hourly main check covers device tests and builders can select touched crates",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "statement": "For the pinned WP28 inventory, the full device command dispatches each displaced case in its required configuration. A package selection for water-scene and thrum-asset-gpu dispatches just their eligible device cases, an empty touched set dispatches none, and absence of the required device cannot produce a passing case. Coverage includes the extra game draw-probe run.",
