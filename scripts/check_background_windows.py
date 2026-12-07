@@ -733,13 +733,42 @@ with background_launch.native_entry(), ExitStack() as stack:
 
 
 def lifetime(output, observer, program, physical):
-    baseline_screens = screens(observer)
-    baseline = background_launch.online_displays()
+    # This separate process group owns a display that is already online when
+    # the check starts observing. Let it end normally during the check.
+    release = output / "release-preexisting"
+    driver = output / "preexisting-lease.log"
+    receipt = output / "preexisting-lease.json"
+    launcher = [sys.executable, ROOT / "scripts/background_launch.py", "--record", receipt,
+                "--", sys.executable, "-c",
+                "from pathlib import Path; import sys, time\n"
+                "while not Path(sys.argv[1]).exists(): time.sleep(.025)", release]
+    with process(launcher, driver, env=clean_env()) as previous:
+        lease = wait(lambda: json.loads(receipt.read_text()) if receipt.is_file() else None,
+                     "independent lease before lifetime observer")
+        return lifetime_observed(output, observer, program, physical, previous, lease, release)
+
+
+def lifetime_observed(output, observer, program, physical, previous, lease, release):
     records = {}
     env = clean_env(THRUM_FRAMES="3600")
     log = sockets.Log(output / "workspace.jsonl")
     with process([observer, "lifetime", physical["index"]], log.path):
-        await_observer(log)
+        baseline_screens = await_observer(log)["displays"]
+        independent = lease["display_id"]
+        temporary = {row["id"] for row in baseline_screens if row["temporary"]}
+        assert independent in temporary, (lease, baseline_screens)
+        persistent = {row["id"]: row for row in baseline_screens if row["id"] not in temporary}
+        main = next(row["id"] for row in persistent.values() if row["main"])
+        assert physical["id"] in persistent
+        before_release = wait(lambda: next((row for row in log.events("stack")
+                                            if independent in row["online"]), None),
+                              "pre-existing lease online at observer startup")
+        release.touch()
+        assert previous.wait(timeout=20) == 0
+        after_release = wait(lambda: next((row for row in log.events("stack")
+                                           if row["time"] > before_release["time"]
+                                           and independent not in row["online"]), None),
+                             "independent lease went offline without affecting the check")
         for arm in ("normal", "game-crash", "launcher-kill"):
             dest = output / arm
             dest.mkdir()
@@ -772,7 +801,7 @@ def lifetime(output, observer, program, physical):
                         gone = wait(gone_with_neighbor, "run ID removed with neighbor still live", seconds=10)
                         assert other.poll() is None
                         assert other.wait(timeout=20) == 0
-                        wait(lambda: not live_pid(peer["helper_pid"]) and
+                        wait(lambda: not live_pid(peer["helper_pid"]) and not live_pid(peer_window["pid"]) and
                              peer["display_id"] not in background_launch.online_displays(), "neighbor teardown")
                     records[arm] = {"before": before, "windows_gone": empty, "display_gone": gone,
                                     "other": peer, "other_before": peer_before}
@@ -786,15 +815,22 @@ def lifetime(output, observer, program, physical):
                 records[arm].update(lease=lease, game=window)
         full_match = interrupted_match(output / "windowed-match-kill", log)
         sdk = interrupted_sdk_windows(output / "sdk-window-kill", log, program)
-        assert all(row["main"] == next(s["id"] for s in baseline_screens if s["main"])
-                   for row in log.events("stack"))
+        def persistent_bounds(sample):
+            return {row["id"]: row["bounds"] for row in sample["display_bounds"] if row["id"] in persistent}
+
+        original = persistent_bounds(before_release)
+        assert original.keys() == persistent.keys(), before_release
+        for row in log.events("stack"):
+            assert row["main"] == main and persistent_bounds(row) == original, row
         check_no_activation(log, [record["game"]["pid"] for record in records.values()] + [peer_window["pid"]]
                             + [window["pid"] for run in (full_match, sdk) for window in run["windows"]])
-    assert baseline <= background_launch.online_displays()
     after = {row["id"]: row for row in screens(observer)}
-    for screen in baseline_screens:
-        assert all(after[screen["id"]][key] == screen[key] for key in ("id", "frame", "scale", "builtin", "main"))
+    for display, screen in persistent.items():
+        assert display in after and all(after[display][key] == screen[key]
+                                        for key in ("frame", "scale", "builtin", "main")), (screen, after)
     return {"before": baseline_screens, "after": list(after.values()), "runs": records,
+            "persistent_bounds": original,
+            "preexisting_release": {"lease": lease, "before": before_release, "after": after_release},
             "windowed_match": full_match, "sdk_windows": sdk}
 
 
@@ -899,7 +935,7 @@ def main():
                 # Select a hardware secondary if present. A temporary display
                 # from a different proof may detach at any time, so don't borrow it.
                 current = screens(observer)
-                attached = [row for row in current if not row["name"].startswith("T-")]
+                attached = [row for row in current if not row["temporary"]]
                 if len(attached) > 1:
                     secondary = output / "secondary"
                     secondary.mkdir()

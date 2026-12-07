@@ -14,11 +14,16 @@ func emit(_ row: [String: Any]) {
     FileHandle.standardOutput.write(line + Data([10]))
 }
 let displays = screens.enumerated().map { index, screen in
-    ["index": index + 1, "id": screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32,
-     "name": screen.localizedName, "frame": bounds(screen.frame), "visible": bounds(screen.visibleFrame),
-     "scale": screen.backingScaleFactor,
-     "builtin": CGDisplayIsBuiltin(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32) == 1,
-     "main": CGMainDisplayID() == (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32)] as [String: Any]
+    let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32
+    let name = screen.localizedName
+    // Match the repository helper's descriptor and generated name, not all
+    // external or virtual monitors. Other pre-existing screens must persist.
+    let temporary = CGDisplayVendorNumber(id) == 505 && CGDisplayModelNumber(id) == 1 &&
+        name.range(of: "^T-[0-9a-f]{10}$", options: .regularExpression) != nil
+    return ["index": index + 1, "id": id, "name": name, "frame": bounds(screen.frame),
+            "visible": bounds(screen.visibleFrame), "scale": screen.backingScaleFactor,
+            "builtin": CGDisplayIsBuiltin(id) == 1, "main": CGMainDisplayID() == id,
+            "temporary": temporary] as [String: Any]
 }
 if arguments.count == 2 && arguments.first == "settings" {
     let inputs = ProcessInfo.processInfo.environment
