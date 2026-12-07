@@ -377,7 +377,7 @@ judges the record and reruns what it retains.
 
 | Role            | Codex | Antigravity            | Claude                 |
 |-----------------|-------|------------------------|------------------------|
-| Planner         | -     | gemini-4-carbon high   | -                      |
+| Planner         | -     | gemini-4-carbon medium | -                      |
 | Builder         | -     | gemini-4-neon high     | -                      |
-| Reviewer        | -     | gemini-4-carbon high   |                        |
-| Design reviewer | -     | gemini-4-carbon high   |                        |
+| Reviewer        | -     | gemini-4-carbon medium |                        |
+| Design reviewer | -     | gemini-4-carbon medium |                        |
