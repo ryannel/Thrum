@@ -63,7 +63,7 @@ pub(super) fn describe(game: &Game) -> Result<RuleSetIdentity> {
             .map_err(|why| crate::Error::invalid(&description.name, why.to_string()))?;
         hash.field(scene.label.as_bytes());
         hash.field(&names.schema.to_le_bytes());
-        hash.schedule(scene, &names.phase_values, description.rate);
+        hash.scene_rules(scene, &names.phase_values, description);
         hash.tiles(&scene.tiles);
         let mut callbacks = Vec::new();
         scene.auxiliary_callback_names(&mut callbacks);
@@ -93,6 +93,32 @@ impl Identity {
 
     fn number(&mut self, value: usize) {
         self.0.update((value as u64).to_le_bytes());
+    }
+
+    fn scene_rules(
+        &mut self,
+        scene: &crate::scene::Definition,
+        phases: &[ValueRef],
+        description: &super::super::Description,
+    ) {
+        let accepted: Vec<_> = description
+            .scenes
+            .iter()
+            .filter_map(|known| known.as_ref().ok())
+            .map(|(names, _)| u8::from(scene.accepts.contains(&names.id)))
+            .collect();
+        self.field(&accepted);
+        self.data(&scene.away);
+        self.data(&scene.space_cell.as_ref().map(|size| size.0));
+        self.number(scene.level_limit());
+        if let Some((position, name, prefab)) = scene.match_player_spawn() {
+            self.number(position + 1);
+            self.field(name.as_bytes());
+            self.data(&prefab);
+        } else {
+            self.number(0);
+        }
+        self.schedule(scene, phases, description.rate);
     }
 
     fn schedule(&mut self, scene: &crate::scene::Definition, phases: &[ValueRef], rate: u32) {

@@ -412,6 +412,14 @@ fn hello_compares_effective_rule_phases() {
 
 #[test]
 fn hello_compares_the_tilesets_gameplay_glyph_recipe() {
+    use crate::__derive::Declaration;
+    static LAMP: Declaration =
+        Declaration::new("match test lamp", module_path!(), "LAMP", <()>::SCHEMA_ID);
+    static COIN: Declaration =
+        Declaration::new("match test coin", module_path!(), "COIN", <()>::SCHEMA_ID);
+    let lamp = Prefab::<()>::__declared(&LAMP);
+    let coin = Prefab::<()>::__declared(&COIN);
+
     let base = || Tileset::new("cobble").draws('#', "wall");
     let describe = super::super::identity::describe;
     let host = || fixture_game(tiled(base().solid('#', WALL)));
@@ -428,8 +436,60 @@ fn hello_compares_the_tilesets_gameplay_glyph_recipe() {
     ] {
         assert_rule_set_refused(host(), fixture_game(tiled(different)));
     }
+    let spawning = |prefab| fixture_game(tiled(base().solid('#', WALL).spawns('#', prefab)));
+    assert_ne!(
+        describe(&spawning(lamp)).unwrap(),
+        describe(&spawning(coin)).unwrap(),
+        "two prefabs reached through the same glyph callback must have different identities"
+    );
     println!(
         "SESSION refused absent collision, one-way, layer, tile size and mark changes before play"
+    );
+}
+
+#[test]
+fn hello_compares_scene_rules_outside_the_main_callback_list() {
+    #[derive(Scene)]
+    struct Finished;
+
+    fn configured(away: Away, limit: usize, early: bool, accepts: bool, cell: u32) -> Game {
+        fn entered(mut age: ResMut<'_, Age>) {
+            age.0 += 1;
+        }
+        fixture_game(
+            Game::new("Scene registration")
+                .multiplayer(Multiplayer::players(1..=2))
+                .component::<Hero>()
+                .resource(Age::default())
+                .scene(move |scene: &mut Scene| {
+                    if early {
+                        scene.players().spawn(character).when_away(away);
+                    }
+                    scene.on_enter(entered);
+                    if !early {
+                        scene.players().spawn(character).when_away(away);
+                    }
+                    if accepts {
+                        scene.accepts::<Finished>();
+                    }
+                    scene.level_shapes(limit);
+                    scene.space2d(Space2d::cells(cell));
+                })
+                .scene(|_: &mut Scene<Finished>| {}),
+        )
+    }
+
+    for different in [
+        configured(Away::Remove, 256, false, false, 4),
+        configured(Away::Idle, 8, false, false, 4),
+        configured(Away::Idle, 256, true, false, 4),
+        configured(Away::Idle, 256, false, true, 4),
+        configured(Away::Idle, 256, false, false, 8),
+    ] {
+        assert_rule_set_refused(configured(Away::Idle, 256, false, false, 4), different);
+    }
+    println!(
+        "SESSION refused away behavior, level capacity, spawn order, scene requests and space changes before play"
     );
 }
 

@@ -103,6 +103,10 @@ pub(crate) struct Definition {
 }
 
 impl Definition {
+    pub(crate) fn level_limit(&self) -> usize {
+        self.level_limit.unwrap_or(256)
+    }
+
     #[cfg(feature = "dev")]
     fn remember_rule_order(&mut self, rule: &mut Rule) {
         rule.written_order = self.written_rules;
@@ -166,6 +170,13 @@ impl Definition {
                 .callbacks()
                 .map(|callback| callback.invoke.lock().expect("glyph callback").name),
         );
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn match_player_spawn(&self) -> Option<(usize, &'static str, Option<u128>)> {
+        self.player_spawn
+            .as_ref()
+            .map(|(position, spawn)| (*position, spawn.name, spawn.prefab))
     }
 }
 

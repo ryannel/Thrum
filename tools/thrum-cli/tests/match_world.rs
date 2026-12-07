@@ -64,6 +64,14 @@ fn a_different_tileset_gameplay_recipe_is_refused_before_play() {
 }
 
 #[test]
+fn different_scene_rules_are_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::tests::baseline::hello_compares_scene_rules_outside_the_main_callback_list",
+        "SESSION refused away behavior, level capacity, spawn order, scene requests and space changes before play",
+    );
+}
+
+#[test]
 fn gameplay_traffic_does_not_scale_with_crowd_size() {
     rehearsal(
         "game::multiplayer::tests::baseline::post_baseline_traffic_does_not_scale_with_700_extra_enemies",

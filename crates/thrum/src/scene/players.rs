@@ -158,14 +158,14 @@ where
     F: ReadFunction<M, O>,
 {
     fn prepare(self) -> SpawnCallback {
-        SpawnCallback::new(self.compile(), true)
+        SpawnCallback::new(self.compile(), None)
     }
 }
 
 impl PlayerSpawn<()> for Prefab {
     fn prepare(self) -> SpawnCallback {
         use crate::__derive::RuleFunction;
-        SpawnCallback::new((move || self.at(0, 0)).compile(), false)
+        SpawnCallback::new((move || self.at(0, 0)).compile(), Some(self.kept_key()))
     }
 }
 
@@ -180,11 +180,11 @@ pub struct SpawnCallback {
     pub(super) name: &'static str,
     pub(super) signature: Signature,
     pub(super) invoke: Mutex<Invocation<()>>,
-    check_module: bool,
+    pub(super) prefab: Option<u128>,
 }
 
 impl SpawnCallback {
-    fn new<O: Spawn>(function: Invocation<O>, check_module: bool) -> Self {
+    fn new<O: Spawn>(function: Invocation<O>, prefab: Option<u128>) -> Self {
         let Invocation {
             name,
             signature,
@@ -239,7 +239,7 @@ impl SpawnCallback {
             name,
             signature,
             invoke: Mutex::new(callback),
-            check_module,
+            prefab,
         }
     }
 
@@ -252,7 +252,7 @@ impl SpawnCallback {
         let callback = self.invoke.lock().expect("character spawn");
         callback.signature.validate_route(callback.name, "spawn")?;
         if let Some(module) = module
-            && self.check_module
+            && self.prefab.is_none()
         {
             callback.check_module(module, "scene.players().spawn")?;
         }

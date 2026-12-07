@@ -270,11 +270,11 @@ fn picture(
     mut request: Request<'_>,
     mut session: super::Session<'_>,
 ) {
-    ui.title("Lobby");
     if let Some(ticket) = session.dropped_ticket() {
         session.join(ticket);
     }
     if let super::SessionState::Closed { reason } = session.state() {
+        ui.title("Lobby");
         ui.text(reason);
         if session.can_retry() && ui.button("Try again").clicked() {
             session.retry();
@@ -285,6 +285,7 @@ fn picture(
         return;
     }
     if let super::SessionState::Joining { progress } = session.state() {
+        ui.title("Lobby");
         ui.text(*progress);
         if ui.button("Back").pressed_by(LobbyKeys::BACK).clicked() {
             session.leave();
@@ -292,32 +293,48 @@ fn picture(
         return;
     }
     if let Some(refused) = panel.refused {
+        ui.title("Lobby");
         ui.text(refusal_message(refused));
         return;
     }
-    #[cfg(all(feature = "play", target_os = "macos"))]
-    if let super::SessionState::Hosting {
-        ticket: Some(ticket),
-        ..
-    } = session.state()
-    {
+    if panel.solo_start.is_some() {
+        ui.title("Lobby");
+        if session.can_host() && ui.button("Host").pressed_by(LobbyKeys::HOST).clicked() {
+            session.host();
+        }
+        if session.can_join() && ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
+            panel.paste_prompt = true;
+        }
+        if panel.paste_prompt {
+            ui.text("Paste the host's ticket.");
+        }
         if ui
-            .button("Copy match ticket")
-            .pressed_by(LobbyKeys::COPY_TICKET)
+            .button("Play alone")
+            .pressed_by(LobbyKeys::START)
             .clicked()
+            && let Some(start) = &panel.solo_start
         {
-            session.copy_ticket(ticket);
+            request.described_scene(Arc::clone(start));
         }
-        match session.ticket_copy_result() {
-            Some(true) => ui.text("Match ticket copied."),
-            Some(false) => ui.text("Could not copy ticket."),
-            None => {}
-        }
+    } else {
+        // A full roster, both start options and clipboard feedback do not
+        // fit in a single column on the standard Mac game window.
+        ui.left(|ui| roster(ui, players, &panel));
+        ui.right(|ui| match_actions(ui, &mut panel, &session));
     }
+}
+
+fn roster(ui: &mut Ui<'_>, players: Players<'_>, panel: &Panel) {
+    ui.title("Lobby");
     if let Some(limit) = panel.seats {
         let held = players
             .iter()
-            .filter(|&player| players.status(player) != crate::PlayerStatus::Bot)
+            .filter(|&player| {
+                matches!(
+                    players.status(player),
+                    crate::PlayerStatus::Here | crate::PlayerStatus::Away { .. }
+                )
+            })
             .count();
         ui.text(format!("Seats {held} / {limit}"));
     }
@@ -326,12 +343,37 @@ fn picture(
             .ready
             .as_ref()
             .is_some_and(|marks| marks.ready(player));
+        let status = match players.status(player) {
+            crate::PlayerStatus::Here => "Here",
+            crate::PlayerStatus::Away { .. } => "Away",
+            crate::PlayerStatus::Bot => "Bot",
+            crate::PlayerStatus::Gone => "Gone",
+        };
         ui.text(format!(
-            "Player {} / {:?}{}",
+            "Player {} / {status}{}",
             player.index() + 1,
-            players.status(player),
             if ready { " / Ready" } else { "" }
         ));
+    }
+}
+
+fn match_actions(ui: &mut Ui<'_>, panel: &mut Panel, session: &super::Session<'_>) {
+    #[cfg(not(all(feature = "play", target_os = "macos")))]
+    let _ = session;
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    if let super::SessionState::Hosting {
+        ticket: Some(ticket),
+        ..
+    } = session.state()
+    {
+        let copy = match session.ticket_copy_result() {
+            Some(true) => "Match ticket copied.",
+            Some(false) => "Copy failed. Retry",
+            None => "Copy match ticket",
+        };
+        if ui.button(copy).pressed_by(LobbyKeys::COPY_TICKET).clicked() {
+            session.copy_ticket(ticket);
+        }
     }
     if let Some(ready) = panel
         .local
@@ -350,25 +392,7 @@ fn picture(
     {
         panel.enter = Some(Entry::Checkpoint);
     }
-    if panel.solo_start.is_some() {
-        if session.can_host() && ui.button("Host").pressed_by(LobbyKeys::HOST).clicked() {
-            session.host();
-        }
-        if session.can_join() && ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
-            panel.paste_prompt = true;
-        }
-        if panel.paste_prompt {
-            ui.text("Paste the host's ticket.");
-        }
-        if ui
-            .button("Play alone")
-            .pressed_by(LobbyKeys::START)
-            .clicked()
-            && let Some(start) = &panel.solo_start
-        {
-            request.described_scene(Arc::clone(start));
-        }
-    } else if panel.entry != Entry::Unavailable
+    if panel.entry != Entry::Unavailable
         && ui.button("Start").pressed_by(LobbyKeys::START).clicked()
     {
         panel.enter.get_or_insert(Entry::Fresh);

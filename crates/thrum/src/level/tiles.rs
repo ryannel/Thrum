@@ -307,6 +307,7 @@ pub(crate) struct MatchGlyph {
     code: u32,
     solid: Option<(Layer, bool)>,
     mark: Option<Mark>,
+    spawn_prefab: Option<u128>,
 }
 
 /// The scene's meaning for each glyph, with its default drawing sheet.
@@ -349,6 +350,7 @@ impl Tileset {
                     code: u32::from(code),
                     solid: glyph.solid,
                     mark: glyph.mark,
+                    spawn_prefab: glyph.spawn.as_ref().and_then(|spawn| spawn.prefab),
                 },
                 spawn,
             )
@@ -506,7 +508,7 @@ where
     F: ReadFunction<M, O>,
 {
     fn prepare(self) -> GlyphSpawn {
-        GlyphSpawn::new(self.compile(), true)
+        GlyphSpawn::new(self.compile(), None)
     }
 }
 
@@ -515,7 +517,7 @@ impl TileSpawn<()> for Prefab {
         use crate::__derive::RuleFunction;
         GlyphSpawn::new(
             (move |placed: Placed| self.at_point(placed.at)).compile(),
-            false,
+            Some(self.kept_key()),
         )
     }
 }
@@ -528,11 +530,11 @@ impl TileSpawn<()> for Prefab {
 /// ```
 pub struct GlyphSpawn {
     pub(crate) invoke: Mutex<Invocation<()>>,
-    named: bool,
+    prefab: Option<u128>,
 }
 
 impl GlyphSpawn {
-    fn new<O: Spawn>(source: Invocation<O>, named: bool) -> Self {
+    fn new<O: Spawn>(source: Invocation<O>, prefab: Option<u128>) -> Self {
         let Invocation {
             name,
             signature,
@@ -553,7 +555,7 @@ impl GlyphSpawn {
         };
         Self {
             invoke: Mutex::new(invoke),
-            named,
+            prefab,
         }
     }
 
@@ -568,7 +570,7 @@ impl GlyphSpawn {
             .signature
             .validate_route(function.name, "glyph spawn")?;
         if let Some(module) = module
-            && self.named
+            && self.prefab.is_none()
         {
             function.check_module(module, "Tileset::spawns")?;
         }

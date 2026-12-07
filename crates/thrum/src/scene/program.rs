@@ -395,6 +395,7 @@ impl Program {
         let mut deals = Vec::new();
         let mut deal_identities = std::collections::HashMap::new();
         for (scene, definition) in definitions.into_iter().enumerate() {
+            let level_limit = definition.level_limit();
             for value in definition
                 .resources
                 .iter()
@@ -504,7 +505,7 @@ impl Program {
             scenes.push(ScenePlan {
                 space_cell,
                 tiles: definition.tiles,
-                level_limit: definition.level_limit.unwrap_or(256),
+                level_limit,
                 label: definition.label,
                 resources: definition.resources,
                 first_phase: definition.first_phase,
