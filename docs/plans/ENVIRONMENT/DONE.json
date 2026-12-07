@@ -48,7 +48,7 @@
     {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22",
@@ -61,8 +61,8 @@
           "statement": "The shared route changes from clear to low mist, holds sunset during camera movement, crosses midnight, jumps to dawn and resumes ordinary time. At dusk the ground reads without visible steps and the mist visibly settles into the hollow as its floor falls into shade.",
           "target": "mac-metal",
           "inspect": "Inspect the shared route on Mac Metal at normal viewing size. Watch the T2 realtime take at recorded speed and use the T2 fixed take to locate transitions. 1. Seen as a player sees it, do the changing sky, ground light and moving valley mist read as one plausible mountain evening at shipped high-end game quality? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold their world direction as the camera moves at held sunset? 3. As time accelerates into dusk, do daylight and cloud cover change and does the ground read continuously across the valley floor and up the slopes, without visible stair steps in the terrain or its shadow? Does the cooling mist visibly settle against the floor and sides of the hollow as the shadow crosses it? Does the stationary ridge keep a continuous silhouette? 4. In the clear patch above that ridge, do the same stars move continuously past it across the committed phases bracketing midnight? 5. Does the jump restore dawn light on the first new view, with the Sun advancing at ordinary speed on resume?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/visual-assessment.md",
           "verdict": "",
           "review": ""
         },
@@ -71,8 +71,8 @@
           "statement": "The shared route changes from clear to low mist, holds sunset during camera movement, crosses midnight, jumps to dawn and resumes ordinary time. At dusk the ground reads without visible steps and the mist visibly settles into the hollow as its floor falls into shade.",
           "target": "chrome-webgpu",
           "inspect": "Inspect the shared route on hardware Chrome at normal viewing size. Watch the T2 realtime take at recorded speed and use the T2 fixed take to locate transitions. 1. Seen as a player sees it, do the changing sky, ground light and moving valley mist read as one plausible mountain evening at shipped high-end game quality? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold their world direction as the camera moves at held sunset? 3. As time accelerates into dusk, do daylight and cloud cover change and does the ground read continuously across the valley floor and up the slopes, without visible stair steps in the terrain or its shadow? Does the cooling mist visibly settle against the floor and sides of the hollow as the shadow crosses it? Does the stationary ridge keep a continuous silhouette? 4. In the clear patch above that ridge, do the same stars move continuously past it across the committed phases bracketing midnight? 5. Does the jump restore dawn light on the first new view, with the Sun advancing at ordinary speed on resume?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/visual-assessment.md",
           "verdict": "",
           "review": ""
         },
@@ -81,8 +81,8 @@
           "statement": "The two proving-ground clients take solar phase, cloud travel and lighting inputs from the same world-tick source.",
           "target": "mac-metal",
           "ask": "Trace the recorded held sunset, fastest preset and jump to dawn in both clients. Do their phases, cloud travel and lighting inputs agree at matching ticks through a skipped draw and F1 resume, with a single writer and bounded work per tick?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/WP1.3.md",
           "verdict": "",
           "review": ""
         },
@@ -91,8 +91,8 @@
           "statement": "At 60 Hz with a steady 10 m/s east wind, the public cloud-height sample stays 10 m/s east and cloud travel advances 1/6 m east on each side of the change from 1\u00d7 to 60\u00d7. Cloud evolution advances by 1/60 s then 1 s, and solar phase by 1/18,000 then 1/300 of a day. Across midnight the latter increment wraps modulo one day. Replay reproduces phase and travel through that rate change, a held hour, a jump and F1 pause/resume. Guard: the small CPU replay and rate-conversion test.",
           "check": "rg -q 'mod forest_phase;' crates/thrum-cloud-model/tests/it.rs && cargo nextest run --locked --offline -p thrum-cloud-model --test it -E 'test(/^forest_phase::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/WP1.4.md",
           "verdict": "",
           "review": ""
         }
