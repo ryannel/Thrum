@@ -902,3 +902,25 @@
   draw a previously visible post through an arriving opaque beam at close depth separation.
   WP26 qualifies that overlap before WP18 activates the reviewed shader for SHOWCASE.
   [Crossing design](../APPLE-PRESENTATION/DESIGN.md#opaque-beam-crossing-a-post-wp26)
+
+- 2026-12-07 WP18 promoted the four reviewed exit repairs (`APPLE-PRESENTATION` WP24 SDR highlight shoulder,
+  WP25+WP26 stationary TAAU coverage with opaque crossing guard, `ATMOSPHERE` WP21 moonless exit night depth,
+  and WP22 low-Sun aerial/twilight continuity) to the shipping defaults, retired their temporary switches, and
+  aligned `docs/design/RENDER-SPEC.md` and its live digests in `docs/design/maturity.json`.
+  Six-arm matched probes on Portable Metal, Apple tile, and hardware Chrome attributed every changed pixel to
+  its owning tap (`sdr` on display taps only; `lowsun` on scene-linear and downstream display taps; `night`
+  scoped to the exit scene; `coverage` active under TAAU only) with zero unexplained pixels and all eight
+  exposure words unchanged. Integrated exit controls verified the SDR and H=2 Sun cores, moonless depth,
+  continuous dawn/dusk transitions, and stable held Chrome scatter.
+  Refreshed and repinned the four affected sets under [the WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake);
+  `chrome-night-scene-linear` was unaffected and keeps its manifest and pin untouched.
+  The full verifier passed all five sets on `9a8023f97f61` (`558.69s`), and focused Metal GPU tests (20 lib + 3 `edr_transform`) passed.
+  [Attribution](../../../.orchestrate/evidence/APPLE-TILE/WP18/ATTRIBUTION.md) · [Verification](../../../.orchestrate/evidence/APPLE-TILE/WP18/VERIFICATION.md) · [Per-file hashes](../../../.orchestrate/evidence/APPLE-TILE/WP18/file-hashes.md)
+
+  | Reference set | Old SHA-256 | New SHA-256 | Disposition |
+  |---|---|---|---|
+  | `apple-tile-native` | `21835d9364af26d8d22aa28f8ff1f00e43fd580e0e2087e559aa00c2b1c19b25` | `14df3e242ae1d889dc8b43242341fa31d06da240c3f4bad1cee075ba59db5679` | Refreshed (WP18) |
+  | `chrome-day-sdr` | `4e6e2f55dc8f815c5e4b13525db1d1121b0e4696bdba8bb69153dfd61c39a0ad` | `bf94dd624c47da09a2872688e8d761a62f7707b8cb9d60da1db2e89cc48dac69` | Refreshed (WP18) |
+  | `chrome-day-scene-linear` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` | `2e58866f75b0ccfa84c417132ead1ea4e60aec235d5f4d0c32c80acd40347c63` | Refreshed (WP18) |
+  | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `94763d9d84ab826a891741b92d56f9e64adbf163d3286ae4b9f3510d720b67bb` | Refreshed (WP18) |
+  | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | Unchanged (unaffected) |

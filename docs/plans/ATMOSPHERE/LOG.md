@@ -1645,3 +1645,18 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [Target proof and cost](../../../.orchestrate/evidence/ATMOSPHERE/WP22/README.md) ·
   [Term controls](../../../.orchestrate/evidence/ATMOSPHERE/WP22/ISOLATION.md) ·
   [APPLE-TILE WP18 handoff](../../../.orchestrate/evidence/ATMOSPHERE/WP22/APPLE-TILE-WP18.md)
+
+- 2026-12-07 APPLE-TILE WP18 promoted WP21 (moonless exit night depth) and WP22 (low-Sun aerial/twilight
+  continuity) to the shipping defaults under [the WP8 retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
+  and verified all five exact-baseline sets on `9a8023f97f61`. WP21 is scoped to the exit scene and leaves all
+  five registered valley sets byte-identical; WP22 accounts for every scene-linear change (and downstream display
+  changes together with WP24) with all eight exposure words unchanged. `chrome-night-scene-linear` stays unchanged.
+  [Owner attribution](../../../.orchestrate/evidence/APPLE-TILE/WP18/ATTRIBUTION.md) · [Owner verification](../../../.orchestrate/evidence/APPLE-TILE/WP18/VERIFICATION.md)
+
+  | Reference set | Old SHA-256 | New SHA-256 | Disposition |
+  |---|---|---|---|
+  | `apple-tile-native` | `21835d9364af26d8d22aa28f8ff1f00e43fd580e0e2087e559aa00c2b1c19b25` | `14df3e242ae1d889dc8b43242341fa31d06da240c3f4bad1cee075ba59db5679` | Refreshed (WP18) |
+  | `chrome-day-sdr` | `4e6e2f55dc8f815c5e4b13525db1d1121b0e4696bdba8bb69153dfd61c39a0ad` | `bf94dd624c47da09a2872688e8d761a62f7707b8cb9d60da1db2e89cc48dac69` | Refreshed (WP18) |
+  | `chrome-day-scene-linear` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` | `2e58866f75b0ccfa84c417132ead1ea4e60aec235d5f4d0c32c80acd40347c63` | Refreshed (WP18) |
+  | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `94763d9d84ab826a891741b92d56f9e64adbf163d3286ae4b9f3510d720b67bb` | Refreshed (WP18) |
+  | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | Unchanged (unaffected) |
