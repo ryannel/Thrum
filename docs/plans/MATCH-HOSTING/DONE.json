@@ -214,8 +214,8 @@
           "statement": "Through the match service, creates from two fixture localities select their configured Google Cloud zones and an unmapped client selects the default. An accepted insert whose reply is lost is retried with the same request ID and creates one instance. A pending operation yields no ticket. A completed operation with an error yields the existing host-start refusal. A running instance whose host reports a different rule set yields the other-build refusal. A failed launch leaves no resolvable code and frees its place once the stand-in confirms cleanup. Guard: CPU tests of the adapter against a loopback stand-in checking the Compute Engine request paths, bodies and responses.",
           "check": "cargo nextest run --locked --offline -p thrum-matches --test it -E 'test(/^google_cloud::/)' --no-tests=fail",
           "target": "stand_in:google-cloud",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/review-fix.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md"
         },

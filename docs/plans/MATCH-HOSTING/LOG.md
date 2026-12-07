@@ -80,3 +80,9 @@
   A lost insert reply preserved the original zone, request ID and capacity. A host that ended during
   downtime refused its old invite before cleanup, and a place reopened only after confirmed deletion.
   No live Google Cloud resources were used. [Target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP7/verification.md).
+- 2026-12-07 WP7.1 review repair. The native stand-in routes fixture operations, instances and supervisor
+  queries by zone. The service cleans up an interrupted create instead of publishing an invite to a
+  caller that no longer exists, even before the saved deadline. Verified real client joins from two
+  mapped zones and the default, and recovery from three different pending phases. The original four
+  checks passed. The one-match target and parked live-cloud scope are unchanged.
+  [Review repair evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP7/review-fix.md).
