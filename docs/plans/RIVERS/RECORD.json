@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "62965ac5de10624701515f7cd2374eea77e78f6c6d92b3e5ce985879de305d63",
+      "definitions": "5f40bbf3f9eedecd0bdd22650f3bbe361f5983d8903ed16b11f8463bbbc07ac1",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Unblock RIVERS WP6. The builder wrote: WP6.14 needs new visual direction from the planner for a candidate that connects ",
-        "at": "2026-11-30T02:49:35Z"
+        "task": "RIVERS WP6 (the waterfall rolls over the rock into white water) is blocked needs_context since 1 Dec: WP13's diagnostic ",
+        "at": "2026-12-07T17:43:20Z"
       },
       "human_feedback": [
         {
@@ -1808,11 +1808,15 @@
     {
       "task": "Diagnose RIVERS WP13. Its last review found something only a planner can settle: Lead whole-look verdicts used frame sheets instead of 1\u00d7 playback (WP13.4): The named lead records that it can only perceive still images and has already judged every frame of the supplied movies. If that lead cannot view timed motion, only a planner can change the designated judge or authorize a different proof.. Its reviews, oldest first: .orchestrate/evidence/RIVERS/WP13-review.md. What failed in each review: review 1 (2026-11-30): Lead whole-look verdicts used frame sheets instead of 1\u00d7 playback (WP13.4), new; Cited Chrome boundary pixels disagree with the retained fragment capture (WP13.3), new. A plan you keep ends with `KEEP RIVERS WP13: ...`.\n\nLead's decision, within the approved scope: change WP13.4's viewing method. The lead is an agent, and agents in this project judge visual sequences through ordered frames, not real-time playback (AGENTS.md: agents review images and sequences). Restate WP13.4 so that the lead's whole-take verdict comes from an ordered review of every submitted frame at its own timestamps, with the method and its limits on record. That is how both recorded verdicts were made: lead-parked-verdict.md, with its addendum, and lead-trial-verdict.md. Both are no on Metal and on Chrome, so the spike closes negative and WP6 stays parked.\n\nDon't require the owner to watch the clips. A negative spike may close on its stopping evidence. Change nothing outside RIVERS's plan and design.",
       "at": "2026-11-30T22:10:52Z"
+    },
+    {
+      "task": "RIVERS WP6 (the waterfall rolls over the rock into white water) is blocked needs_context since 1 Dec: WP13's diagnostic passed but its single trial (6b3937d8e, park/rivers-wp13-trial) still failed the flank on Metal and Chrome, and no next candidate is authorised. The owner earlier said 'keep trying, pass it to a planner and see if they can help', and the forest valley showcase (docs/design/NEXT-GOAL-FOREST-SHOWCASE.md) wants a small river. Read .orchestrate/evidence/RIVERS/WP6-handoff.md, including its planner follow-up: one geometric transition sampled by both the chart-material approach and the airborne sheet, outer seams behind rock on the real bank-to-flank track, the marker repair as a prerequisite, and depth/position/tangent continuity checks on the recorded transects. Authorise one bounded next candidate with a clear stop rule, or reshape WP6 so the valley's river can ship at a plausible shipped-game look (the owner's bar is plausible, not exact references).",
+      "at": "2026-12-07T17:43:20Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-11-30T22:10:52Z"
+    "host": "antigravity",
+    "at": "2026-12-07T17:43:20Z"
   },
   "design_history": [
     {
