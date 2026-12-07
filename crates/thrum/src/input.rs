@@ -363,6 +363,10 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
 
     /// Stable sampled wire layout, independent of local device bindings.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn wire_schema<A: thrum::Actions>() -> u128 { A::WIRE_SCHEMA }
+    /// ```
     const WIRE_SCHEMA: u128 = Self::SCHEMA_ID;
 
     /// Write the sampled fields in declaration order.
