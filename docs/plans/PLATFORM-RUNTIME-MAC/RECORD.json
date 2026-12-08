@@ -22,7 +22,10 @@
       "output": 1781,
       "turns": 1
     },
-    "at": "2026-12-05T13:03:08Z"
+    "at": "2026-12-05T13:03:08Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -611,6 +614,15 @@
           "incomplete_turns": 2
         }
       }
+    },
+    "WP7": {
+      "definitions": "1be902acc6ddb2b8cdc67e36b42acb0bc098055a220c657a955aaa56aea57449",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "GAME-SDK WP5 is blocked only on WP5.10 and WP5.11, after their match proofs pass: scripts/background_launch.py fails on ",
+        "at": "2026-12-08T04:02:42Z"
+      }
     }
   },
   "tasks": [
@@ -653,11 +665,15 @@
     {
       "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-05T13:00:22Z"
+    },
+    {
+      "task": "GAME-SDK WP5 is blocked only on WP5.10 and WP5.11, after their match proofs pass: scripts/background_launch.py fails on teardown even for 'python3 scripts/background_launch.py -- true' with 'Display <id> is still online after its helper exited'. The lead reproduced it on main at 08 Dec 04:50: the helper exits and the T-* virtual display stays listed. PLATFORM-RUNTIME-MAC WP6 found the cause: while the owner's Screen Sharing Virtual Display session is connected, WindowServer does not remove helper-owned virtual displays on exit. Disconnecting Screen Sharing is not available: the owner forbids it, and unattended work must keep running while Screen Sharing is connected. Plan the smallest change in the module that owns background_launch.py (PLATFORM-RUNTIME-MAC) so unattended launches and native checks succeed under Screen Sharing: a lingering display after a clean helper exit must not fail the launched command, and displays left behind must not pile up or break later launches. Keep WP6's own attended proofs as they are. Builder handoff: .orchestrate/evidence/GAME-SDK/WP5-handoff.md; its work is on build/game-sdk-ba811f56 at 5f3738ab7f02. A plan you keep ends with 'KEEP GAME-SDK WP5: builder: <where the plan provides it>'.",
+      "at": "2026-12-08T04:02:42Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-05T13:00:22Z"
+    "host": "antigravity",
+    "at": "2026-12-08T04:02:42Z"
   },
   "design_history": [
     {
