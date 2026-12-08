@@ -3783,7 +3783,54 @@
     },
     "WP38": {
       "definitions": "1415eb90fea72bb76233df1d6c1ff6513d10709e36ef9ae06da06632ab75e508",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "36beb2907af181772f8c8d5238bb4e22a9bdfa40",
+          "review": ".orchestrate/evidence/CLOUDS/WP38-review.md",
+          "items": {
+            "WP38.1": "fail",
+            "WP38.2": "fail",
+            "WP38.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Metal live weather change leaves a 2x2 stale-history checkerboard halo around banks",
+              "item": "WP38.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome yaw -135 frayed wings break into regular vertical stipple and detached specks",
+              "item": "WP38.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome live weather change leaves a 2x2 stale-history checkerboard halo around banks",
+              "item": "WP38.2",
+              "repeat": false
+            },
+            {
+              "name": "WP38.3 cites stale pre-WP41 shoulder rays and omits current recentering, upload, and fresh-ray records",
+              "item": "WP38.3",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP38` **fails** across `WP38.1` (`mac-metal`), `WP38.2` (`chrome-webgpu`), and `WP38.3` (`mac-metal`). Commit `19cdee786f74` ported capture-harness motion and yaw-only camera-cut invalidation (`examples/v1-game/src/host.rs`, `host/web.rs`) without integrating `WP38`'s `crates/thrum-clouds` temporal reconstruction, disocclusion/material-change handling, upload/fresh-ray accounting, or handover ray witness onto `HEAD`. As a result, Portable Chrome WebGPU breaks frayed wings at `yaw \u2248 \u2212135\u00b0` into regular vertical stipple and detached floating specks at `1920\u00d71080` player size, both Mac Metal and Chrome WebGPU surround expanding and emerging cloud banks with a blatant 2\u00d72 stale-history checkerboard grid during ordinary live weather/preset transitions (`fair -> overcast`), and `WP38.3.md` cites stale pre-`WP41` ray traces while omitting per-frame upload and fresh-ray measurements on both targets.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 38206825,
+            "output": 197292,
+            "turns": 1
+          },
+          "at": "2026-12-08T23:06:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP38 needs something no plan provides yet. The builder wrote: Bring WP39\u2019s noon directional-light and thin-edge w",
