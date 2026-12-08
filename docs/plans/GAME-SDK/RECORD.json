@@ -4146,7 +4146,7 @@
         {
           "verdict": "fail",
           "commit": "a50882a74ffe4f73c6950575aa93a9c4963ba62e",
-          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review-4.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "pass",
@@ -4199,6 +4199,48 @@
             "turns": 1
           },
           "at": "2026-12-07T06:26:36Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "252e6b286bc00404a73e3ede64bd3b133d4b7aae",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "pass",
+            "WP5.11": "pass",
+            "WP5.12": "pass",
+            "WP5.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "The handshake admits incompatible save decoders and capture columns",
+              "item": "WP5.1",
+              "different": "The simulation-build, lobby-setup-decoder and shared-fixture repairs all refuse their mismatches. Match identity still omits registered save captures, positional restore decoders and capture-discovered columns, so Hello admits peers that either fail to install the baseline or diverge when the host restores a checkpoint.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 passes 12 of 13 items. The engine simulation build fingerprint, lobby setup wire check, independent file-catalog loading, and three-process windowed and windowless crowd proofs under Screen Sharing all work on the merged commit. WP5.1 still fails because match identity omits registered save captures, positional restore decoders and capture-discovered component columns, allowing incompatible peers past Hello that then fail to install the baseline or diverge when the host restores a checkpoint.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 20280347,
+            "output": 114633,
+            "turns": 1
+          },
+          "at": "2026-12-08T15:46:30Z"
         }
       ],
       "authorised": {
