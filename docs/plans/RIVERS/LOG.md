@@ -706,13 +706,11 @@
   Post-WP13 candidate `15ddd6fcc` and repair `9ec30d6ac` failed clean-context WP6.14 on Metal and Chrome ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md); kept on `park/rivers-wp6-post-wp13` and `build/rivers-d8`).
   Parked WP6 and WP11; removed waterfall views, sheet/fall claims and WP7.12 from WP7 so WP7 closes the delivered river slice (`WP4`–`WP5`) and records waterfalls as parked in `E1.rivers`.
 
-- 2026-12-08 WP7 built ([evidence](../../../.orchestrate/evidence/RIVERS/WP7/README.md)). Verified on M3 Max Metal and hardware Chrome WebGPU:
-  - Typed controls (`river.enabled`, `river.flow_bands`, `spring.stage`, `lake.stage`, `sky.solar_time`, `sun.elevation`, `sun.azimuth`, `camera.river`) and `examples/water/river.params.json` work on Mac and Chrome without rebuilding pipelines or resetting foam (`river_controls_gpu`).
-  - Ruling 7 lent Sun visibility (`point_sun_visibility` in `surface/radiance.wgsl` with `late_sun_visibility`) cuts shadowed direct Sun below 2% on both river surface and foam while keeping sky light unchanged (`it::river_shade_gpu`).
-  - Calm riffle caustics driven by flow-band slopes (`flow/surface.wgsl`, `flow/geometry.wgsl`) form a moving net over the riffle and stay flat under the pool (`river_caustics_gpu`).
-  - Hardware Chrome runs rivers, flow bands, whitewater, packaged keys (zero page solves) and live controls together (`check_water_browser.mjs --case river-all`).
-  - Paired 2560×1440 Metal `river-all` cost beside WP5 and release CPU island solve cost (`river_cost.py --scene island`) recorded under shared load.
-  - T2 visual inspections verified TAAU motion/cut/toggle history reset (Mac and Chrome), low-Sun valley-wall shadows at 10° and 25°, dawn-to-night lighting with zero night glow, and split-lens underwater crossings in the stream pool and river lower pool.
-  - Creator docs added in `docs/sdk/water.md`; `E1.rivers` in `docs/design/maturity.json` and `docs/provenance/RIVERS.md` updated.
-  - **Remains parked:** `WP6` and `WP11` (waterfall rendering and heavy flood fall, retained unmerged on `park/rivers-wp6-post-wp13` for a fresh approach after the forest valley showcase ships).
-  - **Not built by this module:** mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.
+- 2026-12-08 WP7 built and review-repaired ([evidence](../../../.orchestrate/evidence/RIVERS/WP7/README.md)).
+  Verified on M3 Max Metal and hardware Chrome WebGPU: live typed controls (`river.enabled`, `river.flow_bands`,
+  `spring.stage`, `lake.stage`, `sky.solar_time`, `river.params.json`) preserve Lake/Sea and sync CPU/GPU queries
+  without rebuilds or foam resets (`river_controls_gpu`), Ruling 7 lent Sun visibility (`it::river_shade_gpu`),
+  calm riffle caustics (`river_caustics_gpu`), genuine Mac/Chrome `realtime` TAAU sequences, continuous shallow
+  underwater crossings (smooth TIR bed fallback), dawn–night foam lighting, paired 1440p/CPU cost records, and
+  verified `docs/sdk/water.md`, `E1.rivers` and `docs/provenance/RIVERS.md`.
+  **Remains parked:** `WP6` and `WP11` (waterfall rendering, `park/rivers-wp6-post-wp13`). **Not built:** mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.

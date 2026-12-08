@@ -313,6 +313,10 @@ pub fn build_fall(
     build_selection(wind, draw_water, store, true, true)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "assembles the river scene controls and water contribution"
+)]
 fn build_selection(
     wind: Wind,
     draw_water: bool,
@@ -416,6 +420,14 @@ fn build_selection(
         )
         .step(1.0)
         .add()?;
+    let river_pan = controls
+        .slider("camera.river_pan", "Stream pan", 0.0..=1.0)
+        .default(0.0)
+        .add()?;
+    let river_walk = controls
+        .slider("camera.river_walk", "River walk", 0.0..=1.0)
+        .default(0.0)
+        .add()?;
     let lake = controls
         .slider("lake.stage", "Lake stage (m)", 0.0..=1.0)
         .default(if falls { 0.0 } else { 0.5 })
@@ -457,9 +469,12 @@ fn build_selection(
             epoch.set(epoch.get().wrapping_add(1));
         }
         sky.camera_epoch = epoch.get();
-        sky.camera = fall
-            .as_ref()
-            .map_or_else(|| VIEWS[view].1, |fall| fall.cameras[view]);
+        sky.camera = river_camera(
+            fall.as_ref(),
+            view,
+            values.get(river_pan),
+            values.get(river_walk),
+        );
         sky.sun_elevation_degrees = values.get(sun);
         sky.sun_azimuth_degrees = values.get(azimuth);
         solar(values, sky);
@@ -521,6 +536,29 @@ fn build_selection(
         wake,
         floats,
     })
+}
+
+fn river_camera(fall: Option<&FallViews>, view: usize, pan: f32, walk: f32) -> Camera {
+    if let Some(fall) = fall {
+        return fall.cameras[view];
+    }
+    if pan > 0.0 {
+        let z = -74.0 + pan * 2.0;
+        return Camera::look_at(
+            [176.2, 19.0 - pan * 0.18, z],
+            [180.0, 16.8 - pan * 0.15, z + 7.5],
+            66.0,
+        );
+    }
+    if walk > 0.0 {
+        let x = 250.0 + walk * 2.2;
+        return Camera::look_at(
+            [x, 11.4 - walk * 0.25, 13.0],
+            [x + 8.0, 6.8 - walk * 0.25, 4.0],
+            65.0,
+        );
+    }
+    VIEWS[view].1
 }
 
 struct FallViews {

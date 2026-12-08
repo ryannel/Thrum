@@ -56,8 +56,19 @@ fn advance(f: &mut Fixture, time: &mut f64, ticks: u32) {
     }
 }
 
+pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
+    support::island::with_cooked_island("proof_driver", || {
+        let record = run_cooked(gpu, directory);
+        std::fs::write(
+            directory.join("wp7-capture.json"),
+            serde_json::to_vec_pretty(&record).expect("WP7 capture JSON"),
+        )
+        .expect("WP7 capture record");
+    });
+}
+
 #[expect(clippy::too_many_lines, reason = "single WP7 T2 capture pass")]
-pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
+fn run_cooked(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
     std::fs::create_dir_all(directory).expect("WP7 capture directory");
     let store = support::river_store();
     let override_cam: Arc<Mutex<Camera>> = Arc::new(Mutex::new(river::VIEWS[4].1));
@@ -95,24 +106,24 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
         }
     }
 
-    // 2. WP7.6: Dawn, noon, sunset, night on stream (sill/pool/foam, riffle) and river's mouth.
-    let mut wp7_6 = Vec::new();
-    for (elev, azim, hour_name) in [
+    // 2. WP7.6: Dawn, noon, sunset, night on stream (sill/pool/foam, riffle) FIRST so the
+    //    foam window stays on the stream with mature resided foam across all 4 hours, then
+    //    capture all 4 hours at river-mouth. Use a valley-aligned sunset azimuth (195 deg,
+    //    6 deg elevation) so warm sunset light reaches the foaming stream reach directly.
+    let hours = [
         (4.0_f32, 85.0_f32, "dawn"),
         (60.0_f32, 165.0_f32, "noon"),
-        (3.0_f32, 275.0_f32, "sunset"),
-        (-12.0_f32, 275.0_f32, "night"),
-    ] {
-        for (view, view_name) in [
-            (2, "stream-sill-foam"),
-            (17, "stream-riffle"),
-            (12, "river-mouth"),
-        ] {
+        (6.0_f32, 195.0_f32, "sunset"),
+        (-12.0_f32, 195.0_f32, "night"),
+    ];
+    let mut wp7_6 = Vec::new();
+    for (elev, azim, hour_name) in hours {
+        for (view, view_name) in [(2, "stream-sill-foam"), (17, "stream-riffle")] {
             *override_cam.lock().expect("cam") = river::VIEWS[view].1;
             f.parameters(&format!(
                 r#"{{"camera.river":{view},"sun.elevation":{elev},"sun.azimuth":{azim}}}"#
             ));
-            advance(&mut f, &mut time, 3);
+            advance(&mut f, &mut time, 4);
             time += 1.0 / 30.0;
             wp7_6.push(capture_frame(
                 &mut f,
@@ -122,105 +133,154 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
             ));
         }
     }
+    for (elev, azim, hour_name) in hours {
+        *override_cam.lock().expect("cam") = river::VIEWS[12].1;
+        f.parameters(&format!(
+            r#"{{"camera.river":12,"sun.elevation":{elev},"sun.azimuth":{azim}}}"#
+        ));
+        advance(&mut f, &mut time, 4);
+        time += 1.0 / 30.0;
+        wp7_6.push(capture_frame(
+            &mut f,
+            time,
+            &format!("wp7_6_{hour_name}_river-mouth"),
+            directory,
+        ));
+    }
 
-    // 3. WP7.2: TAAU realtime sequences (pan along stream at 2m, still riffle & narrows,
-    //    walk along river bank at 5m, cut, and toggling river selection).
+    // 3. WP7.2: TAAU realtime sequences (pan along stream at 2m, still riffle & narrows foam,
+    //    walk along river bank at 5m, camera cut, and toggling river.enabled while Lake & Sea
+    //    stay intact). Re-warm stream foam first after returning from river-mouth.
     let mut wp7_2 = Vec::new();
+    *override_cam.lock().expect("cam") = river::VIEWS[4].1;
     f.parameters(
-        r#"{"sun.elevation":48,"sun.azimuth":165,"river.enabled":true,"river.flow_bands":true}"#,
+        r#"{"camera.river":4,"sun.elevation":48,"sun.azimuth":165,"river.enabled":true,"river.flow_bands":true}"#,
     );
-    // Still on riffle
-    *override_cam.lock().expect("cam") = river::VIEWS[17].1;
-    f.parameters(r#"{"camera.river":17}"#);
-    advance(&mut f, &mut time, 4);
-    for step in 0..4 {
+    advance(&mut f, &mut time, 45);
+
+    // Still on narrows' mature resided foam (12 continuous 1/30 s frames)
+    for step in 0..12 {
         time += 1.0 / 30.0;
         wp7_2.push(capture_frame(
             &mut f,
             time,
-            &format!("wp7_2_riffle_still_{step}"),
+            &format!("wp7_2_narrows_still_{step:02}"),
             directory,
         ));
     }
-    // Still on narrows' foam
+    // Still on riffle (12 continuous 1/30 s frames)
+    *override_cam.lock().expect("cam") = river::VIEWS[17].1;
+    f.parameters(r#"{"camera.river":17}"#);
+    advance(&mut f, &mut time, 6);
+    for step in 0..12 {
+        time += 1.0 / 30.0;
+        wp7_2.push(capture_frame(
+            &mut f,
+            time,
+            &format!("wp7_2_riffle_still_{step:02}"),
+            directory,
+        ));
+    }
+    // Continuous player-speed pan along the foaming stream at 2 m height (~0.11 m/frame = 3.3 m/s)
+    let pan_start_z = -74.0_f32;
+    let pan_cam = |step: u16| {
+        let z = pan_start_z + f32::from(step) * 0.11;
+        let frac = f32::from(step) / 17.0;
+        Camera::look_at(
+            [176.2, 19.0 - frac * 0.18, z],
+            [180.0, 16.8 - frac * 0.15, z + 7.5],
+            66.0,
+        )
+    };
+    *override_cam.lock().expect("cam") = pan_cam(0);
+    advance(&mut f, &mut time, 12);
+    for step in 0_u16..18 {
+        *override_cam.lock().expect("cam") = pan_cam(step);
+        time += 1.0 / 30.0;
+        wp7_2.push(capture_frame(
+            &mut f,
+            time,
+            &format!("wp7_2_stream_pan_{step:02}"),
+            directory,
+        ));
+    }
+    // Camera cut from stream narrows (4) to lower river bank (11): before + first 3 frames after cut
     *override_cam.lock().expect("cam") = river::VIEWS[4].1;
     f.parameters(r#"{"camera.river":4}"#);
     advance(&mut f, &mut time, 4);
-    for step in 0..4 {
-        time += 1.0 / 30.0;
-        wp7_2.push(capture_frame(
-            &mut f,
-            time,
-            &format!("wp7_2_narrows_still_{step}"),
-            directory,
-        ));
-    }
-    // Camera cut from narrows (4) to river bank (11): before, first frame after cut, second frame after cut.
     time += 1.0 / 30.0;
     wp7_2.push(capture_frame(&mut f, time, "wp7_2_cut_before", directory));
     *override_cam.lock().expect("cam") = river::VIEWS[11].1;
     f.parameters(r#"{"camera.river":11}"#);
-    time += 1.0 / 30.0;
-    wp7_2.push(capture_frame(&mut f, time, "wp7_2_cut_after_0", directory));
-    time += 1.0 / 30.0;
-    wp7_2.push(capture_frame(&mut f, time, "wp7_2_cut_after_1", directory));
-
-    // Toggle river selection off and back on at narrows (4): before, first frame off, first frame back on.
-    *override_cam.lock().expect("cam") = river::VIEWS[4].1;
-    f.parameters(r#"{"camera.river":4}"#);
-    advance(&mut f, &mut time, 3);
-    time += 1.0 / 30.0;
-    wp7_2.push(capture_frame(
-        &mut f,
-        time,
-        "wp7_2_toggle_on_before",
-        directory,
-    ));
-    f.parameters(r#"{"river.enabled":false}"#);
-    time += 1.0 / 30.0;
-    wp7_2.push(capture_frame(&mut f, time, "wp7_2_toggle_off_0", directory));
-    f.parameters(r#"{"river.enabled":true}"#);
-    time += 1.0 / 30.0;
-    wp7_2.push(capture_frame(&mut f, time, "wp7_2_toggle_on_0", directory));
-
-    // Pan along the stream at 2 m height
-    for step in 0_u16..6 {
-        let frac = f32::from(step) / 5.0;
-        let z = -82.0 + frac * 30.0;
-        let cam = Camera::look_at(
-            [176.0, 19.3 - frac * 0.8, z],
-            [180.0, 17.0 - frac * 0.6, z + 8.0],
-            66.0,
-        );
-        *override_cam.lock().expect("cam") = cam;
+    for step in 0..3 {
         time += 1.0 / 30.0;
         wp7_2.push(capture_frame(
             &mut f,
             time,
-            &format!("wp7_2_stream_pan_{step}"),
+            &format!("wp7_2_cut_after_{step}"),
             directory,
         ));
     }
-    // Walk along the river bank at 5 m height
-    for step in 0_u16..6 {
-        let frac = f32::from(step) / 5.0;
-        let x = 245.0 + frac * 30.0;
-        let cam = Camera::look_at(
-            [x, 12.0 - frac * 2.5, 13.0],
-            [x + 8.0, 7.0 - frac * 2.5, 4.0],
+    // Continuous player-speed walk along the lower river bank at 5 m height (~0.12 m/frame = 3.6 m/s)
+    let walk_cam = |step: u16| {
+        let x = 250.0 + f32::from(step) * 0.12;
+        let frac = f32::from(step) / 17.0;
+        Camera::look_at(
+            [x, 11.4 - frac * 0.25, 13.0],
+            [x + 8.0, 6.8 - frac * 0.25, 4.0],
             65.0,
-        );
-        *override_cam.lock().expect("cam") = cam;
+        )
+    };
+    *override_cam.lock().expect("cam") = walk_cam(0);
+    advance(&mut f, &mut time, 15);
+    for step in 0_u16..18 {
+        *override_cam.lock().expect("cam") = walk_cam(step);
         time += 1.0 / 30.0;
         wp7_2.push(capture_frame(
             &mut f,
             time,
-            &format!("wp7_2_river_walk_{step}"),
+            &format!("wp7_2_river_walk_{step:02}"),
+            directory,
+        ));
+    }
+    // Toggle river.enabled off and back on at:
+    // (a) overlook (8) showing Island lake & Sea staying intact while only the rivers disappear
+    // (b) river mouth (12) showing Sea staying intact while only the river disappears
+    for (view, tag) in [(8, "overlook"), (12, "mouth")] {
+        *override_cam.lock().expect("cam") = river::VIEWS[view].1;
+        f.parameters(&format!(
+            r#"{{"camera.river":{view},"river.enabled":true}}"#
+        ));
+        advance(&mut f, &mut time, 4);
+        time += 1.0 / 30.0;
+        wp7_2.push(capture_frame(
+            &mut f,
+            time,
+            &format!("wp7_2_toggle_{tag}_on_before"),
+            directory,
+        ));
+        f.parameters(r#"{"river.enabled":false}"#);
+        time += 1.0 / 30.0;
+        wp7_2.push(capture_frame(
+            &mut f,
+            time,
+            &format!("wp7_2_toggle_{tag}_off_0"),
+            directory,
+        ));
+        f.parameters(r#"{"river.enabled":true}"#);
+        time += 1.0 / 30.0;
+        wp7_2.push(capture_frame(
+            &mut f,
+            time,
+            &format!("wp7_2_toggle_{tag}_on_0"),
             directory,
         ));
     }
 
-    // 4. WP7.7: Underwater crossings in stream's pool behind the sill and river's lower pool.
+    // 4. WP7.7: Continuous realtime underwater crossing sequences in stream's pool behind the sill
+    //    and river's lower pool (18 frames at 1/30 s: descend smoothly from +0.45 m above water
+    //    through the split-lens waterline down to -0.35 m underwater, then pitch smoothly up to
+    //    the TIR underside & Snell's window and down to the sunlit bed).
     let mut wp7_7 = Vec::new();
     let sample_level = |xz: [f64; 2]| -> (f32, f32) {
         let guard = map.lock().expect("river map");
@@ -247,28 +307,38 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value {
             [6.0_f32, 0.0_f32],
         ),
     ] {
-        let mid_depth = f32::midpoint(lvl, bed);
         let sub_y = (lvl - 0.35).max(bed + 0.25);
-        let poses = [
-            ("above", lvl + 0.55, lvl - 0.10),
-            ("cross", lvl + 0.01, lvl - 0.05),
-            ("under_level", sub_y, sub_y),
-            ("under_up", sub_y, lvl + 2.2),
-            ("under_down", sub_y.max(mid_depth), bed - 0.3),
-        ];
-        for (pose_name, eye_y, target_y) in poses {
-            let cam = Camera::look_at(
+        let dive_cam = |step: u16| {
+            let (eye_y, target_y) = if step < 12 {
+                // Smoothly descend from +0.45 m above water through lvl + 0.01 m down to sub_y.
+                let t = f32::from(step) / 11.0;
+                let eye = (lvl + 0.45) * (1.0 - t) + sub_y * t;
+                let tgt = (lvl - 0.08) * (1.0 - t) + sub_y * t;
+                (eye, tgt)
+            } else if step < 15 {
+                // Smoothly pitch up toward the overhead TIR underside & Snell's window.
+                let t = f32::from(step - 11) / 3.0;
+                (sub_y, sub_y * (1.0 - t) + (lvl + 2.2) * t)
+            } else {
+                // Smoothly pitch down toward the sunlit river bed.
+                let t = f32::from(step - 14) / 3.0;
+                (sub_y, sub_y * (1.0 - t) + (bed - 0.35) * t)
+            };
+            Camera::look_at(
                 [xz[0], eye_y, xz[1]],
                 [xz[0] + forward[0], target_y, xz[1] + forward[1]],
                 68.0,
-            );
-            *override_cam.lock().expect("cam") = cam;
-            advance(&mut f, &mut time, 2);
+            )
+        };
+        *override_cam.lock().expect("cam") = dive_cam(0);
+        advance(&mut f, &mut time, 4);
+        for step in 0_u16..18 {
+            *override_cam.lock().expect("cam") = dive_cam(step);
             time += 1.0 / 30.0;
             wp7_7.push(capture_frame(
                 &mut f,
                 time,
-                &format!("wp7_7_{site_name}_{pose_name}"),
+                &format!("wp7_7_{site_name}_dive_{step:02}"),
                 directory,
             ));
         }

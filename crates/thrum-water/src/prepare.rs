@@ -2187,6 +2187,7 @@ pub(super) struct WaterDraw {
     indices: Range<u32>,
     reduced_indices: Option<Range<u32>>,
     pub(super) river: bool,
+    pub(super) is_river_body: bool,
     offshore: Option<OffshoreRing>,
 }
 
@@ -2365,6 +2366,7 @@ fn surface_mesh(
                 indices: first_index..geometry.indices.len() as u32,
                 reduced_indices: None,
                 river: map_gpu::sampled_river(map, body) || receiver,
+                is_river_body: map.river_of(body).is_some(),
                 offshore: None,
             });
         }
@@ -2407,6 +2409,7 @@ impl Geometry {
             indices: first..end,
             reduced_indices,
             river,
+            is_river_body: false,
             offshore,
         });
     }

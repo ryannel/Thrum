@@ -1122,6 +1122,9 @@ impl Readback {
     reason = "prepared chart gains are read in f32"
 )]
 fn flow_point(point: Point, map: &Map) -> [f32; 4] {
+    if !map.flow_bands_enabled() || !map.rivers_enabled() {
+        return [0.0; 4];
+    }
     let place = point.position.map(f64::from);
     let [a, b] = if point.body == u32::MAX {
         [0.0; 2]

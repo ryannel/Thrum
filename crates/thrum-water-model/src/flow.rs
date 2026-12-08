@@ -245,7 +245,10 @@ impl Map {
 
     /// Enable or disable the flow bands at runtime without rebuilding the map.
     pub fn set_flow_bands_enabled(&mut self, enabled: bool) {
-        self.flow_enabled = enabled;
+        if self.flow_enabled != enabled {
+            self.flow_enabled = enabled;
+            self.spatial_revision = self.spatial_revision.wrapping_add(1);
+        }
     }
 
     /// Whether the flow bands are currently active.
@@ -255,7 +258,10 @@ impl Map {
 
     /// Enable or disable the map's rivers at runtime without rebuilding the map.
     pub fn set_rivers_enabled(&mut self, enabled: bool) {
-        self.rivers_enabled = enabled;
+        if self.rivers_enabled != enabled {
+            self.rivers_enabled = enabled;
+            self.spatial_revision = self.spatial_revision.wrapping_add(1);
+        }
     }
 
     /// Whether the map's rivers are currently active.

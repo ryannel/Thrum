@@ -166,7 +166,7 @@ pub struct Map {
     pub(crate) rivers: Vec<crate::River>,
     // Each body's river and chart index, for a river's chart.
     pub(crate) sampled: Vec<Option<(usize, usize)>>,
-    spatial_revision: u64,
+    pub(crate) spatial_revision: u64,
     pub(crate) hollow_revision: u64,
     pub(crate) surface_bounds: Vec<Option<[[f64; 2]; 2]>>,
 }
@@ -467,6 +467,9 @@ impl Map {
         let weights = self.bed.weights(point);
         let mut best: Option<(usize, Row, u8)> = None;
         for (id, b) in self.bodies.iter().enumerate() {
+            if !self.rivers_enabled && self.river_of(id).is_some() {
+                continue;
+            }
             let rank = match b.kind {
                 BodyKind::Sea => 0,
                 BodyKind::Basin { .. } => 1,

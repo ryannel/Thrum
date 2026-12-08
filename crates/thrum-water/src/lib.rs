@@ -1804,7 +1804,7 @@ impl SceneContribution for Water {
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
                 let reduced = self.cache_quality.knobs()[3].value == 1;
                 for draw in &p.draws {
-                    if draw.river && !self.rivers_enabled {
+                    if draw.is_river_body && !self.rivers_enabled {
                         continue;
                     }
                     let triangles = draw.indices(reduced);

@@ -13,7 +13,11 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
     var movement = vec4(0.0);
     if row.body != NO_BODY {
         let depth = select(1e30, row.row.water.x - row.bed, row.has_bed);
-        let flow = map_flow(point, row.body);
+        let raw_flow = map_flow(point, row.body);
+        let flow = vec3(
+            select(vec2(0.0), raw_flow.xy, map.flow_layers[0].y != 0u),
+            select(0.0, raw_flow.z, map.flow_layers[0].z != 0u),
+        );
         let swash = flow_swatch(row.row.gains * water.heights, flow.xy, map.swash.x, map.origin_spacing_margin.w);
         let gain = limit_wind_with_flow(row.row.gains, water.heights, depth, swash);
         let flow_gains = limit_flow(flow.xy, depth, swash);

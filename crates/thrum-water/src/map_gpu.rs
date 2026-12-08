@@ -537,8 +537,13 @@ fn map_source(group: u32, hollows: bool, rivers: bool, flow: bool, bank: BankSou
     } else {
         steady_reference.to_owned()
     };
+    let skip_disabled_river = if flow {
+        "        if map.flow_layers[0].z == 0u && (map.flow_layers[id].x != 0u || body.joins[0].w > 0.0) { continue; }\n"
+    } else {
+        ""
+    };
     let source = format!(
-        "const BODY_LIMIT = {BODY_LIMIT}u;\nconst WATER_MAP_GROUP = {group}u;\n{}{cell_coordinates}{}            let raw = {chart_cell};\n{before}{chart_join}{after}\n{contains}\n{}{sample_hollows}{}{sample_chart}{map_head}{wave_reference}{map_tail}\n{}{river_source}",
+        "const BODY_LIMIT = {BODY_LIMIT}u;\nconst WATER_MAP_GROUP = {group}u;\n{}{cell_coordinates}{}            let raw = {chart_cell};\n{before}{chart_join}{after}\n{contains}\n{}{sample_hollows}{}{skip_disabled_river}{sample_chart}{map_head}{wave_reference}{map_tail}\n{}{river_source}",
         include_str!("map_gpu/body_record.wgsl").to_owned()
             + if flow {
                 include_str!("map_gpu/flow_record.wgsl")
@@ -752,6 +757,7 @@ impl MapGpu {
         let mut info_bytes = bytemuck::bytes_of(&record).to_vec();
         if flow {
             flow_layers[0][1] = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
+            flow_layers[0][2] = u32::from(map.rivers_enabled());
             info_bytes.extend_from_slice(bytemuck::bytes_of(&flow_layers));
         }
         let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -1073,9 +1079,11 @@ impl MapGpu {
             queue.write_buffer(&self.info, 0, bytemuck::bytes_of(&self.record));
         }
         if self.flow {
-            let desired = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
-            if self.flow_layers[0][1] != desired {
-                self.flow_layers[0][1] = desired;
+            let desired_flow = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
+            let desired_rivers = u32::from(map.rivers_enabled());
+            if self.flow_layers[0][1] != desired_flow || self.flow_layers[0][2] != desired_rivers {
+                self.flow_layers[0][1] = desired_flow;
+                self.flow_layers[0][2] = desired_rivers;
                 queue.write_buffer(
                     &self.info,
                     size_of::<MapRecord>() as u64,

@@ -116,29 +116,33 @@ and a `River` record. **A browser page never solves**: `thrum-river-model` is a 
 build or preparation dependency, and a WebAssembly page only decodes packaged `.river` bytes
 through `thrum_water_model::RiverFile::read`.
 
-1. **Declare the river** with `thrum_river_model::Declaration`:
+1. **Declare the river** with `thrum_river_model::Declaration { name, springs, sources, receivers, manning }`:
    - **Rectangle (`Grid`)**: slice the `Map`'s bed onto the solve's rectangle with
      `Grid::new(origin, spacing, size, heights)` on the same lattice as `thrum_water_model::Bed`.
-   - **Sources (`Source`)**: declare either a spring (`Source::Spring(Spring { name, place, discharge, radius })`)
-     or a source body (`Source::Body` with its outlet extent and stage range).
-   - **Bodies water may reach (`Receiver`)**: name every sea, basin or downstream chart the river
-     can enter, with its extent and level range.
-   - **Roughness (`Manning`)**: set Manning's `n` (`Manning::Uniform(n)` or a per-cell grid) and
-     a solver `Profile` (stopping tolerances, step budget and brink thresholds).
-   - **Flow samples (`Samples`)**: for a spring-fed stream, pass the declared discharges in
-     ascending order; for a source-body river, solve across the source body's stage range with
-     samples no more than `0.3 m` apart (`sample_levels`).
+   - **Springs (`Spring`) and source bodies (`Source`)**: populate `declaration.springs` with
+     `Spring { name, point, discharge, radius }` for spring-fed streams, or `declaration.sources`
+     with `Source { name, seed, extent, level, range }` for a river fed by a lake or upper body.
+   - **Bodies water may reach (`Receiver`)**: populate `declaration.receivers` with
+     `Receiver { name, seed, extent, level }` for every sea, basin or downstream chart the river
+     can enter, where `level` is the receiver's level at the low end of its stage range.
+   - **Roughness (`Manning`)**: set Manning's `n` (`Manning::Uniform(n)` or `Manning::Grid(values)`)
+     and a solver `Profile` (stopping tolerances, step budget, brink thresholds and `sample_spacing`).
+   - **Flow samples**: for a spring-fed stream, pass `springs: &[Vec<f64>]` with one discharge list
+     per sample in ascending order; for a source-body river, pass `&[]` so `solve_samples` solves
+     across `source.range` at `profile.sample_spacing` (default `0.3 m`, via `sample_levels`).
 2. **Solve and store (native only)**:
-   - Compute the content key from the grid, declaration, samples, profile and `SOLVER_VERSION`
-     with `thrum_river_model::key_for_samples`.
+   - Compute the content key from the grid, declaration, profile, spring samples and
+     `SOLVER_VERSION` with `thrum_river_model::key_for_samples(&grid, &declaration, &profile, &springs)`.
    - If `<key>.river` already exists on disk, load it with `thrum_water_model::RiverFile::read(&bytes, &key)`.
-     Otherwise run `thrum_river_model::solve_samples(&grid, &declaration, &samples, &profile)`,
-     serialize with `thrum_river_model::write(&solution_samples, key)`, and save `<key>.river`
-     so later runs and browser packages reuse it without solving.
+     Otherwise run `let samples = thrum_river_model::solve_samples(&grid, &declaration, &profile, &springs)?;`
+     (which returns `thrum_river_model::Samples`), build the file with `let file = samples.file(key)?;`,
+     serialize with `thrum_river_model::write(&file)`, and save `<key>.river` so later runs and
+     browser packages reuse it without solving.
 3. **Attach the solved river to the `Map`**:
-   - Convert each reach in `RiverFile::reaches` to a `Chart` via `reach.chart(&bed, body_index)`
-     and append a `Body { kind: BodyKind::Chart(chart), .. }` to the map's body list before
-     calling `Map::prepare(bed, bodies, map_profile)`.
+   - Convert each reach in `RiverFile::reaches` to a `Chart` via
+     `reach.chart(&bed, |name| body_index_by_name(name))` (passing a resolver from body name to
+     its index in `bodies`) and append a `Body { kind: BodyKind::Chart(chart), .. }` to the map's
+     body list before calling `Map::prepare(bed, bodies, map_profile)`.
    - Build the `River` record with `file.river(&bed, name, &reach_body_ids, gauge)` and attach it
      with `map.add_river(river)`. Use `Gauge::Stage(Stage { min, max, value })` over
      `file.gauge_range()` for a spring-fed stream, or `Gauge::Body(source_body_id)` for a river

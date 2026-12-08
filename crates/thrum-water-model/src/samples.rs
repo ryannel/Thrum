@@ -482,6 +482,9 @@ impl Map {
     /// toward each joined body's by the join's weight. Every body that is not a river's chart,
     /// and joins only such bodies, has none.
     pub fn flow(&self, body: usize, point: [f64; 2]) -> ([f64; 2], f64) {
+        if !self.rivers_enabled {
+            return ([0.0; 2], 0.0);
+        }
         let BodyKind::Chart(c) = &self.bodies[body].kind else {
             return ([0.0; 2], 0.0);
         };
@@ -508,6 +511,9 @@ impl Map {
 
     /// A body's flow-band gains at a point.
     pub fn flow_gains(&self, body: usize, point: [f64; 2]) -> [f64; 2] {
+        if !self.flow_enabled || !self.rivers_enabled {
+            return [0.0; 2];
+        }
         self.flow(body, point).0
     }
 

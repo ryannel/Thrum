@@ -176,14 +176,22 @@ fn underside_light(world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, variance: f32,
     let scene_reach = select(bank + 0.06, body_along, body.edge >= 1.0);
     let hit = trace(world, reflected, vec2(0.03, scene_reach), scenery, false, vec2(0.0), -1.0);
     let depth = max(0.0, -reflected.y * bank);
-    var reflected_light = water_path(vec3(0.0), incident, bank, 0.0, depth);
+    let bed_weight = smoothstep(reflection_reach, reflection_reach * 0.75, bank);
+    let bed_fallback = incident * exp(-optics.downwelling_mirror.xyz * depth)
+        * (vec3(0.14, 0.16, 0.13) / 3.14159265) * bed_weight;
+    var reflected_light = water_path(bed_fallback, incident, bank, 0.0, depth);
     // A body trace brackets its near face inside the box. For scenery, also
-    // fade single-texel hits whose reflected footprint the texel cannot resolve.
+    // fade single-texel hits whose reflected footprint the texel cannot resolve,
+    // and fade screen-space bed hits smoothly near the viewport border so shallow
+    // TIR reflections never form a rectangular cutout.
     let angular_width = clamp(4.0 * sqrt(variance), 0.01, 0.28);
     let clearance = smoothstep(0.0, angular_width, -reflected.y);
     let scene_distance = length(hit.point - world);
     let spread = (footprint + scene_distance * angular_width) / max(1.0, 0.5 * scene_distance);
-    let coherence = 1.0 - smoothstep(0.018, 0.065, spread);
+    let uv_hit = optics_uv(hit.pixel);
+    let border = min(min(uv_hit.x, 1.0 - uv_hit.x), min(uv_hit.y, 1.0 - uv_hit.y));
+    let edge_fade = smoothstep(0.0, 0.14, border);
+    let coherence = (1.0 - smoothstep(0.018, 0.065, spread)) * edge_fade;
     if hit.distance > 0.0 && dot(hit.point - world, reflected) < body_along {
         reflected_light = reflected_water_hit(reflected_light, body, world, incident, clearance);
         reflected_light = reflected_water_hit(reflected_light, hit, world, incident, clearance * coherence);

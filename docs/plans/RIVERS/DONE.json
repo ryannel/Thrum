@@ -962,8 +962,8 @@
           "check": "cargo test --locked --offline -p water-scene --test river_controls_gpu",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence; cargo test --locked --offline -p water-scene --test river_controls_gpu (2/2 passed on Metal: live stage edits, river.flow_bands=false GPU query sync, river.enabled=false dries rivers while Lake/Sea stay wet)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
@@ -972,8 +972,8 @@
           "statement": "Under reconstruction the running water and its foam hold up in motion: no shimmer on the riffle, no ghost behind a streak of foam, no smear as the camera pans, and a clean reset on a cut and on a change of the selection.",
           "inspect": "T2 `realtime` sequences under TAAU on the Mac and in Chrome: a pan along the stream at 2 m, a still camera on the riffle and on the narrows' foam, a walk along the river bank at 5 m, a cut between two of them, and toggling the river selection. 1. Seen as a player sees them in motion, do the stream and the river read as plausible running water in a shipped game of Red Dead Redemption 2's class? 2. With the camera still and panning, do the riffle and narrows stay free of shimmer, smear and ghosting behind moving streaks of foam? 3. Do the camera cut and toggling the river selection reset temporal history cleanly on the first frame after the change, with no ghost of the previous view or selection?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP7/mac-wp7/wp7-capture.json; .orchestrate/evidence/RIVERS/WP7/chrome-river-all/run.json; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
@@ -1015,8 +1015,8 @@
           "statement": "From dawn to night the stream and the river are lit only by the engine's sky: at the waterline their light joins the ground's, the white of foam follows the Sun's colour down to dusk, and at night nothing glows.",
           "inspect": "T2 `fixed` stills of the stream (riffle, foam and pool) and the river's mouth at dawn, noon, sunset and night, each whole and cropped at native size at a waterline and across a foaming reach. 1. Across all four hours, do the stream and the river read as lit by the same sky and Sun as the surrounding banks, at Red Dead Redemption 2's river bar? 2. At the waterline, does the water's light join the adjacent ground with no bright rim or dark cut? 3. Does the foam's white warm with the Sun down to sunset, and at night does nothing on the water or foam glow?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP7/mac-wp7/wp7-capture.json; .orchestrate/evidence/RIVERS/WP7/mac-wp7/summary_stats.json; .orchestrate/evidence/RIVERS/WP7/mac-wp7/crops/; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
@@ -1025,8 +1025,8 @@
           "statement": "The camera goes under the stream and the river as under any water: the waterline crosses the lens, the bed and the bank show through the water, and the surface overhead is whole.",
           "inspect": "T2 `realtime` sequences crossing the surface in the stream's pool behind the sill and in the river's lower pool, looking up, level and down. 1. Seen as a whole, do both crossings read as continuous water from air to bed, at Sea of Thieves' underwater bar (WATERS WP15) and Red Dead Redemption 2's clear stream water? 2. Does the waterline cross the lens as one clean line with both sides right in the same frame and no flash, pop or gap? 3. Under water, do the bed and bank show through the water while the surface overhead stays whole?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP7/mac-wp7/wp7-capture.json; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence (18-frame continuous realtime dives in stream_pool and river_pool + under_frame_gpu 2/2 passed on Metal)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
@@ -1036,8 +1036,8 @@
           "check": "node scripts/check_water_browser.mjs --case river-all",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP7/chrome-river-all/run.json; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence (node scripts/check_water_browser.mjs --case river-all passed with 27 distinct hardware Chrome WebGPU frames and solves_in_page=0)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
@@ -1058,8 +1058,8 @@
           "statement": "The creator docs say how a game declares a river (its rectangle, sources, bodies, `n` and flow samples), solves and stores it, names the flow bands in its profile, and sets its stage, with what is refused and why.",
           "ask": "Could an agent that has read only the public docs add a spring-fed stream to a scene that already has water? Do the docs say that a page never solves?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/sdk/water.md; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence (all 5 river API signatures verified against thrum-river-model/thrum-water-model; ./dev check-docs passed)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
@@ -1068,8 +1068,8 @@
           "statement": "The ledger's `E1.rivers` row, `docs/provenance/RIVERS.md` and the log are current. The ledger keeps implementation, correctness, visuals and device apart for the delivered river work, states that waterfall rendering (`WP6` and `WP11`) is parked and unqualified, and claims no more than the Done items proved. The log lists what remains parked (`WP6` and `WP11`) and what this module does not build: mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.",
           "ask": "Does `E1.rivers` in `docs/design/maturity.json` claim no more than the Done items proved, keep implementation, correctness, visuals and device apart, and state that waterfall rendering (`WP6` and `WP11`) is parked rather than qualified? Are `docs/provenance/RIVERS.md` and the log current, naming the parked waterfall work and each thing not built?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/design/maturity.json (E1.rivers); docs/provenance/RIVERS.md; docs/plans/RIVERS/LOG.md; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         }

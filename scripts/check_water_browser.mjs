@@ -1990,13 +1990,52 @@ try {
     // Exercise live typed controls in Chrome: flow, lake stage, flow bands toggle, river selection toggle, solar time.
     await applyParams(JSON.stringify({'spring.stage':0.85,'lake.stage':0.85,'river.flow_bands':false}));
     for(let tick=0;tick<6;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all control edit');await drive(1000/30);}
-    await applyParams(JSON.stringify({'river.flow_bands':true,'river.enabled':false}));
-    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all rivers off');await drive(1000/30);}
-    await capture('rivers-off');
-    await applyParams(JSON.stringify({'river.enabled':true,'sky.solar_time':18.2}));
-    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all sunset');await drive(1000/30);}
+    await applyParams(JSON.stringify({'river.flow_bands':true,'river.enabled':true,'sun.elevation':48,'sun.azimuth':165}));
+    // Chrome WebGPU realtime TAAU sequences: still riffle, still narrows foam, 2m stream pan,
+    // 5m river bank walk, camera cut, and river.enabled toggle preserving Lake & Sea.
+    await evaluate(`game.edit_control('camera.river',17)`);
+    for(let tick=0;tick<6;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all riffle settle');await drive(1000/30);}
+    for(let step=0;step<4;step++){await until(()=>evaluate('game.frame_ready()'),'river-all riffle still');await drive(1000/30);await capture(`riffle_still_0${step}`);}
+    await evaluate(`game.edit_control('camera.river',4)`);
+    for(let tick=0;tick<16;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all narrows settle');await drive(1000/30);}
+    for(let step=0;step<4;step++){await until(()=>evaluate('game.frame_ready()'),'river-all narrows still');await drive(1000/30);await capture(`narrows_still_0${step}`);}
+    await evaluate(`game.edit_control('camera.river_pan',0.01)`);
+    for(let tick=0;tick<6;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all pan warm');await drive(1000/30);}
+    for(let step=0;step<6;step++){
+      await evaluate(`game.edit_control('camera.river_pan',${(0.01+step*0.198).toFixed(3)})`);
+      await until(()=>evaluate('game.frame_ready()'),'river-all stream pan');
+      await drive(1000/30);
+      await capture(`stream_pan_0${step}`);
+    }
+    await evaluate(`game.edit_control('camera.river_pan',0)`);
+    await evaluate(`game.edit_control('camera.river',4)`);
+    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all cut before');await drive(1000/30);}
+    await capture('cut_before');
+    await evaluate(`game.edit_control('camera.river',11)`);
+    for(let step=0;step<2;step++){await until(()=>evaluate('game.frame_ready()'),'river-all cut after');await drive(1000/30);await capture(`cut_after_${step}`);}
+    await evaluate(`game.edit_control('camera.river_walk',0.01)`);
+    for(let tick=0;tick<8;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all walk warm');await drive(1000/30);}
+    for(let step=0;step<6;step++){
+      await evaluate(`game.edit_control('camera.river_walk',${(0.01+step*0.198).toFixed(3)})`);
+      await until(()=>evaluate('game.frame_ready()'),'river-all river walk');
+      await drive(1000/30);
+      await capture(`river_walk_0${step}`);
+    }
+    await evaluate(`game.edit_control('camera.river_walk',0)`);
+    // Toggle river.enabled off at river mouth (12) and overlook (8) to verify Lake & Sea stay intact.
+    await evaluate(`game.edit_control('camera.river',12)`);
+    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all mouth on');await drive(1000/30);}
+    await capture('mouth-on');
+    await applyParams(JSON.stringify({'river.enabled':false}));
+    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all mouth off');await drive(1000/30);}
+    await capture('mouth-rivers-off');
+    await evaluate(`game.edit_control('camera.river',8)`);
+    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all overlook off');await drive(1000/30);}
+    await capture('overlook-rivers-off');
+    await applyParams(JSON.stringify({'river.enabled':true,'camera.river':2,'sun.elevation':6,'sun.azimuth':195}));
+    for(let tick=0;tick<12;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all sunset');await drive(1000/30);}
     await capture('rivers-sunset');
-    assert(result.frames.length===5&&new Set(result.frames.map(frame=>frame.sha256_rgba)).size===5,'all five river-all views must submit distinct output');
+    assert(result.frames.length>=25&&new Set(result.frames.map(frame=>frame.sha256_rgba)).size===result.frames.length,'all river-all stills and realtime motion frames must submit distinct output');
     result.river_all={files,solves_in_page:0,controls:keys,passes:submitted};
   } else if(mode==='river-calm'){
     await until(async()=>{
