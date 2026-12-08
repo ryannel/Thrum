@@ -4,7 +4,9 @@ A native-first Rust 3D engine built to learn, practise the craft, and push how f
 
 ## Status
 
-The V1 game runs a provisional 10,000-entity simulation on macOS and Chrome WebGPU, plus a thin iPhone simulator shell. The optional cooked valley shares the physical sky and frame host on Mac and Chrome. The showcase and creator experience are actively in progress.
+The V1 showcase runs the same cooked valley, physical sky, and six-stop route on both Mac Metal recipes and in hardware Chrome WebGPU, with 8,500 grounded props and 1,500 moving balloons. A thin shell runs in the iPhone simulator. The public starter and creator tools run on Mac and Chrome.
+
+V1 exit qualification passed builder review on Mac Apple Tile/MetalFX/EDR, Mac Portable/TAAU/SDR, and hardware Chrome WebGPU/TAAU/SDR: the six fixed stops and realtime flythrough/day-cycle motion pass visual review (graded clear-Sun disk on Apple headroom two and both SDR rows, readable night ground depth, smooth dawn/dusk transitions, and stable Chrome distant scatter), and GPU culling matches Direct across all three rows. The built-in panel has OS-presented records for two Apple windowed 120 Hz takes (`119.734` and `119.956 Hz`) and achieved full-screen cadence (`59.401 Hz` Apple, `49.828 Hz` Portable at shipping 60 Hz), plus Chrome's visible-window page callback record (`8.3 ms` median). `APPLE-PRESENTATION` WP17 owes the post-V1 full-screen 120 Hz run at the 67% output floor. `SHOWCASE` WP12 owns the close form of the rock west of the lookout and `SHOWCASE` WP14 owns the isolated stones on nearly uniform sand during ordinary departure. A physical iPhone, another display, a sustained thermal run, and non-Apple hardware remain unqualified.
 
 See [vision and scope](docs/plans/VISION.md) and the [status page](docs/plans/STATUS.md) for current milestones.
 

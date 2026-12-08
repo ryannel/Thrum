@@ -218,6 +218,24 @@
     },
     "evidence": ".orchestrate/evidence/RENDER-2D/WP7/README.md"
   },
+  "showcase_v1_exit": {
+    "scope": "G7 assembled V1 exit on Mac Apple Tile, Mac Portable and hardware Chrome WebGPU",
+    "implementation": "The shared generation-1 cooked exit (3e048177f1de...) has six stops, an authored flythrough and a held solar day-cycle route with 8,500 grounded props and 1,500 looped balloons. T2 captures submitted images. Mac Apple selects MetalFX, EDR and the governor; Mac Portable selects TAAU and SDR with the governor off; Chrome selects TAAU, SDR and the governor.",
+    "functional_validation": "Integrated release f9dc4d467 (with WP7 baseline refresh at 7573ec19b) passes layout verification, WP8.12 closing prerequisites, three-row exit comparison with separation controls, and culling equality to Direct on all 1,351 frames per Mac recipe and six Chrome checkpoints, with every arm observing the pinned manifest hash and generation.",
+    "experienced_quality": "All six fixed stops and realtime flythrough and held-day captures pass builder visual review across Mac Apple headroom two, Mac Portable SDR and Chrome WebGPU SDR: the clear setting Sun resolves a graded disk with zero [255, 255, 255] SDR clipping, night ground depth is readable (mean luma ~29.9), foreground sphere contact reads grounded at sunrise and twilight, dawn and dusk transitions are smooth, and Chrome distant scatter is free of bright flecks. Parked SHOWCASE WP12 owns the close form of the rock west of the lookout (cliff-top transition and dusk wash banks). Parked SHOWCASE WP14 owns the strings of isolated stones on nearly uniform sand during ordinary departure.",
+    "device": {
+      "mac-metal": "Carried from integrated checkpoint 6212c6c7f46a: two Apple windowed takes requested unforced 120 Hz at 1920 x 1080 backing and drawable with 100% unforced output (50% governor render scale), achieving OS-presented 119.734 and 119.956 Hz with isolated non-overlapping deferrals. At full screen both recipes requested unforced 60 Hz with 3456 x 2234 backing and drawable and 100% unforced output (layer presented full-size drawable without enlargement), achieving 59.401 Hz Apple and 49.828 Hz Portable. Both windowed startups reach the cooked exit. APPLE-PRESENTATION WP17 owes the post-V1 full-screen 120 Hz run at the 67% output floor.",
+      "chrome-webgpu": "Carried from 6212c6c7f46a: hardware Chrome on M3 Max records visible-window startup and the full exit route on the built-in panel with 2,955 page callback intervals (median 8.3 ms) and three investigated startup intervals. Measures the page clock, not OS-presented time.",
+      "ios-sim": "Function of the thin simulator shell only (PLATFORM-RUNTIME-IOS WP7). The populated exit did not run on iPhone. Any Mac stand-in for an iPhone claim is labelled proxy:iphone."
+    },
+    "not_run": [
+      "Physical iPhone: handset frame pacing, sustained cost, touch-to-display latency and exit appearance",
+      "Display other than the built-in panel: external-display cadence, density changes, EDR appearance and external-output latency",
+      "Sustained thermal run: steady-state cadence and quality-governor behavior at thermal saturation",
+      "Non-Apple hardware: portability of performance, driver behavior and visual parity on other GPUs"
+    ],
+    "evidence": ".orchestrate/evidence/SHOWCASE/V1-EXIT.md"
+  },
   "showcase_wp10": {
     "scope": "Readable scatter and drifting balloon flights in the populated exit",
     "implementation": "The retained exit candidate places 8,500 grounded props and preserves 1,500 bounded balloon loops. Only the two close standing rocks sample the authored row base colour. The five mesh rows total 479,448 prop triangles within the 480,000-triangle tier. The three exit routes pin the selected generation-one publication. The terrain, Ground weather witnesses and six presets are unchanged.",
