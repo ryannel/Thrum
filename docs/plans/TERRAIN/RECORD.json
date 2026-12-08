@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "a7aa198c681c7264fd0d2b9576f388a6ccb710d1",
-          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -74,6 +74,44 @@
             "turns": 1
           },
           "at": "2026-12-08T07:08:15Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1b9e5656fb9b36a46abaf556f81a348edc946616",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Self-shadowed near rocky shoulder and close slopes read as soft 17 cm-texel mottled heightfield without rock relief on Mac Metal",
+              "item": "WP1.1",
+              "repeat": true
+            },
+            {
+              "name": "Self-shadowed near rocky shoulder and close slopes read as soft 17 cm-texel mottled heightfield without rock relief on Chrome WebGPU",
+              "item": "WP1.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP1 fails visual review on both native Mac Metal (`WP1.1`) and hardware Chrome WebGPU (`WP1.2`), while its fine-ground collision, LOD edge closure, temporal correspondence invalidation (`WP1.3`) and capture-off route-cost and preload byte reconciliations (`WP1.4`, `WP1.5`) pass. Rerouting `shoulder-opening` keys 3\u20134 along the south rim `(91, 29) \u2192 (104, 33)` resolves the first review's 4-second close-spur re-occlusion, keeping the revealed sunset summit unobstructed to the overlook (`WP1.1`/`WP1.2` line 2 passes). However, the second Must Fix from the first review remains unresolved: the self-shadowed near rocky shoulder (`53\u201363 m`, mean full-frame delta only `4.05 / 255` RGB vs Review 1) and the close foreground slopes (`2\u201315 m` on `shoulder-opening` `t = 0\u20134 s` and `open-bank` riverbed) still read as blurry, stretched `16.7 cm/texel` mottled heightfields over 2 m polygon facets rather than shipped bare mountain rock and scree.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 17385010,
+            "output": 84739,
+            "turns": 1
+          },
+          "at": "2026-12-08T13:27:10Z"
         }
       ],
       "authorised": {
