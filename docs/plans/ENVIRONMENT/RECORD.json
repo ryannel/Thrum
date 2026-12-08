@@ -82,6 +82,28 @@
         "by": "plan",
         "task": "Unblock CLOUDS WP42. The builder wrote: Should WP42 wait for a revised ENVIRONMENT checkpoint, or should ENVIRONMENT WP1",
         "at": "2026-12-06T19:54:14Z"
+      },
+      "ready_for_review": {
+        "commit": "5e77a22a3938c48facbaeac29b3199b83ba9ee1a",
+        "checked": "0f9f7b1fdb6af50c840de42b28836e1370b5d50d",
+        "at": "2026-12-08T01:08:20Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 25118780,
+          "output": 152114,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 25118780,
+          "output": 152114,
+          "turns": 3
+        }
       }
     },
     "WP2": {
