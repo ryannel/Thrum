@@ -1,44 +1,24 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "0270fea39e9438a91c28af6509fae7007f5e91ef",
+    "commit": "e86d3560c918bcde66f5649a566e5b06a335534f",
     "hash": "83a7c6f76f92fd5e2e49f0395800bf6686b86b954ed6a47da496be1d1d21b401",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.173.0-alpha.4.1",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 44917,
-      "cached": 338304,
-      "output": 2292,
+      "input": 0,
+      "cached": 16247681,
+      "output": 119026,
       "turns": 1
     },
-    "at": "2026-12-06T17:07:56Z",
-    "items_owed": [
-      "WP10",
-      "WP14",
-      "WP15",
-      "WP16",
-      "WP17",
-      "WP18",
-      "WP19",
-      "WP25",
-      "WP26",
-      "WP27",
-      "WP30",
-      "WP31",
-      "WP7",
-      "WP8",
-      "WP9"
-    ]
+    "at": "2026-12-08T20:10:39Z"
   },
   "work_packages": {
     "WP1": {
@@ -6003,6 +5983,46 @@
         "turns": 1
       },
       "at": "2026-12-05T19:10:14Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-51.md",
+      "commit": "0270fea39e9438a91c28af6509fae7007f5e91ef",
+      "hash": "83a7c6f76f92fd5e2e49f0395800bf6686b86b954ed6a47da496be1d1d21b401",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.173.0-alpha.4.1",
+      "path": "headless",
+      "usage": {
+        "input": 44917,
+        "cached": 338304,
+        "output": 2292,
+        "turns": 1
+      },
+      "at": "2026-12-06T17:07:56Z",
+      "items_owed": [
+        "WP10",
+        "WP14",
+        "WP15",
+        "WP16",
+        "WP17",
+        "WP18",
+        "WP19",
+        "WP25",
+        "WP26",
+        "WP27",
+        "WP30",
+        "WP31",
+        "WP7",
+        "WP8",
+        "WP9"
+      ]
     }
   ]
 }
