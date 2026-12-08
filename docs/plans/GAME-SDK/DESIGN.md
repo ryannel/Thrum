@@ -5785,14 +5785,15 @@ a working game for one player, on the Mac and in Chrome, with no match (O12). So
 the book but WP28, whose link a maker works through the page. An agent's connection (WP32) comes next: it
 is a second client of the link, and the milestone's inspector does not wait for it. The crate made ready to
 publish, saves, the match and hosting follow, in the order they had among themselves. Nothing a Done or a
-started work package built changes. WP4 is parked, because work packages run
-in order and it waits for two work packages of other modules that have not started. It keeps its items but
-WP4.2, which is WP28.1.
+started work package built changes. WP4 was parked while work ahead of it was built, and reopened on
+8 December 2026 in its reordered slot after WP18, where it waits on its `depends_on` (`RAY-TRACING:WP6` and
+`MESH-SHADING:WP3` among them). It keeps its items (plus WP4.6 for the `3d` template and chapter) except
+WP4.2, which moved to WP28.1.
 
 **4 December, the next outside game.** The earlier SDK work through WP7 keeps its place. WP15 supplies the
 pad adapter. WP18 uses the live Mac, Chrome and simulator shells after WP7. Its exported-site proof
 belongs with WP27, which still waits for hosted play. The 3D foundations WP4, WP14, WP16 and WP17
-precede WP26 in the outline. WP4 keeps its park and all its recorded waits. This orders the earlier SDK
+precede WP26 in the outline. WP4 sits unparked after WP18 with all its recorded `depends_on` waits intact. This orders the earlier SDK
 promises so the post-exit [racer work](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) can reuse
 them while MATCH-HOSTING is held. SPLIT-SCREEN WP4 integrates the public SDK's camera, level and
 frame-function interfaces with the region and guided-move providers. Its WP5 implements view-local shake on the
@@ -5851,7 +5852,7 @@ each capture by its own two ticks and fraction.
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
-| WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
+| WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |

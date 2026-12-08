@@ -1758,10 +1758,10 @@
         },
         {
           "id": "WP18.3",
-          "statement": "Through the real audio output routes on Mac (thrum run --mac), Chrome (thrum run --web) and function-only on the iPhone simulator (thrum run --ios, run sequentially outside the Chrome lock), event sounds, spatial entity loops, layered music fades and local Mix edits reach the target output and persist locally with no frame or tick stall while sounds load (recorded as a tripwire). With a game running under thrum run, saving a .wav updates the next play, saving a layer recording keeping the layer list updates playing music in place at each layer's current volume, and inserting a third tone hunt before boss in a two-layer (calm, boss) Music(..) file alongside game code setting HUNT's volume keeps the old music playing with boss quiet until the rebuilt game starts, after which the mix reports [calm, hunt, boss], raising HUNT with BOSS at zero sounds hunt's pitch alone, and raising BOSS (now third) brings in boss's pitch without changing hunt's level. Record: tapped output spectra/levels on Mac, Chrome and simulator, hot-reload layer transition trace, and load-stall tripwire.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP18/check.py live-audio",
+          "statement": "Through the live sound outputs on Mac (thrum run --mac) and Chrome (thrum run --web), event sounds, spatial entity loops, layered music fades and local Mix edits reach each target's sound output (verified via its output tap) and persist locally with no frame or tick stall while sounds load (recorded as a tripwire). With a game running under thrum run, saving a .wav updates the next play, saving a layer recording keeping the layer list updates playing music in place at each layer's current volume, and inserting a third tone hunt before boss in a two-layer (calm, boss) Music(..) file alongside game code setting HUNT's volume keeps the old music playing with boss quiet until the rebuilt game starts, after which the mix reports [calm, hunt, boss], raising HUNT with BOSS at zero sounds hunt's pitch alone, and raising BOSS (now third) brings in boss's pitch without changing hunt's level. Record: Mac and Chrome output-tap spectra/levels, hot-reload layer transition trace, and load-stall tripwire.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP18/check.py live-audio-mac-web",
           "lock": "chrome",
-          "ask": "Do the tapped outputs on Mac, Chrome and the simulator come from the live target shells rather than the headless buffer path? In the two-to-three-layer live edit, does the trace confirm that the old process never routed BOSS's volume to the wrong recording before rebuild, and that in the rebuilt process constants HUNT (index 1) and BOSS (index 2) drive their respective distinct tone frequencies independently? Are tick and frame intervals recorded across sound loading with no main-thread decode or I/O stall?",
+          "ask": "Do the output taps on Mac and Chrome come from the live target shells' sound outputs rather than the headless buffer path? In the two-to-three-layer live edit, does the trace confirm that the old process never routed BOSS's volume to the wrong recording before rebuild, and that in the rebuilt process constants HUNT (index 1) and BOSS (index 2) drive their respective distinct tone frequencies independently? Are tick and frame intervals recorded across sound loading with no main-thread decode or I/O stall?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -1770,6 +1770,18 @@
         },
         {
           "id": "WP18.4",
+          "statement": "Function only on ios-sim: under thrum run --ios on the iPhone simulator, event sounds, spatial entity loops, layered music fades and local Mix edits reach the simulator's sound output (verified via its output tap) and persist locally across restart. Record: simulator output-tap spectra/levels and Mix persistence trace.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP18/check.py live-audio-ios",
+          "lock": "simulator",
+          "ask": "Does the simulator output tap come from the live iPhone simulator shell's sound output rather than the headless buffer path, with simulator claims kept strictly to function?",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP18.5",
           "statement": "The book's sound chapter teaches cooking .wav, .ogg and layered Music(..) files, playing one-shot and spatial Audio cues with voice limits, attaching entity Sound looks and Shown<Sound>, driving fight layers through Screen<Music>, and tuning Mix as a local setting; docs/SOUND.md opens with the line sending game makers to the book; and all code blocks, links and commands pass the book guards. Guard: SDK book link, entry-point and compile checks.",
           "check": "grep -q 'sdk/' docs/SOUND.md && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
@@ -1842,8 +1854,8 @@
         },
         {
           "id": "WP4.6",
-          "statement": "An installed thrum tool generates the 3d template outside the checkout with thrum-engine as its only engine crate. The generated game passes thrum check, builds and passes its tests as written. The book's 3D scene chapter teaches Transform3d, Model, stationary placements, Camera3d, Sky and settings, and its code blocks and commands pass the book guards. Guard: CLI template generation test and book compile guard.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::.*3d/)' --no-tests=fail && python3 scripts/test_sdk_guides.py --compile",
+          "statement": "The 3d template generates a game with thrum-engine as its only engine crate and the tool's pinned revision, and an installed thrum tool outside the checkout runs thrum new --template 3d whose generated game passes thrum check, builds and passes its tests as written. The book's 3D scene chapter teaches Transform3d, Model, stationary placements, Camera3d, Sky and settings, and its code blocks and commands pass the book guards. Guard: merge-tier CLI 3d template manifest/file test and book compile guard. Record: outside-checkout installed-tool 3d template check, build and test run.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::.*3d/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP4/check.py template-3d && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2034,15 +2046,15 @@
       "items": [
         {
           "id": "WP27.1",
-          "statement": "thrum export refuses a game whose thrum check fails or whose asset catalog is stale, naming the command to fix each. For a game that thrum run builds with dev, all four exports (--mac, --web, --ios and --server) build without dev, contain no dev-link protocol code or local source/checkout paths in their binaries or bundles, and record each artifact's byte size. Guard: merge-tier export refusal and dev-link exclusion checks.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^export_guards::/)' --no-tests=fail",
+          "statement": "thrum export refuses a game whose thrum check fails or whose asset catalog is stale, naming the command to fix each, and configures every export target (--mac, --web, --ios and --server) as a release build without dev so its resolved Cargo closure excludes dev-link dependencies. Built outside the merge tier for a game that thrum run builds with dev, all four release exports contain no dev-link protocol code or local source/checkout paths in their binaries or bundles, and record each artifact's byte size. Guard: merge-tier export refusal and --no-dev build-plan/closure checks. Record: four-target release artifact symbol/path scan and byte-size table.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^export_guards::/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-artifacts",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
         },
         {
           "id": "WP27.2",
-          "statement": "Copied into an isolated directory with the game's folder and engine checkout unreachable, the --mac .app bundle opens and steers cleanly, and the --web folder served by a plain static server under a non-root URL subpath loads in Chrome, steers cleanly, and plays a cooked WP18 sound through Chrome's audio output from relative asset paths. Record: isolated .app and non-root Chrome traces, tapped Chrome audio output, T2 captures and recorded export sizes.",
+          "statement": "Copied into an isolated directory with the game's folder and engine checkout unreachable, the --mac .app bundle opens and steers cleanly, and the --web folder served by a plain static server under a non-root URL subpath loads in Chrome, steers cleanly, and plays a cooked WP18 sound through Chrome's sound output (verified via its output tap) from relative asset paths. Record: isolated .app and non-root Chrome traces, Chrome output tap, T2 captures and recorded export sizes.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-mac-web",
           "lock": "chrome",
           "target": "chrome-webgpu",
@@ -2079,8 +2091,8 @@
       "items": [
         {
           "id": "WP25.1",
-          "statement": "The book under docs/sdk/ builds into a standalone site folder with the generated API reference beside it; every chapter's code blocks compile and every command is an accepted thrum command; the link guard refuses any link into docs/plans/ or docs/design/ (with a planted control); every other module's maker-adjacent guide under docs/ opens with the line sending a game maker to the book and README.md's game-maker path goes to the book alone; llms.txt lists every book page once and llms-full.txt equals the generated reference with staleness refused in ./dev check-docs; and every template's AGENTS.md points to the book, llms.txt, llms-full.txt and thrum mcp. Guard: book build, compile, link, entry-point and staleness checks in check-docs.",
-          "check": "grep -q 'sdk/' docs/SESSION.md && grep -q 'sdk/' docs/SIM2D-RULES.md && grep -q 'sdk/' docs/TRANSPORT.md && grep -q 'sdk/' docs/MATCH-HOSTING.md && python3 scripts/test_sdk_guides.py --compile && ./dev check-docs",
+          "statement": "The book under docs/sdk/ builds into a standalone site folder with the generated API reference beside it; every chapter's code blocks compile and every command is an accepted thrum command; the link guard refuses any link into docs/plans/ or docs/design/ (with a planted control); each of seam ruling 15's engine guides (docs/SPRITE-SHEETS.md, docs/SPRITE-SCENES.md, docs/GAME-INTERFACE.md, docs/SOUND.md, docs/SIM3D.md, docs/SESSION.md, docs/SIM2D-RULES.md and docs/TRANSPORT.md) plus docs/MATCH-HOSTING.md opens with the line sending a game maker to the book and README.md's game-maker path goes to the book alone; llms.txt lists every book page once and llms-full.txt equals the generated reference with staleness refused in ./dev check-docs; and every template's AGENTS.md points to the book, llms.txt, llms-full.txt and thrum mcp. Guard: book build, compile, link, entry-point and staleness checks in test_sdk_guides.py and check-docs.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Book.test_standalone_book && python3 scripts/test_sdk_guides.py --compile && ./dev check-docs",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
@@ -2135,10 +2147,10 @@
         },
         {
           "id": "WP30.3",
-          "statement": "On mac-metal under thrum run --mac, the shared engine library and persistent AppKit shell keep the exact OS window number, owning PID, window frame and distinct controls-panel window number (with no new window created and the same process answering over the dev link) across a rule-constant edit, a frame-function edit, a component-field scene re-entry, a max_entities(128 -> 256) capacity increase spawning 200 shapes (with an OS window capture at rest showing all 200 committed places including entities past 128, and before/after constant-edit OS window captures at rest matching committed places while an OS key event delivered to that window drives the new constant), and a shared setting slider changed from 4.0..=14.0 ('Run speed', at 9) to 4.0..=20.0 ('Sprint speed', dragged to 20 by OS pointer in the same panel window number and matched on the tools page) and then to 4.0..=12.0 (clamped to 12 across world, panel and tools page). Enabling a thrum-engine feature in Cargo.toml prints that the engine build changed, opens a new window number and PID by ordinary entry, and a subsequent constant edit keeps that new window number and world. Save-to-play reload times for the 2D starter and 10,000-body crowd and single-binary versus two-part crowd tick cost are recorded as tripwires. Record: OS window-list and at-rest window captures, OS key/pointer traces, dev-link commits and reload/crowd tripwire timings.",
+          "statement": "Unattended on mac-metal under thrum run --mac, the shared engine library and persistent AppKit shell keep the exact CGWindowListCopyWindowInfo CGWindowNumber, owning PID, window frame and distinct controls-panel window number (with no new window created and the same process answering over the dev link) across a rule-constant edit, a frame-function edit, a component-field scene re-entry, a max_entities(128 -> 256) capacity increase spawning 200 shapes (verified at rest via committed dev-link reads and T2 engine capture, including entities past 128), and a shared setting slider declaration changed from 4.0..=14.0 ('Run speed', at 9) to 4.0..=20.0 ('Sprint speed', rebuilt in the same panel window number and matched on the tools page) and from 20 to 4.0..=12.0 (clamped to 12 across world, panel and tools page with the diagnostic naming 20 and 12). Enabling a thrum-engine feature in Cargo.toml prints that the engine build changed, opens a new window number and PID by ordinary entry, and a subsequent constant edit keeps that new window number and world. Save-to-play reload times for the 2D starter and 10,000-body crowd and single-binary versus two-part crowd tick cost are recorded as tripwires with machine load. Record: OS window-list receipts, dev-link commits, T2 captures and reload/crowd tripwire timings.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP30/check.py mac-window-reload",
           "lock": "gpu",
-          "ask": "Do the OS window-list records before and after each in-place Mac reload confirm identical CGWindowNumber, PID and frame for both the game window and the controls panel, with OS key and pointer events delivered through the window rather than injected over the dev link? Were every OS window capture's entities verified at rest across committed reads a second apart rather than held to a moving pose without ticks and fraction? Are reload latency and two-part crowd tick cost recorded with machine load?",
+          "ask": "Do the unattended OS window-list records before and after each in-place Mac reload confirm identical CGWindowNumber, PID and frame for both the game window and the controls panel, with no second game window opened and a new window number/PID opened only when Cargo.toml changes thrum-engine's features? Are reload latency and single-binary versus two-part crowd tick cost recorded with machine load?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2162,6 +2174,21 @@
           "target": "ios-sim",
           "builder_result": "open",
           "evidence": ""
+        },
+        {
+          "id": "WP30.6",
+          "statement": "ATTENDED SETUP: in a foreground thrum run --mac session (THRUM_BACKGROUND=0) on this Mac, preflighted for an unlocked awake console plus Screen Recording and Accessibility grants before taking the gpu lock: (a) OS-window pixel captures of the kept game CGWindowNumber taken with entities at rest (committed dev-link reads a second apart giving identical places) before and after a saved rule-constant edit match their respective committed places, and an OS key event delivered to that window (not sent over the dev link) is answered by a rule using the new constant; (b) across the max_entities(128 -> 256) reload spawning 200 shapes in that same CGWindowNumber, an at-rest OS-window pixel capture shows a shape at each of the 200 committed places including those beyond 128; and (c) after widening the shared setting slider from 4.0..=14.0 ('Run speed', at 9) to 4.0..=20.0 ('Sprint speed') in the kept controls-panel CGWindowNumber, dragging that slider to its far end by real OS pointer events in the panel window (not set over the dev link) commits 20 in the world and on the tools page, and narrowing to 4.0..=12.0 clamps world, panel and tools page to 12. Record: preflight receipt, OS-window pixel captures by window number at rest, and OS key/pointer traces.",
+          "inspect": "Run the foreground window driver once console wake/unlock, Screen Recording and Accessibility preflights pass (ending BLOCKED needs_access before taking gpu if unavailable), or if the console is unavailable during review inspect the retained attended window captures and preflight/event records and note so. 1. Do the at-rest OS-window captures of the kept game CGWindowNumber before and after the constant edit, and at 200 spawned shapes after max_entities(128 -> 256), show the entities at the exact places their paired one-second-apart committed reads report (including shapes beyond 128), with no moving entity held to a committed place? 2. Do the panel OS-window captures show 'Sprint speed' with 4.0..=20.0 in the same panel CGWindowNumber, dragged to 20 by real OS pointer events and then clamped to 12 after narrowing to 4.0..=12.0?",
+          "ask": "Does the attended driver preflight console unlock, Screen Recording and Accessibility before acquiring the gpu lock, and confirm that both the action key press and the panel slider drag were delivered as OS window events rather than injected over the dev link?",
+          "target": "mac-metal",
+          "needs": {
+            "type": "access",
+            "what": "Unlocked awake Mac display with Screen Recording and Accessibility permissions granted to the window-capture and input-driver process. Preflight console and grants before taking the gpu lock; the agent runs the foreground drag, key press and OS-window captures."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2175,7 +2202,7 @@
       "items": [
         {
           "id": "WP8.1",
-          "statement": "Seam ruling 5's SDK boundary rule in REPO-RULES and game_gate boundary covers every package in a games repository, under templates/ and under examples/ (rules and helper packages included, determined by location and never by dependencies) and refuses any normal, dev, build or target-specific dependency or path reaching a workspace crate under crates/ other than thrum-engine, except packages explicitly marked in .config/architecture.toml as written on the engine's own API with a reason (the proving ground, engine-API proofs under examples/, the old starter/stones/lighthouse until WP10, and v1-game until WP9). Scratch self-tests verify acceptance on thrum-engine alone and refusal across aliases, dev/build edges, and packages that drop thrum-engine while naming thrum-core. Guard: repo_check and boundary rule suite.",
+          "statement": "Seam ruling 5's SDK boundary rule in REPO-RULES and game_gate boundary covers every package in a games repository, under templates/ and under examples/ (rules and helper packages included, determined by location and never by dependencies) and refuses any normal, dev, build or target-specific dependency or path reaching a workspace crate under crates/ other than thrum-engine, except packages explicitly marked in .config/architecture.toml with a reason: the proving ground and its iPhone app (examples/v1-game and examples/v1-game-ios, or the names GAME-SPLIT WP5 gives them), engine-API proofs under examples/, the old starter/stones/lighthouse until WP10, and the showcase in thrum-games (v1-game until WP9) together with its thin thrum-app iPhone shell folder in thrum-games. Scratch self-tests verify acceptance on thrum-engine alone, scoped iPhone-shell exemption handling in a detached games repository, and refusal across aliases, dev/build edges, and packages that drop thrum-engine while naming thrum-core. Guard: repo_check and boundary rule suite.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_repo_check -k sdk_boundary && python3 scripts/repo_check.py && python3 scripts/test_repo_check.py && python3 scripts/test_game_gate.py",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2214,13 +2241,13 @@
       "items": [
         {
           "id": "WP19.1",
-          "statement": "With a physical gamepad connected to this Mac and audio output active, the preflight builds and verifies launch readiness of the 2D template game (with sound effects and layered music) and Example G's third-person 3D game (with pad steering, pitching boom camera, rumble and sound), recording the detected hardware controller, active audio output device and one-command launches for the sitting. Record: hardware pad and audio preflight receipt.",
+          "statement": "With a physical gamepad connected to this Mac and its sound output active, the preflight builds and verifies launch readiness of the 2D template game (with sound effects and layered music) and Example G's third-person 3D game (with pad steering, pitching boom camera, rumble and sound), recording the detected hardware controller, active sound output and one-command launches for the sitting. Record: hardware pad and sound-output preflight receipt.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP19/check.py preflight",
           "lock": "gpu",
           "target": "mac-metal",
           "needs": {
             "type": "hardware",
-            "what": "Connect a physical gamepad to this Mac with audio output enabled before running the sitting preflight."
+            "what": "Connect a physical gamepad to this Mac with sound output enabled before running the sitting preflight."
           },
           "builder_result": "open",
           "evidence": ""
@@ -2254,7 +2281,7 @@
       "items": [
         {
           "id": "WP9.1",
-          "statement": "In thrum-games/v1-game, the showcase game is written on the public thrum (thrum-engine) crate alone; its engine-API exemption is removed from .config/architecture.toml so WP8's SDK boundary rule holds every showcase package to thrum-engine alone; game_gate test passes for Mac and wasm32; and nothing in Thrum's frozen proving ground or registered exact baselines changes. Guard: game_gate boundary, game_gate test and repo_check.",
+          "statement": "In thrum-games/v1-game, every showcase game package is written on the public thrum (thrum-engine) crate alone and v1-game's game-package engine-API exemption is removed from .config/architecture.toml, while an explicit engine-shell exemption scoped to thrum-app (plus the local showcase package) is kept in .config/architecture.toml for the showcase's thin iPhone shell folder in thrum-games so GAME-SPLIT:WP5.2's shared-shell iPhone app passes boundary in either landing order (and if that iPhone shell folder is already present in thrum-games, its wrapper compiles for aarch64-apple-ios-sim against the SDK showcase); game_gate test passes for Mac and wasm32; and nothing in Thrum's frozen proving ground or registered exact baselines changes. Guard: game_gate boundary, game_gate test and repo_check.",
           "check": "python3 scripts/game_gate.py v1-game boundary && python3 scripts/game_gate.py v1-game test && python3 scripts/repo_check.py",
           "lock": "gpu",
           "target": "mac-metal",
@@ -2308,9 +2335,9 @@
         },
         {
           "id": "WP10.2",
-          "statement": "README.md, CONTRIBUTING.md, ./dev help, docs/README.md and docs/design/ENGINE-EXPERIENCE.md present thrum and docs/sdk/ as the one way to make a game; temporary GAME-SDK record-only and old-starter scripts tracked under scripts/ that ./dev check, CI, tracked non-plan docs and open item checks no longer call are deleted; and docs/design/maturity.json records GAME-SDK's implementation, correctness, visual and device status separately across mac-metal, chrome-webgpu, ios-sim and linux-host with nothing claimed for unrun physical iOS hardware. Guard: script-caller, SDK book guards and check-docs.",
-          "check": "sh -c 'test -d scripts && test -f docs/design/ENGINE-EXPERIENCE.md && ! git grep -n \"dev starter\" -- README.md CONTRIBUTING.md docs/design/ENGINE-EXPERIENCE.md && python3 scripts/test_sdk_guides.py --compile && python3 scripts/shape_rules.py check --rule script-caller --zero . && ./dev check-docs'",
-          "ask": "Read README.md, CONTRIBUTING.md, ./dev help, docs/README.md, docs/design/ENGINE-EXPERIENCE.md and docs/design/maturity.json, and review the whole GAME-SDK module at closeout. 1. Do all entry points and guides send a game maker exclusively to thrum and docs/sdk/, with no stale ./dev starter or cargo play instructions? 2. Were temporary GAME-SDK and old-starter record scripts under scripts/ removed cleanly without breaking ./dev check or any open item check in another module? 3. Do maturity.json's GAME-SDK rows keep implementation, correctness, visuals and device measurements honest and separate across targets?",
+          "statement": "README.md, CONTRIBUTING.md, ./dev help, docs/README.md and docs/design/ENGINE-EXPERIENCE.md present thrum and docs/sdk/ as the one way to make a game; the retired old-starter scripts scripts/check_starter_browser.mjs and scripts/check_starter_live_reload.py (with their .config/device-test-paths.tsv rows), scripts/check_sdk_fixture_arguments.py, and any temporary GAME-SDK record-only scripts added under scripts/ that ./dev check, CI, tracked non-plan docs and open item checks do not call are deleted while preserving other modules' .config/shape-baseline.json entries; and docs/design/maturity.json records GAME-SDK's implementation, correctness, visual and device status separately across mac-metal, chrome-webgpu, ios-sim and linux-host with nothing claimed for unrun physical iOS hardware. Guard: script-caller, explicit retired-script absence, SDK book guards and check-docs.",
+          "check": "sh -c 'test -d scripts && test -f .config/device-test-paths.tsv && test -f docs/design/ENGINE-EXPERIENCE.md && ! git grep -n \"dev starter\" -- README.md CONTRIBUTING.md docs/design/ENGINE-EXPERIENCE.md && test -z \"$(git ls-files scripts/check_starter_browser.mjs scripts/check_starter_live_reload.py scripts/check_sdk_fixture_arguments.py)\" && ! git grep -n \"check_starter_\" -- .config/device-test-paths.tsv && python3 scripts/test_sdk_guides.py --compile && python3 scripts/shape_rules.py check --rule script-caller && ./dev check-docs'",
+          "ask": "Read README.md, CONTRIBUTING.md, ./dev help, docs/README.md, docs/design/ENGINE-EXPERIENCE.md and docs/design/maturity.json, and review the whole GAME-SDK module at closeout. 1. Do all entry points and guides send a game maker exclusively to thrum and docs/sdk/, with no stale ./dev starter or cargo play instructions? 2. Were scripts/check_starter_browser.mjs, scripts/check_starter_live_reload.py, scripts/check_sdk_fixture_arguments.py and any temporary GAME-SDK record-only scripts under scripts/ removed cleanly (along with the retired starter rows in .config/device-test-paths.tsv) while keeping other modules' .config/shape-baseline.json allowances and open checks intact? 3. Do maturity.json's GAME-SDK rows keep implementation, correctness, visuals and device measurements honest and separate across targets?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

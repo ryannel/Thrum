@@ -1631,3 +1631,8 @@
   Reopened `WP4` in its planned slot after `WP18`, updated its Cargo selectors from `-p thrum` to
   `-p thrum-engine`, added `WP4.6` for the `3d` template and chapter, and aligned `WP15` and `WP18`
   test module names (`pad_input`, `sound_mix`) with `SPLIT-SCREEN` (`local_pads`, `local_audio`).
+- 2026-12-08 Revised `DONE.json`, `PLAN.md` and `DESIGN.md` after
+  [design review](../../../.orchestrate/evidence/GAME-SDK/design-review.md): scoped `WP10.2` script cleanup without
+  `--zero .`, split `WP18.4` (`simulator` lock) and `WP30.6` (`needs: access`), moved full `WP4.6`/`WP27.1` builds
+  out of 10 s `nextest` checks, added iPhone shell exemptions in `WP8.1`/`WP9.1`, and applied Suggestions 1–3.
+  [Details](../../../.orchestrate/evidence/GAME-SDK/design-review-52-changes.md)

@@ -83,58 +83,60 @@
 
 ## WP31 A game's tools work in a match, and set its network conditions
 
-Lift WP5.9's match read-only hold in `TestMatch` and `tools/thrum-cli` by each screen's authority, and wrap real links in `thrum-transport`'s conditioner only under `dev` (seam ruling 13).
+Lift WP5.9's match read-only hold in `TestMatch` and `tools/thrum-cli` by screen authority; wrap links in `thrum-transport`'s conditioner under `dev` only (seam ruling 13).
 
 ## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb
 
-Draw touch controls through `thrum-ui` without altering `GAME-UI`'s layout API, and wire `thrum-app`'s simulator shell and `tools/thrum-cli/src/launch` to the scene-restart payload and loopback dev link.
+Draw touch controls via `thrum-ui` without changing `GAME-UI`'s layout API; wire `thrum-app`'s simulator shell and `tools/thrum-cli/src/launch` to scene restart and loopback dev link.
 
 ## WP15 A game is played with a gamepad on the Mac and in Chrome
 
-Register any Mac pad framework or crate in `.config/architecture.toml` (seam ruling 3), bind modal navigation through `thrum-ui`'s key-to-intent table, and place tests under `pad_input` in `crates/thrum/tests/it.rs` (`SPLIT-SCREEN` WP2 reserves `local_pads`).
+Register Mac pad dependencies in `.config/architecture.toml` (seam ruling 3), bind modal navigation via `thrum-ui`'s key-to-intent table, and use test module `pad_input` (`SPLIT-SCREEN` WP2 reserves `local_pads`).
 
 ## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight
 
-Enable `sound` in `thrum-engine`'s `default` features while keeping `Audio`, `Sound`, `Music` and `TestScreen` available without it, place tests under `sound_mix` (`SPLIT-SCREEN` WP3 reserves `local_audio`), and run the simulator check outside the `chrome` lock.
+Enable `sound` by default while keeping `Audio`, `Sound`, `Music` and `TestScreen` without it; use test module `sound_mix` (`SPLIT-SCREEN` WP3 reserves `local_audio`); run Mac/Chrome (`WP18.3`, `chrome` lock) and simulator (`WP18.4`, `simulator` lock) sound-output checks separately.
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
-Add the SDK starter, stones and lighthouse as new kit games on `thrum-engine` while leaving the legacy `thrum_app::sky` scenes until WP10 (seam ruling 6), and keep stationary `MeshPlacement` size and identity-turn defaults unchanged.
+Leave legacy `thrum_app::sky` scenes until WP10 (seam ruling 6) and stationary `MeshPlacement` layout unchanged; keep `templates::` a fast merge-tier file check and run the outside-checkout `3d` template build/test in `WP4/check.py`.
 
 ## WP14 A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once
 
 ## WP16 A 3D character walks over hills, climbs steps and is stopped by walls, proved with no window
 
-Expose `Collider3d`, `Space3d`, `Level3d`, `LevelMut3d` and `Terrain::from_heights` unconditionally over `thrum-sim3d` (including `--no-default-features`) and allow `thrum-sim3d` on `thrum-engine` in `.config/architecture.toml`.
+Expose 3D space and terrain types unconditionally over `thrum-sim3d` (including `--no-default-features`) and allow `thrum-sim3d` on `thrum-engine` in `.config/architecture.toml`.
 
 ## WP17 A third-person 3D game on the Mac and in Chrome stands on the ground it draws
 
-Cook each terrain's mesh and `thrum-sim3d` heights from one source under seam ruling 9, holding live solid-shape replacements until restart while promoting texture edits live.
+Cook terrain mesh and `thrum-sim3d` heights from one source (seam ruling 9); hold live solid-shape edits until restart while promoting textures live.
 
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
 
-Use `thrum-matches`'s HTTP create/resolve protocol and `GAME-UI`'s browser clipboard route (seam ruling 14) as built.
+Use `thrum-matches`'s HTTP protocol and `GAME-UI`'s browser clipboard route (seam ruling 14) as built.
 
 ## WP27 A game is exported as a Mac app, a website folder, an Xcode project and a Linux host
 
+Keep `export_guards::` fast and `--offline` for refusals and `--no-dev` closure checks; build the four release exports and scan/size their artifacts in `WP27/check.py`.
+
 ## WP25 A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt
 
-Ask the lead to commission WP25.3's separate fresh-reader session once the built book folder is ready, and retain its transcript and built game as evidence.
+Add `Book.test_standalone_book` in `scripts/test_sdk_guides.py` for seam ruling 15's guides and `docs/MATCH-HOSTING.md`; ask the lead to commission WP25.3's fresh-reader session.
 
 ## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
 
-Keep the Mac's AppKit window, controls panel and `wgpu` device alive across game-library reloads, isolating `prefabs!` and `ids!` sets per library and repreparing capacity when `max_entities` grows.
+Precompile separate library variants for `code_reload_world::` and `code_reload_recordings::` in a `.config/nextest.toml` setup script (following `build_sdk_dev_fixtures.py` and WP21) outside the 10 s test timer. Keep `WP30.3` unattended; for `WP30.6` (`THRUM_BACKGROUND=0`), preflight unlocked console, Screen Recording and Accessibility before taking `gpu` (ending `BLOCKED needs_access` unlocked if unavailable).
 
 ## WP8 A newcomer builds a 2D game, a 3D game and an online game from the book alone
 
-Enforce seam ruling 5's location-based SDK boundary rule in `scripts/repo_check.py` and `scripts/game_gate.py`, and ask the lead to commission the three separate fresh-reader sessions (2D, 3D and online).
+Enforce seam ruling 5 in `repo_check.py` and `game_gate.py` (exempting the proving ground and its iPhone app, `examples/` engine proofs, old sky-kit scenes until WP10, and `thrum-games`'s showcase until WP9 plus its thin `thrum-app` iPhone shell); ask the lead to commission the three fresh-reader sessions.
 
 ## WP19 The owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong
 
 ## WP9 The showcase is written on the SDK, and passes the V1 exit check from the games repository
 
-Rewrite `thrum-games/v1-game` through `scripts/game_gate.py` without touching Thrum's frozen proving ground or exact baselines, drop its `.config/architecture.toml` exemption, and add a dated note to `SHOWCASE`'s V1 exit record.
+Drop `v1-game`'s game-package exemption in `.config/architecture.toml` while retaining a scoped `thrum-app` exemption for `thrum-games`'s thin iPhone shell folder (keeping it compiling for `aarch64-apple-ios-sim` if already moved by `GAME-SPLIT` WP5).
 
 ## WP10 The SDK is the one way to make a game: the old kit is gone and the engine's guides point at it
 
-Remove the legacy `thrum_app::sky` starter, stones and lighthouse scenes, `./dev starter`, the `cargo play` alias and unreferenced `GAME-SDK` record scripts; keep `./dev scene` or `thrum_app::sky` only if another module's engine proof or open check still calls it, naming those callers in `LOG.md`.
+Delete `scripts/check_starter_browser.mjs`, `scripts/check_starter_live_reload.py` (and their `.config/device-test-paths.tsv` rows), `scripts/check_sdk_fixture_arguments.py` and uncalled `GAME-SDK` record scripts while preserving other modules' `.config/shape-baseline.json` `script-caller` entries; name any remaining `thrum_app::sky` or `./dev scene` engine-proof callers in `LOG.md`.
