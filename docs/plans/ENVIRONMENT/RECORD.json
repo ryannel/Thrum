@@ -144,7 +144,7 @@
         {
           "verdict": "fail",
           "commit": "682e5a625fbb0ee35490b5dcec5df96948fb593e",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -203,6 +203,61 @@
             "turns": 1
           },
           "at": "2026-12-08T17:40:03Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7ca400e6897d4465d87c4023f29ccd16a42484f7",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "LowMist pockets lie behind the central ridge so no low mist pools on the visible valley floor",
+              "item": "WP2.1",
+              "repeat": true
+            },
+            {
+              "name": "Chrome LowMist leaves the visible valley floor below the landmark bare",
+              "item": "WP2.2",
+              "repeat": true
+            },
+            {
+              "name": "ForestMist rows[4] stamps coarse 8x8-pixel froxel grid bullseyes across the foreground spur in LowMist",
+              "item": "WP2.1",
+              "different": "Review 1 had no mist in front of the central ridge; the new rows[4] pocket sits on the near rocky spur (x in [-380, +60], dist 220-390 m) with 7.5x higher liquid water (0.00095) inside the 160x90x40 view-volume froxel grid, stamping dark circular 8x8-pixel grid holes around foreground props and slope steps.",
+              "repeat": false
+            },
+            {
+              "name": "Chrome ForestMist rows[4] stamps coarse 8x8-pixel froxel grid bullseyes across the foreground spur in LowMist",
+              "item": "WP2.2",
+              "different": "Review 1 had no mist in front of the central ridge on Chrome; the new rows[4] pocket sits on the near rocky spur inside the 160x90x40 view-volume froxel grid with liquid_water 0.00095, stamping dark circular 8x8-pixel grid holes across the foreground slope.",
+              "repeat": false
+            },
+            {
+              "name": "ForestMist rows[4] regresses WP1 forest-day lookout low mist with foreground froxel grid bullseyes",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails visual inspection on both Mac Metal (`WP2.1`) and hardware Chrome WebGPU (`WP2.2`), and introduces a visual regression on `WP1`'s `forest-day` lookout view outside WP2's items (`WP2.3`\u2013`WP2.6` pass, and five of Review 1's seven Must Fix findings are resolved). Restoring `DeviceProfile::Portable` to `wgpu::Limits::default()`, enabling the stratiform overcast deck for `Overcast`/`Rain`, removing the constant night-rain emission floor, and converting `RateHistory`/`RingProfile` to the physical `60 mm/h` solar-time rain rate all succeeded on both targets. However, the new valley-floor `LowMist` pocket (`rows[4]` at `centre = [-160, 40], radius = [220, 180]`) still misses the actual visible flat canyon floor (`x \u2248 -520..-980`), leaving the valley floor below the central ridge bare while stamping coarse `8\u00d78`-pixel froxel grid bullseyes across the steep foreground rocky spur in both WP2's `LowMist` and WP1's `forest-day` lookout passage.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 27629119,
+            "output": 119937,
+            "turns": 1
+          },
+          "at": "2026-12-08T22:43:01Z"
         }
       ],
       "authorised": {
