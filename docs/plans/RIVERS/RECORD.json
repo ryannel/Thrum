@@ -1213,12 +1213,12 @@
       ]
     },
     "WP7": {
-      "definitions": "1e13bf39a02c9e2d2a7853662d53f4b40494c61f2e06c32cc6868b5dd8dbf627",
+      "definitions": "1e6a79ff7c1dd8230e113427a0134a3511ba106eba18b1eb45b47b5c8f79aeab",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 4 Must Fix find",
-        "at": "2026-11-27T22:21:33Z"
+        "task": "Lead decision (08 Dec), within the forest valley showcase goal: park the waterfall. RIVERS WP6 stopped unmerged under it",
+        "at": "2026-12-08T05:16:55Z"
       },
       "ends_stretch": true
     },
@@ -1809,11 +1809,15 @@
     {
       "task": "RIVERS WP6 (the waterfall rolls over the rock into white water) is blocked needs_context since 1 Dec: WP13's diagnostic passed but its single trial (6b3937d8e, park/rivers-wp13-trial) still failed the flank on Metal and Chrome, and no next candidate is authorised. The owner earlier said 'keep trying, pass it to a planner and see if they can help', and the forest valley showcase (docs/design/NEXT-GOAL-FOREST-SHOWCASE.md) wants a small river. Read .orchestrate/evidence/RIVERS/WP6-handoff.md, including its planner follow-up: one geometric transition sampled by both the chart-material approach and the airborne sheet, outer seams behind rock on the real bank-to-flank track, the marker repair as a prerequisite, and depth/position/tangent continuity checks on the recorded transects. Authorise one bounded next candidate with a clear stop rule, or reshape WP6 so the valley's river can ship at a plausible shipped-game look (the owner's bar is plausible, not exact references).",
       "at": "2026-12-07T17:43:20Z"
+    },
+    {
+      "task": "Lead decision (08 Dec), within the forest valley showcase goal: park the waterfall. RIVERS WP6 stopped unmerged under its bounded stop rule: the post-WP13 candidate 15ddd6fcc and its one repair round 9ec30d6ac were both rejected by clean-context WP6.14 evaluation on Metal and Chrome (handoff .orchestrate/evidence/RIVERS/WP6-handoff.md; work kept on park/rivers-wp6-post-wp13 and build/rivers-d8). The showcase goal (docs/design/NEXT-GOAL-FOREST-SHOWCASE.md) asks for a small river flowing through the scene, not a waterfall. Park WP6 and WP11 with a reopen condition (a fresh approach after the showcase ships, resuming from park/rivers-wp6-post-wp13 and the WP6 handoff). Keep WP7's visitor controls and motion checks, but take the waterfall out of WP7 and anything else that waits on WP6, so the river work and the modules waiting on Rivers can go on. Change nothing else.",
+      "at": "2026-12-08T05:16:55Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-07T17:43:20Z"
+    "at": "2026-12-08T05:16:55Z"
   },
   "design_history": [
     {
