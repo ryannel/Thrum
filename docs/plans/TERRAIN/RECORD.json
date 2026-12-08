@@ -26,7 +26,56 @@
   "work_packages": {
     "WP1": {
       "definitions": "0526abdbca3ca674bafa8b7ac2e93f1c8f45471b4b718f739013d7e578579cdf",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a7aa198c681c7264fd0d2b9576f388a6ccb710d1",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Shoulder-opening walk climbs behind a close 2 m-grid ridge wall that re-occludes the revealed summit for 4 s on Mac Metal",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Shoulder-opening walk climbs behind a close 2 m-grid ridge wall that re-occludes the revealed summit for 4 s on Chrome WebGPU",
+              "item": "WP1.2",
+              "repeat": false
+            },
+            {
+              "name": "Self-shadowed near rocky shoulder and close slopes read as soft 17 cm-texel mottled heightfield without rock relief on Mac Metal",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Self-shadowed near rocky shoulder and close slopes read as soft 17 cm-texel mottled heightfield without rock relief on Chrome WebGPU",
+              "item": "WP1.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails visual review on both native Mac Metal (`WP1.1`) and hardware Chrome WebGPU (`WP1.2`), while its fine-ground collision, LOD edge closure, temporal correspondence invalidation (`WP1.3`) and capture-off route-cost and preload byte reconciliations (`WP1.4`, `WP1.5`) pass. On the second walk (`shoulder-opening`), after the near rocky shoulder clears to reveal the distant sunset peak around `t = 14 s`, segment `(89, 29) \u2192 (105, 5)` (`t = 19\u201323 s`) drives the walker straight behind a 4\u20136 m-away foreground spur crest that fills two-thirds of the screen with blurry `16.7 cm/texel` blotches and a ~300 px ruler-straight 2 m-grid polygonal V-kink, completely re-occluding the valley and revealed summit for four seconds before popping over onto the overlook. In addition, the self-shadowed near rocky shoulder (53\u201363 m away) and foreground slopes (2\u201325 m away) still read as soft, mottled heightfield meshes rather than shipped bare mountain rock and scree.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 26701268,
+            "output": 129903,
+            "turns": 1
+          },
+          "at": "2026-12-08T07:08:15Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "TERRAIN WP1 needs something no plan provides yet. The builder wrote: Commission a cooked terrain material path that adds",

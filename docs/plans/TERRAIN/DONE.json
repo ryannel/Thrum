@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk from the riverbed to a mountain overlook",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP3",
         "CONTENT-LOOP:WP9",
@@ -17,20 +17,20 @@
           "statement": "The open bank and the approach through the planned tree opening frame two distinct sunset views. The reconstructed ground stays continuous through refinement and coarsening.",
           "target": "mac-metal",
           "inspect": "Walk both saved approaches on native Mac. Inspect T2 fixed views and realtime reconstructed motion at normal size. 1. Do both walks read as a shipped mountain valley with depth from the foreground to the sunset ridge? 2. On the open bank can you see along the bend to successive ridges, and on the second walk does a near shoulder frame and then reveal the far ridge at the planned opening? 3. At the tile's recorded change to finer detail on approach and coarser detail on retreat, do neighbouring edges meet and does the moving ground stay free of a trailing or doubled contour?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.1.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md"
         },
         {
           "id": "WP1.2",
           "statement": "The open bank and the approach through the planned tree opening frame two distinct sunset views. The reconstructed ground stays continuous through refinement and coarsening.",
           "target": "chrome-webgpu",
           "inspect": "Walk both saved approaches on hardware Chrome. Inspect T2 fixed views and realtime reconstructed motion at normal size. 1. Do both walks read as a shipped mountain valley with depth from the foreground to the sunset ridge? 2. On the open bank can you see along the bend to successive ridges, and on the second walk does a near shoulder frame and then reveal the far ridge at the planned opening? 3. At the tile's recorded change to finer detail on approach and coarser detail on retreat, do neighbouring edges meet and does the moving ground stay free of a trailing or doubled contour?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.2.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -39,8 +39,8 @@
           "ask": "Compare ground and SIM-3D contacts at the riverbed, both banks and the shared tile edge before and after the level change. Do they stay on the pinned fine triangles, does the drawn bank retain its contour, and do both queries miss just outside the valley? For the tile that actually refines and coarsens, does each changed submission deliver invalid history to reconstruction, with rigid history available again on the next submitted view of the same surface?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.3.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -49,8 +49,8 @@
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP1 mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP1/mac-metal-route-cost.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -59,12 +59,34 @@
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP1 chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP1/chrome-webgpu-route-cost.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Shoulder-opening walk climbs behind a close 2 m-grid ridge wall that re-occludes the revealed summit for 4 s on Mac Metal",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "Shoulder-opening walk climbs behind a close 2 m-grid ridge wall that re-occludes the revealed summit for 4 s on Chrome WebGPU",
+          "item": "WP1.2",
+          "repeat": false
+        },
+        {
+          "name": "Self-shadowed near rocky shoulder and close slopes read as soft 17 cm-texel mottled heightfield without rock relief on Mac Metal",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "Self-shadowed near rocky shoulder and close slopes read as soft 17 cm-texel mottled heightfield without rock relief on Chrome WebGPU",
+          "item": "WP1.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
