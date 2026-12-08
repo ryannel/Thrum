@@ -77,12 +77,13 @@ BANKS = (
     ),
     (
         # Asymmetric bank with a broad multi-lobed cumulus base and staggered
-        # rounded towers. Avoids a straight diagonal ridge, downward V-tip
-        # stalactites, or flat ceiling clipping.
+        # rounded towers tapering naturally toward their domes without a
+        # pinched neck or flared anvil cap.
         ((-.06, .24, .02), (.62, .17, .48)),
-        ((-.44, .26, -.26), (.32, .18, .31)),
-        ((-.30, .42, -.28), (.31, .25, .30)),
-        ((-.44, .50, -.30), (.24, .22, .26)),
+        ((-.42, .26, -.24), (.34, .18, .32)),
+        ((-.34, .37, -.24), (.34, .24, .32)),
+        ((-.32, .49, -.22), (.26, .20, .26)),
+        ((-.28, .58, -.20), (.19, .15, .20)),
         ((-.10, .34, -.06), (.34, .19, .31)),
         ((.12, .39, .14), (.32, .22, .32)),
         ((.26, .48, .24), (.30, .26, .29)),
@@ -92,21 +93,20 @@ BANKS = (
         ((-.22, .26, .28), (.29, .16, .25)),
     ),
     (
-        # Wet-interior cumulus bank with staggered, billowy shoulders separated
-        # by recessed pockets and a thin, attached transmitting tongue.
-        ((.08, .28, .02), (.46, .18, .38)),
-        ((-.24, .30, .14), (.32, .19, .30)),
-        ((-.36, .45, .14), (.28, .26, .28)),
-        ((-.42, .54, .06), (.24, .23, .26)),
-        ((-.28, .61, .02), (.22, .20, .23)),
-        ((-.10, .42, .06), (.28, .22, .26)),
-        ((.14, .46, -.12), (.34, .24, .30)),
-        ((.28, .50, -.22), (.29, .25, .28)),
-        ((.34, .60, -.18), (.22, .20, .23)),
-        ((.32, .31, .14), (.32, .17, .26)),
-        ((.50, .34, .20), (.26, .15, .20)),
-        ((-.30, .27, -.24), (.24, .18, .22)),
-        ((-.52, .30, -.14), (.26, .14, .20)),
+        # Wet-interior cumulus bank with tall billowy crowns (radius[1] >= 0.28
+        # so plume_buds sculpts multi-scale cauliflower shoulders and pockets)
+        # and an attached tongue tapering cleanly into a transmitting fringe.
+        ((.00, .27, .02), (.44, .19, .38)),
+        ((-.22, .38, -.08), (.30, .29, .28)),
+        ((-.36, .48, .10), (.28, .29, .28)),
+        ((-.12, .52, .06), (.26, .28, .26)),
+        ((.18, .48, -.14), (.32, .30, .30)),
+        ((.32, .58, -.12), (.22, .20, .23)),
+        ((.06, .34, -.24), (.28, .22, .26)),
+        ((.32, .30, .16), (.30, .18, .26)),
+        ((.48, .33, .18), (.24, .15, .20)),
+        ((-.42, .34, -.06), (.26, .16, .22)),
+        ((-.58, .35, -.18), (.34, .15, .25)),
     ),
 )
 
@@ -180,32 +180,21 @@ def smooth(t):
 
 def rising_bank_voxel(rolled_bank, noise):
     def sample(profile, x, y, z):
-        # Keep rolled cumulus billowing across the bank body and underside,
-        # carve a deeper pocket between the front and rear shoulders, and
-        # extend a physically thin, continuous wispy tongue from the shaded
-        # root so sky shows cleanly through the tongue before its tip.
+        # Keep rolled cumulus billowing across the bank body and underside
+        # without carving a smooth laminar groove. Taper the attached outer
+        # tongue continuously into the semi-transparent erosion band so
+        # background sky shows through before the tip with no detached specks.
         base = rolled_bank(profile, x, y, z)
-        # Carve an organic underside recess along the front-left flank so
-        # sunlit shoulders fold into genuine sheltered pockets.
-        recess_d = sqrt(((x + .18) / .24) ** 2 + ((y - .26) / .16) ** 2 + ((z + .10) / .22) ** 2)
-        recess = 1.0 - .62 * (1.0 - smooth((recess_d - .45) / .65))
-        body = base * recess
-        # Taper the dense root smoothly into the outer tongue region.
-        along = smooth((-x - .36) / .16)
+        along = smooth((-x - .34) / .28)
         below = smooth((.54 - y) / .14)
-        outside = smooth((.12 - z) / .20)
-        body *= 1.0 - .88 * along * below * outside
-        # Add a physically thin (vertical radius ~0.044), continuous wispy
-        # tongue sheet attached to the shaded root (-0.40..-0.86, z -0.02..-0.42).
-        # Modulating right across the erosion threshold (0.22..0.29) lets blue
-        # sky show cleanly through the outer tongue before its tip.
-        ty = y - (.295 + .022 * noise(5.5 * x, 4.0 * y, 5.5 * z))
-        sheet_d = sqrt(((x + .60) / .28) ** 2 + (ty / .046) ** 2 + ((z + .21) / .21) ** 2)
-        wisp = .5 + .5 * noise(8.5 * x + 2.3, 12.0 * y, 8.5 * z - 1.7)
-        sheet_env = 1.0 - smooth((sheet_d - .34) / .66)
-        border = min(max(0.0, 1.0 - (x * x + z * z)), 2.0 * (1.0 - y))
-        sheet = 255.0 * (.245 + .075 * wisp) * sheet_env * smooth(border / .18)
-        return round(min(255.0, max(body, sheet)))
+        outside = smooth((.20 - z) / .22)
+        taper = along * below * outside
+        # Monotonically grade the outer half of the attached tongue across the
+        # fair-weather erosion band so transmittance rises smoothly from the
+        # shaded root to the tip with zero mid-tongue gap or detached islands.
+        tip = smooth((-x - .62) / .16)
+        scale = 1.0 - .835 * taper - .22 * taper * tip
+        return round(base * max(0.0, scale))
 
     return sample
 
@@ -302,7 +291,7 @@ def bake():
     leewards = plume_buds(LEEWARDS, 3)
     for index, bank in enumerate(BANKS):
         # Retain the lower folds on the rolled profiles in their shared grid.
-        sample = {0: rolled_bank, 2: rolled_bank, 6: rising_bank}.get(index, voxel)
+        sample = {0: rolled_bank, 2: rolled_bank, 5: rolled_bank, 6: rising_bank}.get(index, voxel)
         profile = plume_buds(bank, index)
         def at(x, y, z):
             folded = folded_underside(noise, x, y, z, index)
