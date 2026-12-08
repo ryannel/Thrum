@@ -1214,7 +1214,82 @@
     },
     "WP7": {
       "definitions": "1e6a79ff7c1dd8230e113427a0134a3511ba106eba18b1eb45b47b5c8f79aeab",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "0e3beef76bb348d14c02d2f96993ac60db163b6e",
+          "review": ".orchestrate/evidence/RIVERS/WP7-review.md",
+          "items": {
+            "WP7.1": "fail",
+            "WP7.2": "fail",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "fail",
+            "WP7.7": "fail",
+            "WP7.8": "fail",
+            "WP7.9": "pass",
+            "WP7.10": "fail",
+            "WP7.11": "fail"
+          },
+          "findings": [
+            {
+              "name": "river.enabled erases receiving lake and sea and leaves river queries/caustics live",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "river.enabled and river.flow_bands leave GPU body queries out of sync with drawn water",
+              "item": "WP7.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome river-all toggle erases lake and nearshore sea and leaves dry-bed caustics and floats",
+              "item": "WP7.8",
+              "repeat": false
+            },
+            {
+              "name": "underwater overhead surface clips to a bright viewport rectangle with scanline bands",
+              "item": "WP7.7",
+              "repeat": false
+            },
+            {
+              "name": "docs/sdk/water.md river walkthrough names non-existent types and wrong signatures",
+              "item": "WP7.10",
+              "repeat": false
+            },
+            {
+              "name": "WP7.2 motion takes lack realtime TAAU sequences on Chrome and Mac",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "WP7.6 stream foam is evicted by mouth teleport and fully shaded cool blue at sunset",
+              "item": "WP7.6",
+              "repeat": false
+            },
+            {
+              "name": "E1.rivers maturity ledger claims unproved controls, underwater crossings and Chrome TAAU takes",
+              "item": "WP7.11",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails review because toggling `river.enabled` off erases the receiving Island Lake and nearshore Sea while leaving river queries, floats and animated caustics live on dry ground (`WP7.1`, `WP7.2`, `WP7.8`), disabling `river.flow_bands` leaves GPU body queries evaluating flow bands that the drawn surface suppresses (`WP7.1`), the underwater overhead surface breaks into a bright screen-space rectangular cutout with horizontal scanline bands in both shallow pools (`WP7.7`), `WP7.6` evicts stream foam by teleporting 180 m to the mouth and never shows warm sunlit sunset foam, `WP7.2` lacks real `realtime` TAAU motion sequences on Chrome and Mac, and `docs/sdk/water.md` documents non-existent river API types and signatures (`WP7.10`, plus overclaiming in `WP7.11`). Lent Sun-visibility shading (`WP7.3`, `WP7.4`), calm flow-band riffle caustics (`WP7.5`), and the paired 2560\u00d71440 GPU and island CPU cost records (`WP7.9`) pass cleanly on both code and visual inspection.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 20337910,
+            "output": 129040,
+            "turns": 1
+          },
+          "at": "2026-12-08T16:33:24Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Lead decision (08 Dec), within the forest valley showcase goal: park the waterfall. RIVERS WP6 stopped unmerged under it",
