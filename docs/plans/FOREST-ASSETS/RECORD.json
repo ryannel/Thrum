@@ -355,7 +355,7 @@
         {
           "verdict": "fail",
           "commit": "f1516aa172d458473b6ab698a844dc665dd97bee",
-          "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review-3.md",
           "items": {
             "WP3.1": "fail",
             "WP3.2": "fail",
@@ -399,6 +399,30 @@
             "turns": 1
           },
           "at": "2026-12-08T01:28:54Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "da1765e4fdc417dcd6fd06543b1cc16c2c19ae7d",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass"
+          },
+          "summary": "WP3 passes all three items (`WP3.1`, `WP3.2`, `WP3.3`). On both Mac Metal and hardware Chrome WebGPU at normal `1280 \u00d7 720` gameplay size, the basis-driven perched wing fold (`0.1824 m` deformed width, dark-umber dorsal rump, primary tips converging over the rufous tail) and the welded Laplacian-smoothed deer mandible eliminate the round-3 upright butterfly wing walls, bare white rump gap and detached see-through `deer_jaw` rod while preserving grounded 4-beat walking, smooth braking into braced drinking, and smooth takeoff, flapping and soaring glide. Two fresh offline credential-free restores (`TRIPO_API_KEY` unset) deterministically reproduced portable generation-1 root `e865a996d2d249923a46bed59e31a5a7f7d6547b436b01c404a22b9acede1297` and all 16 pinned MIT-licensed products on both targets with all rights-limited candidates excluded.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11501789,
+            "output": 80111,
+            "turns": 1
+          },
+          "at": "2026-12-08T07:08:39Z"
         }
       ],
       "authorised": {
@@ -428,6 +452,13 @@
           "output": 347603,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "da1765e4fdc417dcd6fd06543b1cc16c2c19ae7d",
+        "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md",
+        "checked": "ead990baa147013caccaeb12b556cae2d3c97632",
+        "at": "2026-12-08T07:08:39Z"
       }
     },
     "WP4": {

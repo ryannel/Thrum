@@ -174,7 +174,7 @@
     {
       "id": "WP3",
       "name": "See a deer and bird move under the valley light",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "FAUNA:WP1"
       ],
@@ -187,7 +187,7 @@
           "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair3/inspection.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         },
         {
@@ -197,7 +197,7 @@
           "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair3/inspection.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         },
         {
@@ -212,31 +212,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Perched hawk folded wings arch upright above the back and expose an unpainted white rump gap above the tail on Mac Metal",
-          "item": "WP3.1",
-          "different": "The round-2 downward primary spikes hanging to y = 0.0568 m across the yellow legs and vertical covert striping were fixed (min_y = 0.156 m), but FOLDED_WING pitches the -X wing chord upward (sh_twist = -0.88 rad against root_pitch = +0.46 rad, wrist at y = 0.338 m) so both folded wing slabs stand upright up to y = 0.4126 m above the shoulders while exposing a bare cream-white dorsal rump cylinder (split_y = 0.255) and open sky gap above the y = 0.160 m tail.",
-          "repeat": false
-        },
-        {
-          "name": "Unwelded deer_jaw rod bisects the closed snout and opens a see-through cheek gap during drink sips on Mac Metal",
-          "item": "WP3.1",
-          "repeat": true
-        },
-        {
-          "name": "Perched hawk folded wings arch upright above the back and expose an unpainted white rump gap above the tail on Chrome WebGPU",
-          "item": "WP3.2",
-          "different": "The round-2 downward primary spikes hanging to y = 0.0568 m across the yellow legs and vertical covert striping were fixed (min_y = 0.156 m), but FOLDED_WING pitches the -X wing chord upward (sh_twist = -0.88 rad against root_pitch = +0.46 rad, wrist at y = 0.338 m) so both folded wing slabs stand upright up to y = 0.4126 m above the shoulders while exposing a bare cream-white dorsal rump cylinder (split_y = 0.255) and open sky gap above the y = 0.160 m tail.",
-          "repeat": false
-        },
-        {
-          "name": "Unwelded deer_jaw rod bisects the closed snout and opens a see-through cheek gap during drink sips on Chrome WebGPU",
-          "item": "WP3.2",
-          "repeat": true
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     }
   ]
 }
