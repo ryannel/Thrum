@@ -178,9 +178,9 @@ struct CloudBankSun {
 // gauges broader escape to open sky. Returns (near_density, near_tau, far_tau).
 fn cloud_sky_depth(point: vec3<f32>, direction: vec3<f32>, footprint: f32) -> vec3<f32> {
     let reach = min(560.0, max(0.0, cloud.heights.y - point.y) / max(direction.y, 0.25));
-    let front = min(115.0, reach);
+    let front = min(72.0, reach);
     let tail = reach - front;
-    let near = cloud_density(point + direction * (0.55 * front), max(footprint, 18.0));
+    let near = cloud_density(point + direction * (0.55 * front), max(footprint, 14.0));
     let far = cloud_coarse_column(point + direction * (front + 0.5 * tail),
                                   max(footprint, 0.26 * tail)).x;
     return vec3(near, near * front, far * tail);
@@ -213,43 +213,47 @@ fn cloud_daylight_source(point: vec3<f32>, world: vec3<f32>, footprint: f32, dis
     }
     let endpoint = world + direction * marched;
     let sun_depth = front + cloud_sun_depths(endpoint, endpoint.y).x + fog_depth;
-    let beam = cloud_solar_beam(phases, sun_depth, cloud.scattering.xyz);
+    // Attenuate strong Mie forward-scatter phase peaks before exponential
+    // solar attenuation so sunlit billow gradients (sun_depth = 0..4) remain
+    // sculpted on close backlit banks without clipping SDR white.
+    let phase_cap = vec2(0.042, 0.040);
+    let capped_xy = phases.xy
+        * inverseSqrt(vec2(1.0) + (phases.xy / phase_cap) * (phases.xy / phase_cap));
+    let beam = cloud_solar_beam(vec3(capped_xy, phases.z), sun_depth, cloud.scattering.xyz);
 
     // In a sheltered recess all sky paths cross nearby material. On an exposed
     // shoulder or protruding leeward billow at least one flank opens toward sky.
     var sky_access = 0.34;
     var billow_relief = 0.65;
     if local > 0.0 {
-        let up = vec3(0.0, 0.78, 0.0);
+        let up = vec3(0.0, 0.58, 0.0);
         let left = cloud_sky_depth(point, normalize(up + across), footprint);
         let right = cloud_sky_depth(point, normalize(up - across), footprint);
-        let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, 1.05, -direction.z)), footprint);
+        let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, 0.35, -direction.z)), footprint);
         let escape = (cloud_sky_open(left) + cloud_sky_open(right) + cloud_sky_open(lee)) / 3.0;
-        let near_min = min(lee.x, min(left.x, right.x));
+        let side_min = min(left.x, right.x);
         let near_avg = (left.x + right.x + lee.x) / 3.0;
-        let slope = (extinction - mix(near_avg, near_min, 0.45)) / max(extinction, 0.12 * cloud.physical.x);
-        let shoulder = smoothstep(-0.40, 0.80, slope);
+        let slope = (extinction - mix(near_avg, side_min, 0.35)) / max(extinction, 0.10 * cloud.physical.x);
+        let shoulder = smoothstep(-0.35, 0.72, slope);
         sky_access = mix(sky_access, escape, local);
         billow_relief = mix(billow_relief, shoulder, local);
     }
     let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
     let fringe = 1.0 - smoothstep(0.035, 0.55, profile);
-    // Soft-compress strong Mie forward peaks so sunlit billow relief on close
-    // backlit banks does not clip to flat white, and damp unattenuated forward
-    // blowout on optically thin fringes so background sky shows through.
-    let soft_beam = beam / (1.0 + 11.0 * beam);
+    // Damp unattenuated forward blowout on optically thin fringes so
+    // background sky shows through the outer overhang.
     let thin_damp = 1.0 - 0.82 * exp(-0.9 * sun_depth) * fringe;
     // Keep exposed shoulders crisp and bright while modulating deeper scatter
     // and sky fill by local sky access and billow relief so sheltered recesses
     // and leeward undersides carve real cumulus depth.
-    let relief = mix(0.46, 1.24, billow_relief);
+    let relief = mix(0.38, 1.32, billow_relief);
     let scatter = 0.0014
         + (0.014 * exp(-0.032 * sun_depth) + 0.022 * exp(-0.15 * sun_depth)) * (0.20 + 0.80 * sky_access) * relief
         + 0.028 * exp(-0.52 * sun_depth) * thin_damp;
     let sky_fill = (0.05 + 0.50 * sky_access * (0.62 + 0.38 * fringe)) * relief;
     let lower_fill = (0.04 + 0.16 * sky_access) * mix(0.65, 1.15, billow_relief);
     let ambient = sky_fill * cloud_ambient[0].rgb + lower_fill * cloud_ambient[1].rgb;
-    return solar * (soft_beam * thin_damp + scatter) + ambient;
+    return solar * (beam * thin_damp + scatter) + ambient;
 }
 
 fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32) -> CloudBankSun {

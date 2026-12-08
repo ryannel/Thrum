@@ -93,21 +93,22 @@ BANKS = (
         ((-.22, .26, .28), (.29, .16, .25)),
     ),
     (
-        # Multi-lobed cumulus bank with distinct staggered domes separated by
-        # real vertical saddles (rx >= 0.20, ry >= 0.28 so plume_buds sculpts
-        # cauliflower shoulders and recessed pockets) and an attached outer -x
-        # tongue that thins continuously into sky before its tip with no specks.
-        ((.06, .24, .02), (.44, .16, .36)),
+        # Multi-lobed cumulus bank with bridged staggered domes (rx >= 0.20,
+        # ry >= 0.28 so plume_buds sculpts cauliflower shoulders and recessed
+        # pockets), a stepped -x shoulder descending into the tongue root, and
+        # an attached outer -x tongue that thins into sky with no specks.
+        ((.06, .24, .02), (.45, .17, .36)),
         ((.38, .44, -.04), (.24, .30, .28)),
-        ((.34, .60, -.12), (.19, .26, .24)),
-        ((.42, .34, .22), (.22, .22, .24)),
-        ((-.06, .48, -.08), (.22, .32, .26)),
-        ((-.08, .66, -.06), (.18, .26, .22)),
-        ((.08, .36, -.28), (.20, .24, .22)),
-        ((-.14, .36, .20), (.22, .24, .24)),
-        ((.18, .32, .16), (.20, .20, .22)),
-        ((-.30, .30, -.14), (.22, .20, .20)),
-        ((-.44, .34, -.15), (.22, .15, .15)),
+        ((.34, .56, -.10), (.21, .28, .24)),
+        ((.40, .34, .22), (.22, .22, .24)),
+        ((.16, .43, .04), (.25, .29, .26)),
+        ((-.02, .48, -.06), (.22, .31, .25)),
+        ((-.02, .62, -.04), (.21, .29, .23)),
+        ((.05, .40, -.26), (.22, .28, .22)),
+        ((-.12, .36, .20), (.21, .24, .24)),
+        ((-.18, .42, -.06), (.20, .28, .22)),
+        ((-.30, .31, -.14), (.21, .19, .19)),
+        ((-.43, .34, -.15), (.21, .14, .14)),
     ),
 )
 
@@ -197,18 +198,17 @@ def rising_bank_voxel(noise):
         fill = .28 + .72 * smooth((y - .085 - .17 * fold) / .25)
         depth = max(inside(point, centre, radius) for centre, radius in profile)
         border = min(max(0.0, 1.0 - (x * x + z * z)), 2.0 * (1.0 - y))
-        # Use a softer depth ramp (/ 0.60) so the outer shell of the close
-        # bank stays in the 128^3 shape_noise cauliflower erosion sweet spot
-        # (profile 0.35..0.80) instead of saturating to a smooth 1.0 skin.
-        base = fill * 255.0 * min(1.0, max(0.0, min(depth, border) / .60))
-        # Monotonically thin the attached outer tongue (-x > 0.18) into the
-        # genuinely transmitting regime (T_near ~ 0.30..0.75 across 50-70 px
-        # before the tip) while keeping the shaded root solidly attached.
+        # Keep the body depth ramp steep (/ 0.35, matching rolled_bank_voxel)
+        # so the outer shell sits in 128^3 shape_noise's crisp cauliflower
+        # erosion band rather than below PLUME_COHERENCE_RANGE, and apply the
+        # gentle thinning taper strictly on the passing -x tongue (x < -0.18).
         along = smooth((-x - .18) / .18)
-        below = smooth((.72 - y) / .16)
+        below = smooth((.66 - y) / .16)
         outside = smooth((.24 - z) / .24)
         taper = along * below * outside
-        tip = smooth((-x - .50) / .14)
+        ramp = .35 + .25 * taper
+        base = fill * 255.0 * min(1.0, max(0.0, min(depth, border) / ramp))
+        tip = smooth((-x - .48) / .14)
         scale = (1.0 - .75 * taper) * (1.0 - .85 * taper * tip)
         return round(base * max(0.0, scale))
 
