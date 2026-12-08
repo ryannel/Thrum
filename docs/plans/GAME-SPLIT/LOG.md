@@ -80,3 +80,14 @@
   on Metal, and the game-name check found zero violations. The browser and simulator
   boundary evidence records which qualification hooks each build exposes.
   [WP3 proof](../../../.orchestrate/evidence/GAME-SPLIT/WP3/resumed/README.md)
+- 2026-12-08 WP4 moved the V1 showcase game to `/Users/ryannel/Workspace/thrum-games`
+  (single root commit `be4e283`, no remote, no proving code, depending only on
+  `../../thrum/crates/*`). Removed game-only exit configuration and baselines from Thrum,
+  forwarded `scripts/run_v1_showcase.py` to `scripts/game_gate.py v1-game`, documented
+  `examples/v1-game` as the proving ground with frozen qualification content, updated
+  `.config/architecture.toml` and `scripts/repo_check.py` to refuse in-workspace game
+  declarations, and updated `scripts/exact_baselines.py` (with refreshed pins) to pass
+  `THRUM_GAMES` to child commands. Verified WP4.1–WP4.7 through `game_gate.py`,
+  `repo_check.py`, and `exact_baselines.py verify --full` with `THRUM_GAMES=/var/empty/no-games-repository`,
+  and added a dated function-and-image-agreement note to `.orchestrate/evidence/SHOWCASE/V1-EXIT.md`.
+  [WP4 evidence](../../../.orchestrate/evidence/GAME-SPLIT/WP4/README.md)
