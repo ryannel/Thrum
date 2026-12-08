@@ -206,7 +206,7 @@
     {
       "id": "WP7",
       "name": "A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The local Compute Engine stand-in accepts the documented zonal requests. The proof host supplies the certificate and runs the match independently of the service, just as a player with a live invite needs.",
       "items": [
         {
@@ -216,7 +216,7 @@
           "target": "stand_in:google-cloud",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP7/review-fix.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md"
         },
         {
@@ -252,19 +252,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The native stand-in rejects its configured default zone",
-          "item": "WP7.1",
-          "repeat": false
-        },
-        {
-          "name": "Recovery publishes an unissued invite after the creator is gone",
-          "item": "WP7.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

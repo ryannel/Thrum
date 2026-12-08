@@ -415,7 +415,7 @@
         {
           "verdict": "fail",
           "commit": "74dc0d8a7953e710a08cf57b59a3a39b76400eea",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review-1.md",
           "items": {
             "WP7.1": "fail",
             "WP7.2": "pass",
@@ -451,6 +451,31 @@
             "turns": 1
           },
           "at": "2026-12-07T05:08:27Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "0a489c313989ccb1a65ad877757a94cbfe340224",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass"
+          },
+          "summary": "WP7 passes all four items. Both previous WP7.1 Must Fix defects are resolved: the native stand-in routes Compute Engine and supervisor requests by zone across mapped localities and the default zone, and the service publishes an invite only while its in-process creator is still waiting inside the start deadline, retiring abandoned or late allocations instead. Native match traffic in the default zone continued uninterrupted on the same UDP link across a `SIGKILL` service restart, and pending or ended hosts held capacity until confirmed deletion without exposing unissued or stale codes.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9047798,
+            "output": 72580,
+            "turns": 1
+          },
+          "at": "2026-12-08T22:13:17Z"
         }
       ],
       "authorised": {
@@ -479,6 +504,13 @@
           "output": 16330,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0a489c313989ccb1a65ad877757a94cbfe340224",
+        "review": ".orchestrate/evidence/MATCH-HOSTING/WP7-review.md",
+        "checked": "aca866d0571611abe9aaad2659680d0267442a9f",
+        "at": "2026-12-08T22:13:17Z"
       }
     },
     "WP4": {
