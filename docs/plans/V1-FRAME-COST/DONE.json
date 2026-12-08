@@ -467,8 +467,8 @@
           "statement": "On both complete governed Apple tile routes at 67%, the profile groups submissions by whether their GPU span exceeds 1/120 s. It accounts for executed passes, native segments, queue and inter-pass gaps, missed deadlines and unresolved time. A matched valley comparison distinguishes repeatable frame work from the outside load in the 1 December takes.",
           "ask": "Can the reviewer reproduce the two historical cohorts and their largest spans from the named submissions, then trace the same fields on the comparable repeat? For a representative valley tail and the worst hitch, show the measured pass intervals, gaps or bounds, observer and host load. For an occupied-slot miss, show the occupied submissions and completion/retirement clocks where observed. Do unmatched clocks and submissions remain explicitly unresolved?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP9/profile.md",
           "verdict": "",
           "review": ""
         },
@@ -477,8 +477,8 @@
           "statement": "A matched diagnostic identifies a repeatable, addressable cost on the valley critical path, its effect on the exit and the owning seam. The first proposed change has an estimated recoverable range in milliseconds, a mechanism and a comparison that can disprove it.",
           "ask": "Trace the top-ranked repair to matched tail and within-budget frames, then to the counter, timing bracket or one-change trial that isolates the work. How often does it recur, what overlaps or shifts to a reader, and how much of each route\u2019s remaining deadline deficit could the change recover?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP9/repair-target.md",
           "verdict": "",
           "review": ""
         }
