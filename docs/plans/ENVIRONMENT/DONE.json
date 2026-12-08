@@ -48,7 +48,7 @@
     {
       "id": "WP1",
       "name": "Hold a sunset, change the weather and watch midnight pass",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CLOUDS:WP16",
         "ATMOSPHERE:WP22",
@@ -63,8 +63,8 @@
           "inspect": "Inspect the shared route on Mac Metal at normal viewing size. Watch the T2 realtime take at recorded speed and use the T2 fixed take to locate transitions. 1. Seen as a player sees it, do the changing sky, ground light and moving valley mist read as one plausible mountain evening at shipped high-end game quality? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold their world direction as the camera moves at held sunset? 3. As time accelerates into dusk, do daylight and cloud cover change and does the ground read continuously across the valley floor and up the slopes, without visible stair steps in the terrain or its shadow? Does the cooling mist visibly settle against the floor and sides of the hollow as the shadow crosses it? Does the stationary ridge keep a continuous silhouette? 4. In the clear patch above that ridge, do the same stars move continuously past it across the committed phases bracketing midnight? 5. Does the jump restore dawn light on the first new view, with the Sun advancing at ordinary speed on resume?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/visual-assessment.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -73,8 +73,8 @@
           "inspect": "Inspect the shared route on hardware Chrome at normal viewing size. Watch the T2 realtime take at recorded speed and use the T2 fixed take to locate transitions. 1. Seen as a player sees it, do the changing sky, ground light and moving valley mist read as one plausible mountain evening at shipped high-end game quality? 2. In low daylight, do the ground shadows point away from the Sun and turn with it, then hold their world direction as the camera moves at held sunset? 3. As time accelerates into dusk, do daylight and cloud cover change and does the ground read continuously across the valley floor and up the slopes, without visible stair steps in the terrain or its shadow? Does the cooling mist visibly settle against the floor and sides of the hollow as the shadow crosses it? Does the stationary ridge keep a continuous silhouette? 4. In the clear patch above that ridge, do the same stars move continuously past it across the committed phases bracketing midnight? 5. Does the jump restore dawn light on the first new view, with the Sun advancing at ordinary speed on resume?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/visual-assessment.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -83,8 +83,8 @@
           "ask": "Trace the recorded held sunset, fastest preset and jump to dawn in both clients. Do their phases, cloud travel and lighting inputs agree at matching ticks through a skipped draw and F1 resume, with a single writer and bounded work per tick?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/WP1.3.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -93,8 +93,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ENVIRONMENT/WP1/integrated/WP1.4.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md"
         }
       ],
       "failed_reviews": 0,

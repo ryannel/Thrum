@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "447daf4f4b37ebe56503b28c3d741eb3610b93a7",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -76,6 +76,31 @@
             "turns": 1
           },
           "at": "2026-12-05T20:54:48Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "fde98fa10eb3037f05958d549ff4e01709a1bbae",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass"
+          },
+          "summary": "WP1 passes all four items. On fresh 1280\u00d7720 T2 realtime and fixed takes built from `fde98fa10eb3` on Mac Metal and hardware Chrome WebGPU, the dusk cloud bank holds warm lit fringes and shaded relief, the stationary ridgeline stays continuous under 67% TAAU, the terrain shadow crosses the valley smoothly, and the cooling mist settles into the hollow before starry midnight and immediate dawn relighting. Both clients read a single O(1) world-tick `ForestDay` writer whose committed phases, 1\u00d7 wind travel, accelerated cloud evolution, and lighting inputs agree across all 450 common realtime ticks and 461 fixed ticks through F1 pause/resume and the skipped dawn-cut draw.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12198099,
+            "output": 97642,
+            "turns": 1
+          },
+          "at": "2026-12-08T01:39:24Z"
         }
       ],
       "authorised": {
@@ -104,6 +129,13 @@
           "output": 152114,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "fde98fa10eb3037f05958d549ff4e01709a1bbae",
+        "review": ".orchestrate/evidence/ENVIRONMENT/WP1-review.md",
+        "checked": "0f9f7b1fdb6af50c840de42b28836e1370b5d50d",
+        "at": "2026-12-08T01:39:24Z"
       }
     },
     "WP2": {
