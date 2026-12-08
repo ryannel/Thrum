@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1622,7 +1622,17 @@
           "repeat": false
         }
       ],
-      "diagnoses": 1
+      "diagnoses": 1,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "PLATFORM-RUNTIME-MAC's virtual-display teardown in scripts/background_launch.py and scripts/virtual_display.m fails even on `python3 scripts/background_launch.py -- true` (`Display <id> is still online after its helper exited`) while the host only has Screen Sharing Virtual Display online, blocking WP5.10 and WP5.11 after their match proofs pass.",
+        "work": {
+          "commit": "5f3738ab7f020bbc887f0f07e5f745f124869f67",
+          "branch": "build/game-sdk-ba811f56",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/GAME-SDK/WP5-handoff.md"
+      }
     },
     {
       "id": "WP4",
