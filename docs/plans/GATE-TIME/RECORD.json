@@ -3414,7 +3414,7 @@
         {
           "verdict": "fail",
           "commit": "ec5ff1ef5876d689d12cf3002552ecd8d80e2d55",
-          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review-1.md",
           "items": {
             "WP32.1": "fail",
             "WP32.2": "fail",
@@ -3467,6 +3467,31 @@
             "turns": 1
           },
           "at": "2026-12-08T16:34:13Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "05a9f66e4150a334e0723ead48ac68baddeb52fd",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
+          "items": {
+            "WP32.1": "pass",
+            "WP32.2": "pass",
+            "WP32.3": "pass",
+            "WP32.4": "pass"
+          },
+          "summary": "WP32 passes review: both ordinary `./dev check` and the configured merge command (`THRUM_MERGE_VERIFY=1 ./dev check`, across both the `merge-cargo-v3` + `MERGE_BUILD_OVERLAP` detached cache and caller fallback) now dispatch the exact CPU-only partition from `.config/device-tests.tsv`, forbid device acquisition (`THRUM_FORBID_GPU=1`), and run under `\"test_command_lock\": null` with zero GPU lock requests and zero device attempts through Ready for Review. All six Must Fix findings from Round 1 are resolved \u2014 `ORCHESTRATE.md` no longer sets `Test command lock: gpu.alone`, `discover_gpu_free_activation` skips `a67565ef3f14` and pins the lock-free enabling push `c0a0b47d2b9f`, and both `WP32.1` and `WP32.2` are now backed by warm and cold detached-cache runs, negative controls, and matched paired replays.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9791061,
+            "output": 62365,
+            "turns": 1
+          },
+          "at": "2026-12-08T19:11:52Z"
         }
       ],
       "authorised": {
@@ -3495,6 +3520,13 @@
           "output": 450942,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "05a9f66e4150a334e0723ead48ac68baddeb52fd",
+        "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
+        "checked": "c0a0b47d2b9f061af91452395d4747b774449a1b",
+        "at": "2026-12-08T19:11:52Z"
       }
     },
     "WP33": {

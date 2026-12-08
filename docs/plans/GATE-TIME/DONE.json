@@ -1414,7 +1414,7 @@
     {
       "id": "WP32",
       "name": "Merge and builder checks finish without acquiring or waiting for the GPU",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "statement": "For a touched Rust package and whole-workspace fallback, ordinary ./dev check and the configured merge command dispatch exactly their selected CPU cases. Each finishes with zero GPU admission requests and zero device attempts. The inventory accounts for mixed targets, scripts, setup, doctests and retries. An injected device attempt fails the CPU lane.",
@@ -1422,7 +1422,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp321--gpu-free-dispatch-zero-gpu-admission-requests-and-device-sentinel (d307614f5: wp32_1-admission-unit-r2.log, wp32_1-orchestrate-check-r2.summary.json, wp32_1-broad-cache-cold-r2.log, wp32_2-post-broad-cache-warm.log, wp32_2-post-scoped-sea-cache-warm.log, wp32_1-broad-ordinary-warm.log, wp32_1-broad-merge.log, injected-device-attempt.log)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
           "check": "cd scripts && python3 -m unittest test_verification_admission",
           "id": "WP32.1"
@@ -1433,7 +1433,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp322--retained-checks-negative-controls-and-matched-paired-timings (d307614f5: wp32_2-neg-cpu-assert-merge.log, wp32_2-neg-invalid-docs-merge.log, wp32_2-pre/post-scoped-sea-cache-warm.log, wp32_2-pre/post-broad-cache-warm.log, ORCHESTRATE.md test_command_lock=null)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
           "id": "WP32.2"
         },
@@ -1444,7 +1444,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp323--cutover-prerequisite-records-real-hourly-scheduler--collector-retention (d307614f5: wp32_3-scheduler-verification.log for d50a9ba95d55 858/858 pass, wp32_3-collector-replay-r2.log 16/16 pass, wp32_3-reflog-check-r2.log confirming a67565ef3f14 is not pinned)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md"
         },
         {
@@ -1454,44 +1454,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp324--normal-builder-workflow-thrum-core-only-and-shared-thrum-sea-candidates (d307614f5: wp32_1-orchestrate-check-r2.summary.json with 0 GPU locks and test_command_lock=null, wp32_4-core-ordinary.log, wp32_4-core-gpu-commands.log, wp32_2-post-scoped-sea-cache-warm.log, wp32_4-sea-short-proof.json, wp32_4-sea-module-proof.json)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "ORCHESTRATE.md Test command lock still acquires gpu.alone on merge",
-          "item": "WP32.1",
-          "repeat": false
-        },
-        {
-          "name": "WP32.1 configured merge evidence never ran in detached cache",
-          "item": "WP32.1",
-          "repeat": false
-        },
-        {
-          "name": "Live ORCHESTRATE.md proof rules contradict GPU-free merge",
-          "item": "WP32.2",
-          "repeat": false
-        },
-        {
-          "name": "WP32.2 controls and paired replays bypassed configured merge command and cache mode",
-          "item": "WP32.2",
-          "repeat": false
-        },
-        {
-          "name": "post-WP32 activation detector ignores Test command lock and pins gpu.alone push",
-          "item": "WP32.3",
-          "repeat": false
-        },
-        {
-          "name": "Normal builder workflow through Ready for Review still acquires gpu.alone for core-only candidate",
-          "item": "WP32.4",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP33",
