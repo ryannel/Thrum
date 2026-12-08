@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1482,8 +1482,8 @@
           "statement": "A late joiner\u2019s predicted controller reads the host\u2019s scene and phase clocks, level and shared setting. Movement unlocks at the host\u2019s two-second mark. Predictions agree when the admitted frame and read state agree. A held frame, a changed shared setting on a stationary character, and re-entry to the same phase each cause correction. A match with a controller taking Query refuses to start and names Query and .unpredicted(). The same match starts when that control line adds .unpredicted(). A predicted dust event is shown once across correction, an extra confirmed event once at confirmation. When two players emit at the same line and tick, each screen receives its own event on prediction and the other\u2019s on confirmation at their respective positions.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/prediction-trace.md",
           "verdict": "",
           "review": ""
         },
@@ -1492,8 +1492,8 @@
           "statement": "A rehearsed 3D match runs Example B\u2019s hop with stick, heading and button input. On a delayed link, before the late joiner receives confirmation of its hop input, its shown Pose3d has moved across the ground, risen above takeoff and tilted from its grounded orientation. Compare the shown pose with takeoff and the last confirmed tick with the hop input tick in that picture. Correction in midair eases height and turn by the shorter rotation. A peer joining during another\u2019s hop sees its confirmed height and tilt. Read back each Transform3d, including rotation, and the same confirmed digest on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_prediction_3d::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1502,8 +1502,8 @@
           "statement": "In a game declaring Multiplayer::players(1..=2), a newcomer tries to join a listen host while its guest is present and again while that guest is away within grace. On each attempt SESSION answers Hello with Refusal::Full, TestMatch::join returns the match-full error, and the newcomer's standard lobby says the match is full. Neither attempt produces a join event or a character. The guest returns with their token within grace to the same seat, character and open offer. At a full table, a person replaces a bot. Host, joiner and replay agree on seats and characters, and the bot's earlier shot names nobody. Between wreck and relaunch, my_player() returns the seated player. Setting a resource through TestMatch changes it on every machine.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_roster::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-repair.md",
           "verdict": "",
           "review": ""
         },
@@ -1512,8 +1512,8 @@
           "statement": "A late press and a press across a neutral frame arrive once. Starting from press count five, dropped frames through unpause suppress the tap made during the pause and deliver the tap made after it once. A peer ends a pause without a burst of ticks, and its queued command is read once. A solo recording replays as a match with equal per-commit digests. Playing that script live reproduces the rule count, components and resources at the later committed tick accounted for by the host\u2019s empty paused ticks.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_pause::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1522,8 +1522,8 @@
           "statement": "The lobby shares each ready mark and the host\u2019s choice from its content panel. Res<Setup> carries that choice into the next scene and the scene after it, and returning to the lobby returns every peer. Start enters the starting scene afresh. Continue restores a host save on both host and guest. With continues_with, a save from region B enters B and passes its scene check where Start enters A. Registration refuses a selector defined outside rules.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_lobby::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1532,8 +1532,8 @@
           "statement": "A host restores a save within 1 KiB of the 64 KiB limit while peers play and host commands share the transfer ticks. SESSION accepts each frame and the restored values and digests agree. Record bytes, ticks and elapsed transfer time. With a damaged save the match steps on in its prior scene with matching digests. With a windowed host able to save, an ordinary guest sees can_save false. The guest\u2019s valid checkpoint, the host\u2019s slot and the live scene each hold a different value. Its screen\u2019s save and restore requests are each refused. After each, the host\u2019s slot retains its original value and both peers\u2019 scene and confirmed digest match a control stepped without the request. On a windowless host, a late lobby peer can continue the host\u2019s startup save without carrying it in player frames. Start and Continue both release its bytes on leaving the lobby. A recording replays with a different slot. Screen save and restore respect the restriction on that host, while a rule\u2019s Saving writes its slot.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_saves::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1542,8 +1542,8 @@
           "statement": "A joining guest\u2019s 12 KiB profile lands before PlayerJoined and is readable by its handler, including when frames disappear for one second mid-transfer. Within grace, a returning guest\u2019s slot receives the best the host committed during the outage. After grace a new stay brings the value in its own slot. A failed validator yields the default on every machine. The guest writes only its own stay\u2019s slot and no bot\u2019s. Compare the values and the confirmed digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_profiles::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1552,8 +1552,8 @@
           "statement": "In a rehearsed dev match the host\u2019s and guest\u2019s dev links return committed reads. Both refuse a shared setting edit, input, pause, step and dev edit with the reason. The actual component and setting values and the committed digests still agree.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_reads::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/integrated-named-rehearsals-final.log",
           "verdict": "",
           "review": ""
         },
@@ -1563,8 +1563,8 @@
           "check": "python3 scripts/sdk_crowd_match.py windowed",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/second-review-windowed/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1574,8 +1574,8 @@
           "check": "python3 scripts/sdk_crowd_match.py serve",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-live-4/serve/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1584,8 +1584,8 @@
           "statement": "An installed tool generates the multiplayer template outside the checkout. The generated game checks, builds and tests as written. The book\u2019s multiplayer chapter teaches starting alone, hosting and joining by ticket with the same rules, explains what is predicted locally, and its commands and code compile against the public SDK.",
           "check": "python3 scripts/sdk_crowd_match.py template && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-template/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1595,8 +1595,8 @@
           "check": "rg -x 'thrum-engine features=multiplayer,dev lib' .config/long-tests.txt && ./dev check-docs",
           "ask": "Does the landing admit just the named feature line with its rule version increment? Do the named CLI rehearsals use simulated time and the smallest CPU worlds their assertions require, with each merge case within the roughly ten-second budget?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/feature-tier-proof.md",
           "verdict": "",
           "review": ""
         }
