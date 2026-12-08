@@ -1471,8 +1471,8 @@
           "statement": "The SDK\u2019s multiplayer feature admits the network dependency and a solo build without it excludes it. In TestMatch a late join installs the host\u2019s world, including a rule-added wall and the tile sheet the scene selected. The peer meets the wall and draws the selected tiles. A rule-set mismatch is refused before play. With identical input, post-baseline gameplay traffic stays independent of whether the world holds zero or 700 enemies. A divergent peer recovers the confirmed state. Read back the roster, entity fields and digests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_world::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/build-admission/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1564,7 +1564,7 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/second-review-windowed/proof.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md",
           "verdict": "",
           "review": ""
         },
@@ -1575,7 +1575,7 @@
           "target": "chrome-webgpu",
           "lock": "chrome",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/review-live-4/serve/proof.md",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP5/serve/proof.md",
           "verdict": "",
           "review": ""
         },

@@ -1603,3 +1603,11 @@
 - 2026-12-08 Added `PLATFORM-RUNTIME-MAC:WP7` to `WP5`'s `depends_on` so `scripts/background_launch.py`
   succeeds under `Screen Sharing Virtual Display` when `WP5.10` and `WP5.11` exit after passing their match
   proofs. [Handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)
+- 2026-12-08 Reran `WP5.10` (`sdk_crowd_match.py windowed`) and `WP5.11` (`sdk_crowd_match.py serve`) on
+  `ea7b18377` after `PLATFORM-RUNTIME-MAC:WP7` landed. Both exited 0 with clean virtual-display release under
+  Screen Sharing: `WP5.10` matched all three processes at tick 1857 (digest `8f21ef7a89d3f6fd`) with matching
+  Mac Metal and Chrome WebGPU captures, and `WP5.11` matched all three endpoints across the valid checkpoint
+  (tick 8643, `c2b52c3e3d8f4bc9`), empty slot (tick 721, `61e299777c614785`) and newer save version (tick 536,
+  `94dce121a28beae0`). No SDK, simulation, network or CLI files changed since `5f3738ab7`, so the remaining
+  WP5 proofs hold. [Windowed](../../../.orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md) ·
+  [Windowless](../../../.orchestrate/evidence/GAME-SDK/WP5/serve/proof.md)
