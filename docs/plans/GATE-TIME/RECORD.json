@@ -3531,7 +3531,31 @@
     },
     "WP33": {
       "definitions": "b8daef3b3a6fda15eeac24dafce2841abe74cc3aa4b9cfd768d2c1914d93ab87",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "221bfb866f1096c517227f40d068c9284c81482b",
+          "review": ".orchestrate/evidence/GATE-TIME/WP33-review.md",
+          "items": {
+            "WP33.1": "pass",
+            "WP33.2": "pass"
+          },
+          "summary": "`GATE-TIME` WP33 passes. The incident record (`WP33/record.md`) resolves all eight repeat-failure families to exact archived cases, revisions, owners, and loaded/isolated evidence: every confirmed load-only GPU family (`river_gpu`, `foam_scene_gpu`, `wet_shore_gpu`, `lens_gpu`, `cooked_material_gpu`, and the `with_cooked_island` `Device(Lost)` callers) is excluded from merge and selected by hourly `./dev gpu-tests --workspace`, the 15 load-only CPU subprocess cases in `thrum-matches::it` (`bounds::*` and `launcher::*`) move under `main-tier` v14 to `./dev long-tests` with their `cpu` identity and assertions preserved, `thrum-transport` `ticket_address` is verified repaired on `main` (`0edf72672`), and owning-module fix packages plus the intermittent `thrum-matches` `framing` defect are routed to the lead. In `scripts/verify_merge_window.py`, `four_day_readout` (`--four-day`) replays four-day intervals against the 7 December baseline with denominators, queue/duration medians and p90s, GPU attempts in merge, overdue `gpu-tests` verdict age, visible missing records, check failures separated from merge rejections, and an `\"incomplete\"` activation-anchored status while the post-WP32 window is collecting.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9828762,
+            "output": 62775,
+            "turns": 1
+          },
+          "at": "2026-12-08T20:31:02Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
@@ -3558,6 +3582,13 @@
           "output": 91809,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "221bfb866f1096c517227f40d068c9284c81482b",
+        "review": ".orchestrate/evidence/GATE-TIME/WP33-review.md",
+        "checked": "85b8946779ce45d459b3734bbc6c629a0274e71c",
+        "at": "2026-12-08T20:31:02Z"
       }
     }
   },
