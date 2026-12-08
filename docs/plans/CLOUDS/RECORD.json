@@ -4069,7 +4069,17 @@
           "output": 451780,
           "turns": 4
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "Owner noon view, opposite right-hand bank (profile 5), and opposite overhang tongue transmittance (line 2) all pass on main (`737c218a20e2`); only three builder-introduced regressions on `site (0, -2)` (profile 6) remain: (1) in `bake_plumes.py` (`rising_bank_voxel`), restore the steep `/ 0.34..0.36` body depth ramp (matching `rolled_bank_voxel`) so the body's outer shell sits in `profile = 0.36..0.48` where `128^3` `shape_noise` erodes crisp cauliflower billows instead of `< 0.371` where `PLUME_COHERENCE_RANGE` and `PLUME_EDGE_FLOOR` blur it, keeping the gentle thinning taper strictly on the passing `-x` tongue (`x < -0.18`); (2) in `BANKS[6]`, bridge the mid-level gap between the `x = +0.36` and `x = -0.07` stacks and step the `-x` shoulder (`x = -0.18..-0.32`) down into the tongue root (`rx >= 0.20, ry >= 0.28` so `plume_buds` stays active) to eliminate the ~114 px vertical right wall (`x = 308..316`) at `yaw = 45\u00b0` and the two-blob bar at `yaw = 20\u00b0`; (3) in `trace_library.wgsl` (`cloud_daylight_source`), attenuate/cap the strong Mie forward-scatter phase peak (`phases.xy` at high `sun_alignment`) *before* `exp(-beam_rate * sun_depth)` instead of applying post-exponential `beam / (1.0 + 11.0 * beam)` clamping, preserving `sun_depth = 0..4` billow shading gradients while keeping peak sunlit radiance below SDR white clipping and preserving `thin_damp` on the passing translucent tongue.",
+          "host": "antigravity",
+          "at": "2026-12-08T16:24:06Z"
+        }
+      ],
+      "counted_from": "2026-12-08T16:24:06Z",
+      "counted_after": 4
     },
     "WP42": {
       "definitions": "2cca87a71897de592b7b59c9ed36dfbdf0b3db39f7cf77653d3ae5d47e9674ab",

@@ -2291,8 +2291,8 @@
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "findings": [
         {
           "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
@@ -2304,7 +2304,8 @@
           "item": "WP41.2",
           "repeat": true
         }
-      ]
+      ],
+      "diagnoses": 1
     },
     {
       "id": "WP38",
