@@ -1383,7 +1383,7 @@
     {
       "id": "WP31",
       "name": "Shared render contracts fail on CPU in a small world",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "statement": "A two-slot extraction applied to the synthetic scene preserves adjacent-tick history, retires a missing row, and resets history on slot reuse. The CPU proof observes the consumed rows. A stale-generation fault fails it.",
