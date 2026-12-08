@@ -2042,12 +2042,12 @@
       }
     },
     "WP4": {
-      "definitions": "8d115306f6e8d8c7b4c4544ce9a04c1db6066f5a9f4c7d5ba2e1694956e4c3f2",
+      "definitions": "0786ba11c94071e24e1c6a372139cc65bcd2cacf8d2a08686e7a706a51b98977",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP6": {
@@ -4336,12 +4336,12 @@
       }
     },
     "WP18": {
-      "definitions": "44855ffe33462a210cbccae47ef6e062a34c2be7523724341a7948b383d23c69",
+      "definitions": "916f028a1951df332b9eb515c56fcd5b0404230325fc2a3396baee718aaeb89c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP14": {
@@ -4381,66 +4381,66 @@
       }
     },
     "WP27": {
-      "definitions": "b625953ff74f9ecc9b9c3a1d44868e828d27ffcac6901231d383e31efbf9bc14",
+      "definitions": "186045abfd5ef34922718b9ee88a44910fa913a59194502bf344ccfef95df338",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP25": {
-      "definitions": "e4e6ed937efe9f9f8e430355ec207868c0be4bbc3064ff19843254bfa594e93e",
+      "definitions": "284ce2fe948a4d8e98b437010cd35968fa85baea77a1ac4716a6d897e6b4f505",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP30": {
-      "definitions": "9fee48ba0c869b29a722092b5f065b5e6a7cc95a76fa6c4a87e41b12500357c3",
+      "definitions": "66768540b0fb7e5a96e997de06d3033b73ad409f8b81c5242c7af14df086b4ca",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP8": {
-      "definitions": "bdf16f7d85015a2d6f85302111b20c3f8961568d1f91a022361154a9e4adb6da",
+      "definitions": "ba3151ccb93df34e20266c579f9a99a3e4a210ae8cca03c6599ddf77c4d9eb73",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP19": {
-      "definitions": "f29181175e868676231044e173ed78dfbc8b73307ddc61a275fc81a09670f392",
+      "definitions": "833155c75753c482f20a639118cdbc8482825f2c08615f803a7d85e788a22d88",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP9": {
-      "definitions": "3db2efb58c84b96210f74b8bd7e224c7b1d5b184684d7346612907d31795e2ec",
+      "definitions": "63da920a9e7906d77e0659366c33c066951341236e4f1c2cfb00f3939fbb2b5f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       }
     },
     "WP10": {
-      "definitions": "61bb1b3a4d6340a1d8faf3ff6aeba164376ba65329dced2bde014132ee856b19",
+      "definitions": "83d02cac0ce51521e4447e203af32e4fe3286a792b88605a8007bf710c5a7016",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
+        "at": "2026-12-08T20:38:29Z"
       },
       "ends_stretch": true
     }
@@ -4662,11 +4662,15 @@
     {
       "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-08T19:50:05Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix findings.\n\nAn earlier turn on this stopped on the host.",
+      "at": "2026-12-08T20:38:29Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-08T19:50:05Z"
+    "at": "2026-12-08T20:38:29Z"
   },
   "design_history": [
     {

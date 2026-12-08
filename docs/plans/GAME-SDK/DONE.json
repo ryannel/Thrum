@@ -1746,7 +1746,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^sound_catalog::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^feature_closure::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP18.2",
@@ -1754,7 +1756,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^sound_mix::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP18.3",
@@ -1786,7 +1790,9 @@
           "check": "grep -q 'sdk/' docs/SOUND.md && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2050,7 +2056,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^export_guards::/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-artifacts",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP27.2",
@@ -2059,7 +2067,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP27.3",
@@ -2068,7 +2078,9 @@
           "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP27.4",
@@ -2077,7 +2089,9 @@
           "lock": "chrome",
           "target": "stand_in:linux-host",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2095,7 +2109,9 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Book.test_standalone_book && python3 scripts/test_sdk_guides.py --compile && ./dev check-docs",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP25.2",
@@ -2135,7 +2151,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_world::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP30.2",
@@ -2143,7 +2161,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_recordings::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP30.3",
@@ -2164,7 +2184,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP30.5",
@@ -2173,7 +2195,9 @@
           "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP30.6",
@@ -2206,7 +2230,9 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_repo_check -k sdk_boundary && python3 scripts/repo_check.py && python3 scripts/test_repo_check.py && python3 scripts/test_game_gate.py",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP8.2",
@@ -2250,7 +2276,9 @@
             "what": "Connect a physical gamepad to this Mac with sound output enabled before running the sitting preflight."
           },
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP19.2",
@@ -2286,7 +2314,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP9.2",
