@@ -138,20 +138,28 @@ def elevation(x, z):
     )
     gravel_amp = 0.08 + 0.11 * smooth(28, 48, abs(z + 8))
     gravel = gravel_amp * noise(x, z, 8) * (1 - smooth(6, 9, d))
-    # WP2 dressed-bend channel profile: a steeper shallow riffle (-58..-14 m)
-    # flowing into a quieter, deeper reflective pool (-14..+22 m) held behind
-    # a broad sill (+24 m) before draining downstream (+30..+50 m). Zero effect
-    # outside d > 14 m so the shoulder and mountain ridges stay unchanged.
+    # WP2 dressed-bend channel profile: a steeper, cobble-ribbed shallow riffle
+    # (-54..-17 m) that dissipates energy in the shallows, transitioning smoothly
+    # (-17..-8 m) without an abrupt hydraulic jump into a quieter, deeper reflective
+    # pool (-8..+23 m) held behind a gentle sill (+25 m) before draining cleanly
+    # downstream (+28..+50 m). Zero effect outside d > 14 m so mountain ridges stay unchanged.
     in_channel = 1 - smooth(4.5, 12.5, d)
-    riffle_lift = 0.85 * (1 - smooth(-48, -14, z)) * smooth(-86, -64, z)
-    riffle_bars = (0.08 * sin(z * 1.15 + 0.4 * x)
-                   * smooth(-52, -42, z) * (1 - smooth(-20, -13, z))
-                   * (1 - smooth(3.0, 6.0, d)))
-    pool_basin = (-0.82 * smooth(-17, -7, z) * (1 - smooth(12, 22, z))
-                  * (1 - smooth(5.5, 12.5, d)))
-    pool_sill = 0.14 * exp(-((z - 24) / 3.5) ** 2) * in_channel
-    tail_drop = -0.95 * smooth(25, 36, z) * (1 - smooth(47, 54, z)) * in_channel
-    tail_rim = 1.40 * smooth(48, 56, z) * (1 - smooth(60, 74, z)) * in_channel
+    riffle_lift = 1.05 * (1 - smooth(-46, -15, z)) * smooth(-86, -64, z)
+    riffle_bars = (
+        (0.16 * sin(z * 1.05 + 0.35 * x) + 0.09 * sin(z * 2.15 - 0.55 * x))
+        * smooth(-50, -40, z)
+        * (1 - smooth(-21, -15, z))
+        * (1 - smooth(3.5, 7.0, d))
+    )
+    pool_basin = (
+        -0.54
+        * smooth(-20, -4, z)
+        * (1 - smooth(15, 25, z))
+        * (1 - smooth(5.5, 12.5, d))
+    )
+    pool_sill = 0.08 * exp(-((z - 25) / 4.5) ** 2) * in_channel
+    tail_drop = -0.42 * smooth(26, 40, z) * (1 - smooth(48, 55, z)) * in_channel
+    tail_rim = 1.25 * smooth(49, 57, z) * (1 - smooth(61, 74, z)) * in_channel
     # Natural micro-undulation on the banks outside the waterline so slopes never read flat,
     # plus a gentle wooded south hill beyond z > 62 m closing off the downstream horizon.
     bank_undulation = (smooth(7.5, 13.0, d) * (1 - smooth(28.0, 50.0, d))

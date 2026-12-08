@@ -62,7 +62,7 @@ occlusion's deviation from its mean. Its zlib file hash is
 fractured rock facets and that same CC0 rock-face raster for COOKED-DRAW's slope-aligned shading normal.
 This is a bare cliff detail source. It is not the dressed bank kit in WP2.
 
-From the repository root, create a new scratch delivery:
+From the repository root, create a new scratch delivery for WP1 (bare terrain):
 
 ```sh
 cargo build --release --locked --offline -p thrum-cook -p v1-game
@@ -70,6 +70,19 @@ python3 examples/v1-game/assets/forest-terrain/generate.py tmp/forest
 target/release/thrum-cook cook tmp/forest/assets tmp/forest-store --final
 python3 scripts/forest_terrain.py tmp/forest tmp/forest-store
 THRUM_SCENE=forest THRUM_FOREST_BINDING=tmp/forest THRUM_ASSET_STORE=tmp/forest-store target/release/v1-game
+```
+
+For WP2 (dressed riverbank, running river, planting mask and drainage fields), restore the accepted
+`FOREST-ASSETS WP1` riverbank kit via `examples/v1-game/assets/riverbank-kit-source/stage.py`, generate
+with `--bank-kit`, solve `river.bin` on the aligned 1.0 m bed lattice, and cook with the dev preset
+(no `--final`, matching `stage.py`'s `delivery.json` cooked product hashes bit-for-bit):
+
+```sh
+python3 examples/v1-game/assets/riverbank-kit-source/stage.py --library /Users/ryannel/Workspace/asset-library --staging tmp/riverbank-kit --cooker target/release/thrum-cook
+python3 examples/v1-game/assets/forest-terrain/generate.py tmp/forest --bank-kit tmp/riverbank-kit
+cargo run --release --locked --offline -p v1-game --example solve_forest_river -- tmp/forest
+target/release/thrum-cook cook tmp/forest/assets tmp/forest-store
+python3 scripts/forest_terrain.py tmp/forest tmp/forest-store --fixed-views tmp/forest-fixed
 ```
 
 The launch default is the open bank. Set `THRUM_FOREST_APPROACH=shoulder-opening` to start at the shoulder approach.

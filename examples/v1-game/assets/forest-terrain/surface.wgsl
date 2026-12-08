@@ -37,16 +37,37 @@ fn rock_height(p: vec3<f32>) -> f32 {
     return 0.36 * n0 + 0.28 * n1 + 0.24 * (n2 * n2) + 0.12 * n3;
 }
 
+fn channel_x(z: f32) -> f32 {
+    return -23.0 + 20.0 * sin(-z / 77.0) + 35.0 * smoothstep(-25.0, 490.0, -z);
+}
+
+fn approx_water_y(z: f32) -> f32 {
+    return 7.12 + 1.15 * (1.0 - smoothstep(-44.0, -13.0, z));
+}
+
 fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
     // Minor-axis and geometric footprints: evaluate derivatives in uniform control flow
-    // before any per-placement early exit.
+    // before any per-placement branching.
     let dx_len = length(dpdx(at.world));
     let dy_len = length(dpdy(at.world));
-    // Bank-kit placements (forest floor, granite rock, deadwood) use roughness <= 0.89
-    // from FOREST-ASSETS WP1 and pass through untouched to preserve their accepted look.
-    if surface.roughness < 0.905 {
-        return surface;
+    let ch_x = channel_x(at.world.z);
+    let east_dist = at.world.x - ch_x;
+    let abs_dist = abs(east_dist);
+    let water_y = approx_water_y(at.world.z);
+
+    // Granite rock (roughness 0.8471) and deadwood (0.771) from FOREST-ASSETS WP1
+    // keep their authored look, adding only a subtle dark wet-shore collar where
+    // river rocks emerge from the riffle or pool waterline.
+    if surface.roughness < 0.865 {
+        var prop = surface;
+        let wet_rock = (1.0 - smoothstep(-0.08, 0.36, at.world.y - water_y))
+            * (1.0 - smoothstep(7.5, 11.5, abs_dist));
+        prop.base_colour = vec4(prop.base_colour.rgb * mix(1.0, 0.44, wet_rock), prop.base_colour.a);
+        prop.roughness = mix(prop.roughness, 0.34, wet_rock * 0.72);
+        return prop;
     }
+
+    let is_bank_floor = surface.roughness < 0.905;
     var out = surface;
     let fp_min = min(dx_len, dy_len);
     let fp_geo = sqrt(dx_len * dy_len);
@@ -157,8 +178,61 @@ fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurfa
         roughness = mix(roughness, mix(0.58, 0.98, 1.0 - 0.55 * c1 - 0.45 * c2), micro_grit_w);
     }
 
-    // Clamp cleanly inside [0.18, 1.0] (matching cooked_hooked_material's [0, 1] contract).
+    // 5. Wet-shore cobble darkening along the river waterline on both banks.
+    let wet_shore = (1.0 - smoothstep(-0.12, 0.42, at.world.y - water_y))
+        * (1.0 - smoothstep(7.5, 12.2, abs_dist));
+    colour *= mix(1.0, 0.48, wet_shore);
+    roughness = mix(roughness, 0.36, wet_shore * 0.72);
+
+    // 6. Seamless forest-floor blending on the walking-distance east bank.
+    // Both dressed-bank-floor and the adjoining terrain tiles evaluate the exact same
+    // procedural earth/cobble base along the mesh perimeter so no 2 m cell seam can appear.
+    let edge_n = (stone_grain(at.world * vec3(0.14, 0.08, 0.14) + vec3(2.3, 0.7, 5.1)) - 0.5) * 2.0;
+    let moss_n = stone_grain(at.world * vec3(0.19, 0.12, 0.19) + vec3(8.1, 1.4, 3.6));
+    let duff_n = stone_grain(at.world * vec3(0.46, 0.30, 0.46) + vec3(1.7, 4.9, 6.2));
+    let stony_margin = 1.0 - smoothstep(8.8, 12.4, abs_dist + 0.9 * edge_n);
+    // Linear olive-earth hillside & grey-brown cobble margin matching generate.py pigment()
+    // at 1.0x (after the 1.38x near-valley tile headroom is removed by * 0.725).
+    let hillside_earth = mix(vec3(0.118, 0.114, 0.072), vec3(0.168, 0.142, 0.104), smoothstep(0.25, 0.78, moss_n));
+    let cobble_base = vec3(0.175, 0.168, 0.148);
+    let bend_base = mix(hillside_earth, cobble_base, stony_margin);
+
+    if is_bank_floor {
+        let river_fade = smoothstep(10.6, 14.2, east_dist + 1.0 * edge_n);
+        let uphill_fade = 1.0 - smoothstep(2.5, 11.0, at.world.x + 1.8 * edge_n);
+        let z_fade = smoothstep(-36.5, -28.0, at.world.z + 1.8 * edge_n)
+            * (1.0 - smoothstep(14.5, 22.5, at.world.z + 1.8 * edge_n));
+        let needle_mask = river_fade * uphill_fade * z_fade * smoothstep(0.60, 0.86, up);
+
+        // Break up the 2 m needle repeat beyond walking distance with organic humus/moss
+        // patches, darker damp duff in hollows, and subtle roughness variation.
+        let humus_tone = mix(vec3(0.62, 0.58, 0.50), vec3(1.04, 0.98, 0.90), smoothstep(0.18, 0.82, duff_n));
+        let moss_patch = smoothstep(0.56, 0.86, moss_n) * (1.0 - smoothstep(11.0, 22.0, east_dist));
+        let floor_rgb = surface.base_colour.rgb * humus_tone
+            * mix(vec3(1.0), vec3(0.76, 0.84, 0.64), moss_patch * 0.55)
+            * mix(1.0, 0.48, wet_shore);
+        let floor_rough = clamp(
+            surface.roughness + (duff_n - 0.5) * 0.14 - moss_patch * 0.06,
+            0.74,
+            0.96,
+        );
+        // Perimeter matches bend_base * (colour / 0.725) so tile and floor edges are identical.
+        let terrain_rgb = clamp(bend_base * (colour / 0.725), vec3(0.03), vec3(1.0));
+        let terrain_rough = clamp(roughness, 0.55, 0.99);
+        out.base_colour = vec4(mix(terrain_rgb, floor_rgb, needle_mask), surface.base_colour.a);
+        out.roughness = mix(terrain_rough, floor_rough, needle_mask);
+        return out;
+    }
+
+    // Smoothly align the terrain tile base colour right around the dressed-bank-floor
+    // perimeter so both sides of the mesh edge evaluate identical colour and roughness.
+    let apron_x = smoothstep(-17.0, -13.0, at.world.x) * (1.0 - smoothstep(13.0, 17.5, at.world.x));
+    let apron_z = smoothstep(-43.0, -39.0, at.world.z) * (1.0 - smoothstep(25.0, 29.5, at.world.z));
+    let apron_r = smoothstep(7.2, 9.2, east_dist);
+    let seam_apron = apron_x * apron_z * apron_r;
+    let tile_rgb = surface.base_colour.rgb * colour;
+    let apron_rgb = bend_base * (colour / 0.725);
     out.roughness = clamp(roughness, 0.55, 0.99);
-    out.base_colour = vec4(clamp(surface.base_colour.rgb * colour, vec3(0.18), vec3(1.0)), surface.base_colour.a);
+    out.base_colour = vec4(clamp(mix(tile_rgb, apron_rgb, seam_apron), vec3(0.03), vec3(1.0)), surface.base_colour.a);
     return out;
 }

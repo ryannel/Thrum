@@ -37,7 +37,11 @@ def route(keys, name, publication, extent):
     return dict(
         format="thrum-v1-moving-route", version=1, **publication, tick_hz=TICK_HZ,
         phase=[1, 2], origin_tick=2, render_extent=extent, overlay="off",
-        start=dict(solar_hours=17.36, hold_solar=True, ambient_occlusion="off"),
+        start=dict(
+            solar_hours=17.36,
+            hold_solar=True,
+            ambient_occlusion="1.0" if name == "dressed-bend" else "off",
+        ),
         cuts=[], keys=result, checkpoints=[
             dict(tick=TICK_HZ, name="approach"),
             dict(tick=result[len(result)//2]["tick"], name="middle"),

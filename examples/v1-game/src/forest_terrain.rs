@@ -333,6 +333,8 @@ struct BankPlacement {
     #[serde(default = "default_colour")]
     base_colour: [f32; 4],
     roughness: f32,
+    #[serde(default)]
+    triangles: u32,
 }
 
 fn default_one() -> f32 {
@@ -397,18 +399,31 @@ impl ForestValley {
     /// # Errors
     /// Refuses a malformed manifest, wrong fine ground or unsupported heightfield.
     pub fn open(manifest: &str, ground: &[u8]) -> Result<Self, ForestValleyError> {
-        Self::open_with_extras(manifest, ground, None, None)
+        Self::open_internal(manifest, ground, None, None, false)
     }
 
-    /// Open the source binding together with optional `surface.bin` and solved `river.bin`.
+    /// Open the source binding together with `surface.bin` and solved `river.bin`.
+    ///
+    /// Refuses activation when `valley.json` pins `surface_sha256` or `river` and the
+    /// corresponding file bytes are missing.
     ///
     /// # Errors
-    /// Refuses a malformed manifest, hash mismatch or unsupported packet.
+    /// Refuses a malformed manifest, missing pinned file, hash mismatch or unsupported packet.
     pub fn open_with_extras(
         manifest: &str,
         ground: &[u8],
         surface_bytes: Option<&[u8]>,
         river_bytes: Option<&[u8]>,
+    ) -> Result<Self, ForestValleyError> {
+        Self::open_internal(manifest, ground, surface_bytes, river_bytes, true)
+    }
+
+    fn open_internal(
+        manifest: &str,
+        ground: &[u8],
+        surface_bytes: Option<&[u8]>,
+        river_bytes: Option<&[u8]>,
+        require_extras: bool,
     ) -> Result<Self, ForestValleyError> {
         let binding: Binding = serde_json::from_str(manifest).map_err(fault)?;
         if binding.schema != 1
@@ -438,6 +453,11 @@ impl ForestValley {
                 Some(SurfaceFields::decode(bytes, grid.nx, grid.nz)?)
             }
             (Some(bytes), None) => Some(SurfaceFields::decode(bytes, grid.nx, grid.nz)?),
+            (None, Some(_)) if require_extras => {
+                return Err(fault(
+                    "forest valley pins surface.bin but none was supplied",
+                ));
+            }
             (None, _) => None,
         };
         let river_bytes = match (river_bytes, &binding.river) {
@@ -446,6 +466,9 @@ impl ForestValley {
                     return Err(fault("forest valley river.bin hash disagrees"));
                 }
                 Some(bytes.to_vec())
+            }
+            (None, Some(_)) if require_extras => {
+                return Err(fault("forest valley pins river.bin but none was supplied"));
             }
             _ => None,
         };
@@ -710,6 +733,7 @@ impl ForestValley {
         let profile = thrum_water::Profile {
             deep_scatter: [0.004, 0.035, 0.065],
             optics: Some(thrum_water::Optics::default()),
+            scene_mirror: true,
             caustics: true,
             underwater: true,
             ..thrum_water::Profile::default()
@@ -1019,10 +1043,11 @@ impl LoadedForest {
         if let Some(kit) = &self.valley.binding.bank_kit {
             let base = self.valley.tile_placement_count();
             for (offset, prop) in kit.placements.iter().enumerate() {
-                if bank_kit_products.contains_key(&prop.role) {
-                    continue;
-                }
                 if let Some(drawn) = stats.drawn_placements.get(base + offset) {
+                    triangles += prop.triangles;
+                    if bank_kit_products.contains_key(&prop.role) {
+                        continue;
+                    }
                     bank_kit_products.insert(
                         prop.role.clone(),
                         serde_json::json!({

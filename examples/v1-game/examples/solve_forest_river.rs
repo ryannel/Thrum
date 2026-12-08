@@ -15,7 +15,28 @@ const SPRING_POINT: [f64; 2] = [-12.0, -38.0];
 const RECEIVER_NAME: &str = "Valley outlet";
 const RECEIVER_SEED: [f64; 2] = [-33.5, 42.0];
 const RECEIVER_EXTENT: [[f64; 2]; 2] = [[-48.0, 38.0], [16.0, 50.0]];
-const RECEIVER_LEVEL: f64 = 6.60;
+const RECEIVER_LEVEL: f64 = 6.85;
+
+fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn manning_grid() -> Manning {
+    // Higher cobble-boulder roughness in the shallow riffle (z in -46..-17 m)
+    // produces lively whitewater energy dissipation in the shallows, tapering
+    // smoothly to a low-roughness sandy/cobble bed through the quiet pool.
+    let mut values = Vec::with_capacity(BED_SIZE[0] * BED_SIZE[1]);
+    for iz in 0..BED_SIZE[1] {
+        let z = BED_ORIGIN[1] + iz as f64 * BED_SPACING;
+        let riffle = smoothstep(-52.0, -40.0, z) * (1.0 - smoothstep(-21.0, -13.0, z));
+        let n = 0.034 + 0.056 * riffle;
+        for _ix in 0..BED_SIZE[0] {
+            values.push(n);
+        }
+    }
+    Manning::Grid(values)
+}
 
 fn sample_bed_heights(level: &FixedLevel) -> Result<Vec<f64>, Box<dyn Error>> {
     let mut heights = Vec::with_capacity(BED_SIZE[0] * BED_SIZE[1]);
@@ -73,7 +94,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             extent: RECEIVER_EXTENT,
             level: RECEIVER_LEVEL,
         }],
-        manning: Manning::Uniform(0.045),
+        manning: manning_grid(),
     };
     let profile = Profile {
         threads: 4,
@@ -173,18 +194,24 @@ fn main() -> Result<(), Box<dyn Error>> {
     map.add_river(river).map_err(|e| format!("{e:?}"))?;
 
     for (label, pt) in [
-        ("riffle (-14.5, -28)", [-14.5, -28.0]),
-        ("lower riffle (-17.5, -18)", [-17.5, -18.0]),
-        ("pool entry (-20.0, -8)", [-20.0, -8.0]),
+        ("upper riffle (-12.5, -34)", [-12.5, -34.0]),
+        ("mid riffle (-14.5, -28)", [-14.5, -28.0]),
+        ("lower riffle (-16.5, -22)", [-16.5, -22.0]),
+        ("riffle tail (-18.0, -16)", [-18.0, -16.0]),
+        ("transition (-19.5, -10)", [-19.5, -10.0]),
+        ("upper pool (-21.5, -4)", [-21.5, -4.0]),
         ("pool centre (-23.5, 2)", [-23.5, 2.0]),
+        ("lower pool (-25.5, 10)", [-25.5, 10.0]),
         ("pool sill (-28.0, 20)", [-28.0, 20.0]),
         ("east bank dry (-13.0, 2)", [-13.0, 2.0]),
     ] {
         if let Some(s) = map.sample(pt).filter(|s| s.depth > 0.0) {
             let speed = s.row.current[0].hypot(s.row.current[1]);
+            let fr = speed / (9.81 * s.depth).sqrt();
+            let (_gains, loss) = map.flow(s.body, pt);
             println!(
-                "  {label}: WET level={:.3} depth={:.3} speed={:.3} m/s",
-                s.row.level, s.depth, speed
+                "  {label}: WET level={:.3} depth={:.3} speed={:.3} m/s Fr={:.2} loss={:.1} W/m2",
+                s.row.level, s.depth, speed, fr, loss
             );
         } else {
             println!("  {label}: DRY");

@@ -46,19 +46,24 @@ BANK_KIT_FILES = (
 DELIVERY_JSON = Path(__file__).resolve().parents[1] / "riverbank-kit-source/delivery.json"
 
 # World-space rectangle for the walking-distance dressed forest-floor east bank & soil slope.
-BANK_FLOOR_X = (-20.0, 8.0)
-BANK_FLOOR_Z = (-36.0, 22.0)
-BANK_FLOOR_MIN_CHANNEL_DIST = 4.2
+# Every cell stays strictly dry and clear of the stony river margin; surface.wgsl feathers
+# the FOREST-ASSETS WP1 pine-needle floor to 0.0 well inside every perimeter edge so no
+# 2 m mesh partition boundary is ever visible.
+BANK_FLOOR_X = (-18.0, 14.0)
+BANK_FLOOR_Z = (-40.0, 26.0)
+BANK_FLOOR_MIN_CHANNEL_DIST = 9.0
 
 
 def is_dressed_bank_cell(wx, wz):
-    """True when the fine 2 m cell (origin wx, wz) belongs to the dressed forest-floor mesh."""
-    cx, cz = wx + STEP * 0.5, wz + STEP * 0.5
-    if not (BANK_FLOOR_X[0] <= cx <= BANK_FLOOR_X[1] and BANK_FLOOR_Z[0] <= cz <= BANK_FLOOR_Z[1]):
-        return False
-    # Keep the dressed forest floor on the walking-distance east bank & soil slope
-    # with an organic perimeter so no straight tile seam appears on distant banks.
-    return (cx - channel(cz)) >= BANK_FLOOR_MIN_CHANNEL_DIST + 0.8 * noise(cx, cz, 12.0)
+    """True when all four corners of the 2 m cell stay strictly dry inside the dressed east bank."""
+    for dx in (0.0, STEP):
+        for dz in (0.0, STEP):
+            x, z = wx + dx, wz + dz
+            if not (BANK_FLOOR_X[0] <= x <= BANK_FLOOR_X[1] and BANK_FLOOR_Z[0] <= z <= BANK_FLOOR_Z[1]):
+                return False
+            if (x - channel(z)) < BANK_FLOOR_MIN_CHANNEL_DIST:
+                return False
+    return True
 
 STRIDES = (1, 2, 8)
 ROCK_SIZE = 128
@@ -419,9 +424,12 @@ def write_dressed_bank_floor(products, surface):
 def stage_bank_kit(products, bank_kit_dir, surface):
     """Copy hash-verified FOREST-ASSETS WP1 sources and emit unit-scale bank placements."""
     delivery = json.loads(DELIVERY_JSON.read_text())
-    source_dir = bank_kit_dir / "source"
-    if not source_dir.is_dir():
-        source_dir = bank_kit_dir
+    candidates = [
+        bank_kit_dir / "source",
+        bank_kit_dir / "deliveries" / delivery["cooked"]["root"] / "source",
+        bank_kit_dir,
+    ]
+    source_dir = next((c for c in candidates if (c / BANK_KIT_FILES[0]).is_file()), bank_kit_dir)
     source_hashes = {}
     for filename in BANK_KIT_FILES:
         src = source_dir / filename

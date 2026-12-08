@@ -14,6 +14,8 @@ struct Binding {
     detail_normal: Option<DetailNormal>,
     #[serde(default)]
     bank_kit: Option<BankKit>,
+    #[serde(default)]
+    river: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -129,13 +131,14 @@ fn account(
 ) -> Result<Value, Box<dyn Error>> {
     let mut expected = Account::default();
     let mut placements = 0;
+    let has_river_mirror = binding.river.is_some();
     for tile in &binding.tiles {
         for lod in &tile.lods {
             placements += 1;
             let entry = manifest
                 .resolve(&lod.mesh, &[Profile::Portable])
                 .ok_or("tile mesh missing")?;
-            expected.mesh(store, entry.product, tile.patch, lod)?;
+            expected.mesh(store, entry.product, tile.patch, lod, has_river_mirror)?;
         }
         let entry = manifest
             .resolve(&tile.texture, &[profile, Profile::Portable])
@@ -164,6 +167,7 @@ fn account(
                     mesh: prop.mesh.clone(),
                     triangles: prop.triangles,
                 },
+                has_river_mirror,
             )?;
             let tex_entry = manifest
                 .resolve(&prop.texture, &[profile, Profile::Portable])
@@ -216,6 +220,7 @@ impl Account {
         hash: ContentHash,
         patch: [u32; 2],
         lod: &Lod,
+        include_meshlet_cull_buffers: bool,
     ) -> Result<(), Box<dyn Error>> {
         if !self.seen.insert(hash.to_hex()) {
             return Ok(());
@@ -229,17 +234,33 @@ impl Account {
         self.source_bytes += u64::try_from(mesh.bytes().len())?;
         let attributes = size_of::<thrum_asset::layout::VertexAttributes>();
         let streams = [vertices * 12, vertices * attributes, indices * 4];
+        let meshlet_count = mesh.meshlets().len();
+        // When scene_mirror is active on the river, cooked-draw uploads per-meshlet
+        // ranges (8 B) and bounds (48 B) alongside the vertex/index streams.
+        let cull_bytes = if include_meshlet_cull_buffers && meshlet_count > 0 {
+            (meshlet_count * 8).next_multiple_of(4).max(16)
+                + (meshlet_count * 48).next_multiple_of(4).max(16)
+        } else {
+            0
+        };
+        let cull_upload = if include_meshlet_cull_buffers && meshlet_count > 0 {
+            (meshlet_count * 8).next_multiple_of(4) + (meshlet_count * 48).next_multiple_of(4)
+        } else {
+            0
+        };
         self.mesh_bytes += streams
             .iter()
             .map(|bytes| bytes.next_multiple_of(4).max(16))
-            .sum::<usize>();
+            .sum::<usize>()
+            + cull_bytes;
         self.uploaded_bytes += u64::try_from(
             streams
                 .iter()
                 .map(|bytes| bytes.next_multiple_of(4))
-                .sum::<usize>(),
+                .sum::<usize>()
+                + cull_upload,
         )?;
-        self.meshlet_ranges += mesh.meshlets().len() * 8;
+        self.meshlet_ranges += meshlet_count * 8;
         self.products.push(json!({
             "mesh": lod.mesh, "patch": patch, "hash": hash.to_hex(),
             "vertices": vertices, "indices": indices, "stream_bytes": streams,
