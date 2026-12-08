@@ -354,15 +354,16 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written (SHOWCASE WP8): Not Started · [plan](SHOWCASE/PLAN.md)
 - The channel keeps the reflected bank as it meets the sea (WATERS WP34): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP34-review.md)
 - At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them (CLOUDS WP41): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP41-review.md)
-- A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome (RIVERS WP7): Not Started · [plan](RIVERS/PLAN.md)
+- A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome (RIVERS WP7): In Progress · [plan](RIVERS/PLAN.md)
 - Merge and builder checks finish without acquiring or waiting for the GPU (GATE-TIME WP32): Not Started · [plan](GATE-TIME/PLAN.md)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5): Ready for Review · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 - Watch rain cross the ground and leave it wet (ENVIRONMENT WP2): Not Started · [plan](ENVIRONMENT/PLAN.md)
-- Walk from the riverbed to a mountain overlook (TERRAIN WP1): Ready for Review · [plan](TERRAIN/PLAN.md) · [latest review](../../.orchestrate/evidence/TERRAIN/WP1-review.md)
+- Follow a small running river through the dressed valley (TERRAIN WP2): Not Started · [plan](TERRAIN/PLAN.md)
 
 ### Recently done
 
+- Walk from the riverbed to a mountain overlook (TERRAIN WP1), 8 Dec · [review](../../.orchestrate/evidence/TERRAIN/WP1-review.md)
 - Shared render contracts fail on CPU in a small world (GATE-TIME WP31), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP31-review.md)
 - Unattended Mac window launches and checks succeed while Screen Sharing is connected (PLATFORM-RUNTIME-MAC WP7), 8 Dec
 - See a deer and bird move under the valley light (FOREST-ASSETS WP3), 8 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP3-review.md)
@@ -440,7 +441,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Both routes have a measured outcome for the 8.33 ms tail at 67% output (V1-FRAME-COST WP8), 2 Dec · review `.orchestrate/evidence/V1-FRAME-COST/WP8-review.md` (cleared)
 - The test supervisor reports the case outcome and exact retries recover under sustained contention (GATE-TIME WP23), 2 Dec · review `.orchestrate/evidence/GATE-TIME/WP23-review.md` (cleared)
 - A scheduler killed during native motion leaves the release revision pending (BASELINE-GUARD WP5), 2 Dec · review `.orchestrate/evidence/BASELINE-GUARD/WP5-review.md` (cleared)
-- Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome (WATERS WP14), 1 Dec · review `.orchestrate/evidence/WATERS/WP14-review.md` (cleared)
 
 ## All modules
 
@@ -463,7 +463,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP34 of 35 · In Progress |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP41 of 41 · In Progress |
-| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP7 of 13 · Not Started |
+| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP7 of 13 · In Progress |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
@@ -487,7 +487,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP7 of 8 · In Progress |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | WP2 of 3 · Not Started |
-| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | WP1 of 2 · Ready for Review |
+| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | WP2 of 2 · Not Started |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, TERRAIN:WP2 |
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, ENVIRONMENT:WP2, TERRAIN:WP2 |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
