@@ -93,20 +93,23 @@ BANKS = (
         ((-.22, .26, .28), (.29, .16, .25)),
     ),
     (
-        # Wet-interior cumulus bank with tall billowy crowns (radius[1] >= 0.28
-        # so plume_buds sculpts multi-scale cauliflower shoulders and pockets)
-        # and an attached tongue tapering cleanly into a transmitting fringe.
-        ((.00, .27, .02), (.44, .19, .38)),
-        ((-.22, .38, -.08), (.30, .29, .28)),
-        ((-.36, .48, .10), (.28, .29, .28)),
-        ((-.12, .52, .06), (.26, .28, .26)),
-        ((.18, .48, -.14), (.32, .30, .30)),
-        ((.32, .58, -.12), (.22, .20, .23)),
-        ((.06, .34, -.24), (.28, .22, .26)),
-        ((.32, .30, .16), (.30, .18, .26)),
-        ((.48, .33, .18), (.24, .15, .20)),
-        ((-.42, .34, -.06), (.26, .16, .22)),
-        ((-.58, .35, -.18), (.34, .15, .25)),
+        # Wet-interior cumulus bank compensated for wide horizontal aspect
+        # stretch (narrow local-x radii, tall local-y crowns) with distinct
+        # upright towers, deep saddles on the -z flank, and a shorter attached
+        # tongue that tapers continuously into sky before its tip.
+        ((.04, .24, .02), (.42, .16, .34)),
+        ((.34, .34, -.04), (.19, .24, .26)),
+        ((.28, .50, -.14), (.16, .31, .24)),
+        ((.36, .36, .20), (.18, .24, .24)),
+        ((-.14, .48, -.12), (.17, .33, .25)),
+        ((-.10, .66, -.10), (.13, .22, .19)),
+        ((-.02, .40, -.26), (.14, .24, .20)),
+        ((-.18, .38, .18), (.18, .24, .24)),
+        ((.14, .42, .14), (.17, .26, .24)),
+        ((-.28, .28, -.16), (.22, .16, .22)),
+        ((-.42, .44, -.10), (.15, .28, .22)),
+        ((-.46, .30, -.16), (.16, .16, .20)),
+        ((-.58, .33, -.18), (.23, .13, .18)),
     ),
 )
 
@@ -178,22 +181,35 @@ def smooth(t):
     return t * t * (3.0 - 2.0 * t)
 
 
-def rising_bank_voxel(rolled_bank, noise):
+def rising_bank_voxel(noise):
+    def warp(x, y, z, offset):
+        # Aspect-compensated 3D frequencies (~1/500 m in world space under
+        # wide horizontal stretch) so billows stay isotropic instead of
+        # stretching into laminar diagonal sheets.
+        return (.65 * noise(8.5 * x + offset, 3.6 * y, 5.8 * z)
+                + .26 * noise(18.5 * x + offset, 8.0 * y + 3.0, 12.6 * z + 5.0)
+                + .09 * noise(36.0 * x + offset, 16.0 * y + 1.5, 25.0 * z + 2.0))
+
     def sample(profile, x, y, z):
-        # Keep rolled cumulus billowing across the bank body and underside
-        # without carving a smooth laminar groove. Taper the attached outer
-        # tongue continuously into the semi-transparent erosion band so
-        # background sky shows through before the tip with no detached specks.
-        base = rolled_bank(profile, x, y, z)
-        along = smooth((-x - .34) / .28)
-        below = smooth((.54 - y) / .14)
-        outside = smooth((.20 - z) / .22)
+        lower = 1.0 - smooth((y - .14) / .34)
+        fold = warp(x, y, z, 2.4)
+        point = (x + .08 * warp(x, y, z, 18.0),
+                 y + (.11 + .14 * lower) * fold,
+                 z + .11 * warp(x, y, z, 11.0))
+        fill = .30 + .70 * smooth((y - .09 - .14 * fold) / .24)
+        depth = max(inside(point, centre, radius) for centre, radius in profile)
+        border = min(max(0.0, 1.0 - (x * x + z * z)), 2.0 * (1.0 - y))
+        base = fill * 255.0 * min(1.0, max(0.0, min(depth, border) / .35))
+        # Taper the entire vertical span of the attached outer tongue (-x > 0.36)
+        # onto a gentle transmitting plateau (~0.23) before fading to zero at the
+        # tip, so background sky shows clearly across 50+ px of the attached
+        # tongue with zero detached puffs.
+        along = smooth((-x - .34) / .20)
+        below = smooth((.68 - y) / .14)
+        outside = smooth((.22 - z) / .22)
         taper = along * below * outside
-        # Monotonically grade the outer half of the attached tongue across the
-        # fair-weather erosion band so transmittance rises smoothly from the
-        # shaded root to the tip with zero mid-tongue gap or detached islands.
-        tip = smooth((-x - .62) / .16)
-        scale = 1.0 - .835 * taper - .22 * taper * tip
+        tip = smooth((-x - .64) / .14)
+        scale = (1.0 - .77 * taper) * (1.0 - .55 * taper * tip)
         return round(base * max(0.0, scale))
 
     return sample
@@ -287,7 +303,7 @@ def bake():
     atlas = bytearray()
     noise = lattice_noise()
     rolled_bank = rolled_bank_voxel(noise)
-    rising_bank = rising_bank_voxel(rolled_bank, noise)
+    rising_bank = rising_bank_voxel(noise)
     leewards = plume_buds(LEEWARDS, 3)
     for index, bank in enumerate(BANKS):
         # Retain the lower folds on the rolled profiles in their shared grid.
