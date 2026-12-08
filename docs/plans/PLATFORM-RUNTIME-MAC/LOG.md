@@ -285,3 +285,9 @@ loss after the present call. Times are relative to the measured arm's start.
   exits. The same deliberate neighbor teardown reproduced the old failure and
   passed on the repaired Mac verifier. No launcher behavior changed.
   [Mac proof and reproduction](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/verify-race/README.md)
+
+- 2026-12-08 Planned WP7 ahead of WP6 so unattended `background_launch.py` leases and teardown succeed while
+  `Screen Sharing Virtual Display` is connected: outer leases serialize on WindowServer's single Screen Sharing
+  helper-display slot through a helper-inherited per-user lock, consecutive allocations replace any lingering
+  helperless `T-*` display without piling up, and clean helper exits record `removed: false` instead of failing
+  teardown. WP6's attended physical-panel proofs remain unchanged.

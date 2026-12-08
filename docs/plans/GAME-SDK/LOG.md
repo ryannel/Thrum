@@ -1600,3 +1600,6 @@
   The renderer-free host's valid checkpoint, empty slot and newer-version slot each reached matching
   confirmed play on all three processes. [Windowed](../../../.orchestrate/evidence/GAME-SDK/WP5/build-admission/windowed/proof.md) ·
   [Windowless](../../../.orchestrate/evidence/GAME-SDK/WP5/build-admission/serve/proof.md)
+- 2026-12-08 Added `PLATFORM-RUNTIME-MAC:WP7` to `WP5`'s `depends_on` so `scripts/background_launch.py`
+  succeeds under `Screen Sharing Virtual Display` when `WP5.10` and `WP5.11` exit after passing their match
+  proofs. [Handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)

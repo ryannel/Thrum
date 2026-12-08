@@ -90,6 +90,14 @@ Integrate [the numbered window policy](DESIGN.md#numbered-admission-in-the-ordin
 after APPLE-PRESENTATION WP21. Exercise the actor without a panel sitting. Give SHOWCASE the
 release revision and ordinary configuration for WP8.6.
 
+## WP7 Unattended Mac window launches and checks succeed while Screen Sharing is connected
+
+Implement [virtual-display leases under Screen Sharing](DESIGN.md#virtual-display-leases-under-screen-sharing-wp7)
+in `scripts/background_launch.py` and `scripts/virtual_display.m` ahead of WP6 so unattended native window
+commands and checks run cleanly while `Screen Sharing Virtual Display` is active. Keep WP6's physical-panel
+checks unchanged. For WP7.2's live proof script under `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/`, reuse
+`session_windowed.build` (`match-proof`) and `scripts/background_windows_observer.swift`.
+
 ## WP6 Builders can run Thrum on a chosen display while the owner works
 
 Resume from the [builder handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md)

@@ -92,13 +92,12 @@ Run the existing release checks with WP34’s evidence folder.
 
 ## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed
 
-Resume the saved WP5 work at `822a45ebe4143` on `build/game-sdk-97cd0392` with `SESSION:WP10`
-integrated. The [builder handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md) locates the
-ten existing item proofs. WP5.2 and WP5.3 still need pre-confirmation motion, correction and emission
-timing through the shared predictor in [section 11](DESIGN.md#11-multiplayer-an-opt-in-over-input-only-networking).
-Use the game factory specified in [R6](DESIGN.md#r6-tests-and-errors). In the WP5.1 match-world tests,
-exercise host and peer frame callbacks with a counter captured at registration. Drawing an extra host
-picture must leave the peer's counter at its own count.
+WP5's implementation is merged on `main` at `5f3738ab7f02`
+([builder handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)), and waits on
+`PLATFORM-RUNTIME-MAC:WP7` so `scripts/background_launch.py` tears down cleanly while `Screen Sharing Virtual Display`
+is connected. Once `PLATFORM-RUNTIME-MAC:WP7` is Done, rerun `WP5.10` (`python3 scripts/sdk_crowd_match.py windowed`)
+and `WP5.11` (`python3 scripts/sdk_crowd_match.py serve`) and restore the verified item results and evidence paths
+from `git show 5f3738ab7f02:docs/plans/GAME-SDK/DONE.json`.
 
 Keep the named WP5.1–WP5.9 rehearsals in the existing `thrum-cli --test it` binary. Exercise each
 fault in the smallest CPU world that exposes it with simulated time. Preserve the explicit boundary
@@ -106,7 +105,7 @@ inputs, including WP5.1’s traffic comparison. Keep each merge-tier case within
 WP5.13 admits the feature-gated SDK library tests for compilation and linting at merge and execution
 on main. A full-size soak belongs on main only when its own item identifies a scale-only fault.
 
-Use the checkpoint’s `scripts/sdk_crowd_match.py` for WP5.10–WP5.12. Its Mac host, Chrome and second
+Use `scripts/sdk_crowd_match.py` for WP5.10–WP5.12. Its Mac host, Chrome and second
 Mac process runs remain work-package acceptance evidence. Keep the records and captures in
 `.orchestrate/evidence/GAME-SDK/WP5/` and verify the [match cases](DESIGN.md#wp5-proof-cases) at the integrated revision.
 

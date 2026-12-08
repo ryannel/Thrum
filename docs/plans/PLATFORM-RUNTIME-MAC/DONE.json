@@ -226,6 +226,36 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP7",
+      "name": "Unattended Mac window launches and checks succeed while Screen Sharing is connected",
+      "status": "not_started",
+      "quality_bar": "Unattended native window commands and checks run reliably while Screen Sharing Virtual Display is connected without disconnecting the owner's remote session, piling up virtual displays, evicting a concurrent run's active virtual display, or loosening local physical-display teardown checks.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "In `scripts/background_launch.py`, (1) when `Screen Sharing Virtual Display` is not active, a leased display ID that leaves `online_displays()` within the removal wait emits `removed: true`, while one still online after the wait raises `RuntimeError`; (2) when `Screen Sharing Virtual Display` is active and the helper exits cleanly (`0` with `drained: true`, or `75` on `mode` deferral), a display ID still listed after the removal poll emits `removed: false` without raising `RuntimeError`, preserving exit `0`, any nonzero wrapped-command exit code, and `DisplayDeferred` exit `75`; (3) even under `Screen Sharing Virtual Display`, a helper exit outside `{0, 75}` or `drained: false` raises `RuntimeError`; and (4) under `Screen Sharing Virtual Display`, concurrent outer leases serialize on a shared per-user kernel lock descriptor inherited only by the `virtual-display` helper (so an abrupt launcher death keeps the lock held until the helper finishes draining and exits), nested calls with `display_metadata` already set bypass allocation and the lock, and sessions without `Screen Sharing Virtual Display` do not serialize concurrent leases. Guard: CPU unit tests in `scripts/test_background_launch.py`, run by `./dev check`.",
+          "check": "python3 scripts/test_background_launch.py",
+          "reads": [
+            "scripts/background_launch.py",
+            "scripts/virtual_display.m",
+            "scripts/test_background_launch.py"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "On the live Mac (including while `Screen Sharing Virtual Display` is connected): (1) `python3 scripts/background_launch.py -- true` exits `0` and `python3 scripts/background_launch.py -- sh -c 'exit 7'` exits `7`, each emitting `ready` and `released` receipts and leaving no `virtual-display` helper process; (2) across three consecutive `background_launch` runs covering HiDPI (`1728x1117`), 1x (`1280x720`) and `THRUM_VIRTUAL_DISPLAY_FAULT=mode` (which exits `75` with zero game windows), at most one `T-*` display remains listed after each run under `Screen Sharing Virtual Display` (and zero when `Screen Sharing Virtual Display` is absent), each prior run's `T-*` display ID is replaced rather than accumulating, and every helper PID exits; and (3) two concurrently started unattended `background_launch` runs that open real Metal windows (the first launching two sequential native windows on its leased `THRUM_DISPLAY`), plus a third run whose launcher receives `SIGKILL` while a fourth run waits to lease, each keep their windows off the main screen, submit on their own leased `T-*` display IDs without `THRUM_DISPLAY` lookup failure, activation or window migration onto `Screen Sharing Virtual Display`, drain all run windows before the next lease allocates, and exit `0` on the normal runs. Record: `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/prove_screen_sharing.py` and its JSON receipts.",
+          "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/prove_screen_sharing.py",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
       "status": "blocked",

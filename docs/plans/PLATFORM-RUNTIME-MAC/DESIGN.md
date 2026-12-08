@@ -137,6 +137,51 @@ the display ID and simulated refresh timing.
 A virtual display can prove window placement, rendering and
 capture function. A 120 Hz setting on it cannot qualify the built-in panel's refresh or smoothness.
 
+### Virtual-display leases under Screen Sharing (WP7)
+
+While macOS High-Performance Screen Sharing is connected, WindowServer exposes `Screen Sharing Virtual Display`
+(`CGDisplayIsBuiltin == 0`) as the active session screen with no built-in physical panel online. In that session
+WindowServer exhibits two `CGVirtualDisplay` behaviors:
+
+1. **Single helper-display slot.** WindowServer keeps at most one `T-*` `CGVirtualDisplay` online alongside
+   `Screen Sharing Virtual Display`. Allocating a new `CGVirtualDisplay` replaces any previous `T-*` display—reaping
+   a helperless display left by an earlier finished run, or evicting another run's still-live `T-*` display if two
+   outer leases allocate concurrently (which migrates live windows onto `Screen Sharing Virtual Display` and breaks
+   `THRUM_DISPLAY` selection for subsequent children in that run).
+2. **Deferred unplug after helper exit.** When the `virtual-display` helper drains its run's child processes and
+   windows, releases its `CGVirtualDisplay` reference and exits cleanly, WindowServer keeps that last `T-*` display
+   ID listed in `CGGetOnlineDisplayList` and `NSScreen.screens` until the next `CGVirtualDisplay` allocation replaces
+   it or Screen Sharing disconnects.
+
+Disconnecting Screen Sharing is forbidden by the owner, and unattended launches and native checks must keep running
+while Screen Sharing is connected.
+
+- **Detecting Screen Sharing Virtual Display.** Query the live screen list in a fresh prohibited-activation probe
+  (avoiding an in-process cached `NSScreen.screens` view) to determine whether `Screen Sharing Virtual Display` is
+  currently online.
+- **Cross-worktree single-slot lock under Screen Sharing.** When `Screen Sharing Virtual Display` is active at lease
+  entry, outer `virtual_display` leases serialize across processes and worktrees on a per-user kernel advisory file
+  lock outside any single checkout (for example in the OS temporary directory). Only the launcher and its
+  `virtual-display` helper inherit the open lock descriptor—never launched game children—so that even if the launcher
+  receives `SIGKILL`, the kernel holds the slot lock until the helper finishes `drain(owner)` and exits, preventing a
+  waiting lease from evicting the display while game windows are still open. Nested calls that already carry
+  `display_metadata` (`THRUM_DISPLAY` and `THRUM_VIRTUAL_DISPLAY_ID`) continue to reuse their outer lease without
+  re-entering allocation or the lock. When `Screen Sharing Virtual Display` is not active, outer leases do not take
+  this single-slot lock, preserving concurrent multi-display runs on local physical displays (`WP6.5`).
+- **Replacement without accumulation and truthful teardown.** Under the Screen Sharing slot lock, allocating the next
+  run's `CGVirtualDisplay` (`1728×1117` HiDPI or `1280×720` 1×) replaces any lingering helperless `T-*` display left
+  behind by the previous exited run; verify once the new screen appears in `NSScreen.screens` that no earlier `T-*`
+  display remains piled up alongside the new lease. On teardown, always close the helper pipe and wait for the helper
+  to finish draining its process group's windows and exit. A helper timeout, `drained: false` on an established lease,
+  or an exit status outside `{0, 75}` raises `RuntimeError` in every session. Poll `online_displays()` for removal of
+  `display_id`: when `Screen Sharing Virtual Display` is not active at teardown, keep the 8-second removal deadline
+  and raise `RuntimeError` if `display_id` remains online (`"removed": true` on removal); when
+  `Screen Sharing Virtual Display` is active and the helper exited cleanly (`0` or `75` with `drained` not false),
+  poll briefly for removal and, if WindowServer still lists `display_id`, emit `"removed": false` in the release
+  receipt without raising `RuntimeError`, preserving the wrapped command's exit status and `DisplayDeferred` exit
+  `75`. Keep `WP6`'s attended physical-panel items and assertions unchanged, and document the Screen Sharing lease
+  behavior in `docs/CAPTURE.md`.
+
 ## Ownership and lifetime
 
 Core's `ClockedWorld` and native `WorldLane` own authoritative time and tick admission under

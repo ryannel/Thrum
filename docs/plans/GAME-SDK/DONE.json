@@ -1462,7 +1462,8 @@
       "depends_on": [
         "SESSION:WP7",
         "SESSION:WP9",
-        "SESSION:WP10"
+        "SESSION:WP10",
+        "PLATFORM-RUNTIME-MAC:WP7"
       ],
       "items": [
         {
