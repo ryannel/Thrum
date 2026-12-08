@@ -2267,7 +2267,7 @@
     {
       "id": "WP41",
       "name": "At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Judge the whole fair noon valley at ordinary gameplay size and exposure on each target. A plausible sky at shipped high-end game quality passes. The retained views and optical controls locate the failure and explain changes.",
       "items": [
         {
@@ -2275,8 +2275,8 @@
           "statement": "At noon on Mac Metal, the owner and opposite banks show sunlit shoulders above sheltered recesses. Sky shows through the outer part of the opposite overhang while its root stays attached.",
           "inspect": "Would the whole unmarked valley sky pass for fair-weather cumulus in a shipped high-end game at player size in both views? Independently run the retained seed-39 fair 40 m noon recipes at ordinary gameplay exposure on this target, first at the owner\u2019s eye, then at the translated opposite eye. Record yes or no for each whole view and the first visible giveaway on a no. (1) On the owner\u2019s upper-right bank and the opposite upper-left bank, can you follow sunward shoulders into sheltered recesses that give the connected body depth? (2) Follow the tongue on the opposite upper-left bank from its shaded root toward the opening. Does background sky become visible through the tongue before its tip, with the root still joined to the bank? Keep an unmarked T2 fixed frame from each hold with the playable revision, recipe and effective settings.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP41/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         },
@@ -2285,34 +2285,34 @@
           "statement": "At noon on portable Chrome WebGPU, the owner and opposite banks show sunlit shoulders above sheltered recesses. Sky shows through the outer part of the opposite overhang while its root stays attached.",
           "inspect": "Would the whole unmarked valley sky pass for fair-weather cumulus in a shipped high-end game at player size in both views? Independently run the retained seed-39 fair 40 m noon recipes at ordinary gameplay exposure on this target, first at the owner\u2019s eye, then at the translated opposite eye. Record yes or no for each whole view and the first visible giveaway on a no. (1) On the owner\u2019s upper-right bank and the opposite upper-left bank, can you follow sunward shoulders into sheltered recesses that give the connected body depth? (2) Follow the tongue on the opposite upper-left bank from its shaded root toward the opening. Does background sky become visible through the tongue before its tip, with the root still joined to the bank? Keep an unmarked T2 fixed frame from each hold with the playable revision, recipe and effective settings.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP41/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
           "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Mac Metal",
           "item": "WP41.1",
-          "repeat": false
+          "repeat": true
         },
         {
           "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Chrome WebGPU",
           "item": "WP41.2",
-          "repeat": false
+          "repeat": true
         },
         {
           "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
           "item": "WP41.1",
-          "repeat": false
+          "repeat": true
         },
         {
           "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Chrome WebGPU",
           "item": "WP41.2",
-          "repeat": false
+          "repeat": true
         }
       ]
     },

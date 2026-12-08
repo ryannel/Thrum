@@ -3875,7 +3875,7 @@
         {
           "verdict": "fail",
           "commit": "eea7fae7fbb4e14abc6e3d91254646b11359a144",
-          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review-1.md",
           "items": {
             "WP41.1": "fail",
             "WP41.2": "fail"
@@ -3916,6 +3916,51 @@
             "turns": 1
           },
           "at": "2026-12-08T00:26:34Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "18f25aa957bc4cc8f6c3587a04d70b7b9f15ff3c",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "items": {
+            "WP41.1": "fail",
+            "WP41.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Mac Metal",
+              "item": "WP41.1",
+              "repeat": true
+            },
+            {
+              "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": true
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
+              "item": "WP41.1",
+              "repeat": true
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP41 fails review again on both Mac Metal (`WP41.1`) and portable Chrome WebGPU (`WP41.2`). In independent 1920\u00d71080 T2 fixed valley captures built from `18f25aa957bc` (builder commit `9179e4ba2680`), the owner noon view passes and the earlier pinched anvil horn on the opposite right-hand bank (`site (2, -2)`, profile 5) is resolved, but the opposite upper-left bank (`site (0, -2)`, profile 6) still fails the whole-sky cumulus bar and both checklist lines: it renders as a straight ~32\u00b0 pancake-sheared diagonal wedge with smooth laminar folds ending in a solid opaque snout (`T_near = 0.02..0.07` to `x = 516`, `RGB = (241, 237, 229)`) followed across an open-sky gap (`x = 516..532`) by a detached opaque white puff floating at `x \u2248 536..568, y \u2248 327..340`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 21097556,
+            "output": 90993,
+            "turns": 1
+          },
+          "at": "2026-12-08T02:42:57Z"
         }
       ],
       "authorised": {
