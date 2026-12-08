@@ -188,6 +188,34 @@ impl Rain {
         ]
     }
 
+    pub(super) fn streak_resources(
+        device: &DeviceSite,
+        entries: &[wgpu::BindGroupLayoutEntry],
+        bindings: &[wgpu::BindGroupEntry<'_>],
+    ) -> (wgpu::BindGroupLayout, wgpu::BindGroup) {
+        let used = |binding| matches!(binding, 19..=20);
+        let layout_entries: Vec<_> = entries
+            .iter()
+            .filter(|entry| used(entry.binding))
+            .copied()
+            .collect();
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("rain streaks field"),
+            entries: &layout_entries,
+        });
+        let streak_bindings: Vec<_> = bindings
+            .iter()
+            .filter(|entry| used(entry.binding))
+            .cloned()
+            .collect();
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("rain streaks field"),
+            layout: &layout,
+            entries: &streak_bindings,
+        });
+        (layout.into_raw(), group)
+    }
+
     pub(super) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
         [
             wgpu::BindGroupEntry {

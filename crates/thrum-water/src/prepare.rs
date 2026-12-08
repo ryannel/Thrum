@@ -1007,31 +1007,8 @@ pub(super) fn new(
             entries,
         })
     });
-    // View-local rain streaks only read the committed rain surface record and
-    // canopy atlas, keeping the pass well inside WebGPU's portable stage budget.
-    let rain_streaks_resources = (profile.rain_streaks && rain.is_some()).then(|| {
-        let used = |binding| matches!(binding, 19..=20);
-        let layout_entries: Vec<_> = entries
-            .iter()
-            .filter(|entry| used(entry.binding))
-            .copied()
-            .collect();
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("rain streaks field"),
-            entries: &layout_entries,
-        });
-        let streak_bindings: Vec<_> = bindings
-            .iter()
-            .filter(|entry| used(entry.binding))
-            .cloned()
-            .collect();
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("rain streaks field"),
-            layout: &layout,
-            entries: &streak_bindings,
-        });
-        (layout.into_raw(), group)
-    });
+    let rain_streaks_resources = (profile.rain_streaks && rain.is_some())
+        .then(|| Rain::streak_resources(device, &entries, &bindings));
     let first_caustic = profile.caustics.then(|| {
         ambient_passes
             + usize::from(interaction.is_some())
