@@ -19,8 +19,8 @@ ROCK = zlib.decompress(ROCK_PATH.read_bytes())
 # slope-aligned charts and pinned at its scale and strength.
 DETAIL_PATH = Path(__file__).with_name("rock-relief.linear.png")
 DETAIL_NAME = "rock-relief"
-DETAIL_METRES_PER_REPEAT = 5.2
-DETAIL_STRENGTH = 1.45
+DETAIL_METRES_PER_REPEAT = 4.6
+DETAIL_STRENGTH = 1.55
 if len(ROCK) != ROCK_SIZE * ROCK_SIZE:
     raise ValueError("Rock face source disagrees with its raster dimensions")
 
@@ -247,14 +247,21 @@ def write_material(path, origin_x, origin_z, resolution, surface):
             m = ((m ^ (m >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
             y, rise, dx, dz = surface.sample(x, z)
             color = pigment(x, y, z, rise)
-            detail = ((m & 255) / 255 - .5) * 7
-            detail += 6 * noise(x + z * .61, z, 2.6)
-            if resolution >= 192:
-                # Limit photographed gravel to texel footprints that can
-                # represent it. Distant texture pages hold macroscopic rock.
-                detail += ground_detail(x, y, z, rise) * (1 - smooth(200, 470, -z))
-            detail = detail * (1 - .94 * smooth(640, 1540, -z)) + rock_detail(x, y, z, dx, dz, rise)
-            rows.extend(min(255, max(0, round(c + detail))) for c in color)
+            # In the near/mid valley (-z < 480 m), keep the 16.7 cm/texel tile albedo
+            # free of high-frequency blotches so close slopes (2–15 m) and steep faces
+            # (50–65 m) do not magnify blurry texel blobs. Pixel-resolution 3D rock,
+            # fracture, and scree relief lives in surface.wgsl + rock-relief.linear.png.
+            # Scale near macro albedo up for headroom so surface.wgsl's [0, 1] multiplier
+            # can brighten rock shelves and scree highlights without clipping at 1.0.
+            far_detail = smooth(280, 480, -z)
+            near_headroom = 1.0 + 0.38 * (1.0 - smooth(420, 620, -z))
+            detail = ((m & 255) / 255 - .5) * (3 + 4 * far_detail)
+            detail += 4 * noise(x + z * .61, z, 9.5) * (1 - far_detail)
+            detail += 6 * noise(x + z * .61, z, 2.6) * far_detail
+            if resolution >= 192 and far_detail > 0:
+                detail += ground_detail(x, y, z, rise) * far_detail * (1 - smooth(200, 470, -z))
+            detail = detail * (1 - .94 * smooth(640, 1540, -z)) + rock_detail(x, y, z, dx, dz, rise) * far_detail
+            rows.extend(min(255, max(0, round((c + detail) * near_headroom))) for c in color)
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(
         b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
     ) + png_chunk(b"IDAT", zlib.compress(rows, 5)) + png_chunk(b"IEND", b""))

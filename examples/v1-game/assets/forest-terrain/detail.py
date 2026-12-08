@@ -24,7 +24,7 @@ TAU = math.tau
 ROCK_SIZE = 128
 ROCK = zlib.decompress((HERE / "rock-face-detail.gray.zlib").read_bytes())
 # Reference metres per chart cycle. The binding may scale this without recooking.
-REFERENCE_REPEAT_M = 5.2
+REFERENCE_REPEAT_M = 4.6
 
 
 def png(width, height, rgb):
@@ -71,20 +71,19 @@ def relief(i, j):
     # Isotropic domain-warped fractured rock & scree relief, periodic on [0, 1).
     # Must stay isotropic because COOKED-DRAW projects this same chart onto the
     # horizontal floor (p.xz) as well as steep side cliffs (p.xy, p.zy).
-    wu = .08 * value_noise(u, v, 101, 2) + .04 * value_noise(u, v, 151, 4)
-    wv = .08 * value_noise(u, v, 211, 2) + .04 * value_noise(u, v, 263, 4)
-    # Broad and medium angular rock facets (non-directional, strong normal tilt through Mip 2).
+    wu = .075 * value_noise(u, v, 101, 2) + .035 * value_noise(u, v, 151, 4)
+    wv = .075 * value_noise(u, v, 211, 2) + .035 * value_noise(u, v, 263, 4)
+    # Strong broad and medium angular rock facets that retain >20 deg tilt through Mip 2.
     broad = value_noise(u + wu, v + wv, 307, 3)
     joint_a = 1.0 - abs(value_noise(u + wu, v + wv, 401, 4))
     joint_b = 1.0 - abs(value_noise(u - 0.85 * wv, v + 0.85 * wu, 521, 7))
     facets = (joint_a * joint_a - 0.45) * 0.58 + (joint_b * joint_b - 0.45) * 0.42
-    # Medium-fine broken stone grain that survives Mip 1–2 cleanly.
+    # Crisp decimetre broken stone facets and photographed rock micro-grain.
     med = value_noise(u + 0.5 * wu, v - 0.5 * wv, 617, 10)
-    # Photographed rock face at two rotated periodic scales for crisp walking-distance grain.
     photo_coarse = rock(u + wu * .30, v + wv * .30)
     photo_fine = rock(2 * u - v + .37, u + 2 * v + .19)
-    return (.110 * broad + .150 * facets + .065 * med
-            + .130 * photo_coarse + .075 * photo_fine)
+    return (.080 * broad + .160 * facets + .075 * med
+            + .140 * photo_coarse + .080 * photo_fine)
 
 
 def bake():

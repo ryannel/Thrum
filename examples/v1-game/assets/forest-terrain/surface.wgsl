@@ -1,6 +1,7 @@
 // Startup material for the bare terrain. The macro albedo comes from the
-// cooked tile. Tool-scale detail is anchored in world metres, including on
-// near-vertical rock where a top-projected albedo cannot represent it.
+// cooked tile (with near-valley headroom so [0, 1] modulation never clips
+// bright rock shelves or scree highlights). All centimetre-to-decimetre rock,
+// fracture, scree and riverbed cobble detail is anchored in 3D world metres.
 fn stone_hash(cell: vec3<i32>) -> f32 {
     let q = bitcast<vec3<u32>>(cell);
     let key = (q.x * 1597334677u) ^ (q.y * 3812015801u) ^ (q.z * 2798796415u);
@@ -25,95 +26,134 @@ fn stone_ridge(p: vec3<f32>) -> f32 {
     return 1.0 - abs(stone_grain(p) * 2.0 - 1.0);
 }
 
+// Rotated multi-octave rock height field for bold granite slabs, ledges & micro-AO.
+fn rock_height(p: vec3<f32>) -> f32 {
+    let r1 = vec3(p.x * 0.84 - p.z * 0.54, p.y * 1.18, p.x * 0.54 + p.z * 0.84);
+    let r2 = vec3(p.x * 0.42 + p.z * 0.91, p.y * 0.95, -p.x * 0.91 + p.z * 0.42);
+    let n0 = stone_grain(p * vec3(0.20, 0.36, 0.22));
+    let n1 = stone_grain(p * vec3(0.48, 0.78, 0.48) + vec3(1.4, 2.7, 0.9));
+    let n2 = stone_ridge(r1 * vec3(1.15, 0.92, 1.15) + vec3(2.3, 1.1, 4.7));
+    let n3 = stone_grain(r2 * vec3(2.75, 2.25, 2.75) + vec3(7.1, 3.4, 1.9));
+    return 0.36 * n0 + 0.28 * n1 + 0.24 * (n2 * n2) + 0.12 * n3;
+}
+
 fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
     var out = surface;
-    let footprint = max(length(dpdx(at.world)), length(dpdy(at.world)));
+    // Minor-axis and geometric footprints: keep close grazing slopes (2-15 m) crisp
+    // while preventing mid-distance (50-90 m) grazing lattice aliasing.
+    let dx_len = length(dpdx(at.world));
+    let dy_len = length(dpdy(at.world));
+    let fp_min = min(dx_len, dy_len);
+    let fp_geo = sqrt(dx_len * dy_len);
+    let fp_aniso = mix(fp_min, fp_geo, 0.42);
+
     let up = clamp(at.normal.y, 0.0, 1.0);
-    let cliff = 1.0 - smoothstep(0.45, 0.86, up);
+    let cliff = 1.0 - smoothstep(0.42, 0.85, up);
+    let flat_bed = smoothstep(0.88, 0.97, up);
+    let near_zone = 1.0 - smoothstep(420.0, 620.0, -at.world.z);
+
     let p = vec3(at.world.x + 0.49 * at.world.z,
-                 at.world.y + 0.37 * at.world.x - 0.22 * at.world.z,
+                 at.world.y + 0.28 * at.world.x - 0.19 * at.world.z,
                  at.world.z - 0.49 * at.world.x);
-    let bed_weight = (1.0 - smoothstep(0.32, 1.35, footprint)) * cliff;
-    let cliff_fracture_weight = (1.0 - smoothstep(0.16, 0.62, footprint)) * cliff;
-    let slope_scree_weight = 1.0 - smoothstep(0.08, 0.34, footprint);
-    let chip_weight = 1.0 - smoothstep(0.03, 0.16, footprint);
+
+    // Distance fade bands: macro cliff relief extends to 450 m walls; fine scree/grit
+    // fades smoothly before sub-pixel aliasing on mid-distance grazing hills.
+    let cliff_macro_w = (1.0 - smoothstep(0.48, 1.85, fp_geo)) * cliff;
+    let cliff_crisp_w = (1.0 - smoothstep(0.11, 0.38, fp_min)) * cliff;
+    let slope_scree_w = 1.0 - smoothstep(0.065, 0.24, fp_aniso);
+    let micro_grit_w = 1.0 - smoothstep(0.022, 0.085, fp_aniso);
 
     // The eroded layers are not the same stone. The near cliff has a warm
     // oxidised face, while the back crest exposes the cooler interior.
-    // Anchor the pigment to the mountain, not the viewer or view distance.
     let granite = smoothstep(770.0, 1240.0, -at.world.z);
-    let face = mix(vec3(0.99, 0.89, 0.77), vec3(0.70, 0.86, 0.99), granite);
-    var colour = mix(vec3(1.0), face, 0.64 * cliff);
+    let face = mix(vec3(1.0, 0.91, 0.80), vec3(0.72, 0.87, 1.0), granite);
+    // Undo the 1.38x near-valley tile headroom so neutral surfaces stay matched
+    // while bright rock ledges, scree highlights and micro-facets can reach 1.0 unclipped.
+    var colour = mix(vec3(1.0), vec3(0.725), near_zone) * mix(vec3(1.0), face, 0.58 * cliff);
     var roughness = surface.roughness;
 
-    // Broad mineral strata and macro ledges remain legible on the near shoulder
-    // (50-70 m) and mid-valley cliffs, including self-shadowed faces lit by sky ambient.
-    if bed_weight > 0.0 {
+    // 1. Bold granite slabs, stepped ledges and deep geological fissures on the near
+    // shoulder (53-63 m) and mid-valley cliffs (100-450 m). Strong even in self-shadow.
+    if cliff_macro_w > 0.0 {
         let warp = vec3(
             stone_grain(p * 0.14 + vec3(3.1, 1.7, 5.3)),
             stone_grain(p * 0.14 + vec3(9.4, 4.2, 2.8)),
             stone_grain(p * 0.14 + vec3(6.2, 8.1, 1.5)),
-        ) * 1.6;
-        let q = p * vec3(0.24, 0.48, 0.27) + warp;
-        let strata = stone_grain(q);
-        // Upward-facing micro-ledges catch sky light; undercuts drop into cavity shadow.
-        let strata_above = stone_grain(q + vec3(0.0, 0.28, 0.0));
-        let ledge_ao = clamp(1.0 + (strata - strata_above) * 1.15, 0.62, 1.18);
-        let crack_mask = smoothstep(0.32, 0.72, stone_grain(q * 0.8 + vec3(7.3, 2.1, 4.9)));
-        let crack = smoothstep(0.74, 0.97, stone_ridge(q * vec3(1.35, 1.15, 1.35))) * crack_mask;
-        let band = smoothstep(0.22, 0.72, strata);
-        let mineral = mix(vec3(0.74, 0.71, 0.68), vec3(1.04, 1.01, 0.96), band);
-        let rock_shade = mineral * ledge_ao * (1.0 - 0.42 * crack);
-        colour *= mix(vec3(1.0), rock_shade, bed_weight);
-        roughness = mix(roughness, mix(0.76, 0.98, clamp(0.5 * crack + 0.5 * (1.0 - band), 0.0, 1.0)), bed_weight * 0.65);
+        ) * 1.85;
+        let q = p + warp;
+        let h0 = rock_height(q);
+        let hy = rock_height(q + vec3(0.0, 0.30, 0.0));
+        let hx = rock_height(q + vec3(0.30, 0.0, 0.0));
+        // Strong upward-facing ledge sky light vs deep undercut shadow.
+        let ledge_light = clamp(1.0 + (h0 - hy) * 2.85 + (h0 - hx) * 1.05, 0.42, 1.38);
+        // Bold broken geological clefts and vertical crag joints (2-5 m rock blocks).
+        let f_mask = smoothstep(0.24, 0.68, stone_grain(q * 0.28 + vec3(5.2, 1.8, 8.4)));
+        let big_cleft = smoothstep(0.68, 0.95, stone_ridge(q * vec3(0.36, 0.24, 0.36))) * f_mask;
+        let med_cleft = smoothstep(0.72, 0.96, stone_ridge(q * vec3(0.72, 0.52, 0.72) + vec3(4.1, 0.8, 2.3))) * (1.0 - 0.3 * f_mask);
+        let fissure = max(big_cleft, 0.78 * med_cleft);
+        let block_tone = mix(vec3(0.78, 0.76, 0.75), vec3(1.18, 1.12, 1.05), smoothstep(0.20, 0.80, h0));
+        let macro_mod = block_tone * ledge_light * (1.0 - 0.62 * fissure);
+        colour *= mix(vec3(1.0), macro_mod, cliff_macro_w);
+        roughness = mix(roughness, mix(0.66, 0.99, clamp(0.68 * fissure + 0.32 * (1.0 - h0), 0.0, 1.0)), cliff_macro_w * 0.8);
     }
 
-    // Crisp fractured rock plates and broken joint crevices on close cliffs and the near shoulder.
-    if cliff_fracture_weight > 0.0 {
-        let j1 = stone_ridge(p * vec3(0.85, 0.68, 0.85) + vec3(1.7, 0.4, 2.9));
-        let j2 = stone_ridge(p * vec3(2.15, 1.55, 1.95) + vec3(4.3, 2.1, 0.8));
-        let jmask = smoothstep(0.30, 0.70, stone_grain(p * vec3(0.65, 0.55, 0.65) + vec3(2.5, 6.1, 1.3)));
-        let crevice = max(smoothstep(0.74, 0.97, j1) * jmask, 0.75 * smoothstep(0.76, 0.98, j2) * (1.0 - 0.4 * jmask));
-        let facet = stone_grain(p * vec3(1.35, 1.05, 1.35));
-        let facet_up = stone_grain(p * vec3(1.35, 1.05, 1.35) + vec3(0.0, 0.32, 0.0));
-        let shelf = clamp(1.0 + (facet - facet_up) * 1.35, 0.68, 1.18);
-        let plate_tone = mix(vec3(0.86, 0.84, 0.82), vec3(1.08, 1.05, 1.01), smoothstep(0.28, 0.78, facet));
-        let fracture_shade = plate_tone * shelf * (1.0 - 0.48 * crevice);
-        colour *= mix(vec3(1.0), fracture_shade, cliff_fracture_weight);
-        roughness = mix(roughness, mix(0.72, 0.98, crevice), cliff_fracture_weight * 0.75);
+    // 2. Decimetre fractured rock plates, angular spall and crisp joint crevices
+    // (full strength on the 53-63 m near shoulder and close cliffs).
+    if cliff_crisp_w > 0.0 {
+        let r3 = vec3(p.x * 0.76 - p.z * 0.65, p.y, p.x * 0.65 + p.z * 0.76);
+        let j1 = stone_ridge(p * vec3(1.55, 1.15, 1.55) + vec3(1.7, 0.4, 2.9));
+        let j2 = stone_ridge(r3 * vec3(3.30, 2.55, 3.30) + vec3(4.3, 2.1, 0.8));
+        let jmask = smoothstep(0.28, 0.72, stone_grain(p * vec3(0.85, 0.70, 0.85) + vec3(2.5, 6.1, 1.3)));
+        let crevice = max(smoothstep(0.74, 0.97, j1) * jmask, 0.75 * smoothstep(0.76, 0.98, j2) * (1.0 - 0.35 * jmask));
+        let chip_h = stone_grain(r3 * vec3(3.8, 3.3, 3.8));
+        let chip_up = stone_grain(r3 * vec3(3.8, 3.3, 3.8) + vec3(0.0, 0.24, 0.0));
+        let chip_shade = clamp(1.0 + (chip_h - chip_up) * 1.55, 0.70, 1.24);
+        let plate = mix(0.84, 1.14, smoothstep(0.26, 0.76, chip_h));
+        let crisp_mod = plate * chip_shade * (1.0 - 0.46 * crevice);
+        colour *= mix(vec3(1.0), vec3(crisp_mod), cliff_crisp_w);
+        roughness = mix(roughness, mix(0.66, 0.99, clamp(0.65 * crevice + 0.35 * (1.0 - chip_h), 0.0, 1.0)), cliff_crisp_w * 0.75);
     }
 
-    // Close ground slopes and talus (2-35 m): granular multi-octave earth, alpine gravel
-    // and scattered scree flecks without isoline contour rings.
-    if slope_scree_weight > 0.0 {
-        let r1 = vec3(p.x * 0.86 - p.z * 0.51, p.y, p.x * 0.51 + p.z * 0.86);
-        let r2 = vec3(p.x * 0.38 + p.z * 0.92, p.y, -p.x * 0.92 + p.z * 0.38);
-        let g1 = stone_grain(p * vec3(1.25, 1.10, 1.25));
-        let g2 = stone_grain(r1 * vec3(2.90, 2.40, 2.90) + vec3(4.1, 1.3, 7.7));
-        let g3 = stone_grain(r2 * vec3(6.20, 5.40, 6.20) + vec3(9.2, 3.8, 2.4));
-        let fbm = 0.48 * g1 + 0.34 * g2 + 0.18 * g3;
-        // Subtle vertical micro-shading on small clods/stones so close slopes read as tactile soil & scree.
-        let g2_up = stone_grain(r1 * vec3(2.90, 2.40, 2.90) + vec3(4.1, 1.65, 7.7));
-        let clod_ao = clamp(1.0 + (g2 - g2_up) * 0.65, 0.78, 1.16);
-        let pebble = smoothstep(0.64, 0.88, g3);
+    // 3. Close foreground slopes, talus and dry riverbed (2-35 m): domain-warped
+    // alpine scree stones, broken earth and riverbed cobbles (no lattice grid).
+    if slope_scree_w > 0.0 {
+        let w = (stone_grain(p * 0.95 + vec3(2.1, 5.4, 3.7)) - 0.5) * 0.55;
+        let pw = p + vec3(w, -w * 0.4, w * 0.8);
+        let r1 = vec3(pw.x * 0.86 - pw.z * 0.51, pw.y, pw.x * 0.51 + pw.z * 0.86);
+        let r2 = vec3(pw.x * 0.38 + pw.z * 0.92, pw.y, -pw.x * 0.92 + pw.z * 0.38);
+        let patch_v = stone_grain(pw * vec3(0.90, 0.85, 0.90));
+        let stone_a = stone_grain(r1 * vec3(2.6, 2.3, 2.6) + vec3(4.1, 1.3, 7.7));
+        let stone_a_up = stone_grain(r1 * vec3(2.6, 2.3, 2.6) + vec3(4.1, 1.58, 7.7));
+        let stone_b = stone_grain(r2 * vec3(6.1, 5.5, 6.1) + vec3(9.2, 3.8, 2.4));
+        let stone_b_up = stone_grain(r2 * vec3(6.1, 5.5, 6.1) + vec3(9.2, 4.10, 2.4));
+
+        // Directional micro-relief on individual decimetre stones & earth clods.
+        let micro_lit = clamp(1.0 + (stone_a - stone_a_up) * 1.35 + (stone_b - stone_b_up) * 1.05, 0.62, 1.28);
         let dry_slope = 1.0 - cliff;
-        let earth_var = mix(0.76, 1.14, smoothstep(0.24, 0.78, fbm));
-        let scree_tint = mix(vec3(1.0), vec3(1.14, 1.12, 1.08), pebble * dry_slope * 0.72);
-        colour *= mix(vec3(1.0), scree_tint * (earth_var * clod_ao), slope_scree_weight);
-        roughness = mix(roughness, mix(0.70, 0.98, clamp(1.0 - 0.55 * pebble - 0.35 * fbm, 0.0, 1.0)), slope_scree_weight * 0.75);
+        let pebble = smoothstep(0.60, 0.84, stone_b);
+        let cobble = smoothstep(0.48, 0.80, stone_a) * flat_bed;
+        let soil_var = mix(0.74, 1.15, smoothstep(0.20, 0.80, 0.55 * patch_v + 0.45 * stone_a));
+        let stone_tint = mix(vec3(1.0), vec3(1.22, 1.19, 1.14), max(pebble * dry_slope * 0.72, cobble * 0.62));
+        let dark_pocket = 1.0 - 0.28 * (1.0 - smoothstep(0.18, 0.48, stone_b)) * dry_slope;
+        let scree_mod = stone_tint * (soil_var * micro_lit * dark_pocket);
+        colour *= mix(vec3(1.0), scree_mod, slope_scree_w);
+        roughness = mix(roughness, mix(0.60, 0.98, clamp(1.0 - 0.65 * max(pebble, cobble) - 0.25 * stone_a, 0.0, 1.0)), slope_scree_w * 0.85);
     }
 
-    // Fine walking-distance mineral grit and pebble texture (2-15 m).
-    if chip_weight > 0.0 {
-        let r3 = vec3(p.x * 0.64 - p.z * 0.77, p.y, p.x * 0.77 + p.z * 0.64);
-        let c1 = stone_grain(p * vec3(9.5, 10.5, 9.8));
-        let c2 = stone_grain(r3 * vec3(17.0, 15.5, 17.0) + vec3(3.3, 6.7, 1.9));
-        let grit = mix(0.76, 1.14, smoothstep(0.22, 0.78, 0.62 * c1 + 0.38 * c2));
-        colour *= mix(1.0, grit, chip_weight);
-        roughness = mix(roughness, mix(0.66, 0.98, 1.0 - 0.6 * c1 - 0.4 * c2), chip_weight);
+    // 4. Fine walking-distance gravel, mineral grit and rock micro-pitting (2-15 m).
+    if micro_grit_w > 0.0 {
+        let r4 = vec3(p.x * 0.64 - p.z * 0.77, p.y, p.x * 0.77 + p.z * 0.64);
+        let c1 = stone_grain(p * vec3(11.0, 11.5, 11.0));
+        let c2 = stone_grain(r4 * vec3(21.0, 19.5, 21.0) + vec3(3.3, 6.7, 1.9));
+        let c1_up = stone_grain(p * vec3(11.0, 11.5, 11.0) + vec3(0.0, 0.28, 0.0));
+        let grit_lit = clamp(1.0 + (c1 - c1_up) * 1.1, 0.74, 1.24);
+        let grit = mix(0.72, 1.22, smoothstep(0.22, 0.78, 0.58 * c1 + 0.42 * c2)) * grit_lit;
+        colour *= mix(vec3(1.0), vec3(grit), micro_grit_w);
+        roughness = mix(roughness, mix(0.58, 0.98, 1.0 - 0.55 * c1 - 0.45 * c2), micro_grit_w);
     }
 
-    out.roughness = roughness;
-    out.base_colour = vec4(surface.base_colour.rgb * colour, surface.base_colour.a);
+    // Clamp cleanly inside [0.18, 1.0] (matching cooked_hooked_material's [0, 1] contract).
+    out.roughness = clamp(roughness, 0.55, 0.99);
+    out.base_colour = vec4(clamp(surface.base_colour.rgb * colour, vec3(0.18), vec3(1.0)), surface.base_colour.a);
     return out;
 }

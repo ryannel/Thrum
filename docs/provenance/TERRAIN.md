@@ -57,8 +57,8 @@ rounded and clamped sum of 128, 1.5 times the diffuse's deviation from its mean,
 occlusion's deviation from its mean. Its zlib file hash is
 `f8e03853716f765cc168a3a6f15be1ec783971150075efab5f6d56d231f1cc09`.
 [detail.py](../../examples/v1-game/assets/forest-terrain/detail.py) deterministically bakes
-`rock-relief.linear.png` (256 × 256 linear RGB, periodic at 5.2 m repeat, SHA-256
-`90737b5539d5933178097099d48ec24fa8940f999fa3dc95c9d0f88fc69422bf`) from isotropic domain-warped
+`rock-relief.linear.png` (256 × 256 linear RGB, periodic at 4.6 m repeat, SHA-256
+`0ec164dc96f0707ea8a5206cc75712f518830f80298519b8caae8e96d550049e`) from isotropic domain-warped
 fractured rock facets and that same CC0 rock-face raster for COOKED-DRAW's slope-aligned shading normal.
 This is a bare cliff detail source. It is not the dressed bank kit in WP2.
 
