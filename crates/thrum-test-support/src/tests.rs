@@ -41,6 +41,7 @@ fn ordinary_harness_reports_skip_and_required_failure() {
         command
             .args(["--exact", "tests::absent_adapter_child"])
             .env("THRUM_GATE_CHILD", "1")
+            .env_remove("THRUM_FORBID_GPU")
             .env_remove("THRUM_REQUIRE_GPU");
         if required {
             command.env("THRUM_REQUIRE_GPU", "1");
@@ -61,6 +62,38 @@ fn ordinary_harness_reports_skip_and_required_failure() {
             assert!(String::from_utf8_lossy(&output.stderr).contains("thrum-gpu-skip:"));
         }
     }
+}
+
+#[test]
+fn cpu_only_lane_forbids_gpu_admission_and_logs_attempt() {
+    let scratch = super::Scratch::new("cpu-only-gpu-sentinel");
+    let attempt_log = scratch.join("attempts.log");
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "tests::absent_adapter_child"])
+        .env("THRUM_GATE_CHILD", "1")
+        .env("THRUM_FORBID_GPU", "1")
+        .env("THRUM_GPU_ATTEMPT_LOG", &attempt_log)
+        .env_remove("THRUM_REQUIRE_GPU")
+        .output()
+        .unwrap();
+    assert!(
+        !output.status.success(),
+        "CPU-only lane must fail on GPU attempt"
+    );
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        combined.contains("thrum-cpu-only-gpu-attempt: absent_adapter_child:"),
+        "{combined}"
+    );
+    let logged = std::fs::read_to_string(&attempt_log).unwrap();
+    assert!(
+        logged.contains("gpu-attempt\tadmit\tabsent_adapter_child"),
+        "{logged}"
+    );
 }
 
 #[global_allocator]

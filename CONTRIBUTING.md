@@ -12,8 +12,8 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | Command | What it does |
 | --- | --- |
 | `./dev help` | List implemented contributor commands |
-| `./dev check` | The merge tier, which runs before every merge: repository checks and their tests, rustfmt, Clippy and V1 game Wasm Clippy for the whole workspace, then the Rust tests (including Mac Metal) of the packages the change since the merge base with `origin/main` can reach, side by side; it prints what it selected and why, runs every test where it cannot be sure, and ends with where its time went. [Tests and the check](#tests-and-the-check) says more |
-| `./dev check-all` | The same with every Rust test of the workspace, whatever changed; the main-branch check `workspace-tests` runs it on main after merges, at most once an hour |
+| `./dev check` | The CPU-only merge tier, which runs before every merge: repository checks, compiled SDK guide examples, rustfmt, Clippy and V1 game Wasm/feature Clippy for the whole workspace, selected CPU script suites, doc tests, and the CPU workspace tests from `.config/device-tests.tsv` for the packages the change since the merge base with `origin/main` can reach, side by side (`THRUM_FORBID_GPU=1`); it prints what it selected and why, runs the whole CPU workspace partition where it cannot be sure, and ends with where its time went. [Tests and the check](#tests-and-the-check) says more |
+| `./dev check-all` | The same with every CPU workspace test and every CPU script suite, whatever changed; the main-branch check `workspace-tests` runs it on main after merges, at most once an hour (without a GPU lock) |
 | `./dev long-tests` | The main tier from `.config/long-tests.txt`, with a GPU required. Runs ignored long tests one binary at a time through Cargo and non-ignored feature tests one case per process through cargo-nextest 0.9.150 or newer |
 | `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <package>`) or the under-one-minute shared render/GPU crate check (`--short`, from `.config/shared-gpu-checks.tsv`) outside merge admission, with `--record` / `--check-proof` for pre-review proof reuse |
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
@@ -128,12 +128,13 @@ is how to work with them.
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
-**What `./dev check` runs.** After selection, the guards and selected script suites can run alongside the
-workspace build and lints. The 2D profile, game SDK surface, exact-baseline and repository guards run on every
+**What `./dev check` runs.** After selection, the guards and selected CPU script suites can run alongside the
+workspace build and lints. The 2D profile, game SDK surface, compiled SDK guide examples, exact-baseline and repository guards run on every
 merge. So do rustfmt and the Clippy checks for the workspace, the V1 game's Wasm build and the tests behind a
 Cargo feature. Those feature tests are built and linted before a merge and run on main. The check runs the
-selected Rust tests side by side with cargo-nextest, every doc test, and the game's draw-probe tests when
-`v1-game` is selected. An unchanged crate's build is reused.
+selected CPU Rust tests from `.config/device-tests.tsv` side by side with cargo-nextest (with `THRUM_FORBID_GPU=1`,
+so an attempted device acquisition fails visibly) and every doc test. It takes no GPU lock and dispatches zero device
+or draw-probe cases; `./dev gpu-tests` covers device proofs on main and before review. An unchanged crate's build is reused.
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
 test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.
@@ -270,7 +271,7 @@ overlap, so use the reported total for elapsed wall time. The check prints these
   listing the test binaries as well as running them, so it is the longest, and it is the step to read first;
 - the ten slowest tests, each timed side by side, where a test can take up to about twice its time alone;
 - how many tests ran over ten seconds, and each test stopped at ten seconds with its time side by side and alone;
-- the tests' summed time, and the share of it in tests whose binary or name says `gpu` or `metal`.
+- the tests' summed time, and the share of it in tests classified as device-requiring in `.config/device-tests.tsv` (zero on CPU-only `./dev check` and `./dev check-all`).
 
 The per-attempt limits are the only times that can fail a check. A check's length follows the load other work puts
 on the machine, so compare a step with the same step in other checks rather than reading one total on its own.

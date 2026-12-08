@@ -71,11 +71,30 @@ pub async fn browser_gpu() -> Result<(Gpu, wgpu::Device, wgpu::Queue), Box<dyn s
     Ok((Gpu { instance, adapter }, device, queue))
 }
 
+/// Record a GPU admission attempt when `THRUM_GPU_ATTEMPT_LOG` is set, and fail visibly
+/// when `THRUM_FORBID_GPU=1` (the CPU-only merge and workspace check lane).
+fn check_gpu_admission_allowed(test: &str, site: &str) {
+    if let Some(path) = std::env::var_os("THRUM_GPU_ATTEMPT_LOG")
+        && !path.is_empty()
+        && let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+    {
+        drop(writeln!(file, "gpu-attempt\t{site}\t{test}"));
+    }
+    assert!(
+        std::env::var_os("THRUM_FORBID_GPU").as_deref() != Some(std::ffi::OsStr::new("1")),
+        "thrum-cpu-only-gpu-attempt: {test}: attempted GPU device acquisition via {site} in a CPU-only lane (THRUM_FORBID_GPU=1)"
+    );
+}
+
 /// Report that a test's GPU prerequisite could not be met.
 ///
 /// # Panics
-/// Fails with the same reason when `THRUM_REQUIRE_GPU=1`.
+/// Fails visibly when `THRUM_FORBID_GPU=1`, or with the skip reason when `THRUM_REQUIRE_GPU=1`.
 pub fn skip(test: &str, reason: &str) {
+    check_gpu_admission_allowed(test, "skip");
     let message = format!("thrum-gpu-skip: {test}: {reason}");
     assert!(
         std::env::var_os("THRUM_REQUIRE_GPU").as_deref() != Some(std::ffi::OsStr::new("1")),
@@ -104,8 +123,10 @@ macro_rules! macos_gpu_test {
 /// Admit a GPU, optionally requiring a particular backend. None means a reported skip.
 ///
 /// # Panics
-/// Fails with the skip reason when `THRUM_REQUIRE_GPU=1` and no adapter is available.
+/// Fails visibly when `THRUM_FORBID_GPU=1`, or with the skip reason when `THRUM_REQUIRE_GPU=1`
+/// and no adapter is available.
 pub fn gpu(test: &str, backend: Option<wgpu::Backend>) -> Option<Gpu> {
+    check_gpu_admission_allowed(test, "gpu");
     let backends = backend.map_or(wgpu::Backends::all(), wgpu::Backends::from);
     if !wgpu::Instance::enabled_backend_features().intersects(backends) {
         skip(
@@ -118,6 +139,7 @@ pub fn gpu(test: &str, backend: Option<wgpu::Backend>) -> Option<Gpu> {
 }
 
 fn admit(test: &str, backends: wgpu::Backends) -> Option<Gpu> {
+    check_gpu_admission_allowed(test, "admit");
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -128,8 +150,10 @@ fn admit(test: &str, backends: wgpu::Backends) -> Option<Gpu> {
 /// Admit an adapter on a test-owned instance whose backend selection is already fixed.
 ///
 /// # Panics
-/// Fails with the skip reason when `THRUM_REQUIRE_GPU=1` and no adapter is available.
+/// Fails visibly when `THRUM_FORBID_GPU=1`, or with the skip reason when `THRUM_REQUIRE_GPU=1`
+/// and no adapter is available.
 pub fn gpu_on(test: &str, instance: &wgpu::Instance) -> Option<Gpu> {
+    check_gpu_admission_allowed(test, "gpu_on");
     match pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())) {
         Ok(adapter) => Some(Gpu {
             instance: instance.clone(),
@@ -191,6 +215,7 @@ impl Gpu {
     /// Fails if the already admitted instance cannot provide another adapter.
     #[must_use]
     pub fn fresh_adapter(&self) -> Self {
+        check_gpu_admission_allowed("fresh_adapter", "fresh_adapter");
         let adapter = pollster::block_on(
             self.instance
                 .request_adapter(&wgpu::RequestAdapterOptions::default()),

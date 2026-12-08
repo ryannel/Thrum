@@ -13,7 +13,8 @@ from unittest.mock import patch
 
 from merge_check_archive import (
     COMMAND, MAIN, PLAN_PUSH_EXCLUSION, ROUTINE_AGE, SETTINGS_EXCLUSION, WINDOWS, Collector, activation_window,
-    archive_path, checkout_key, collect_pushes, digest, discover_overlap_activation, prune, read_json, write_json,
+    archive_path, checkout_key, collect_pushes, digest, discover_gpu_free_activation,
+    discover_overlap_activation, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
@@ -379,11 +380,28 @@ class MergeWindow(unittest.TestCase):
             self.assertEqual(("pass", 20, 5),
                              tuple(fourth_before[field] for field in ("verdict", "count", "over_300")))
 
+            fifth_dir = activation_window(archive, "post-WP32")
+            fifth_start = fourth_start + 2 * ROUTINE_AGE
+            fifth_first = make_complete(fifth_dir, activated=fifth_start, seed="fifth ", over=1)
+            fifth_archive = fifth_dir / "archive"
+            fifth_pushes = read_json(fifth_archive / "pushes.json")
+            prior = fourth_pushes[-1]
+            fifth_pushes[0].update(previous=prior["commit"], previous_key=prior["checkout_key"])
+            for item in fifth_archive.iterdir():
+                if item.is_dir():
+                    item.rename(archive / item.name)
+            write_json(archive / "pushes.json", retained + latest_pushes + fourth_pushes + fifth_pushes)
+            collector.timed.extend(read_json(fifth_archive / "timed.json"))
+            write_json(archive / "timed.json", collector.timed)
+            fifth_before = window(fifth_dir, archive)
+            self.assertEqual(("pass", 20, 1),
+                             tuple(fifth_before[field] for field in ("verdict", "count", "over_300")))
+
             outside = archive / ("f" * 32)
             outside.mkdir()
             write_json(outside / "record.json", {"id": outside.name, "state": "incomplete",
                                                 "started_s": ROUTINE_AGE // 2})
-            later = fourth_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
+            later = fifth_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
             collector.poll(later)
             self.assertEqual(list(WINDOWS), list(read_json(archive / "windows.json")["windows"]))
             self.assertFalse(outside.exists())
@@ -394,6 +412,13 @@ class MergeWindow(unittest.TestCase):
             self.assertTrue((archive / latest_first.name / "stdout.gz").is_file())
             self.assertEqual(fourth_before, window(fourth_dir, archive))
             self.assertTrue((archive / fourth_first.name / "stdout.gz").is_file())
+            self.assertEqual(fifth_before, window(fifth_dir, archive))
+            self.assertTrue((archive / fifth_first.name / "stdout.gz").is_file())
+            # A collector restart after expiry preserves the original marker, bindings and streams.
+            restarted = Collector(common, archive)
+            restarted.poll(later + 86400)
+            self.assertEqual(fifth_before, window(fifth_dir, archive))
+            self.assertTrue((archive / fifth_first.name / "stdout.gz").is_file())
             if destination := os.environ.get("WP26_RETENTION_EVIDENCE"):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
@@ -431,6 +456,42 @@ class MergeWindow(unittest.TestCase):
                          if line.split()[1] == batched_tip)
             self.assertEqual(int(stamp.partition("\t")[0].rsplit(" ", 2)[-2]), marker["pushed_s"])
             discover_overlap_activation(common, archive)
+            self.assertEqual(marker, read_json(path))
+
+    def test_wp32_activation_pins_enabling_push_for_both_defaults_and_survives_restart(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            fixture_git(root, "init", "-q")
+            fixture_commit(root, "ORCHESTRATE.md", f"- **Test command:** {COMMAND}\n")
+            fixture_commit(root, "dev", "  export THRUM_REQUIRE_GPU=1\n")
+            base = fixture_commit(root, "tools/xtask/src/main.rs", "const CPU_ONLY_CHECK_DEFAULT: bool = false;\n")
+            fixture_git(root, "update-ref", "--create-reflog", "-m", "update by push", MAIN, base)
+            common = root / ".git"
+            archive = archive_path(common)
+            path = activation_window(archive, "post-WP32") / "activation.json"
+            discover_gpu_free_activation(common, archive)
+            self.assertFalse(path.exists())
+            # Switching only one entry point does not open the post-WP32 window.
+            half = fixture_commit(root, "dev", "  export THRUM_FORBID_GPU=1\n")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, half)
+            discover_gpu_free_activation(common, archive)
+            self.assertFalse(path.exists())
+            # Enabling both defaults inside a batch pins the batch push tip.
+            enabling = fixture_commit(root, "tools/xtask/src/main.rs", "const CPU_ONLY_CHECK_DEFAULT: bool = true;\n")
+            batched_tip = fixture_commit(root, "crates/example/src/lib.rs", "// batch tail\n")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, batched_tip)
+            later = fixture_commit(root, "docs/plans/STATUS.md", "just a plan update\n")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, later)
+            discover_gpu_free_activation(common, archive)
+            marker = read_json(path)
+            self.assertEqual(batched_tip, marker["commit"])
+            self.assertNotEqual(enabling, marker["commit"])
+            self.assertEqual(COMMAND, marker["command"])
+            stamp = next(line for line in (common / "logs" / MAIN).read_text().splitlines()
+                         if line.split()[1] == batched_tip)
+            self.assertEqual(int(stamp.partition("\t")[0].rsplit(" ", 2)[-2]), marker["pushed_s"])
+            # A later restart / re-discovery retains the original marker unchanged.
+            discover_gpu_free_activation(common, archive)
             self.assertEqual(marker, read_json(path))
 
     def test_wp26_merges_overlap_timestamps_without_serializing_phases(self):

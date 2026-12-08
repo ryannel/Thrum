@@ -388,6 +388,21 @@ else:
         self.assertEqual([row[0] for row in self.rows()], ["worker-start", "worker-exit", "contender-start"])
         print(f"caller checkout driver loss: {self.rows()}", flush=True)
 
+    def test_cpu_only_admission_acquires_no_gpu_lock_and_forbids_gpu(self):
+        self.program(
+            "event('env:' + os.environ.get('THRUM_REQUIRE_GPU', '') + ':' + os.environ.get('THRUM_FORBID_GPU', ''))"
+        )
+        process = self.launch()
+        out, err = process.communicate(timeout=FIXTURE_WAIT_SECONDS)
+        self.assertEqual(process.returncode, 0, (out, err))
+        self.assertEqual([row[0] for row in self.rows()], ["env::"])
+        orchestrate_dir = self.root / ".git" / "orchestrate"
+        self.assertFalse((orchestrate_dir / "locks").exists())
+        repo_dev = (Path(__file__).resolve().parents[1] / "dev").read_text()
+        self.assertIn('elif [[ "${1:-}" == check || "${1:-}" == check-all ]]; then', repo_dev)
+        self.assertIn("unset THRUM_REQUIRE_GPU", repo_dev)
+        self.assertIn("export THRUM_FORBID_GPU=1", repo_dev)
+
 
 if __name__ == "__main__":
     unittest.main()

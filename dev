@@ -20,8 +20,12 @@ export RUSTC_WRAPPER="${RUSTC_WRAPPER-}"
 if [[ "${1:-}" == check || "${1:-}" == check-all || "${1:-}" == gpu-tests ]]; then
   export CARGO_INCREMENTAL=0
 fi
-if [[ ( "${1:-}" == check || "${1:-}" == gpu-tests ) && "$(uname -s)" == Darwin ]]; then
+if [[ "${1:-}" == gpu-tests && "$(uname -s)" == Darwin ]]; then
+  unset THRUM_FORBID_GPU
   export THRUM_REQUIRE_GPU=1
+elif [[ "${1:-}" == check || "${1:-}" == check-all ]]; then
+  unset THRUM_REQUIRE_GPU
+  export THRUM_FORBID_GPU=1
 fi
 # A creator's new scene package is not in the committed lockfile yet, and the xtask runner below
 # needs a current lockfile. Resolve the scene from Cargo's metadata first, then add it offline

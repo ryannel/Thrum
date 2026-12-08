@@ -1,7 +1,7 @@
 //! Small host-only contributor command runner.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     env,
     error::Error,
     io::Write,
@@ -26,8 +26,24 @@ use nextest::{
 
 type TaskResult = Result<(), Box<dyn Error>>;
 
+/// Ordinary `./dev check` and `THRUM_MERGE_VERIFY=1 ./dev check` default to the CPU-only
+/// partition (GATE-TIME WP32). `./dev gpu-tests` covers device cases on main and before review.
+const CPU_ONLY_CHECK_DEFAULT: bool = true;
+
 fn run(program: &str, args: &[&str]) -> TaskResult {
     let status = Command::new(program).args(args).status()?;
+    if !status.success() {
+        return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
+    }
+    Ok(())
+}
+
+fn run_cpu_only(program: &str, args: &[&str]) -> TaskResult {
+    let status = Command::new(program)
+        .args(args)
+        .env_remove("THRUM_REQUIRE_GPU")
+        .env("THRUM_FORBID_GPU", "1")
+        .status()?;
     if !status.success() {
         return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
     }
@@ -38,12 +54,20 @@ fn cargo(args: &[&str]) -> TaskResult {
     run(env!("CARGO"), args)
 }
 
+fn cargo_cpu_only(args: &[&str]) -> TaskResult {
+    run_cpu_only(env!("CARGO"), args)
+}
+
 fn python_executable() -> String {
     env::var("THRUM_PYTHON").unwrap_or_else(|_| "python3".into())
 }
 
 fn python(args: &[&str]) -> TaskResult {
     run(&python_executable(), args)
+}
+
+fn python_cpu_only(args: &[&str]) -> TaskResult {
+    run_cpu_only(&python_executable(), args)
 }
 
 /// Script suites that `./dev check` leaves out, each with the reason. Every other
@@ -73,7 +97,7 @@ const GAME_RULES_SUITE: &str = "test_game_rules.py";
 
 fn python_suite(name: &str) -> TaskResult {
     // Discovery includes cases after a `__main__` guard and suites without one.
-    python(&["-m", "unittest", "discover", "-s", "scripts", "-p", name])
+    python_cpu_only(&["-m", "unittest", "discover", "-s", "scripts", "-p", name])
 }
 
 /// The suites the check can dispatch, in filename order, including the dedicated game-rules lane.
@@ -145,7 +169,7 @@ fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
             python_suite(&name)?;
         } else if node {
             announce_suite(&name)?;
-            run("node", &["--test", &path])?;
+            run_cpu_only("node", &["--test", &path])?;
         } else {
             writeln!(
                 std::io::stdout().lock(),
@@ -428,6 +452,7 @@ fn lint_feature_tests() -> TaskResult {
 fn main_tier_cargo() -> Command {
     let mut command = Command::new(env!("CARGO"));
     command
+        .env_remove("THRUM_FORBID_GPU")
         .env("THRUM_REQUIRE_GPU", "1")
         .env("CARGO_INCREMENTAL", "0")
         // Release keeps overflow checks; debug assertions stay off, as the flythroughs
@@ -887,16 +912,13 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         return result;
     }
     let mut chosen = None;
-    let cpu_only = all;
-    let cpu_cases = if cpu_only {
-        Some(device_tests::Inventory::read(root)?.workspace_cases(false, None))
-    } else {
-        None
-    };
+    let inventory = device_tests::Inventory::read(root)?;
+    let cpu_only = all || CPU_ONLY_CHECK_DEFAULT;
+    let mut cpu_cases: Vec<device_tests::TestCase> = Vec::new();
     let result = record
         .step("selection", |_| {
             let selection = if all {
-                let count = cpu_cases.as_ref().map_or(0, Vec::len);
+                let count = inventory.workspace_cases(false, None).len();
                 selection::CheckSelection::whole(format!(
                     "`./dev check-all` runs the complementary CPU workspace partition ({count} CPU \
                      cases) and every script suite, whatever changed; `./dev gpu-tests --workspace` \
@@ -905,27 +927,72 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
             } else {
                 selection::CheckSelection::for_checkout(root)
             };
+            cpu_cases = select_cpu_cases(&inventory, &selection.rust);
             let mut out = std::io::stdout().lock();
             for line in &selection.lines {
                 writeln!(out, "{line}")?;
+            }
+            if cpu_only {
+                writeln!(
+                    out,
+                    "CPU-only test partition: {} selected workspace CPU cases (0 device cases, 0 draw-probe cases; `./dev gpu-tests` covers device cases)",
+                    cpu_cases.len()
+                )?;
             }
             chosen = Some(selection);
             Ok(())
         })
         .and_then(|()| {
             let chosen = chosen.as_ref().ok_or("the selection step chose nothing")?;
-            let run_draw_probe = !cpu_only && game_selected(&chosen.rust);
+            let draw_probe_cpu = select_cpu_draw_probe_cases(&inventory, &chosen.rust);
+            let run_draw_probe = !cpu_only && game_selected(&chosen.rust)
+                || !draw_probe_cpu.is_empty();
             check_schedule::run(
                 &mut record,
                 run_draw_probe,
-                !cpu_only && merge_build_overlap::enabled(),
+                !all && merge_build_overlap::enabled(),
                 |step, record| {
-                    run_check_step(step, record, &store, chosen, cpu_cases.as_deref())
+                    run_check_step(
+                        step,
+                        record,
+                        &store,
+                        chosen,
+                        all,
+                        cpu_only.then_some(cpu_cases.as_slice()),
+                    )
                 },
             )
         });
     record.summary()?;
     result
+}
+
+/// Intersect `selection` with the workspace CPU cases in `.config/device-tests.tsv`.
+fn select_cpu_cases(
+    inventory: &device_tests::Inventory,
+    selection: &selection::Selection,
+) -> Vec<device_tests::TestCase> {
+    match selection {
+        selection::Selection::Whole(_) => inventory.workspace_cases(false, None),
+        selection::Selection::Packages(packages) => {
+            let names: BTreeSet<String> = packages.keys().cloned().collect();
+            inventory.workspace_cases(false, Some(&names))
+        }
+    }
+}
+
+/// Intersect `selection` with any CPU draw-probe cases in `.config/device-tests.tsv` (currently 0).
+fn select_cpu_draw_probe_cases(
+    inventory: &device_tests::Inventory,
+    selection: &selection::Selection,
+) -> Vec<device_tests::TestCase> {
+    match selection {
+        selection::Selection::Whole(_) => inventory.draw_probe_cases(false, None),
+        selection::Selection::Packages(packages) => {
+            let names: BTreeSet<String> = packages.keys().cloned().collect();
+            inventory.draw_probe_cases(false, Some(&names))
+        }
+    }
 }
 
 /// Whether the game's package, whose draw-probe pass is a second build of one of its test
@@ -953,9 +1020,17 @@ fn workspace_cpu_tests(
     record: &mut CheckRecord,
     store: &Path,
     cases: &[device_tests::TestCase],
+    require_non_empty: bool,
 ) -> TaskResult {
     if cases.is_empty() {
-        return Err("CPU workspace partition is empty".into());
+        if require_non_empty {
+            return Err("CPU workspace partition is empty".into());
+        }
+        return record.nextest(
+            store,
+            false,
+            &["--workspace", "-E", "none()", "--no-tests=pass"],
+        );
     }
     let mut args = vec!["--workspace".to_owned()];
     args.extend(device_tests::nextest_filter_args(cases));
@@ -969,21 +1044,23 @@ fn run_check_step(
     record: &mut CheckRecord,
     store: &Path,
     chosen: &selection::CheckSelection,
+    all: bool,
     cpu_cases: Option<&[device_tests::TestCase]>,
 ) -> TaskResult {
     use check_schedule::Step;
 
     match step {
         Step::Profile2d => {
-            python(&["scripts/sim2d_profile.py", "check"])?;
-            python(&["scripts/sim2d_profile.py", "controls"])
+            python_cpu_only(&["scripts/sim2d_profile.py", "check"])?;
+            python_cpu_only(&["scripts/sim2d_profile.py", "controls"])
         }
         Step::SdkSurface => {
-            python(&["scripts/sdk_surface.py", "check"])?;
-            python(&["scripts/sdk_surface.py", "controls"])
+            python_cpu_only(&["scripts/sdk_surface.py", "check"])?;
+            python_cpu_only(&["scripts/sdk_surface.py", "controls"])
         }
-        Step::ExactBaseline => python(&["scripts/exact_baselines.py", "guard"]),
-        Step::RepoGuards => python(&["scripts/repo_check.py"]),
+        Step::SdkGuides => python_cpu_only(&["scripts/test_sdk_guides.py", "--compile"]),
+        Step::ExactBaseline => python_cpu_only(&["scripts/exact_baselines.py", "guard"]),
+        Step::RepoGuards => python_cpu_only(&["scripts/repo_check.py"]),
         Step::ScriptSuites => script_suites(&chosen.suites),
         Step::GameRulesSuite if chosen.suites.includes(GAME_RULES_SUITE) => {
             announce_suite(GAME_RULES_SUITE)?;
@@ -1004,20 +1081,14 @@ fn run_check_step(
         Step::ClippyWasm => check_web(),
         // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
         Step::ClippyFeatureTests => lint_feature_tests(),
-        // Build once with workspace features; the selection only decides which tests run.
-        Step::WorkspaceTests if cpu_cases.is_some() => {
-            workspace_cpu_tests(record, store, cpu_cases.unwrap_or(&[]))
+        // Build once with workspace features; the selection only decides which CPU tests run.
+        Step::WorkspaceTests if !all && merge_build_overlap::enabled() => {
+            merge_build_overlap::run(record, store, &chosen.rust, cpu_cases.unwrap_or(&[]))
         }
-        Step::WorkspaceTests if merge_build_overlap::enabled() => {
-            merge_build_overlap::run(record, store, &chosen.rust)
+        Step::WorkspaceTests => workspace_cpu_tests(record, store, cpu_cases.unwrap_or(&[]), all),
+        Step::DocTests => {
+            cargo_cpu_only(&["test", "--locked", "--offline", "--workspace", "--doc"])
         }
-        Step::WorkspaceTests => workspace_tests(
-            record,
-            store,
-            selection::nextest_filter(&chosen.rust).as_deref(),
-            "--no-tests=pass",
-        ),
-        Step::DocTests => cargo(&["test", "--locked", "--offline", "--workspace", "--doc"]),
         Step::DrawProbe => draw_probe_tests(record, store),
     }
 }
@@ -1095,7 +1166,7 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
 /// `./dev help`, one command to a line so that edits to different commands merge cleanly.
 const HELP: &[&str] = &[
     "Thrum contributor commands:",
-    "  check                  Exact-baseline reference guard (CPU pins and refreshes), repository guards, fmt, Clippy, game Wasm Clippy, the Rust tests of the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (including Mac Metal; one stopped at 10 s runs once more alone, with a 10 s limit or up to 30 s if another run is observed testing during its first 10 s on the Mac; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of the GPU-named ones",
+    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites, doc tests, and the CPU workspace tests from .config/device-tests.tsv for the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, with a 10 s limit or up to 30 s if another run is observed testing during its first 10 s on the Mac; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
@@ -1602,5 +1673,50 @@ mod tests {
                 key == "THRUM_REQUIRE_GPU" && value.is_some_and(|value| value == "1")
             }));
         }
+    }
+
+    #[test]
+    fn select_cpu_cases_intersects_scoped_and_whole_selections_with_inventory() {
+        let inventory = crate::device_tests::Inventory::parse(concat!(
+            "thrum-core\tclock::ticks\tcpu\tworkspace\tcrates/thrum-core/src/clock.rs\n",
+            "thrum-sea::it\tambient_gpu::runs\tdevice\tworkspace\tcrates/thrum-sea/tests/ambient_gpu.rs\n",
+            "thrum-sea::it\tmodel_cpu::matches\tcpu\tworkspace\tcrates/thrum-sea/tests/model.rs\n",
+            "v1-game::cooked_assets_gpu\tprobe\tdevice\tworkspace, draw-probe\texamples/v1-game/tests/cooked_assets_gpu.rs\n",
+        ))
+        .unwrap();
+        let whole = super::select_cpu_cases(
+            &inventory,
+            &crate::selection::Selection::Whole("shared input".into()),
+        );
+        let whole_names: Vec<String> = whole
+            .iter()
+            .map(crate::device_tests::TestCase::full_name)
+            .collect();
+        assert_eq!(
+            whole_names,
+            [
+                "thrum-core clock::ticks",
+                "thrum-sea::it model_cpu::matches",
+            ]
+        );
+        let mut scoped_pkgs = std::collections::BTreeMap::new();
+        scoped_pkgs.insert("thrum-sea".into(), "changed".into());
+        let scoped = super::select_cpu_cases(
+            &inventory,
+            &crate::selection::Selection::Packages(scoped_pkgs),
+        );
+        let scoped_names: Vec<String> = scoped
+            .iter()
+            .map(crate::device_tests::TestCase::full_name)
+            .collect();
+        assert_eq!(scoped_names, ["thrum-sea::it model_cpu::matches"]);
+        assert_eq!(
+            super::select_cpu_draw_probe_cases(
+                &inventory,
+                &crate::selection::Selection::Whole("shared input".into()),
+            ),
+            []
+        );
+        const { assert!(super::CPU_ONLY_CHECK_DEFAULT) };
     }
 }

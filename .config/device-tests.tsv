@@ -2099,6 +2099,7 @@ thrum-test-support	target::tests::target_depth_is_the_kit_size_and_holds_the_dra
 thrum-test-support	target::tests::target_is_the_kit_size_and_reads_back_a_draw	device	workspace	crates/thrum-test-support/src/target.rs
 thrum-test-support	tests::absent_adapter_child	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::allocations_count_calls_and_bytes_on_the_calling_thread_only	cpu	workspace	crates/thrum-test-support/src/tests.rs
+thrum-test-support	tests::cpu_only_lane_forbids_gpu_admission_and_logs_attempt	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::open_admits_on_the_asked_backend_and_opens_the_restricted_profile	device	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::ordinary_harness_reports_skip_and_required_failure	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::ppm_writes_rgb_from_each_channel_order_and_refuses_a_wrong_size	cpu	workspace	crates/thrum-test-support/src/tests.rs
@@ -2850,6 +2851,7 @@ xtask::bin/xtask	tests::feature_tests_run_through_nextest	cpu	workspace	tools/xt
 xtask::bin/xtask	tests::junit_times_reads_each_case_and_marks_timeouts	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::main_tier_list_reads_long_tests_and_feature_lines	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::nextest_version_reads_the_first_line	cpu	workspace	tools/xtask/src/main.rs
+xtask::bin/xtask	tests::select_cpu_cases_intersects_scoped_and_whole_selections_with_inventory	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::summed_times_add_every_test_and_the_gpu_named_ones	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::the_runner_configuration_names_the_store_the_check_reads	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::workspace_rerun_accepts_and_reports_fifteen_seconds_only_with_workspace_policy	cpu	workspace	tools/xtask/src/main.rs

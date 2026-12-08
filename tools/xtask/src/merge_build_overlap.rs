@@ -13,7 +13,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{CheckRecord, TaskResult, nextest, selection::Selection};
+use crate::{CheckRecord, TaskResult, device_tests, nextest, selection::Selection};
 
 const ADAPTER: &str = "THRUM_MERGE_BUILD_MESSAGES";
 const REPLAY: &str = "THRUM_MERGE_BUILD_REPLAY";
@@ -189,7 +189,15 @@ const EARLY_LIBRARIES: &[&str] = &[
     "thrum-water",
 ];
 
-fn early_packages(metadata: &Value, selection: &Selection) -> BTreeSet<String> {
+fn early_packages(
+    metadata: &Value,
+    selection: &Selection,
+    cpu_cases: &[device_tests::TestCase],
+) -> BTreeSet<String> {
+    let cpu_packages: BTreeSet<&str> = cpu_cases
+        .iter()
+        .map(device_tests::TestCase::package)
+        .collect();
     metadata["packages"]
         .as_array()
         .into_iter()
@@ -206,6 +214,7 @@ fn early_packages(metadata: &Value, selection: &Selection) -> BTreeSet<String> {
             });
             (standalone
                 && EARLY_LIBRARIES.contains(&name)
+                && cpu_packages.contains(name)
                 && match selection {
                     Selection::Whole(_) => true,
                     Selection::Packages(packages) => packages.contains_key(name),
@@ -260,7 +269,7 @@ fn joined_first_pass(
 fn pass(
     record: &CheckRecord,
     store: &Path,
-    filter: Option<&str>,
+    filter_args: &[String],
     phase: &str,
     metadata: &Path,
     binaries: &Path,
@@ -270,9 +279,7 @@ fn pass(
     let reused = reuse_args(metadata, binaries)?;
     let mut args = reused.to_vec();
     args.push("--no-tests=pass");
-    if let Some(filter) = filter {
-        args.extend(["-E", filter]);
-    }
+    args.extend(filter_args.iter().map(String::as_str));
     if let Some(threads) = threads {
         args.extend(["--test-threads", threads]);
     }
@@ -398,7 +405,7 @@ fn run_early_batches(
     store: &Path,
     metadata: &Path,
     eligible: &BTreeSet<String>,
-    filter: Option<&str>,
+    filter_args: &[String],
 ) -> Result<(Binaries, Option<BatchResult>), Box<dyn std::error::Error>> {
     let path = metadata.parent().ok_or("missing overlap directory")?;
     let mut dispatched = Binaries::new();
@@ -433,7 +440,7 @@ fn run_early_batches(
         let (batch_status, batch_tests) = pass(
             record,
             store,
-            filter,
+            filter_args,
             &phase,
             metadata,
             &path.join("early.json"),
@@ -446,7 +453,12 @@ fn run_early_batches(
     Ok((dispatched, report))
 }
 
-pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection) -> TaskResult {
+pub(crate) fn run(
+    record: &mut CheckRecord,
+    store: &Path,
+    selection: &Selection,
+    cpu_cases: &[device_tests::TestCase],
+) -> TaskResult {
     let scratch = Scratch::new(store)?;
     let path = &scratch.0;
     let metadata = path.join("cargo.json");
@@ -471,7 +483,7 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
     if !status.success() {
         return Err("Cargo metadata for the workspace build failed".into());
     }
-    let eligible = early_packages(&read_json(&metadata)?, selection);
+    let eligible = early_packages(&read_json(&metadata)?, selection, cpu_cases);
     let child = CargoChild(
         metadata_command(&metadata, &messages, false)?
             .stdout(File::create(&full)?)
@@ -483,7 +495,11 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
         messages: &messages,
         begin,
     };
-    let filter = crate::selection::nextest_filter(selection);
+    let filter_args = if cpu_cases.is_empty() {
+        vec!["-E".to_owned(), "none()".to_owned()]
+    } else {
+        device_tests::nextest_filter_args(cpu_cases)
+    };
     let mut early = Binaries::new();
     let result = run_early_batches(
         &mut build,
@@ -491,7 +507,7 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
         store,
         &metadata,
         &eligible,
-        filter.as_deref(),
+        &filter_args,
     )
     .map(|(dispatched, batch)| {
         early = dispatched;
@@ -523,7 +539,7 @@ pub(crate) fn run(record: &mut CheckRecord, store: &Path, selection: &Selection)
             pass(
                 &record.borrow(),
                 store,
-                filter.as_deref(),
+                &filter_args,
                 "first-remaining",
                 &metadata,
                 &rest,

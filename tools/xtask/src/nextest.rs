@@ -396,8 +396,13 @@ fn nextest_command(
     }
     if profile == "gpu-tests" {
         command
+            .env_remove("THRUM_FORBID_GPU")
             .env("THRUM_REQUIRE_GPU", "1")
             .env("CARGO_INCREMENTAL", "0");
+    } else if profile != "main-tier" {
+        command
+            .env_remove("THRUM_REQUIRE_GPU")
+            .env("THRUM_FORBID_GPU", "1");
     }
     Ok(command)
 }

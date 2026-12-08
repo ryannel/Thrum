@@ -496,28 +496,28 @@ pub(crate) fn report(
     lines
 }
 
-/// The cargo-nextest filter for a selection of packages, or `None` for the whole workspace.
-pub(crate) fn nextest_filter(selection: &Selection) -> Option<String> {
-    match selection {
-        Selection::Whole(_) => None,
-        Selection::Packages(chosen) if chosen.is_empty() => Some("none()".to_owned()),
-        Selection::Packages(chosen) => Some(
-            chosen
-                .keys()
-                .map(|name| format!("package(={name})"))
-                .collect::<Vec<_>>()
-                .join(" | "),
-        ),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
         DECLARED_EDGES, Graph, MAIN_BRANCH, Package, Rule, Selection, TRACKED_EVIDENCE, change,
-        nextest_filter, rule, select,
+        rule, select,
     };
     use std::path::Path;
+
+    /// The cargo-nextest filter for a selection of packages, or `None` for the whole workspace.
+    fn nextest_filter(selection: &Selection) -> Option<String> {
+        match selection {
+            Selection::Whole(_) => None,
+            Selection::Packages(chosen) if chosen.is_empty() => Some("none()".to_owned()),
+            Selection::Packages(chosen) => Some(
+                chosen
+                    .keys()
+                    .map(|name| format!("package(={name})"))
+                    .collect::<Vec<_>>()
+                    .join(" | "),
+            ),
+        }
+    }
 
     /// A small workspace shaped like Thrum's: `core` at the bottom, `render` on it, `asset-gpu`
     /// on `render`, a game on everything, a model nothing depends on, and edges of each kind.

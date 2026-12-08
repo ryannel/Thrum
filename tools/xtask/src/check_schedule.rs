@@ -8,6 +8,7 @@ use crate::{CheckRecord, TaskResult};
 pub(crate) enum Step {
     Profile2d,
     SdkSurface,
+    SdkGuides,
     ExactBaseline,
     RepoGuards,
     ScriptSuites,
@@ -26,6 +27,7 @@ impl Step {
         match self {
             Self::Profile2d => "2D profile guard",
             Self::SdkSurface => "game SDK surface guard",
+            Self::SdkGuides => "SDK guide examples",
             Self::ExactBaseline => "exact-baseline reference guard",
             Self::RepoGuards => "repository guards",
             Self::ScriptSuites => "script suites",
@@ -56,6 +58,7 @@ const GAME_RULES: &[Step] = &[Step::GameRulesSuite];
 const RUST: &[Step] = &[
     Step::Profile2d,
     Step::SdkSurface,
+    Step::SdkGuides,
     Step::Format,
     Step::ClippyWorkspace,
     Step::ClippyWasm,
@@ -71,6 +74,7 @@ const RUST: &[Step] = &[
 const AFTER_TEST_BUILD: &[Step] = &[
     Step::Profile2d,
     Step::SdkSurface,
+    Step::SdkGuides,
     Step::ClippyWasm,
     Step::ClippyWorkspace,
     Step::ClippyFeatureTests,
@@ -143,7 +147,7 @@ pub(crate) fn run(
             } else {
                 writeln!(
                     std::io::stdout().lock(),
-                    "==> draw-probe tests: not run, because the selection leaves out v1-game"
+                    "==> draw-probe tests: not run, because merge and workspace checks are CPU-only (./dev gpu-tests covers device cases)"
                 )
                 .map_err(|error| error.to_string())
             }
@@ -182,6 +186,7 @@ mod tests {
     const RUST_NAMES: &[&str] = &[
         "2D profile guard",
         "game SDK surface guard",
+        "SDK guide examples",
         "rustfmt",
         "Clippy, workspace",
         "Clippy, wasm",
@@ -212,7 +217,7 @@ mod tests {
         exercise(
             true,
             Some(Step::ClippyWasm),
-            &RUST_NAMES[..5],
+            &RUST_NAMES[..6],
             INDEPENDENT_NAMES,
         );
         exercise(
