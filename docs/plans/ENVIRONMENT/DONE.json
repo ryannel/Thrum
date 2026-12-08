@@ -103,7 +103,7 @@
     {
       "id": "WP2",
       "name": "Watch rain cross the ground and leave it wet",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "PUDDLES:WP6",
         "WATERS:WP9"
@@ -202,7 +202,17 @@
           "name": "ForestMist rows[4] regresses WP1 forest-day lookout low mist with foreground froxel grid bullseyes",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_hardware",
+        "what": "macOS WindowServer is wedged in CGSDisplayInitialize/CGSScoreboard so headless Chrome cannot start for WP2.2; restarting WindowServer or rebooting the Mac will unblock Chrome WebGPU capture and final merge.",
+        "work": {
+          "commit": "d5f329b1f2aa14a20f935667a37c4a404662bc3a",
+          "branch": "build/environment-d8",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/ENVIRONMENT/WP2-handoff.md"
+      }
     }
   ]
 }
