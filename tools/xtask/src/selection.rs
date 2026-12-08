@@ -35,6 +35,10 @@ const SHARED_INPUTS: &[(&str, &str)] = &[
         "the test runner's configuration",
     ),
     (".config/nextest.toml", "the test runner's configuration"),
+    (
+        ".config/shared-gpu-checks.tsv",
+        "the test runner's configuration",
+    ),
 ];
 
 /// The tracked evidence folder, which the merge refuses new files in. Spelt in two parts, as the
@@ -65,11 +69,6 @@ pub(crate) struct Edge {
 }
 
 pub(crate) const DECLARED_EDGES: &[Edge] = &[
-    Edge {
-        path: ".config/shared-gpu-checks.tsv",
-        package: "xtask",
-        reader: "the shared GPU short-check selection and inventory validation tests read the mapping",
-    },
     Edge {
         path: "crates/thrum-asset-gpu/src/",
         package: "thrum-render",
@@ -711,6 +710,7 @@ mod tests {
             ".config/long-tests.txt",
             ".config/draw-probe-tests.txt",
             ".config/nextest.toml",
+            ".config/shared-gpu-checks.tsv",
         ] {
             let why = whole(&picked(&["crates/thrum-rain-model/src/lib.rs", path])).to_owned();
             assert!(
