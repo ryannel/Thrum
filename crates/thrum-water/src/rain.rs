@@ -237,14 +237,7 @@ impl Rain {
             let history = model.history();
             history.rate(history.last)
         });
-        let reference_flux = rain.map_or(60.0 / 3600.0, |model| {
-            model
-                .table()
-                .scheduled
-                .last()
-                .map_or(60.0 / 3600.0, |row| row[0])
-                .max(1e-6)
-        });
+        let reference_flux = 60.0 / 3600.0;
         let streak_intensity = if current_flux > 0.0 {
             ((current_flux / reference_flux) as f32).clamp(0.0, 2.0)
         } else {

@@ -123,7 +123,7 @@ fn streak_hash(n: u32) -> f32 {
     }
     let irradiance = environment_diffuse(vec3(0.0, 1.0, 0.0))
         + water_sun(input.world) * max(0.0, environment_sun_direction().y);
-    let drop_colour = vec3(0.84, 0.88, 0.92) * (irradiance / 3.14159265 + vec3(0.06));
+    let drop_colour = vec3(0.84, 0.88, 0.92) * (irradiance / 3.14159265);
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let air = environment_aerial(input.world, uv);
     let lit = (drop_colour * air.transmission + air.scatter) * environment_storage_scale();

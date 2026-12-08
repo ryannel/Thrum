@@ -75,6 +75,7 @@ pub(super) struct Prepared {
     pub(super) query_markers: Option<super::overlay::QueryMarkers>,
     spray: Option<wgpu::RenderPipeline>,
     rain_streaks: Option<wgpu::RenderPipeline>,
+    rain_streaks_group: Option<wgpu::BindGroup>,
     pub(super) surface_sampled_textures: Option<usize>,
     pub(super) wet_ground: Option<thrum_render::wetness::PreparedWetness>,
     standing_film: bool,
@@ -173,6 +174,7 @@ fn spray_declaration() -> AfterOpaquePass {
 fn rain_streaks_declaration() -> AfterOpaquePass {
     AfterOpaquePass {
         name: RAIN_STREAKS_PASS.into(),
+        cadence: EffectCadence::Skippable,
         depth: true,
         write_depth: false,
         ..declaration(false)
@@ -266,7 +268,13 @@ impl Prepared {
                 .expect("exposure side"),
             &[],
         );
-        pass.set_bind_group(3, self.render_group(), &[]);
+        pass.set_bind_group(
+            3,
+            self.rain_streaks_group
+                .as_ref()
+                .unwrap_or_else(|| self.render_group()),
+            &[],
+        );
         pass.draw(0..6, 0..Rain::STREAK_COUNT);
     }
 
@@ -903,7 +911,7 @@ pub(super) fn new(
         bindings.push(cache.surface_entry());
     }
     bind_optics(gather.as_ref(), &mut entries, &mut bindings);
-    let separate_film = standing_film && profile.scene_mirror && foam.is_none();
+    let separate_film = standing_film && foam.is_none();
     if let Some(wet) = wet_ground.filter(|_| !separate_film) {
         entries.push(thrum_render::wetness::PreparedWetness::layout(
             WET_GROUND_BINDING,
@@ -999,6 +1007,31 @@ pub(super) fn new(
             entries,
         })
     });
+    // View-local rain streaks only read the committed rain surface record and
+    // canopy atlas, keeping the pass well inside WebGPU's portable stage budget.
+    let rain_streaks_resources = (profile.rain_streaks && rain.is_some()).then(|| {
+        let used = |binding| matches!(binding, 19..=20);
+        let layout_entries: Vec<_> = entries
+            .iter()
+            .filter(|entry| used(entry.binding))
+            .copied()
+            .collect();
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("rain streaks field"),
+            entries: &layout_entries,
+        });
+        let streak_bindings: Vec<_> = bindings
+            .iter()
+            .filter(|entry| used(entry.binding))
+            .cloned()
+            .collect();
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("rain streaks field"),
+            layout: &layout,
+            entries: &streak_bindings,
+        });
+        (layout.into_raw(), group)
+    });
     let first_caustic = profile.caustics.then(|| {
         ambient_passes
             + usize::from(interaction.is_some())
@@ -1038,7 +1071,7 @@ pub(super) fn new(
             overlay_surf.is_some(),
             overlay_depth.is_some(),
             foam.as_ref().is_some_and(Foam::has_spray),
-            profile.rain_streaks && rain.is_some(),
+            rain_streaks_resources.as_ref().map(|(layout, _)| layout),
         ),
     )?;
     let lens_cut = lens_buffers
@@ -1127,6 +1160,7 @@ pub(super) fn new(
         query_markers,
         spray: pipelines.spray,
         rain_streaks: pipelines.rain_streaks,
+        rain_streaks_group: rain_streaks_resources.map(|(_, group)| group),
         surface_sampled_textures: pipelines.sampled_textures,
         wet_ground: wet_ground.cloned(),
         standing_film,
@@ -1337,13 +1371,13 @@ fn surface_pipelines(
     ),
     first_caustic: Option<usize>,
     (caustic_optics, shafts): (Option<optics::Optics>, bool),
-    (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray, rain_streaks): (
+    (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray, rain_streaks_layout): (
         bool,
         Option<&wgpu::BindGroupLayout>,
         bool,
         bool,
         bool,
-        bool,
+        Option<&wgpu::BindGroupLayout>,
     ),
 ) -> Result<SurfacePipelines, String> {
     use std::fmt::Write;
@@ -1518,8 +1552,16 @@ fn surface_pipelines(
         )
     });
     let spray = spray.then(|| diagnostic(include_str!("crest_spray.wgsl"), SurfaceDraw::Spray));
-    let rain_streaks = rain_streaks
-        .then(|| diagnostic(include_str!("rain_streaks.wgsl"), SurfaceDraw::RainStreaks));
+    let rain_streaks = rain_streaks_layout.map(|streak_layout| {
+        let shader = module(source.clone() + UNUSED_UNDERSIDE + include_str!("rain_streaks.wgsl"));
+        create_pipeline(
+            surface,
+            streak_layout,
+            environment,
+            &shader,
+            SurfaceDraw::RainStreaks,
+        )
+    });
     let film = if let Some(wet) = wet_ground.filter(|_| standing_film || foam.is_some() && shore) {
         let shader = if standing_film {
             let film_source = if surface_gather.is_some() {

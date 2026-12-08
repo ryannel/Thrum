@@ -83,8 +83,10 @@ const CLASS: GroundClass = GroundClass {
     film_roughness: 0.58,
 };
 
+/// Solar seconds per world second on the 300-world-second forest proving-ground day.
+const FOREST_SOLAR_DAY_RATIO: f64 = 288.0;
 /// Forest proving-ground vertical rain flux in kg/(m²·world s) (= 60 mm/h on the 300 s day).
-pub const FOREST_RAIN_FLUX: f64 = 60.0 * 288.0 / 3600.0;
+pub const FOREST_RAIN_FLUX: f64 = 60.0 * FOREST_SOLAR_DAY_RATIO / 3600.0;
 /// Gentle post-shower drying in kg/(m²·world s) so wet sheen and pools persist after rain stops.
 pub const FOREST_DRYING_FLUX: f64 = 0.06;
 /// Authored product revisions `[ground_revision, canopy_revision]` for the valley patch.
@@ -222,7 +224,7 @@ impl ForestRain {
         };
         let rings = RingProfile {
             count: schedule.count,
-            reference_rate: (rain_flux * 3600.0).max(60.0),
+            reference_rate: ((rain_flux / FOREST_SOLAR_DAY_RATIO) * 3600.0).clamp(1.0, 200.0),
             classes: vec![[4.0, 4.5], [4.5, 5.2], [5.2, 6.5]],
             ..RingProfile::default()
         };
@@ -279,7 +281,10 @@ impl ForestRain {
         };
         let outcome = self.exchange.apply(&self.tree, 0, interval)?;
         if matches!(outcome, ApplyOutcome::Applied(_)) {
-            self.history.commit(interval.flux);
+            // Convert the committed per-world-second flux (288 solar seconds per world
+            // second on the 300 s forest day) to the physical solar-time rain rate in
+            // kg/(m²·s) so RingProfile stays in its 0..=200 mm/h physical regime.
+            self.history.commit(interval.flux / FOREST_SOLAR_DAY_RATIO);
             self.project(tick, interval.rain());
         }
         Ok(outcome)

@@ -1854,6 +1854,10 @@ impl SceneContribution for Water {
                 p.gather.as_ref().is_some_and(optics::Gather::runs)
             } else if p.shaft_index() == Some(index) || p.lens_resolve_index() == Some(index) {
                 p.gather.as_ref().is_some_and(|gather| gather.under)
+            } else if p.rain_streaks_index() == Some(index) {
+                p.rain
+                    .as_ref()
+                    .is_some_and(|rain| rain.streak_intensity() > 0.0)
             } else if p.lens_compare_index() == Some(index) {
                 p.lens_history
                     .as_ref()

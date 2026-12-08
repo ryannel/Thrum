@@ -11,8 +11,8 @@
   "keys": [
     {"tick": 0, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
     {"tick": 130, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
-    {"tick": 165, "eye": [4.8, 241.85, 11.8], "yaw_degrees": -23.7, "pitch_degrees": -9.0},
-    {"tick": 410, "eye": [4.8, 241.85, 11.8], "yaw_degrees": -23.7, "pitch_degrees": -9.0}
+    {"tick": 165, "eye": [4.2, 241.55, 10.6], "yaw_degrees": -25.0, "pitch_degrees": -10.5},
+    {"tick": 410, "eye": [4.2, 241.55, 10.6], "yaw_degrees": -25.0, "pitch_degrees": -10.5}
   ],
   "cuts": [],
   "checkpoints": [

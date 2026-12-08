@@ -228,14 +228,21 @@ impl CloudSelection {
             config.model.puff_fade = 460.0;
             config.model.puff_erosion = 0.62;
             config.model.erosion = 0.67;
-            for (ty, (depth, deck)) in config.types.iter_mut().zip([
-                ([460.0, 800.0], 0.0),
-                ([620.0, 1020.0], 0.0),
-                ([1600.0, 2900.0], 0.0),
-            ]) {
+            // Keep types[0] (kind = 0.0, selected by Overcast and Rain) as a real
+            // stratiform overcast deck that closes the sky and attenuates direct
+            // sunlight, while types[1..3] (kind = 0.66) preserve the broken fair
+            // and dusk plumes for Clear / LowMist / Fog.
+            config.types[0].base = 1150.0;
+            config.types[0].depth = [480.0, 780.0];
+            config.types[0].deck = 1.0;
+            config.types[0].profile = [0.65, 0.19];
+            for (ty, depth) in config.types[1..]
+                .iter_mut()
+                .zip([[620.0, 1020.0], [1600.0, 2900.0]])
+            {
                 ty.base = 1460.0;
                 ty.depth = depth;
-                ty.deck = deck;
+                ty.deck = 0.0;
                 ty.profile = [0.65, 0.35];
                 // Overlapping plumes contribute on the same sightline. Size
                 // extinction for the entire broken bank, not one plume.

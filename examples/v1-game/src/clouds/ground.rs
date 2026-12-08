@@ -242,6 +242,22 @@ pub(crate) fn for_content(
             noise_scale: 70.0,
             ..rows[0]
         });
+        // A shallow radiative valley-floor pocket below the central landmark ridge
+        // visible from the high lookout (eye z = +16, yaw = -71°, left canyon floor
+        // spans x ~ -260..-40, z ~ -20..+160, h ~ 81-110 m) while staying well below
+        // the ridge crest (h ~ 210-235 m).
+        rows.push(Fog {
+            liquid_water: 0.000_95,
+            centre: [-160.0, 40.0],
+            radius: [220.0, 180.0],
+            depth: 105.0,
+            softness: 14.0,
+            pooling: 0.50,
+            depression: 0.0,
+            noise: 0.28,
+            noise_scale: 28.0,
+            ..rows[0]
+        });
     }
     let fog = Ground::new(profile, rows)?;
     let fog = if forest {
