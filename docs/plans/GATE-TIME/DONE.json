@@ -1414,7 +1414,7 @@
     {
       "id": "WP32",
       "name": "Merge and builder checks finish without acquiring or waiting for the GPU",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "statement": "For a touched Rust package and whole-workspace fallback, ordinary ./dev check and the configured merge command dispatch exactly their selected CPU cases. Each finishes with zero GPU admission requests and zero device attempts. The inventory accounts for mixed targets, scripts, setup, doctests and retries. An injected device attempt fails the CPU lane.",
