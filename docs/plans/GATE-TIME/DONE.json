@@ -1414,16 +1414,16 @@
     {
       "id": "WP32",
       "name": "Merge and builder checks finish without acquiring or waiting for the GPU",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "statement": "For a touched Rust package and whole-workspace fallback, ordinary ./dev check and the configured merge command dispatch exactly their selected CPU cases. Each finishes with zero GPU admission requests and zero device attempts. The inventory accounts for mixed targets, scripts, setup, doctests and retries. An injected device attempt fails the CPU lane.",
           "ask": "Compare the scoped and fallback case manifests and verdicts for both entry points, tracing the configured command through cache and caller execution. Does instrumentation at the GPU admission boundary count zero requests, including uncontended requests? Does the independent device sentinel record zero attempts in the passing runs and visibly fail the injected attempt?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp321--gpu-free-dispatch-zero-gpu-admission-requests-and-device-sentinel (wp32_1-broad-merge.log, wp32_1-broad-ordinary-warm.log, wp32_2-post-scoped-sea-warm.log, wp32_1-scoped-sea-merge.log, injected-device-attempt.log at 9182426ea)",
-          "verdict": "",
-          "review": "",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
           "check": "cd scripts && python3 -m unittest test_verification_admission",
           "id": "WP32.1"
         },
@@ -1431,10 +1431,10 @@
           "statement": "The configured merge retains formatting, workspace build, native and Wasm lint, feature compilation, CPU tests, architecture, reference and test-count guards, and the complete docs check. An injected CPU assertion and an invalid docs input independently refuse a merge. Matched scoped and broad replays reduce total wall time across the pair and record old and new duration, case counts, queue, step times and cache mode.",
           "ask": "Compare step logs, actual CPU verdicts and both negative controls. Does the paired record distinguish wall from summed case time and name any remaining cost above the five-minute aim? Do the live proof rules and contributor commands match what ran?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp322--retained-checks-negative-controls-and-matched-paired-timings (wp32_2-neg-cpu-assert.log, wp32_2-neg-invalid-docs.log, wp32_2-pre/post-scoped-sea-warm.log, wp32_2-pre/post-broad-warm.log at 9182426ea)",
-          "verdict": "",
-          "review": "",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
           "id": "WP32.2"
         },
         {
@@ -1442,24 +1442,56 @@
           "statement": "WP32 has both records required for cutover. The real hourly scheduler has a passing tip record under the registered check name and exact command on a main ancestor, with passing verdicts for the displaced cases and required variants including the draw probe. In a collector replay the post-WP32 marker pins the push enabling both defaults and protects that window\u2019s inputs across routine expiry.",
           "ask": "Match the real scheduler row and its case log to the inventory used for cutover. Does the bisector\u2019s history lookup admit that revision as a passing ancestor? If the first scheduled attempt failed, trace the retained merge coverage through the subsequent complete scheduled pass. In the collector fixture, does a restart after the enabling push retain the original marker, bindings and streams through expiry?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp323--cutover-prerequisite-records-real-hourly-scheduler--collector-retention (wp32_3-scheduler-verification.log for d50a9ba95d55 858/858 pass, wp32_3-collector-replay.log 16/16 pass)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md"
         },
         {
           "id": "WP32.4",
           "statement": "From edit through Ready for Review, a thrum-core-only candidate completes the normal builder workflow with zero GPU work when its module has no device proof. For a shared sea edit, ordinary ./dev check completes on CPU and the pre-review record contains the targeted short device check and the module\u2019s GPU suite and required item proofs.",
           "ask": "Follow the builder instructions on the core and sea candidates. Compare the ordinary check, explicit GPU commands, selected cases, revisions and verdicts. Does the sea record show the under-one-minute check and module proofs outside merge admission?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP32/record.md#wp324--normal-builder-workflow-thrum-core-only-and-shared-thrum-sea-candidates (wp32_4-core-ordinary.log, wp32_4-core-gpu-commands.log, wp32_4-sea-short-proof.json, wp32_4-sea-module-proof.json at 9182426ea)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "ORCHESTRATE.md Test command lock still acquires gpu.alone on merge",
+          "item": "WP32.1",
+          "repeat": false
+        },
+        {
+          "name": "WP32.1 configured merge evidence never ran in detached cache",
+          "item": "WP32.1",
+          "repeat": false
+        },
+        {
+          "name": "Live ORCHESTRATE.md proof rules contradict GPU-free merge",
+          "item": "WP32.2",
+          "repeat": false
+        },
+        {
+          "name": "WP32.2 controls and paired replays bypassed configured merge command and cache mode",
+          "item": "WP32.2",
+          "repeat": false
+        },
+        {
+          "name": "post-WP32 activation detector ignores Test command lock and pins gpu.alone push",
+          "item": "WP32.3",
+          "repeat": false
+        },
+        {
+          "name": "Normal builder workflow through Ready for Review still acquires gpu.alone for core-only candidate",
+          "item": "WP32.4",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP33",

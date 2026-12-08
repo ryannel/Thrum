@@ -3410,7 +3410,65 @@
     },
     "WP32": {
       "definitions": "dd975e86a3427b51b6d312b6bcb7c2a88f3e663f1be43dec6476dde83efa9719",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ec5ff1ef5876d689d12cf3002552ecd8d80e2d55",
+          "review": ".orchestrate/evidence/GATE-TIME/WP32-review.md",
+          "items": {
+            "WP32.1": "fail",
+            "WP32.2": "fail",
+            "WP32.3": "fail",
+            "WP32.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "ORCHESTRATE.md Test command lock still acquires gpu.alone on merge",
+              "item": "WP32.1",
+              "repeat": false
+            },
+            {
+              "name": "WP32.1 configured merge evidence never ran in detached cache",
+              "item": "WP32.1",
+              "repeat": false
+            },
+            {
+              "name": "Live ORCHESTRATE.md proof rules contradict GPU-free merge",
+              "item": "WP32.2",
+              "repeat": false
+            },
+            {
+              "name": "WP32.2 controls and paired replays bypassed configured merge command and cache mode",
+              "item": "WP32.2",
+              "repeat": false
+            },
+            {
+              "name": "post-WP32 activation detector ignores Test command lock and pins gpu.alone push",
+              "item": "WP32.3",
+              "repeat": false
+            },
+            {
+              "name": "Normal builder workflow through Ready for Review still acquires gpu.alone for core-only candidate",
+              "item": "WP32.4",
+              "repeat": false
+            }
+          ],
+          "summary": "WP32 fails review because `ORCHESTRATE.md` on the merged commit still configures `- **Test command lock:** gpu.alone`, causing orchestrate's configured merge verification and Ready-for-Review checks to acquire and wait on the exclusive GPU lock during CPU-only runs \u2014 and `discover_gpu_free_activation` in `scripts/merge_check_archive.py` ignores that lock setting, so it would pin `a67565ef3f14` (where `gpu.alone` is still active) as the `post-WP32` acceptance window boundary. In addition, the `WP32.1` evidence never executed `THRUM_MERGE_VERIFY=1 ./dev check` through the detached cache (`merge-cargo-v3` + `merge_build_overlap`), and `WP32.2`'s negative controls and paired timing replays ran plain `./dev check` instead of the configured merge command, omitting cache mode.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 20738217,
+            "output": 110717,
+            "turns": 1
+          },
+          "at": "2026-12-08T16:34:13Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 5 Must Fi",
