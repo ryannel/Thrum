@@ -116,6 +116,17 @@ pub(crate) enum Request {
     Step {
         ticks: u32,
     },
+    Network,
+    SetNetwork {
+        #[serde(default)]
+        delay_ms: u64,
+        #[serde(default)]
+        jitter_ms: u64,
+        #[serde(default)]
+        loss_ppm: u32,
+        #[serde(default)]
+        seat: Option<usize>,
+    },
 }
 
 pub(crate) struct EntityWatch {
@@ -133,6 +144,10 @@ pub(crate) struct Connection {
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<super::LinkedAction>,
     pub(crate) pending_actions: Vec<super::LinkedAction>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) pending_setting_replies: VecDeque<u64>,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) pending_edit_replies: VecDeque<u64>,
     closed: bool,
 }
 
@@ -159,6 +174,10 @@ impl Connection {
             profiles: BTreeSet::new(),
             actions: Vec::new(),
             pending_actions: Vec::new(),
+            #[cfg(feature = "multiplayer")]
+            pending_setting_replies: VecDeque::new(),
+            #[cfg(feature = "multiplayer")]
+            pending_edit_replies: VecDeque::new(),
             closed: false,
         }
     }

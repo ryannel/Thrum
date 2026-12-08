@@ -7,6 +7,9 @@ pub mod proof;
 pub mod wire;
 pub use link::*;
 
+#[cfg(feature = "conditioner")]
+pub mod conditioner;
+
 #[cfg(all(feature = "browser", target_arch = "wasm32"))]
 pub mod browser;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]

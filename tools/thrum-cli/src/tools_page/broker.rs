@@ -99,7 +99,8 @@ impl Broker {
             Some(
                 "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
                 | "set_component" | "status" | "resource" | "picture" | "input" | "pause"
-                | "resume" | "step" | "set_resource" | "spawn" | "despawn",
+                | "resume" | "step" | "set_resource" | "spawn" | "despawn" | "network"
+                | "set_network",
             ) => false,
             Some("stop") => {
                 let key = self.routes.iter().find_map(|(&key, route)| {

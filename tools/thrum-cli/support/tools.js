@@ -16,6 +16,7 @@ let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch,
 const historyLimit = 120;
 let history = [], review, entityDirty = false;
 let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
+let gameStatus = null, networkHistory = [], networkSynced = false;
 
 function error(message) {
     $("error").hidden = !message;
@@ -53,6 +54,9 @@ function receive(message) {
 function reset() {
     connected = false;
     catalog = undefined;
+    gameStatus = null;
+    networkHistory = [];
+    networkSynced = false;
     reading = false;
     entityWatch = profileWatch = null;
     replies.clear();
@@ -60,6 +64,8 @@ function reset() {
     outbox = [];
     settingsNodes.clear();
     $("controls").replaceChildren();
+    $("nav-network").hidden = true;
+    if (view === "network") switchView("entities");
     clearDetail();
 }
 async function pump() {
@@ -79,14 +85,16 @@ async function pump() {
         if (ready && !connected) {
             connected = true;
             error(null);
+            readStatus();
             activate();
         }
         $("connection").classList.toggle("live", connected);
-        $("connection").lastElementChild.textContent = connected ? "Game attached" : "Waiting for game";
+        $("connection").lastElementChild.textContent = connectionLabel();
         if (connected && performance.now() >= refreshDue) {
-            refreshDue = performance.now() + 850;
+            refreshDue = performance.now() + (view === "network" ? 250 : 850);
             if (view === "entities") readTable();
             if (view === "settings") readSettings();
+            if (view === "network") readNetwork();
         }
     } catch (failure) {
         reset();
@@ -97,6 +105,36 @@ async function pump() {
 addEventListener("pagehide", () => {
     navigator.sendBeacon("/poll", JSON.stringify({ client, requests: [], close: true }));
 });
+function connectionLabel() {
+    if (!connected) return "Waiting for game";
+    if (!gameStatus?.in_match) return "Game attached · Solo";
+    const seat = Number.isInteger(gameStatus.seat) ? ` (seat ${gameStatus.seat})` : "";
+    return `Game attached · Match ${gameStatus.role}${seat}`;
+}
+function readStatus() {
+    send("status", {}, message => {
+        if (!message.result) return;
+        gameStatus = message.result;
+        const inMatch = Boolean(gameStatus.in_match);
+        $("nav-network").hidden = !inMatch;
+        if (!inMatch && view === "network") switchView("entities");
+        $("connection").lastElementChild.textContent = connectionLabel();
+    });
+}
+function switchView(next) {
+    if (next === view) return;
+    stop(entityWatch);
+    stop(profileWatch);
+    entityWatch = profileWatch = null;
+    $(view).hidden = true;
+    document.querySelector("nav [aria-current]")?.removeAttribute("aria-current");
+    const button = buttons.find(b => b.dataset.view === next);
+    button?.setAttribute("aria-current", "page");
+    view = next;
+    $(view).hidden = false;
+    error(null);
+    activate();
+}
 function activate() {
     if (!connected) return;
     if (view === "entities") {
@@ -118,23 +156,13 @@ function activate() {
         }
     } else if (view === "profile") {
         profileWatch = send("watch_profile", {}, undefined, profile);
+    } else if (view === "network") {
+        readNetwork();
     } else {
         readSettings();
     }
 }
-for (const button of buttons) button.onclick = () => {
-    if (button.dataset.view === view) return;
-    stop(entityWatch);
-    stop(profileWatch);
-    entityWatch = profileWatch = null;
-    $(view).hidden = true;
-    document.querySelector("nav [aria-current]").removeAttribute("aria-current");
-    button.setAttribute("aria-current", "page");
-    view = button.dataset.view;
-    $(view).hidden = false;
-    error(null);
-    activate();
-};
+for (const button of buttons) button.onclick = () => switchView(button.dataset.view);
 
 function options(select, names, none) {
     select.replaceChildren();
@@ -439,20 +467,41 @@ function readSettings() {
         }
     });
 }
+function ownerText(control) {
+    if (control.owner === "local") {
+        return { badge: "Local · This screen", cls: "owner-local", hint: "Persists on this machine · steps no tick" };
+    }
+    const auth = control.authority === "lowest_seat" ? "Lowest seat" : "Host";
+    if (control.editable === false) {
+        return { badge: `Shared · ${auth} only`, cls: "owner-readonly", hint: `Owned by ${auth.toLowerCase()} · edits on this peer are refused` };
+    }
+    return { badge: `Shared · World (${auth})`, cls: "owner-shared", hint: "Admitted at a tick on every machine" };
+}
 function setting(control) {
     const row = el("label"), label = el("span", control.label), value = el("output");
+    const badge = el("span"), hint = el("small");
     row.className = "control";
-    label.append(el("small", control.owner === "shared" ? "World · shared" : "This screen · local"));
+    label.append(badge, hint);
+    const applyOwner = next => {
+        const info = ownerText(next);
+        badge.className = `owner-badge ${info.cls}`;
+        badge.textContent = info.badge;
+        hint.textContent = info.hint;
+        row.classList.toggle("readonly-shared", next.owner === "shared" && next.editable === false);
+    };
+    applyOwner(control);
     let widget, editing = false, current = control;
     let writing = false, pending;
     const update = next => {
         current = next;
+        applyOwner(next);
         value.textContent = next.text ?? shown(next.value);
         if (editing || writing || !widget) return;
         if (next.kind === "toggle") widget.checked = next.value;
         else if (widget.value !== String(next.value)) widget.value = next.value;
     };
-    const write = (value, done) => send("set_setting", { key: control.key, value }, () => {
+    const write = (value, done) => send("set_setting", { key: control.key, value }, message => {
+        if (message?.error) update(current);
         if (view === "settings") readSettings();
         done?.();
     });
@@ -504,5 +553,91 @@ function setting(control) {
     }
     row.append(label, widget || el("span"), value);
     return { row, update };
+}
+function syncPair(rangeId, numberId) {
+    const range = $(rangeId), number = $(numberId);
+    range.oninput = () => { number.value = range.value; };
+    number.oninput = () => { range.value = number.value; };
+}
+syncPair("net-delay-range", "net-delay");
+syncPair("net-jitter-range", "net-jitter");
+syncPair("net-loss-range", "net-loss");
+
+function applyNetworkConditions(delayMs, jitterMs, lossPercent) {
+    const delay_ms = Math.max(0, Math.round(Number(delayMs) || 0));
+    const jitter_ms = Math.min(delay_ms, Math.max(0, Math.round(Number(jitterMs) || 0)));
+    const loss_ppm = Math.min(1_000_000, Math.max(0, Math.round((Number(lossPercent) || 0) * 10_000)));
+    $("net-delay").value = $("net-delay-range").value = String(delay_ms);
+    $("net-jitter").value = $("net-jitter-range").value = String(jitter_ms);
+    const pct = (loss_ppm / 10_000).toFixed(1).replace(/\.0$/, "");
+    $("net-loss").value = $("net-loss-range").value = pct;
+    error(null);
+    send("set_network", { delay_ms, jitter_ms, loss_ppm }, message => {
+        if (message.result) renderNetwork(message);
+    });
+}
+$("network-form").onsubmit = event => {
+    event.preventDefault();
+    applyNetworkConditions($("net-delay").value, $("net-jitter").value, $("net-loss").value);
+};
+$("net-reset").onclick = () => applyNetworkConditions(0, 0, 0);
+
+function readNetwork() {
+    send("network", {}, message => {
+        if (!message.result || view !== "network") return;
+        renderNetwork(message);
+    });
+}
+function renderNetwork(message) {
+    const { conditions, metrics, role } = message.result;
+    $("network-role").textContent = `${role === "host" ? "Match host" : "Match guest"} · delay ${conditions.delay_ms} ms · jitter ±${conditions.jitter_ms} ms · loss ${(conditions.loss_ppm / 10_000).toFixed(1)}%`;
+    $("network-tick").textContent = tick(message.tick);
+    if (!networkSynced) {
+        networkSynced = true;
+        $("net-delay").value = $("net-delay-range").value = String(conditions.delay_ms);
+        $("net-jitter").value = $("net-jitter-range").value = String(conditions.jitter_ms);
+        const pct = (conditions.loss_ppm / 10_000).toFixed(1).replace(/\.0$/, "");
+        $("net-loss").value = $("net-loss-range").value = pct;
+    }
+    $("net-rtt").textContent = `${metrics.rtt_ms.toFixed(1)} ms`;
+    $("net-loss-rate").textContent = `${(metrics.loss_rate * 100).toFixed(1)}%`;
+    $("net-ticks-ahead").textContent = String(metrics.ticks_ahead);
+    $("net-corrections").textContent = String(metrics.corrections);
+
+    const last = networkHistory.at(-1);
+    if (!last || last.tick !== message.tick || last.rtt_ms !== metrics.rtt_ms || last.corrections !== metrics.corrections) {
+        networkHistory.push({ tick: message.tick, ...metrics });
+        if (networkHistory.length > 60) networkHistory.shift();
+    }
+    renderNetworkChart();
+    $("network-rows").replaceChildren(
+        ...[...networkHistory].reverse().slice(0, 12).map(sample =>
+            row(
+                tick(sample.tick),
+                `${sample.rtt_ms.toFixed(1)} ms`,
+                `${(sample.loss_rate * 100).toFixed(1)}%`,
+                String(sample.ticks_ahead),
+                String(sample.corrections),
+            )
+        )
+    );
+}
+function renderNetworkChart() {
+    const svg = $("net-chart");
+    const peak = Math.max(20, ...networkHistory.map(s => s.rtt_ms));
+    $("net-chart-max").textContent = `RTT peak: ${peak.toFixed(1)} ms`;
+    if (networkHistory.length < 2) {
+        svg.innerHTML = "";
+        return;
+    }
+    const w = 600, h = 110, pad = 8;
+    const pts = networkHistory.map((sample, i) => {
+        const x = (i / (networkHistory.length - 1)) * w;
+        const y = h - pad - ((sample.rtt_ms / peak) * (h - pad * 2));
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    svg.innerHTML =
+        `<polyline fill="none" stroke="#b7e593" stroke-width="2" points="${pts.join(" ")}"/>` +
+        `<polygon fill="rgba(183,229,147,0.12)" points="0,${h} ${pts.join(" ")} ${w},${h}"/>`;
 }
 pump();

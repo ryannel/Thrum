@@ -92,10 +92,18 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     json!({"isError": failed, "structuredContent": result, "content": content})
 }
 
+enum Connection {
+    Owned(AgentGame),
+    Attached {
+        socket: std::net::SocketAddr,
+        client: String,
+    },
+}
+
 struct Session<'a> {
     game: &'a Path,
     environment: &'a ProcessEnvironment,
-    running: Option<AgentGame>,
+    running: Option<Connection>,
     serial: u64,
     generation: u64,
     events: VecDeque<Value>,
@@ -194,6 +202,8 @@ impl Session<'_> {
             ("edit", "resource") => "set_resource",
             ("edit", "spawn") => "spawn",
             ("edit", "despawn") => "despawn",
+            ("network", "get" | "") => "network",
+            ("network", "set") => "set_network",
             _ => return Err(format!("unknown operation for {name}").into()),
         };
         self.serial += 1;
@@ -261,11 +271,37 @@ impl Session<'_> {
             return Err("stop the current game before starting another".into());
         }
         let target = input["target"].as_str().unwrap_or("offscreen");
+        if target == "attach" {
+            let address = input["tools_url"]
+                .as_str()
+                .ok_or("attach requires a loopback tools_url")?;
+            let socket: std::net::SocketAddr = address
+                .trim_end_matches('/')
+                .strip_prefix("http://")
+                .and_then(|host| host.parse().ok())
+                .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
+                .ok_or("tools_url must be a loopback http:// address")?;
+            self.generation += 1;
+            let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
+            self.running = Some(Connection::Attached { socket, client });
+            return match self.call("status", json!({})) {
+                Ok(status) => Ok(json!({
+                    "session": self.generation,
+                    "target": target,
+                    "tools": address,
+                    "status": status,
+                })),
+                Err(error) => {
+                    self.running.take();
+                    Err(error)
+                }
+            };
+        }
         let mode = match target {
             "offscreen" => Mode::Offscreen,
             "mac-metal" => Mode::Mac,
             "chrome-webgpu" => Mode::Web,
-            _ => return Err("target must be offscreen, mac-metal or chrome-webgpu".into()),
+            _ => return Err("target must be offscreen, mac-metal, chrome-webgpu or attach".into()),
         };
         let mut command = GameCommand {
             mode,
@@ -278,6 +314,12 @@ impl Session<'_> {
             command
                 .game_args
                 .extend(["--thrum-scene".into(), scene.clone()]);
+        }
+        if input["host"].as_bool() == Some(true) {
+            command.bind = Some("127.0.0.1:0".into());
+        }
+        if let Some(ticket) = input["join"].as_str() {
+            command.join = Some(ticket.to_owned());
         }
         if let Some(file) = input["record"].as_str() {
             if command.mode == Mode::Web {
@@ -312,7 +354,7 @@ impl Session<'_> {
         }
         self.generation += 1;
         let tools = game.tools.address.clone();
-        self.running = Some(game);
+        self.running = Some(Connection::Owned(game));
         match self.call("status", json!({})) {
             Ok(status) => Ok(
                 json!({"session": self.generation, "target": target, "tools": tools, "status": status}),
@@ -332,16 +374,46 @@ impl Session<'_> {
     }
 
     fn poll(&mut self, request: Option<Value>) -> Result<VecDeque<Value>> {
-        let game = self.running.as_mut().ok_or("start a game first")?;
-        if let Some(status) = game.exited()? {
-            self.running.take();
-            return Err(format!("the game exited: {status}").into());
-        }
-        let bridge: &Bridge = &game.tools.bridge;
         let pending: Vec<_> = request.into_iter().collect();
-        bridge
-            .poll(&json!({"client": "mcp", "requests": pending}))
-            .ok_or_else(|| "cannot open a dev link client".into())
+        match self.running.as_mut().ok_or("start a game first")? {
+            Connection::Owned(game) => {
+                if let Some(status) = game.exited()? {
+                    self.running.take();
+                    return Err(format!("the game exited: {status}").into());
+                }
+                let bridge: &Bridge = &game.tools.bridge;
+                bridge
+                    .poll(&json!({"client": "mcp", "requests": pending}))
+                    .ok_or_else(|| "cannot open a dev link client".into())
+            }
+            Connection::Attached { socket, client } => {
+                use std::io::Read as _;
+                let body = json!({"client": client, "requests": pending}).to_string();
+                let mut stream =
+                    std::net::TcpStream::connect_timeout(socket, Duration::from_secs(2))?;
+                stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+                stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+                write!(
+                    stream,
+                    "POST /poll HTTP/1.1\r\nHost: {socket}\r\nOrigin: http://{socket}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )?;
+                let mut response = Vec::new();
+                stream.read_to_end(&mut response)?;
+                let split = response
+                    .windows(4)
+                    .position(|w| w == b"\r\n\r\n")
+                    .ok_or("malformed tools poll response")?;
+                let parsed: Value = serde_json::from_slice(&response[split + 4..])?;
+                let events = parsed["events"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect();
+                Ok(events)
+            }
+        }
     }
 }
 

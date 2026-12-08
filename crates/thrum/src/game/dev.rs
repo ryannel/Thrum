@@ -20,10 +20,61 @@ use crate::{
 const MAX_PENDING_ACTIONS: usize = 1024;
 
 #[cfg(feature = "multiplayer")]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Access {
     Solo,
-    MatchReadOnly,
+    MatchListenHost,
+    MatchHeadlessHost,
+    MatchGuest { windowed_host: bool },
+}
+
+#[cfg(feature = "multiplayer")]
+#[derive(Clone, Debug)]
+pub(super) struct PeerNetworkSnapshot {
+    pub(super) seat: Option<usize>,
+    pub(super) link_id: u64,
+    pub(super) rtt_ms: f64,
+    pub(super) loss_rate: f64,
+    pub(super) delay_ms: u64,
+    pub(super) jitter_ms: u64,
+    pub(super) loss_ppm: u32,
+}
+
+#[cfg(feature = "multiplayer")]
+#[derive(Clone, Debug)]
+pub(super) struct MatchNetworkState {
+    pub(super) delay_ms: u64,
+    pub(super) jitter_ms: u64,
+    pub(super) loss_ppm: u32,
+    pub(super) pending_recondition: Option<(Option<usize>, thrum_transport::memory::Conditioner)>,
+    pub(super) rtt_ms: f64,
+    pub(super) loss_rate: f64,
+    pub(super) ticks_ahead: u64,
+    pub(super) corrections: u64,
+    pub(super) peers: Vec<PeerNetworkSnapshot>,
+}
+
+#[cfg(feature = "multiplayer")]
+impl Default for MatchNetworkState {
+    fn default() -> Self {
+        Self {
+            delay_ms: 0,
+            jitter_ms: 0,
+            loss_ppm: 0,
+            pending_recondition: None,
+            rtt_ms: 0.0,
+            loss_rate: 0.0,
+            ticks_ahead: 0,
+            corrections: 0,
+            peers: Vec::new(),
+        }
+    }
+}
+
+enum Reply {
+    Now(Value),
+    #[cfg(feature = "multiplayer")]
+    Defer,
 }
 
 impl TestGame {
@@ -72,7 +123,11 @@ impl TestGame {
                 continue;
             }
             let response = match self.dev_request(id, request) {
-                Ok(result) => json!({"id": id, "tick": self.runtime.tick(), "result": result}),
+                Ok(Reply::Now(result)) => {
+                    json!({"id": id, "tick": self.runtime.tick(), "result": result})
+                }
+                #[cfg(feature = "multiplayer")]
+                Ok(Reply::Defer) => continue,
                 Err(error) => {
                     json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()})
                 }
@@ -338,42 +393,83 @@ impl TestGame {
         }
     }
 
-    fn dev_request(&mut self, id: u64, request: Request) -> Result<Value> {
-        #[cfg(feature = "multiplayer")]
-        if matches!(self.dev_access, Access::MatchReadOnly)
-            && matches!(
-                request,
-                Request::SetComponent { .. }
-                    | Request::SetResource { .. }
-                    | Request::Spawn { .. }
-                    | Request::Despawn { .. }
-                    | Request::SetSetting { .. }
-                    | Request::Input { .. }
-                    | Request::Pause
-                    | Request::Resume
-                    | Request::Step { .. }
-            )
-        {
-            return Err(Error::invalid("dev link", "read-only in a match"));
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn flush_match_dev_replies(&mut self, settings_admitted: bool, edit_admitted: bool) {
+        let Some(link) = &mut self.dev_link else {
+            return;
+        };
+        let tick = self.runtime.tick();
+        if settings_admitted {
+            while let Some(id) = link.pending_setting_replies.pop_front() {
+                link.send(&json!({"id": id, "tick": tick, "result": Value::Null}));
+            }
         }
+        if edit_admitted {
+            while let Some(id) = link.pending_edit_replies.pop_front() {
+                link.send(&json!({"id": id, "tick": tick, "result": Value::Null}));
+            }
+        }
+        link.flush();
+    }
+
+    fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
         match request {
             Request::Picture => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
-            Request::Status => Ok(json!({
-                "version": dev::VERSION,
-                "digest": self.recording.as_ref().map(|_| format!("{:016x}", self.digest())),
-                "paused": self.authority.state.paused(),
-                "game_tick": self.authority.state.tick_number(self.runtime.tick()),
-                "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
-            })),
+            Request::Status => {
+                #[cfg(feature = "multiplayer")]
+                let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) = {
+                    let in_match = !matches!(self.dev_access, Access::Solo);
+                    let role = match self.dev_access {
+                        Access::Solo => "solo",
+                        Access::MatchListenHost | Access::MatchHeadlessHost => "host",
+                        Access::MatchGuest { .. } => "guest",
+                    };
+                    let windowed_host = match self.dev_access {
+                        Access::Solo | Access::MatchListenHost => true,
+                        Access::MatchHeadlessHost => false,
+                        Access::MatchGuest { windowed_host } => windowed_host,
+                    };
+                    let can_edit_shared = self.check_shared_setting_authority("status").is_ok();
+                    let can_edit_world =
+                        matches!(self.dev_access, Access::Solo | Access::MatchListenHost);
+                    let seat = self.my_player().ok().map(crate::Player::index);
+                    (
+                        in_match,
+                        role,
+                        windowed_host,
+                        can_edit_shared,
+                        can_edit_world,
+                        seat,
+                    )
+                };
+                #[cfg(not(feature = "multiplayer"))]
+                let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) =
+                    (false, "solo", true, true, true, Some(0usize));
+                Ok(Reply::Now(json!({
+                    "version": dev::VERSION,
+                    "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
+                    "paused": self.authority.state.paused(),
+                    "game_tick": self.authority.state.tick_number(self.runtime.tick()),
+                    "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
+                    "in_match": in_match,
+                    "role": role,
+                    "windowed_host": windowed_host,
+                    "can_edit_shared": can_edit_shared,
+                    "can_edit_world": can_edit_world,
+                    "seat": seat,
+                })))
+            }
             Request::Entities {
                 group,
                 has,
                 components,
                 limit,
-            } => self.dev_entities(group, has.as_deref(), &components, limit),
+            } => self
+                .dev_entities(group, has.as_deref(), &components, limit)
+                .map(Reply::Now),
             Request::Entity {
                 entity,
                 components,
@@ -381,26 +477,47 @@ impl TestGame {
             } => {
                 let (entity, handle) = self.dev_entity(&entity)?;
                 self.dev_entity_read(&self.runtime.read(), handle, entity, &components, &field)
+                    .map(Reply::Now)
             }
             Request::Resource { name, field } => self
                 .authority
                 .state
                 .dev_resource(&name)?
                 .0
-                .read_field(&field),
+                .read_field(&field)
+                .map(Reply::Now),
             Request::Census => {
                 let (prefabs, unassigned) = self.dev_prefab_counts(None);
-                Ok(json!({"prefabs": prefabs, "unassigned": unassigned}))
+                Ok(Reply::Now(
+                    json!({"prefabs": prefabs, "unassigned": unassigned}),
+                ))
             }
-            Request::Catalog => Ok(json!({
+            Request::Catalog => Ok(Reply::Now(json!({
                 "prefabs": self.authority.program.prefabs.keys_and_names().map(|(_, name)| name).collect::<Vec<_>>(),
                 "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
                 "resources": self.authority.state.dev_resources().map(|(value, _)| value.name()).collect::<Vec<_>>(),
-            })),
+            }))),
             Request::Settings => {
                 let panel = self.settings_panel(true)?;
                 let mut document: Value = serde_json::from_str(&panel.controls.describe_json())
                     .map_err(|error| Error::invalid("settings panel", error.to_string()))?;
+                #[cfg(feature = "multiplayer")]
+                let (can_edit_shared, shared_authority, can_edit_local) = (
+                    self.check_shared_setting_authority("settings").is_ok(),
+                    match self.dev_access {
+                        Access::Solo | Access::MatchListenHost
+                        | Access::MatchGuest {
+                            windowed_host: true,
+                        } => "host",
+                        Access::MatchHeadlessHost
+                        | Access::MatchGuest {
+                            windowed_host: false,
+                        } => "lowest_seat",
+                    },
+                    !matches!(self.dev_access, Access::MatchHeadlessHost),
+                );
+                #[cfg(not(feature = "multiplayer"))]
+                let (can_edit_shared, shared_authority, can_edit_local) = (true, "host", true);
                 for control in document["controls"]
                     .as_array_mut()
                     .expect("typed controls array")
@@ -408,8 +525,18 @@ impl TestGame {
                     let key = control["key"].as_str().expect("typed control key");
                     let local = matches!(panel.owner(key), Some(Owner::Local(_)));
                     control["owner"] = Value::from(if local { "local" } else { "shared" });
+                    control["editable"] = Value::from(if local {
+                        can_edit_local
+                    } else {
+                        can_edit_shared
+                    });
+                    control["authority"] = Value::from(if local {
+                        "local"
+                    } else {
+                        shared_authority
+                    });
                 }
-                Ok(document)
+                Ok(Reply::Now(document))
             }
             Request::WatchEntity {
                 entity,
@@ -440,7 +567,7 @@ impl TestGame {
                             field,
                         },
                     );
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
             }
             Request::WatchProfile => {
                 self.dev_link
@@ -454,7 +581,7 @@ impl TestGame {
                         dev::Profile::new(self.authority.program.profile_slots())
                     })
                     .active = true;
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
             }
             Request::Stop { subscription } => {
                 let link = self.dev_link.as_mut().expect("attached tool");
@@ -463,47 +590,97 @@ impl TestGame {
                 if let Some(profile) = &mut self.authority.profile {
                     profile.active = !link.profiles.is_empty();
                 }
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
             }
             Request::SetComponent {
                 entity,
                 name,
                 field,
                 value,
-            } => self.dev_admit(DevEdit::Component {
-                entity,
-                name,
-                field,
-                value,
-            }),
+            } => self.dev_admit_request(
+                id,
+                DevEdit::Component {
+                    entity,
+                    name,
+                    field,
+                    value,
+                },
+            ),
             Request::SetResource { name, field, value } => {
-                self.dev_admit(DevEdit::Resource { name, field, value })
+                self.dev_admit_request(id, DevEdit::Resource { name, field, value })
             }
-            Request::Spawn { prefab } => self.dev_admit(DevEdit::Spawn { prefab }),
-            Request::Despawn { entity } => self.dev_admit(DevEdit::Despawn { entity }),
+            Request::Spawn { prefab } => self.dev_admit_request(id, DevEdit::Spawn { prefab }),
+            Request::Despawn { entity } => self.dev_admit_request(id, DevEdit::Despawn { entity }),
             Request::SetSetting { key, value } => {
-                if matches!(self.panel_edit(&key, &value)?, Owner::Shared(_)) {
+                let owner = self.panel_edit(&key, &value)?;
+                if matches!(owner, Owner::Shared(_)) {
+                    #[cfg(feature = "multiplayer")]
+                    if !matches!(self.dev_access, Access::Solo) {
+                        self.dev_link
+                            .as_mut()
+                            .expect("attached tool")
+                            .pending_setting_replies
+                            .push_back(id);
+                        return Ok(Reply::Defer);
+                    }
                     self.step()?;
                 }
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
             }
-            Request::Input { action } => self.queue_dev_action(action),
+            Request::Input { action } => {
+                #[cfg(feature = "multiplayer")]
+                if !matches!(self.dev_access, Access::Solo) {
+                    let local_seat = self.my_player().map(crate::Player::seat).map_err(|_| {
+                        Error::invalid("dev input", "this screen has no player seat in the match")
+                    })?;
+                    if action.seat != local_seat {
+                        return Err(Error::invalid(
+                            "dev input",
+                            "in a match, dev input can only steer this machine's own seat",
+                        ));
+                    }
+                }
+                self.queue_dev_action(action).map(Reply::Now)
+            }
             Request::Pause => {
+                #[cfg(feature = "multiplayer")]
+                if !matches!(self.dev_access, Access::Solo) {
+                    self.check_match_pause_authority()?;
+                    if !self.authority.state.paused() {
+                        self.pause();
+                    }
+                    return Ok(Reply::Now(Value::Null));
+                }
                 if !self.authority.state.paused() {
                     self.pause();
                     self.step()?;
                 } else if self.inputs.pause == Some(false) {
                     self.inputs.pause = None;
                 }
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
             }
             Request::Resume => {
+                #[cfg(feature = "multiplayer")]
+                if !matches!(self.dev_access, Access::Solo) {
+                    self.check_match_pause_authority()?;
+                    if self.authority.state.paused() {
+                        self.unpause();
+                    }
+                    return Ok(Reply::Now(Value::Null));
+                }
                 if self.authority.state.paused() {
                     self.unpause();
                 }
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
             }
             Request::Step { ticks } => {
+                #[cfg(feature = "multiplayer")]
+                if !matches!(self.dev_access, Access::Solo) {
+                    return Err(Error::invalid(
+                        "dev step",
+                        "stepping ticks is not supported in a match",
+                    ));
+                }
                 if ticks > 120 {
                     return Err(Error::invalid(
                         "dev step",
@@ -515,9 +692,195 @@ impl TestGame {
                         self.authority.state.paused() && self.inputs.pause.is_none();
                     self.step()?;
                 }
-                Ok(Value::Null)
+                Ok(Reply::Now(Value::Null))
+            }
+            Request::Network => self.dev_network_snapshot().map(Reply::Now),
+            Request::SetNetwork {
+                delay_ms,
+                jitter_ms,
+                loss_ppm,
+                seat,
+            } => self
+                .dev_set_network(delay_ms, jitter_ms, loss_ppm, seat)
+                .map(Reply::Now),
+        }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn check_match_pause_authority(&self) -> Result {
+        let pausing = self
+            .multiplayer
+            .as_ref()
+            .map_or(super::Pausing::Nobody, |options| options.pausing);
+        match pausing {
+            super::Pausing::Nobody => Err(Error::invalid(
+                "dev pause",
+                "pausing is disabled in this match",
+            )),
+            super::Pausing::Host => {
+                if matches!(self.dev_access, Access::MatchListenHost) {
+                    Ok(())
+                } else {
+                    Err(Error::invalid(
+                        "dev pause",
+                        "only the host may pause this match",
+                    ))
+                }
+            }
+            super::Pausing::Anyone => {
+                self.my_player()
+                    .map_err(|_| Error::invalid("dev pause", "no local player in this match"))?;
+                Ok(())
             }
         }
+    }
+
+    fn dev_network_snapshot(&self) -> Result<Value> {
+        #[cfg(not(feature = "multiplayer"))]
+        {
+            Err(Error::invalid(
+                "dev network",
+                "network conditions are only available in a match",
+            ))
+        }
+        #[cfg(feature = "multiplayer")]
+        {
+            if matches!(self.dev_access, Access::Solo) {
+                return Err(Error::invalid(
+                    "dev network",
+                    "network conditions are only available in a match",
+                ));
+            }
+            let role = match self.dev_access {
+                Access::MatchListenHost | Access::MatchHeadlessHost => "host",
+                Access::MatchGuest { .. } => "guest",
+                Access::Solo => unreachable!(),
+            };
+            let net = &self.match_network;
+            let peers: Vec<Value> = net
+                .peers
+                .iter()
+                .map(|peer| {
+                    json!({
+                        "seat": peer.seat,
+                        "link_id": peer.link_id,
+                        "rtt_ms": peer.rtt_ms,
+                        "loss_rate": peer.loss_rate,
+                        "conditions": {
+                            "delay_ms": peer.delay_ms,
+                            "jitter_ms": peer.jitter_ms,
+                            "loss_ppm": peer.loss_ppm,
+                        }
+                    })
+                })
+                .collect();
+            Ok(json!({
+                "role": role,
+                "conditions": {
+                    "delay_ms": net.delay_ms,
+                    "jitter_ms": net.jitter_ms,
+                    "loss_ppm": net.loss_ppm,
+                },
+                "metrics": {
+                    "rtt_ms": net.rtt_ms,
+                    "loss_rate": net.loss_rate,
+                    "ticks_ahead": net.ticks_ahead,
+                    "corrections": net.corrections,
+                },
+                "peers": peers,
+            }))
+        }
+    }
+
+    fn dev_set_network(
+        &mut self,
+        delay_ms: u64,
+        jitter_ms: u64,
+        loss_ppm: u32,
+        seat: Option<usize>,
+    ) -> Result<Value> {
+        #[cfg(not(feature = "multiplayer"))]
+        {
+            let _ = (delay_ms, jitter_ms, loss_ppm, seat);
+            Err(Error::invalid(
+                "dev network",
+                "network conditions are only available in a match",
+            ))
+        }
+        #[cfg(feature = "multiplayer")]
+        {
+            if matches!(self.dev_access, Access::Solo) {
+                return Err(Error::invalid(
+                    "dev network",
+                    "network conditions are only available in a match",
+                ));
+            }
+            if loss_ppm > 1_000_000 || jitter_ms > delay_ms || delay_ms > 120_000 {
+                return Err(Error::invalid(
+                    "dev network",
+                    "expected delay_ms <= 120000, jitter_ms <= delay_ms, and loss_ppm <= 1000000",
+                ));
+            }
+            let conditioner = thrum_transport::memory::Conditioner {
+                delay_ms,
+                jitter_ms,
+                loss_ppm,
+                ..thrum_transport::memory::Conditioner::default()
+            };
+            self.match_network.delay_ms = delay_ms;
+            self.match_network.jitter_ms = jitter_ms;
+            self.match_network.loss_ppm = loss_ppm;
+            self.match_network.pending_recondition = Some((seat, conditioner));
+            self.dev_network_snapshot()
+        }
+    }
+
+    fn dev_admit_request(&mut self, id: u64, edit: DevEdit) -> Result<Reply> {
+        #[cfg(feature = "multiplayer")]
+        match self.dev_access {
+            Access::Solo => {}
+            Access::MatchListenHost => {
+                drop(self.prepare_recorded_edit(&edit)?);
+                if crate::input::frame::session::Sample::dev_edit(&edit).is_none() {
+                    return Err(Error::invalid(
+                        "dev edit",
+                        "the dev edit exceeds the match action limit",
+                    ));
+                }
+                self.pending_match_edits.push_back(edit);
+                self.dev_link
+                    .as_mut()
+                    .expect("attached tool")
+                    .pending_edit_replies
+                    .push_back(id);
+                return Ok(Reply::Defer);
+            }
+            Access::MatchHeadlessHost => {
+                return Err(Error::invalid(
+                    "dev edit",
+                    "a windowless host does not accept dev edits",
+                ));
+            }
+            Access::MatchGuest {
+                windowed_host: true,
+            } => {
+                return Err(Error::invalid(
+                    "dev edit",
+                    "only the host may send dev edits in a match",
+                ));
+            }
+            Access::MatchGuest {
+                windowed_host: false,
+            } => {
+                return Err(Error::invalid(
+                    "dev edit",
+                    "a match under a windowless host does not accept dev edits",
+                ));
+            }
+        }
+        #[cfg(not(feature = "multiplayer"))]
+        let _ = id;
+        self.dev_admit(edit).map(Reply::Now)
     }
 
     fn dev_resource_edit(&self, name: &str, field: &[String], value: &Value) -> Result<WorldEdit> {

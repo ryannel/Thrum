@@ -607,6 +607,10 @@ impl Game {
             dev_link: None,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
             dev_access: dev::Access::Solo,
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            pending_match_edits: std::collections::VecDeque::new(),
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            match_network: dev::MatchNetworkState::default(),
             #[cfg(feature = "dev")]
             dev_key,
         };
@@ -893,6 +897,10 @@ pub struct TestGame {
     dev_link: Option<Box<crate::dev::Connection>>,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]
     dev_access: dev::Access,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    pending_match_edits: std::collections::VecDeque<recording::DevEdit>,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    match_network: dev::MatchNetworkState,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
 }

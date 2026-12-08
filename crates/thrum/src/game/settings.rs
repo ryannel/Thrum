@@ -83,10 +83,22 @@ impl TestGame {
         let owner = panel.owner(key).expect("registered control");
         match owner {
             Owner::Local(setting) => {
+                #[cfg(feature = "multiplayer")]
+                if matches!(
+                    self.match_screen,
+                    Some(super::multiplayer::MatchScreen::NoWindow)
+                ) {
+                    return Err(crate::Error::invalid(
+                        key,
+                        "a windowless host has no local screen",
+                    ));
+                }
                 setting.edit(&mut self.screen, field, value)?;
                 self.persist_settings()?;
             }
             Owner::Shared(setting) => {
+                #[cfg(feature = "multiplayer")]
+                self.check_shared_setting_authority(key)?;
                 let value = (setting.edit)(
                     &self.authority.state.resources,
                     &self.inputs.settings,
@@ -97,6 +109,53 @@ impl TestGame {
             }
         }
         Ok(owner)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn check_shared_setting_authority(&self, key: &str) -> Result {
+        match self.match_screen {
+            None => Ok(()),
+            Some(super::multiplayer::MatchScreen::NoWindow) => Err(crate::Error::invalid(
+                key,
+                "a windowless host has no screen; send shared settings from the lowest seat",
+            )),
+            Some(super::multiplayer::MatchScreen::Loading) => Err(crate::Error::invalid(
+                key,
+                "cannot change shared settings before joining the match",
+            )),
+            Some(super::multiplayer::MatchScreen::Seated(seat)) => {
+                let windowless = matches!(
+                    self.screen.match_saves.role,
+                    crate::save::params::ScreenSaveRole::WindowlessMatch
+                );
+                if !windowless {
+                    if seat == 0 {
+                        Ok(())
+                    } else {
+                        Err(crate::Error::invalid(
+                            key,
+                            "only the host may change shared settings in a match",
+                        ))
+                    }
+                } else {
+                    let lowest = self
+                        .authority
+                        .state
+                        .roster
+                        .iter()
+                        .find(|entry| entry.status == crate::PlayerStatus::Here)
+                        .map(|entry| entry.player.seat());
+                    if lowest == Some(seat) {
+                        Ok(())
+                    } else {
+                        Err(crate::Error::invalid(
+                            key,
+                            "only the lowest seat may change shared settings in a windowless match",
+                        ))
+                    }
+                }
+            }
+        }
     }
 }
 

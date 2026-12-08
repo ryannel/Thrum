@@ -23,7 +23,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 pinned-metal = ["play", "thrum-app/pinned-metal", "thrum-render/pinned-metal"]
 default = ["play", "ui"]
 multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getrandom"]
-dev = ["dep:web-time"]
+dev = ["dep:web-time", "thrum-transport?/conditioner"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
 play = ["dep:thrum-app", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 

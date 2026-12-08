@@ -157,7 +157,7 @@ impl MatchWorld {
     }
 
     pub(super) fn wire(&self) -> Wire {
-        Wire::registered(&self.game.authority.program)
+        Wire::registered(&self.game.authority.program, &self.game.shared_settings)
     }
 
     pub(super) fn new(game: TestGame, identity: RuleSetIdentity, limit: usize, role: Role) -> Self {
@@ -195,7 +195,13 @@ impl MatchWorld {
         }
         #[cfg(feature = "dev")]
         {
-            world.game.dev_access = crate::game::dev::Access::MatchReadOnly;
+            world.game.dev_access = match role {
+                Role::Listen => crate::game::dev::Access::MatchListenHost,
+                Role::Headless => crate::game::dev::Access::MatchHeadlessHost,
+                Role::Replica { windowed_host } => {
+                    crate::game::dev::Access::MatchGuest { windowed_host }
+                }
+            };
         }
         world
     }

@@ -21,11 +21,14 @@ const LOBBY_SETUP: u32 = 6;
 const PROFILE_PIECE: u32 = 9;
 const OFFER_REPLY: u32 = 10;
 const SCENE_REQUEST: u32 = 11;
+const SHARED_SETTING: u32 = 12;
+#[cfg(feature = "dev")]
+const DEV_EDIT: u32 = 13;
 mod restore;
 pub(crate) use restore::take_restore;
 use restore::{RESTORE_PIECE, RESTORE_SCENE};
 
-const FIRST_COMMAND: u32 = 12;
+const FIRST_COMMAND: u32 = 14;
 const RADIX: u64 = 65_535;
 const AXIS_MAX: i32 = 32_767;
 const PACKED_LIMIT: u64 = 1 << (super::AXIS_BITS - 1);
@@ -45,17 +48,25 @@ impl PartialEq for Sample {
 
 pub(crate) struct Wire {
     commands: Vec<crate::runtime::DecodeValue>,
+    shared_settings: Vec<crate::runtime::DecodeValue>,
     setup: Option<crate::game::multiplayer::lobby::SetupWire>,
     content: Arc<crate::content::Catalog>,
 }
 
 impl Wire {
-    pub(crate) fn registered(program: &crate::scene::Program) -> Self {
+    pub(crate) fn registered(
+        program: &crate::scene::Program,
+        shared_settings: &[crate::settings::Shared],
+    ) -> Self {
         Self {
             commands: program
                 .command_readers
                 .iter()
                 .map(|reader| reader.decode)
+                .collect(),
+            shared_settings: shared_settings
+                .iter()
+                .map(|setting| setting.decode)
                 .collect(),
             content: Arc::clone(&program.content),
             setup: program.lobby_setup,
@@ -103,6 +114,25 @@ impl ActionWire<Sample> for Wire {
                     decoder(view.payload, &self.content)
                         .map_err(|_| InputCodecError::InvalidAction)?,
                 )
+            }
+            SHARED_SETTING => {
+                let (head, body) = view
+                    .payload
+                    .split_at_checked(2)
+                    .ok_or(InputCodecError::InvalidAction)?;
+                let index = usize::from(u16::from_le_bytes([head[0], head[1]]));
+                let decode = self
+                    .shared_settings
+                    .get(index)
+                    .ok_or(InputCodecError::InvalidAction)?;
+                Some(decode(body, &self.content).map_err(|_| InputCodecError::InvalidAction)?)
+            }
+            #[cfg(feature = "dev")]
+            DEV_EDIT
+                if serde_json::from_slice::<crate::game::recording::DevEdit>(view.payload)
+                    .is_ok() =>
+            {
+                None
             }
             schema if schema >= FIRST_COMMAND => {
                 let index = usize::try_from(schema - FIRST_COMMAND)
@@ -262,8 +292,61 @@ impl Sample {
         &self,
         player: crate::Player,
     ) -> Option<crate::input::command::Message> {
+        if self.schema < FIRST_COMMAND {
+            return None;
+        }
         let value = Arc::clone(self.value.as_ref()?);
         Some(crate::input::command::Message { player, value })
+    }
+
+    pub(crate) fn shared_setting(
+        setting: &dyn crate::runtime::Value,
+        shared_settings: &[crate::settings::Shared],
+    ) -> Option<Self> {
+        let index = shared_settings
+            .iter()
+            .position(|entry| entry.name == setting.name())?;
+        let index = u16::try_from(index).ok()?;
+        let mut bytes = thrum_core::profile::StateBytes::new(ACTION_BYTES.saturating_sub(2));
+        bytes.record(|digest| setting.encode_value(digest));
+        let body = bytes.into_bytes()?;
+        let mut payload = SmallVec::with_capacity(2 + body.len());
+        payload.extend_from_slice(&index.to_le_bytes());
+        payload.extend_from_slice(&body);
+        Some(Self {
+            schema: SHARED_SETTING,
+            bytes: payload,
+            value: Some(Arc::from(setting.copy_box())),
+        })
+    }
+
+    pub(crate) fn admitted_shared_setting(&self) -> Option<&crate::runtime::ValueRef> {
+        if self.schema == SHARED_SETTING {
+            self.value.as_ref()
+        } else {
+            None
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_edit(edit: &crate::game::recording::DevEdit) -> Option<Self> {
+        let bytes = serde_json::to_vec(edit).ok()?;
+        if bytes.len() > ACTION_BYTES {
+            return None;
+        }
+        Some(Self {
+            schema: DEV_EDIT,
+            bytes: SmallVec::from_vec(bytes),
+            value: None,
+        })
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn admitted_dev_edit(&self) -> Option<crate::game::recording::DevEdit> {
+        if self.schema != DEV_EDIT {
+            return None;
+        }
+        serde_json::from_slice(&self.bytes).ok()
     }
 }
 
@@ -345,6 +428,7 @@ mod tests {
     fn sampled_only() -> Wire {
         Wire {
             commands: Vec::new(),
+            shared_settings: Vec::new(),
             setup: None,
             content: Arc::default(),
         }

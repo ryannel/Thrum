@@ -7,11 +7,14 @@ type Tool = (&'static str, &'static str, &'static [Field]);
 const TOOLS: &[Tool] = &[
     (
         "start",
-        "Start paused. Default target is offscreen. Other targets are mac-metal and chrome-webgpu.",
+        "Start paused. Default target is offscreen. Other targets are mac-metal, chrome-webgpu and attach (with tools_url).",
         &[
             ("target", "string", false),
             ("scene", "string", false),
             ("record", "string", false),
+            ("host", "boolean", false),
+            ("join", "string", false),
+            ("tools_url", "string", false),
         ],
     ),
     ("stop", "Stop the game and retire its dev link.", &[]),
@@ -116,6 +119,17 @@ const TOOLS: &[Tool] = &[
             ("name", "string", false),
             ("field", "array", false),
             ("value", "", false),
+        ],
+    ),
+    (
+        "network",
+        "Read or set match network conditions (delay_ms, jitter_ms, loss_ppm) and live link figures (rtt_ms, loss_rate, ticks_ahead, corrections). operation is get (default) or set.",
+        &[
+            ("operation", "string", false),
+            ("delay_ms", "integer", false),
+            ("jitter_ms", "integer", false),
+            ("loss_ppm", "integer", false),
+            ("seat", "integer", false),
         ],
     ),
     (

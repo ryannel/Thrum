@@ -10,6 +10,8 @@ use crate::{
 
 pub(super) fn stage(host: &mut Host<MatchWorld, Wire>, tick: u64) -> Result {
     let world = host.world_mut();
+    #[cfg(feature = "dev")]
+    world.game.__dev_pump();
     let mut sample = local_controls(world, Some(0));
     sample.actions.extend(screen_orders(&mut world.game)?);
     world.game.stage_match_scene(&mut sample.actions)?;
@@ -26,6 +28,8 @@ pub(super) fn advance_replica(
     budget: u8,
     mut observe: impl FnMut(PredictionEvent<super::prediction::Snapshot>),
 ) -> Result<Option<u64>> {
+    #[cfg(feature = "dev")]
+    replica.world_mut().game.__dev_pump();
     let slot = replica.slot();
     if let Some(slot) = slot
         && let Some(piece) = replica.world_mut().profile_piece(slot)
@@ -71,6 +75,18 @@ pub(super) fn advance_replica(
             },
         )
         .map_err(link_error)?;
+    #[cfg(feature = "dev")]
+    {
+        let lead = replica
+            .reported_lead()
+            .and_then(|lead| u64::try_from(lead.max(0)).ok())
+            .unwrap_or(0);
+        let net = &mut replica.world_mut().game.match_network;
+        net.ticks_ahead = lead;
+        if corrected {
+            net.corrections = net.corrections.saturating_add(1);
+        }
+    }
     let view = replica.controller(now);
     let slot = replica.slot();
     let refusal = if let ClientState::Refused(reason) = replica.state() {
@@ -159,6 +175,17 @@ fn screen_orders(game: &mut TestGame) -> Result<Vec<Sample>> {
     if let Some(pause) = game.inputs.pause.take() {
         orders.push(Sample::pause(pause));
     }
+    for setting in game.inputs.settings.drain(..) {
+        if let Some(sample) = Sample::shared_setting(setting.as_ref(), &game.shared_settings) {
+            orders.push(sample);
+        }
+    }
+    #[cfg(feature = "dev")]
+    while let Some(edit) = game.pending_match_edits.pop_front() {
+        if let Some(sample) = Sample::dev_edit(&edit) {
+            orders.push(sample);
+        }
+    }
     game.lobby_orders(&mut orders);
     let replies = game.screen.replies.get_mut();
     if !replies.is_empty() {
@@ -187,6 +214,8 @@ fn local_controls(world: &mut MatchWorld, seat: Option<usize>) -> Controls<Sampl
     let Some(seat) = seat else {
         return Controls::axes([0.0; 3]);
     };
+    #[cfg(feature = "dev")]
+    drop(game.sample_dev_actions(false));
     if game.screen.input.physical
         && let Ok(player) = game.my_player()
     {
@@ -195,5 +224,7 @@ fn local_controls(world: &mut MatchWorld, seat: Option<usize>) -> Controls<Sampl
         }
         game.screen.input.finish_tick();
     }
+    #[cfg(feature = "dev")]
+    game.count_dev_action_tick();
     controls(&game.sampler.frames(&game.authority.state.roster)[seat])
 }

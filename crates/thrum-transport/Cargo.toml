@@ -11,6 +11,7 @@ workspace = true
 
 [features]
 default = []
+conditioner = []
 native = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:sha2", "dep:time", "dep:tokio", "dep:web-transport-quinn"]
 browser = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
 

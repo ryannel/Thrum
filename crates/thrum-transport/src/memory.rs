@@ -338,7 +338,7 @@ impl Memory {
         }
     }
 }
-fn validate(conditioner: Conditioner) -> Result<(), LinkError> {
+pub(crate) fn validate(conditioner: Conditioner) -> Result<(), LinkError> {
     if conditioner.loss_ppm > 1_000_000
         || conditioner.jitter_ms > conditioner.delay_ms
         || conditioner.seed == 0
@@ -349,7 +349,7 @@ fn validate(conditioner: Conditioner) -> Result<(), LinkError> {
     Ok(())
 }
 
-fn random(state: &mut u64) -> u64 {
+pub(crate) fn random(state: &mut u64) -> u64 {
     *state ^= *state << 13;
     *state ^= *state >> 7;
     *state ^= *state << 17;

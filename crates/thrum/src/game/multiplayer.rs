@@ -59,7 +59,7 @@ pub enum Pausing {
 #[must_use]
 pub struct Multiplayer {
     players: RangeInclusive<usize>,
-    pausing: Pausing,
+    pub(super) pausing: Pausing,
     grace: Seconds,
 }
 
@@ -401,12 +401,37 @@ impl super::TestGame {
                         && let Some(scene) = action.admitted_scene_request(&self.authority.program)
                     {
                         input.scene = Some(scene);
+                    } else if let Some(setting) = action.admitted_shared_setting() {
+                        let allowed = if windowed_host {
+                            seat == 0
+                        } else {
+                            roster
+                                .iter()
+                                .find(|occupant| occupant.status == crate::PlayerStatus::Here)
+                                .is_some_and(|occupant| occupant.player.seat() == seat)
+                        };
+                        if allowed {
+                            input.settings.push(Arc::clone(setting));
+                        }
                     } else if let Some(command) = action.admitted_command(entry.player) {
                         input.commands.push(command);
+                    }
+                    #[cfg(feature = "dev")]
+                    if windowed_host
+                        && seat == 0
+                        && let Some(edit) = action.admitted_dev_edit()
+                        && let Ok(world_edit) = self.prepare_recorded_edit(&edit)
+                    {
+                        input.edit = Some(world_edit);
+                        if self.recording.is_some() {
+                            input.recorded_edit = Some(edit);
+                        }
                     }
                 }
             }
         }
+        #[cfg(feature = "dev")]
+        let (admitted_settings, admitted_edit) = (!input.settings.is_empty(), input.edit.is_some());
         if let Err(error) = self.step_admitted(&input) {
             let Some(piece) = input.restore.take() else {
                 return Err(error);
@@ -428,6 +453,8 @@ impl super::TestGame {
             self.recorded_file.take();
             self.restart_warning = Some(error.to_string());
         }
+        #[cfg(feature = "dev")]
+        self.flush_match_dev_replies(admitted_settings, admitted_edit);
         Ok(())
     }
 }
@@ -437,6 +464,10 @@ pub(super) mod tests {
     pub(super) mod baseline;
     mod build_identity;
     mod catalog_identity;
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    mod dev_authority;
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    mod dev_network;
     #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
     mod dev_reads;
     mod listen;

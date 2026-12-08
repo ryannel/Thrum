@@ -16,6 +16,7 @@
   <button data-view="entities" aria-current="page">Entities</button>
   <button data-view="profile">Profile</button>
   <button data-view="settings">Settings</button>
+  <button data-view="network" id="nav-network" hidden>Network</button>
 </nav>
 <main>
   <section id="entities">
@@ -53,9 +54,71 @@
     <div class="caption"><strong>Prefab counts</strong></div><div class="counts" id="profile-counts"></div>
   </section>
   <section id="settings" hidden>
-    <p class="intro">Shared controls change the world at a committed tick. Local controls change only this screen.</p>
+    <p class="intro">Shared controls change the world at a committed tick on every machine. Local controls change only this screen.</p>
     <div class="caption"><strong>Game settings</strong><span id="settings-tick"></span></div>
     <div id="controls"></div>
+  </section>
+  <section id="network" hidden>
+    <p class="intro">Apply one-way delay, jitter and packet loss to this link and inspect live transport and prediction figures.</p>
+    <div class="caption"><strong>Network conditions</strong><span id="network-role"></span></div>
+    <form id="network-form" class="net-controls">
+      <label class="net-field">
+        <span>One-way delay (ms)</span>
+        <div class="net-input-pair">
+          <input id="net-delay-range" type="range" min="0" max="500" step="5" value="0" aria-label="One-way delay slider">
+          <input id="net-delay" type="number" min="0" max="2000" step="5" value="0" aria-label="One-way delay ms">
+        </div>
+      </label>
+      <label class="net-field">
+        <span>Jitter (± ms)</span>
+        <div class="net-input-pair">
+          <input id="net-jitter-range" type="range" min="0" max="200" step="5" value="0" aria-label="Jitter slider">
+          <input id="net-jitter" type="number" min="0" max="500" step="5" value="0" aria-label="Jitter ms">
+        </div>
+      </label>
+      <label class="net-field">
+        <span>Packet loss (%)</span>
+        <div class="net-input-pair">
+          <input id="net-loss-range" type="range" min="0" max="25" step="0.5" value="0" aria-label="Packet loss slider">
+          <input id="net-loss" type="number" min="0" max="50" step="0.5" value="0" aria-label="Packet loss percent">
+        </div>
+      </label>
+      <div class="net-actions">
+        <button id="net-apply" type="submit">Apply conditions</button>
+        <button id="net-reset" type="button">Reset</button>
+      </div>
+    </form>
+    <div class="net-metrics" aria-label="Live link figures">
+      <div class="metric-card">
+        <span class="metric-label">Round trip</span>
+        <output id="net-rtt">0.0 ms</output>
+        <small>Measured RTT</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Packet loss</span>
+        <output id="net-loss-rate">0.0%</output>
+        <small>Observed loss</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Ticks ahead</span>
+        <output id="net-ticks-ahead">0</output>
+        <small>Predicted lead</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Corrections</span>
+        <output id="net-corrections">0</output>
+        <small>Reconciled ticks</small>
+      </div>
+    </div>
+    <div class="caption"><strong>Link history</strong><span id="network-tick"></span></div>
+    <div class="net-chart-wrap">
+      <svg id="net-chart" viewBox="0 0 600 110" preserveAspectRatio="none" aria-label="Round-trip time over time"></svg>
+      <div class="net-chart-legend"><span id="net-chart-min">0 ms</span><span id="net-chart-max">RTT peak: 0.0 ms</span></div>
+    </div>
+    <table>
+      <thead><tr><th>Tick</th><th>Round trip</th><th>Loss</th><th>Ticks ahead</th><th>Corrections</th></tr></thead>
+      <tbody id="network-rows"></tbody>
+    </table>
   </section>
   <div id="error" role="status" hidden></div>
 </main>

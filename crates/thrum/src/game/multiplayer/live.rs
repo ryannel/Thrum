@@ -23,7 +23,9 @@ use super::{
     Game, Result, drive,
     world::{MatchWorld, Role},
 };
-use crate::{Error, TestGame, input::frame::session::Wire};
+#[cfg(target_os = "macos")]
+use crate::input::frame::session::Wire;
+use crate::{Error, TestGame};
 
 #[cfg(feature = "play")]
 use crate::input::frame::session::Sample;
@@ -70,6 +72,8 @@ pub(in crate::game) enum RunningGame {
 pub(in crate::game) struct Listen {
     session: Host<MatchWorld, Wire>,
     carrier: thrum_transport::native::Host,
+    #[cfg(feature = "dev")]
+    conditioned: Vec<(u64, thrum_transport::conditioner::ConditionedLink)>,
     started: bool,
     ticket_announced: bool,
     windowed: bool,
@@ -78,6 +82,8 @@ pub(in crate::game) struct Listen {
 #[cfg(feature = "play")]
 pub(in crate::game) struct Guest {
     session: Option<super::prediction::Replica>,
+    #[cfg(feature = "dev")]
+    conditioned: Option<thrum_transport::conditioner::ConditionedLink>,
     ticket: Ticket,
     ordered: VecDeque<Sample>,
     returning: Option<thrum_network::session::PlayerToken>,
@@ -149,6 +155,8 @@ impl RunningGame {
         Ok(Self::Listen(Box::new(Listen {
             session,
             carrier,
+            #[cfg(feature = "dev")]
+            conditioned: Vec::new(),
             started: false,
             ticket_announced: false,
             windowed,
@@ -184,8 +192,31 @@ impl RunningGame {
                 windowed_host: ticket.windowed,
             },
         );
+        #[cfg(feature = "dev")]
+        let (link, conditioned) = {
+            let zero = thrum_transport::memory::Conditioner {
+                delay_ms: 0,
+                jitter_ms: 0,
+                loss_ppm: 0,
+                ..thrum_transport::memory::Conditioner::default()
+            };
+            let (outer, driver) = thrum_transport::conditioner::ConditionedLink::wrap(link, zero)
+                .expect("zero conditioner is valid");
+            (outer, Some(driver))
+        };
         let session = super::prediction::connect(world, link, now);
-        Self::Guest(Box::new(Guest::new(session, ticket.carrier.clone())))
+        #[cfg(feature = "dev")]
+        {
+            Self::Guest(Box::new(Guest::new_conditioned(
+                session,
+                conditioned,
+                ticket.carrier.clone(),
+            )))
+        }
+        #[cfg(not(feature = "dev"))]
+        {
+            Self::Guest(Box::new(Guest::new(session, ticket.carrier.clone())))
+        }
     }
 
     pub(in crate::game) fn advance_match(&mut self, now: Duration) -> Result<Option<u32>> {
@@ -237,9 +268,31 @@ fn guest_link(ticket: &Ticket) -> Result<thrum_transport::Link> {
 
 #[cfg(feature = "play")]
 impl Guest {
+    #[cfg(not(feature = "dev"))]
     pub(super) fn new(session: super::prediction::Replica, ticket: Ticket) -> Self {
         Self {
             session: Some(session),
+            ticket,
+            ordered: VecDeque::new(),
+            returning: None,
+            retry_at: 0,
+        }
+    }
+
+    #[cfg(all(feature = "dev", test))]
+    pub(super) fn new(session: super::prediction::Replica, ticket: Ticket) -> Self {
+        Self::new_conditioned(session, None, ticket)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(super) fn new_conditioned(
+        session: super::prediction::Replica,
+        conditioned: Option<thrum_transport::conditioner::ConditionedLink>,
+        ticket: Ticket,
+    ) -> Self {
+        Self {
+            session: Some(session),
+            conditioned,
             ticket,
             ordered: VecDeque::new(),
             returning: None,
@@ -282,8 +335,41 @@ impl Guest {
             self.retry_at = now.saturating_add(500_000);
             if let Ok(link) = connect(&self.ticket) {
                 let world = self.session.take().expect("guest session").into_world();
+                #[cfg(feature = "dev")]
+                let link = {
+                    let net = &world.game.match_network;
+                    let cond = thrum_transport::memory::Conditioner {
+                        delay_ms: net.delay_ms,
+                        jitter_ms: net.jitter_ms,
+                        loss_ppm: net.loss_ppm,
+                        ..thrum_transport::memory::Conditioner::default()
+                    };
+                    let (outer, driver) =
+                        thrum_transport::conditioner::ConditionedLink::wrap(link, cond)
+                            .expect("validated conditioner");
+                    self.conditioned = Some(driver);
+                    outer
+                };
                 self.session = Some(super::prediction::connect(world, link, now).with_token(token));
                 self.returning = Some(token);
+            }
+        }
+        #[cfg(feature = "dev")]
+        {
+            let millis = now / 1_000;
+            if let Some((_, cond)) = self
+                .session_mut()
+                .world_mut()
+                .game
+                .match_network
+                .pending_recondition
+                .take()
+                && let Some(driver) = &mut self.conditioned
+            {
+                let _ = driver.recondition(cond);
+            }
+            if let Some(driver) = &mut self.conditioned {
+                driver.pump(millis);
             }
         }
         drive::advance_replica(
@@ -293,6 +379,36 @@ impl Guest {
             Settings::default().catch_up,
             |_| {},
         )?;
+        #[cfg(feature = "dev")]
+        {
+            let millis = now / 1_000;
+            if let Some((_, cond)) = self
+                .session_mut()
+                .world_mut()
+                .game
+                .match_network
+                .pending_recondition
+                .take()
+                && let Some(driver) = &mut self.conditioned
+            {
+                let _ = driver.recondition(cond);
+            }
+            if let Some(driver) = &mut self.conditioned {
+                driver.pump(millis);
+                let rtt_ms = driver
+                    .measured_rtt_us(millis)
+                    .map_or(0.0, |us| us as f64 / 1_000.0);
+                let (lost, sent) = driver.loss_counts(millis);
+                let loss_rate = if sent == 0 {
+                    0.0
+                } else {
+                    (lost as f64 / sent as f64).clamp(0.0, 1.0)
+                };
+                let net = &mut self.session_mut().world_mut().game.match_network;
+                net.rtt_ms = rtt_ms;
+                net.loss_rate = loss_rate;
+            }
+        }
         if self.session().token().is_some() {
             self.returning = None;
         }
@@ -324,10 +440,27 @@ impl Listen {
             self.started = true;
         }
         while let Some(link) = self.carrier.accept() {
+            #[cfg(feature = "dev")]
+            let (link, driver) = {
+                let net = &self.session.world().game.match_network;
+                let cond = thrum_transport::memory::Conditioner {
+                    delay_ms: net.delay_ms,
+                    jitter_ms: net.jitter_ms,
+                    loss_ppm: net.loss_ppm,
+                    ..thrum_transport::memory::Conditioner::default()
+                };
+                thrum_transport::conditioner::ConditionedLink::wrap(link, cond)
+                    .expect("validated conditioner")
+            };
             if self.session.connect(link.clone(), now).is_err() {
                 link.close(0);
+            } else {
+                #[cfg(feature = "dev")]
+                self.conditioned.push((link.id(), driver));
             }
         }
+        #[cfg(feature = "dev")]
+        self.pump_conditioned(now / 1_000);
         for _ in 0..Settings::default().catch_up {
             if self.session.next_tick_at().is_none_or(|due| now < due) {
                 break;
@@ -342,6 +475,8 @@ impl Listen {
             }
         }
         self.session.advance(now, self.session.world().tick());
+        #[cfg(feature = "dev")]
+        self.pump_conditioned(now / 1_000);
         let players = self.session.world().game.players().count();
         if let super::SessionState::Hosting { players: count, .. } =
             &mut self.session.world_mut().game.screen.session.state
@@ -349,6 +484,59 @@ impl Listen {
             *count = players;
         }
         Ok(())
+    }
+
+    #[cfg(feature = "dev")]
+    fn pump_conditioned(&mut self, millis: u64) {
+        if let Some((target_seat, cond)) = self
+            .session
+            .world_mut()
+            .game
+            .match_network
+            .pending_recondition
+            .take()
+        {
+            for (index, (_, driver)) in self.conditioned.iter_mut().enumerate() {
+                let seat = if self.windowed { index + 1 } else { index };
+                if target_seat.is_none() || target_seat == Some(seat) {
+                    let _ = driver.recondition(cond);
+                }
+            }
+        }
+        let mut peers = Vec::with_capacity(self.conditioned.len());
+        let mut max_rtt_ms = 0.0_f64;
+        let mut max_loss_rate = 0.0_f64;
+        for (index, (link_id, driver)) in self.conditioned.iter_mut().enumerate() {
+            driver.pump(millis);
+            let rtt_ms = driver
+                .measured_rtt_us(millis)
+                .map_or(0.0, |us| us as f64 / 1_000.0);
+            let (lost, sent) = driver.loss_counts(millis);
+            let loss_rate = if sent == 0 {
+                0.0
+            } else {
+                (lost as f64 / sent as f64).clamp(0.0, 1.0)
+            };
+            max_rtt_ms = max_rtt_ms.max(rtt_ms);
+            max_loss_rate = max_loss_rate.max(loss_rate);
+            let cond = driver.conditions();
+            let seat = Some(if self.windowed { index + 1 } else { index });
+            peers.push(crate::game::dev::PeerNetworkSnapshot {
+                seat,
+                link_id: *link_id,
+                rtt_ms,
+                loss_rate,
+                delay_ms: cond.delay_ms,
+                jitter_ms: cond.jitter_ms,
+                loss_ppm: cond.loss_ppm,
+            });
+        }
+        self.conditioned
+            .retain(|(_, driver)| driver.outer().is_open() || driver.inner().is_open());
+        let net = &mut self.session.world_mut().game.match_network;
+        net.rtt_ms = max_rtt_ms;
+        net.loss_rate = max_loss_rate;
+        net.peers = peers;
     }
 }
 

@@ -5,6 +5,8 @@ mod dev_cost;
 mod dev_fixture;
 mod dev_messages;
 mod dev_reads;
+mod match_dev_authority;
+mod match_dev_network;
 mod match_dev_reads;
 mod match_lobby;
 mod match_pause;

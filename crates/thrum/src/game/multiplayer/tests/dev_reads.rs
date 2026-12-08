@@ -47,7 +47,7 @@ fn send_queries(stream: &mut BufReader<TcpStream>) {
     stream.get_mut().write_all(messages.as_bytes()).unwrap();
 }
 
-fn responses(stream: &mut BufReader<TcpStream>) {
+fn responses(stream: &mut BufReader<TcpStream>, host: bool) {
     for id in 0..7 {
         let mut reply = String::new();
         assert_ne!(stream.read_line(&mut reply).unwrap(), 0);
@@ -63,13 +63,10 @@ fn responses(stream: &mut BufReader<TcpStream>) {
             for row in entities {
                 assert_eq!(row["components"]["Hero"]["health"], 80);
             }
-        } else {
+        } else if !host {
             assert!(
-                reply["error"]
-                    .as_str()
-                    .unwrap_or("")
-                    .contains("read-only in a match"),
-                "{reply}"
+                reply["error"].as_str().is_some_and(|e| !e.is_empty()),
+                "expected guest refusal for id {id}: {reply}"
             );
         }
     }
@@ -102,15 +99,33 @@ fn live_match_worlds_expose_committed_dev_reads_without_accepting_writes() {
         client.advance(now, |_| Controls::axes([0.0; 3])).unwrap();
         while client.result().is_some() {}
         if tick == 70 {
-            send_queries(&mut home_tools);
             send_queries(&mut guest_tools);
+            let mut host_reads = String::new();
+            for (id, mut request) in [
+                json!({"request":"resource", "name":"Feel", "field":["speed"]}),
+                json!({"request":"entities", "group":{"by":"component", "name":"Hero"}, "components":["Hero"], "limit":2}),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                request["id"] = Value::from(id);
+                host_reads.push_str(&request.to_string());
+                host_reads.push('\n');
+            }
+            home_tools.get_mut().write_all(host_reads.as_bytes()).unwrap();
         }
     }
 
     assert!(client.world().epoch().0 >= 1);
     assert!(host.take_divergence().is_none());
-    responses(&mut home_tools);
-    responses(&mut guest_tools);
+    for id in 0..2 {
+        let mut reply = String::new();
+        assert_ne!(home_tools.read_line(&mut reply).unwrap(), 0);
+        let reply: Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(reply["id"], id);
+        assert!(reply["error"].is_null(), "{reply}");
+    }
+    responses(&mut guest_tools, false);
     for game in [&host.world().game, &client.world().game] {
         assert_eq!(game.resource::<Feel>().unwrap().speed, 1);
         assert!(game.players().iter().all(|player| {

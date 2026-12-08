@@ -1,0 +1,25 @@
+use crate::match_rehearsal::rehearsal;
+
+#[test]
+fn host_and_guest_authority_and_recording_replay() {
+    rehearsal(
+        "game::multiplayer::tests::dev_authority::host_and_guest_authority_and_recording_replay",
+        "authority_and_recording_verified",
+    );
+}
+
+#[test]
+fn local_setting_stays_on_peer_screen_and_persists_without_stepping() {
+    rehearsal(
+        "game::multiplayer::tests::dev_authority::local_setting_changes_peer_screen_and_persists_without_stepping_or_recording",
+        "local_setting_verified",
+    );
+}
+
+#[test]
+fn windowless_match_lowest_seat_shared_settings_and_no_dev_edits() {
+    rehearsal(
+        "game::multiplayer::tests::dev_authority::windowless_match_admits_lowest_seat_shared_setting_and_refuses_others_and_dev_edits",
+        "windowless_match_authority_verified",
+    );
+}
