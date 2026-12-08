@@ -4203,7 +4203,7 @@
         {
           "verdict": "fail",
           "commit": "252e6b286bc00404a73e3ede64bd3b133d4b7aae",
-          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review-5.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "pass",
@@ -4241,6 +4241,40 @@
             "turns": 1
           },
           "at": "2026-12-08T15:46:30Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "55d6eace2f04d50c8c9795b42be39505c9dda88e",
+          "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass",
+            "WP5.10": "pass",
+            "WP5.11": "pass",
+            "WP5.12": "pass",
+            "WP5.13": "pass"
+          },
+          "summary": "All thirteen WP5 items pass on clean checkout `55d6eace2f04` (builder commits `2ea18ec37` and `dd3ecfb8083f`). Match identity (`thrum-sdk-match-7`) now hashes registered save captures, `Lobby::continues` layouts and byte limits, and the compiled `Program` tables (`save_decoders`, `columns`, `image_readers`, `profiles`), so `Hello` refuses missing, reordered, conditional, `Kept`-column and profile mismatches before play while admitting matching peers across listen and windowless hosts. On `dd3ecfb8083f`, the unchanged outside crowd game agrees across Mac Metal, a second Mac process and Chrome WebGPU on 106 common `Arena` ticks (`d79a44f6f6731ea0`), 13 common `Defeat` ticks and all three `thrum serve` startup-save journeys.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 15519606,
+            "output": 65474,
+            "turns": 1
+          },
+          "at": "2026-12-08T19:03:51Z"
         }
       ],
       "authorised": {
@@ -4269,6 +4303,13 @@
           "output": 180037,
           "turns": 9
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "55d6eace2f04d50c8c9795b42be39505c9dda88e",
+        "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md",
+        "checked": "dd3ecfb8083f24d1834d579e17b5adcd1317a764",
+        "at": "2026-12-08T19:03:51Z"
       }
     }
   },

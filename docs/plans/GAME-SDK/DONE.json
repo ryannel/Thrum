@@ -1457,7 +1457,7 @@
     {
       "id": "WP5",
       "name": "The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Worked example F supplies the unchanged crowd rules and standard lobby. SESSION\u2019s driven world supplies the match. Compare confirmed values and digests, and measure prediction against the host\u2019s actual admission tick.",
       "depends_on": [
         "SESSION:WP7",
@@ -1473,7 +1473,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP5/save-wire/proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP5-review.md"
         },
         {
@@ -1603,15 +1603,7 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1,
-      "findings": [
-        {
-          "name": "The handshake admits incompatible save decoders and capture columns",
-          "item": "WP5.1",
-          "different": "The simulation-build, lobby-setup-decoder and shared-fixture repairs all refuse their mismatches. Match identity still omits registered save captures, positional restore decoders and capture-discovered columns, so Hello admits peers that either fail to install the baseline or diverge when the host restores a checkpoint.",
-          "repeat": false
-        }
-      ]
+      "diagnoses": 1
     },
     {
       "id": "WP4",
