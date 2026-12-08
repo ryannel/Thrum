@@ -44,6 +44,16 @@ and reports the operation, macOS version and how to retry. Receipts identify the
 its refresh timing simulated. For a native backing-grid capture without a fullscreen arm, use
 `python3 scripts/apple_presentation.py extent --target mac-metal --window-only --output tmp/native-window-grid`.
 
+While macOS High-Performance Screen Sharing is connected (`Screen Sharing Virtual Display` online),
+WindowServer provides a single temporary `T-*` display slot and may keep the last exited helper's
+display ID listed until the next allocation replaces it or Screen Sharing disconnects. Outer
+`background_launch.py` leases serialize across processes and worktrees on a per-user lock inherited
+only by the `virtual-display` helper (so abrupt launcher death still drains windows before the next
+lease allocates), verify that the new display replaces any earlier `T-*` display without piling up,
+and emit `"removed": false` on a clean helper exit when WindowServer defers unplug. Nested calls
+reuse their outer lease without taking the lock, and sessions without `Screen Sharing Virtual Display`
+keep concurrent multi-display leases and strict removal checks.
+
 
 To use an existing screen explicitly, run
 `THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- cargo run --locked -p v1-game`.

@@ -99,6 +99,22 @@ static int deferred(NSString *operation, CGDirectDisplayID displayID) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
+        if (argc == 2 && strcmp(argv[1], "screens") == 0) {
+            [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
+            NSMutableArray *rows = [NSMutableArray array];
+            for (NSScreen *screen in NSScreen.screens) {
+                NSNumber *number = screen.deviceDescription[@"NSScreenNumber"];
+                CGDirectDisplayID displayID = number.unsignedIntValue;
+                [rows addObject:@{
+                    @"id": @(displayID),
+                    @"name": screen.localizedName ?: @"",
+                    @"builtin": @(CGDisplayIsBuiltin(displayID) == 1),
+                    @"main": @(CGMainDisplayID() == displayID)
+                }];
+            }
+            emit(@{@"screens": rows});
+            return 0;
+        }
         if (argc == 4 && strcmp(argv[1], "screen") == 0) {
             CGDirectDisplayID expected = (CGDirectDisplayID)strtoul(argv[2], NULL, 10);
             [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];

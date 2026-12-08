@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 from contextlib import contextmanager
+import fcntl
 import json
 import os
 import platform
@@ -79,6 +80,11 @@ def display_metadata(base=None):
     return {}
 
 
+SCREEN_SHARING_DISPLAY_NAME = "Screen Sharing Virtual Display"
+REMOVAL_WAIT = 8.0
+SCREEN_SHARING_REMOVAL_WAIT = 0.5
+
+
 def online_displays():
     cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
     query = cg.CGGetOnlineDisplayList
@@ -91,12 +97,49 @@ def online_displays():
     return set(displays[:count.value])
 
 
-def _wait_for_removal(display_id):
-    deadline = time.monotonic() + 8
+def _screen_sharing_lock_path():
+    return Path("/tmp") / f"thrum-virtual-display-slot-{os.getuid()}.lock"
+
+
+def _acquire_screen_sharing_lock():
+    path = _screen_sharing_lock_path()
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _compile_helper(directory):
+    source = Path(__file__).with_name("virtual_display.m")
+    binary = Path(directory) / "virtual-display"
+    subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
+                    "-framework", "AppKit", "-framework", "CoreGraphics", "-framework", "IOKit",
+                    source, "-o", binary], check=True)
+    return binary
+
+
+def _query_screens(binary):
+    output = subprocess.check_output([binary, "screens"], text=True, timeout=20)
+    return json.loads(output).get("screens", [])
+
+
+def _screen_sharing_active(binary):
+    return any(screen.get("name") == SCREEN_SHARING_DISPLAY_NAME for screen in _query_screens(binary))
+
+
+def _wait_for_removal(display_id, *, timeout=REMOVAL_WAIT, allow_lingering=False):
+    deadline = time.monotonic() + timeout
     while display_id in online_displays():
         if time.monotonic() >= deadline:
+            if allow_lingering:
+                return False
             raise RuntimeError(f"Display {display_id} is still online after its helper exited")
         time.sleep(.025)
+    return True
 
 
 @contextmanager
@@ -113,26 +156,30 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
     owner = os.getpid()
     if os.getpgrp() != owner:
         os.setpgid(0, 0)
-    subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "2"], check=True)
-    name = f"T-{uuid.uuid4().hex[:10]}"
     source = Path(__file__).with_name("virtual_display.m")
     scratch = source.parent.parent / "tmp" / "virtual-display"
     scratch.mkdir(parents=True, exist_ok=True)
     directory = tempfile.TemporaryDirectory(dir=scratch)
-    try:
-        binary = Path(directory.name) / "virtual-display"
-        subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-framework", "AppKit", "-framework", "CoreGraphics", "-framework", "IOKit", source, "-o", binary],
-                       check=True)
-        helper = subprocess.Popen([binary, str(owner), name, child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
-                                   "2" if hidpi else "1"],
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                                  start_new_session=True)
-    except BaseException:
-        directory.cleanup()
-        raise
+    lock_fd = None
+    helper = None
     ready = {}
     try:
+        binary = _compile_helper(directory.name)
+        screen_sharing = _screen_sharing_active(binary)
+        if screen_sharing:
+            lock_fd = _acquire_screen_sharing_lock()
+        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "2"], check=True)
+        name = f"T-{uuid.uuid4().hex[:10]}"
+        popen_kwargs = dict(
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        if lock_fd is not None:
+            popen_kwargs["pass_fds"] = (lock_fd,)
+        helper = subprocess.Popen([binary, str(owner), name, child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
+                                   "2" if hidpi else "1"], **popen_kwargs)
         if not select.select([helper.stdout], [], [], 20)[0]:
             raise RuntimeError("Timed out waiting for the virtual display helper")
         line = helper.stdout.readline()
@@ -145,11 +192,20 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
         deadline = time.monotonic() + 8
         # NSScreen caches its initial view in a short command's AppKit process.
         # Ask a fresh client, the same view that the next game will have.
-        while subprocess.run([binary, "screen", str(ready["display_id"]), name],
-                             timeout=3).returncode:
+        while True:
+            screens = _query_screens(binary)
+            found = any(screen.get("id") == ready["display_id"] and screen.get("name") == name
+                        for screen in screens)
+            lingering = [screen for screen in screens
+                         if screen_sharing and screen.get("name", "").startswith("T-")
+                         and screen.get("id") != ready["display_id"]]
+            if found and not lingering:
+                break
             if time.monotonic() >= deadline:
+                operation = ("wait for prior T-* virtual display replacement"
+                             if found and lingering else "wait for NSScreen ID and localized name")
                 failure = json.dumps({
-                    "result": "deferred", "operation": "wait for NSScreen ID and localized name",
+                    "result": "deferred", "operation": operation,
                     "macOS": platform.mac_ver()[0],
                     "remedy": "Rerun on a macOS build supporting CGVirtualDisplay or update the repository helper.",
                     "display_id": ready["display_id"],
@@ -157,25 +213,47 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
                 print(failure, file=sys.stderr, flush=True)
                 raise DisplayDeferred(failure)
             time.sleep(.05)
-        directory.cleanup()
         child.update(THRUM_DISPLAY=name, THRUM_BACKGROUND="1", **{VIRTUAL_ID: str(ready["display_id"])})
         print(json.dumps(ready), file=sys.stderr, flush=True)
         yield child, ready
     finally:
-        directory.cleanup()
-        helper.stdin.close()
         try:
-            rc = helper.wait(timeout=24)
-            result = helper.stdout.read().strip()
+            if helper is not None:
+                helper.stdin.close()
+                try:
+                    rc = helper.wait(timeout=24)
+                    result = helper.stdout.read().strip()
+                finally:
+                    helper.stdout.close()
+                if display_id := ready.get("display_id"):
+                    record = json.loads(result) if result else {"display_id": display_id}
+                    drained_failed = record.get("drained") is False
+                    clean_exit = (rc == 0 and record.get("drained") is True) or (
+                        rc == 75 and not drained_failed
+                    )
+                    if rc not in (0, 75):
+                        raise RuntimeError(f"Virtual display helper failed (exit {rc})")
+                    if drained_failed:
+                        raise RuntimeError(f"Virtual display helper failed to drain windows (display {display_id})")
+                    if rc == 0 and record.get("drained") is not True:
+                        raise RuntimeError(
+                            f"Virtual display helper exited 0 without drain receipt (display {display_id})"
+                        )
+                    teardown_screen_sharing = _screen_sharing_active(binary)
+                    allow_lingering = teardown_screen_sharing and clean_exit
+                    removed = _wait_for_removal(
+                        display_id,
+                        timeout=SCREEN_SHARING_REMOVAL_WAIT if allow_lingering else REMOVAL_WAIT,
+                        allow_lingering=allow_lingering,
+                    )
+                    print(json.dumps({**record, "result": "released" if rc == 0 else "removed_after_failure",
+                                      "removed": removed}), file=sys.stderr, flush=True)
+                elif rc not in (0, 75):
+                    raise RuntimeError(f"Virtual display helper failed (exit {rc})")
         finally:
-            helper.stdout.close()
-        if display_id := ready.get("display_id"):
-            _wait_for_removal(display_id)
-            record = json.loads(result) if result else {"display_id": display_id}
-            print(json.dumps({**record, "result": "released" if rc == 0 else "removed_after_failure",
-                              "removed": True}), file=sys.stderr, flush=True)
-        if rc not in (0, 75):
-            raise RuntimeError(f"Virtual display helper failed (exit {rc})")
+            directory.cleanup()
+            if lock_fd is not None:
+                os.close(lock_fd)
 
 
 class DisplayDeferred(Exception):

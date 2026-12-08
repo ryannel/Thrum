@@ -228,7 +228,7 @@
     {
       "id": "WP7",
       "name": "Unattended Mac window launches and checks succeed while Screen Sharing is connected",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Unattended native window commands and checks run reliably while Screen Sharing Virtual Display is connected without disconnecting the owner's remote session, piling up virtual displays, evicting a concurrent run's active virtual display, or loosening local physical-display teardown checks.",
       "items": [
         {
@@ -241,8 +241,8 @@
             "scripts/test_background_launch.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/unit_test_receipt.txt"
         },
         {
           "id": "WP7.2",
@@ -250,8 +250,8 @@
           "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/prove_screen_sharing.py",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/screen_sharing_receipts.json"
         }
       ],
       "failed_reviews": 0,

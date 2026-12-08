@@ -291,3 +291,15 @@ loss after the present call. Times are relative to the measured arm's start.
   helper-display slot through a helper-inherited per-user lock, consecutive allocations replace any lingering
   helperless `T-*` display without piling up, and clean helper exits record `removed: false` instead of failing
   teardown. WP6's attended physical-panel proofs remain unchanged.
+
+- 2026-12-08 WP7 builder. Added prohibited-activation `screens` probing in `scripts/virtual_display.m`,
+  cross-worktree per-user `flock` serialization inherited only by the `virtual-display` helper under
+  `Screen Sharing Virtual Display`, and truthful `removed: false` teardown on clean helper exits in
+  `scripts/background_launch.py`, documented in `docs/CAPTURE.md`. Verified: all 9 CPU unit tests in
+  `scripts/test_background_launch.py` pass (covering physical-display removal/failure, Screen Sharing clean
+  exit/nonzero exit/mode deferral, unclean helper exit/`drained: false` failures, helper-only FD inheritance,
+  launcher `SIGKILL` drain hold, nested bypass, and non-Screen-Sharing concurrency), and the live Mac proof
+  `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/prove_screen_sharing.py` passed under active
+  `Screen Sharing Virtual Display` (`screen_sharing_receipts.json`: exit `0`/`7`/`75`, HiDPI + 1× replacement
+  with at most one `T-*` display, two concurrent Metal runs with two sequential windows in run 1, and launcher
+  `SIGKILL` draining before waiter allocation with zero activations or main-screen migrations).
