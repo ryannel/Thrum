@@ -136,8 +136,31 @@ def elevation(x, z):
         + 5.2 * ridged(x + 0.35 * z, z - 0.2 * x, 21)
         + 2.4 * ridged(x - 0.5 * z, z + 0.3 * x, 8.5)
     )
-    gravel = 0.19 * noise(x, z, 8) * (1 - smooth(6, 9, d))
-    local = bed + banks + walls + shoulder + spur + detail + gravel
+    gravel_amp = 0.08 + 0.11 * smooth(28, 48, abs(z + 8))
+    gravel = gravel_amp * noise(x, z, 8) * (1 - smooth(6, 9, d))
+    # WP2 dressed-bend channel profile: a steeper shallow riffle (-58..-14 m)
+    # flowing into a quieter, deeper reflective pool (-14..+22 m) held behind
+    # a broad sill (+24 m) before draining downstream (+30..+50 m). Zero effect
+    # outside d > 14 m so the shoulder and mountain ridges stay unchanged.
+    in_channel = 1 - smooth(4.5, 12.5, d)
+    riffle_lift = 0.85 * (1 - smooth(-48, -14, z)) * smooth(-86, -64, z)
+    riffle_bars = (0.08 * sin(z * 1.15 + 0.4 * x)
+                   * smooth(-52, -42, z) * (1 - smooth(-20, -13, z))
+                   * (1 - smooth(3.0, 6.0, d)))
+    pool_basin = (-0.82 * smooth(-17, -7, z) * (1 - smooth(12, 22, z))
+                  * (1 - smooth(5.5, 12.5, d)))
+    pool_sill = 0.14 * exp(-((z - 24) / 3.5) ** 2) * in_channel
+    tail_drop = -0.95 * smooth(25, 36, z) * (1 - smooth(47, 54, z)) * in_channel
+    tail_rim = 1.40 * smooth(48, 56, z) * (1 - smooth(60, 74, z)) * in_channel
+    # Natural micro-undulation on the banks outside the waterline so slopes never read flat,
+    # plus a gentle wooded south hill beyond z > 62 m closing off the downstream horizon.
+    bank_undulation = (smooth(7.5, 13.0, d) * (1 - smooth(28.0, 50.0, d))
+                       * (1 - smooth(42.0, 64.0, abs(z + 6.0)))
+                       * (0.28 * noise(x, z, 11.0) + 0.14 * noise(x + 3.0, z, 5.2)))
+    south_close = (22.0 + 7.0 * noise(x, z, 28.0)) * smooth(62.0, 124.0, z)
+    river_shape = (in_channel * riffle_lift + riffle_bars + pool_basin + pool_sill
+                   + tail_drop + tail_rim + bank_undulation + south_close)
+    local = bed + banks + walls + shoulder + spur + detail + gravel + river_shape
     survey = headwall(x, z, 7 + elevation_from_survey(x, z))
     # Step the west wall down toward the bend. Looking along its rim can
     # then pick out a darker near buttress, the blue middle ridge behind it
@@ -149,6 +172,43 @@ def elevation(x, z):
     blend = max(smooth(98, 335, -z), smooth(115, 295, abs(x)))
     return local + (survey - local) * blend
 
+
+# Ground classes exported through the C05 valley binding for VEGETATION and PUDDLES.
+GROUND_EARTH = 0
+GROUND_NEEDLES = 1
+GROUND_SCREE = 2
+GROUND_ROCK = 3
+
+
+def ground_fields(x, y, z, rise):
+    """Return (ground_class, planting_weight, relief_m) at world (x, y, z, slope)."""
+    d = abs(x - channel(z))
+    fold = noise(x + 0.46 * z, z, 33)
+    grain = 0.55 * noise(x, z, 28) + 0.45 * noise(x + 0.5 * z, z, 9.5)
+    margin_limit = 9.8 + 1.1 * fold
+    if d < margin_limit:
+        return GROUND_ROCK, 0.0, 0.0024
+    if rise > 0.58 or y > 170.0:
+        return GROUND_ROCK, 0.0, 0.0022
+    if rise > 0.36 or y > 110.0:
+        return GROUND_SCREE, 0.0, 0.0018
+    margin_w = smooth(margin_limit, margin_limit + 3.5, d)
+    slope_w = 1.0 - smooth(0.28, 0.48, rise)
+    alt_w = 1.0 - smooth(55.0, 95.0, y)
+    weight = max(0.0, min(1.0, margin_w * slope_w * alt_w))
+    # Keep the near east-bank soil slope in Earth class for WP2.4, blending into
+    # needle litter further into the stand.
+    near_slope = (1.0 - smooth(12.0, 26.0, abs(x + 2.0))) * (1.0 - smooth(10.0, 24.0, abs(z - 4.0)))
+    if near_slope > 0.35 or grain + 0.22 * fold < 0.12:
+        return GROUND_EARTH, weight, 0.0008
+    return GROUND_NEEDLES, weight, 0.0011
+
+
+# Named world-space landmarks exported in the C05 binding for WP2.4 consumers.
+LANDMARKS = {
+    "soil_slope": [-2.0, 4.0],
+    "stony_margin": [-15.0, 2.0],
+}
 
 # Start from the outer bank, then turn uphill through the opening behind the near shoulder.
 # Walk coordinates are x,z, look-at x,z and look height above that point.
@@ -165,5 +225,11 @@ ROUTES = {
         (83, 35, -174, -850, 66),
         (91, 29, -150, -850, 70),
         (104, 33, -110, -850, 78),
+    ],
+    "dressed-bend": [
+        (-6.8, -28.0, -16.5, -10.0, 0.0),
+        (-8.8, -14.0, -19.0, 2.0, -0.2),
+        (-11.2, 6.0, -16.5, -2.5, 0.1),
+        (-9.5, 5.5, -3.8, 1.8, 0.1),
     ],
 }

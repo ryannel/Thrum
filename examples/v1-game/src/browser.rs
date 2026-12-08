@@ -1392,7 +1392,7 @@ impl BrowserGame {
         Some(row.to_string())
     }
 
-    /// Attach the same immutable terrain and collision binding the Mac uses.
+    /// Attach the same immutable terrain, bank kit, river and collision binding the Mac uses.
     ///
     /// # Errors
     /// Refuses mismatched content, an unknown approach or a scene attachment failure.
@@ -1402,17 +1402,37 @@ impl BrowserGame {
         manifest: &str,
         ground: &[u8],
         approach: &str,
+        surface: Option<Vec<u8>>,
+        river: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
-        let valley = crate::ForestValley::open(manifest, ground).map_err(js_error)?;
+        let valley = crate::ForestValley::open_with_extras(
+            manifest,
+            ground,
+            surface.as_deref(),
+            river.as_deref(),
+        )
+        .map_err(js_error)?;
         let camera = valley.camera(approach).map_err(js_error)?;
         let assets = valley
             .prepare(CookedSource::Remote(store.feed.clone()))
             .map_err(js_error)?;
+        let river_map = valley.prepare_river_map().map_err(js_error)?;
         let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
         let stats = Arc::clone(&forest.stats);
+        let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
+            if let Some(map) = river_map {
+                let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
+                    .map_err(js_error)?;
+                Box::new(thrum_render::contribution::SceneContributions::new(vec![
+                    Box::new(assets),
+                    Box::new(water),
+                ]))
+            } else {
+                Box::new(assets)
+            };
         self.page
             .shell
-            .set_scene_contribution(Box::new(assets))
+            .set_scene_contribution(contribution)
             .map_err(js_error)?;
         game::set_scene_camera(&mut self.page.shell, camera).map_err(js_error)?;
         game::set_time_of_day(&mut self.page.shell, 17.36 / 24.0).map_err(js_error)?;

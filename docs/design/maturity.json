@@ -12,6 +12,14 @@
     "device": "Capture-off bank and ridge tripwires pass under load on native Metal and hardware Chrome WebGPU for the pinned binding. The measured preload allocations match independent pin sizing byte-for-byte on each target. Full-display refresh is deferred to SHOWCASE WP17.",
     "evidence": "../../.orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.1.md"
   },
+  "terrain_dressed_valley": {
+    "scope": "TERRAIN WP2 dressed valley bend, running mountain river, planting mask and drainage inputs",
+    "implementation": "Extends the C05 valley binding with surface.bin (ground classes, planting weight, drainage relief), landmarks (soil_slope, stony_margin), offline solved river.bin on an aligned 1.0 m bed lattice, FOREST-ASSETS WP1 forest-floor material, unit-scale granite and contour-aligned deadwood seated at local y = 0, and CLOUDS mist surface refresh adapters on both native Metal and Chrome WebGPU.",
+    "correctness": "CPU guard terrain_bank verifies the 2 m folded-bank cell (0.50 m fine/SIM-3D/bed centre dry at 0.375 m chart; z = 1.50 m wet/zero-depth/dry cross-section), solved bend transect waterline and CLOUDS mist inputs/refresh, out-of-valley bounds, and WP2.4 planting and PUDDLES drainage queries. Both targets resolve FOREST-ASSETS WP1 product identities and dependency hashes bit-for-bit.",
+    "visuals": "Builder-inspected T2 fixed views (riffle, transition, pool, slope) and realtime walks (bend.mp4) on native Metal and hardware Chrome WebGPU show walking-distance pine-needle forest floor, flush deadwood and granite contact, and a bright rough shallow riffle flowing into a quieter reflective pool.",
+    "device": "Capture-off bank and ridge tripwires pass under shared load on native Metal and hardware Chrome WebGPU with exact preload byte reconciliation. Full-display refresh stays with SHOWCASE WP17.",
+    "evidence": "../../.orchestrate/evidence/TERRAIN/WP2/WP2.1.md"
+  },
   "forest_assets_walking_crowns": {
     "scope": "FOREST-ASSETS WP4 close spruce and shoulder fir on the retained vegetation audition",
     "implementation": "Two editable procedural crowns bake to portable cutout and opaque meshes with shared rooted wood and aligned wind masks. An audition-only binding uses the existing cutout draw.",

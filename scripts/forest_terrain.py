@@ -20,11 +20,11 @@ def route(keys, name, publication, extent):
     """Short continuous approaches, with a retreat for the bank LOD observation."""
     if name == "open-bank":
         keys = keys[:3] + keys[1::-1]
-    else:
+    elif name == "shoulder-opening":
         keys = [keys[i] for i in (0, 1, 2, 3, 4)]
     result = []
     tick = 0
-    speed = 2.1 if name == "open-bank" else 2.2
+    speed = 2.1 if name == "open-bank" else 2.2 if name == "shoulder-opening" else 1.8
     for i, key in enumerate(keys):
         if i:
             tick += round(math.dist(key["position_m"], keys[i-1]["position_m"]) * TICK_HZ / speed)
@@ -68,7 +68,18 @@ def bind(folder, store, extent):
     publication = dict(cooked_root=manifest.hex(), cooked_generation=generation)
     shoulder = source["routes"]["shoulder-opening"]
     views = dict(source["routes"], reveal=shoulder[-2:-1], overlook=shoulder[-1:])
-    write_json(folder / "valley.json", dict(source, **publication, cooked_epoch=epoch, routes=views))
+    if "dressed-bend" in source["routes"]:
+        bend = source["routes"]["dressed-bend"]
+        views.update(riffle=bend[0:1], transition=bend[1:2], pool=bend[2:3], slope=bend[-1:])
+    river_meta = folder / "river.json"
+    extra = {}
+    if river_meta.is_file():
+        river = json.loads(river_meta.read_text())
+        river_bytes = (folder / river["file"]).read_bytes()
+        if hashlib.sha256(river_bytes).hexdigest() != river["sha256"]:
+            raise ValueError("Solved river file disagrees with river.json")
+        extra["river"] = river
+    write_json(folder / "valley.json", dict(source, **extra, **publication, cooked_epoch=epoch, routes=views))
     for name, keys in source["routes"].items():
         write_json(folder / f"{name}.json", route(keys, name, publication, extent))
 
@@ -82,11 +93,22 @@ if __name__ == "__main__":
     args = parser.parse_args()
     bind(args.folder, args.store, args.extent)
     if args.fixed_views:
-        for label, name, key in [("bank", "open-bank", 0), ("opening", "shoulder-opening", 0),
-                                 ("reveal", "shoulder-opening", -3),
-                                 ("overlook", "shoulder-opening", -1)]:
+        fixed_specs = [
+            ("bank", "open-bank", 0),
+            ("opening", "shoulder-opening", 0),
+            ("reveal", "shoulder-opening", -3),
+            ("overlook", "shoulder-opening", -1),
+        ]
+        if (args.folder / "dressed-bend.json").is_file():
+            fixed_specs.extend([
+                ("riffle", "dressed-bend", 0),
+                ("transition", "dressed-bend", 2),
+                ("pool", "dressed-bend", 3),
+                ("slope", "dressed-bend", -1),
+            ])
+        for label, name, key in fixed_specs:
             output = args.fixed_views / label
             output.mkdir(parents=True, exist_ok=True)
             saved = json.loads((args.folder / f"{name}.json").read_text())
-            view = label if label in ("reveal", "overlook") else name
+            view = label if label in ("reveal", "overlook", "riffle", "transition", "pool", "slope") else name
             write_json(output / f"{view}.json", fixed_view(saved, key))

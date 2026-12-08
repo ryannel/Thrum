@@ -4080,6 +4080,7 @@ dependencies = [
  "thrum-fixtures",
  "thrum-rain-model",
  "thrum-render",
+ "thrum-river-model",
  "thrum-sea-model",
  "thrum-sim3d",
  "thrum-test-support",

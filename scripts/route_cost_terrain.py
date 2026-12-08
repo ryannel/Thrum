@@ -125,7 +125,7 @@ def check(record, expected):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("verb", choices=["record", "check"])
-    parser.add_argument("package", choices=["WP1"])
+    parser.add_argument("package", choices=["WP1", "WP2"])
     parser.add_argument("target", choices=TARGETS)
     parser.add_argument("--bank", type=Path)
     parser.add_argument("--ridge", type=Path)

@@ -207,12 +207,21 @@
             store = await fetch_cooked_valley(probe.get("assets"));
             if (forest) {
               const directory = new URL(probe.get("forest-binding").replace(/\/?$/, "/"), location.href);
-              const [manifest, ground] = await Promise.all([
-                fetch(new URL("valley.json", directory)), fetch(new URL("ground.bin", directory)),
+              const [manifest, ground, surface, river] = await Promise.all([
+                fetch(new URL("valley.json", directory)),
+                fetch(new URL("ground.bin", directory)),
+                fetch(new URL("surface.bin", directory)),
+                fetch(new URL("river.bin", directory)),
               ]);
               if (!manifest.ok || !ground.ok) throw new Error("Missing pinned forest binding");
-              game.attach_forest_valley(store, await manifest.text(),
-                new Uint8Array(await ground.arrayBuffer()), probe.get("approach") ?? "open-bank");
+              game.attach_forest_valley(
+                store,
+                await manifest.text(),
+                new Uint8Array(await ground.arrayBuffer()),
+                probe.get("approach") ?? "open-bank",
+                surface.ok ? new Uint8Array(await surface.arrayBuffer()) : undefined,
+                river.ok ? new Uint8Array(await river.arrayBuffer()) : undefined,
+              );
             } else {
               game.attach_cooked_valley(store, undefined, undefined, undefined,
                 probe.get("scene") === "vegetation" ? probe.get("foliage") ?? "cutout" : undefined,

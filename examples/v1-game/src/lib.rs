@@ -141,4 +141,6 @@ pub use window::{
 pub use window::{WindowGovernor, run_window};
 
 #[doc(hidden)]
-pub use forest_terrain::{ForestValley, ForestValleyError};
+pub use forest_terrain::{
+    DrainagePatch, ForestValley, ForestValleyError, GroundClass, GroundSample,
+};

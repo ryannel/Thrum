@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
@@ -83,8 +83,8 @@
           "target": "mac-metal",
           "inspect": "Walk the dressed bend on native Mac in low grazing light and calm wind. Follow the riffle to the pool and turn towards the soil slope. Inspect T2 fixed views and realtime motion at normal size. 1. Does the bend as a whole read as a riverbank in Red Dead Redemption 2's mountain forests? 2. Do the rock and deadwood meet the soil naturally, with believable texture scale and roughness underfoot? 3. Does the water meet the bank around the bend, with surface detail travelling downstream through bright, rough shallows and slowing into the quieter, reflective pool?",
           "ask": "From the forest-floor material, granite and deadwood actually drawn on native Mac, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.1.md",
           "verdict": "",
           "review": ""
         },
@@ -94,8 +94,8 @@
           "target": "chrome-webgpu",
           "inspect": "Walk the dressed bend on hardware Chrome in low grazing light and calm wind. Follow the riffle to the pool and turn towards the soil slope. Inspect T2 fixed views and realtime motion at normal size. 1. Does the bend as a whole read as a riverbank in Red Dead Redemption 2's mountain forests? 2. Do the rock and deadwood meet the soil naturally, with believable texture scale and roughness underfoot? 3. Does the water meet the bank around the bend, with surface detail travelling downstream through bright, rough shallows and slowing into the quieter, reflective pool?",
           "ask": "From the forest-floor material, granite and deadwood actually drawn on hardware Chrome, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.2.md",
           "verdict": "",
           "review": ""
         },
@@ -105,8 +105,8 @@
           "target": "mac-metal",
           "check": "rg -q 'mod terrain_bank;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^terrain_bank::/)' --no-tests=fail",
           "ask": "Trace the prepared bed and chart to the fine triangles in the valley binding. In the folded cell from the design, do the fine triangle, SIM-3D contact and prepared bed all put the centre at 0.50 m, dry at a local chart level of 0.375 m, with wet, zero-depth and dry answers along the named cross-section? At the dressed bend's wet and dry transect nodes, does the waterline meet the drawn bank, and does CLOUDS receive fine ground plus the solved river level on the wet side and fine ground alone on the dry side? Just beyond the valley, do collision and river give no support while the mist grid extends its edge?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.3.md",
           "verdict": "",
           "review": ""
         },
@@ -115,8 +115,8 @@
           "statement": "A consumer of the pinned valley reads the planting mask and drainage inputs at the soil slope and stony margin.",
           "target": "mac-metal",
           "ask": "Starting at the exported C05 binding, query the two named world positions. Is the slope plantable on earth and the margin excluded on rock, with bed height, slope and relief from the same ground patches available to PUDDLES for both?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.4.md",
           "verdict": "",
           "review": ""
         },
@@ -125,8 +125,8 @@
           "statement": "The bank and ridge on native Mac have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP2 mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/mac-metal-route-cost.json",
           "verdict": "",
           "review": ""
         },
@@ -135,8 +135,8 @@
           "statement": "The bank and ridge on hardware Chrome have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
           "target": "chrome-webgpu",
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP2 chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/chrome-webgpu-route-cost.json",
           "verdict": "",
           "review": ""
         }

@@ -38,11 +38,16 @@ fn rock_height(p: vec3<f32>) -> f32 {
 }
 
 fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
-    var out = surface;
-    // Minor-axis and geometric footprints: keep close grazing slopes (2-15 m) crisp
-    // while preventing mid-distance (50-90 m) grazing lattice aliasing.
+    // Minor-axis and geometric footprints: evaluate derivatives in uniform control flow
+    // before any per-placement early exit.
     let dx_len = length(dpdx(at.world));
     let dy_len = length(dpdy(at.world));
+    // Bank-kit placements (forest floor, granite rock, deadwood) use roughness <= 0.89
+    // from FOREST-ASSETS WP1 and pass through untouched to preserve their accepted look.
+    if surface.roughness < 0.905 {
+        return surface;
+    }
+    var out = surface;
     let fp_min = min(dx_len, dy_len);
     let fp_geo = sqrt(dx_len * dy_len);
     let fp_aniso = mix(fp_min, fp_geo, 0.42);

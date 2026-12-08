@@ -1,6 +1,11 @@
-//! One pinned forest valley binding shared by the cooked draw and fixed collision.
+//! One pinned forest valley binding shared by the cooked draw, fixed collision,
+//! ground classes, planting mask, drainage inputs, running river and mist grid.
 
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    sync::{Arc, Mutex},
+};
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -10,18 +15,267 @@ use thrum_asset_gpu::MaterialReload;
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedSource, MaterialHook, MeshLod, MeshPlacement,
 };
+use thrum_cloud_model::{Surface as MistSurface, SurfacePoint};
 use thrum_core::profile::Number;
+use thrum_rain_model::Ground as DrainageGround;
 use thrum_sim3d::{FixedLevel, Heightfield, PieceBuilder};
+use thrum_water::Water;
+use thrum_water_model::{
+    Bed, Body, BodyKind, FlowBands, FlowBandsProfile, Gauge, Map, RiverFile, Stage,
+};
 
 use crate::SceneCamera;
 
 const DETAIL_SOURCE: &str = include_str!("../assets/forest-terrain/surface.wgsl");
 const DETAIL_NAME: &str = "forest surface detail";
 
-/// The pinned patch set, fine collision and saved views of the bounded valley.
+/// Authored ground surface class exported through the valley's C05 binding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroundClass {
+    /// Forest soil suitable for planting.
+    Earth,
+    /// Conifer needle litter over forest soil.
+    Needles,
+    /// Loose alpine scree / talus.
+    Scree,
+    /// Exposed bedrock or stony river margin.
+    Rock,
+}
+
+impl GroundClass {
+    /// Canonical lowercase label for serialized receipts.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Earth => "earth",
+            Self::Needles => "needles",
+            Self::Scree => "scree",
+            Self::Rock => "rock",
+        }
+    }
+
+    fn from_code(code: u8) -> Result<Self, ForestValleyError> {
+        match code {
+            0 => Ok(Self::Earth),
+            1 => Ok(Self::Needles),
+            2 => Ok(Self::Scree),
+            3 => Ok(Self::Rock),
+            _ => Err(fault(format!("unknown ground class code {code}"))),
+        }
+    }
+}
+
+/// Ground contact, planting mask and drainage inputs at one world position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroundSample {
+    /// Fine triangle height in metres.
+    pub height_m: f32,
+    /// Fine triangle slope magnitude (`hypot(dh/dx, dh/dz)`).
+    pub slope: f32,
+    /// Unit upward normal of the fine triangle.
+    pub normal: [f32; 3],
+    /// Authored ground class at this position.
+    pub class: GroundClass,
+    /// World-space planting weight in `[0.0, 1.0]`.
+    pub planting_weight: f32,
+    /// Surface micro-relief depth in metres for PUDDLES drainage.
+    pub relief_m: f32,
+}
+
+/// Fine bed heights, slopes, relief and ground classes sampled from the valley binding for PUDDLES.
+#[derive(Clone, Debug)]
+pub struct DrainagePatch {
+    /// PUDDLES drainage ground height lattice (`thrum_rain_model::Ground`).
+    pub ground: DrainageGround,
+    /// Per-cell slope magnitudes from the same fine triangles.
+    pub slopes: Vec<f32>,
+    /// Per-cell surface micro-relief depths in metres.
+    pub relief_m: Vec<f32>,
+    /// Per-cell ground classes.
+    pub classes: Vec<GroundClass>,
+}
+
+struct HeightGrid {
+    nx: usize,
+    nz: usize,
+    step: f32,
+    x0: f32,
+    z0: f32,
+    heights: Vec<f32>,
+}
+
+impl HeightGrid {
+    fn decode(bytes: &[u8]) -> Result<Self, ForestValleyError> {
+        if bytes.len() < 28 {
+            return Err(fault("fine ground packet truncated"));
+        }
+        let version = u32::from_le_bytes(bytes[0..4].try_into().map_err(fault)?);
+        let nx = i32::from_le_bytes(bytes[4..8].try_into().map_err(fault)?);
+        let nz = i32::from_le_bytes(bytes[8..12].try_into().map_err(fault)?);
+        let step = f32::from_le_bytes(bytes[12..16].try_into().map_err(fault)?);
+        let x0 = f32::from_le_bytes(bytes[16..20].try_into().map_err(fault)?);
+        let z0 = f32::from_le_bytes(bytes[24..28].try_into().map_err(fault)?);
+        if version != 1 || nx < 2 || nz < 2 || !step.is_finite() || step <= 0.0 {
+            return Err(fault("invalid fine ground header"));
+        }
+        let (nx, nz) = (
+            usize::try_from(nx).map_err(fault)?,
+            usize::try_from(nz).map_err(fault)?,
+        );
+        let count = nx
+            .checked_mul(nz)
+            .ok_or_else(|| fault("ground grid overflow"))?;
+        if bytes.len() != 28 + count * 4 {
+            return Err(fault("fine ground payload size mismatch"));
+        }
+        let (chunks, _) = bytes[28..].as_chunks::<4>();
+        let heights = chunks.iter().copied().map(f32::from_le_bytes).collect();
+        Ok(Self {
+            nx,
+            nz,
+            step,
+            x0,
+            z0,
+            heights,
+        })
+    }
+
+    /// Evaluate the exact 00-11 diagonal fine triangle at `(x, z)`, or `None` outside the valley.
+    fn triangle_sample(&self, x: f32, z: f32) -> Option<TriangleHit> {
+        if !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        let gx = (x - self.x0) / self.step;
+        let gz = (z - self.z0) / self.step;
+        let max_x = (self.nx - 1) as f32;
+        let max_z = (self.nz - 1) as f32;
+        if gx < 0.0 || gz < 0.0 || gx > max_x || gz > max_z {
+            return None;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped within bounded grid dimensions"
+        )]
+        let ix = (gx.floor() as usize).min(self.nx - 2);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped within bounded grid dimensions"
+        )]
+        let iz = (gz.floor() as usize).min(self.nz - 2);
+        let u = gx - ix as f32;
+        let v = gz - iz as f32;
+        let a = iz * self.nx + ix;
+        let h00 = self.heights[a];
+        let h10 = self.heights[a + 1];
+        let h01 = self.heights[a + self.nx];
+        let h11 = self.heights[a + self.nx + 1];
+        let (height_m, dhdx, dhdz) = if v >= u {
+            // Upper triangle: (0,0), (0,1), (1,1)
+            let h = (1.0 - v) * h00 + (v - u) * h01 + u * h11;
+            (h, (h11 - h01) / self.step, (h01 - h00) / self.step)
+        } else {
+            // Lower triangle: (0,0), (1,1), (1,0)
+            let h = (1.0 - u) * h00 + (u - v) * h10 + v * h11;
+            (h, (h10 - h00) / self.step, (h11 - h10) / self.step)
+        };
+        let slope = dhdx.hypot(dhdz);
+        let normal = glam::Vec3::new(-dhdx, 1.0, -dhdz).normalize().to_array();
+        Some(TriangleHit {
+            height_m,
+            slope,
+            normal,
+            ix,
+            iz,
+            u,
+            v,
+        })
+    }
+}
+
+struct TriangleHit {
+    height_m: f32,
+    slope: f32,
+    normal: [f32; 3],
+    ix: usize,
+    iz: usize,
+    u: f32,
+    v: f32,
+}
+
+struct SurfaceFields {
+    nx: usize,
+    nz: usize,
+    words: Vec<u32>,
+}
+
+impl SurfaceFields {
+    fn decode(
+        bytes: &[u8],
+        expected_nx: usize,
+        expected_nz: usize,
+    ) -> Result<Self, ForestValleyError> {
+        if bytes.len() < 28 {
+            return Err(fault("surface fields packet truncated"));
+        }
+        let version = u32::from_le_bytes(bytes[0..4].try_into().map_err(fault)?);
+        let nx = usize::try_from(i32::from_le_bytes(bytes[4..8].try_into().map_err(fault)?))
+            .map_err(fault)?;
+        let nz = usize::try_from(i32::from_le_bytes(bytes[8..12].try_into().map_err(fault)?))
+            .map_err(fault)?;
+        if version != 1 || nx != expected_nx || nz != expected_nz {
+            return Err(fault("surface fields header disagrees with fine ground"));
+        }
+        let count = nx
+            .checked_mul(nz)
+            .ok_or_else(|| fault("surface grid overflow"))?;
+        if bytes.len() != 28 + count * 4 {
+            return Err(fault("surface fields payload size mismatch"));
+        }
+        let (chunks, _) = bytes[28..].as_chunks::<4>();
+        let words = chunks.iter().copied().map(u32::from_le_bytes).collect();
+        Ok(Self { nx, nz, words })
+    }
+
+    fn sample(
+        &self,
+        ix: usize,
+        iz: usize,
+        u: f32,
+        v: f32,
+    ) -> Result<(GroundClass, f32, f32), ForestValleyError> {
+        let nearest_x = if u >= 0.5 { ix + 1 } else { ix }.min(self.nx - 1);
+        let nearest_z = if v >= 0.5 { iz + 1 } else { iz }.min(self.nz - 1);
+        let word = self.words[nearest_z * self.nx + nearest_x];
+        let class = GroundClass::from_code((word & 0xFF) as u8)?;
+        let idx = |x, z| self.words[z * self.nx + x];
+        let weight_at = |w: u32| f32::from(((w >> 8) & 0xFF) as u8) / 255.0;
+        let relief_at = |w: u32| f32::from(((w >> 16) & 0xFFFF) as u16) * 0.0001;
+        let w00 = idx(ix, iz);
+        let w10 = idx(ix + 1, iz);
+        let w01 = idx(ix, iz + 1);
+        let w11 = idx(ix + 1, iz + 1);
+        let (a, b, c) = if v >= u {
+            (1.0 - v, v - u, u)
+        } else {
+            (1.0 - u, u - v, v)
+        };
+        let mid = if v >= u { w01 } else { w10 };
+        let planting =
+            (a * weight_at(w00) + b * weight_at(mid) + c * weight_at(w11)).clamp(0.0, 1.0);
+        let relief = a * relief_at(w00) + b * relief_at(mid) + c * relief_at(w11);
+        Ok((class, planting, relief))
+    }
+}
+
+/// The pinned patch set, fine collision, surface fields, river and saved views of the bounded valley.
 pub struct ForestValley {
     binding: Binding,
     level: FixedLevel,
+    grid: HeightGrid,
+    surface: Option<SurfaceFields>,
+    river_bytes: Option<Vec<u8>>,
     head: Head,
 }
 
@@ -29,9 +283,17 @@ pub struct ForestValley {
 struct Binding {
     schema: u32,
     ground_sha256: String,
+    #[serde(default)]
+    surface_sha256: Option<String>,
     material_detail_sha256: Option<String>,
     #[serde(default)]
     detail_normal: Option<DetailNormal>,
+    #[serde(default)]
+    bank_kit: Option<BankKit>,
+    #[serde(default)]
+    river: Option<RiverMeta>,
+    #[serde(default)]
+    landmarks: BTreeMap<String, [f32; 2]>,
     cooked_root: String,
     cooked_epoch: u32,
     cooked_generation: u64,
@@ -45,6 +307,56 @@ struct DetailNormal {
     texture: String,
     metres_per_repeat: f32,
     strength: f32,
+}
+
+#[derive(Deserialize)]
+struct BankKit {
+    delivery_root: String,
+    placements: Vec<BankPlacement>,
+}
+
+#[derive(Deserialize)]
+struct BankPlacement {
+    role: String,
+    mesh: String,
+    texture: String,
+    detail_normal: Option<String>,
+    #[serde(default = "default_one")]
+    detail_metres_per_repeat: f32,
+    #[serde(default = "default_one")]
+    detail_strength: f32,
+    translation_m: [f32; 3],
+    #[serde(default)]
+    yaw_degrees: f32,
+    #[serde(default = "default_scale")]
+    scale: [f32; 3],
+    #[serde(default = "default_colour")]
+    base_colour: [f32; 4],
+    roughness: f32,
+}
+
+fn default_one() -> f32 {
+    1.0
+}
+
+fn default_scale() -> [f32; 3] {
+    [1.0, 1.0, 1.0]
+}
+
+fn default_colour() -> [f32; 4] {
+    [1.0, 1.0, 1.0, 1.0]
+}
+
+#[derive(Deserialize)]
+struct RiverMeta {
+    sha256: String,
+    key: String,
+    bed_origin: [f64; 2],
+    bed_spacing: f64,
+    bed_size: [usize; 2],
+    receiver_name: String,
+    receiver_level: f64,
+    default_gauge: f64,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +397,19 @@ impl ForestValley {
     /// # Errors
     /// Refuses a malformed manifest, wrong fine ground or unsupported heightfield.
     pub fn open(manifest: &str, ground: &[u8]) -> Result<Self, ForestValleyError> {
+        Self::open_with_extras(manifest, ground, None, None)
+    }
+
+    /// Open the source binding together with optional `surface.bin` and solved `river.bin`.
+    ///
+    /// # Errors
+    /// Refuses a malformed manifest, hash mismatch or unsupported packet.
+    pub fn open_with_extras(
+        manifest: &str,
+        ground: &[u8],
+        surface_bytes: Option<&[u8]>,
+        river_bytes: Option<&[u8]>,
+    ) -> Result<Self, ForestValleyError> {
         let binding: Binding = serde_json::from_str(manifest).map_err(fault)?;
         if binding.schema != 1
             || binding.ground_sha256 != format!("{:x}", Sha256::digest(ground))
@@ -104,6 +429,26 @@ impl ForestValley {
             generation: binding.cooked_generation,
             epoch: binding.cooked_epoch,
         };
+        let grid = HeightGrid::decode(ground)?;
+        let surface = match (surface_bytes, &binding.surface_sha256) {
+            (Some(bytes), Some(expected)) => {
+                if *expected != format!("{:x}", Sha256::digest(bytes)) {
+                    return Err(fault("forest valley surface.bin hash disagrees"));
+                }
+                Some(SurfaceFields::decode(bytes, grid.nx, grid.nz)?)
+            }
+            (Some(bytes), None) => Some(SurfaceFields::decode(bytes, grid.nx, grid.nz)?),
+            (None, _) => None,
+        };
+        let river_bytes = match (river_bytes, &binding.river) {
+            (Some(bytes), Some(meta)) => {
+                if meta.sha256 != format!("{:x}", Sha256::digest(bytes)) {
+                    return Err(fault("forest valley river.bin hash disagrees"));
+                }
+                Some(bytes.to_vec())
+            }
+            _ => None,
+        };
         let field = Heightfield::decode(ground).map_err(fault)?;
         let piece = PieceBuilder::default()
             .heightfield(0, field)
@@ -112,6 +457,9 @@ impl ForestValley {
         Ok(Self {
             binding,
             level,
+            grid,
+            surface,
+            river_bytes,
             head,
         })
     }
@@ -142,6 +490,10 @@ impl ForestValley {
         })
     }
 
+    fn tile_placement_count(&self) -> usize {
+        self.binding.tiles.iter().map(|tile| tile.lods.len()).sum()
+    }
+
     /// The immutable cooked publication this valley is bound to.
     #[must_use]
     pub fn publication(&self) -> Head {
@@ -154,6 +506,12 @@ impl ForestValley {
         &self.level
     }
 
+    /// Named world-space landmark `[x, z]` from the C05 binding, if present.
+    #[must_use]
+    pub fn landmark(&self, name: &str) -> Option<[f32; 2]> {
+        self.binding.landmarks.get(name).copied()
+    }
+
     /// Fine ground height in metres, absent beyond the valley boundary.
     ///
     /// # Errors
@@ -163,6 +521,244 @@ impl ForestValley {
             .ground_height(Number::literal(x), Number::literal(z), 1)
             .map(|hit| hit.map(|height| f32::from_bits(height.to_bits())))
             .map_err(fault)
+    }
+
+    /// Query fine height, slope, normal, ground class, planting weight and drainage relief
+    /// at `(x, z)`. Returns `Ok(None)` beyond the valley boundary.
+    ///
+    /// # Errors
+    /// Refuses nonfinite coordinates or missing/invalid surface fields.
+    pub fn ground_sample(&self, x: f32, z: f32) -> Result<Option<GroundSample>, ForestValleyError> {
+        if !x.is_finite() || !z.is_finite() {
+            return Err(fault("ground_sample requires finite coordinates"));
+        }
+        let Some(hit) = self.grid.triangle_sample(x, z) else {
+            return Ok(None);
+        };
+        let (class, planting_weight, relief_m) = match &self.surface {
+            Some(fields) => fields.sample(hit.ix, hit.iz, hit.u, hit.v)?,
+            None => (GroundClass::Rock, 0.0, 0.002),
+        };
+        Ok(Some(GroundSample {
+            height_m: hit.height_m,
+            slope: hit.slope,
+            normal: hit.normal,
+            class,
+            planting_weight,
+            relief_m,
+        }))
+    }
+
+    /// Sample fine bed heights, slopes, relief and ground classes for PUDDLES drainage
+    /// over a world-space lattice.
+    ///
+    /// # Errors
+    /// Refuses invalid dimensions, points outside the valley or invalid drainage ground.
+    pub fn drainage_patch(
+        &self,
+        origin: [f64; 2],
+        spacing: f64,
+        size: [usize; 2],
+    ) -> Result<DrainagePatch, ForestValleyError> {
+        let count = size[0]
+            .checked_mul(size[1])
+            .ok_or_else(|| fault("drainage patch size overflow"))?;
+        let mut heights = Vec::with_capacity(count);
+        let mut slopes = Vec::with_capacity(count);
+        let mut relief_m = Vec::with_capacity(count);
+        let mut classes = Vec::with_capacity(count);
+        for iz in 0..size[1] {
+            let z = origin[1] + (iz as f64 + 0.5) * spacing;
+            for ix in 0..size[0] {
+                let x = origin[0] + (ix as f64 + 0.5) * spacing;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "world metres within the bounded valley"
+                )]
+                let sample = self
+                    .ground_sample(x as f32, z as f32)?
+                    .ok_or_else(|| fault(format!("drainage cell ({x}, {z}) outside valley")))?;
+                heights.push(f64::from(sample.height_m));
+                slopes.push(sample.slope);
+                relief_m.push(sample.relief_m);
+                classes.push(sample.class);
+            }
+        }
+        let ground = DrainageGround::new(origin, spacing, size, heights).map_err(fault)?;
+        Ok(DrainagePatch {
+            ground,
+            slopes,
+            relief_m,
+            classes,
+        })
+    }
+
+    /// Sample the fine triangles at the world-space centres of a WATERS bed lattice.
+    ///
+    /// # Errors
+    /// Refuses points outside the valley or an invalid bed lattice.
+    pub fn prepare_bed(
+        &self,
+        origin: [f64; 2],
+        spacing: f64,
+        size: [usize; 2],
+    ) -> Result<Bed, ForestValleyError> {
+        let count = size[0]
+            .checked_mul(size[1])
+            .ok_or_else(|| fault("bed lattice overflow"))?;
+        let mut heights = Vec::with_capacity(count);
+        for iz in 0..size[1] {
+            let z = origin[1] + iz as f64 * spacing;
+            for ix in 0..size[0] {
+                let x = origin[0] + ix as f64 * spacing;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "aligned bed coordinates fit f32 within the valley"
+                )]
+                let h = self
+                    .ground_height(x as f32, z as f32)?
+                    .ok_or_else(|| fault(format!("bed centre ({x}, {z}) outside valley")))?;
+                heights.push(f64::from(h));
+            }
+        }
+        Bed::new(origin, spacing, size, heights).map_err(|e| fault(format!("{e:?}")))
+    }
+
+    /// Prepare the WATERS map from the pinned fine bed and solved `river.bin`, if bound.
+    ///
+    /// # Errors
+    /// Refuses a mismatched river key, invalid bed or water model error.
+    pub fn prepare_river_map(&self) -> Result<Option<Map>, ForestValleyError> {
+        let (Some(meta), Some(bytes)) = (&self.binding.river, &self.river_bytes) else {
+            return Ok(None);
+        };
+        let key = decode_hex32(&meta.key)?;
+        let file = RiverFile::read(bytes, &key).map_err(|e| fault(format!("{e:?}")))?;
+        let bed = self.prepare_bed(meta.bed_origin, meta.bed_spacing, meta.bed_size)?;
+        let receiver = Body {
+            name: meta.receiver_name.clone(),
+            kind: BodyKind::Basin {
+                seed: [-33.5, 42.0],
+            },
+            level: meta.receiver_level,
+            stage: Stage {
+                min: 0.0,
+                max: 0.0,
+                value: 0.0,
+            },
+            fetch: 40.0,
+            gains: [0.0; 4],
+        };
+        let mut bodies = vec![receiver];
+        let mut reach_ids = Vec::new();
+        for reach in &file.reaches {
+            let chart = reach
+                .chart(&bed, |name| (name == meta.receiver_name).then_some(0))
+                .map_err(|e| fault(format!("{e:?}")))?;
+            reach_ids.push(bodies.len());
+            bodies.push(Body {
+                name: reach.name.clone(),
+                kind: BodyKind::Chart(chart),
+                level: 0.0,
+                stage: Stage {
+                    min: 0.0,
+                    max: 0.0,
+                    value: 0.0,
+                },
+                fetch: 40.0,
+                gains: [0.0; 4],
+            });
+        }
+        let mut map = Map::prepare(
+            bed.clone(),
+            bodies,
+            thrum_water_model::Profile {
+                margin_height: 0.25,
+                swash_ratio: 0.0,
+            },
+        )
+        .map_err(|e| fault(format!("{e:?}")))?;
+        let [low, high] = file.gauge_range();
+        let river = file
+            .river(
+                &bed,
+                "Forest bend",
+                &reach_ids,
+                Gauge::Stage(Stage {
+                    min: low,
+                    max: high,
+                    value: meta.default_gauge.clamp(low, high),
+                }),
+            )
+            .map_err(|e| fault(format!("{e:?}")))?;
+        map.add_river(river).map_err(|e| fault(format!("{e:?}")))?;
+        map.set_flow_bands(Some(
+            FlowBands::new(FlowBandsProfile::default()).map_err(|e| fault(format!("{e:?}")))?,
+        ));
+        map.set_forcing(&calm_forcing())
+            .map_err(|e| fault(format!("{e:?}")))?;
+        Ok(Some(map))
+    }
+
+    /// Build the GPU water contribution for the calm-wind running river.
+    ///
+    /// # Errors
+    /// Refuses invalid spectrum or water profile setup.
+    pub fn prepare_river_water(map: Arc<Mutex<Map>>) -> Result<Water, ForestValleyError> {
+        let forcing = calm_forcing();
+        let spectrum = thrum_sea_model::Spectrum::build(&forcing).map_err(fault)?;
+        let profile = thrum_water::Profile {
+            deep_scatter: [0.004, 0.035, 0.065],
+            optics: Some(thrum_water::Optics::default()),
+            caustics: true,
+            underwater: true,
+            ..thrum_water::Profile::default()
+        };
+        let mut water = Water::mapped(map, spectrum, profile).map_err(fault)?;
+        let _foam = water.enable_foam([0.0, 0.0]).map_err(fault)?;
+        Ok(water)
+    }
+
+    /// Prepare the CLOUDS mist surface grid for the bound terrain and river state.
+    ///
+    /// Supplies fine ground height at every node, and adds the solved river level only where
+    /// WATERS reports positive depth. Dry nodes, including zero-depth waterline nodes, receive
+    /// `water: None`. Refresh this grid whenever the bound river state changes.
+    ///
+    /// # Errors
+    /// Refuses invalid grid parameters or nodes outside the valley.
+    pub fn prepare_mist_surface(
+        &self,
+        map: &Map,
+        origin: [f64; 2],
+        size: [usize; 2],
+        spacing: f64,
+        window: f64,
+    ) -> Result<MistSurface, ForestValleyError> {
+        let count = size[0]
+            .checked_mul(size[1])
+            .ok_or_else(|| fault("mist surface overflow"))?;
+        let mut nodes = Vec::with_capacity(count);
+        for iz in 0..size[1] {
+            let z = origin[1] + iz as f64 * spacing;
+            for ix in 0..size[0] {
+                let x = origin[0] + ix as f64 * spacing;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "world metres within the bounded valley"
+                )]
+                let ground = f64::from(
+                    self.ground_height(x as f32, z as f32)?
+                        .ok_or_else(|| fault(format!("mist node ({x}, {z}) outside valley")))?,
+                );
+                let water = map
+                    .sample([x, z])
+                    .filter(|s| s.depth > 0.0)
+                    .map(|s| s.row.level);
+                nodes.push(SurfacePoint { ground, water });
+            }
+        }
+        MistSurface::new(origin, size, spacing, window, &nodes).map_err(fault)
     }
 
     /// The opening camera of one of the recorded approaches.
@@ -186,7 +782,7 @@ impl ForestValley {
         .map_err(fault)
     }
 
-    /// Prepare all tile levels for the one pinned publication.
+    /// Prepare all tile levels and bank-kit placements for the one pinned publication.
     ///
     /// # Errors
     /// Refuses an unmatched remote publication or invalid tile layout.
@@ -225,6 +821,26 @@ impl ForestValley {
                 pixel_error: 3.5,
             });
         }
+        if let Some(kit) = &self.binding.bank_kit {
+            for prop in &kit.placements {
+                let mut placement = MeshPlacement::new(&prop.mesh, &prop.texture);
+                placement.material.base_colour = prop.base_colour;
+                placement.material.roughness = prop.roughness;
+                placement.material.metalness = 0.0;
+                if let Some(normal) = &prop.detail_normal {
+                    placement = placement
+                        .detail_normal(normal)
+                        .detail_relief(prop.detail_metres_per_repeat, prop.detail_strength);
+                }
+                let mat = glam::Mat4::from_scale_rotation_translation(
+                    glam::Vec3::from_array(prop.scale),
+                    glam::Quat::from_rotation_y(-prop.yaw_degrees.to_radians()),
+                    glam::Vec3::from_array(prop.translation_m),
+                );
+                placement.transform = mat.to_cols_array_2d();
+                config.meshes.push(placement);
+            }
+        }
         let assets = CookedAssets::new(config).map_err(fault)?;
         if self.binding.material_detail_sha256.is_some() {
             // Queue the authored material before attachment. In Chrome its
@@ -238,6 +854,28 @@ impl ForestValley {
     }
 }
 
+fn calm_forcing() -> thrum_sea_model::Forcing {
+    thrum_sea_model::Forcing {
+        wind_speed: 0.0,
+        wind_direction: 0.0,
+        fetch: 1000.0,
+        swells: Vec::new(),
+    }
+}
+
+fn decode_hex32(hex: &str) -> Result<[u8; 32], ForestValleyError> {
+    if hex.len() != 64 {
+        return Err(fault("expected 64-character hex key"));
+    }
+    let mut out = [0_u8; 32];
+    let (chunks, _) = hex.as_bytes().as_chunks::<2>();
+    for (slot, chunk) in out.iter_mut().zip(chunks) {
+        let s = std::str::from_utf8(chunk).map_err(fault)?;
+        *slot = u8::from_str_radix(s, 16).map_err(fault)?;
+    }
+    Ok(out)
+}
+
 fn fault(error: impl fmt::Display) -> ForestValleyError {
     ForestValleyError(error.to_string())
 }
@@ -246,7 +884,7 @@ pub(crate) struct LoadedForest {
     pub(crate) valley: ForestValley,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) detail: Option<MaterialReload>,
-    pub(crate) stats: std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>,
+    pub(crate) stats: Arc<Mutex<thrum_asset_gpu::CookedStats>>,
 }
 
 impl LoadedForest {
@@ -377,6 +1015,26 @@ impl LoadedForest {
             .filter(|lod| lod.visible)
             .map(|lod| [lod.surface, lod.level, usize::from(lod.history_valid)])
             .collect::<Vec<_>>();
+        let mut bank_kit_products = serde_json::Map::new();
+        if let Some(kit) = &self.valley.binding.bank_kit {
+            let base = self.valley.tile_placement_count();
+            for (offset, prop) in kit.placements.iter().enumerate() {
+                if bank_kit_products.contains_key(&prop.role) {
+                    continue;
+                }
+                if let Some(drawn) = stats.drawn_placements.get(base + offset) {
+                    bank_kit_products.insert(
+                        prop.role.clone(),
+                        serde_json::json!({
+                            "mesh": drawn.mesh.to_hex(),
+                            "base_colour": drawn.base_colour.to_hex(),
+                            "detail_normal": drawn.detail_normal.map(|(h, p)| [h.to_hex(), p.name().to_owned()]),
+                            "delivery_root": kit.delivery_root,
+                        }),
+                    );
+                }
+            }
+        }
         Some(serde_json::json!({
             "root": publication.manifest.to_hex(),
             "material_detail": self.detail.as_ref().and_then(MaterialReload::accepted),
@@ -398,6 +1056,7 @@ impl LoadedForest {
             "shading_paths": {"forward": neutral, "forward_detail": detailed},
             "detail_normal": detail_product,
             "resident_detail_bytes": stats.resident_detail_bytes,
+            "bank_kit_products": bank_kit_products,
         }))
     }
 }

@@ -6,10 +6,59 @@ import hashlib
 import json
 import struct
 import zlib
-from math import ceil, floor, sqrt
+from math import atan2, ceil, degrees, floor, sqrt
 from pathlib import Path
 
-from shape import COLS, NX, NZ, ROUTES, ROWS, STEP, TILE, X0, Z0, channel, elevation, noise, smooth
+from shape import (
+    COLS,
+    GROUND_EARTH,
+    GROUND_NEEDLES,
+    GROUND_ROCK,
+    GROUND_SCREE,
+    LANDMARKS,
+    NX,
+    NZ,
+    ROUTES,
+    ROWS,
+    STEP,
+    TILE,
+    X0,
+    Z0,
+    channel,
+    elevation,
+    ground_fields,
+    noise,
+    smooth,
+)
+
+BANK_KIT_FILES = (
+    "floor-colour.jpg",
+    "floor-normal.linear.jpg",
+    "bank-rock.gltf",
+    "bank-rock.bin",
+    "rock-colour.jpg",
+    "rock-normal.linear.jpg",
+    "bank-deadwood.gltf",
+    "bank-deadwood.bin",
+    "deadwood-colour.png",
+    "deadwood-normal.linear.png",
+)
+DELIVERY_JSON = Path(__file__).resolve().parents[1] / "riverbank-kit-source/delivery.json"
+
+# World-space rectangle for the walking-distance dressed forest-floor east bank & soil slope.
+BANK_FLOOR_X = (-20.0, 8.0)
+BANK_FLOOR_Z = (-36.0, 22.0)
+BANK_FLOOR_MIN_CHANNEL_DIST = 4.2
+
+
+def is_dressed_bank_cell(wx, wz):
+    """True when the fine 2 m cell (origin wx, wz) belongs to the dressed forest-floor mesh."""
+    cx, cz = wx + STEP * 0.5, wz + STEP * 0.5
+    if not (BANK_FLOOR_X[0] <= cx <= BANK_FLOOR_X[1] and BANK_FLOOR_Z[0] <= cz <= BANK_FLOOR_Z[1]):
+        return False
+    # Keep the dressed forest floor on the walking-distance east bank & soil slope
+    # with an organic perimeter so no straight tile seam appears on distant banks.
+    return (cx - channel(cz)) >= BANK_FLOOR_MIN_CHANNEL_DIST + 0.8 * noise(cx, cz, 12.0)
 
 STRIDES = (1, 2, 8)
 ROCK_SIZE = 128
@@ -62,12 +111,14 @@ def cell_faces(x, z, stride, fine_bank):
         yield from boundary_triangles(tri, (a, c), subdivided, stride) if stride > 1 and subdivided else (tri,)
 
 
-def indices_for(stride, index, fine_bank):
+def indices_for(stride, index, fine_bank, skip_cell=None):
     for z in range(0, TILE, stride):
         for x in range(0, TILE, stride):
             step = 1 if fine_bank(x, z, stride) else stride
             for j in range(z, z + stride, step):
                 for i in range(x, x + stride, step):
+                    if step == 1 and skip_cell is not None and skip_cell(i, j):
+                        continue
                     for tri in cell_faces(i, j, step, fine_bank):
                         yield tuple(index(*v) for v in tri)
 
@@ -145,18 +196,18 @@ def pigment(x, y, z, rise):
     gravel_margin = 1 - smooth(4.5 + fold, 17.0 + 2.3 * fold, abs(x - channel(z)))
     alpine = smooth(90, 275, y)
     cover = smooth(-0.49, 0.23, grain + 0.26 * fold)
-    earth = (108 + 28 * grain, 92 + 20 * grain, 72 + 16 * grain)
-    grass = (71 + 17 * grain, 78 + 23 * grain, 52 + 14 * grain)
-    scree = (151 + 44 * joint, 144 + 40 * joint, 131 + 32 * joint)
-    granite = (123 + 35 * joint, 128 + 36 * joint, 132 + 38 * joint)
-    alluvium = (149 + 42 * grain, 140 + 38 * grain, 122 + 35 * grain)
+    earth = (98 + 24 * grain, 82 + 18 * grain, 63 + 14 * grain)
+    needles = (74 + 16 * grain, 72 + 18 * grain, 47 + 12 * grain)
+    scree = (146 + 40 * joint, 139 + 36 * joint, 127 + 30 * joint)
+    granite = (120 + 34 * joint, 125 + 35 * joint, 129 + 36 * joint)
+    alluvium = (118 + 30 * grain, 112 + 28 * grain, 100 + 25 * grain)
     snow_line = y + 62 * fold - 31 * joint
     snow = smooth(310, 402, snow_line) * (1 - smooth(0.87, 1.77, rise))
     near_colour = [
         ((e + (g - e) * cover * (1 - alpine) + (r - e) * alpine * (1 - stone))
          * (1 - stone) + q * stone) * (1 - gravel_margin)
         + a * gravel_margin + snow * white
-        for e, g, q, r, a, white in zip(earth, grass, granite, scree, alluvium, (80, 84, 87))
+        for e, g, q, r, a, white in zip(earth, needles, granite, scree, alluvium, (80, 84, 87))
     ]
     # Lithology follows the authored spans of the ridges. Keep high local
     # contrast on the warm foreground rock and limit it on the farther rock.
@@ -310,7 +361,154 @@ def route_positions(surface):
                         target_m=[a, surface.sample(a, b)[0] + h, b]) for x, z, a, b, h in route]
             for name, route in ROUTES.items()}
 
-def generate(root):
+def write_surface_fields(root, surface):
+    """Pack per-vertex ground class, planting weight and surface relief for C05 consumers."""
+    words = []
+    for j in range(NZ):
+        z = Z0 + j * STEP
+        for i in range(NX):
+            x = X0 + i * STEP
+            idx = i + NX * j
+            y = surface.heights[idx]
+            rise = surface.rise[idx]
+            cls, weight, relief_m = ground_fields(x, y, z, rise)
+            w_u8 = min(255, max(0, round(weight * 255.0)))
+            r_u16 = min(65535, max(0, round(relief_m * 10000.0)))
+            words.append((cls & 0xFF) | (w_u8 << 8) | (r_u16 << 16))
+    payload = struct.pack("<Iii4f", 1, NX, NZ, STEP, X0, 0, Z0)
+    payload += struct.pack(f"<{len(words)}I", *words)
+    (root / "surface.bin").write_bytes(payload)
+    return hashlib.sha256(payload).hexdigest()
+
+
+def write_dressed_bank_floor(products, surface):
+    """Emit the walking-distance forest-floor mesh on exact fine terrain triangles."""
+    ix0 = max(0, int((BANK_FLOOR_X[0] - X0) // STEP))
+    ix1 = min(NX - 1, int((BANK_FLOOR_X[1] - X0) // STEP))
+    iz0 = max(0, int((BANK_FLOOR_Z[0] - Z0) // STEP))
+    iz1 = min(NZ - 1, int((BANK_FLOOR_Z[1] - Z0) // STEP))
+    w = ix1 - ix0 + 1
+    grid = []
+    for j in range(iz0, iz1 + 1):
+        z = Z0 + j * STEP
+        for i in range(ix0, ix1 + 1):
+            x = X0 + i * STEP
+            idx = i + NX * j
+            dx, dz = surface.gradients[idx]
+            # Exact 2.0 m x 2.0 m world repeat matching FOREST-ASSETS WP1 floor-colour.
+            grid.append((x, surface.heights[idx], z, *unit(-dx, 2 * STEP, -dz), x / 2.0, z / 2.0))
+    triangles = []
+    for j in range(iz0, iz1):
+        wz = Z0 + j * STEP
+        for i in range(ix0, ix1):
+            wx = X0 + i * STEP
+            if not is_dressed_bank_cell(wx, wz):
+                continue
+            li, lj = i - ix0, j - iz0
+            a = li + w * lj
+            b = li + w * (lj + 1)
+            c = (li + 1) + w * (lj + 1)
+            d = (li + 1) + w * lj
+            # Match SIM-3D's 00-11 diagonal exactly.
+            triangles.append((a, b, c))
+            triangles.append((a, c, d))
+    write_mesh(products, "dressed-bank-floor", grid, triangles)
+    return len(triangles)
+
+
+def stage_bank_kit(products, bank_kit_dir, surface):
+    """Copy hash-verified FOREST-ASSETS WP1 sources and emit unit-scale bank placements."""
+    delivery = json.loads(DELIVERY_JSON.read_text())
+    source_dir = bank_kit_dir / "source"
+    if not source_dir.is_dir():
+        source_dir = bank_kit_dir
+    source_hashes = {}
+    for filename in BANK_KIT_FILES:
+        src = source_dir / filename
+        if not src.is_file():
+            raise FileNotFoundError(f"Missing FOREST-ASSETS WP1 source {src}")
+        data = src.read_bytes()
+        expected = delivery["source"][filename]
+        actual_sha = hashlib.sha256(data).hexdigest()
+        if len(data) != expected["bytes"] or actual_sha != expected["sha256"]:
+            raise ValueError(f"FOREST-ASSETS WP1 source mismatch for {filename}")
+        (products / filename).write_bytes(data)
+        source_hashes[filename] = expected
+    floor_triangles = write_dressed_bank_floor(products, surface)
+    # Unit-scale props seated at local y = 0 directly on the fine triangle surface.
+    placements = [
+        dict(
+            role="forest_floor",
+            mesh="dressed-bank-floor",
+            texture="floor-colour",
+            detail_normal="floor-normal",
+            detail_metres_per_repeat=2.0,
+            detail_strength=1.0,
+            translation_m=[0.0, 0.0, 0.0],
+            yaw_degrees=0.0,
+            scale=[1.0, 1.0, 1.0],
+            base_colour=[0.86, 0.81, 0.74, 1.0],
+            roughness=0.8849,
+            triangles=floor_triangles,
+        ),
+    ]
+    rock_tris = delivery["geometry"]["rock"]["triangles"]
+    for x, z, yaw in [
+        (-13.8, -19.0, 112.0),
+        (-14.6, -7.5, 22.0),
+        (-16.2, 1.5, 185.0),
+        (-10.8, 3.8, 58.0),
+        (-3.2, 1.8, 142.0),
+        (-26.5, -16.0, 240.0),
+        (-30.5, 4.0, 310.0),
+    ]:
+        y = surface.sample(x, z)[0]
+        placements.append(dict(
+            role="granite",
+            mesh="bank-rock",
+            texture="rock-colour",
+            detail_normal="rock-normal",
+            detail_metres_per_repeat=1.0,
+            detail_strength=1.0,
+            translation_m=[x, y, z],
+            yaw_degrees=yaw,
+            scale=[1.0, 1.0, 1.0],
+            base_colour=[1.0, 1.0, 1.0, 1.0],
+            roughness=0.8471,
+            triangles=rock_tris,
+        ))
+    wood_tris = delivery["geometry"]["deadwood"]["triangles"]
+    for x, z in [
+        (-9.8, -1.5),
+        (-7.4, -16.5),
+        (-5.2, 4.0),
+    ]:
+        y, _, dx, dz = surface.sample(x, z)
+        # Align each 4 m unit-scale deadwood log along the local level contour
+        # so both ends rest flush against the forest floor with local y = 0.
+        contour_yaw = degrees(atan2(dx, -dz))
+        placements.append(dict(
+            role="deadwood",
+            mesh="bank-deadwood",
+            texture="deadwood-colour",
+            detail_normal="deadwood-normal",
+            detail_metres_per_repeat=1.0,
+            detail_strength=1.0,
+            translation_m=[x, y, z],
+            yaw_degrees=contour_yaw,
+            scale=[1.0, 1.0, 1.0],
+            base_colour=[1.0, 1.0, 1.0, 1.0],
+            roughness=0.771,
+            triangles=wood_tris,
+        ))
+    return dict(
+        delivery_root=delivery["cooked"]["root"],
+        source_dependencies=source_hashes,
+        placements=placements,
+    )
+
+
+def generate(root, bank_kit=None):
     root.mkdir(parents=True, exist_ok=False)
     products = root / "assets"
     products.mkdir()
@@ -319,12 +517,14 @@ def generate(root):
     ground += struct.pack(f"<{len(heights)}f", *heights)
     (root / "ground.bin").write_bytes(ground)
     surface = Surface(struct.unpack_from(f"<{len(heights)}f", ground, 28))
+    surface_sha256 = write_surface_fields(root, surface)
     (products / f"{DETAIL_NAME}.linear.png").write_bytes(DETAIL_PATH.read_bytes())
+    dressed = bank_kit is not None
     tiles = []
     for row in range(ROWS):
         for col in range(COLS):
-            tiles.append(write_tile(products, row, col, surface))
-    write_json(root / "valley-source.json", dict(
+            tiles.append(write_tile(products, row, col, surface, dressed=dressed))
+    manifest = dict(
         schema=1,
         material_detail_sha256=hashlib.sha256(
             Path(__file__).with_name("surface.wgsl").read_bytes()
@@ -342,11 +542,18 @@ def generate(root):
             strength=DETAIL_STRENGTH,
         ),
         ground_sha256=hashlib.sha256(ground).hexdigest(),
-        fine_ground="ground.bin", origin_m=[X0, 0, Z0], spacing_m=STEP,
-        dimensions=[NX, NZ], tiles=tiles, routes=route_positions(surface)))
+        fine_ground="ground.bin",
+        surface_sha256=surface_sha256,
+        surface_fields="surface.bin",
+        landmarks=LANDMARKS,
+        origin_m=[X0, 0, Z0], spacing_m=STEP,
+        dimensions=[NX, NZ], tiles=tiles, routes=route_positions(surface))
+    if bank_kit is not None:
+        manifest["bank_kit"] = stage_bank_kit(products, bank_kit, surface)
+    write_json(root / "valley-source.json", manifest)
 
 
-def write_tile(products, row, col, surface):
+def write_tile(products, row, col, surface, *, dressed=False):
     def height(i, j):
         return surface.vertex(col * TILE + i, row * TILE + j)
 
@@ -360,15 +567,23 @@ def write_tile(products, row, col, surface):
     def fine_bank(i, j, stride):
         if not (0 <= i < TILE and 0 <= j < TILE):
             return False
-        # Every macro cell containing any bank sample retains its exact fine
-        # triangles. The fringe of the next macro cell uses its fine edge.
+        # Every macro cell containing any bank sample or dressed forest-floor cell
+        # retains its exact fine triangles. The fringe of the next macro cell uses its fine edge.
+        lo = origin_x + STEP * i
+        hi = lo + STEP * stride
+        zlo = origin_z + STEP * j
+        zhi = zlo + STEP * stride
+        if dressed and lo < BANK_FLOOR_X[1] and hi > BANK_FLOOR_X[0] and zlo < BANK_FLOOR_Z[1] and zhi > BANK_FLOOR_Z[0]:
+            return True
         for dz in range(stride + 1):
             river = channel(origin_z + STEP * (j + dz))
-            lo = origin_x + STEP * i
-            hi = lo + STEP * stride
             if lo <= river + 19 and hi >= river - 19:
                 return True
         return False
+
+    skip_cell = None
+    if dressed:
+        skip_cell = lambda i, j: is_dressed_bank_cell(origin_x + STEP * i, origin_z + STEP * j)
 
     grid = []
     for j in range(TILE + 1):
@@ -385,7 +600,7 @@ def write_tile(products, row, col, surface):
             error = max(previous + 1 / 1024, error)
         previous = error
         name = f"ground-{col:02}-{row:02}-{stride}"
-        triangles = list(indices_for(stride, lambda i, j: i + (TILE + 1) * j, fine_bank))
+        triangles = list(indices_for(stride, lambda i, j: i + (TILE + 1) * j, fine_bank, skip_cell))
         write_mesh(products, name, grid, triangles)
         lods.append(dict(mesh=name, error_m=error, triangles=len(triangles)))
     return dict(patch=[col, row], texture=texture, min=limits[0], max=limits[1], lods=lods)
@@ -394,4 +609,6 @@ def write_tile(products, row, col, surface):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    generate(parser.parse_args().output)
+    parser.add_argument("--bank-kit", type=Path, help="restored FOREST-ASSETS WP1 delivery folder")
+    args = parser.parse_args()
+    generate(args.output, bank_kit=args.bank_kit)

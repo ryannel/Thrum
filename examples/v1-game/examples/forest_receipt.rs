@@ -12,6 +12,23 @@ use v1_game::ForestValley;
 struct Binding {
     tiles: Vec<Tile>,
     detail_normal: Option<DetailNormal>,
+    #[serde(default)]
+    bank_kit: Option<BankKit>,
+}
+
+#[derive(Deserialize)]
+struct BankKit {
+    delivery_root: String,
+    placements: Vec<BankPlacement>,
+}
+
+#[derive(Deserialize)]
+struct BankPlacement {
+    role: String,
+    mesh: String,
+    texture: String,
+    detail_normal: Option<String>,
+    triangles: usize,
 }
 
 #[derive(Deserialize)]
@@ -52,12 +69,39 @@ fn main() -> Result<(), Box<dyn Error>> {
     let folder = Path::new(folder);
     let source = fs::read_to_string(folder.join("valley.json"))?;
     let ground = fs::read(folder.join("ground.bin"))?;
-    let valley = ForestValley::open(&source, &ground)?;
+    let surface = fs::read(folder.join("surface.bin")).ok();
+    let river = fs::read(folder.join("river.bin")).ok();
+    let valley =
+        ForestValley::open_with_extras(&source, &ground, surface.as_deref(), river.as_deref())?;
     let binding: Binding = serde_json::from_str(&source)?;
     let store = AssetStore::new(Path::new(store));
     let head = valley.publication();
     let manifest = store.load_manifest(&head)?;
     let contacts = contacts(&valley, &Heightfield::decode(&ground)?)?;
+    let mut landmark_samples = serde_json::Map::new();
+    for name in ["soil_slope", "stony_margin"] {
+        if let Some([x, z]) = valley.landmark(name)
+            && let Some(sample) = valley.ground_sample(x, z)?
+        {
+            let patch =
+                valley.drainage_patch([f64::from(x) - 0.5, f64::from(z) - 0.5], 1.0, [2, 2])?;
+            landmark_samples.insert(
+                name.into(),
+                json!({
+                    "position_m": [x, z],
+                    "height_m": sample.height_m,
+                    "slope": sample.slope,
+                    "normal": sample.normal,
+                    "ground_class": sample.class.name(),
+                    "planting_weight": sample.planting_weight,
+                    "relief_m": sample.relief_m,
+                    "puddles_patch_heights_m": patch.ground.heights(),
+                    "puddles_patch_slopes": patch.slopes,
+                    "puddles_patch_relief_m": patch.relief_m,
+                }),
+            );
+        }
+    }
     let mut profiles = serde_json::Map::new();
     for profile in Profile::ALL {
         let record = account(&store, &manifest, &binding, profile)?;
@@ -69,6 +113,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "root": head.manifest.to_hex(),
             "generation": head.generation,
             "ground_contacts": contacts,
+            "landmarks": landmark_samples,
             "material_samples": material_samples(&binding),
             "profiles": profiles,
         })
@@ -104,6 +149,45 @@ fn account(
             .ok_or("detail normal missing")?;
         expected.texture(store, entry.product, &detail.texture)?;
     }
+    let mut bank_kit_products = serde_json::Map::new();
+    if let Some(kit) = &binding.bank_kit {
+        for prop in &kit.placements {
+            placements += 1;
+            let mesh_entry = manifest
+                .resolve(&prop.mesh, &[Profile::Portable])
+                .ok_or_else(|| format!("bank kit mesh missing: {}", prop.mesh))?;
+            expected.mesh(
+                store,
+                mesh_entry.product,
+                [0, 0],
+                &Lod {
+                    mesh: prop.mesh.clone(),
+                    triangles: prop.triangles,
+                },
+            )?;
+            let tex_entry = manifest
+                .resolve(&prop.texture, &[profile, Profile::Portable])
+                .ok_or_else(|| format!("bank kit texture missing: {}", prop.texture))?;
+            expected.texture(store, tex_entry.product, &prop.texture)?;
+            let normal_entry = if let Some(normal) = &prop.detail_normal {
+                let entry = manifest
+                    .resolve(normal, &[profile, Profile::Portable])
+                    .ok_or_else(|| format!("bank kit detail normal missing: {normal}"))?;
+                expected.texture(store, entry.product, normal)?;
+                Some((entry.product, entry.profile))
+            } else {
+                None
+            };
+            bank_kit_products.entry(prop.role.clone()).or_insert_with(|| {
+                json!({
+                    "mesh": mesh_entry.product.to_hex(),
+                    "base_colour": tex_entry.product.to_hex(),
+                    "detail_normal": normal_entry.map(|(h, p)| [h.to_hex(), p.name().to_owned()]),
+                    "delivery_root": kit.delivery_root,
+                })
+            });
+        }
+    }
     // Direct draw uses one 5×vec4 instance and one 5×vec4 material per placement.
     // The three shared normal/ORM/emissive fallbacks are one RGBA8 texel each.
     let material_bytes = expected.texture_bytes + placements * (80 + 80) + 12;
@@ -120,6 +204,7 @@ fn account(
         "source_product_bytes": expected.source_bytes,
         "cpu_meshlet_ranges_bytes": expected.meshlet_ranges,
         "placements": placements,
+        "bank_kit_products": bank_kit_products,
         "products": expected.products,
     }))
 }

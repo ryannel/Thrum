@@ -2502,6 +2502,8 @@ v1-game::it	lent_products_gpu::overlapping_edits_reuse_the_ready_publication_unc
 v1-game::it	lent_products_gpu::overlapping_edits_reuse_the_ready_publication_uncompressed_remote_consumer_first	device	workspace	examples/v1-game/tests/lent_products_gpu.rs
 v1-game::it	lent_products_gpu::placement_and_lease_switch_together_in_both_contribution_orders	device	workspace	examples/v1-game/tests/lent_products_gpu.rs
 v1-game::it	sprite_launch::sprite_startup_refuses_each_native_witness_selection	cpu	workspace	examples/v1-game/tests/sprite_launch.rs
+v1-game::it	terrain_bank::dressed_bend_transect_mist_refresh_and_bounds	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
+v1-game::it	terrain_bank::folded_bank_cell_preserves_dry_centre_and_cross_section	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
 v1-game::it	sprite_scene_3d_control::apple_tile_v1_float_graphs_match_before_the_interface	device	workspace	examples/v1-game/tests/sprite_scene_3d_control.rs
 v1-game::it	sprite_scene_3d_control::apple_tile_v1_sdr_graphs_match_before_the_interface	device	workspace	examples/v1-game/tests/sprite_scene_3d_control.rs
 v1-game::it	sprite_scene_3d_control::portable_v1_float_graphs_match_before_the_interface	device	workspace	examples/v1-game/tests/sprite_scene_3d_control.rs

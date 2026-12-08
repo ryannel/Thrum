@@ -200,6 +200,12 @@ if (forest) {
   const binding = path.resolve(args['forest-binding']);
   await admitFile(files, '/valley.json', path.join(binding, 'valley.json'), 'application/json');
   await admitFile(files, '/ground.bin', path.join(binding, 'ground.bin'));
+  for (const extra of ['surface.bin', 'river.bin']) {
+    const candidate = path.join(binding, extra);
+    if (await fs.stat(candidate).then(s => s.isFile(), () => false)) {
+      await admitFile(files, `/${extra}`, candidate);
+    }
+  }
 }
 const cloudStore = args['cloud-store'] || args['vegetation-store'];
 const cloudFiles = cloudStore ? await pinnedStore(path.resolve(cloudStore)) : new Map();

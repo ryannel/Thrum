@@ -147,10 +147,18 @@ async function runCapture() {
   record.effect = effect;
   const cooked = await fetch_cooked_valley(query.get('assets'));
   if (forest) {
-    const [manifest, ground] = await Promise.all([fetch('/valley.json'), fetch('/ground.bin')]);
+    const [manifest, ground, surface, river] = await Promise.all([
+      fetch('/valley.json'), fetch('/ground.bin'), fetch('/surface.bin'), fetch('/river.bin'),
+    ]);
     if (!manifest.ok || !ground.ok) fail('Missing pinned forest binding');
-    game.attach_forest_valley(cooked, await manifest.text(),
-      new Uint8Array(await ground.arrayBuffer()), query.get('approach'));
+    game.attach_forest_valley(
+      cooked,
+      await manifest.text(),
+      new Uint8Array(await ground.arrayBuffer()),
+      query.get('approach'),
+      surface.ok ? new Uint8Array(await surface.arrayBuffer()) : undefined,
+      river.ok ? new Uint8Array(await river.arrayBuffer()) : undefined,
+    );
   } else {
     game.attach_cooked_valley(cooked, effect === 'off' ? undefined : effect === 'slab', undefined, chartProof,
       scene === 'vegetation' ? query.get('foliage') : undefined, query.get('wind') ?? undefined);

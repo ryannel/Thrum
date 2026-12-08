@@ -86,6 +86,7 @@ half = { version = "=2.7.1", default-features = false }
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 thrum-test-support = { path = "../../crates/thrum-test-support", features = ["render-registry", "creation-trace"] }
 thrum-cook = { path = "../../crates/thrum-cook", features = ["fault-probe"] }
+thrum-river-model = { path = "../../crates/thrum-river-model" }
 
 [[bench]]
 name = "cooked_edit"

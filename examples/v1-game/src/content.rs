@@ -654,16 +654,36 @@ fn attach_selected(
         let manifest =
             std::fs::read_to_string(folder.join("valley.json")).map_err(|e| e.to_string())?;
         let ground = std::fs::read(folder.join("ground.bin")).map_err(|e| e.to_string())?;
-        let valley = crate::ForestValley::open(&manifest, &ground).map_err(|e| e.to_string())?;
+        let surface = std::fs::read(folder.join("surface.bin")).ok();
+        let river = std::fs::read(folder.join("river.bin")).ok();
+        let valley = crate::ForestValley::open_with_extras(
+            &manifest,
+            &ground,
+            surface.as_deref(),
+            river.as_deref(),
+        )
+        .map_err(|e| e.to_string())?;
         let route = launch_value("THRUM_FOREST_APPROACH").unwrap_or_else(|_| "open-bank".into());
         let camera = valley.camera(&route).map_err(|e| e.to_string())?;
         let assets = valley
             .prepare(std::path::PathBuf::from(store).into())
             .map_err(|e| e.to_string())?;
         let assets = configure(assets)?;
+        let river_map = valley.prepare_river_map().map_err(|e| e.to_string())?;
         let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
         let stats = Arc::clone(&forest.stats);
-        host.set_game_contribution(Box::new(assets))?;
+        let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
+            if let Some(map) = river_map {
+                let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
+                    .map_err(|e| e.to_string())?;
+                Box::new(thrum_render::contribution::SceneContributions::new(vec![
+                    Box::new(assets),
+                    Box::new(water),
+                ]))
+            } else {
+                Box::new(assets)
+            };
+        host.set_game_contribution(contribution)?;
         host.set_scene_camera(camera)?;
         host.set_time_of_day(17.36 / 24.0)?;
         host.source_mut().forest = Some(forest);
