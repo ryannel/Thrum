@@ -6,11 +6,11 @@
   "scope_note": "6 Nov 11:15 owner policy: foundation by best practice, regression/visible tripwires, later performance tuning. Numeric targets are retired; correctness, lifecycle, oracle tolerance and visuals remain. Historical device facts are unchanged.",
   "terrain_bare_valley": {
     "scope": "TERRAIN WP1 bounded bare valley and its two saved sunset approaches",
-    "implementation": "One cooked publication binds fine world-space terrain, three preloaded draw levels per tile, material and routes. The levels keep shared full edge samples and exact bank triangles. Selection follows projected error and advances only on a successful submission.",
-    "correctness": "The topology guard checks edge closure and the retained bank triangulation. The retained talus-cut pin's native proof records both fine-ground query paths before, during and after tile 123 refines and coarsens. Both changes send invalid history and rigid history resumes on the next accepted view.",
-    "visuals": "Submitted fixed views show the bank bend and the concealed and exposed summit. Independent reads still find insufficient separation of middle and distant ridges and soft cliff detail at walking distance. The shipped visual bar is not qualified.",
-    "device": "Capture-off bank and ridge tripwires pass under load on native Metal and hardware Chrome WebGPU for the retained pin. The measured preload allocations match independent pin sizing on each target. Full-display refresh is not qualified by TERRAIN.",
-    "evidence": "../../.orchestrate/evidence/TERRAIN/WP1/README.md"
+    "implementation": "One cooked publication binds fine world-space terrain, three preloaded draw levels per tile, a shared slope-aligned rock-relief shading normal, world-space procedural surface detail and routes. The levels keep shared full edge samples and exact bank triangles. Selection follows projected error and advances only on a successful submission.",
+    "correctness": "The topology guard checks edge closure, periodic rock-relief baking and the retained bank triangulation. Native proof on the pinned binding records both fine-ground query paths before, during and after tile 101 refines and coarsens. Both changes send invalid history and rigid history resumes on the next accepted view.",
+    "visuals": "Builder-inspected T2 fixed views and full realtime motion walks on native Metal and hardware Chrome WebGPU show receding sunset ridge silhouettes along the open bend, continuous concealment-to-reveal-to-overlook framing along the high rim on shoulder-opening, chiseled rock relief on the near shoulder and close slopes, and seamless LOD transitions.",
+    "device": "Capture-off bank and ridge tripwires pass under load on native Metal and hardware Chrome WebGPU for the pinned binding. The measured preload allocations match independent pin sizing byte-for-byte on each target. Full-display refresh is deferred to SHOWCASE WP17.",
+    "evidence": "../../.orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.1.md"
   },
   "forest_assets_walking_crowns": {
     "scope": "FOREST-ASSETS WP4 close spruce and shoulder fir on the retained vegetation audition",

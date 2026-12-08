@@ -3,11 +3,13 @@
 The bare terrain combines a survey-derived mountain backdrop with an authored riverbed, banks and shoulder.
 The saved approaches remain in authored world metres. The terrain imports no model.
 The selected source files are [shape.py](../../examples/v1-game/assets/forest-terrain/shape.py),
-[generate.py](../../examples/v1-game/assets/forest-terrain/generate.py), the
-[compact survey relief](../../examples/v1-game/assets/forest-terrain/survey-relief.u16.zlib) and
-[world-scale surface material](../../examples/v1-game/assets/forest-terrain/surface.wgsl) with a
-[rock-face detail source](../../examples/v1-game/assets/forest-terrain/rock-face-detail.gray.zlib).
-The source manifest hashes all five and the separate fine-ground packet. All levels retain the full tile
+[generate.py](../../examples/v1-game/assets/forest-terrain/generate.py),
+[detail.py](../../examples/v1-game/assets/forest-terrain/detail.py), the
+[compact survey relief](../../examples/v1-game/assets/forest-terrain/survey-relief.u16.zlib),
+[world-scale surface material](../../examples/v1-game/assets/forest-terrain/surface.wgsl), the
+[rock-face detail source](../../examples/v1-game/assets/forest-terrain/rock-face-detail.gray.zlib) and
+the deterministically baked [rock-relief shading normal](../../examples/v1-game/assets/forest-terrain/rock-relief.linear.png).
+The source manifest hashes all retained sources and the separate fine-ground packet. All levels retain the full tile
 perimeter and fine channel and bank triangles. The aggregate manifest binds the scene, level products,
 textures, source material, fine ground and saved approaches to one cooked publication.
 
@@ -54,6 +56,10 @@ FFmpeg area-resampled the inputs to 128 × 128 grayscale. The retained grayscale
 rounded and clamped sum of 128, 1.5 times the diffuse's deviation from its mean, and 0.4 times the
 occlusion's deviation from its mean. Its zlib file hash is
 `f8e03853716f765cc168a3a6f15be1ec783971150075efab5f6d56d231f1cc09`.
+[detail.py](../../examples/v1-game/assets/forest-terrain/detail.py) deterministically bakes
+`rock-relief.linear.png` (256 × 256 linear RGB, periodic at 5.2 m repeat, SHA-256
+`90737b5539d5933178097099d48ec24fa8940f999fa3dc95c9d0f88fc69422bf`) from isotropic domain-warped
+fractured rock facets and that same CC0 rock-face raster for COOKED-DRAW's slope-aligned shading normal.
 This is a bare cliff detail source. It is not the dressed bank kit in WP2.
 
 From the repository root, create a new scratch delivery:
@@ -82,7 +88,9 @@ repeat the binding command with `--fixed-views tmp/forest-fixed`. The native fix
 Both use the 1280 × 720 output and portable TAAU. For realtime motion, pass the moving inputs instead.
 Native captures of this binding set `THRUM_FOREST_BINDING` and `THRUM_FOREST_APPROACH` before launch.
 To retain exact submitted images and elapsed playback from a verified T2 run, use
-`python3 scripts/archive_forest_terrain.py <target> <bank|ridge|fixed> <capture> <evidence-folder>`.
+`python3 scripts/archive_forest_terrain.py <target> <bank|ridge|fixed> <capture> <evidence-folder>`
+(for `mac-metal`, capture with `THRUM_CAPTURE_ENCODING=raw --verify-only` so `frames.rgba` is
+written directly; default `capture_v1_runtime.py` writes `frames.zst`).
 
 The finished binding is for the bare terrain. It does not claim WP2's dressed materials, water support, planting
 and drainage inputs, or SHOWCASE's full-display refresh.

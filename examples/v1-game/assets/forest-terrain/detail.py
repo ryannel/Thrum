@@ -24,7 +24,7 @@ TAU = math.tau
 ROCK_SIZE = 128
 ROCK = zlib.decompress((HERE / "rock-face-detail.gray.zlib").read_bytes())
 # Reference metres per chart cycle. The binding may scale this without recooking.
-REFERENCE_REPEAT_M = 2.4
+REFERENCE_REPEAT_M = 5.2
 
 
 def png(width, height, rgb):
@@ -68,18 +68,23 @@ def rock(u, v):
 
 def relief(i, j):
     u, v = i / SIZE, j / SIZE
-    # Domain-warped organic multi-octave rock & scree relief, periodic on [0, 1).
-    wu = .09 * value_noise(u, v, 101, 4) + .04 * value_noise(u, v, 151, 8)
-    wv = .09 * value_noise(u, v, 211, 4) + .04 * value_noise(u, v, 263, 8)
-    broad = value_noise(u + wu, v + wv, 307, 4)
-    med = value_noise(u - wv, v + wu, 401, 8)
-    # Ridged fracture creases without polygonal Voronoi cell borders.
-    crease = 1.0 - abs(value_noise(u + .6 * wu, v + .6 * wv, 521, 6))
-    crease = crease * crease - .5
-    # Layer the photographed rock face at two rotated periodic scales for crisp micro-grain.
-    photo_coarse = rock(u + wu * .35, v + wv * .35)
+    # Isotropic domain-warped fractured rock & scree relief, periodic on [0, 1).
+    # Must stay isotropic because COOKED-DRAW projects this same chart onto the
+    # horizontal floor (p.xz) as well as steep side cliffs (p.xy, p.zy).
+    wu = .08 * value_noise(u, v, 101, 2) + .04 * value_noise(u, v, 151, 4)
+    wv = .08 * value_noise(u, v, 211, 2) + .04 * value_noise(u, v, 263, 4)
+    # Broad and medium angular rock facets (non-directional, strong normal tilt through Mip 2).
+    broad = value_noise(u + wu, v + wv, 307, 3)
+    joint_a = 1.0 - abs(value_noise(u + wu, v + wv, 401, 4))
+    joint_b = 1.0 - abs(value_noise(u - 0.85 * wv, v + 0.85 * wu, 521, 7))
+    facets = (joint_a * joint_a - 0.45) * 0.58 + (joint_b * joint_b - 0.45) * 0.42
+    # Medium-fine broken stone grain that survives Mip 1–2 cleanly.
+    med = value_noise(u + 0.5 * wu, v - 0.5 * wv, 617, 10)
+    # Photographed rock face at two rotated periodic scales for crisp walking-distance grain.
+    photo_coarse = rock(u + wu * .30, v + wv * .30)
     photo_fine = rock(2 * u - v + .37, u + 2 * v + .19)
-    return .028 * broad + .022 * med + .022 * crease + .048 * photo_coarse + .028 * photo_fine
+    return (.110 * broad + .150 * facets + .065 * med
+            + .130 * photo_coarse + .075 * photo_fine)
 
 
 def bake():

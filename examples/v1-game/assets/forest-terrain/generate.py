@@ -19,8 +19,8 @@ ROCK = zlib.decompress(ROCK_PATH.read_bytes())
 # slope-aligned charts and pinned at its scale and strength.
 DETAIL_PATH = Path(__file__).with_name("rock-relief.linear.png")
 DETAIL_NAME = "rock-relief"
-DETAIL_METRES_PER_REPEAT = 2.4
-DETAIL_STRENGTH = 1.15
+DETAIL_METRES_PER_REPEAT = 5.2
+DETAIL_STRENGTH = 1.45
 if len(ROCK) != ROCK_SIZE * ROCK_SIZE:
     raise ValueError("Rock face source disagrees with its raster dimensions")
 
