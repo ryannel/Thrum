@@ -1108,6 +1108,7 @@ thrum-matches::it	fixture::run_folders_survive_a_stale_candidate	cpu	workspace	c
 thrum-matches::it	google_cloud::lost_reply_reuses_request_and_pending_operation_has_no_ticket	cpu	workspace	crates/thrum-matches/tests/google_cloud.rs
 thrum-matches::it	google_cloud::operation_error_and_wrong_build_retire_only_after_cleanup	cpu	workspace	crates/thrum-matches/tests/google_cloud.rs
 thrum-matches::it	google_cloud::placement_uses_admitted_client_or_default_and_preserves_pin	cpu	workspace	crates/thrum-matches/tests/google_cloud.rs
+thrum-matches::it	google_cloud::restart_retires_unpublished_creates_even_before_their_deadline	cpu	workspace	crates/thrum-matches/tests/google_cloud.rs
 thrum-matches::it	guide::operator_links_do_not_require_the_design_library	cpu	workspace	crates/thrum-matches/tests/guide.rs
 thrum-matches::it	guide::refusal_table_lists_every_wire_word	cpu	workspace	crates/thrum-matches/tests/guide.rs
 thrum-matches::it	guide::settings_table_matches_service_defaults	cpu	workspace	crates/thrum-matches/tests/guide.rs
