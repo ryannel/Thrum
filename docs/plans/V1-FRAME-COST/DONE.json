@@ -459,7 +459,7 @@
         "SHOWCASE:WP8"
       ],
       "name": "The valley GPU tail has a measured repair target at 67% output",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "The 1 December WP17 submission-level traces and capture-off interval accounts on the M3 Max establish the failing workload. A matched comparison on the integrated shipping path establishes which work a repair can recover.",
       "items": [
         {

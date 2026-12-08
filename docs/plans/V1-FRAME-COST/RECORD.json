@@ -1017,6 +1017,28 @@
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",
         "at": "2026-12-01T19:13:44Z"
+      },
+      "ready_for_review": {
+        "commit": "296d735cc69a80c450e5d584ce0b8462d27cd3ac",
+        "checked": "296d735cc69a80c450e5d584ce0b8462d27cd3ac",
+        "at": "2026-12-08T23:25:47Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 26537237,
+          "output": 169632,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 26537237,
+          "output": 169632,
+          "turns": 2
+        }
       }
     },
     "WP10": {
