@@ -40,7 +40,7 @@ side effect of a fix.
 | `crates/thrum-sea` | The GPU sea, on the scene effect graph |
 | `crates/thrum-app` | Platform shells: the native macOS window and render thread, the browser WebGPU shell, the sky kit |
 | `crates/thrum-controls`, `thrum-network` | Demo controls, network codecs |
-| `examples/v1-game` | The V1 test game, which uses the engine only through public APIs. Its iOS shell is `examples/v1-game-ios` |
+| `examples/v1-game` | The engine's proving ground with frozen qualification content (not the game; engine work packages prove themselves in their own crates or here). Its iOS shell is `examples/v1-game-ios`. The V1 showcase game lives in the sibling repository `/Users/ryannel/Workspace/thrum-games/v1-game` and runs against any engine checkout through `python3 scripts/game_gate.py v1-game` |
 | `examples/starter`, `stones`, `lighthouse` | Small kit scenes that teach the public API |
 | `tools/xtask`, `dev`, `scripts/` | `./dev` commands (xtask) and the Python check and capture tools they call |
 | `.config/architecture.toml` | Registered crates and the workspace dependency edges each may have |

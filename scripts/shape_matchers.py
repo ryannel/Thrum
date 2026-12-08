@@ -471,11 +471,18 @@ def read(root, relative):
 
 
 def game_names(root, registry, manifests):
-    """Match names from the registered game's manifest and literal control declarations."""
+    """Match names from the registered game or proving-ground manifest and literal control declarations."""
     boundary = registry.get("boundaries", {})
     folder = Path(boundary.get("game_manifest", "")).parent
     manifest = manifests.get(folder, {})
     package = manifest.get("package", {}).get("name", boundary.get("external_game"))
+    if not package:
+        proving = boundary.get("proving_ground")
+        entry = registry.get("packages", {}).get(proving, {}) if proving else {}
+        if entry.get("manifest"):
+            folder = Path(entry["manifest"]).parent
+            manifest = manifests.get(folder, {})
+            package = manifest.get("package", {}).get("name", proving)
     if not package:
         return None
     names = {package, manifest.get("lib", {}).get("name", package.replace("-", "_"))}

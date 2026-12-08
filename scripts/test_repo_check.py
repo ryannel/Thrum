@@ -227,6 +227,30 @@ class RepositoryChecks(unittest.TestCase):
             del policy["packages"]["tools"]
             self.assertTrue(any("registry mismatch" in e for e in repo_check.check_packages(root, metadata, policy)))
 
+    def test_workspace_registry_refuses_game_declaration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            path = root / "examples" / "showcase" / "Cargo.toml"
+            path.parent.mkdir(parents=True)
+            path.write_text('[package]\nversion.workspace=true\nedition.workspace=true\nrust-version.workspace=true\npublish.workspace=true\n[lints]\nworkspace=true\n')
+            metadata = {"workspace_members": ["showcase"], "packages": [
+                {"id": "showcase", "name": "showcase", "manifest_path": str(path), "dependencies": []}]}
+            base_policy = {"packages": {"showcase": {"manifest": "examples/showcase/Cargo.toml",
+                                                     "allowed_workspace_dependencies": []}}}
+            self.assertEqual(repo_check.check_packages(root, metadata, base_policy), [])
+            with_boundary = copy.deepcopy(base_policy)
+            with_boundary["boundaries"] = {"external_game": "showcase", "game_manifest": "examples/showcase/Cargo.toml"}
+            self.assertTrue(any("games live outside this workspace" in e
+                                for e in repo_check.check_packages(root, metadata, with_boundary)))
+            with_role = copy.deepcopy(base_policy)
+            with_role["packages"]["showcase"]["role"] = "game"
+            self.assertTrue(any("cannot declare itself a game" in e
+                                for e in repo_check.check_packages(root, metadata, with_role)))
+            with_flag = copy.deepcopy(base_policy)
+            with_flag["packages"]["showcase"]["game"] = True
+            self.assertTrue(any("cannot declare itself a game" in e
+                                for e in repo_check.check_packages(root, metadata, with_flag)))
+
     def test_unregistered_manifest_is_rejected_without_a_folder_count_limit(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

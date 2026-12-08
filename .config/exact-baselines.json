@@ -35,11 +35,11 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-wp8-retake",
-        "module": "APPLE-TILE",
-        "milestone": "WP18"
+        "anchor": "seam-rulings-for-track-4",
+        "module": "GAME-SPLIT",
+        "milestone": "WP4"
       },
-      "pin": "2780cf3822ae6447cdf100f679526f4f3fe4000d1ec4d2280a6250206c2a9985"
+      "pin": "866d95b7a1df1939c7aaa0b574e2bf2a72cc5f83ca00a04defcb5d98bc1cf562"
     },
     {
       "id": "chrome-day-sdr",
@@ -55,11 +55,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-wp8-retake",
-        "module": "APPLE-TILE",
-        "milestone": "WP18"
+        "anchor": "seam-rulings-for-track-4",
+        "module": "GAME-SPLIT",
+        "milestone": "WP4"
       },
-      "pin": "01e136178a558a8b687a6c274b95215195352eb9fa04e8e2c60419c9e69dba12"
+      "pin": "81a37f0ca25d1177e33c1dae7170cae4e73332efe6c3e5dba2e6ce2083555871"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -75,11 +75,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-wp8-retake",
-        "module": "APPLE-TILE",
-        "milestone": "WP18"
+        "anchor": "seam-rulings-for-track-4",
+        "module": "GAME-SPLIT",
+        "milestone": "WP4"
       },
-      "pin": "0a754ac98f1e31f71163dcbeedb31641bbd667bf6ff38572ee1299c39f528f1d"
+      "pin": "4b42e6477ba5ea22411531d934f0561ac459e7f5b4fcaf88a6d1c67c38102e5a"
     },
     {
       "id": "chrome-night-sdr",
@@ -95,11 +95,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-wp8-retake",
-        "module": "APPLE-TILE",
-        "milestone": "WP18"
+        "anchor": "seam-rulings-for-track-4",
+        "module": "GAME-SPLIT",
+        "milestone": "WP4"
       },
-      "pin": "f0669cdcfe3dabdc5d54fca279d5fcdd02a1c8eca474632dac2f2d3a21a1afae"
+      "pin": "5b5d0368efadeb84e1f71a3151f83818ae1e56a57023990761ae921c6c17df8f"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -115,12 +115,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-exact-images-and-realtime-motion",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP5",
-        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
+        "anchor": "seam-rulings-for-track-4",
+        "module": "GAME-SPLIT",
+        "milestone": "WP4"
       },
-      "pin": "2cf70f55f3b6dc29c7995e239b217cae9e07a4473b4fff82793ca3059baefb39"
+      "pin": "26faa57d5885ec2ecf817ccb247a1fddd83e3c7be3a26f1e50ef1f8b28fe549c"
     }
   ],
   "retired": []

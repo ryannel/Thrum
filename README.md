@@ -30,14 +30,17 @@ This opens a cooked rock on lit ground under a physically based sky, with sun sl
 
 Turn on **Frame profiler** in the Mac panel or Chrome page to inspect CPU stages and named GPU passes. See the [starter README](examples/starter/README.md) to copy and run your own scene (`./dev scene <folder>`), and the [creator guide](docs/design/ENGINE-EXPERIENCE.md#what-g6-built) for what is implemented today versus the longer-term SDK design.
 
-### Run the V1 valley scene (macOS)
+### Run the V1 showcase game
+
+The V1 showcase game lives in the sibling repository `/Users/ryannel/Workspace/thrum-games/v1-game` and builds against Thrum through its public API alone. Run or verify it against this engine checkout through the game gate:
 
 ```sh
-cargo run --locked -p thrum-cook -- cook examples/v1-game/assets/showcase tmp/v1-valley
-THRUM_ASSET_STORE=tmp/v1-valley THRUM_SCENE=valley cargo run --locked -p v1-game
+python3 scripts/game_gate.py v1-game mac --exit
+python3 scripts/game_gate.py v1-game chrome --exit
+python3 scripts/game_gate.py v1-game exit
 ```
 
-For watched live edits on Mac and Chrome, see [Live cooked assets](docs/design/ENGINE-EXPERIENCE.md#live-cooked-assets).
+`examples/v1-game` in this repository is the engine's proving ground with frozen qualification content (not the game); engine work packages prove themselves in their own crates or in the proving ground. For watched live edits on Mac and Chrome, see [Live cooked assets](docs/design/ENGINE-EXPERIENCE.md#live-cooked-assets).
 
 ## Setup
 

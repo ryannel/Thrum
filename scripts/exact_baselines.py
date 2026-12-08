@@ -365,7 +365,7 @@ def capture(root, *, motion=False, reservation=None):
               'selection': selection, 'commands': [], 'comparisons': {},
               'diff_sha256': hashlib.sha256(subprocess.check_output(['git', 'diff', 'HEAD'], cwd=root)).hexdigest(),
               'load': os.getloadavg(), 'disk_free_before_bytes': shutil.disk_usage(root).free}
-    environment = {k: v for k, v in os.environ.items() if not k.startswith('THRUM_') and k not in
+    environment = {k: v for k, v in os.environ.items() if (not k.startswith('THRUM_') or k == 'THRUM_GAMES') and k not in
                    ['CARGO_TARGET_DIR', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC', 'RUSTC_WRAPPER']}
     environment['RUSTC_WRAPPER'] = ''
 

@@ -28,7 +28,7 @@ Project timing runs under load per the [target settings](../../../ORCHESTRATE.md
 | Mac Portable | Same panel, request and forced output step | Use the Portable TAAU, SDR and governor settings of the shipped exit row. |
 | Chrome WebGPU Portable | Size the canvas backing store to 2316×1497. Chrome resolves 100% of that canvas. | Hardware WebGPU, Portable TAAU and the browser row's governor. Record actual backing, output and drawn sizes, timestamp resolution and callback intervals. |
 
-Use the actual selections from the [exit configuration](../../../examples/v1-game/params/showcase-exit.json).
+Use the actual selections from the showcase exit configuration (`showcase-exit.json` in `/Users/ryannel/Workspace/thrum-games/v1-game/params/`).
 Keep the shipping governor behaviour in the route accounts. Where drawn size or tier differs, use separate
 diagnostic arms at 1158×749 and tier 2 for the like-for-like feature comparison on each recipe. A forced tier,
 extent or rate is labelled. In particular 50% *render scale* inside the 67% output was normal on the failed Apple

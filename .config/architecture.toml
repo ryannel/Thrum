@@ -1,8 +1,6 @@
 # Register real packages and direct workspace dependencies here when introducing them.
 # Module design responsibilities are not a prescription for one crate each.
 [boundaries]
-external_game = "v1-game"
-game_manifest = "examples/v1-game/Cargo.toml"
 proving_ground = "v1-game"
 
 [published_manifests]

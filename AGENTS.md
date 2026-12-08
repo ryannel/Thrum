@@ -2,8 +2,11 @@
 
 Thrum is a native-first, reusable Rust 3D engine and a showcase of AI-driven engineering. Start at
 [README](README.md), then the goal in [the vision and scope document](docs/plans/VISION.md) and your module in
-[the module list](docs/plans/ARCHITECTURE.md). A provisional simulation and synthetic renderer run in the V1 test game,
-but no general engine runtime exists yet; future SDK commands in design documents are proposals, not commands to run.
+[the module list](docs/plans/ARCHITECTURE.md). The V1 showcase game lives in the sibling repository
+`/Users/ryannel/Workspace/thrum-games/v1-game` and is built and verified against any Thrum checkout through
+`python3 scripts/game_gate.py v1-game`. `examples/v1-game` is the engine's proving ground with frozen
+qualification content; engine work packages prove themselves in their own crates or in the proving ground,
+never in a game. Future SDK commands in design documents are proposals, not commands to run.
 
 ## How work runs
 
@@ -54,7 +57,7 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
 
 ## Repository hygiene
 
-- Work only in this repository and preserve unrelated changes.
+- Work only in this repository and preserve unrelated changes. The one named exception is `/Users/ryannel/Workspace/thrum-games` for work on the V1 showcase game.
 - Keep experiments in `tmp/<task>/`. Run records and review captures go in the working folder,
   `.orchestrate/evidence/<MODULE>/`, which Git does not hold; data a check reads is test data in
   `tests/fixtures/<module>/` or beside the crate's tests; a provenance record is tracked at

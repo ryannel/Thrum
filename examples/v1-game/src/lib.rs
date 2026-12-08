@@ -1,6 +1,9 @@
-//! Assembled fixed-clock simulation and offscreen GPU scene used to qualify
-//! Thrum's first V1 game workload. Native worker extraction and a macOS surface
-//! consume the committed visual page; browser execution retains the serial path.
+//! Thrum's engine proving ground and frozen qualification content (kept at
+//! `examples/v1-game` while open engine checks name it).
+//!
+//! This package is engine test content, not the V1 showcase game. The showcase
+//! game lives in the sibling repository `/Users/ryannel/Workspace/thrum-games/v1-game`
+//! and is built and verified against Thrum through `python3 scripts/game_gate.py v1-game`.
 
 #[cfg(target_arch = "wasm32")]
 mod browser;

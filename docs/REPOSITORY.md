@@ -3,8 +3,8 @@
 | Path | Responsibility |
 | --- | --- |
 | `crates/` | Engine libraries with explicit ownership; currently provisional simulation, content runtime, render and network modules |
-| `examples/` | Games and their app packages, including the V1 and Crowd examples. The shared UIKit shell lives in `crates/thrum-app`. |
-| `examples/v1-game/tests/fixtures/` | Retained inputs to the V1 game's automated checks |
+| `examples/` | Kit scenes that teach the public API and the engine's proving ground (`examples/v1-game`, frozen qualification content; engine work packages prove themselves in their own crates or the proving ground). Games live outside Thrum: the V1 showcase game lives in the sibling repository `/Users/ryannel/Workspace/thrum-games/v1-game` and is verified against any engine checkout through `python3 scripts/game_gate.py v1-game`. The shared UIKit shell lives in `crates/thrum-app`. |
+| `examples/v1-game/tests/fixtures/` | Frozen exact-image references and qualification inputs for the engine proving ground |
 | `tests/fixtures/<module>/` | Test data a repository-level check or script reads, such as the showcase motion inputs and the `RENDER-2D` cost receipts, outside the recorded build inputs; data a Rust test reads sits beside that crate's tests |
 | `tools/xtask/` | Host-only contributor command runner, never an engine runtime dependency |
 | `scripts/` | Small repository/document validation tools |

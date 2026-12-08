@@ -181,13 +181,11 @@ def check_packages(root, metadata, policy):
         errors.append(f"package registry mismatch: actual={sorted(packages)}, policy={sorted(configured)}")
     manifests = {str(Path(p["manifest_path"]).resolve().parent): name for name, p in packages.items()}
     boundary = policy.get("boundaries", {})
-    game = boundary.get("external_game")
-    if game is not None and (
-        game not in packages
-        or (root / boundary.get("game_manifest", "")).resolve()
-        != Path(packages[game]["manifest_path"]).resolve()
-    ):
-        errors.append("V1 external game must be registered at its declared manifest")
+    if "external_game" in boundary or "game_manifest" in boundary:
+        errors.append("games live outside this workspace; remove external_game and game_manifest from .config/architecture.toml")
+    for name, entry in configured.items():
+        if entry.get("role") == "game" or entry.get("game") is True or "external_game" in entry:
+            errors.append(f"games live outside this workspace; workspace package cannot declare itself a game: {name}")
     external = policy.get("external_dependencies", {})
     used_external = set()
     release = policy.get("published_manifests", {})
@@ -228,8 +226,6 @@ def check_packages(root, metadata, policy):
                     errors.append(f"{name}: path dependency outside registered workspace: {dep_path}")
                 else:
                     actual_edges.add(dependency)
-                    if dependency == game and name != game and name != "v1-game-ios":
-                        errors.append(f"engine package depends on external game: {name}")
                     if dependency not in allowed:
                         errors.append(f"forbidden workspace dependency: {name} -> {dependency}")
             else:

@@ -485,7 +485,6 @@
         "scripts/cloud_lighting_reference.py": 1,
         "scripts/content_loop_proof.py": 1,
         "scripts/cooked_draw_cost.py": 1,
-        "scripts/culling_cost.py": 1,
         "scripts/effect_graph_limits.mjs": 1,
         "scripts/evidence_inventory.py": 1,
         "scripts/generate_earth_night.c": 1,
