@@ -78,7 +78,7 @@
         {
           "verdict": "fail",
           "commit": "1b9e5656fb9b36a46abaf556f81a348edc946616",
-          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review-2.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -112,6 +112,32 @@
             "turns": 1
           },
           "at": "2026-12-08T13:27:10Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "4855b3f6204bf8153a9bc9fbbc9d289052ae3ab2",
+          "review": ".orchestrate/evidence/TERRAIN/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "summary": "WP1 passes all five items (`WP1.1`\u2013`WP1.5`) on native Mac Metal and hardware Chrome WebGPU. Removing baked `16.7 cm/texel` high-frequency blotches from near tiles, restoring unclipped `[0.18, 1.0]` highlight headroom (`1.38\u00d7` near-tile headroom paired with `0.725\u00d7` base scaling in `surface.wgsl`), gating surface relief by minor-axis and anisotropic world footprint, and pairing `COOKED-DRAW WP2`'s `4.6 m` triplanar `rock-relief.linear.png` normal (`strength = 1.55`) with bold 3D granite slabs, sky-lit micro-ledges, and cleft micro-AO resolve Review 2's soft-heightfield failure on both the self-shadowed near rocky shoulder (`53\u201363 m`) and close foreground slopes (`2\u201315 m`). Both saved sunset walks frame and reveal successive mountain silhouettes cleanly at walking and `4\u00d7` camera speeds, while preserving exact fine-triangle contacts, watertight LOD borders, one-frame temporal correspondence invalidation (`WP1.3`), and byte-reconciled capture-off route-cost and preload records (`WP1.4`, `WP1.5`).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 13203082,
+            "output": 67530,
+            "turns": 1
+          },
+          "at": "2026-12-08T15:39:07Z"
         }
       ],
       "authorised": {
@@ -140,6 +166,13 @@
           "output": 447907,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4855b3f6204bf8153a9bc9fbbc9d289052ae3ab2",
+        "review": ".orchestrate/evidence/TERRAIN/WP1-review.md",
+        "checked": "fad90f03a061d180e6bf0d10c64a09c8b1a3c0f1",
+        "at": "2026-12-08T15:39:07Z"
       }
     },
     "WP2": {
