@@ -2298,7 +2298,7 @@
     {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
