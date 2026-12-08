@@ -216,24 +216,27 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
         .get_ref()
         .set_read_timeout(Some(Duration::from_millis(10)))
         .unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(3);
-    let reply: Value = loop {
-        assert!(table.peer(guest).__dev_pump());
-        let mut line = String::new();
-        match guest_dev.read_line(&mut line) {
-            Ok(0) => panic!("dev link closed"),
-            Ok(_) => break serde_json::from_str(&line).unwrap(),
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                ) =>
-            {
-                assert!(std::time::Instant::now() < deadline, "timed out waiting for local setting reply");
+    let reply: Value = thrum_test_support::wait::until(
+        "local setting reply",
+        Duration::from_secs(3),
+        || {
+            assert!(table.peer(guest).__dev_pump());
+            let mut line = String::new();
+            match guest_dev.read_line(&mut line) {
+                Ok(0) => panic!("dev link closed"),
+                Ok(_) => Some(serde_json::from_str(&line).unwrap()),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    None
+                }
+                Err(e) => panic!("dev link read error: {e}"),
             }
-            Err(e) => panic!("dev link read error: {e}"),
-        }
-    };
+        },
+    );
     assert!(reply["error"].is_null(), "{reply}");
     assert_eq!(
         reply["tick"].as_u64(),

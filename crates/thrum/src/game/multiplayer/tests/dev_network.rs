@@ -117,14 +117,9 @@ fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() 
     let host_carrier =
         thrum_transport::native::Host::start("127.0.0.1:0".parse().unwrap(), Profile::default())
             .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let ticket = loop {
-        if let Some(ticket) = host_carrier.ticket() {
-            break ticket;
-        }
-        assert!(Instant::now() < deadline, "host ticket timed out");
-        std::thread::sleep(Duration::from_millis(5));
-    };
+    let ticket = thrum_test_support::wait::until("host ticket", Duration::from_secs(5), || {
+        host_carrier.ticket()
+    });
 
     let host_world = make_world(Role::Listen);
     let mut host = host_world.host(Settings::default(), [9; 16], 0).unwrap();
@@ -206,12 +201,10 @@ fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() 
     };
 
     // Wait for guest to join and reach playing state.
-    let join_deadline = Instant::now() + Duration::from_secs(5);
-    while replica.world().game.my_player().is_err() {
-        assert!(Instant::now() < join_deadline, "guest did not join loopback host");
+    thrum_test_support::wait::until("guest joined loopback host", Duration::from_secs(5), || {
         step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
-        std::thread::sleep(Duration::from_millis(5));
-    }
+        replica.world().game.my_player().ok().map(|_| ())
+    });
 
     // Run baseline for 250ms and read baseline network snapshot.
     let base_until = Instant::now() + Duration::from_millis(250);
@@ -306,14 +299,9 @@ fn real_loopback_match_for_mcp_network_tool() {
     let host_carrier =
         thrum_transport::native::Host::start("127.0.0.1:0".parse().unwrap(), Profile::default())
             .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let ticket = loop {
-        if let Some(ticket) = host_carrier.ticket() {
-            break ticket;
-        }
-        assert!(Instant::now() < deadline, "host ticket timed out");
-        std::thread::sleep(Duration::from_millis(5));
-    };
+    let ticket = thrum_test_support::wait::until("host ticket", Duration::from_secs(5), || {
+        host_carrier.ticket()
+    });
 
     let host_world = make_world(Role::Listen);
     let mut host = host_world.host(Settings::default(), [11; 16], 0).unwrap();

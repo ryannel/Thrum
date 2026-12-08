@@ -343,6 +343,12 @@ thrum-cli::it	dev_reads::bounded_groups_keep_spawn_order_after_slot_reuse	cpu	wo
 thrum-cli::it	dev_reads::departed_value_has_the_typed_lifetime_and_player_identity	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	dev_reads::groups_fields_and_watches_read_only_the_last_committed_world	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	dev_reads::per_player_reads_project_the_committed_value_of_an_occupied_seat	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
+thrum-cli::it	match_dev_authority::host_and_guest_authority_and_recording_replay	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
+thrum-cli::it	match_dev_authority::local_setting_stays_on_peer_screen_and_persists_without_stepping	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
+thrum-cli::it	match_dev_authority::windowless_match_lowest_seat_shared_settings_and_no_dev_edits	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
+thrum-cli::it	match_dev_network::conditioner_feature_is_absent_when_dev_is_off	cpu	workspace	tools/thrum-cli/tests/match_dev_network.rs
+thrum-cli::it	match_dev_network::mcp_network_tool_sets_and_reads_conditions_and_figures	cpu	workspace	tools/thrum-cli/tests/match_dev_network.rs
+thrum-cli::it	match_dev_network::real_loopback_conditioner_raises_rtt_and_preserves_digests	cpu	workspace	tools/thrum-cli/tests/match_dev_network.rs
 thrum-cli::it	match_dev_reads::committed_match_reads_rehearsal	cpu	workspace	tools/thrum-cli/tests/match_dev_reads.rs
 thrum-cli::it	match_lobby::continue_restores_the_host_checkpoint_in_the_starting_scene	cpu	workspace	tools/thrum-cli/tests/match_lobby.rs
 thrum-cli::it	match_lobby::continue_selects_the_saved_region_and_refuses_an_outside_selector	cpu	workspace	tools/thrum-cli/tests/match_lobby.rs
@@ -823,6 +829,11 @@ thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_register
 thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_resolved_prefab_defaults_and_children	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/catalog_identity.rs
 thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_save_decoders_captures_and_compiled_columns	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/catalog_identity.rs
 thrum-engine	game::multiplayer::tests::controller_can_read_confirmed_dependencies_and_emit	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
+thrum-engine	game::multiplayer::tests::dev_authority::host_and_guest_authority_and_recording_replay	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
+thrum-engine	game::multiplayer::tests::dev_authority::local_setting_changes_peer_screen_and_persists_without_stepping_or_recording	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
+thrum-engine	game::multiplayer::tests::dev_authority::windowless_match_admits_lowest_seat_shared_setting_and_refuses_others_and_dev_edits	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
+thrum-engine	game::multiplayer::tests::dev_network::real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_network.rs
+thrum-engine	game::multiplayer::tests::dev_network::real_loopback_match_for_mcp_network_tool	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_network.rs
 thrum-engine	game::multiplayer::tests::dev_reads::live_match_worlds_expose_committed_dev_reads_without_accepting_writes	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_reads.rs
 thrum-engine	game::multiplayer::tests::invalid_match_seat_ranges_are_refused	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
 thrum-engine	game::multiplayer::tests::listen::the_listen_barrier_admits_one_press_then_holds_without_repeating_it	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/listen.rs
@@ -2111,6 +2122,8 @@ thrum-test-support	tests::scratch_is_new_and_removed_when_dropped_even_on_panic	
 thrum-test-support	tests::scratch_owner_removes_root_when_case_never_reads_its_path	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::terminated_cooked_scratch_preserves_live_case	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::wait_returns_the_first_value_and_fails_at_its_deadline	cpu	workspace	crates/thrum-test-support/src/tests.rs
+thrum-transport	conditioner::tests::delay_raises_measured_rtt_by_twice_one_way_delay	cpu	workspace	crates/thrum-transport/src/conditioner.rs
+thrum-transport	conditioner::tests::loss_and_recondition_preserve_reliable_order_and_report_counts	cpu	workspace	crates/thrum-transport/src/conditioner.rs
 thrum-transport	native::tests::idle_timeout_survives_http3_capsule_and_stream_error_wrappers	cpu	workspace	crates/thrum-transport/src/native/tests.rs
 thrum-transport::it	link_script::deterministic_lanes_and_duplicate_control	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
 thrum-transport::it	link_script::lifecycle_idle_cut_startup_close_and_new_identity	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
