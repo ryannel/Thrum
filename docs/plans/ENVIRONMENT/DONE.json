@@ -103,7 +103,7 @@
     {
       "id": "WP2",
       "name": "Watch rain cross the ground and leave it wet",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "PUDDLES:WP6",
         "WATERS:WP9"
