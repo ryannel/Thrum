@@ -11,9 +11,8 @@ Read [Mechanisms](DESIGN.md#mechanisms), [Interfaces](DESIGN.md#interfaces) and
 
 The owner chose Google Cloud on 6 December. WP2 runs on this Mac. WP6 then exercises the operator’s HTTPS
 proxy locally, and WP7 exercises the Google Cloud launcher against a local stand-in, without an account.
-Both use the engine’s proof host. WP3 also runs locally. Write its items with dependencies on
-`GAME-SDK:WP26` and `GAME-SDK:WP27` once those packages have items for the invite lobby and exports.
-Place WP3 before WP4 in the build order.
+Both use the engine’s proof host. WP3 also runs locally, on an SDK game's own exports, after
+`GAME-SDK:WP26` and `GAME-SDK:WP27`. It is built before WP4.
 
 **WP4 and WP5 are parked.** WP4 covers setting up and paying for the first public Google Cloud machine and
 deploying the recipe. WP5 covers live Google Cloud integration, allocating regional match hosts and proving
@@ -43,36 +42,30 @@ deployment or spending, including setup on a free tier.
 
 ## WP2 The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it
 
-Run WP2.1 first: if the retained values do not hold on Linux, stop, write what differed in `SIM-2D`'s log
-and end `BLOCKED`. Docker is installed on this Mac at `/usr/local/bin/docker`; start it if it is not
-running, and take no lock for it. `scripts/sim2d_conformance.py` and `scripts/sim3d_conformance.py` hold the
-vectors and how the Mac runs them. Their `run` and `walk` commands take only the three target names today:
-add `linux-host` under [ruling 16](../ARCHITECTURE.md#seam-rulings-for-track-8), and change no retained
-value, comparison or other target's path.
-
-WP2.2 has no second route. If Chrome cannot reach a host inside the container, write the trace in the log
-and end `BLOCKED`, as [risk 2](DESIGN.md#risks) says. A join to a host outside the container does not pass
-the item. The package's layout is [the design's](DESIGN.md#6-the-recipe-the-operators-package-and-a-host-on-linux):
-`GAME-SDK`'s export will write `host/`, so keep that folder's contract as written.
+[Review](../../../.orchestrate/evidence/MATCH-HOSTING/WP2-review.md)
 
 ## WP6 A friend can resolve an invite through the operator’s HTTPS proxy on this Mac while another client is at its limit
 
-WP2 supplies the guide’s admission rules and the Linux recipe. WP6 supplies a runnable configuration for
-a real HTTPS proxy that follows those rules, with a test certificate trusted by the local clients. Read
-the headers at the HTTPS client to establish which busy response the configured game origin can read.
-WP1’s proxy test double and service tests supply the comparison. Keep the public-network run in WP4.
+[Target evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP6/verification.md)
 
 ## WP7 A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud
 
-The current launcher owns a child in `crates/thrum-matches/src/launcher.rs`. The independent process that
-keeps the host alive and the Google Cloud adapter meet at the boundary in
-[mechanism 7](DESIGN.md#7-the-google-cloud-launcher-on-this-mac). The stand-in owns the simulated instances
-and runs the proof host. Give the adapter only loopback endpoints and fixture identifiers. At a limit of
-one, recover the service with an insert pending, with an occupied host still playing, and with an issued
-invite whose host exited during downtime. Keep instance release under the stand-in’s control so a create
-can observe when the place becomes reusable.
+[Review](../../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 
 ## WP3 A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link
+
+`GAME-SDK:WP27`'s last item already puts one exported host in the package and joins it from the exported
+website, and its check script in that module's evidence folder shows how the exports are made and driven.
+WP3 adds what this module owes on top: two matches at once from one exported host, a reload, the stop, and
+saves kept apart on Linux. Use any SDK game that names a service and a page and saves a value in a slot.
+`GAME-SDK` owns the game, `thrum export`, `thrum serve` and the lobby: a fault found in them goes to that
+module's log, and nothing of theirs is changed here. The package command, the recipe and
+`docs/MATCH-HOSTING.md` are this module's, so a step the guide lacks is fixed in the guide.
+
+WP3.1's players are the exports themselves. WP3.2 is about the host, so its players may be whatever build
+of the same game lets the check read a saved value and the lobby's offer. The service is reached directly
+over HTTP on loopback, as in WP2. The HTTPS proxy with a real game waits for parked WP4, because an
+exported app cannot be made to trust a test certificate without changing this Mac's trust settings.
 
 ## WP4 Friends on different networks join the same match on one Google Cloud machine
 

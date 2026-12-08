@@ -255,6 +255,38 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP3",
+      "name": "A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP26",
+        "GAME-SDK:WP27"
+      ],
+      "quality_bar": "As plain as putting a Godot dedicated-server export in a container: export, copy the folder in, one command, and a friend is in the match from one link. Two groups playing the same game at once never meet and never see each other's saves. No reference game is named for a look, because nothing here is drawn by this module.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "One SDK game that names a match service and its website's address is exported with thrum export as a Linux host, a website folder and a Mac app. The operator's package, made by its one command with the exported host folder as host/, byte for byte as exported, is copied to an empty folder outside the repository and brought up by the recipe's one command, with the exported website served by a plain static server at the non-root address the game names and that address's origin configured in the service. Two matches run at once in the container. The first is hosted from the exported Mac app, and a Chrome page opened at the invite link the app copied, verbatim, loads the exported website and joins it. The second is hosted and joined by two more copies of the Mac app, the joiner by the code alone. Each match's host holds the port its ticket names, the two tickets carry different certificate hashes, and each roster holds only its own match's players. For 600 ticks every player's confirmed digests equal its own host's, and after steering in the first match alone the two matches' digests differ. The Chrome tab, reloaded once, returns to the seat it held. Stopping the container ends both matches: every player, the Chrome page included, is shown the lobby's line for a stopped match, and the container exits with no host left. Record: the package's listing with the hashes of host/ against the export's, both tickets' ports and hashes, the copied link, the rosters, the digest rows, the seat before and after the reload, and each player's closing line.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP3/check.py exported-game",
+          "ask": "Read the run's record beside docs/MATCH-HOSTING.md. Did bringing the exported game up need any step, setting or file that the guide does not give an operator, or any edit to the exported host or website folders? Did anything the container ran come from the game's source folder or the engine's checkout?",
+          "target": "stand_in:linux-host",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "Under the same package and recipe, with the service given two places and a range of two ports, two matches of the exported host run together and each saves a different value under the same slot name. Each match reads back its own value and never the other's. After the first match ends, a new match that is given the port the first held starts with every saved value at its default, and its lowest seat is offered Start alone. Afterwards every file of the container's host/ folder is byte for byte what the package held, and the container's listing of created and changed files names none written by a host. Record: the slot name, the three matches' ports and saved values, the third match's lobby offer, and the two file listings.",
+          "check": "python3 .orchestrate/evidence/MATCH-HOSTING/WP3/check.py saves-apart",
+          "target": "stand_in:linux-host",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "Friends on different networks join the same match on one Google Cloud machine",
       "status": "parked",

@@ -86,3 +86,8 @@
   mapped zones and the default, and recovery from three different pending phases. The original four
   checks passed. The one-match target and parked live-cloud scope are unchanged.
   [Review repair evidence](../../../.orchestrate/evidence/MATCH-HOSTING/WP7/review-fix.md).
+- 2026-12-08 Planned WP3's items, now that `GAME-SDK` WP26 and WP27 have theirs. WP27.4 already runs one
+  exported host under the recipe, so WP3 proves what it leaves: two matches at once from one exported host
+  with a reload and the container's stop (WP3.1), and saves kept apart on Linux, a reused port included
+  (WP3.2). The service is reached directly over HTTP. The HTTPS proxy with a real game stays in parked WP4.
+  No design change, no assumption added and no name proposed.
