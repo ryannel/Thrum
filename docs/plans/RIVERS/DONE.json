@@ -688,7 +688,8 @@
     {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "blocked",
+      "status": "parked",
+      "park_reason": "The post-WP13 shared-transition, rock-occluded candidate (15ddd6fcc) and its one authorized bounded repair round (9ec30d6ac) were both rejected by clean-context WP6.14 evaluation on M3 Max Metal and hardware Chrome, and the forest valley showcase goal asks for a small flowing river rather than a waterfall. Reopen with a fresh approach after the forest valley showcase ships, resuming from park/rivers-wp6-post-wp13 (and build/rivers-d8) and .orchestrate/evidence/RIVERS/WP6-handoff.md.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -858,7 +859,8 @@
     {
       "id": "WP11",
       "name": "With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today",
-      "status": "not_started",
+      "status": "parked",
+      "park_reason": "The flood waterfall builds on WP6's parked waterfall, and the forest valley showcase goal asks for a small flowing river rather than a waterfall. Reopen after the forest valley showcase ships, once WP6 reopens with a fresh approach from park/rivers-wp6-post-wp13 and .orchestrate/evidence/RIVERS/WP6-handoff.md and delivers an accepted base waterfall.",
       "depends_on": [],
       "quality_bar": "A heavy waterfall as a high-end game shipped in 2020 or later draws one, Horizon Forbidden West's falls first: a mass of white falling water with depth to it from the side, glassy at the lip, grained with fine streaks and never draped like cloth, whose foot is buried in spray and white water and never shows where a strand ends. It has that game's spray at the foot and not its mist: nothing drifts off the fall or hangs in the air. The bar is the same in Chrome for the curtain and the strand ends. Its light in a gorge's shade and at dusk is judged in WP7.",
       "items": [
@@ -943,7 +945,7 @@
     },
     {
       "id": "WP7",
-      "name": "A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers and the waterfall hold up in motion, in shade and from under water, on the Mac and in Chrome",
+      "name": "A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome",
       "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
@@ -952,7 +954,7 @@
         "WATERS:WP10",
         "WATERS:WP16"
       ],
-      "quality_bar": "Rivers and a waterfall that pass in a shipped high-end game: Red Dead Redemption 2's streams and Horizon Forbidden West's falls, stable under reconstruction, lit only by the engine's sky, and of one piece with the lake and the sea they join.",
+      "quality_bar": "Rivers and streams that pass in a shipped high-end game: Red Dead Redemption 2's streams and rivers, stable under reconstruction, lit only by the engine's sky, and of one piece with the lake and the sea they join.",
       "items": [
         {
           "id": "WP7.1",
@@ -967,8 +969,8 @@
         },
         {
           "id": "WP7.2",
-          "statement": "Under reconstruction the running water, its foam and the fall hold up in motion: no shimmer on the riffle, no ghost behind a streak of foam or a falling strand, no smear as the camera pans, and a clean reset on a cut and on a change of the selection.",
-          "inspect": "`realtime` sequences under TAAU on the Mac and in Chrome: a pan along the stream at 2 m, a still camera on the riffle and on the fall, a walk past the fall at 5 m, and a cut between two of them.",
+          "statement": "Under reconstruction the running water and its foam hold up in motion: no shimmer on the riffle, no ghost behind a streak of foam, no smear as the camera pans, and a clean reset on a cut and on a change of the selection.",
+          "inspect": "T2 `realtime` sequences under TAAU on the Mac and in Chrome: a pan along the stream at 2 m, a still camera on the riffle and on the narrows' foam, a walk along the river bank at 5 m, a cut between two of them, and toggling the river selection. 1. Seen as a player sees them in motion, do the stream and the river read as plausible running water in a shipped game of Red Dead Redemption 2's class? 2. With the camera still and panning, do the riffle and narrows stay free of shimmer, smear and ghosting behind moving streaks of foam? 3. Do the camera cut and toggling the river selection reset temporal history cleanly on the first frame after the change, with no ghost of the previous view or selection?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -977,7 +979,7 @@
         },
         {
           "id": "WP7.3",
-          "statement": "Ruling 7's shadow is built. On a sheet, on foam and in the surface's Sun lobe, the direct Sun is multiplied by the scene's lent Sun visibility at the surface point: with half a fall in a wall's shadow, the shadowed half's direct Sun is under 2% of the lit half's, and its sky light is unchanged. A scene with no shadows draws as before.",
+          "statement": "Ruling 7's shadow holds on a river and its foam. On foam and in the river surface's direct-Sun terms, the direct Sun is multiplied by the scene's lent Sun visibility at the surface point: with half a reach and its foam in a wall's shadow, the shadowed half's direct Sun is under 2% of the lit half's, and its sky light is unchanged. A scene with no shadows draws as before. Guard: `river_shade_gpu` in `water-scene`'s `it` binary, with a GPU required because only Metal shows what the compiled water and foam shaders write from the lent Sun visibility.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --test it -E 'test(/^river_shade_gpu::/)' --no-tests=fail",
           "ask": "Is the visibility read through the lent operation `WATERS` WP16 built, once for each direct-Sun term, with no shadow map sampled by the water itself?",
           "lock": "gpu",
@@ -989,8 +991,8 @@
         },
         {
           "id": "WP7.4",
-          "statement": "In a gorge's shadow at a low Sun the fall, its foam and the stream are lit by the sky alone and sit in the scene's light, and where the Sun reaches them they brighten along the shadow's own edge.",
-          "inspect": "`fixed` stills of the fall and the stream below it with the Sun at 10\u00b0 and 25\u00b0, the valley wall's shadow lying across them, from 5 m and from 60 m.",
+          "statement": "In a valley wall's shadow at a low Sun the stream and its foam are lit by the sky alone and sit in the scene's light, and where the Sun reaches them they brighten along the shadow's own edge.",
+          "inspect": "T2 `fixed` stills of the stream and its foam in the narrows and at the sill with the Sun at 10\u00b0 and 25\u00b0 and the valley wall's shadow lying across the water, from 5 m and from 60 m. 1. Seen as a whole, do the shaded and sunlit reaches sit in the valley's light as in Red Dead Redemption 2's mountain streams? 2. Inside the wall's shadow, do the water and its foam lose direct-Sun glare and warm Sun tint while keeping sky reflection and ambient detail? 3. Where the Sun reaches the stream, do the water and foam brighten cleanly along the shadow's own edge?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1010,8 +1012,8 @@
         },
         {
           "id": "WP7.6",
-          "statement": "From dawn to night the rivers and the fall are lit only by the engine's sky: at the waterline their light joins the ground's, the white of foam and sheet follows the Sun's colour down to dusk, and at night nothing glows.",
-          "inspect": "`fixed` stills of the stream, the fall and the river's mouth at dawn, noon, sunset and night, each whole and cropped at native size at a waterline and at the fall's foot.",
+          "statement": "From dawn to night the stream and the river are lit only by the engine's sky: at the waterline their light joins the ground's, the white of foam follows the Sun's colour down to dusk, and at night nothing glows.",
+          "inspect": "T2 `fixed` stills of the stream (riffle, foam and pool) and the river's mouth at dawn, noon, sunset and night, each whole and cropped at native size at a waterline and across a foaming reach. 1. Across all four hours, do the stream and the river read as lit by the same sky and Sun as the surrounding banks, at Red Dead Redemption 2's river bar? 2. At the waterline, does the water's light join the adjacent ground with no bright rim or dark cut? 3. Does the foam's white warm with the Sun down to sunset, and at night does nothing on the water or foam glow?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1020,8 +1022,8 @@
         },
         {
           "id": "WP7.7",
-          "statement": "The camera goes under the plunge pool and the stream as under any water: the waterline crosses the lens, the bed and the bank show through the water, and the surface overhead is whole where the sheet meets it.",
-          "inspect": "`realtime` sequences crossing the surface in the plunge pool 2 m from the fall and in the pool behind the sill, looking up, level and down.",
+          "statement": "The camera goes under the stream and the river as under any water: the waterline crosses the lens, the bed and the bank show through the water, and the surface overhead is whole.",
+          "inspect": "T2 `realtime` sequences crossing the surface in the stream's pool behind the sill and in the river's lower pool, looking up, level and down. 1. Seen as a whole, do both crossings read as continuous water from air to bed, at Sea of Thieves' underwater bar (WATERS WP15) and Red Dead Redemption 2's clear stream water? 2. Does the waterline cross the lens as one clean line with both sides right in the same frame and no flash, pop or gap? 3. Under water, do the bed and bank show through the water while the surface overhead stays whole?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1030,7 +1032,7 @@
         },
         {
           "id": "WP7.8",
-          "statement": "In Chrome the rivers, the flow bands, the foam, the fall and the controls all run together from one command.",
+          "statement": "In Chrome the rivers, the flow bands, the foam and the controls all run together from one command. Guard: the `river-all` case of `scripts/check_water_browser.mjs`.",
           "check": "node scripts/check_water_browser.mjs --case river-all",
           "lock": "chrome",
           "target": "chrome-webgpu",
@@ -1041,7 +1043,7 @@
         },
         {
           "id": "WP7.9",
-          "statement": "With everything this module adds in view the paired cost record is taken at 2560\u00d71440 on tick frames and repeat frames, beside WP6's, and the island's solve is recorded again with `scripts/river_cost.py`. Each tripwire tripped has its investigation beside it. No figure decides this item.",
+          "statement": "With the rivers, flow bands, foam, shadow and caustics in view, the paired cost record is taken at 2560\u00d71440 on tick frames and repeat frames, beside WP5's, and the island's solve is recorded again with `scripts/river_cost.py`. Each tripwire tripped has its investigation beside it. No figure decides this item. Record: the paired `river-all` GPU frame record and the `island` CPU solve record under shared load.",
           "check": "python3 scripts/water_cost.py check --scene river-all && python3 scripts/river_cost.py check --scene island",
           "ask": "Are both records taken on this work package's work with the load on the machine, and does each tripped wire's investigation say what was measured and what was fixed or logged?",
           "lock": "gpu",
@@ -1053,20 +1055,8 @@
         },
         {
           "id": "WP7.10",
-          "statement": "The creator docs say how a game declares a river (its rectangle, sources, bodies, `n` and flow samples), solves and stores it, names the flow bands and falls in its profile, and sets its stage, with what is refused and why.",
-          "ask": "Could an agent that has read only the public docs add a spring-fed stream with a fall to a scene that already has water? Do the docs say that a page never solves?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP7.12",
-          "statement": "Ruling 7's light holds on the heavy fall WP11 built. At the highest gauge, on the recipe the registry selects on the Mac and on the portable fallback where the two differ, with half the fall in a wall's shadow the shadowed half's direct Sun is under 2% of the lit half's and its sky light is unchanged, on its layers and its spray as WP7.3 proves on the sheet. In a gorge's shadow at a low Sun the heavy fall, its spray and the white water at its foot are lit by the sky alone and sit in the scene's light, and where the Sun reaches them they brighten along the shadow's own edge. At sunset their white follows the Sun's colour, and at night nothing glows. Guard: a case at the highest gauge for each of those recipes in WP7.3's test file, on its small fall, each named from `heavy_fall`; the check selects them by that name, requires a GPU and fails if it selects none, because only Metal shows what a recipe's shaders do with the lent Sun visibility.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --test it -E 'test(/^river_shade_gpu::heavy_fall/)' --no-tests=fail",
-          "inspect": "`fixed` stills of the fall at the gauge's highest: with the Sun at 10\u00b0 and 25\u00b0 and the valley wall's shadow lying across the fall, from 5 m and from 60 m, which are WP7.4's views; and at sunset and at night from 5 m; each whole and cropped at native size at the foot of the fall. 1. Where the shadow lies, the falling water, its spray and the white water at its foot show no direct Sun, right up to the shadow's edge: none of the Sun-coloured white the lit part has, and no Sun glint. 2. In the shadow they are still lit, by the sky: their detail holds, the white water takes the sky's colour, and they sit with the shaded rock and pool beside them. A smooth part of the fall that mirrors bright sky may be brighter than the foam beside it; that is the sky's reflection and no fault, and no order of brightness between the fall and the foam is judged. 3. Where the Sun reaches the fall it brightens, along the shadow's own edge. 4. At sunset the white of the fall and of its spray follows the Sun's colour. 5. At night nothing on the fall glows.",
-          "lock": "gpu",
+          "statement": "The creator docs say how a game declares a river (its rectangle, sources, bodies, `n` and flow samples), solves and stores it, names the flow bands in its profile, and sets its stage, with what is refused and why.",
+          "ask": "Could an agent that has read only the public docs add a spring-fed stream to a scene that already has water? Do the docs say that a page never solves?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1075,8 +1065,8 @@
         },
         {
           "id": "WP7.11",
-          "statement": "The ledger's `E1.rivers` row, the provenance file and the log are current. The ledger says the fall's look was judged on the island's fall of about 4 m, at its lowest, middle and highest gauges, and that falls of other heights in the declared 0.75 m to 12 m are drawn by the same sheet, layers and spray and are unjudged by eye. The log lists what this module does not build: mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.",
-          "ask": "Does the ledger claim no more than the items proved, with visuals and device apart, and name the fall heights no one has looked at? Does the log name each thing not built?",
+          "statement": "The ledger's `E1.rivers` row, `docs/provenance/RIVERS.md` and the log are current. The ledger keeps implementation, correctness, visuals and device apart for the delivered river work, states that waterfall rendering (`WP6` and `WP11`) is parked and unqualified, and claims no more than the Done items proved. The log lists what remains parked (`WP6` and `WP11`) and what this module does not build: mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.",
+          "ask": "Does `E1.rivers` in `docs/design/maturity.json` claim no more than the Done items proved, keep implementation, correctness, visuals and device apart, and state that waterfall rendering (`WP6` and `WP11`) is parked rather than qualified? Are `docs/provenance/RIVERS.md` and the log current, naming the parked waterfall work and each thing not built?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

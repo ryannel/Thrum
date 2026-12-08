@@ -701,3 +701,7 @@
   bounded candidate on `main` (approach-marker repair, one shared 3D transition, rock-occluded outer seams,
   spray-lull contact separation, Metal/Chrome transect prerequisites, `1×` or ordered-frame viewing at the
   plausible shipped-game bar, hard unmerged stop after one repair round); `TERRAIN:WP2` uses WP4–WP5's stream.
+
+- 2026-12-08 Lead decision, within the [forest valley showcase goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) ("get a little river flowing through the scene"): "park the waterfall. ... Park WP6 and WP11 with a reopen condition (a fresh approach after the showcase ships, resuming from park/rivers-wp6-post-wp13 and the WP6 handoff). Keep WP7's visitor controls and motion checks, but take the waterfall out of WP7 and anything else that waits on WP6, so the river work and the modules waiting on Rivers can go on."
+  Post-WP13 candidate `15ddd6fcc` and repair `9ec30d6ac` failed clean-context WP6.14 on Metal and Chrome ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md); kept on `park/rivers-wp6-post-wp13` and `build/rivers-d8`).
+  Parked WP6 and WP11; removed waterfall views, sheet/fall claims and WP7.12 from WP7 so WP7 closes the delivered river slice (`WP4`–`WP5`) and records waterfalls as parked in `E1.rivers`.

@@ -34,7 +34,14 @@ pool below.
 **Commissioned:** the flow solver and its stored charts; a river that answers its source's level; the flow's own
 roughness; foam from the flow; waterfalls. Cues R1 to R8 below, on `mac-metal` and `chrome-webgpu`, on the water
 example's island behind a selection. One part of R5 has a mechanism of its own, built straight after the sheet:
-[the heavy fall at the highest gauge](#the-heavy-fall-at-the-highest-gauge) (WP11).
+[the heavy fall at the highest gauge](#the-heavy-fall-at-the-highest-gauge) (WP11). **Parked on 8 December 2026:**
+within [the forest valley showcase goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md), which asks for a small river
+flowing through the scene rather than a waterfall, waterfall rendering (`WP6` and `WP11`, cue R5 and the plunge-pool
+ring/brink runtime items bundled with `WP6`) is parked after the post-WP13 candidate (`15ddd6fcc`) and its one
+repair round (`9ec30d6ac`) stopped unmerged under WP6's bounded stop rule, to reopen with a fresh approach after
+the showcase ships from `park/rivers-wp6-post-wp13` (and `build/rivers-d8`) and
+[the WP6 handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md). `WP7` closes the delivered river work
+without the waterfall.
 
 **Not built**, with the reason:
 
@@ -225,6 +232,18 @@ transition sampled by both the chart-material approach and the airborne sheet, o
 behind opaque bank or flank rock along the actual bank-to-flank track, and spray-lull separation of
 airborne coverage from pool foam, judged at the owner's plausible shipped-game bar with a hard stop after
 at most one bounded repair round.
+
+**Park decision after the post-WP13 candidate, 8 December.** Both the post-WP13 shared-transition,
+rock-occluded candidate (`15ddd6fcc`) and its one repair round (`9ec30d6ac`, retained unmerged on
+`park/rivers-wp6-post-wp13` and `build/rivers-d8`) were rejected by clean-context WP6.14 evaluation on
+M3 Max Metal and hardware Chrome ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)): a
+bright crest/lip crease between the post-gather approach and pre-gather airborne sheet, a pinched central
+fold seam across the staggered lip corner, and a stippled/gapped lower base contact persisted. Under the
+08 Dec lead decision within [the forest valley showcase goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md),
+which asks for a small river flowing through the scene and not a waterfall, `WP6` and `WP11` are parked
+with a reopen condition of a fresh approach after the showcase ships, resuming from
+`park/rivers-wp6-post-wp13` and the WP6 handoff, while `WP7` qualifies the delivered river slice without
+the waterfall.
 
 ### Judged from first principles
 
@@ -786,6 +805,8 @@ verdicts on a `park/` branch, record the deciding transect or timestamp and draw
 `.orchestrate/evidence/RIVERS/WP6-handoff.md`, and end `BLOCKED` (`needs_context`) so the lead can ask
 the owner whether to park waterfalls (WP6 and WP11) while the forest valley showcase ships on WP4–WP5's
 delivered stream. Do not invent another mechanism or run WP6.8's unloaded sitting on a rejected look.
+*(Triggered at `9ec30d6ac` on `park/rivers-wp6-post-wp13` / `build/rivers-d8`; on 8 December the lead
+parked WP6 and WP11 to reopen with a fresh approach after the forest valley showcase ships.)*
 
 1. **Whole fall.** Across the complete five-second take (at `1×` playback or across every submitted frame
    in presentation-timestamp order before crops, with the viewing method and its limits recorded), would
@@ -1024,10 +1045,11 @@ draws the heavy fall on the Mac and in Chrome.
   after a reset, or a capture, writes the fall's motion as the sheet does on that frame.
 - *Light.* Whatever is drawn is lit by the water's own functions and has no light of its own: the direct Sun
   on it takes the scene's Sun visibility ([ruling 7](../ARCHITECTURE.md#seam-rulings-for-rivers)) once WP7 has
-  built that for the sheet and for foam, and its white follows the sky to dusk and night. Ruling 7 takes only
-  the direct Sun. In shade the fall keeps the environment's reflection and foam's diffuse light from the sky, so
-  a glassy tongue that mirrors bright sky can be brighter than the shaded foam beside it and is right. WP7.12
-  proves it on the heavy fall.
+  proved that for the river surface and for foam, and its white follows the sky to dusk and night. Ruling 7
+  takes only the direct Sun. In shade the fall keeps the environment's reflection and foam's diffuse light from
+  the sky, so a glassy tongue that mirrors bright sky can be brighter than the shaded foam beside it and is
+  right. When WP6 and WP11 reopen after the forest valley showcase ships, the reopened waterfall packages prove
+  that light in shade, at sunset and at night on the fall's sheet, layers and spray.
 - *The lip.* At the highest gauge the lip is still a smooth tongue that shows the rock behind it, as WP6.4
   passes it on the sheet.
 - *The lower gauges.* The lowest and middle gauges keep the look WP6 passed, and the fall thickens from the
@@ -1056,7 +1078,7 @@ the plunge's sources. A change no [ruling](../ARCHITECTURE.md#seam-rulings-for-r
 judges that the fall cannot meet its lists without one of these, it says which and why in the log and stops for
 the lead, as above.
 
-WP11 follows WP6 and comes before WP7, and nothing outside this module waits for it.
+WP11 is parked alongside WP6 until after the forest valley showcase ships; WP7 closes the delivered river work without waiting on either, and nothing outside this module waits for WP6 or WP11.
 
 ### Rings on running water
 
@@ -1238,8 +1260,9 @@ scene with no river and neither capability compiles to the shader text, passes a
 5. A current ladder in the interaction step (WP6).
 6. A river selection in `examples/water` (WP4).
 7. The water contribution draws the airborne sheet before its gather, the wet approach with the ordinary
-   surface and soft spray after the receiver (WP6). The heavy fall adds masked layers and clumps to the
-   sheet pass (WP11). Water's direct Sun takes the lent Sun visibility (WP7, after `WATERS:WP16` lends it).
+   surface and soft spray after the receiver (WP6, parked). The heavy fall adds masked layers and clumps to
+   the sheet pass (WP11, parked). Water's direct Sun on the river surface and foam takes the lent Sun
+   visibility (WP7, after `WATERS:WP16` lends it; waterfall shade follows when WP6 and WP11 reopen).
 
 Used as built: the chart and its joins, carriage, the foam stocks, impulse records, the query, the foam
 pattern's lease, the typed controls. Nothing is asked of `EFFECT-GRAPH`, `ATMOSPHERE`, `CONTENT-LOOP` or
@@ -1488,11 +1511,13 @@ dependencies. In addition:
   the receiving level, or on the receiving body's shore margin, as no body changes to this rule, and nothing
   else in them does. The island's plunge pool stays a reach, because a basin has no current to carry the foam
   off, which WP6.3 and WP6.5 need.
-- **The fall at the highest gauge (WP6, WP11 and WP7).** The [waterfall inspection](#waterfall-inspection)
-  owns the WP6 look and its handoff to WP11. WP11 judges the flood in the side and bank views.
-  WP11.1 checks the flood layers against [the heavy fall design](#the-heavy-fall-at-the-highest-gauge)
-  and each reader against [the plunge calculation](#the-plunge). The following cases distinguish the flood
-  treatment from the base sheet.
+- **The parked waterfall and heavy fall (WP6 and WP11), and river shade in WP7.** With WP6 and WP11 parked
+  until after the forest valley showcase ships, WP7 qualifies only the delivered river slice (the spring
+  stream, its flow bands and foam, and the lake-outlet river). The [waterfall inspection](#waterfall-inspection)
+  owns the parked WP6 look and its handoff to WP11. When reopened, WP11 judges the flood in the side and bank
+  views, and WP11.1 checks the flood layers against [the heavy fall design](#the-heavy-fall-at-the-highest-gauge)
+  and each reader against [the plunge calculation](#the-plunge). The following cases govern the parked
+  waterfall items and WP7's river-shade proof.
   - *In Chrome (WP11.5).* The curtain from beside and the strand ends from the bank are judged in Chrome's own
     `realtime` takes. The script's case alone would pass WP6's sheet, which reaches the pool, speeds up and
     makes foam.
@@ -1561,18 +1586,14 @@ dependencies. In addition:
     across the recipes, and with those recorded before the drawing changed.
   - *The spray (WP11.3).* Spray painted in place would pass a still. One take lowers the gauge from its highest
     to a dry lip, and the spray must thin and go with the fall, and none may drift off or hang.
-  - *Light (WP7.12).* WP11 comes before the lent Sun visibility is built, so the heavy fall's light under
-    ruling 7 is WP7's to prove. WP7 proves ruling 7 on the sheet at the middle gauge, and layers or spray lit
-    by a path of their own could pass at noon and glow in the gorge. So WP7.3's measure and WP7.4's and
-    WP7.6's views are taken again at the highest gauge on each recipe that draws it. The views judge that the
-    direct Sun's look ends at the shadow's edge and that what is left is the sky's light. They set no order of
-    brightness between the shaded fall and the shaded foam, because a tongue that mirrors bright sky is
-    rightly the brighter of the two. WP7's other views of the fall stay at the middle gauge. Until WP7 closes
-    the ledger says the heavy fall's light in shade is unjudged. The stills show the look and cannot show the
-    direct Sun's ratio or that the sky's term is unchanged, so both measures run with a GPU required: a Mac
-    with no Metal fails them, where the test kit would otherwise skip and pass. WP7.3 runs the whole file.
-    WP7.12 selects the heavy fall's cases by their name, `heavy_fall`, and fails if there are none.
-    The two share one file, `river_shade_gpu`, a module of the package's one test binary, `it`.
+  - *Light (WP7.3, and waterfall shade on reopen).* WP7 proves ruling 7 on the delivered river surface and its
+    foam: with half a reach and its foam in a wall's shadow, the shadowed half's direct Sun is under 2% of the
+    lit half's while its sky light is unchanged, and a scene without shadows draws as before. The stills in
+    WP7.4 and WP7.6 show the look on the stream and the river from dawn to night and across the valley wall's
+    low-Sun shadow, while `river_shade_gpu` in `water-scene`'s one test binary `it` runs with a GPU required so
+    a Mac without Metal fails rather than skipping. Waterfall shade and dusk/night inspection on the sheet,
+    outer layers and spray return with the reopened waterfall packages after the showcase ships; meanwhile
+    `E1.rivers` records waterfall rendering (`WP6` and `WP11`) as parked and unqualified.
 - **Maturity.** A ledger row for `E1.rivers` is added in WP4 and kept current.
 
 ### WP6 contract checks
