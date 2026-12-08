@@ -2684,7 +2684,7 @@
     {
       "id": "WP11",
       "name": "Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence",
-      "status": "in_progress",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2792,7 +2792,20 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_access",
+        "items": [
+          "WP11.6"
+        ],
+        "what": "WP11.6 requires the lead to run both Apple tile and portable capture-off release arms together through scripts/panel_sitting.py on the built-in panel in a quiet window at merged revision 6bb3fac9175d8d163f29131c172e8dcd8abc38f3.",
+        "work": {
+          "commit": "6bb3fac9175d8d163f29131c172e8dcd8abc38f3",
+          "branch": "build/waters-9b7a2074",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP11-handoff.md"
+      }
     },
     {
       "id": "WP35",
