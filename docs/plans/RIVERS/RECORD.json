@@ -1220,7 +1220,29 @@
         "task": "Lead decision (08 Dec), within the forest valley showcase goal: park the waterfall. RIVERS WP6 stopped unmerged under it",
         "at": "2026-12-08T05:16:55Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "4c672df5b899dc89c16f16b24e633fefe6905c58",
+        "checked": "4c672df5b899dc89c16f16b24e633fefe6905c58",
+        "at": "2026-12-08T16:00:11Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 100835809,
+          "output": 338434,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 100835809,
+          "output": 338434,
+          "turns": 2
+        }
+      }
     },
     "WP8": {
       "definitions": "c2e23b74b53c81a3bf18789b01eaf063234319c47f77ac04ac3ca4c07f9b9b51",
