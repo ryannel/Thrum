@@ -1012,7 +1012,31 @@
     },
     "WP9": {
       "definitions": "46c49d5865b9d6ef7860eb3a6a0e62e67383539138b81ae9570509278251444a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "8c88324924f5d5913347253657fdf472c969261f",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass"
+          },
+          "summary": "WP9 passes both items. Independent recomputation from the 1 December WP17 receipts (`ca5656818b2a`) and the `gpu.alone` shipping repeats (`e86d3560c`) reproduces the exact `1/120 s` cohorts, worst hitches, pass intervals, uncovered gaps, and occupied-slot misses, separating 1 December's external GPU contention from repeatable valley pass work (`8.771 ms` p50 GPU span). An alternating AB/BA one-change diagnostic (`MappedSunFilter::TerrainGather` vs `LocalGather`) backed by a rebuilt-binary A/A null control isolates `+1.204` to `+1.443 ms` of repeatable valley `synthetic forward opaque` cost in `wide_mapped_sun.wgsl`'s 48-gather `distant_visibility` loop (`+0.038` to `+0.080 ms` on exit) and defines a disprovable conservative max-depth early-out for WP10.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 10131026,
+            "output": 97264,
+            "turns": 1
+          },
+          "at": "2026-12-08T23:39:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",
@@ -1039,6 +1063,13 @@
           "output": 169632,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8c88324924f5d5913347253657fdf472c969261f",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP9-review.md",
+        "checked": "296d735cc69a80c450e5d584ce0b8462d27cd3ac",
+        "at": "2026-12-08T23:39:58Z"
       }
     },
     "WP10": {
