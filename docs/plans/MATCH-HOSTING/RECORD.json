@@ -21,7 +21,10 @@
       "output": 1716,
       "turns": 1
     },
-    "at": "2026-12-06T17:47:08Z"
+    "at": "2026-12-06T17:47:08Z",
+    "items_owed": [
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -531,6 +534,15 @@
         "at": "2026-12-06T15:56:37Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "3255cc9ed99482c49ea8432afa29718bb68f5445c94eb35ed6626a0240367c7a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module MATCH-HOSTING, up to WP3: write their items in its done-when file. Its plan names ",
+        "at": "2026-12-08T22:23:54Z"
+      }
     }
   },
   "tasks": [
@@ -561,11 +573,15 @@
     {
       "task": "The design review of MATCH-HOSTING at .orchestrate/evidence/MATCH-HOSTING/design-review.md asked for changes, with its 3 Must Fix findings. Revise MATCH-HOSTING and GAME-SDK wherever those findings call for a plan change.",
       "at": "2026-12-06T16:57:58Z"
+    },
+    {
+      "task": "Plan the next work packages of module MATCH-HOSTING, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-08T22:23:54Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-06T16:57:58Z"
+    "host": "claude",
+    "at": "2026-12-08T22:23:54Z"
   },
   "design_history": [
     {
