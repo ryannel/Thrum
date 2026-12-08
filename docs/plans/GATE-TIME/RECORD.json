@@ -3536,6 +3536,28 @@
         "by": "plan",
         "task": "Owner decision, 7 Dec 2026, approving the lead's proposal ('Yes, plan it'), after asking: 'We need to think about the te",
         "at": "2026-12-07T05:53:14Z"
+      },
+      "ready_for_review": {
+        "commit": "85b8946779ce45d459b3734bbc6c629a0274e71c",
+        "checked": "85b8946779ce45d459b3734bbc6c629a0274e71c",
+        "at": "2026-12-08T20:15:51Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 12576037,
+          "output": 91809,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 12576037,
+          "output": 91809,
+          "turns": 1
+        }
       }
     }
   },

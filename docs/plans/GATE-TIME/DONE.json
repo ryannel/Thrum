@@ -1464,7 +1464,7 @@
     {
       "id": "WP33",
       "name": "Repeat failures reach their owners with evidence and the queue cost is measured",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "statement": "The incident record covers river_gpu, foam_scene_gpu, wet_shore_gpu, lens_gpu, cooked_material_gpu, the water island helper, transport ticket_address and the matches fixture. For each, it names the actual case, revision, owner and loaded/isolated evidence or the missing observation. Each confirmed load-only case has a scheduled destination, preserved assertion, recorded exposure and an owning-module fix package. Cases that also fail alone are routed as defects.",
