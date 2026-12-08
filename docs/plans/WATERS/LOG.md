@@ -2848,3 +2848,6 @@
   Calm (step and bleaching eliminated), Breeze, Strong, Trade (matched stills, 80-frame 1× pan,
   40 m hill, byte-identical WP14.4 Trade island), and WP34.2.
   [WP34 calm-fix evidence](../../../.orchestrate/evidence/WATERS/WP34/continuation/calm-fix/README.md)
+
+- 2026-12-08 WP11 re-verified at `276718d46c7c` (post-WP34) on Apple M3 Max Metal: WP11.1 (`APPLE-PRESENTATION` WP7/WP8 Done), WP11.3 (`governor_gpu` ok in 22.75 s), WP11.4 (`AppleTile / MetalFx` and `Portable / Taau` both resolving `portable-wgsl`), WP11.5 (paired Showcase-extent 1280×720 Gale cost publishing 43/43 timing batches on both recipes), WP11.2 (48 Calm–Strong unmarked stills with 1.0 m clearances and 26 matched 1× realtime movies across WP10.7, WP10.14, WP14.6 with 0 omissions and 1-frame cut/rebuild resets), WP11.8 (whole connected island at low Sun from 40 m hill and 2 m joins, 4 stills + 4 pans with 0 omissions, no pale bank slivers or dark transverse mouth band), WP11.9 (`docs/sdk/water.md` audited and `./dev check-docs` passing), and WP11.10 (`docs/design/maturity.json` and `docs/provenance/WATERS.md` updated). WP11.6 (attended capture-off built-in-panel sitting running both recipes together via `scripts/panel_sitting.py`) remains open for the lead on this merged revision.
+  [WP11 head-276718d46 evidence](../../../.orchestrate/evidence/WATERS/WP11/head-276718d46/)

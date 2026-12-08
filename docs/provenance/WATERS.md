@@ -43,6 +43,7 @@ as comparison evidence, not as the source of the model, water or wave kernels.
 | Rain yard and solved-river fixtures | PUDDLES and RIVERS' first-party work in the same packages. The yard starts at `d158a0227` with `make_rain_yard.py`. The river island starts at `93703381b`. |
 | Rock fixture | In-workspace Thrum dry-valley recipe, as named in `examples/water/assets/meshes/rock.gltf`. |
 | Apple recipe closeout | Uses `thrum-render`'s existing governor and Apple SDK MetalFX provider. No native replacement for the shared water kernels was attempted or added. |
+| WP34 mouth reflection and recent additions | First-party Thrum shaders (`crates/thrum-water/src/optics/mouth.wgsl`, `crates/thrum-water/src/rain_streaks.wgsl`) and river/water tests added through `276718d46c7c`; nothing copied or translated from Broadsides. |
 
 Nothing here adds a third-party asset, GPL code or share-alike material. Registry
 dependencies are listed in the [architecture policy](../../.config/architecture.toml)
