@@ -21,7 +21,24 @@
       "output": 2292,
       "turns": 1
     },
-    "at": "2026-12-06T17:07:56Z"
+    "at": "2026-12-06T17:07:56Z",
+    "items_owed": [
+      "WP10",
+      "WP14",
+      "WP15",
+      "WP16",
+      "WP17",
+      "WP18",
+      "WP19",
+      "WP25",
+      "WP26",
+      "WP27",
+      "WP30",
+      "WP31",
+      "WP7",
+      "WP8",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2045,14 +2062,13 @@
       }
     },
     "WP4": {
-      "definitions": "654461338b0bbca76022e002740937c239c3d70d0dc291be409fbcfacbaae67e",
+      "definitions": "8d115306f6e8d8c7b4c4544ce9a04c1db6066f5a9f4c7d5ba2e1694956e4c3f2",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner priority change (2 Dec, relayed by the swarm game session): the outside swarm game (/Users/ryannel/Workspace/swarm",
-        "at": "2026-12-02T11:44:20Z"
-      },
-      "ends_stretch": true
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
     },
     "WP6": {
       "definitions": "66102649e7281a1746b06d82ebf555365aa0df4cc4ebcc32a2c27103086eb15c",
@@ -4311,6 +4327,142 @@
         "checked": "dd3ecfb8083f24d1834d579e17b5adcd1317a764",
         "at": "2026-12-08T19:03:51Z"
       }
+    },
+    "WP31": {
+      "definitions": "9274d878cb2c819c06727e77cc7022389b3912c4df38dd39d1cb50a4534a6e98",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP7": {
+      "definitions": "c05a7e5fe61abfb589c811d690a7276353ba94966ac20d93f0e62b90a3235439",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP15": {
+      "definitions": "f242925ffdb7fed693075f6d0df3651f661361ff9e4289406ca370ba67670b98",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP18": {
+      "definitions": "44855ffe33462a210cbccae47ef6e062a34c2be7523724341a7948b383d23c69",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP14": {
+      "definitions": "aacc41e5588a3bbf53ecf371f175a2c0f1d3db50e1a7cf1519beb1e96467e0f1",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP16": {
+      "definitions": "20a9b82d577e300e6c47c953f430edfe44b87c5dbc99d0b6829edc211aa11bdd",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP17": {
+      "definitions": "d455e414f2e03134e5bfb6c0beaf68af81030dc1117515040e1a31474226d972",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP26": {
+      "definitions": "e6235bf6fd7a673841f66e5f8a9a30ca36b70473fd45bdafa7e704b470994669",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP27": {
+      "definitions": "b625953ff74f9ecc9b9c3a1d44868e828d27ffcac6901231d383e31efbf9bc14",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP25": {
+      "definitions": "e4e6ed937efe9f9f8e430355ec207868c0be4bbc3064ff19843254bfa594e93e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP30": {
+      "definitions": "9fee48ba0c869b29a722092b5f065b5e6a7cc95a76fa6c4a87e41b12500357c3",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP8": {
+      "definitions": "bdf16f7d85015a2d6f85302111b20c3f8961568d1f91a022361154a9e4adb6da",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP19": {
+      "definitions": "f29181175e868676231044e173ed78dfbc8b73307ddc61a275fc81a09670f392",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP9": {
+      "definitions": "3db2efb58c84b96210f74b8bd7e224c7b1d5b184684d7346612907d31795e2ec",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      }
+    },
+    "WP10": {
+      "definitions": "61bb1b3a4d6340a1d8faf3ff6aeba164376ba65329dced2bde014132ee856b19",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-08T19:50:05Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -4526,11 +4678,15 @@
     {
       "task": "GAME-SDK WP5 is blocked only on WP5.10 and WP5.11, after their match proofs pass: scripts/background_launch.py fails on teardown even for 'python3 scripts/background_launch.py -- true' with 'Display <id> is still online after its helper exited'. The lead reproduced it on main at 08 Dec 04:50: the helper exits and the T-* virtual display stays listed. PLATFORM-RUNTIME-MAC WP6 found the cause: while the owner's Screen Sharing Virtual Display session is connected, WindowServer does not remove helper-owned virtual displays on exit. Disconnecting Screen Sharing is not available: the owner forbids it, and unattended work must keep running while Screen Sharing is connected. Plan the smallest change in the module that owns background_launch.py (PLATFORM-RUNTIME-MAC) so unattended launches and native checks succeed under Screen Sharing: a lingering display after a clean helper exit must not fail the launched command, and displays left behind must not pile up or break later launches. Keep WP6's own attended proofs as they are. Builder handoff: .orchestrate/evidence/GAME-SDK/WP5-handoff.md; its work is on build/game-sdk-ba811f56 at 5f3738ab7f02. A plan you keep ends with 'KEEP GAME-SDK WP5: builder: <where the plan provides it>'.",
       "at": "2026-12-08T04:02:42Z"
+    },
+    {
+      "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-08T19:50:05Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-08T04:02:42Z"
+    "at": "2026-12-08T19:50:05Z"
   },
   "design_history": [
     {
