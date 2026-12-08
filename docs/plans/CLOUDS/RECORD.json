@@ -3920,7 +3920,7 @@
         {
           "verdict": "fail",
           "commit": "18f25aa957bc4cc8f6c3587a04d70b7b9f15ff3c",
-          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review-2.md",
           "items": {
             "WP41.1": "fail",
             "WP41.2": "fail"
@@ -3961,6 +3961,51 @@
             "turns": 1
           },
           "at": "2026-12-08T02:42:57Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "c2cbc5cea7145ce73f67c2e0dc3073a3d2ab5cca",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "items": {
+            "WP41.1": "fail",
+            "WP41.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Mac Metal",
+              "item": "WP41.1",
+              "repeat": true
+            },
+            {
+              "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": true
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
+              "item": "WP41.1",
+              "repeat": true
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP41 fails review on both Mac Metal (`WP41.1`) and portable Chrome WebGPU (`WP41.2`). In independent 1920\u00d71080 T2 `fixed` valley captures built from `c2cbc5cea714` (incorporating builder commit `2c00817b6baa`, merged tip `ead990baa147`), the owner noon view passes and the earlier detached floating puff beyond `x = 524` is cleared (`T_near >= 0.97` for `x >= 524`), but the opposite upper-left bank (`site (0, -2)`, profile 6) still fails the whole-sky fair-weather cumulus bar and both checklist lines: seen whole beside `site (2, -2)` on the right, it reads as a smooth, airbrushed, plastic/clay mass with a clipped flat-white upper rim and one smooth diagonal white fin (`x = 120..355, y = 145..255`) over a featureless dark-grey underside, and its outer tongue stays opaque along its actual centreline (`T_near = 0.00..0.03` to `x = 492`, `0.03..0.11` to `x = 508` just 8 px inside its tip at `x = 516`), ending in a solid bright-white knob (`RGB = (242, 238, 231)`, `Luma = 238..239`, `B \u2212 R = \u22127`) rather than showing background sky through the outer overhang before its tip.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 18201579,
+            "output": 93846,
+            "turns": 1
+          },
+          "at": "2026-12-08T07:12:52Z"
         }
       ],
       "authorised": {
