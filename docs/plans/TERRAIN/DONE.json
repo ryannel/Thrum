@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Walk from the riverbed to a mountain overlook",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "SIM-3D:WP3",
         "CONTENT-LOOP:WP9",
@@ -64,7 +64,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "run was started with `--worktree /Users/ryannel/Workspace/thrum` (stale `build/gate-time-wp28` with uncommitted `ORCHESTRATE.md`); TERRAIN WP1 is already merged on `origin/main` at `37397b22e` with WP1.1\u2013WP1.5 passing \u2014 run `agent_loop.py run --module TERRAIN --work-package WP1 --worktree /Users/ryannel/Workspace/thrum-terrain-wp1-rebase --checks-only` to set Ready for Review.",
+        "work": {
+          "commit": "29aa4fa48f9b0866e195b34e94506a2d31d5a794",
+          "branch": "build/gate-time-wp28",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/TERRAIN/WP1-handoff.md"
+      }
     },
     {
       "id": "WP2",
