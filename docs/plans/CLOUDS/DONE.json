@@ -2267,7 +2267,7 @@
     {
       "id": "WP41",
       "name": "At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Judge the whole fair noon valley at ordinary gameplay size and exposure on each target. A plausible sky at shipped high-end game quality passes. The retained views and optical controls locate the failure and explain changes.",
       "items": [
         {
