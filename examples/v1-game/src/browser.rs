@@ -1396,6 +1396,10 @@ impl BrowserGame {
     ///
     /// # Errors
     /// Refuses mismatched content, an unknown approach or a scene attachment failure.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "wasm-bindgen requires owned Option<Vec<u8>>"
+    )]
     pub fn attach_forest_valley(
         &mut self,
         store: &CookedValley,
