@@ -146,7 +146,29 @@
         "task": "The design review of ENVIRONMENT at .orchestrate/evidence/ENVIRONMENT/design-review.md asked for changes, with its 6 Mus",
         "at": "2026-12-05T08:51:16Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "552d98c77838c882d07c3b03c0c9d3eac50924b6",
+        "checked": "552d98c77838c882d07c3b03c0c9d3eac50924b6",
+        "at": "2026-12-08T16:36:33Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 457456362,
+          "output": 1260812,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 457456362,
+          "output": 1260812,
+          "turns": 6
+        }
+      }
     },
     "WP3": {
       "definitions": "dbbf39f6b497e20087d74eb051ce5914a92801702c7fd60113195ab5c001d632",
