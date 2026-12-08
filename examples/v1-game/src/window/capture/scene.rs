@@ -115,10 +115,45 @@ type Driver = Offscreen<HostedGame<WindowGame>>;
 
 const EXTENT: [u32; 2] = [1280, 720];
 
+fn scene_capture_game(
+    setup: crate::GameSetup,
+    render_extent: [u32; 2],
+    #[cfg(feature = "draw-probe")] omit: Option<usize>,
+) -> Result<HostedGame<WindowGame>, String> {
+    Ok(HostedGame(WindowGame {
+        demo: GameControls::new().map_err(|error| error.to_string())?,
+        world: None,
+        held_keys: 0,
+        replay_controls: false,
+        interface_text: None,
+        menu: None,
+        capture_route: None,
+        quality: WindowQuality::Static,
+        capture_eye: None,
+        capture_cooked: None,
+        cloud_capture: false,
+        scene: Some(SceneCapture {
+            setup,
+            render_extent,
+            #[cfg(feature = "draw-probe")]
+            omit,
+            content: None,
+        }),
+        exit_content: None,
+        vegetation_content: None,
+        exit_content_output: None,
+        output_record: None,
+        hardware: Vec::new(),
+        prefer_apple_tile_with: Vec::new(),
+        device_fault: None,
+    }))
+}
+
 pub(in crate::window) async fn run(
     output: &Path,
     request: &SceneCaptureRequest,
     hardware: &[HardwareRequest],
+    prefer_apple_tile_with: &[super::super::HardwareFeature],
 ) -> Result<(), String> {
     if output.exists() {
         return Err("capture output must be a new directory".to_owned());
@@ -172,34 +207,20 @@ pub(in crate::window) async fn run(
         },
     };
     let instance = super::metal_instance();
-    let (_, device, queue, mut capabilities) =
-        super::metal_device(&instance, FIRST_DEVICE_GENERATION, hardware).await?;
+    let (_, device, queue, mut capabilities) = super::metal_device(
+        &instance,
+        FIRST_DEVICE_GENERATION,
+        hardware,
+        prefer_apple_tile_with,
+    )
+    .await?;
     capabilities.set_metal_preparation(request.metal_preparation.clone());
-    let game = HostedGame(WindowGame {
-        demo: GameControls::new().map_err(|error| error.to_string())?,
-        world: None,
-        held_keys: 0,
-        replay_controls: false,
-        interface_text: None,
-        menu: None,
-        capture_route: None,
-        quality: WindowQuality::Static,
-        capture_eye: None,
-        capture_cooked: None,
-        cloud_capture: false,
-        scene: Some(SceneCapture {
-            setup,
-            render_extent,
-            #[cfg(feature = "draw-probe")]
-            omit,
-            content: None,
-        }),
-        exit_content: None,
-        vegetation_content: None,
-        exit_content_output: None,
-        output_record: None,
-        hardware: Vec::new(),
-    });
+    let game = scene_capture_game(
+        setup,
+        render_extent,
+        #[cfg(feature = "draw-probe")]
+        omit,
+    )?;
     let mut driver = Driver::with_surface(game, &device, &capabilities, &queue, surface)
         .map_err(|error| error.to_string())?;
     #[cfg(feature = "creation-counters")]

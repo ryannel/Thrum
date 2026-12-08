@@ -1,12 +1,16 @@
 //! The platform's adapter/device recipe, shared by initial setup and recovery.
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use super::{display::Headroom, output_scale::OutputRequest};
+use crate::WindowDeviceFault;
 
 use thrum_render::capabilities::{
-    DeviceCapabilities, DeviceRecipe, DeviceWatch, HardwareRequest, OpenedDevice,
-    sdr_surface_config,
+    DeviceCapabilities, DeviceRecipe, DeviceRestriction, DeviceWatch, HardwareFeature,
+    HardwareRequest, OpenedDevice, Recipe, sdr_surface_config,
 };
 use winit::event_loop::EventLoopProxy;
 
@@ -16,6 +20,8 @@ pub(super) struct WindowDevice {
     pub(super) instance: wgpu::Instance,
     pub(super) surface: Arc<wgpu::Surface<'static>>,
     pub(super) hardware: Vec<HardwareRequest>,
+    pub(super) prefer_apple_tile_with: Vec<HardwareFeature>,
+    pub(super) device_fault: Option<WindowDeviceFault>,
     #[cfg(native_pinned_metal)]
     pub(super) metal_preparation: Option<thrum_render::capabilities::metallib::Preparation>,
     pub(super) headroom: Option<Arc<Headroom>>,
@@ -57,28 +63,63 @@ impl WindowDevice {
         keep_edr: bool,
     ) -> Result<PlatformGpu, String> {
         let signal = wake.clone();
+        let restriction =
+            (self.device_fault == Some(WindowDeviceFault::HideRayQueryOffer)).then(|| {
+                DeviceRestriction {
+                    remove_features: wgpu::Features::EXPERIMENTAL_RAY_QUERY,
+                    ..Default::default()
+                }
+            });
+        let recipe = DeviceRecipe {
+            generation,
+            restriction: restriction.as_ref(),
+            hardware: &self.hardware,
+            ..Default::default()
+        };
         let OpenedDevice {
             adapter,
             device,
             queue,
-            capabilities,
+            mut capabilities,
             watch,
-        } = DeviceRecipe {
-            generation,
-            hardware: &self.hardware,
-            ..Default::default()
-        }
-        .open_with_wake(&self.instance, Some(&self.surface), move |generation| {
-            let _ = signal.send_event(UserEvent::DeviceLost(generation));
-        })
-        .await
-        .map_err(|error| error.to_string())?;
-        #[cfg(native_pinned_metal)]
-        let capabilities = {
-            let mut capabilities = capabilities;
-            capabilities.set_metal_preparation(self.metal_preparation.clone());
-            capabilities
+        } = if self.device_fault == Some(WindowDeviceFault::FailFirstDeviceRequest) {
+            let failed_once = AtomicBool::new(false);
+            recipe
+                .open_with_wake_adjusted(
+                    &self.instance,
+                    Some(&self.surface),
+                    move |generation| {
+                        let _ = signal.send_event(UserEvent::DeviceLost(generation));
+                    },
+                    move |descriptor| {
+                        if !failed_once.swap(true, Ordering::AcqRel) {
+                            descriptor.required_features |=
+                                wgpu::Features::EXPERIMENTAL_RAY_HIT_VERTEX_RETURN;
+                        }
+                    },
+                )
+                .await
+                .map_err(|error| error.to_string())?
+        } else {
+            recipe
+                .open_with_wake(&self.instance, Some(&self.surface), move |generation| {
+                    let _ = signal.send_event(UserEvent::DeviceLost(generation));
+                })
+                .await
+                .map_err(|error| error.to_string())?
         };
+        if self.device_fault == Some(WindowDeviceFault::HideAppleTileFacts) {
+            capabilities = capabilities.without_apple_tile_facts();
+        }
+        if self
+            .prefer_apple_tile_with
+            .iter()
+            .any(|&feature| capabilities.hardware_enabled(feature))
+        {
+            capabilities = capabilities.with_preferred_recipe(Recipe::AppleTile);
+        }
+        #[cfg(native_pinned_metal)]
+        capabilities.set_metal_preparation(self.metal_preparation.clone());
         let config = sdr_surface_config(&self.surface, &adapter, output.extent())
             .ok_or("no compatible SDR surface configuration")?;
         let edr = self.headroom.as_ref().and_then(|_| {

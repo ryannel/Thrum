@@ -103,7 +103,7 @@ pub use content::attach_cooked_scene_with_probe;
 #[cfg(all(feature = "proving", not(target_arch = "wasm32")))]
 pub use content::{CloudQualityError, apply_cloud_quality};
 #[cfg(not(target_arch = "wasm32"))]
-pub use content::{attach_cooked_scene, selected_setup};
+pub use content::{attach_cooked_scene, ray_traced_shadows_opt_in, selected_setup};
 #[cfg(feature = "proving")]
 pub use host::ExitEntities;
 #[cfg(not(target_arch = "wasm32"))]

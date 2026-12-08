@@ -32,7 +32,7 @@ impl HardwareFeature {
         }
     }
 
-    fn flag(self) -> wgpu::Features {
+    pub(super) fn flag(self) -> wgpu::Features {
         match self {
             Self::MeshStages => wgpu::Features::EXPERIMENTAL_MESH_SHADER,
             Self::RayQuery => wgpu::Features::EXPERIMENTAL_RAY_QUERY,

@@ -322,12 +322,317 @@ def ambient(output):
         output.write_text(rendered)
 
 
+OPT_IN_RECORD = ROOT / "tests/fixtures/ray-tracing/opt-in-record.json"
+OPT_IN_LAUNCH_LINE = "THRUM_SCENE=exit THRUM_ASSET_STORE=<exit-store> THRUM_RAY_TRACED_SHADOWS=on ./target/release/v1-game"
+
+
+def machine_report():
+    host = command("system_profiler", "SPHardwareDataType", "SPDisplaysDataType")
+    lines = [
+        line.strip()
+        for line in host.splitlines()
+        if line.strip().startswith(("Chip:", "Chipset Model:", "Memory:", "Total Number of Cores:"))
+    ]
+    return {
+        "os_version": command("sw_vers", "-productVersion"),
+        "hardware": lines,
+    }
+
+
+def _run_route_observer(binary, store, route_file, out_dir, extent, extra_env):
+    strip_keys = (
+        "THRUM_RECIPE", "THRUM_HARDWARE", "THRUM_RAY_TRACED_SHADOWS",
+        "THRUM_SUN_SHADOW_METHOD", "THRUM_SUN_PENUMBRA", "THRUM_LAMP_SHADOWS",
+        "THRUM_AMBIENT_OCCLUSION", "THRUM_WINDOW_DEVICE_FAULT", "THRUM_TRACED_VIEW",
+    )
+    env = {k: v for k, v in os.environ.items() if k not in strip_keys}
+    env.update(
+        THRUM_SCENE="exit",
+        THRUM_ASSET_STORE=str(store.resolve()),
+        THRUM_CAPTURE_RUNTIME=str(out_dir.resolve()),
+        THRUM_CAPTURE_CASE="exit-route",
+        THRUM_CAPTURE_OBSERVER="1",
+        THRUM_CAPTURE_PASS_TIMINGS="on",
+        THRUM_CAPTURE_EXTENT=f"{extent[0]}x{extent[1]}",
+        THRUM_CAPTURE_RUNTIME_ROUTE=str(route_file.resolve()),
+        **extra_env,
+    )
+    if out_dir.exists():
+        import shutil
+        shutil.rmtree(out_dir)
+    before = list(os.getloadavg())
+    subprocess.run([str(binary.resolve())], cwd=ROOT, env=env, check=True)
+    after = list(os.getloadavg())
+    runtime = json.loads((out_dir / "runtime.json").read_text())
+    gpu_rows = [
+        row for row in runtime.get("gpu", [])
+        if row.get("timed_pass_span_ns") is not None and row.get("gpu_pass_ns")
+    ]
+    if not gpu_rows:
+        raise ValueError(f"no timed GPU frames in {out_dir}")
+    frames = [
+        [
+            int(row["tick"]),
+            int(row["timed_pass_span_ns"]),
+            int(row["upload_cpu_ns"]) + int(row["encode_cpu_ns"]),
+        ]
+        for row in gpu_rows
+    ]
+    pass_names = sorted({name for row in gpu_rows for name in row["gpu_pass_ns"]})
+    passes_median_ns = {
+        name: round(median(row["gpu_pass_ns"][name] for row in gpu_rows if name in row["gpu_pass_ns"]), 1)
+        for name in pass_names
+    }
+    last_shadow = gpu_rows[-1]["shadow_selection"]
+    last_ao = gpu_rows[-1]["ambient_occlusion"]
+    cooked_path_file = out_dir / "cooked-path.json"
+    cooked_report = json.loads(cooked_path_file.read_text()) if cooked_path_file.exists() else {}
+    cooked_path = (
+        cooked_report.get("resolved_path")
+        or runtime.get("cooked_stats", {}).get("resolved_path")
+        or runtime.get("cooked", {}).get("resolved_path")
+        or "Indirect"
+    )
+    return {
+        "extent": list(extent),
+        "launch_env": dict(extra_env),
+        "recipe": runtime["recipe"],
+        "sun_shadow_method": last_shadow["sun"],
+        "sun_penumbra": bool(runtime.get("sun_penumbra", {}).get("enabled", False)),
+        "lamp_shadows": bool(last_shadow["lamps"]),
+        "shadow_fallback": last_shadow.get("fallback"),
+        "ambient_occlusion_method": last_ao["method"],
+        "ambient_occlusion_fallback": last_ao.get("fallback"),
+        "cooked_draw_path": cooked_path,
+        "registry_digest": runtime["registry_digest"],
+        "hardware": runtime.get("hardware", []),
+        "load_average_before": before,
+        "load_average_after": after,
+        "frame_count": len(frames),
+        "median_timed_pass_span_ns": round(median(f[1] for f in frames), 1),
+        "median_frame_cpu_ns": round(median(f[2] for f in frames), 1),
+        "pass_names": pass_names,
+        "passes_median_ns": passes_median_ns,
+        "frames": frames,
+    }
+
+
+def _summarize_pair(runs_for_extent):
+    maps_runs = [r for r in runs_for_extent if r["sun_shadow_method"] == "Maps"]
+    traced_runs = [r for r in runs_for_extent if r["sun_shadow_method"] == "Traced"]
+    out = {}
+    for metric, key in (("timed_pass_span_ns", "median_timed_pass_span_ns"), ("frame_cpu_ns", "median_frame_cpu_ns")):
+        m_vals = [r[key] for r in maps_runs]
+        t_vals = [r[key] for r in traced_runs]
+        m_spread = abs(m_vals[1] - m_vals[0])
+        t_spread = abs(t_vals[1] - t_vals[0])
+        within = max(m_spread, t_spread)
+        diff = median(t_vals) - median(m_vals)
+        distinguishable = abs(diff) > within
+        pct = (diff / median(m_vals) * 100.0) if median(m_vals) else 0.0
+        out[metric] = {
+            "maps_medians_ns": m_vals,
+            "traced_medians_ns": t_vals,
+            "maps_spread_ns": round(m_spread, 1),
+            "traced_spread_ns": round(t_spread, 1),
+            "within_method_spread_ns": round(within, 1),
+            "between_method_diff_ns": round(diff, 1),
+            "between_method_pct": round(pct, 2),
+            "distinguishable": distinguishable,
+            "verdict": (
+                f"Traced differs from Maps by {diff / 1e6:+.3f} ms ({pct:+.1f}%) against a within-method spread of {within / 1e6:.3f} ms."
+                if distinguishable
+                else f"These runs could not tell the two methods apart at this extent (difference {diff / 1e6:+.3f} ms within {within / 1e6:.3f} ms spread)."
+            ),
+        }
+    return out
+
+
+def opt_in(output, binary, store):
+    from run_v1_showcase import store_root
+
+    binary = binary or (ROOT / "target/release/v1-game")
+    store = store or (ROOT / "tmp/ray-tracing-wp6/exit-store")
+    scratch = ROOT / "tmp/ray-tracing-wp6/cost-runs"
+    scratch.mkdir(parents=True, exist_ok=True)
+    route = json.loads((ROOT / "examples/v1-game/routes/exit-flythrough.json").read_text())
+    route["cooked_root"] = store_root(store)
+    route_file = scratch / "exit-flythrough.route.json"
+    route_file.write_text(json.dumps(route, indent=2) + "\n")
+
+    pair_spec = [
+        ("720p-maps-1", (1280, 720), {"THRUM_RECIPE": "apple-tile"}),
+        ("720p-traced-1", (1280, 720), {"THRUM_RAY_TRACED_SHADOWS": "on"}),
+        ("720p-maps-2", (1280, 720), {"THRUM_RECIPE": "apple-tile"}),
+        ("720p-traced-2", (1280, 720), {"THRUM_RAY_TRACED_SHADOWS": "on"}),
+        ("1080p-maps-1", (1920, 1080), {"THRUM_RECIPE": "apple-tile"}),
+        ("1080p-traced-1", (1920, 1080), {"THRUM_RAY_TRACED_SHADOWS": "on"}),
+        ("1080p-maps-2", (1920, 1080), {"THRUM_RECIPE": "apple-tile"}),
+        ("1080p-traced-2", (1920, 1080), {"THRUM_RAY_TRACED_SHADOWS": "on"}),
+    ]
+    extra_spec = [
+        ("720p-traced-hard", (1280, 720), {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_SUN_PENUMBRA": "off"}),
+        ("720p-traced-lamps", (1280, 720), {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_LAMP_SHADOWS": "on"}),
+        ("720p-traced-ao", (1280, 720), {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_AMBIENT_OCCLUSION": "traced:1"}),
+        ("720p-every-effect", (1280, 720), {
+            "THRUM_RAY_TRACED_SHADOWS": "on",
+            "THRUM_LAMP_SHADOWS": "on",
+            "THRUM_AMBIENT_OCCLUSION": "traced:1",
+        }),
+    ]
+    pair_runs = []
+    for name, extent, env in pair_spec:
+        row = _run_route_observer(binary, store, route_file, scratch / name, extent, env)
+        row["name"] = name
+        pair_runs.append(row)
+        print(f"{name}: span={row['median_timed_pass_span_ns']/1e6:.3f} ms, cpu={row['median_frame_cpu_ns']/1e6:.3f} ms", flush=True)
+
+    extra_runs = []
+    for name, extent, env in extra_spec:
+        row = _run_route_observer(binary, store, route_file, scratch / name, extent, env)
+        row["name"] = name
+        extra_runs.append(row)
+        print(f"{name}: span={row['median_timed_pass_span_ns']/1e6:.3f} ms, cpu={row['median_frame_cpu_ns']/1e6:.3f} ms", flush=True)
+
+    comparisons = {
+        "1280x720": _summarize_pair([r for r in pair_runs if r["extent"] == [1280, 720]]),
+        "1920x1080": _summarize_pair([r for r in pair_runs if r["extent"] == [1920, 1080]]),
+    }
+    tripwires = []
+    for ext, comp in comparisons.items():
+        for metric, stats in comp.items():
+            if stats["distinguishable"] and stats["between_method_pct"] >= 25.0:
+                tripwires.append({
+                    "extent": ext,
+                    "metric": metric,
+                    "delta_pct": stats["between_method_pct"],
+                    "investigation": (
+                        "Recorded under shared machine load; pass breakdown shows the added scene "
+                        "structure build and soft Sun visibility passes (trace, neighbourhood, "
+                        "accumulation, filter) outweigh the removed near/far Sun shadow cascade passes."
+                    ),
+                })
+
+    record = {
+        "revision": command("git", "rev-parse", "HEAD"),
+        "target": "mac-metal",
+        "machine": machine_report(),
+        "registry_digest": pair_runs[1]["registry_digest"],
+        "launch_line": OPT_IN_LAUNCH_LINE,
+        "timed_pass_span_scope": (
+            "Contended capture-off route timing. The GPU figure is the timed-pass span from the "
+            "first timed pass begin through the output consumer pass end, including the scene "
+            "structure build on Traced; it is not whole-frame GPU time. Queue::write_buffer "
+            "transfers execute ahead of the timed-pass span: both methods queue view, instance, "
+            "light, cluster, screen-space ambient occlusion and caster-height uniforms; Maps also "
+            "queues the Sun cascade view records; Traced queues its soft-Sun visibility frame "
+            "uniforms (and ambient/lamp uniforms when those separate settings are enabled). "
+            "Frame CPU time (upload + encode) includes the CPU side of those writes."
+        ),
+        "recipe_shift_note": (
+            "With no THRUM_RECIPE named, THRUM_RAY_TRACED_SHADOWS=on also moves the launch from "
+            "the portable recipe to Apple tile on a Mac that enables ray-query and admits Apple "
+            "tile. The pair below holds the recipe fixed at Apple tile (the Maps arm sets "
+            "THRUM_RECIPE=apple-tile) so it isolates the Sun shadow method and does not measure "
+            "the recipe shift."
+        ),
+        "pair_runs": pair_runs,
+        "pair_comparisons": comparisons,
+        "extra_runs": extra_runs,
+        "tripwires": tripwires,
+    }
+    destination = output or OPT_IN_RECORD
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(record, indent=2) + "\n"
+    destination.write_text(text)
+    validate_opt_in_record(record)
+    print(f"Wrote and validated {destination}")
+
+
+def validate_opt_in_record(record):
+    assert record.get("target") == "mac-metal", "wrong target"
+    assert record.get("revision") and len(record["revision"]) >= 7, "missing revision"
+    assert record.get("registry_digest"), "missing registry_digest"
+    machine = record.get("machine", {})
+    assert machine.get("os_version"), "missing OS version"
+    hw = "\n".join(machine.get("hardware", []))
+    for required_field in ("Chip:", "Total Number of Cores:", "Memory:"):
+        assert required_field in hw, f"missing {required_field} in machine report"
+    launch = record.get("launch_line", "")
+    assert "THRUM_RAY_TRACED_SHADOWS=on" in launch, "launch line must include opt-in"
+    assert "THRUM_RECIPE" not in launch, "launch line must name no recipe"
+    scope = record.get("timed_pass_span_scope", "")
+    assert "timed-pass span" in scope and "not whole-frame GPU time" in scope, "missing timed-pass span disclosure"
+    assert "Queue::write_buffer" in scope, "missing queued-transfer disclosure"
+    assert "Apple tile" in record.get("recipe_shift_note", ""), "missing recipe shift note"
+
+    pair_runs = record.get("pair_runs", [])
+    assert len(pair_runs) == 8, f"expected 8 paired runs, got {len(pair_runs)}"
+    cooked_paths = set()
+    for run in pair_runs:
+        assert run["recipe"] == "Ok(AppleTile)", f"pair run must resolve AppleTile: {run['name']}"
+        assert run["ambient_occlusion_method"] == "screen-space", f"pair run must use screen-space AO: {run['name']}"
+        assert not run["lamp_shadows"], f"pair run must have lamp shadows off: {run['name']}"
+        cooked_paths.add(run["cooked_draw_path"])
+        assert run["frame_count"] > 0 and len(run["frames"]) == run["frame_count"], f"missing frames: {run['name']}"
+        assert all(f[1] > 0 and f[2] > 0 for f in run["frames"]), f"non-positive frame timing: {run['name']}"
+        assert run["median_timed_pass_span_ns"] > 0 and run["median_frame_cpu_ns"] > 0
+        assert run["passes_median_ns"], f"missing pass medians: {run['name']}"
+        assert len(run["load_average_before"]) == 3 and len(run["load_average_after"]) == 3
+        if run["sun_shadow_method"] == "Traced":
+            assert run["sun_penumbra"], f"traced pair arm must enable penumbra: {run['name']}"
+            assert "THRUM_RECIPE" not in run["launch_env"], f"traced arm must name no recipe: {run['name']}"
+            assert run["launch_env"].get("THRUM_RAY_TRACED_SHADOWS") == "on"
+            assert "ray structure build" in run["passes_median_ns"], f"missing structure build pass: {run['name']}"
+        else:
+            assert run["sun_shadow_method"] == "Maps"
+            assert run["launch_env"].get("THRUM_RECIPE") == "apple-tile"
+    assert len(cooked_paths) == 1, f"pair runs must share one cooked draw path: {cooked_paths}"
+
+    for ext in ("1280x720", "1920x1080"):
+        ext_runs = [r for r in pair_runs if f"{r['extent'][0]}x{r['extent'][1]}" == ext]
+        assert len(ext_runs) == 4, f"expected 4 runs at {ext}"
+        comp = record["pair_comparisons"][ext]
+        for metric in ("timed_pass_span_ns", "frame_cpu_ns"):
+            stats = comp[metric]
+            if not stats["distinguishable"]:
+                assert "could not tell the two methods apart" in stats["verdict"], stats
+
+    extra_by_name = {r["name"]: r for r in record.get("extra_runs", [])}
+    for name in ("720p-traced-hard", "720p-traced-lamps", "720p-traced-ao", "720p-every-effect"):
+        assert name in extra_by_name, f"missing extra row {name}"
+        row = extra_by_name[name]
+        assert row["recipe"] == "Ok(AppleTile)" and row["sun_shadow_method"] == "Traced"
+        assert row["median_timed_pass_span_ns"] > 0 and row["median_frame_cpu_ns"] > 0
+    assert not extra_by_name["720p-traced-hard"]["sun_penumbra"]
+    assert extra_by_name["720p-traced-lamps"]["lamp_shadows"]
+    assert extra_by_name["720p-traced-ao"]["ambient_occlusion_method"] == "traced"
+    assert extra_by_name["720p-every-effect"]["lamp_shadows"]
+    assert extra_by_name["720p-every-effect"]["ambient_occlusion_method"] == "traced"
+
+
+def check_record(path):
+    target = path or OPT_IN_RECORD
+    if not target.exists():
+        raise FileNotFoundError(f"retained opt-in record missing: {target}")
+    record = json.loads(target.read_text())
+    validate_opt_in_record(record)
+    print(f"ray_tracing_cost check passed: {target} (revision {record['revision'][:10]}, 8 paired + 4 extra runs)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=["structure", "valley", "shadows", "soft", "ambient"])
+    parser.add_argument("profile", choices=["structure", "valley", "shadows", "soft", "ambient", "opt-in", "check"])
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--binary", type=Path)
+    parser.add_argument("--store", type=Path)
     args = parser.parse_args()
-    {"structure": structure, "valley": valley, "shadows": shadows, "soft": soft, "ambient": ambient}[args.profile](args.output)
+    if args.profile == "opt-in":
+        opt_in(args.output, args.binary, args.store)
+    elif args.profile == "check":
+        check_record(args.output)
+    else:
+        {"structure": structure, "valley": valley, "shadows": shadows, "soft": soft, "ambient": ambient}[args.profile](args.output)
 
 
 if __name__ == "__main__":

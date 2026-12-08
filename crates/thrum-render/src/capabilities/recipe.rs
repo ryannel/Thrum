@@ -33,23 +33,28 @@ impl std::fmt::Display for RecipeError {
 
 impl std::error::Error for RecipeError {}
 
-pub(super) fn resolve(
+pub(super) fn resolve_with_preference(
     backend: wgpu::Backend,
     unified: Option<bool>,
     transient: Option<bool>,
     requested: Option<&str>,
-) -> Result<Recipe, RecipeError> {
+    preferred: Option<Recipe>,
+) -> (Result<Recipe, RecipeError>, Option<RecipeError>) {
+    let apple_tile_admitted =
+        backend == wgpu::Backend::Metal && unified == Some(true) && transient == Some(true);
     match requested {
-        None | Some("portable") => Ok(Recipe::Portable),
-        Some("apple-tile")
-            if backend == wgpu::Backend::Metal
-                && unified == Some(true)
-                && transient == Some(true) =>
-        {
-            Ok(Recipe::AppleTile)
-        }
-        Some("apple-tile") => Err(RecipeError::UnsupportedAppleTile),
-        Some(_) => Err(RecipeError::InvalidOverride),
+        Some("portable") => (Ok(Recipe::Portable), None),
+        Some("apple-tile") if apple_tile_admitted => (Ok(Recipe::AppleTile), None),
+        Some("apple-tile") => (Err(RecipeError::UnsupportedAppleTile), None),
+        Some(_) => (Err(RecipeError::InvalidOverride), None),
+        None => match preferred {
+            Some(Recipe::AppleTile) if apple_tile_admitted => (Ok(Recipe::AppleTile), None),
+            Some(Recipe::AppleTile) => (
+                Ok(Recipe::Portable),
+                Some(RecipeError::UnsupportedAppleTile),
+            ),
+            None | Some(Recipe::Portable) => (Ok(Recipe::Portable), None),
+        },
     }
 }
 
@@ -66,30 +71,78 @@ mod tests {
         ] {
             for unified in [None, Some(false), Some(true)] {
                 for transient in [None, Some(false), Some(true)] {
-                    assert_eq!(
-                        resolve(backend, unified, transient, None),
-                        Ok(Recipe::Portable)
-                    );
-                    assert_eq!(
-                        resolve(backend, unified, transient, Some("portable")),
-                        Ok(Recipe::Portable)
-                    );
-                    let expected = if backend == wgpu::Backend::Metal
+                    let apple_ok = backend == wgpu::Backend::Metal
                         && unified == Some(true)
-                        && transient == Some(true)
-                    {
-                        Ok(Recipe::AppleTile)
+                        && transient == Some(true);
+                    assert_eq!(
+                        resolve_with_preference(backend, unified, transient, None, None),
+                        (Ok(Recipe::Portable), None)
+                    );
+                    assert_eq!(
+                        resolve_with_preference(
+                            backend,
+                            unified,
+                            transient,
+                            None,
+                            Some(Recipe::Portable)
+                        ),
+                        (Ok(Recipe::Portable), None)
+                    );
+                    let expected_preferred = if apple_ok {
+                        (Ok(Recipe::AppleTile), None)
                     } else {
-                        Err(RecipeError::UnsupportedAppleTile)
+                        (
+                            Ok(Recipe::Portable),
+                            Some(RecipeError::UnsupportedAppleTile),
+                        )
                     };
                     assert_eq!(
-                        resolve(backend, unified, transient, Some("apple-tile")),
-                        expected
+                        resolve_with_preference(
+                            backend,
+                            unified,
+                            transient,
+                            None,
+                            Some(Recipe::AppleTile)
+                        ),
+                        expected_preferred
                     );
-                    assert_eq!(
-                        resolve(backend, unified, transient, Some("invalid")),
-                        Err(RecipeError::InvalidOverride)
-                    );
+                    for preferred in [None, Some(Recipe::Portable), Some(Recipe::AppleTile)] {
+                        assert_eq!(
+                            resolve_with_preference(
+                                backend,
+                                unified,
+                                transient,
+                                Some("portable"),
+                                preferred
+                            ),
+                            (Ok(Recipe::Portable), None)
+                        );
+                        let expected_named = if apple_ok {
+                            Ok(Recipe::AppleTile)
+                        } else {
+                            Err(RecipeError::UnsupportedAppleTile)
+                        };
+                        assert_eq!(
+                            resolve_with_preference(
+                                backend,
+                                unified,
+                                transient,
+                                Some("apple-tile"),
+                                preferred
+                            ),
+                            (expected_named, None)
+                        );
+                        assert_eq!(
+                            resolve_with_preference(
+                                backend,
+                                unified,
+                                transient,
+                                Some("invalid"),
+                                preferred
+                            ),
+                            (Err(RecipeError::InvalidOverride), None)
+                        );
+                    }
                 }
             }
         }

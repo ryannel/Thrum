@@ -38,6 +38,14 @@ pub(crate) trait RuntimeSetup {
     #[cfg(target_os = "macos")]
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest];
     #[cfg(target_os = "macos")]
+    fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
+        &[]
+    }
+    #[cfg(target_os = "macos")]
+    fn window_device_fault(&self) -> Option<thrum_app::WindowDeviceFault> {
+        None
+    }
+    #[cfg(target_os = "macos")]
     fn world(&self) -> Option<&dyn thrum_app::WorldLink>;
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
@@ -102,6 +110,16 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
     #[cfg(target_os = "macos")]
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
         self.0.hardware_requests()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
+        self.0.prefer_apple_tile_with()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn window_device_fault(&self) -> Option<thrum_app::WindowDeviceFault> {
+        self.0.window_device_fault()
     }
 
     #[cfg(target_os = "macos")]

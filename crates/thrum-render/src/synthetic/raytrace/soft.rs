@@ -379,6 +379,11 @@ impl SoftSun {
         self.settings.knobs()[0].value != 0
     }
 
+    #[cfg(feature = "creation-counters")]
+    pub(crate) fn last_valid(&self) -> bool {
+        self.submitted.as_ref().is_some_and(|sample| sample.valid)
+    }
+
     fn frame(
         &self,
         view: &SyntheticView,

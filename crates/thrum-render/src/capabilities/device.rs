@@ -106,6 +106,22 @@ impl DeviceRecipe<'_> {
         surface: Option<&wgpu::Surface<'_>>,
         wake: impl Fn(u64) + Send + 'static,
     ) -> Result<OpenedDevice, HardwareLaunchError> {
+        self.open_with_wake_adjusted(instance, surface, wake, |_| {})
+            .await
+    }
+
+    /// Open a device, notify on loss, and allow a diagnostic adjustment to each
+    /// device descriptor (for example, exercising preferred-hardware retry).
+    ///
+    /// # Errors
+    /// Reports an invalid restriction or a hardware, adapter or device failure.
+    pub async fn open_with_wake_adjusted(
+        &self,
+        instance: &wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+        wake: impl Fn(u64) + Send + 'static,
+        adjust: impl Fn(&mut wgpu::DeviceDescriptor<'static>),
+    ) -> Result<OpenedDevice, HardwareLaunchError> {
         let options = wgpu::RequestAdapterOptions {
             compatible_surface: surface,
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -114,7 +130,7 @@ impl DeviceRecipe<'_> {
         self.open_from(
             async || instance.request_adapter(&options).await,
             wake,
-            |_| {},
+            adjust,
         )
         .await
     }

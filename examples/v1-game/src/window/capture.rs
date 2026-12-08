@@ -56,6 +56,7 @@ pub(super) fn run(
     status: super::StatusCapture,
     menu_state: Option<String>,
     hardware: Vec<super::HardwareRequest>,
+    prefer_apple_tile_with: Vec<super::HardwareFeature>,
 ) -> Result<(), String> {
     if !matches!(
         scenario,
@@ -122,6 +123,7 @@ pub(super) fn run(
                 status,
                 menu_state.as_deref(),
                 &hardware,
+                &prefer_apple_tile_with,
             ))
         })
         .map_err(|e| e.to_string())?
@@ -1004,6 +1006,7 @@ async fn record(
     status: super::StatusCapture,
     menu_state: Option<&str>,
     hardware: &[super::HardwareRequest],
+    prefer_apple_tile_with: &[super::HardwareFeature],
 ) -> Result<(), String> {
     let mode = capture_mode(scenario)?;
     let mut admission = admission::Admission::new(wait, hold_full, &mode)?;
@@ -1012,8 +1015,13 @@ async fn record(
     let parity_checkpoint = renderer_parity_requested();
     let active_pacing = active_pacing()?;
     let instance = metal_instance();
-    let (adapter, device, queue, capabilities) =
-        metal_device(&instance, FIRST_DEVICE_GENERATION, hardware).await?;
+    let (adapter, device, queue, capabilities) = metal_device(
+        &instance,
+        FIRST_DEVICE_GENERATION,
+        hardware,
+        prefer_apple_tile_with,
+    )
+    .await?;
     let (game, preview) = capture_game(output, scenario, capture_output, menu_state)?;
     let mut driver = Offscreen::new(game, &device, &capabilities, &queue, extent)
         .map_err(|error| error.to_string())?;
@@ -1708,6 +1716,9 @@ fn write_runtime_report(
             });
         }
     }
+    if let Some(declined) = capabilities.preferred_recipe_declined() {
+        result["preferred_recipe_declined"] = json!(format!("{declined:?}"));
+    }
     if !capabilities.hardware().is_empty() {
         result["hardware"] = json!(
             capabilities
@@ -1789,12 +1800,13 @@ async fn metal_device(
     instance: &wgpu::Instance,
     generation: u64,
     hardware: &[super::HardwareRequest],
+    prefer_apple_tile_with: &[super::HardwareFeature],
 ) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue, DeviceCapabilities), String> {
     let OpenedDevice {
         adapter,
         device,
         queue,
-        capabilities,
+        mut capabilities,
         ..
     } = DeviceRecipe {
         generation,
@@ -1804,6 +1816,13 @@ async fn metal_device(
     .open(instance, None)
     .await
     .map_err(|error| error.to_string())?;
+    if prefer_apple_tile_with
+        .iter()
+        .any(|&feature| capabilities.hardware_enabled(feature))
+    {
+        capabilities =
+            capabilities.with_preferred_recipe(thrum_render::capabilities::Recipe::AppleTile);
+    }
     Ok((adapter, device, queue, capabilities))
 }
 

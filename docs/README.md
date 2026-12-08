@@ -6,6 +6,7 @@ whole engine, contracts and selected initial mechanisms. [Repository layout](REP
 `thrum-transport`.
 
 [Rain and puddles](sdk/rain.md) covers authoring a sheltered yard, publishing its rain tick and enabling the water capabilities.
+[Ray-traced shadows and ambient occlusion](RAY-TRACING.md) covers opting a Mac launch into ray queries, scene requests, fallback behaviour, measured costs and limits.
 
 [Evidence](../.orchestrate/evidence/README.md) contains dated supporting reports, which can be superseded by the
 current specifications. [Import provenance](provenance/IMPORT.md) explains source history and hashes.

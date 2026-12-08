@@ -286,28 +286,167 @@ def soft_capture(argv):
 
 
 
+def ensure_release_binary(binary):
+    if binary.exists():
+        return
+    subprocess.run(
+        ["cargo", "build", "--locked", "--offline", "--release", "-p", "v1-game"],
+        cwd=ROOT,
+        check=True,
+    )
+
+
+def ensure_exit_store(store):
+    if (store / "HEAD").exists():
+        return
+    store.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["cargo", "run", "--locked", "--offline", "--release", "-p", "thrum-cook", "--",
+         "cook", "examples/v1-game/assets/exit", str(store)],
+        cwd=ROOT,
+        check=True,
+    )
+
+
+def parse_window_report(stdout):
+    line = next(
+        (row.strip() for row in reversed(stdout.splitlines()) if "shadow_selection=" in row and "recipe=" in row),
+        None,
+    )
+    if line is None:
+        raise ValueError(f"missing Mac window frames report in stdout:\n{stdout}")
+    fields = {}
+    for part in line.split("; "):
+        if "=" in part:
+            key, value = part.split("=", 1)
+            fields[key.strip()] = value.strip()
+    return line, fields
+
+
+def launch_proof(binary, store):
+    ensure_release_binary(binary)
+    ensure_exit_store(store)
+    strip_keys = (
+        "THRUM_RECIPE", "THRUM_HARDWARE", "THRUM_RAY_TRACED_SHADOWS",
+        "THRUM_SUN_SHADOW_METHOD", "THRUM_SUN_PENUMBRA", "THRUM_LAMP_SHADOWS",
+        "THRUM_AMBIENT_OCCLUSION", "THRUM_WINDOW_DEVICE_FAULT", "THRUM_TRACED_VIEW",
+    )
+    base_env = {k: v for k, v in os.environ.items() if k not in strip_keys}
+    base_env.update(
+        THRUM_SCENE="exit",
+        THRUM_ASSET_STORE=str(store.resolve()),
+        THRUM_V1_FRAMES="3",
+    )
+    cases = [
+        ("opt-in", {"THRUM_RAY_TRACED_SHADOWS": "on"}),
+        ("opt-in-portable", {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_RECIPE": "portable"}),
+        ("opt-in-no-apple-tile", {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_WINDOW_DEVICE_FAULT": "hide-apple-tile"}),
+        ("opt-in-no-ray-offer", {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_WINDOW_DEVICE_FAULT": "hide-ray-query"}),
+        ("opt-in-device-retry", {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_WINDOW_DEVICE_FAULT": "fail-first-device"}),
+        ("no-selection", {}),
+    ]
+    from background_launch import virtual_display
+
+    results = {}
+    with virtual_display(base_env) as (display_env, _receipt):
+        for name, extra in cases:
+            env = dict(display_env, **extra)
+            proc = subprocess.run(
+                [str(binary.resolve())],
+                cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                timeout=120,
+            )
+            if proc.returncode != 0:
+                raise ValueError(f"launch case {name!r} failed (exit {proc.returncode}):\n{proc.stdout}")
+            raw_line, fields = parse_window_report(proc.stdout)
+            presented = int(fields.get("presented", "0"))
+            if presented < 1:
+                raise ValueError(f"launch case {name!r} presented 0 frames: {raw_line}")
+            results[name] = {"env": extra, "fields": fields, "report": raw_line}
+
+    base = results["no-selection"]["fields"]
+    assert base["recipe"] == "Ok(Portable)", base
+    assert base["preferred_recipe_declined"] == "None", base
+    assert base["hardware"] == "[]", base
+    assert base["ray_query_enabled"] == "false", base
+    assert base["sun_penumbra"] == "false", base
+    assert "sun: Maps" in base["shadow_selection"] and "fallback: None" in base["shadow_selection"], base
+
+    opt_in = results["opt-in"]["fields"]
+    assert opt_in["recipe"] == "Ok(AppleTile)", opt_in
+    assert opt_in["preferred_recipe_declined"] == "None", opt_in
+    assert opt_in["ray_query_enabled"] == "true", opt_in
+    assert opt_in["sun_penumbra"] == "true", opt_in
+    assert "sun: Traced" in opt_in["shadow_selection"] and "fallback: None" in opt_in["shadow_selection"], opt_in
+    assert "lamps: false" in opt_in["shadow_selection"], opt_in
+    assert "method: Some(ScreenSpace)" in opt_in["ambient_occlusion"], opt_in
+
+    portable = results["opt-in-portable"]["fields"]
+    assert portable["recipe"] == "Ok(Portable)", portable
+    assert portable["preferred_recipe_declined"] == "None", portable
+    assert portable["sun_penumbra"] == "false", portable
+    assert "sun: Maps" in portable["shadow_selection"] and "fallback: Some(UnsupportedRecipe)" in portable["shadow_selection"], portable
+
+    no_apple = results["opt-in-no-apple-tile"]["fields"]
+    assert no_apple["recipe"] == "Ok(Portable)", no_apple
+    assert no_apple["preferred_recipe_declined"] == "Some(UnsupportedAppleTile)", no_apple
+    assert no_apple["sun_penumbra"] == "false", no_apple
+    assert "sun: Maps" in no_apple["shadow_selection"] and "fallback: Some(UnsupportedRecipe)" in no_apple["shadow_selection"], no_apple
+
+    no_offer = results["opt-in-no-ray-offer"]["fields"]
+    assert no_offer["recipe"] == base["recipe"], no_offer
+    assert no_offer["preferred_recipe_declined"] == "None", no_offer
+    assert no_offer["ray_query_enabled"] == "false", no_offer
+    assert no_offer["enabled_features"] == base["enabled_features"], (no_offer["enabled_features"], base["enabled_features"])
+    assert "does not offer" in no_offer["hardware"], no_offer["hardware"]
+    assert "sun: Maps" in no_offer["shadow_selection"] and "fallback: Some(MissingRayQuery)" in no_offer["shadow_selection"], no_offer
+
+    retry = results["opt-in-device-retry"]["fields"]
+    assert retry["recipe"] == base["recipe"], retry
+    assert retry["preferred_recipe_declined"] == "None", retry
+    assert retry["ray_query_enabled"] == "false", retry
+    assert retry["enabled_features"] == base["enabled_features"], (retry["enabled_features"], base["enabled_features"])
+    assert "device request with preferred hardware failed" in retry["hardware"], retry["hardware"]
+    assert "sun: Maps" in retry["shadow_selection"] and "fallback: Some(MissingRayQuery)" in retry["shadow_selection"], retry
+
+    return {
+        "revision": command("git", "rev-parse", "HEAD"),
+        "target": "mac-metal",
+        "proof": "launch",
+        "binary": str(binary),
+        "cases": results,
+    }
+
+
 def main():
     if sys.argv[1:2] == ["soft-capture"]:
         soft_capture(sys.argv[2:])
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=["edit", "casters", "lifecycle", "demand", "stills",
-                                         "contributions", "sun-out", "shadow-stills", "shadow-motion"])
+                                         "contributions", "sun-out", "shadow-stills", "shadow-motion", "launch"])
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--binary", type=Path, default=Path("target/debug/v1-game"))
+    parser.add_argument("--binary", type=Path)
     parser.add_argument("--store", type=Path)
     parser.add_argument("--lamp-store", type=Path)
     args = parser.parse_args()
-    if args.case == "stills":
+    if args.case == "launch":
+        binary = args.binary or (ROOT / "target/release/v1-game")
+        store = args.store or (ROOT / "tmp/ray-tracing-wp6/exit-store")
+        result = launch_proof(binary, store)
+        destination = args.output
+    elif args.case == "stills":
+        binary = args.binary or Path("target/debug/v1-game")
         if args.output is None or args.store is None:
             parser.error("stills requires a T2 output directory and the cooked valley store")
-        result = capture(args.output, args.binary, args.store)
+        result = capture(args.output, binary, args.store)
         destination = args.output / "capture.json"
     elif args.case in ("shadow-stills", "shadow-motion"):
+        binary = args.binary or Path("target/debug/v1-game")
         motion = args.case == "shadow-motion"
         if args.output is None or args.store is None or (not motion and args.lamp_store is None):
             parser.error("shadow capture needs an output folder, an exit store and, for stills, a valley lamp store")
-        result = shadow_capture(args.output, args.binary, args.store, args.lamp_store, motion)
+        result = shadow_capture(args.output, binary, args.store, args.lamp_store, motion)
         if result is None:
             return
         destination = args.output / "capture.json"

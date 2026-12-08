@@ -194,6 +194,61 @@ fn occlusion_launch_value(route: Option<&str>) -> Result<Option<String>, String>
     }
 }
 
+/// Invalid value for `THRUM_RAY_TRACED_SHADOWS`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RayOptInError;
+
+impl std::fmt::Display for RayOptInError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("THRUM_RAY_TRACED_SHADOWS must be off or on")
+    }
+}
+
+impl std::error::Error for RayOptInError {}
+
+/// Whether the single launch opt-in for ray-traced Sun shadows is enabled.
+///
+/// # Errors
+/// Refuses any value other than `off` or `on`.
+pub fn ray_traced_shadows_opt_in() -> Result<bool, RayOptInError> {
+    match launch_value("THRUM_RAY_TRACED_SHADOWS").as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("off") => Ok(false),
+        Ok("on") => Ok(true),
+        _ => Err(RayOptInError),
+    }
+}
+
+fn selected_sun_shadow() -> Result<(thrum_render::synthetic::SunShadowMethod, bool), String> {
+    let ray_opt_in = ray_traced_shadows_opt_in().map_err(|error| error.to_string())?;
+    #[cfg(feature = "proving")]
+    let method = match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
+        Err(std::env::VarError::NotPresent) if ray_opt_in => {
+            thrum_render::synthetic::SunShadowMethod::Traced
+        }
+        Err(std::env::VarError::NotPresent) | Ok("maps") => {
+            thrum_render::synthetic::SunShadowMethod::Maps
+        }
+        Ok("traced") => thrum_render::synthetic::SunShadowMethod::Traced,
+        _ => return Err("THRUM_SUN_SHADOW_METHOD must be maps or traced".to_owned()),
+    };
+    #[cfg(not(feature = "proving"))]
+    let method = if ray_opt_in {
+        thrum_render::synthetic::SunShadowMethod::Traced
+    } else {
+        thrum_render::synthetic::SunShadowMethod::Maps
+    };
+    #[cfg(feature = "proving")]
+    let penumbra = match launch_value("THRUM_SUN_PENUMBRA").as_deref() {
+        Err(std::env::VarError::NotPresent) => ray_opt_in,
+        Ok("off") => false,
+        Ok("on") => true,
+        _ => return Err("THRUM_SUN_PENUMBRA must be off or on".to_owned()),
+    };
+    #[cfg(not(feature = "proving"))]
+    let penumbra = ray_opt_in;
+    Ok((method, penumbra))
+}
+
 /// Select the native game's authored scene and optional capabilities.
 /// # Errors
 /// Refuses unsupported launch settings.
@@ -271,6 +326,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             );
         }
     };
+    let (sun_shadow_method, sun_penumbra) = selected_sun_shadow()?;
     Ok(crate::GameSetup {
         rain: selected_rain(content)?,
         #[cfg(feature = "proving")]
@@ -327,20 +383,8 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             _ => return Err("THRUM_TRACED_VIEW must be off or on".to_owned()),
         },
         sun_shadow_profile: None,
-        #[cfg(feature = "proving")]
-        sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("maps") => {
-                thrum_render::synthetic::SunShadowMethod::Maps
-            }
-            Ok("traced") => thrum_render::synthetic::SunShadowMethod::Traced,
-            _ => return Err("THRUM_SUN_SHADOW_METHOD must be maps or traced".to_owned()),
-        },
-        #[cfg(feature = "proving")]
-        sun_penumbra: match launch_value("THRUM_SUN_PENUMBRA").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("off") => false,
-            Ok("on") => true,
-            _ => return Err("THRUM_SUN_PENUMBRA must be off or on".to_owned()),
-        },
+        sun_shadow_method,
+        sun_penumbra,
         #[cfg(feature = "proving")]
         sun_proof_geometry: match launch_value("THRUM_SUN_PROOF_GEOMETRY").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("off") => crate::SunProofGeometry::Off,

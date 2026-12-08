@@ -72,6 +72,8 @@ pub(in crate::synthetic) struct Pipelines {
 struct Sample {
     target: Arc<()>,
     drawn: [u32; 2],
+    #[cfg(feature = "creation-counters")]
+    valid: bool,
 }
 
 pub(in crate::synthetic) struct Ambient {
@@ -341,12 +343,19 @@ impl Ambient {
         self.pending = stride.map(|_| Sample {
             target: Arc::clone(&target.history.identity),
             drawn,
+            #[cfg(feature = "creation-counters")]
+            valid,
         });
     }
 
     pub(in crate::synthetic) fn submitted(&mut self) {
         self.submitted = self.pending.take();
         self.phase = self.phase.wrapping_add(1);
+    }
+
+    #[cfg(feature = "creation-counters")]
+    pub(crate) fn last_valid(&self) -> bool {
+        self.submitted.as_ref().is_some_and(|sample| sample.valid)
     }
 }
 

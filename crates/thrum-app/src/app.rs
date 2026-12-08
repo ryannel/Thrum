@@ -207,6 +207,7 @@ struct App<G: Game> {
     timing_policy: TimingPolicy,
     profiler_title_at: Duration,
     adapter_name: String,
+    device_report: String,
     error: Option<String>,
     closed_by_user: bool,
     qualification: Option<qualification::Pan>,
@@ -551,6 +552,7 @@ impl<G: WindowGame + 'static> App<G> {
             timing_policy: TimingPolicy::Profiler,
             profiler_title_at: Duration::ZERO,
             adapter_name: String::new(),
+            device_report: String::new(),
             error: None,
             closed_by_user: false,
             qualification: None,
@@ -969,6 +971,8 @@ impl<G: WindowGame + 'static> App<G> {
             instance,
             surface,
             hardware: self.game.hardware_requests().to_vec(),
+            prefer_apple_tile_with: self.game.prefer_apple_tile_with().to_vec(),
+            device_fault: self.game.window_device_fault(),
             #[cfg(native_pinned_metal)]
             metal_preparation: self.config.metal_preparation.clone(),
             headroom: self
@@ -1047,6 +1051,20 @@ impl<G: WindowGame + 'static> App<G> {
         self.thermal_states[thermal_state() as usize] = true;
         self.start_display_link(wake)?;
         self.adapter_name.clone_from(&gpu.adapter_name);
+        let sun_penumbra = host
+            .quality_knobs()
+            .iter()
+            .any(|knob| knob.name == "Sun penumbra" && knob.value != 0);
+        self.device_report = format!(
+            "recipe={:?}; preferred_recipe_declined={:?}; hardware={:?}; ray_query_enabled={}; enabled_features={:?}; registry_digest={}; sun_penumbra={sun_penumbra}",
+            gpu.capabilities.recipe(),
+            gpu.capabilities.preferred_recipe_declined(),
+            gpu.capabilities.hardware(),
+            gpu.capabilities
+                .hardware_enabled(thrum_render::capabilities::HardwareFeature::RayQuery),
+            gpu.capabilities.features(),
+            gpu.capabilities.registry_digest(),
+        );
         self.surface_format = Some(gpu.config.format);
         self.surface_extent = [gpu.config.width, gpu.config.height];
         self.render = Some(render_actor::start::<G>(
@@ -1625,8 +1643,11 @@ impl<G: WindowGame + 'static> App<G> {
             ),
         };
         let shadows = presented.last().map(|sample| sample.shadow_selection);
-        let culling =
-            format!("{culling}; culling_selection={selection:?}; shadow_selection={shadows:?}");
+        let ambient = presented.last().map(|sample| sample.ambient_occlusion);
+        let culling = format!(
+            "{culling}; culling_selection={selection:?}; shadow_selection={shadows:?}; ambient_occlusion={ambient:?}; {}",
+            self.device_report
+        );
         Ok(format!(
             "adapter={}; surface={:?} {}x{}; presented={}; callbacks={}; display_link_callbacks={}; late_target_evaluations={}; invalid_target_evaluations={}; clamped_target_evaluations={}; committed_ticks={}; unavailable={}; occluded={}; surface_faults={}; dropped_surface={}; dropped_views={}; dropped_stale_views={}; dropped_reports={}; callback wall p50/p95={:.3}/{:.3} ms; render-worker wall p50/p95={:.3}/{:.3} ms; drawable-acquire wall p50/p95={:.3}/{:.3} ms; tick CPU p50/p95={:.3}/{:.3} us; live-view CPU p50/p95={:.3}/{:.3} us; upload CPU p50/p95={:.3}/{:.3} us; encode CPU p50/p95={:.3}/{:.3} us; upload+encode CPU p50/p95={:.3}/{:.3} us; {gpu}; {culling}; device_losses={}; world_overloads={}; overload_refused_ticks={}; final_drain_device_lost={final_device_loss}; retained_presented_profiles={}; missing_presented_profiles={missing}; profiles describe retained samples",
             self.adapter_name,

@@ -1303,6 +1303,21 @@ impl PreparedSynthetic {
             .map(raytrace::LampShadows::unshadowed)
     }
 
+    /// Report whether the last submitted frame retained view, soft-Sun and ambient histories.
+    #[cfg(feature = "creation-counters")]
+    #[must_use]
+    pub(crate) fn ray_history_valid_for_probe(&self) -> (bool, bool, bool) {
+        (
+            !self.view_sample.history_reset(),
+            self.soft_sun
+                .as_ref()
+                .is_some_and(raytrace::soft::SoftSun::last_valid),
+            self.ambient
+                .as_ref()
+                .is_some_and(raytrace::ambient::Ambient::last_valid),
+        )
+    }
+
     /// Runtime controls for the prepared Sun penumbra.
     #[must_use]
     pub fn sun_penumbra_quality(&self) -> &[crate::contribution::QualityKnob] {

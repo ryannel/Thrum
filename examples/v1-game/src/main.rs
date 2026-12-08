@@ -14,11 +14,37 @@ fn main() {
     };
     let mut hardware = thrum_render::capabilities::HardwareRequest::parse(&names)
         .unwrap_or_else(|error| report_capture_failure(&error.to_string()));
+    let ray_opt_in = v1_game::ray_traced_shadows_opt_in()
+        .unwrap_or_else(|error| report_capture_failure(&error.to_string()));
+    let mut prefer_apple_tile_with = Vec::new();
+    #[cfg(feature = "proving")]
+    let mut ray_opt_in_added_preferred = false;
+    if ray_opt_in {
+        use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
+        prefer_apple_tile_with.push(HardwareFeature::RayQuery);
+        if !hardware
+            .iter()
+            .any(|request| request.feature == HardwareFeature::RayQuery)
+        {
+            hardware.push(HardwareRequest {
+                feature: HardwareFeature::RayQuery,
+                required: false,
+            });
+            #[cfg(feature = "proving")]
+            {
+                ray_opt_in_added_preferred = true;
+            }
+        }
+    }
     #[cfg(feature = "proving")]
     if let Some(output) = std::env::var_os("THRUM_CAPTURE_RUNTIME") {
         let mut hardware = hardware;
         for request in &mut hardware {
-            request.required = true;
+            if !(ray_opt_in_added_preferred
+                && request.feature == thrum_render::capabilities::HardwareFeature::RayQuery)
+            {
+                request.required = true;
+            }
         }
         let scenario = std::env::var("THRUM_CAPTURE_CASE").unwrap_or_else(|_| "pan".to_owned());
         let (wait, hold, recovery) =
@@ -72,6 +98,7 @@ fn main() {
             status_capture().unwrap_or_else(|error| report_capture_failure(&error)),
             std::env::var("THRUM_CAPTURE_MENU_STATE").ok(),
             hardware,
+            prefer_apple_tile_with,
         ) {
             report_capture_failure(&error);
         }
@@ -83,13 +110,20 @@ fn main() {
     if let Some(output) = std::env::var_os("THRUM_CAPTURE_SCENE") {
         let mut hardware = hardware;
         for request in &mut hardware {
-            request.required = true;
+            if !(ray_opt_in_added_preferred
+                && request.feature == thrum_render::capabilities::HardwareFeature::RayQuery)
+            {
+                request.required = true;
+            }
         }
         let request = scene_capture_request(metal_preparation)
             .unwrap_or_else(|error| report_capture_failure(&error));
-        if let Err(error) =
-            v1_game::run_scene_capture(std::path::Path::new(&output), &request, &hardware)
-        {
+        if let Err(error) = v1_game::run_scene_capture(
+            std::path::Path::new(&output),
+            &request,
+            &hardware,
+            &prefer_apple_tile_with,
+        ) {
             report_capture_failure(&error);
         }
         return;
@@ -125,8 +159,21 @@ fn main() {
             .transpose()
             .unwrap_or_else(|error| report_capture_failure(&error.to_string())),
     };
+    #[cfg(feature = "proving")]
+    let device_fault = match std::env::var("THRUM_WINDOW_DEVICE_FAULT").as_deref() {
+        Err(std::env::VarError::NotPresent) => None,
+        Ok("hide-ray-query") => Some(thrum_app::WindowDeviceFault::HideRayQueryOffer),
+        Ok("fail-first-device") => Some(thrum_app::WindowDeviceFault::FailFirstDeviceRequest),
+        Ok("hide-apple-tile") => Some(thrum_app::WindowDeviceFault::HideAppleTileFacts),
+        _ => report_capture_failure(
+            "THRUM_WINDOW_DEVICE_FAULT must be hide-ray-query, fail-first-device or hide-apple-tile",
+        ),
+    };
     v1_game::run_window(
         hardware,
+        prefer_apple_tile_with,
+        #[cfg(feature = "proving")]
+        device_fault,
         #[cfg(feature = "proving")]
         window_capture,
         #[cfg(feature = "proving")]

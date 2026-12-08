@@ -177,6 +177,8 @@ pub struct DeviceCapabilities {
     downlevel: Option<wgpu::DownlevelFlags>,
     unified_memory: Option<bool>,
     recipe: Result<Recipe, RecipeError>,
+    preferred_recipe: Option<Recipe>,
+    preferred_recipe_declined: Option<RecipeError>,
     reconstructor: Reconstructor,
     hardware: Vec<HardwareSelection>,
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -306,6 +308,8 @@ impl DeviceCapabilities {
             downlevel,
             unified_memory: None,
             recipe: Ok(Recipe::Portable),
+            preferred_recipe: None,
+            preferred_recipe_declined: None,
             reconstructor: Reconstructor::Taau,
             features: device.features(),
             limits: device.limits(),
@@ -331,19 +335,19 @@ impl DeviceCapabilities {
             Err(std::env::VarError::NotPresent) => None,
             Err(std::env::VarError::NotUnicode(_)) => {
                 self.recipe = Err(RecipeError::InvalidOverride);
+                self.preferred_recipe_declined = None;
                 return;
             }
         };
-        self.recipe = self.resolve_override(requested.as_deref());
-    }
-
-    fn resolve_override(&self, requested: Option<&str>) -> Result<Recipe, RecipeError> {
-        recipe::resolve(
+        let (recipe, declined) = recipe::resolve_with_preference(
             self.adapter.backend,
             self.unified_memory,
             self.adapter.transient_saves_memory,
-            requested,
-        )
+            requested.as_deref(),
+            self.preferred_recipe,
+        );
+        self.recipe = recipe;
+        self.preferred_recipe_declined = declined;
     }
 
     /// Select an explicit diagnostic recipe before constructing any targets.
@@ -351,8 +355,34 @@ impl DeviceCapabilities {
     /// # Errors
     /// Refuses invalid requests and Apple selection with unsupported/unknown facts.
     pub fn with_recipe_override(mut self, requested: &str) -> Result<Self, RecipeError> {
-        self.recipe = Ok(self.resolve_override(Some(requested))?);
+        let (recipe, declined) = recipe::resolve_with_preference(
+            self.adapter.backend,
+            self.unified_memory,
+            self.adapter.transient_saves_memory,
+            Some(requested),
+            self.preferred_recipe,
+        );
+        self.recipe = Ok(recipe?);
+        self.preferred_recipe_declined = declined;
         Ok(self)
+    }
+
+    /// State a host recipe preference used only when no `THRUM_RECIPE` is named.
+    /// A preference never fails a launch and never overrides a named recipe.
+    #[must_use]
+    pub fn with_preferred_recipe(mut self, preferred: Recipe) -> Self {
+        self.preferred_recipe = Some(preferred);
+        self.resolve_environment();
+        self
+    }
+
+    /// Explicit diagnostic mask. Removes unified-memory admission for Apple tile;
+    /// cannot invent adapter facts.
+    #[must_use]
+    pub fn without_apple_tile_facts(mut self) -> Self {
+        self.unified_memory = Some(false);
+        self.resolve_environment();
+        self
     }
 
     /// Resolved recipe, or a rejected diagnostic request. Preparation checks this
@@ -361,6 +391,21 @@ impl DeviceCapabilities {
     /// Returns the invalid or unsupported request captured at platform creation.
     pub fn recipe(&self) -> Result<Recipe, RecipeError> {
         self.recipe
+    }
+
+    /// Why a host's preferred recipe was not taken when no recipe was named.
+    #[must_use]
+    pub fn preferred_recipe_declined(&self) -> Option<RecipeError> {
+        self.preferred_recipe_declined
+    }
+
+    /// Whether a launch hardware feature was admitted and enabled on this generation.
+    #[must_use]
+    pub fn hardware_enabled(&self, feature: HardwareFeature) -> bool {
+        self.hardware
+            .iter()
+            .any(|selection| selection.request.feature == feature && selection.declined.is_none())
+            && self.features.contains(feature.flag())
     }
 
     pub(crate) fn resolve_ray_structure(&self, requested: bool) -> RayStructureSelection {

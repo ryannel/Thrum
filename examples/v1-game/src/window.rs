@@ -2,7 +2,7 @@
 //! controls, movement keys and solar-time readback.
 
 use std::time::Instant;
-use thrum_render::capabilities::HardwareRequest;
+use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
 use thrum_render::synthetic::CullMode;
 
 #[cfg(feature = "proving")]
@@ -103,6 +103,7 @@ pub fn run_runtime_capture(
     status: StatusCapture,
     menu_state: Option<String>,
     hardware: Vec<HardwareRequest>,
+    prefer_apple_tile_with: Vec<HardwareFeature>,
 ) -> Result<(), String> {
     capture::run(
         output,
@@ -114,6 +115,7 @@ pub fn run_runtime_capture(
         status,
         menu_state,
         hardware,
+        prefer_apple_tile_with,
     )
 }
 
@@ -136,8 +138,14 @@ pub fn run_scene_capture(
     output: &std::path::Path,
     request: &SceneCaptureRequest,
     hardware: &[HardwareRequest],
+    prefer_apple_tile_with: &[HardwareFeature],
 ) -> Result<(), String> {
-    pollster::block_on(capture::scene::run(output, request, hardware))
+    pollster::block_on(capture::scene::run(
+        output,
+        request,
+        hardware,
+        prefer_apple_tile_with,
+    ))
 }
 
 /// Dynamic quality selection and optional authored route for a Mac window run.
@@ -198,6 +206,8 @@ pub struct WindowMenu {
 /// Set `THRUM_REPORT=1` to collect GPU timestamps for the whole run.
 pub fn run_window(
     hardware: Vec<HardwareRequest>,
+    prefer_apple_tile_with: Vec<HardwareFeature>,
+    #[cfg(feature = "proving")] device_fault: Option<thrum_app::WindowDeviceFault>,
     #[cfg(feature = "proving")] capture: Option<thrum_app::WindowExtentCapture>,
     #[cfg(feature = "proving")] transition: Option<thrum_app::WindowTransitionProof>,
     #[cfg(feature = "proving")] qualification: Option<thrum_app::WindowQualification>,
@@ -365,6 +375,9 @@ pub fn run_window(
                 .transpose()
                 .map_err(|error| thrum_app::GameError::Rejected(error.to_string()))?,
             hardware,
+            prefer_apple_tile_with,
+            #[cfg(feature = "proving")]
+            device_fault,
         }))
     };
     #[cfg(feature = "proving")]
@@ -441,6 +454,9 @@ struct WindowGame {
     #[cfg(feature = "proving")]
     output_record: Option<std::fs::File>,
     hardware: Vec<HardwareRequest>,
+    prefer_apple_tile_with: Vec<HardwareFeature>,
+    #[cfg(feature = "proving")]
+    device_fault: Option<thrum_app::WindowDeviceFault>,
 }
 
 #[cfg(feature = "proving")]
@@ -576,6 +592,8 @@ fn capture_game_with_route_limit(
         capture_cooked,
         capture_eye: fixed_capture_eye()?,
         hardware: Vec::new(),
+        prefer_apple_tile_with: Vec::new(),
+        device_fault: None,
         quality: WindowQuality::Static,
         capture_route: std::env::var_os("THRUM_CAPTURE_RUNTIME_ROUTE")
             .map(std::fs::read_to_string)
@@ -743,6 +761,21 @@ impl RuntimeSetup for WindowGame {
 
     fn hardware_requests(&self) -> &[HardwareRequest] {
         &self.hardware
+    }
+
+    fn prefer_apple_tile_with(&self) -> &[HardwareFeature] {
+        &self.prefer_apple_tile_with
+    }
+
+    fn window_device_fault(&self) -> Option<thrum_app::WindowDeviceFault> {
+        #[cfg(feature = "proving")]
+        {
+            self.device_fault
+        }
+        #[cfg(not(feature = "proving"))]
+        {
+            None
+        }
     }
 
     async fn prepare_runtime(

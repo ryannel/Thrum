@@ -71,12 +71,12 @@ pub use app::{
     run_with_extent_capture, run_with_qualification, run_with_qualification_and_display,
     run_with_transition_proof, thermal_state,
 };
-#[cfg(target_os = "macos")]
-pub use game::DisplayRecord;
 #[cfg(feature = "interface")]
 pub use game::OutputMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 pub use game::WorldLink;
+#[cfg(target_os = "macos")]
+pub use game::{DisplayRecord, WindowDeviceFault};
 pub use game::{Edits, Game, GameError, Gpu, InlineWorld, KeyResponse, PointerEvent, Prepared};
 #[cfg(feature = "interface")]
 pub use interface::{ClipboardAccess, interface_key};

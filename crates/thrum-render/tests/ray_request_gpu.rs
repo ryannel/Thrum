@@ -91,14 +91,7 @@ mod metal {
         assert_eq!(restricted.limits(), limits);
         assert_eq!(restricted.features(), ray);
         assert!(caps.hardware()[0].declined.is_none());
-    }
-    }
 
-    thrum_test_support::macos_gpu_test! {
-    fn failed_preference_retries_once_and_retains_every_required_name() {
-        let Some(gate) = support::gate("ray query device retry") else {
-            return;
-        };
         let unsupported = wgpu::Features::EXPERIMENTAL_RAY_HIT_VERTEX_RETURN;
         assert!(!gate.adapter.features().contains(unsupported));
         for required_name in ["", "mesh-stages"] {

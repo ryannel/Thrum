@@ -16,6 +16,18 @@ use thrum_render::{
     runtime::{FrameError, FrameHost, FrameWorld, SceneSource},
 };
 
+/// Explicit diagnostic fault injected into the Mac window's device open path.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WindowDeviceFault {
+    /// Mask `EXPERIMENTAL_RAY_QUERY` from the adapter's offered features.
+    HideRayQueryOffer,
+    /// Fail the first device request with an unsupported feature flag so preferred retry runs.
+    FailFirstDeviceRequest,
+    /// Remove unified-memory admission so adapter facts do not admit Apple tile.
+    HideAppleTileFacts,
+}
+
 /// Failure a game reports to its host while preparing or handling a request.
 #[derive(Debug)]
 pub enum GameError {
@@ -178,6 +190,18 @@ pub trait Game {
     /// Explicit launch hardware preferences and requirements, retained on device recovery.
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
         &[]
+    }
+
+    /// Hardware features that, when enabled on an opened device, state a host preference
+    /// for the Apple tile recipe when no explicit recipe is named.
+    fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
+        &[]
+    }
+
+    /// Explicit diagnostic fault injected into the Mac window's device open path.
+    #[cfg(target_os = "macos")]
+    fn window_device_fault(&self) -> Option<WindowDeviceFault> {
+        None
     }
 
     /// Scene kind selected before the Mac window prepares its surface.

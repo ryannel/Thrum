@@ -57,6 +57,16 @@ pub(super) struct DisplayTick {
 }
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
+    /// Report whether the last submitted 3D frame retained view, soft-Sun and ambient histories.
+    #[cfg(feature = "creation-counters")]
+    #[must_use]
+    pub fn ray_history_valid_for_probe(&self) -> (bool, bool, bool) {
+        self.prepared.three_d().map_or(
+            (false, false, false),
+            PreparedSynthetic::ray_history_valid_for_probe,
+        )
+    }
+
     /// List contribution quality controls with committed values and declared invalidations.
     #[must_use]
     pub fn quality_knobs(&self) -> Vec<QualityKnob> {

@@ -1,0 +1,173 @@
+# Ray-traced shadows and ambient occlusion
+
+Thrum provides opt-in ray-traced Sun shadows (hard or soft penumbra), ray-traced lamp shadows and
+ray-traced ambient occlusion on Apple Silicon Macs through `wgpu` ray queries. Nothing ray-traced is
+enabled by default: there is no `Auto` mode, no adapter-name or core-count allowlist, and no host
+requests `ray-query` unasked.
+
+## Launch hardware list (`HardwareRequest` and `THRUM_HARDWARE`)
+
+A launch asks for experimental GPU capabilities explicitly through
+`thrum_render::capabilities::HardwareRequest` (parsed from `THRUM_HARDWARE` in `v1-game`):
+
+- **Required** (`ray-query`): the registry enables `EXPERIMENTAL_RAY_QUERY` and the required
+  acceleration-structure limits, or refuses device creation by name (`HardwareLaunchError::Required`)
+  before a device is created.
+- **Preferred** (`ray-query?`, with a trailing `?`): never fails a launch. If the adapter does not
+  offer the feature, cannot grant its limits, or rejects the initial device request, the registry
+  retries once without preferred features (keeping every required feature) and returns the ordinary
+  device.
+
+Every opened generation records what was requested, whether it was enabled, and why any preferred
+feature was declined in `DeviceCapabilities::hardware()`. Check admission with
+`DeviceCapabilities::hardware_enabled(HardwareFeature::RayQuery)`.
+
+## Recipe selection and host preference (`THRUM_RECIPE`)
+
+Ray effects run only on `Recipe::AppleTile` (Metal with unified memory and transient storage). The
+portable recipe (`Recipe::Portable`) never enables ray effects and stays the reference path on every
+machine.
+
+- **No `THRUM_RECIPE` named:** resolves to `Recipe::Portable` unless the host states a preference
+  after opening the device via `DeviceCapabilities::with_preferred_recipe(Recipe::AppleTile)` (or,
+  in `thrum-app`, by returning `&[HardwareFeature::RayQuery]` from `Game::prefer_apple_tile_with`,
+  which applies the preference only when `ray-query` is enabled on the opened device).
+- **Preference declined:** a host preference never fails a launch. If the adapter facts do not admit
+  Apple tile (not Metal, or unified memory / transient storage absent or unknown), the generation
+  resolves to `Recipe::Portable` and records
+  `DeviceCapabilities::preferred_recipe_declined() == Some(RecipeError::UnsupportedAppleTile)`.
+- **Explicit `THRUM_RECIPE`:** always overrides any host preference.
+  - `THRUM_RECIPE=portable` forces `Recipe::Portable` even when `ray-query` is enabled.
+  - `THRUM_RECIPE=apple-tile` requires Apple tile and refuses the launch with
+    `RecipeError::UnsupportedAppleTile` if the adapter does not admit it.
+
+## Scene requests (`SyntheticScene`)
+
+All ray requests are off by default on `thrum_render::synthetic::SyntheticScene` and fixed for the
+duration of a scene preparation:
+
+| Effect | `SyntheticScene` field | Default | `v1-game` launch variable |
+|---|---|---|---|
+| Traced Sun shadows (hard) | `sun_shadow_method = SunShadowMethod::Traced` | `SunShadowMethod::Maps` | `THRUM_SUN_SHADOW_METHOD=traced` |
+| Soft Sun penumbra | `sun_penumbra = true` (with `SunShadowMethod::Traced`) | `false` | `THRUM_SUN_PENUMBRA=on` |
+| Traced lamp shadows | `lamp_shadows = true` | `false` | `THRUM_LAMP_SHADOWS=on` |
+| Traced ambient occlusion | `ambient_occlusion = AmbientOcclusionRequest::Radius { metres, preferred: AmbientOcclusionMethod::Traced }` | `Off` (`ScreenSpace` 1.0 m in the valley) | `THRUM_AMBIENT_OCCLUSION=traced:<metres>` |
+| Traced geometry view | `ray_structure = true` | `false` | `THRUM_TRACED_VIEW=on` |
+
+### Single launch setting in `v1-game`
+
+To turn ray-traced soft Sun shadows on for this Mac with one setting and no recipe named:
+
+```sh
+THRUM_SCENE=exit THRUM_ASSET_STORE=<exit-store> THRUM_RAY_TRACED_SHADOWS=on ./target/release/v1-game
+```
+
+`THRUM_RAY_TRACED_SHADOWS=on` does three things:
+
+1. Adds `ray-query?` (preferred) to the hardware launch list if `ray-query` was not already named.
+2. Prefers `Recipe::AppleTile` when `ray-query` is enabled on the opened device and `THRUM_RECIPE`
+   is unset.
+3. Requests `SunShadowMethod::Traced` with `sun_penumbra = true`.
+
+It leaves lamp shadows off and keeps the valley's default screen-space ambient occlusion. Add lamp
+shadows or traced ambient occlusion with their own settings:
+
+```sh
+# Traced Sun shadows (with penumbra) + traced ambient occlusion, no recipe named:
+THRUM_SCENE=exit THRUM_ASSET_STORE=<exit-store> \
+  THRUM_RAY_TRACED_SHADOWS=on THRUM_AMBIENT_OCCLUSION=traced:1 \
+  ./target/release/v1-game
+
+# Every ray effect together (soft Sun + lamp shadows + traced ambient occlusion):
+THRUM_SCENE=exit THRUM_ASSET_STORE=<exit-store> \
+  THRUM_RAY_TRACED_SHADOWS=on THRUM_LAMP_SHADOWS=on THRUM_AMBIENT_OCCLUSION=traced:1 \
+  ./target/release/v1-game
+```
+
+In Rust, a scene using `thrum-render` directly does the same:
+
+```rust
+// 1. Open a device with ray-query as a preference.
+let hardware = HardwareRequest::parse("ray-query?")?;
+let OpenedDevice { device, queue, mut capabilities, .. } = DeviceRecipe {
+    hardware: &hardware,
+    ..Default::default()
+}
+.open(&instance, Some(&surface))
+.await?;
+
+// 2. Prefer Apple tile only when ray-query was enabled (ignored if THRUM_RECIPE is set).
+if capabilities.hardware_enabled(HardwareFeature::RayQuery) {
+    capabilities = capabilities.with_preferred_recipe(Recipe::AppleTile);
+}
+
+// 3. Request traced Sun shadows and traced ambient occlusion on the scene.
+scene.sun_shadows = true;
+scene.sun_shadow_method = SunShadowMethod::Traced;
+scene.sun_penumbra = true;
+scene.ambient_occlusion = AmbientOcclusionRequest::Radius {
+    metres: 1.0,
+    preferred: AmbientOcclusionMethod::Traced,
+};
+```
+
+### Runtime quality controls
+
+Once prepared, a caller (such as the quality governor) lists and adjusts ray quality controls through
+`FrameHost::quality_knobs()` and `FrameHost::set_quality_knob(name, value)` without knowing about
+ray tracing. Changing any control creates no pipelines and no GPU resources:
+
+| Control name | Range | Default | History invalidated |
+|---|---|---|---|
+| `Sun penumbra` | `0..=1` | `1` | `EffectHistory` (soft Sun only) |
+| `Sun penumbra settle length` | `1..=31` | `16` | `EffectHistory` (soft Sun only) |
+| `Sun penumbra dive limit` | `1..=89` | `30` | `EffectHistory` (soft Sun only) |
+| `Sun penumbra rim rays` | `0..=4` | `4` | `EffectHistory` (soft Sun only) |
+| `lamp shadow rays` | `0..=64` | `64` | `ViewHistory` |
+| `Ambient occlusion extent` | `0..=2` (`0` off, `1` half, `2` full) | `1` | `EffectHistory` (ambient only) |
+| `Ambient occlusion settle length` | `1..=31` | `16` | `EffectHistory` (ambient only) |
+
+## What each request resolves to when rays cannot run
+
+The registry resolves every ray request before allocating ray resources. Every scene contribution
+must also opt into candidate preparation; if any leaf does not, the scene resolves directly to
+`Maps` with `UnsupportedContribution`. If an admitted traced preparation fails on a usable device,
+the host retries once with `Maps` and reports `PreparationFailed`.
+
+| Launch environment | Resolved recipe | Sun shadows | Lamp shadows | Traced AO (`traced:<r>`) | Launch fails? |
+|---|---|---|---|---|---|
+| Mac with `ray-query` + Apple tile, no recipe named | `AppleTile` | `Traced` (penumbra on) | On if asked | `Traced` at `<r>` (replaces screen-space) | No |
+| Same launch with `THRUM_RECIPE=portable` | `Portable` | `Maps` (`UnsupportedRecipe`) | Off (`UnsupportedRecipe`) | `ScreenSpace` at `<r>` (`UnsupportedRecipe`) | No |
+| Same launch on a Mac whose adapter does not admit Apple tile | `Portable` (`preferred_recipe_declined = UnsupportedAppleTile`) | `Maps` (`UnsupportedRecipe`) | Off (`UnsupportedRecipe`) | `ScreenSpace` at `<r>` (`UnsupportedRecipe`) | No |
+| Same launch on a Mac that cannot trace (no `ray-query` offer, or preferred device request fails) | `Portable` (same device & recipe as no selection) | `Maps` (`MissingRayQuery`) | Off (`MissingRayQuery`) | `ScreenSpace` at `<r>` (`MissingRayQuery`) | No |
+| Same scene in Chrome (WebGPU) | `Portable` | `Maps` (`UnsupportedRecipe` / `MissingRayQuery`) | Off | `ScreenSpace` at `<r>` | No |
+
+When traced ambient occlusion resolves to `Traced`, it replaces the screen-space occlusion pass
+rather than multiplying it.
+
+## Measured cost on this Mac
+
+*Populated from this Mac's retained opt-in record (`tests/fixtures/ray-tracing/opt-in-record.json`)
+once the final-build paired timing completes.*
+
+## Limits
+
+- **Scope:** shadows (Sun and lamps) and ambient occlusion only. Ray-traced reflections and global
+  illumination are not implemented.
+- **Opt-in only:** uses `wgpu`'s experimental ray-query feature. Not a default on any target and not
+  performance-qualified under C12.
+- **Scene-wide structure:** the ray structure holds every active entity and every opaque cooked
+  placement whether or not it is on screen, so rebuild cost grows with scene size rather than view
+  count. Editing a cooked mesh rebuilds that mesh's structure in its switch frame.
+- **Shadow maps still used by air and secondary views:** aerial shafts, fog, clouds, and secondary
+  views (`SCENE-VIEWS`) keep reading shadow maps.
+- **Opaque geometry only:** material alpha does not cut holes in traced shadows.
+- **Temporal latency:** with soft Sun shadows on, the shadow body is traced inline each frame, while
+  soft edges and traced ambient occlusion settle over their declared settle length (default 16
+  frames). A fast-moving shadow's left-behind soft edge can show for at most one frame, and ground
+  newly revealed by a camera cut or snap turn shows a hard edge for one frame.
+- **Terminator-band passage:** smooth-shaded coarse curved meshes excuse one bounded crossing of
+  their own far face in the terminator band. At an open rim of a single-sided shell, a thin joined
+  sheet inside that gap may cast no shadow on that strip, and terminator-band pixels beyond the dive
+  limit (default 30°) fall back to a hard edge.
+- **Lamp shadows:** have no portable fallback and are off wherever rays cannot run.

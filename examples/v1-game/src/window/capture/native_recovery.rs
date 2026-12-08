@@ -91,7 +91,7 @@ impl<'a> Recovery<'a> {
         if needs_device {
             self.generation += 1;
             let (_, _, queue, capabilities) =
-                super::metal_device(instance, self.generation, self.hardware).await?;
+                super::metal_device(instance, self.generation, self.hardware, &[]).await?;
             driver
                 .recover_device(&capabilities, &queue)
                 .await
