@@ -2275,8 +2275,8 @@
           "statement": "At noon on Mac Metal, the owner and opposite banks show sunlit shoulders above sheltered recesses. Sky shows through the outer part of the opposite overhang while its root stays attached.",
           "inspect": "Would the whole unmarked valley sky pass for fair-weather cumulus in a shipped high-end game at player size in both views? Independently run the retained seed-39 fair 40 m noon recipes at ordinary gameplay exposure on this target, first at the owner\u2019s eye, then at the translated opposite eye. Record yes or no for each whole view and the first visible giveaway on a no. (1) On the owner\u2019s upper-right bank and the opposite upper-left bank, can you follow sunward shoulders into sheltered recesses that give the connected body depth? (2) Follow the tongue on the opposite upper-left bank from its shaded root toward the opening. Does background sky become visible through the tongue before its tip, with the root still joined to the bank? Keep an unmarked T2 fixed frame from each hold with the playable revision, recipe and effective settings.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP41/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         },
@@ -2285,8 +2285,8 @@
           "statement": "At noon on portable Chrome WebGPU, the owner and opposite banks show sunlit shoulders above sheltered recesses. Sky shows through the outer part of the opposite overhang while its root stays attached.",
           "inspect": "Would the whole unmarked valley sky pass for fair-weather cumulus in a shipped high-end game at player size in both views? Independently run the retained seed-39 fair 40 m noon recipes at ordinary gameplay exposure on this target, first at the owner\u2019s eye, then at the translated opposite eye. Record yes or no for each whole view and the first visible giveaway on a no. (1) On the owner\u2019s upper-right bank and the opposite upper-left bank, can you follow sunward shoulders into sheltered recesses that give the connected body depth? (2) Follow the tongue on the opposite upper-left bank from its shaded root toward the opening. Does background sky become visible through the tongue before its tip, with the root still joined to the bank? Keep an unmarked T2 fixed frame from each hold with the playable revision, recipe and effective settings.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP41/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         }
