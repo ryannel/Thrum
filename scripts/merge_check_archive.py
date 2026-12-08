@@ -426,6 +426,20 @@ def configured_command(common, commit):
     return value.replace("`", "").strip()
 
 
+def configured_command_lock(common, commit):
+    try:
+        settings = git(common, "show", f"{commit}:ORCHESTRATE.md")
+    except subprocess.CalledProcessError:
+        return None
+    match = re.search(r"^[ \t]*[-*]\s*\*\*Test command lock:\*\*[ \t]*(.*)$", settings, re.M | re.I)
+    if not match:
+        return None
+    value = re.sub(r"\*\(.*?\)\*", "", match[1])
+    value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value)
+    value = value.replace("`", "").strip()
+    return None if not value or value.lower() == "none" else value
+
+
 def settings_range_proves_command(proof, old, new, command):
     """Endpoint-only settings proofs cannot establish an unchanged command."""
     if (not proof or proof.get("exclusion") != SETTINGS_EXCLUSION
@@ -617,7 +631,11 @@ def discover_gpu_free_activation(common, archive):
         try:
             dev_lines = git(common, "show", f"{commit}:{GPU_FREE_DEV}").splitlines()
             xtask_lines = git(common, "show", f"{commit}:{GPU_FREE_XTASK}").splitlines()
-            return GPU_FREE_DEV_ENABLED in dev_lines and GPU_FREE_XTASK_ENABLED in xtask_lines
+            return (
+                GPU_FREE_DEV_ENABLED in dev_lines
+                and GPU_FREE_XTASK_ENABLED in xtask_lines
+                and configured_command_lock(common, commit) is None
+            )
         except subprocess.CalledProcessError:
             return False
 

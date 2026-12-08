@@ -337,11 +337,10 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Human decides:** changing purpose or the V1 exit; spending; publishing, licensing or deploying; irreversible
   actions. Milestone order within the V1 exit is the agents' call.
 - **Licences and paths not to touch:** no GPL or share-alike code or data (restrictive-licence code may inform ideas
-- **Codex planner:** gpt-6.2-astra high
-- **Antigravity permissions:** skip-permissions
-- **Test command lock:** gpu.alone  *(lead, 8 Dec 2026: merge checks failed on 10 s GPU-test timeouts while builders shared the GPU (121 timeouts at load 55, 7 merges queued ~2 h); the ~10 min merge check now takes the GPU alone. Owner delegated lock tuning to the lead.)*
   only); never modify Broadsides (ported module by module under [the port decision](docs/design/decisions/SEA-AND-CLOUD-PORT.md));
   preserve the owner's uncommitted files.
+- **Codex planner:** gpt-6.2-astra high
+- **Antigravity permissions:** skip-permissions
 
 ## Native motion qualification
 

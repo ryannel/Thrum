@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -398,10 +399,16 @@ else:
         self.assertEqual([row[0] for row in self.rows()], ["env::"])
         orchestrate_dir = self.root / ".git" / "orchestrate"
         self.assertFalse((orchestrate_dir / "locks").exists())
-        repo_dev = (Path(__file__).resolve().parents[1] / "dev").read_text()
+        repo_root = Path(__file__).resolve().parents[1]
+        repo_dev = (repo_root / "dev").read_text()
         self.assertIn('elif [[ "${1:-}" == check || "${1:-}" == check-all ]]; then', repo_dev)
         self.assertIn("unset THRUM_REQUIRE_GPU", repo_dev)
         self.assertIn("export THRUM_FORBID_GPU=1", repo_dev)
+        settings = (repo_root / "ORCHESTRATE.md").read_text()
+        lock_match = re.search(r"^[ \t]*[-*]\s*\*\*Test command lock:\*\*[ \t]*(.*)$", settings, re.M | re.I)
+        if lock_match:
+            cleaned = re.sub(r"\*\(.*?\)\*", "", lock_match[1]).replace("`", "").strip().lower()
+            self.assertIn(cleaned, ("", "none"), f"ORCHESTRATE.md still sets Test command lock: {lock_match[0]}")
 
 
 if __name__ == "__main__":

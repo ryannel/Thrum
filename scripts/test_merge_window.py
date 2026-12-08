@@ -462,7 +462,11 @@ class MergeWindow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             fixture_git(root, "init", "-q")
-            fixture_commit(root, "ORCHESTRATE.md", f"- **Test command:** {COMMAND}\n")
+            fixture_commit(
+                root,
+                "ORCHESTRATE.md",
+                f"- **Test command:** {COMMAND}\n- **Test command lock:** gpu.alone  *(temp)*\n",
+            )
             fixture_commit(root, "dev", "  export THRUM_REQUIRE_GPU=1\n")
             base = fixture_commit(root, "tools/xtask/src/main.rs", "const CPU_ONLY_CHECK_DEFAULT: bool = false;\n")
             fixture_git(root, "update-ref", "--create-reflog", "-m", "update by push", MAIN, base)
@@ -476,8 +480,14 @@ class MergeWindow(unittest.TestCase):
             fixture_git(root, "update-ref", "-m", "update by push", MAIN, half)
             discover_gpu_free_activation(common, archive)
             self.assertFalse(path.exists())
-            # Enabling both defaults inside a batch pins the batch push tip.
-            enabling = fixture_commit(root, "tools/xtask/src/main.rs", "const CPU_ONLY_CHECK_DEFAULT: bool = true;\n")
+            # Switching both code defaults while Test command lock: gpu.alone remains active
+            # must NOT open the post-WP32 window.
+            locked = fixture_commit(root, "tools/xtask/src/main.rs", "const CPU_ONLY_CHECK_DEFAULT: bool = true;\n")
+            fixture_git(root, "update-ref", "-m", "update by push", MAIN, locked)
+            discover_gpu_free_activation(common, archive)
+            self.assertFalse(path.exists())
+            # Clearing Test command lock inside a batch pins the batch push tip.
+            enabling = fixture_commit(root, "ORCHESTRATE.md", f"- **Test command:** {COMMAND}\n")
             batched_tip = fixture_commit(root, "crates/example/src/lib.rs", "// batch tail\n")
             fixture_git(root, "update-ref", "-m", "update by push", MAIN, batched_tip)
             later = fixture_commit(root, "docs/plans/STATUS.md", "just a plan update\n")
@@ -486,6 +496,7 @@ class MergeWindow(unittest.TestCase):
             marker = read_json(path)
             self.assertEqual(batched_tip, marker["commit"])
             self.assertNotEqual(enabling, marker["commit"])
+            self.assertNotEqual(locked, marker["commit"])
             self.assertEqual(COMMAND, marker["command"])
             stamp = next(line for line in (common / "logs" / MAIN).read_text().splitlines()
                          if line.split()[1] == batched_tip)
