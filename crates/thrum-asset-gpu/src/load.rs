@@ -130,6 +130,7 @@ pub(crate) struct ResidentSet {
     pub(crate) volume: Option<(ContentHash, Arc<GpuTexture>)>,
     pub(crate) texture_profile: Option<Profile>,
     pub(crate) volume_profile: Option<Profile>,
+    pub(crate) staged_mesh_table_bytes: u64,
 }
 
 #[derive(Clone)]
@@ -232,6 +233,20 @@ impl ResidentSet {
                 + mesh.bounds.as_ref().map_or(0, wgpu::Buffer::size)
                 + stage_bytes;
         }
+    }
+
+    /// Bytes of the distinct base-colour and detail textures the rigid placements sample.
+    pub(crate) fn sampled_texture_bytes(&self) -> u64 {
+        let mut counted = HashSet::new();
+        self.meshes
+            .iter()
+            .flat_map(|placed| {
+                std::iter::once(&placed.base_colour)
+                    .chain(placed.detail.as_ref().map(|detail| &detail.texture))
+            })
+            .filter(|texture| counted.insert(Arc::as_ptr(texture)))
+            .map(|texture| texture.bytes)
+            .sum()
     }
 
     pub(crate) fn report_placement_products(&self, stats: &mut CookedStats) {
@@ -425,7 +440,11 @@ impl Loader {
                 // waited to switch. Replan against the resources that actually won.
                 prepare = true;
             }
-            match watcher.poll() {
+            let head = match self.config.pinned {
+                Some(head) => Ok(latest.is_none().then_some(head)),
+                None => watcher.poll(),
+            };
+            match head {
                 Ok(Some(head)) => {
                     latest = Some((head, Instant::now()));
                     prepare = true;
@@ -535,6 +554,13 @@ impl Loader {
         restore: Option<RestoreAttempt>,
     ) -> Option<Filler> {
         let head = generation.head();
+        if self.config.pinned.is_some_and(|pinned| pinned != head) {
+            self.fail(
+                stop,
+                "fetched generation does not match the pinned publication",
+            );
+            return None;
+        }
         let seen = Instant::now();
         match self.prepare(Source::Remote(generation), &head, scale, confirmed) {
             Ok((mut set, upload, filler)) => {
@@ -741,6 +767,9 @@ impl Loader {
             volume: None,
         };
         let mut texture_profile = None;
+        let mut seen_meshes = HashSet::new();
+        let mut seen_textures = HashSet::new();
+        let pinned = self.config.pinned.is_some();
         for placement in &self.config.meshes {
             let mesh = source
                 .resolve(&placement.mesh, &[Profile::Portable])
@@ -750,14 +779,18 @@ impl Loader {
                 .resolve(&placement.texture, &self.texture_profiles)
                 .ok_or_else(missing)?;
             texture_profile = Some(texture.profile);
-            let mesh_product = if confirmed.meshes.contains_key(&mesh) {
+            let mesh_product =
+                if confirmed.meshes.contains_key(&mesh) || (pinned && !seen_meshes.insert(mesh)) {
+                    None
+                } else {
+                    let product = MeshProduct::open(source.map(&mesh)?)?;
+                    Some(product)
+                };
+            let texture_product = if pinned && !seen_textures.insert(texture.product) {
                 None
             } else {
-                let product = MeshProduct::open(source.map(&mesh)?)?;
-                Some(product)
+                self.open_texture(source, confirmed, &texture.product, ProductKind::Texture)?
             };
-            let texture_product =
-                self.open_texture(source, confirmed, &texture.product, ProductKind::Texture)?;
             let detail_normal = placement
                 .detail_normal
                 .as_deref()
@@ -872,6 +905,7 @@ impl Loader {
             volume: None,
             texture_profile,
             volume_profile,
+            staged_mesh_table_bytes: 0,
         };
         if let Some(rows) = &self.config.rows {
             let shown = rows
@@ -990,6 +1024,7 @@ impl Loader {
         }
         set.skins =
             self.prepare_skins(source, confirmed, &mut textures, &mut details, &mut plan)?;
+        set.staged_mesh_table_bytes = plan.mesh_table_bytes;
         let (upload, filler) = plan.finish(&self.ring)?;
         Ok((set, upload, filler))
     }
@@ -1179,6 +1214,7 @@ impl Loader {
         mesh: &Arc<MeshProduct>,
     ) -> Result<GpuMesh, AssetError> {
         let tables = Arc::new(MeshUpload::new(Arc::clone(mesh))?);
+        plan.mesh_table_bytes += tables.allocated_bytes() as u64;
         let part = |part| -> Arc<dyn Bytes> {
             Arc::new(MeshPart {
                 mesh: Arc::clone(mesh),

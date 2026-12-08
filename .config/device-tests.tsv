@@ -166,6 +166,7 @@ thrum-asset-gpu	drawn::tests::a_drawn_generation_other_than_the_wanted_one_keeps
 thrum-asset-gpu	drawn::tests::a_failed_probe_ends_the_wait_without_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	drawn::tests::a_probe_drawn_after_frames_returns_its_generation_after_drawing_them	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	load::tests::a_retired_loader_publishes_no_observation	cpu	workspace	crates/thrum-asset-gpu/src/load.rs
+thrum-asset-gpu	lod::tests::level_tracks_projected_error_and_visibility_is_independent	cpu	workspace	crates/thrum-asset-gpu/src/lod.rs
 thrum-asset-gpu	material::tests::a_burst_during_a_compile_supersedes_waiting_requests_before_they_compile	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
 thrum-asset-gpu	material::tests::a_failed_compile_spawn_settles_the_jobs_queued_behind_it	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
 thrum-asset-gpu	material::tests::a_ready_request_stops_being_ready_once_it_has_an_outcome	cpu	workspace	crates/thrum-asset-gpu/src/material.rs

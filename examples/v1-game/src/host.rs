@@ -124,6 +124,8 @@ pub struct GameSetup {
     /// Initial display diagnostic; TemporalInputs also prepares stored reconstruction inputs.
     #[cfg(feature = "proving")]
     pub display_overlay: DisplayOverlay,
+    /// Prepare the forest valley’s sunset aerial perspective.
+    pub forest_air: bool,
     /// Main view's Sun shadow method.
     pub sun_shadow_method: SunShadowMethod,
     /// Optional Sun cascade count and coarsest radius in metres.
@@ -208,6 +210,7 @@ impl Default for GameSetup {
             reconstruction: GameReconstruction::Off,
             #[cfg(feature = "proving")]
             display_overlay: DisplayOverlay::Off,
+            forest_air: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_shadow_profile: None,
             sun_penumbra: false,

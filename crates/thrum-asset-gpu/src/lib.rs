@@ -40,6 +40,7 @@ mod lease;
 #[cfg(feature = "fault-probe")]
 pub use fault::{FaultProbe, LoaderDrain};
 mod load;
+mod lod;
 mod material;
 mod mesh_stages;
 pub mod mesh_upload;
@@ -72,8 +73,10 @@ use thrum_render::contribution::{
 pub use drawn::{
     AwaitDrawnError, DRAWN_DEADLINE, Drawn, Progress, await_content, await_drawn,
     await_drawn_on_surface, cooked_failure_baseline, cooked_progress, draw_endpoint,
+    draw_surface_endpoint,
 };
 pub use lease::{FontCandidate, FontScale, LeaseRequest, LentProduct, LentSet, ProductLease};
+pub use lod::{MeshLod, MeshLodSample};
 pub use material::{
     MaterialDiagnostic, MaterialHook, MaterialOutcome, MaterialReadError, MaterialReload,
     ReloadTiming,
@@ -291,8 +294,12 @@ pub struct CookedConfig {
     /// Where the cooked products come from: a store folder written by `thrum-cook` (a
     /// `PathBuf` converts), or a fetched remote feed.
     pub source: CookedSource,
+    /// Immutable publication admitted by the caller, rather than following store edits.
+    pub pinned: Option<thrum_asset::Head>,
     /// Meshes to draw, each with its texture, transform and material.
     pub meshes: Vec<MeshPlacement>,
+    /// Optional seam-compatible alternative surfaces, drawn with the direct indexed path.
+    pub mesh_lods: Vec<MeshLod>,
     /// Portable drawn skins sharing this resident publication.
     pub skinned: Vec<SkinnedPlacement>,
     /// Measure main-view skin drawing at a render pass boundary on a diagnostic run.
@@ -341,7 +348,9 @@ impl CookedConfig {
             font_leases: std::collections::BTreeSet::new(),
             font_scale: FontScale::default(),
             source: source.into(),
+            pinned: None,
             meshes,
+            mesh_lods: Vec::new(),
             skinned: Vec::new(),
             isolate_skin_draw: false,
             volume: None,
@@ -513,6 +522,8 @@ pub struct CookedStats {
     /// Most staging bytes held at once, never more than [`STAGING_CHUNKS`] chunks of
     /// [`CookedConfig::upload_budget`] (at least [`COPY_UNIT`]).
     pub staging_peak_bytes: u64,
+    /// CPU draw-range tables retained by the staged level set until uploads finish.
+    pub staged_mesh_table_bytes: u64,
     /// Generation currently drawn.
     pub drawn: Option<u64>,
     /// Manifest hash from the same publication as [`Self::drawn`], committed on submission.
@@ -582,6 +593,12 @@ pub struct CookedStats {
     /// Whether the most recent submitted frame drew its meshes with valid motion history
     /// (`false` on a new set's first frame, after a rebuild or a view history reset).
     pub last_frame_history: Option<bool>,
+    /// Primary draw selections from the last successful submission.
+    pub mesh_lods: Vec<MeshLodSample>,
+    /// Bytes of level-specific instance history records written for the last submitted frame.
+    pub mesh_lod_history_upload_bytes: u64,
+    /// Logical material, instance and texture bytes in the preloaded direct-level set.
+    pub mesh_lod_material_bytes: u64,
 }
 
 /// Device texture format of a KTX2 product format.
@@ -701,6 +718,7 @@ struct Tentative {
     counted: Option<u32>,
     /// The meshes' history flag this frame.
     history: Option<bool>,
+    lod_history_upload_bytes: u64,
     /// This frame draws the held material replacement.
     material: bool,
     /// This frame records draws of at least one resident cooked mesh (whose cull may still leave
@@ -923,6 +941,29 @@ impl CookedAssets {
         }
         for (index, placement) in config.skinned.iter().enumerate() {
             placement.geometry.check(config.meshes.len() + index)?;
+        }
+        if !config.mesh_lods.is_empty() {
+            let mut used = vec![false; config.meshes.len()];
+            for group in &config.mesh_lods {
+                if config.draw_path != CookedDrawPath::Direct
+                    || !group.valid()
+                    || group.levels.iter().any(|&(index, _)| {
+                        config
+                            .meshes
+                            .get(index)
+                            .is_none_or(|mesh| mesh.foliage.is_some())
+                            || used
+                                .get_mut(index)
+                                .is_none_or(|used| std::mem::replace(used, true))
+                    })
+                {
+                    return Err(PlacementError {
+                        index: group.levels.first().map_or(0, |&(index, _)| index),
+                        mesh: String::new(),
+                        fault: PlacementFault::InvalidLevels,
+                    });
+                }
+            }
         }
         Ok(Self {
             lease: ProductLease::default(),
@@ -1151,12 +1192,7 @@ impl CookedAssets {
                 } else {
                     Arc::clone(set)
                 };
-                let bound = pipelines.bind(
-                    &set,
-                    &self.config.meshes,
-                    self.config.volume.as_ref(),
-                    &self.config.skinned,
-                );
+                let bound = pipelines.bind(&set, &self.config);
                 (set, bound)
             });
         let readback =
@@ -1570,8 +1606,6 @@ impl SceneContribution for CookedAssets {
 
     fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let budget = self.config.upload_budget;
-        let meshes = &self.config.meshes;
-        let volume = self.config.volume.as_ref();
         // A recording that was never submitted must not be committed by a later submission.
         if let Some(live) = self.live.as_mut() {
             live.tentative = None;
@@ -1725,8 +1759,7 @@ impl SceneContribution for CookedAssets {
                 && pending.bound.is_none()
                 && let Some(pipelines) = &live.pipelines
             {
-                pending.bound =
-                    Some(pipelines.bind(&pending.set.set, meshes, volume, &self.config.skinned));
+                pending.bound = Some(pipelines.bind(&pending.set.set, &self.config));
             }
         }
         live.tentative = Some(tentative);
@@ -1754,11 +1787,13 @@ impl SceneContribution for CookedAssets {
                     history_reset: frame.history_reset || tentative.material,
                     ..*frame
                 };
+                bound.select_lods(&frame);
                 live.draw_pipelines().history(bound, &frame)
             });
         if let Some(tentative) = live.tentative.as_mut() {
             tentative.meshed = meshed;
-            tentative.history = history;
+            tentative.history = history.map(|(valid, _)| valid);
+            tentative.lod_history_upload_bytes = history.map_or(0, |(_, bytes)| bytes);
         }
         if let Ok(mut stats) = self.stats.lock() {
             stats.recorded_frames += 1;
@@ -1935,6 +1970,11 @@ impl SceneContribution for CookedAssets {
             stats.submitted_frames += 1;
             stats.animation = live.animation;
             stats.last_frame_history = tentative.history;
+            stats.mesh_lod_history_upload_bytes = tentative.lod_history_upload_bytes;
+            stats.mesh_lods.clear();
+            if let Some(bound) = live.drawn() {
+                bound.report_lods(&mut stats.mesh_lods);
+            }
             stats.mesh_stage_draws = stages;
             stats.indexed_indirect_draws = indirect;
             stats.indexed_direct_draws = direct;
@@ -2023,6 +2063,14 @@ impl SceneContribution for CookedAssets {
                     .map(|(_, _, _, texture)| texture.bytes)
                     .sum();
                 set.report_mesh_storage(&self.config.meshes, &mut stats);
+                if !self.config.mesh_lods.is_empty()
+                    && let Some(bound) = &pending.bound
+                {
+                    // The shared fallback normal, ORM and emissive texels are three RGBA8 texels.
+                    stats.mesh_lod_material_bytes =
+                        bound.lod_binding_bytes() + set.sampled_texture_bytes() + 12;
+                    stats.staged_mesh_table_bytes = set.staged_mesh_table_bytes;
+                }
                 stats.drawn_device_generation = Some(live.generation);
                 stats.swaps.push(SwapRecord {
                     mapped: set.meshes.iter().all(|placed| {
@@ -2063,7 +2111,7 @@ impl SceneContribution for CookedAssets {
         // Whatever this frame drew is now in the scene's previous frame, unless the frame was a
         // capture, which leaves view history where it was.
         if history_advanced && let Some((_, Some(bound))) = &live.current {
-            bound.continued.set(true);
+            bound.accept_history();
         }
         // A material is installed only once a submitted frame recorded a resident mesh with it;
         // until then it stays held, ready, and later frame boundaries may still supersede or

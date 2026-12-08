@@ -130,6 +130,10 @@ impl Loader {
                     );
                     if gpu.ray_mesh.is_some() {
                         plan.ray_mesh(Arc::clone(&gpu), &placement.mesh);
+                    }
+                    // A pinned publication opens each distinct mesh once, so later
+                    // placements of it must reuse the staged destination.
+                    if self.config.pinned.is_some() || gpu.ray_mesh.is_some() {
                         staged_meshes.insert(products.mesh, Arc::clone(&gpu));
                     }
                     gpu

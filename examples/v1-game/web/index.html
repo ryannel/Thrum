@@ -64,6 +64,10 @@
         const probe = new URL(location.href).searchParams;
         const cooked = probe.has("assets");
         const exit = probe.get("scene") === "exit";
+        const forest = probe.get("scene") === "forest";
+        if (forest && (!cooked || !probe.has("forest-binding"))) {
+          throw new Error("The forest needs a pinned cooked store and ?forest-binding");
+        }
         const clouds = probe.get("clouds") ?? undefined;
         // @proving
         const interfaceScene = probe.get("scene") === "interface";
@@ -177,7 +181,7 @@
             : await create_sprite_game(canvas, scale, spriteRows, probe.get("culling") ?? undefined, probe.get("reconstruction") ?? undefined)
           : probe.has("field")
           ? await create_field_game(canvas, probe.get("culling") ?? "default", probe.has("field-meshes"))
-          : await create_browser_game(canvas, cooked && probe.get("stars") !== "off", probe.has("diagnostic-clouds"), false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined);
+          : await create_browser_game(canvas, cooked && probe.get("stars") !== "off", probe.has("diagnostic-clouds"), false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined, forest);
         // Arm the scene-linear checkpoint before the first animation frame.
         // Switching tap sources on a continuously driven game needs retirement.
         if (spriteSweep) {
@@ -193,7 +197,7 @@
         }
         // @shipping
         const spriteStore = null;
-        const game = await create_browser_game(canvas, cooked && probe.get("stars") !== "off", false, false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined);
+        const game = await create_browser_game(canvas, cooked && probe.get("stars") !== "off", false, false, probe.get("culling") ?? undefined, probe.get("meshes") === "on", probe.get("reconstruction") === "taau", cooked, exit, clouds, probe.get("rain") ?? undefined, forest);
         // @end
         // ?assets follows the cooker's publications for the selected scene.
         if (cooked) {
@@ -201,12 +205,22 @@
           if (!store) {
             status.textContent = "Fetching the cooked valley…";
             store = await fetch_cooked_valley(probe.get("assets"));
-            game.attach_cooked_valley(store, undefined, undefined, undefined,
-              probe.get("scene") === "vegetation" ? probe.get("foliage") ?? "cutout" : undefined,
-              probe.get("wind") ?? undefined);
+            if (forest) {
+              const directory = new URL(probe.get("forest-binding").replace(/\/?$/, "/"), location.href);
+              const [manifest, ground] = await Promise.all([
+                fetch(new URL("valley.json", directory)), fetch(new URL("ground.bin", directory)),
+              ]);
+              if (!manifest.ok || !ground.ok) throw new Error("Missing pinned forest binding");
+              game.attach_forest_valley(store, await manifest.text(),
+                new Uint8Array(await ground.arrayBuffer()), probe.get("approach") ?? "open-bank");
+            } else {
+              game.attach_cooked_valley(store, undefined, undefined, undefined,
+                probe.get("scene") === "vegetation" ? probe.get("foliage") ?? "cutout" : undefined,
+                probe.get("wind") ?? undefined);
+            }
           }
           // Follow later publications: each swaps in as it uploads.
-          (async () => {
+          if (!forest) (async () => {
             for (;;) {
               try { await store.next_publication(); }
               catch (error) {

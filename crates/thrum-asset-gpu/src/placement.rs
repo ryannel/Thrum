@@ -282,6 +282,8 @@ pub struct PlacementError {
 /// Correction required before a cooked mesh can be placed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlacementFault {
+    /// Supply disjoint, ordered levels and select the direct indexed path.
+    InvalidLevels,
     /// Supply positive, finite metres per repeat with a finite reciprocal.
     DetailRepeat(f32),
     /// Supply finite, nonnegative relief strength.
@@ -362,6 +364,9 @@ impl fmt::Display for PlacementError {
         let Self { index, mesh, fault } = self;
         write!(f, "mesh placement {index} ({mesh:?}) ")?;
         match fault {
+            PlacementFault::InvalidLevels => {
+                f.write_str("has invalid or overlapping direct mesh levels")
+            }
             PlacementFault::DetailRepeat(value) => {
                 return write!(
                     f,

@@ -16,6 +16,7 @@ const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
 const detailedRecord = exitRecord || frameCost === 'detailed';
 const scene = query.get('scene') ?? 'day';
+const forest = scene === 'forest';
 const spriteScroll = scene === 'sprites-scroll';
 const spriteSheets = scene === 'sprites-sheets';
 const spriteStatus = scene === 'sprites-status';
@@ -31,14 +32,16 @@ const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
 const clouds = query.get('clouds') ?? 'off';
 const cloudView = query.has('cloud-view');
 const cloudSpool = cloudView && control === 'ordinary' && (clouds === 'world-light-local-volumes' || scene === 'vegetation') && mode === 'realtime';
+const forestSpool = forest && mode === 'realtime' && control === 'ordinary' && source === 'sdr';
+const routeSpool = cloudSpool || forestSpool;
 const configuredExportSlots = Number(query.get('export-slots'));
 const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
-const exportSlots = (governed || spriteField || scene === 'exit' || cloudSpool || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
+const exportSlots = (governed || spriteField || scene === 'exit' || forest || cloudSpool || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
 const useUploadWorker = mode === 'realtime' && control === 'ordinary' &&
-  (governed || spriteField || scene === 'exit' || cloudSpool || heldSetup || clouds !== 'off');
-const useAnimationFrame = (governed || scene === 'exit' || atmosphereMotion || chartProof || clouds !== 'off') && mode === 'realtime' &&
+  (governed || spriteField || scene === 'exit' || forest || cloudSpool || heldSetup || clouds !== 'off');
+const useAnimationFrame = (governed || scene === 'exit' || forest || atmosphereMotion || chartProof || clouds !== 'off') && mode === 'realtime' &&
   (control === 'ordinary' || control === 'off');
-if (!['day', 'night', 'noon', 'exit', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(scene)) throw new Error('Unknown route scene');
+if (!['day', 'night', 'noon', 'exit', 'forest', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(scene)) throw new Error('Unknown route scene');
 if (!['sdr', 'scene-linear'].includes(source)) throw new Error('Unknown capture source');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 let hidden = document.hidden;
@@ -58,6 +61,7 @@ function applyCaptureParameters(text, timestamp) {
 function drain() {
   if (control === 'off' || performance.now() < withholdUntil) return;
   for (;;) {
+    if (forest && inflight.size >= exportSlots) return;
     const pixels = reusablePixels.pop();
     const image = game.next_submitted_image(pixels);
     if (!image) {
@@ -76,7 +80,7 @@ function drain() {
       reusablePixels.push(reply.pixels);
       if (reply.retries.length) (record.export_retries ??= []).push(...reply.retries);
       if (reply.error) throw new Error(reply.error);
-      if (spriteField || cloudSpool) metadata.rgba_sha256 = reply.rgba_sha256;
+      if (spriteField || routeSpool) metadata.rgba_sha256 = reply.rgba_sha256;
     }) : uploadCapture(ordinal, image, retry => (record.export_retries ??= []).push(retry));
     const task = upload
       .catch(error => { exportError = String(error); }).finally(() => inflight.delete(task));
@@ -115,7 +119,7 @@ async function runCapture() {
   record.effective_route = route;
   record.scene = scene;
   if (useUploadWorker) {
-    uploadWorker = await startCaptureUploadWorker({ spool: cloudSpool });
+    uploadWorker = await startCaptureUploadWorker({ spool: routeSpool });
     const bytes = route.render_extent[0] * route.render_extent[1] * (source === 'scene-linear' ? 8 : 4);
     for (let index = 0; index < exportSlots; index++) reusablePixels.push(new Uint8Array(bytes));
   }
@@ -125,7 +129,7 @@ async function runCapture() {
     preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
     placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;
-  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather));
+  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather), forest);
   if (detailedRecord) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();
@@ -138,9 +142,16 @@ async function runCapture() {
   const effect = query.get('effect') ?? 'off';
   if (!['off','slab','depth-only'].includes(effect)) fail('Unknown effect diagnostic');
   record.effect = effect;
-  game.attach_cooked_valley(await fetch_cooked_valley(query.get('assets')),
-    effect === 'off' ? undefined : effect === 'slab', undefined, chartProof,
-    scene === 'vegetation' ? query.get('foliage') : undefined, query.get('wind') ?? undefined);
+  const cooked = await fetch_cooked_valley(query.get('assets'));
+  if (forest) {
+    const [manifest, ground] = await Promise.all([fetch('/valley.json'), fetch('/ground.bin')]);
+    if (!manifest.ok || !ground.ok) fail('Missing pinned forest binding');
+    game.attach_forest_valley(cooked, await manifest.text(),
+      new Uint8Array(await ground.arrayBuffer()), query.get('approach'));
+  } else {
+    game.attach_cooked_valley(cooked, effect === 'off' ? undefined : effect === 'slab', undefined, chartProof,
+      scene === 'vegetation' ? query.get('foliage') : undefined, query.get('wind') ?? undefined);
+  }
   game.set_visible(true, 0);
   if (view && !atmosphereMotion) {
     await captureCloudView(view, route.render_extent);
@@ -151,6 +162,19 @@ async function runCapture() {
     game.set_cloud_capture_eye(...key.eye);
     game.set_camera_yaw(key.yaw_degrees * Math.PI / 180);
     game.set_camera_pitch(key.pitch_degrees * Math.PI / 180);
+  }
+  if (forest) {
+    const preload = performance.now();
+    const deadline = preload + 30000;
+    let status;
+    do {
+      if (performance.now() > deadline) fail('Forest residency deadline');
+      if (game.route_slot_ready()) game.frame(0);
+      status = JSON.parse(game.cooked_status());
+      if (status.errors.length) fail(status.errors.join('; '));
+      await wait(1);
+    } while (status.drawn !== route.cooked_generation || !game.forest_material_ready());
+    record.terrain_preload = { ...JSON.parse(game.forest_draw()), elapsed_ms: performance.now() - preload };
   }
   if (!heldSetup) {
     // Fixed-time preparation stops at the ordinary route installation barrier.
@@ -259,6 +283,7 @@ async function runCapture() {
     else game.begin_submitted_capture(1);
   }
   record.pixel_source = source;
+  if (forest && control !== 'off') record.admission_policy = 'wait';
   record.start_after_ms = performance.now();
   record.base_world_ms = base;
   record.mode = mode;
@@ -333,13 +358,24 @@ async function runCapture() {
   let released = false;
   let lastRaf;
   let lastPresented;
+  let lastTerrainPresented;
   let forestPause;
   let skippedJump = false;
   while (atmosphere === 'checkpoint' ? ordinal < 1 : atmosphere === 'cost' ? ordinal < 96 :
     (atmosphereMotion || chartProof) ? performance.now() - start < duration :
-    witness !== 'off' ? ordinal < 270 : mode === 'fixed' ? ordinal < route.keys.at(-1).tick + 121 :
+    witness !== 'off' ? ordinal < 270 : mode === 'fixed' ? ordinal < (forest ? 24 : route.keys.at(-1).tick + 121) :
     performance.now() - start < duration || game.committed_tick() < route.origin_tick + route.keys.at(-1).tick + 59) {
     if (hidden) fail('page became hidden during capture');
+    // Match the native wait arm: hold the next opportunity, not the clock,
+    // before submitting a frame whose readback cannot fit.
+    if (forest && control !== 'off') {
+      while (inflight.size + 6 >= exportSlots) {
+        record.export_waits = (record.export_waits ?? 0) + 1;
+        await wait(1);
+        drain();
+        if (exportError) fail(exportError);
+      }
+    }
     const due = start + ordinal * 1000 / 60;
     let rafMs;
     if (mode === 'fixed') {
@@ -454,6 +490,11 @@ async function runCapture() {
     }
     if ((routeRecord || chartProof || governed || clouds !== 'off') && useAnimationFrame) opportunity.raf_ms = rafMs;
     if (control === 'off' && (scene === 'exit' || frameCost)) opportunity.presented = Number(game.presented());
+    if (forest && Number(game.presented()) !== lastTerrainPresented) {
+      opportunity.presented = Number(game.presented());
+      opportunity.terrain = JSON.parse(game.forest_draw());
+      lastTerrainPresented = opportunity.presented;
+    }
     if (frameCost) opportunity.cost = JSON.parse(game.frame_cost_state());
     record.opportunities.push(opportunity);
     if (detailedRecord) {
@@ -487,6 +528,7 @@ async function runCapture() {
   }
   if (atmosphere === 'cost') record.haze_cost = JSON.parse(game.haze_cost());
   if (record.renderer_omissions || record.export_omissions || exportError) fail(`incomplete capture: renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);
+  if (forestSpool) await downloadSubmittedSpool(route.render_extent, 'forest-route.rgba');
   record.complete = true;
 }
 

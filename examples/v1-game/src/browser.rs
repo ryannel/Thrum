@@ -247,6 +247,7 @@ pub async fn create_browser_game(
     exit: Option<bool>,
     clouds: Option<String>,
     rain: Option<String>,
+    forest: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     let rain = crate::RainSelection::named(rain.as_deref().unwrap_or("off")).map_err(js_error)?;
@@ -267,6 +268,7 @@ pub async fn create_browser_game(
         canvas,
         crate::GameSetup {
             content,
+            forest_air: forest.unwrap_or(false),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
                 content,
                 cooked_valley.unwrap_or(false),
@@ -744,6 +746,7 @@ pub async fn create_route_game(
     clouds: Option<String>,
     haze: Option<String>,
     capture_weather: Option<String>,
+    forest: Option<bool>,
 ) -> Result<BrowserGame, JsValue> {
     let exit = exit.unwrap_or(false);
     #[cfg(not(feature = "proving"))]
@@ -795,6 +798,7 @@ pub async fn create_route_game(
         canvas,
         crate::GameSetup {
             content,
+            forest_air: forest.unwrap_or(false),
             ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
                 content,
                 !exit,
@@ -1384,6 +1388,61 @@ impl BrowserGame {
         Some(row.to_string())
     }
 
+    /// Attach the same immutable terrain and collision binding the Mac uses.
+    ///
+    /// # Errors
+    /// Refuses mismatched content, an unknown approach or a scene attachment failure.
+    pub fn attach_forest_valley(
+        &mut self,
+        store: &CookedValley,
+        manifest: &str,
+        ground: &[u8],
+        approach: &str,
+    ) -> Result<(), JsValue> {
+        let valley = crate::ForestValley::open(manifest, ground).map_err(js_error)?;
+        let camera = valley.camera(approach).map_err(js_error)?;
+        let assets = valley
+            .prepare(CookedSource::Remote(store.feed.clone()))
+            .map_err(js_error)?;
+        let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
+        let stats = Arc::clone(&forest.stats);
+        self.page
+            .shell
+            .set_scene_contribution(Box::new(assets))
+            .map_err(js_error)?;
+        game::set_scene_camera(&mut self.page.shell, camera).map_err(js_error)?;
+        game::set_time_of_day(&mut self.page.shell, 17.36 / 24.0).map_err(js_error)?;
+        self.page.shell.source_mut().forest = Some(forest);
+        self.cooked = Some(stats);
+        Ok(())
+    }
+
+    /// Whether the forest's authored material has drawn, or the compiler rejected it.
+    ///
+    /// # Errors
+    /// Reports an invalid terrain surface program.
+    #[cfg(feature = "proving")]
+    pub fn forest_material_ready(&self) -> Result<bool, JsValue> {
+        self.page
+            .shell
+            .host()
+            .source()
+            .forest
+            .as_ref()
+            .and_then(|forest| forest.detail.as_ref())
+            .map_or(Ok(true), crate::forest_terrain::LoadedForest::detail_ready)
+            .map_err(js_error)
+    }
+
+    /// Retained terrain selection and residency for the most recent submitted forest view.
+    #[cfg(feature = "proving")]
+    pub fn forest_draw(&self) -> Option<String> {
+        let host = self.page.shell.host();
+        let mut record = host.source().forest.as_ref()?.draw()?;
+        record["submission_id"] = serde_json::json!(host.last_submission());
+        Some(record.to_string())
+    }
+
     /// Drawn cooked publication, swaps and loader errors, or `None` without cooked content.
     pub fn cooked_status(&self) -> Option<String> {
         let stats = self.cooked.as_ref()?.lock().ok()?;
@@ -1399,6 +1458,9 @@ impl BrowserGame {
                 "swaps": stats.swaps.len(),
                 "uploadedBytes": stats.swaps.last().map_or(0, |swap| swap.uploaded_bytes),
                 "submittedFrames": stats.submitted_frames,
+                "meshBufferBytes": stats.mesh_buffer_bytes,
+                "stagingPeakBytes": stats.staging_peak_bytes,
+                "lastFrameCopyBytes": stats.last_frame_copy_bytes,
                 "errors": stats.errors,
             })
             .to_string(),

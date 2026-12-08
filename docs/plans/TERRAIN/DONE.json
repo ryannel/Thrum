@@ -17,8 +17,8 @@
           "statement": "The open bank and the approach through the planned tree opening frame two distinct sunset views. The reconstructed ground stays continuous through refinement and coarsening.",
           "target": "mac-metal",
           "inspect": "Walk both saved approaches on native Mac. Inspect T2 fixed views and realtime reconstructed motion at normal size. 1. Do both walks read as a shipped mountain valley with depth from the foreground to the sunset ridge? 2. On the open bank can you see along the bend to successive ridges, and on the second walk does a near shoulder frame and then reveal the far ridge at the planned opening? 3. At the tile's recorded change to finer detail on approach and coarser detail on retreat, do neighbouring edges meet and does the moving ground stay free of a trailing or doubled contour?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.1.md",
           "verdict": "",
           "review": ""
         },
@@ -27,8 +27,8 @@
           "statement": "The open bank and the approach through the planned tree opening frame two distinct sunset views. The reconstructed ground stays continuous through refinement and coarsening.",
           "target": "chrome-webgpu",
           "inspect": "Walk both saved approaches on hardware Chrome. Inspect T2 fixed views and realtime reconstructed motion at normal size. 1. Do both walks read as a shipped mountain valley with depth from the foreground to the sunset ridge? 2. On the open bank can you see along the bend to successive ridges, and on the second walk does a near shoulder frame and then reveal the far ridge at the planned opening? 3. At the tile's recorded change to finer detail on approach and coarser detail on retreat, do neighbouring edges meet and does the moving ground stay free of a trailing or doubled contour?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.2.md",
           "verdict": "",
           "review": ""
         },
@@ -37,8 +37,8 @@
           "statement": "The fine ground remains queryable across a tile level change, and the changed tile supplies invalid correspondence to reconstruction.",
           "target": "mac-metal",
           "ask": "Compare ground and SIM-3D contacts at the riverbed, both banks and the shared tile edge before and after the level change. Do they stay on the pinned fine triangles, does the drawn bank retain its contour, and do both queries miss just outside the valley? For the tile that actually refines and coarsens, does each changed submission deliver invalid history to reconstruction, with rigid history available again on the next submitted view of the same surface?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/rock-relief/WP1.3.md",
           "verdict": "",
           "review": ""
         },
@@ -47,8 +47,8 @@
           "statement": "The bank and ridge on native Mac have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP1 mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/mac-metal-route-cost.json",
           "verdict": "",
           "review": ""
         },
@@ -57,8 +57,8 @@
           "statement": "The bank and ridge on hardware Chrome have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
           "target": "chrome-webgpu",
           "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP1 chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP1/chrome-webgpu-route-cost.json",
           "verdict": "",
           "review": ""
         }

@@ -48,6 +48,7 @@ mod rain;
 pub use rain::{RainSelection, RainValleyError, prepare_rain_cooked_valley};
 #[cfg(feature = "proving")]
 pub use rain::{RainWitness, rain_witness_points};
+mod forest_terrain;
 mod scene;
 mod showcase;
 pub mod simulation;
@@ -135,3 +136,6 @@ pub use window::{
 };
 #[cfg(target_os = "macos")]
 pub use window::{WindowGovernor, run_window};
+
+#[doc(hidden)]
+pub use forest_terrain::{ForestValley, ForestValleyError};

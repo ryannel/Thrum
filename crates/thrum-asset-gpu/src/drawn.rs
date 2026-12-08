@@ -221,26 +221,34 @@ pub fn await_drawn_on_surface<W: FrameWorld, V: SceneSource<W::Page>>(
     wanted: Drawn,
     surface: &SurfaceOutput<'_>,
 ) -> Result<u64, AwaitDrawnError> {
-    let device = host.device_capabilities().site().clone();
     let failures = cooked_failure_baseline(stats)?;
     await_content(
         wanted,
-        || {
-            host.drive(Duration::ZERO, Some(surface))
-                .map_err(AwaitDrawnError::Frame)?;
-            while host.pending_frames() != 0 {
-                device
-                    .poll(wgpu::PollType::Wait {
-                        submission_index: None,
-                        timeout: Some(Duration::from_secs(10)),
-                    })
-                    .map_err(|error| AwaitDrawnError::Device(format!("{error:?}")))?;
-                drop(host.poll_completed().map_err(AwaitDrawnError::Frame)?);
-            }
-            Ok(())
-        },
+        || draw_surface_endpoint(host, surface),
         || cooked_progress(stats, failures),
     )
+}
+
+/// Submit the committed endpoint to a prepared surface and wait without a readback.
+/// # Errors
+/// Returns a frame or device fault.
+pub fn draw_surface_endpoint<W: FrameWorld, V: SceneSource<W::Page>>(
+    host: &mut FrameHost<W, V>,
+    surface: &SurfaceOutput<'_>,
+) -> Result<(), AwaitDrawnError> {
+    let device = host.device_capabilities().site().clone();
+    host.drive(Duration::ZERO, Some(surface))
+        .map_err(AwaitDrawnError::Frame)?;
+    while host.pending_frames() != 0 {
+        device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(Duration::from_secs(10)),
+            })
+            .map_err(|error| AwaitDrawnError::Device(format!("{error:?}")))?;
+        drop(host.poll_completed().map_err(AwaitDrawnError::Frame)?);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
