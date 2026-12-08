@@ -1354,7 +1354,7 @@
     {
       "id": "WP30",
       "name": "Shared render changes get a GPU check under one minute before review",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "statement": "Individual changes to thrum-render, thrum-asset-gpu, thrum-sea, thrum-water, thrum-clouds, thrum-app, thrum-ui and thrum-engine each select a short device check for that crate. A sea flow shader edit selects the flow pipeline. A shared GPU helper selects its mapped check. Docs-only and thrum-core-only edits select none. On the Mac the deduplicated union for the eight crates checks submitted GPU results in under 60 s with built artifacts.",
@@ -1362,8 +1362,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP30/record.md#wp301--shared-rendergpu-crate-short-device-check-under-60-s",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP30-review.md",
           "id": "WP30.1"
         },
         {
@@ -1372,8 +1372,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP30/record.md#wp302--explicit---changed-selection-pre-review-record-and-proof-reuse-controls",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP30-review.md",
           "id": "WP30.2"
         }
       ],

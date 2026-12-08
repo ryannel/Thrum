@@ -3286,7 +3286,31 @@
     },
     "WP30": {
       "definitions": "7fc06352cc4d4f2aedd779c4f6043ed3473a0da75fb44cf5f5c96aa39e613246",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ac0a8fcacac84f8eb1a83ebc615f14d72c0a0f76",
+          "review": ".orchestrate/evidence/GATE-TIME/WP30-review.md",
+          "items": {
+            "WP30.1": "pass",
+            "WP30.2": "pass"
+          },
+          "summary": "`GATE-TIME` WP30 passes. `.config/shared-gpu-checks.tsv` and `./dev gpu-tests --short` map all eight shared render/GPU crates, `crates/thrum-sea/src/flow.{wgsl,rs}`, and `thrum-test-support` to validated real-device checks whose deduplicated eight-crate union verifies submitted Metal output in `8.82 s` (`0.76 s` setup, with `468.76 s` build and `182.69 s` admission wait reported separately), while docs-only and `thrum-core`-only edits select zero cases. Explicit `./dev gpu-tests --changed` selects the exact 17 `thrum-sea` inventory cases and zero cases for `thrum-core`, and `--record` / `--check-proof` retain the module suite, item proofs, and SHA-256 input fingerprint that preserves reuse across unrelated edits and invalidates on any changed GPU input.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11860796,
+            "output": 71457,
+            "turns": 1
+          },
+          "at": "2026-12-08T04:12:13Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 5 Must Fi",
@@ -3313,6 +3337,13 @@
           "output": 19070,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ac0a8fcacac84f8eb1a83ebc615f14d72c0a0f76",
+        "review": ".orchestrate/evidence/GATE-TIME/WP30-review.md",
+        "checked": "21f8e09f680a13e0f072cdce86fe7c7dc480b916",
+        "at": "2026-12-08T04:12:13Z"
       }
     },
     "WP31": {
