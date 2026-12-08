@@ -2267,7 +2267,7 @@
     {
       "id": "WP41",
       "name": "At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Judge the whole fair noon valley at ordinary gameplay size and exposure on each target. A plausible sky at shipped high-end game quality passes. The retained views and optical controls locate the failure and explain changes.",
       "items": [
         {
@@ -2277,7 +2277,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP41/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         },
         {
@@ -2287,24 +2287,12 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP41/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP41-review.md"
         }
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
-          "item": "WP41.1",
-          "repeat": true
-        },
-        {
-          "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Chrome WebGPU",
-          "item": "WP41.2",
-          "repeat": true
-        }
-      ],
       "diagnoses": 1
     },
     {

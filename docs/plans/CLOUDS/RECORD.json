@@ -4010,7 +4010,7 @@
         {
           "verdict": "fail",
           "commit": "4b459f7a64aeccda6906ae3eeb0e691d72a56fe3",
-          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review-4.md",
           "items": {
             "WP41.1": "fail",
             "WP41.2": "fail"
@@ -4041,6 +4041,29 @@
             "turns": 1
           },
           "at": "2026-12-08T16:14:57Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1dbebcb289664723efef6de73e4a81c65dab4622",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "items": {
+            "WP41.1": "pass",
+            "WP41.2": "pass"
+          },
+          "summary": "WP41 passes review on both Mac Metal (`WP41.1`) and portable Chrome WebGPU (`WP41.2`). In independent 1920\u00d71080 T2 `fixed` holds and a 40-frame realtime pan built from clean checkout `1dbebcb28966` (incorporating builder code commit `360e94d8cd37` and record commit `0d037dfb5470`), both the owner noon view and the translated opposite noon view read at player size as plausible fair-weather cumulus at shipped high-end game quality. Restoring the steep `/ 0.35` body ramp on profile 6 (while keeping the gentle thinning taper strictly on the `-x` overhang), bridging `BANKS[6]`'s mid-level saddle and stepping its right shoulder into the tongue root, and capping the Mie forward-scatter phase peak pre-exponentially resolved all remaining blur, SDR blowout, and silhouette defects from review 4 while preserving the attached translucent outer tongue.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12701035,
+            "output": 69435,
+            "turns": 1
+          },
+          "at": "2026-12-08T19:15:21Z"
         }
       ],
       "authorised": {
@@ -4079,7 +4102,14 @@
         }
       ],
       "counted_from": "2026-12-08T16:24:06Z",
-      "counted_after": 4
+      "counted_after": 4,
+      "done": {
+        "by": "review",
+        "commit": "1dbebcb289664723efef6de73e4a81c65dab4622",
+        "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+        "checked": "0d037dfb5470bb2fb710fa729eccfbee17362e56",
+        "at": "2026-12-08T19:15:21Z"
+      }
     },
     "WP42": {
       "definitions": "2cca87a71897de592b7b59c9ed36dfbdf0b3db39f7cf77653d3ae5d47e9674ab",
