@@ -3871,7 +3871,53 @@
     },
     "WP41": {
       "definitions": "49ea986711dea5be21965e521917cf269c2c667122394d1235f14783c7fbe729",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "eea7fae7fbb4e14abc6e3d91254646b11359a144",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "items": {
+            "WP41.1": "fail",
+            "WP41.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Mac Metal",
+              "item": "WP41.1",
+              "repeat": false
+            },
+            {
+              "name": "Opposite upper-left tongue stays opaque to its snout and detaches into isolated specks on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": false
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
+              "item": "WP41.1",
+              "repeat": false
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP41 fails on both Mac Metal (`WP41.1`) and portable Chrome WebGPU (`WP41.2`). In independent 1920\u00d71080 T2 fixed captures built from `eea7fae7fbb4` (builder commit `3ffc4d4cfa48`), the owner noon view passes at player size, but the translated opposite noon view fails the whole-sky fair-weather cumulus bar and both items' checklist lines: the near upper-left bank (`site (0, -2)`, baked profile 6) renders as smooth, unbillowed laminar diagonal fins ending in a solid opaque pointed snout (`T \u2264 0.04` to `x = 490`, 8 px inside its tip at `x = 498`) with two tiny detached wisps floating across an open-sky gap below/beyond it (`(508, 367)` and `(556, 378)`), while the right-hand bank (`site (2, -2)`, profile 5) forms an unnatural pinched anvil/horn crown.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24020600,
+            "output": 105822,
+            "turns": 1
+          },
+          "at": "2026-12-08T00:26:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
