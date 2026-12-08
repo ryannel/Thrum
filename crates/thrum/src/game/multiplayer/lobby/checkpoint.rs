@@ -131,10 +131,12 @@ impl Continue {
         self.selector.take()
     }
 
-    pub(in crate::game) fn manifest(&self) -> (&str, &str, Option<&str>) {
+    pub(in crate::game) fn manifest(&self) -> (&str, &str, u128, usize, Option<&str>) {
         (
             self.slot.name(),
             self.decoder.name,
+            self.decoder.layout,
+            self.decoder.max,
             self.selector.as_ref().map(|selector| selector.name),
         )
     }

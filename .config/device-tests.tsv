@@ -377,6 +377,7 @@ thrum-cli::it	match_world::different_prefab_recipes_are_refused_before_play	cpu	
 thrum-cli::it	match_world::different_scene_rules_are_refused_before_play	cpu	workspace	tools/thrum-cli/tests/match_world.rs
 thrum-cli::it	match_world::factories_do_not_share_frame_callbacks_between_worlds	cpu	workspace	tools/thrum-cli/tests/match_world.rs
 thrum-cli::it	match_world::gameplay_traffic_does_not_scale_with_crowd_size	cpu	workspace	tools/thrum-cli/tests/match_world.rs
+thrum-cli::it	match_world::incompatible_save_decoders_and_capture_columns_are_refused_before_play	cpu	workspace	tools/thrum-cli/tests/match_world.rs
 thrum-cli::it	match_world::matching_simulation_builds_keep_confirming_ticks	cpu	workspace	tools/thrum-cli/tests/match_world.rs
 thrum-cli::it	match_world::multiplayer_is_absent_from_the_solo_dependency_graph	cpu	workspace	tools/thrum-cli/tests/match_world.rs
 thrum-cli::it	match_world::the_baseline_carries_level_collision_and_tile_appearance	cpu	workspace	tools/thrum-cli/tests/match_world.rs
@@ -820,6 +821,7 @@ thrum-engine	game::multiplayer::tests::build_identity::the_collision_build_is_pa
 thrum-engine	game::multiplayer::tests::catalog_identity::a_shared_fixture_does_not_replace_each_ends_file_catalog	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/catalog_identity.rs
 thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_registered_catalogs_and_loaded_record_bytes	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/catalog_identity.rs
 thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_resolved_prefab_defaults_and_children	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/catalog_identity.rs
+thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_save_decoders_captures_and_compiled_columns	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/catalog_identity.rs
 thrum-engine	game::multiplayer::tests::controller_can_read_confirmed_dependencies_and_emit	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
 thrum-engine	game::multiplayer::tests::dev_reads::live_match_worlds_expose_committed_dev_reads_without_accepting_writes	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_reads.rs
 thrum-engine	game::multiplayer::tests::invalid_match_seat_ranges_are_refused	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs

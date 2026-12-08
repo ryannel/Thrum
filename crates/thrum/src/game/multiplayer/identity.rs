@@ -10,7 +10,7 @@ use thrum_core::profile::StateBytes;
 pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
     let description = &game.description;
     let mut hash = Identity(Sha256::new());
-    hash.field(b"thrum-sdk-match-6");
+    hash.field(b"thrum-sdk-match-7");
     for build in [
         env!("THRUM_SIMULATION_BUILD"),
         thrum_core::SIMULATION_BUILD,
@@ -39,9 +39,11 @@ pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
         hash.value(start.as_ref())?;
     }
     if let Some(checkpoint) = &description.lobby_checkpoint {
-        let (slot, decoder, selector) = checkpoint.manifest();
+        let (slot, decoder, layout, max, selector) = checkpoint.manifest();
         hash.field(slot.as_bytes());
         hash.field(decoder.as_bytes());
+        hash.field(&layout.to_le_bytes());
+        hash.number(max);
         hash.field(selector.unwrap_or_default().as_bytes());
     }
     if let Some(selector) = &description.lobby_selector {
@@ -54,6 +56,15 @@ pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
         hash.field(kind.as_bytes());
         hash.field(&layout.to_le_bytes());
         hash.field(&[u8::from(personal)]);
+    }
+    hash.number(description.captures.len());
+    for capture in &description.captures {
+        let (kind, layout, max, reader, condition) = capture.match_descriptor();
+        hash.field(kind.as_bytes());
+        hash.field(&layout.to_le_bytes());
+        hash.number(max);
+        hash.field(reader.as_bytes());
+        hash.field(condition.unwrap_or_default().as_bytes());
     }
     hash.number(description.resources.len());
     for value in &description.resources {
@@ -125,6 +136,26 @@ impl Identity {
         if let Some(setup) = program.lobby_setup {
             self.field(setup.name.as_bytes());
             self.data(&setup.schema);
+        }
+        self.number(program.save_decoders.len());
+        for decoder in &program.save_decoders {
+            self.field(decoder.name.as_bytes());
+            self.field(&decoder.layout.to_le_bytes());
+            self.number(decoder.max);
+        }
+        self.number(program.columns.len());
+        for column in &program.columns {
+            self.field(&column.stable_schema().0.to_le_bytes());
+        }
+        self.number(program.image_readers.len());
+        for &(kind, schema) in program.image_readers.keys() {
+            self.field(&[kind as u8]);
+            self.field(&schema.to_le_bytes());
+        }
+        self.number(program.profiles.len());
+        for profile in &program.profiles {
+            self.field(profile.slot.name().as_bytes());
+            self.number(profile.limit);
         }
     }
 

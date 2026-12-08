@@ -126,3 +126,11 @@ fn matching_simulation_builds_keep_confirming_ticks() {
         "Matching simulation build advanced",
     );
 }
+
+#[test]
+fn incompatible_save_decoders_and_capture_columns_are_refused_before_play() {
+    rehearsal(
+        "game::multiplayer::tests::catalog_identity::hello_compares_save_decoders_captures_and_compiled_columns",
+        "Hello refused missing, reordered, conditional and extra-column save decoders before play",
+    );
+}

@@ -1611,3 +1611,11 @@
   `94dce121a28beae0`). No SDK, simulation, network or CLI files changed since `5f3738ab7`, so the remaining
   WP5 proofs hold. [Windowed](../../../.orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md) ·
   [Windowless](../../../.orchestrate/evidence/GAME-SDK/WP5/serve/proof.md)
+- 2026-12-08 WP5 fifth-review repair (`WP5.1`): match identity (`thrum-sdk-match-7`) now hashes
+  `Description::captures` (save kind, `SaveType::LAYOUT`, byte limit, reader and condition callback names),
+  `SaveType::LAYOUT` and byte limit on `Lobby::continues`, and the final compiled `Program` tables
+  (`save_decoders`, `columns`, `image_readers`, `profiles`). Verified on Mac with the outside Rust 2024
+  public probe (missing, reordered, and extra-column save decoders all refused at Hello with `T0802`;
+  matching ordered decoders restored `CheckpointA(42)` into `Arena` with matching digests), 16/16
+  `thrum-cli::it match_world::` rehearsals, and 69/69 `thrum-engine` `multiplayer,dev` library tests.
+  [Save-wire proof](../../../.orchestrate/evidence/GAME-SDK/WP5/save-wire/proof.md)

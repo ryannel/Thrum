@@ -635,6 +635,8 @@ struct Captured {
 #[derive(Clone, Copy)]
 pub(crate) struct Decoder {
     pub(crate) name: &'static str,
+    #[cfg(feature = "multiplayer")]
+    pub(crate) layout: u128,
     pub(crate) max: usize,
     pub(crate) read: fn(
         &SlotBytes,
@@ -648,6 +650,8 @@ impl Decoder {
     pub(super) fn of<T: SaveType>() -> Self {
         Self {
             name: type_name::<T>(),
+            #[cfg(feature = "multiplayer")]
+            layout: T::LAYOUT,
             max: T::MAX_BYTES + crate::save::HEADER_BYTES,
             read: |bytes, content, prefabs, tick| match bytes.read_at::<T>(
                 content,
@@ -702,6 +706,24 @@ impl Capture {
             condition: None,
             decoder: Decoder::of::<T>(),
         }
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn match_descriptor(
+        &self,
+    ) -> (&str, u128, usize, &'static str, Option<&'static str>) {
+        let reader = self.reader.lock().expect("capture callback").name;
+        let condition = self
+            .condition
+            .as_ref()
+            .map(|cond| cond.lock().expect("capture condition").name);
+        (
+            self.decoder.name,
+            self.decoder.layout,
+            self.decoder.max,
+            reader,
+            condition,
+        )
     }
 }
 

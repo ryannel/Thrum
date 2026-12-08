@@ -17,7 +17,7 @@ const SEATS: usize = crate::player::SEAT_COUNT;
 #[derive(Clone, Copy)]
 pub(crate) struct Spec {
     pub(crate) slot: Slot,
-    limit: usize,
+    pub(crate) limit: usize,
     apply: fn(&mut State, Player, Option<&SlotBytes>, &crate::content::Catalog),
 }
 
