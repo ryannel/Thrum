@@ -183,7 +183,29 @@
         "task": "The design review of TERRAIN at .orchestrate/evidence/TERRAIN/design-review.md asked for changes, with its 5 Must Fix fi",
         "at": "2026-12-05T09:02:16Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "19cf58749e7336e26fa2af7610263fb502ec46db",
+        "checked": "f0ed3f825edde715a622238fcfc1b5a1aaaa5ec0",
+        "at": "2026-12-08T19:42:41Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 147927740,
+          "output": 462795,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 147927740,
+          "output": 462795,
+          "turns": 2
+        }
+      }
     }
   },
   "tasks": [
