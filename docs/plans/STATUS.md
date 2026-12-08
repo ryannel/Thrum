@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-23 of 46 modules done · 22 in progress · 1 to come
+24 of 46 modules done · 21 in progress · 1 to come
 
 ### Needs you now
 
@@ -360,10 +360,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7): In Progress · [plan](MATCH-HOSTING/PLAN.md) · [latest review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 - Watch rain cross the ground and leave it wet (ENVIRONMENT WP2): Not Started · [plan](ENVIRONMENT/PLAN.md)
 - Walk from the riverbed to a mountain overlook (TERRAIN WP1): In Progress · [plan](TERRAIN/PLAN.md) · [latest review](../../.orchestrate/evidence/TERRAIN/WP1-review.md)
-- See a deer and bird move under the valley light (FOREST-ASSETS WP3): Ready for Review · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP3-review.md)
 
 ### Recently done
 
+- See a deer and bird move under the valley light (FOREST-ASSETS WP3), 8 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP3-review.md)
 - Shared render changes get a GPU check under one minute before review (GATE-TIME WP30), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP30-review.md)
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1), 8 Dec · review `.orchestrate/evidence/ENVIRONMENT/WP1-review.md` (cleared)
 - The reviewed exit lighting and SDR highlights ship with verified references (APPLE-TILE WP18), 7 Dec · review `.orchestrate/evidence/APPLE-TILE/WP18-review.md` (cleared)
@@ -490,6 +490,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | WP2 of 3 · Not Started |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | WP1 of 2 · In Progress |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Waiting: On Dependency, TERRAIN:WP2 |
-| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, FOREST-ASSETS:WP3, ENVIRONMENT:WP2, TERRAIN:WP2 |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | WP3 of 5 · Ready for Review |
+| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | Waiting: On Dependency, ENVIRONMENT:WP2, TERRAIN:WP2 |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP8, SHOWCASE:WP17 |
