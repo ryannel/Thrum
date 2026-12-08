@@ -93,23 +93,21 @@ BANKS = (
         ((-.22, .26, .28), (.29, .16, .25)),
     ),
     (
-        # Wet-interior cumulus bank compensated for wide horizontal aspect
-        # stretch (narrow local-x radii, tall local-y crowns) with distinct
-        # upright towers, deep saddles on the -z flank, and a shorter attached
-        # tongue that tapers continuously into sky before its tip.
-        ((.04, .24, .02), (.42, .16, .34)),
-        ((.34, .34, -.04), (.19, .24, .26)),
-        ((.28, .50, -.14), (.16, .31, .24)),
-        ((.36, .36, .20), (.18, .24, .24)),
-        ((-.14, .48, -.12), (.17, .33, .25)),
-        ((-.10, .66, -.10), (.13, .22, .19)),
-        ((-.02, .40, -.26), (.14, .24, .20)),
-        ((-.18, .38, .18), (.18, .24, .24)),
-        ((.14, .42, .14), (.17, .26, .24)),
-        ((-.28, .28, -.16), (.22, .16, .22)),
-        ((-.42, .44, -.10), (.15, .28, .22)),
-        ((-.46, .30, -.16), (.16, .16, .20)),
-        ((-.58, .33, -.18), (.23, .13, .18)),
+        # Multi-lobed cumulus bank with distinct staggered domes separated by
+        # real vertical saddles (rx >= 0.20, ry >= 0.28 so plume_buds sculpts
+        # cauliflower shoulders and recessed pockets) and an attached outer -x
+        # tongue that thins continuously into sky before its tip with no specks.
+        ((.06, .24, .02), (.44, .16, .36)),
+        ((.38, .44, -.04), (.24, .30, .28)),
+        ((.34, .60, -.12), (.19, .26, .24)),
+        ((.42, .34, .22), (.22, .22, .24)),
+        ((-.06, .48, -.08), (.22, .32, .26)),
+        ((-.08, .66, -.06), (.18, .26, .22)),
+        ((.08, .36, -.28), (.20, .24, .22)),
+        ((-.14, .36, .20), (.22, .24, .24)),
+        ((.18, .32, .16), (.20, .20, .22)),
+        ((-.30, .30, -.14), (.22, .20, .20)),
+        ((-.44, .34, -.15), (.22, .15, .15)),
     ),
 )
 
@@ -183,33 +181,35 @@ def smooth(t):
 
 def rising_bank_voxel(noise):
     def warp(x, y, z, offset):
-        # Aspect-compensated 3D frequencies (~1/500 m in world space under
-        # wide horizontal stretch) so billows stay isotropic instead of
-        # stretching into laminar diagonal sheets.
-        return (.65 * noise(8.5 * x + offset, 3.6 * y, 5.8 * z)
-                + .26 * noise(18.5 * x + offset, 8.0 * y + 3.0, 12.6 * z + 5.0)
-                + .09 * noise(36.0 * x + offset, 16.0 * y + 1.5, 25.0 * z + 2.0))
+        # Nyquist-safe 3D cumulus warp matching rolled_bank_voxel so the 33^3
+        # profile resolves multi-scale cauliflower billows without aliasing.
+        a, b = .83 * x + .55 * z, .83 * z - .55 * x
+        return (.66 * noise(4.0 * a + offset, 3.8 * y, 4.0 * b)
+                + .25 * noise(9.4 * a + offset, 8.0 * y + 4.0, 9.2 * b + 6.0)
+                + .09 * noise(16.0 * a + offset, 14.0 * y + 2.0, 16.0 * b + 1.0))
 
     def sample(profile, x, y, z):
-        lower = 1.0 - smooth((y - .14) / .34)
+        lower = 1.0 - smooth((y - .14) / .36)
         fold = warp(x, y, z, 2.4)
-        point = (x + .08 * warp(x, y, z, 18.0),
-                 y + (.11 + .14 * lower) * fold,
-                 z + .11 * warp(x, y, z, 11.0))
-        fill = .30 + .70 * smooth((y - .09 - .14 * fold) / .24)
+        point = (x + .15 * warp(x, y, z, 18.0),
+                 y + (.14 + .22 * lower) * fold,
+                 z + .15 * warp(x, y, z, 11.0))
+        fill = .28 + .72 * smooth((y - .085 - .17 * fold) / .25)
         depth = max(inside(point, centre, radius) for centre, radius in profile)
         border = min(max(0.0, 1.0 - (x * x + z * z)), 2.0 * (1.0 - y))
-        base = fill * 255.0 * min(1.0, max(0.0, min(depth, border) / .35))
-        # Taper the entire vertical span of the attached outer tongue (-x > 0.36)
-        # onto a gentle transmitting plateau (~0.23) before fading to zero at the
-        # tip, so background sky shows clearly across 50+ px of the attached
-        # tongue with zero detached puffs.
-        along = smooth((-x - .34) / .20)
-        below = smooth((.68 - y) / .14)
-        outside = smooth((.22 - z) / .22)
+        # Use a softer depth ramp (/ 0.60) so the outer shell of the close
+        # bank stays in the 128^3 shape_noise cauliflower erosion sweet spot
+        # (profile 0.35..0.80) instead of saturating to a smooth 1.0 skin.
+        base = fill * 255.0 * min(1.0, max(0.0, min(depth, border) / .60))
+        # Monotonically thin the attached outer tongue (-x > 0.18) into the
+        # genuinely transmitting regime (T_near ~ 0.30..0.75 across 50-70 px
+        # before the tip) while keeping the shaded root solidly attached.
+        along = smooth((-x - .18) / .18)
+        below = smooth((.72 - y) / .16)
+        outside = smooth((.24 - z) / .24)
         taper = along * below * outside
-        tip = smooth((-x - .64) / .14)
-        scale = (1.0 - .77 * taper) * (1.0 - .55 * taper * tip)
+        tip = smooth((-x - .50) / .14)
+        scale = (1.0 - .75 * taper) * (1.0 - .85 * taper * tip)
         return round(base * max(0.0, scale))
 
     return sample
