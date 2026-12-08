@@ -4979,7 +4979,7 @@
         {
           "verdict": "fail",
           "commit": "b94f37e0e61ed51bb83fd0d7c8c21cf9b8723274",
-          "review": ".orchestrate/evidence/WATERS/WP34-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP34-review-1.md",
           "items": {
             "WP34.1": "pass",
             "WP34.2": "pass"
@@ -5004,6 +5004,29 @@
             "turns": 1
           },
           "at": "2026-12-07T16:43:36Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f56cd0b12b840ac6d93b9020418f12753db105ea",
+          "review": ".orchestrate/evidence/WATERS/WP34-review.md",
+          "items": {
+            "WP34.1": "pass",
+            "WP34.2": "pass"
+          },
+          "summary": "WP34 passes. On `mac-metal` (`AppleTile` + `MetalFX` at 67% render scale, 2560\u00d71440 output) built from `f56cd0b12b84`, the graded-mouth reflection removes the dark transverse band across the channel outlet in Trade, Breeze and Strong wind while keeping the warm reflected bank and conforming near-bank shore film, and all three `WP34.2` preservation contracts pass. Gating the local-reflection fill by roughness (`1.0 - still`), keeping local traces active across `0.10 m` plane departure whenever the fill is non-zero, and bounding the sea-receiver side to one join length (`12 m`) completely resolve the earlier Calm Must Fix across fixed stills and a 190-frame 1\u00d7 Calm mouth pan.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 18660892,
+            "output": 87681,
+            "turns": 1
+          },
+          "at": "2026-12-08T18:38:56Z"
         }
       ],
       "authorised": {
@@ -5032,6 +5055,13 @@
           "output": 365627,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f56cd0b12b840ac6d93b9020418f12753db105ea",
+        "review": ".orchestrate/evidence/WATERS/WP34-review.md",
+        "checked": "ccdc5e017762f5be0d781261572265940882bb74",
+        "at": "2026-12-08T18:38:56Z"
       }
     },
     "WP35": {
