@@ -1383,14 +1383,14 @@
     {
       "id": "WP31",
       "name": "Shared render contracts fail on CPU in a small world",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "statement": "A two-slot extraction applied to the synthetic scene preserves adjacent-tick history, retires a missing row, and resets history on slot reuse. The CPU proof observes the consumed rows. A stale-generation fault fails it.",
           "ask": "Trace publication against full extraction and physical-slot retirement and reuse in the two V1 cases named in the design. Which cases do the producer and consumer edits select? In the two-slot proof, do the consumed rows show the three claimed transitions on CPU, and does the stale-generation control fail?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP31/record.md (WP31.1; extract.log, cited_and_selection.log, wp31_1_stale_generation_mutation.log at 8b35bac59)",
           "verdict": "",
           "review": "",
           "check": "cargo test --locked --offline -p thrum-render --test extract",
@@ -1400,8 +1400,8 @@
           "statement": "The CPU merge selection compares the Rust record packed for a synthetic view with the WGSL layout consumed by the renderer. A changed field offset fails a named assertion. Changes on both sides select it.",
           "ask": "Trace the packed record and parsed shader through the CPU test and its negative control. Do the two path selections include that exact case without device access?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP31/record.md (WP31.2; wgsl_records.log, cited_and_selection.log, wp31_2_offset_mutation.log at 8b35bac59)",
           "verdict": "",
           "review": "",
           "check": "cargo test --locked --offline -p thrum-render --test wgsl_records",
