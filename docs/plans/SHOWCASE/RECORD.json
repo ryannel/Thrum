@@ -455,7 +455,42 @@
     },
     "WP8": {
       "definitions": "55ecc5558bf1cd897ef536ed6f2994b7a0d7eeb03f6e9c37a0cf25a649dcf53c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "8ed10881b1f73f95dd41e7820f522b89e1488896",
+          "review": ".orchestrate/evidence/SHOWCASE/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass",
+            "WP8.6": "pass",
+            "WP8.7": "pass",
+            "WP8.8": "pass",
+            "WP8.9": "pass",
+            "WP8.10": "pass",
+            "WP8.12": "pass",
+            "WP8.13": "pass",
+            "WP8.14": "pass"
+          },
+          "summary": "`SHOWCASE` WP8 passes review on all thirteen items (`WP8.1`\u2013`WP8.10`, `WP8.12`\u2013`WP8.14`). Independent release builds and T2 fixed and realtime captures from `8ed10881b1f7` (rebased cleanly from the builder's `f9dc4d467` / `7573ec19b` release proof) confirm that the populated desert exit vista\u20148,500 grounded props and 1,500 looped balloons on generation 1 of cooked root `3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08`\u2014reads as one coherent place from dawn through moonless night across Mac Apple Tile/MetalFX/EDR, Mac Portable/TAAU/SDR, and hardware Chrome WebGPU/TAAU/SDR, with smooth motion and no distant scatter flecks, mover trails, or hour-transition flashes. The carried built-in-panel records (`119.734 Hz` and `119.956 Hz` windowed 120 Hz on Apple; `59.401 Hz` Apple and `49.828 Hz` Portable full-screen `3456\u00d72234`; visible Chrome callback trace), culling equality receipts, visual digest, V1 exit record, `README.md`, and `docs/design/maturity.json` accurately state what V1 delivered, the two parked post-V1 terrain defects (`SHOWCASE` WP12 and WP14), and the four owed physical-device and environment runs.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24860935,
+            "output": 123825,
+            "turns": 1
+          },
+          "at": "2026-12-08T18:03:19Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: APPLE-PRESENTATION and ATMOSPHERE must land the SD",
@@ -482,6 +517,13 @@
           "output": 8449,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8ed10881b1f73f95dd41e7820f522b89e1488896",
+        "review": ".orchestrate/evidence/SHOWCASE/WP8-review.md",
+        "checked": "ccdc5e017762f5be0d781261572265940882bb74",
+        "at": "2026-12-08T18:03:19Z"
       }
     },
     "WP9": {
