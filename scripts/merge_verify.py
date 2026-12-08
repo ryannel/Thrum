@@ -63,7 +63,9 @@ def say(message):
 def check_environment(root, env):
     if env.get("THRUM_MERGE_CACHE") == "0":
         raise Unavailable("disabled by THRUM_MERGE_CACHE=0")
-    if any(key.startswith("THRUM_") and key not in ("THRUM_MERGE_CACHE", "THRUM_REQUIRE_GPU", "THRUM_PYTHON",
+    if any(key.startswith("THRUM_") and key not in ("THRUM_MERGE_CACHE", "THRUM_REQUIRE_GPU",
+                                                     "THRUM_FORBID_GPU", "THRUM_GPU_ATTEMPT_LOG",
+                                                     "THRUM_PYTHON",
                                                      "THRUM_VERIFICATION_FD", "THRUM_VERIFICATION_TOKEN",
                                                      "THRUM_VERIFICATION_LEASE")
            for key in env):
@@ -83,7 +85,8 @@ def check_environment(root, env):
     cargo_build_paths = tuple(f"CARGO_BUILD_{name}" for name in rust_tools)
     config_paths = ("HOME", "XDG_CONFIG_HOME", "CARGO_HOME", "RUSTUP_HOME",
                     "CLIPPY_CONF_DIR", "CARGO_MANIFEST_DIR")
-    for key in (*config_paths, *rust_tools, *cargo_build_paths, "CARGO", "RUSTFMT", "THRUM_PYTHON"):
+    for key in (*config_paths, *rust_tools, *cargo_build_paths, "CARGO", "RUSTFMT",
+                "THRUM_PYTHON", "THRUM_GPU_ATTEMPT_LOG"):
         if env.get(key) and not Path(env[key]).is_absolute():
             raise Unavailable(f"checkout-relative {key}")
     # Cargo resolves a linker path from the environment against its working

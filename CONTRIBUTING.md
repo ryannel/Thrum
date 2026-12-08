@@ -123,8 +123,9 @@ is how to work with them.
 
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
-| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, build and lints, the selected script suites, and the fast tests of the packages the change can reach | Planned at about five minutes for a typical landing. The 30 merges before `14a4a7c83` (22 November 2026) had a median of 6.4 minutes; the four that ran tests from `b69c9812f` took 3.3 to 4.4 |
-| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast test and script suite | Six to eight minutes |
+| `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, compiled SDK guide examples, build and lints, selected CPU script suites, doc tests, and the fast CPU tests of the packages the change can reach (no GPU lock or device acquisition) | Planned at about five minutes for a typical landing (post-WP32 acceptance window scores the first 20 ordinary Rust landings) |
+| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast CPU test and CPU script suite (no GPU lock) | Six to eight minutes |
+| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock | About four to fifteen minutes depending on build warmth and load |
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
@@ -232,8 +233,9 @@ test target that no plan names fails the check, so in a package with no `it` yet
 test to a file that exists. The `[[test]]` entries left in a package's `Cargo.toml` are files that something names
 by binary or that have to run apart, each with its reason beside it.
 
-**After the merge, on main.** The script runs three main-branch checks on main's tip, as the `Main-branch check`
-lines of [ORCHESTRATE.md](ORCHESTRATE.md#rules) say: `workspace-tests` runs `./dev check-all`, `long-tests` runs
+**After the merge, on main.** The script runs the main-branch checks on main's tip, as the `Main-branch check`
+lines of [ORCHESTRATE.md](ORCHESTRATE.md#rules) say: `workspace-tests` runs `./dev check-all` (CPU workspace),
+`gpu-tests` runs `./dev gpu-tests --workspace` (displaced device tests under `lock gpu`), `long-tests` runs
 `./dev long-tests`, and `cross-target` runs `bash scripts/check_cross_target.sh`, which type-checks the workspace for
 Linux and Windows from the Mac (it needs `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc`). A
 failure there is run again once, then traced to the first commit that fails, and that commit's module fixes it. A

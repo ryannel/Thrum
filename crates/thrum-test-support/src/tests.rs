@@ -42,6 +42,7 @@ fn ordinary_harness_reports_skip_and_required_failure() {
             .args(["--exact", "tests::absent_adapter_child"])
             .env("THRUM_GATE_CHILD", "1")
             .env_remove("THRUM_FORBID_GPU")
+            .env_remove("THRUM_GPU_ATTEMPT_LOG")
             .env_remove("THRUM_REQUIRE_GPU");
         if required {
             command.env("THRUM_REQUIRE_GPU", "1");
