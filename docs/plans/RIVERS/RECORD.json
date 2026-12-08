@@ -1218,7 +1218,7 @@
         {
           "verdict": "fail",
           "commit": "0e3beef76bb348d14c02d2f96993ac60db163b6e",
-          "review": ".orchestrate/evidence/RIVERS/WP7-review.md",
+          "review": ".orchestrate/evidence/RIVERS/WP7-review-1.md",
           "items": {
             "WP7.1": "fail",
             "WP7.2": "fail",
@@ -1288,6 +1288,38 @@
             "turns": 1
           },
           "at": "2026-12-08T16:33:24Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "db12f6603ae3be8b58e7e4f0fd434bf02291c0d5",
+          "review": ".orchestrate/evidence/RIVERS/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass",
+            "WP7.11": "pass"
+          },
+          "summary": "Work package `WP7` of `RIVERS` passes independent verification on commit `db12f6603ae3` (builder commit `63045e19bc17`). All eight Must Fix defects from Review 1 (`0e3beef76bb3`) are resolved in mechanism, device tests, and submitted visual output: toggling `river.enabled` off now skips only actual river bodies (`map.river_of(body).is_some()`) while preserving `Island lake` and nearshore `Sea` and clearing dry-bed caustics and floats; `river.enabled` and `river.flow_bands` invalidate `QueryMailbox` and zero GPU flow-band displacement so body queries agree with drawn water; shallow underwater total internal reflection falls back smoothly to depth-attenuated bed light without rectangular viewport clipping; `docs/sdk/water.md` matches the actual `thrum-river-model` and `thrum-water-model` public APIs; and fresh Mac Metal and Chrome WebGPU `2560\u00d71440` TAAU captures confirm motion stability, valley-aligned sunset foam warming, dark night sky lighting, and truthful `E1.rivers` maturity and provenance records.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 22794638,
+            "output": 119217,
+            "turns": 1
+          },
+          "at": "2026-12-08T19:00:58Z"
         }
       ],
       "authorised": {
@@ -1317,6 +1349,13 @@
           "output": 610507,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "db12f6603ae3be8b58e7e4f0fd434bf02291c0d5",
+        "review": ".orchestrate/evidence/RIVERS/WP7-review.md",
+        "checked": "63045e19bc17e8e5a22a3018c5f2af65d5ae326e",
+        "at": "2026-12-08T19:00:58Z"
       }
     },
     "WP8": {

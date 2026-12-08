@@ -946,7 +946,7 @@
     {
       "id": "WP7",
       "name": "A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -964,7 +964,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence; cargo test --locked --offline -p water-scene --test river_controls_gpu (2/2 passed on Metal: live stage edits, river.flow_bands=false GPU query sync, river.enabled=false dries rivers while Lake/Sea stay wet)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
         {
@@ -974,7 +974,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP7/mac-wp7/wp7-capture.json; .orchestrate/evidence/RIVERS/WP7/chrome-river-all/run.json; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
         {
@@ -1017,7 +1017,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP7/mac-wp7/wp7-capture.json; .orchestrate/evidence/RIVERS/WP7/mac-wp7/summary_stats.json; .orchestrate/evidence/RIVERS/WP7/mac-wp7/crops/; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
         {
@@ -1027,7 +1027,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP7/mac-wp7/wp7-capture.json; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence (18-frame continuous realtime dives in stream_pool and river_pool + under_frame_gpu 2/2 passed on Metal)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
         {
@@ -1038,7 +1038,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP7/chrome-river-all/run.json; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence (node scripts/check_water_browser.mjs --case river-all passed with 27 distinct hardware Chrome WebGPU frames and solves_in_page=0)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
         {
@@ -1060,7 +1060,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "docs/sdk/water.md; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence (all 5 river API signatures verified against thrum-river-model/thrum-water-model; ./dev check-docs passed)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
         },
         {
@@ -1070,50 +1070,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "docs/design/maturity.json (E1.rivers); docs/provenance/RIVERS.md; docs/plans/RIVERS/LOG.md; .orchestrate/evidence/RIVERS/WP7/README.md#item-by-item-evidence",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP7-review.md"
-        }
-      ],
-      "findings": [
-        {
-          "name": "river.enabled erases receiving lake and sea and leaves river queries/caustics live",
-          "item": "WP7.2",
-          "repeat": false
-        },
-        {
-          "name": "river.enabled and river.flow_bands leave GPU body queries out of sync with drawn water",
-          "item": "WP7.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome river-all toggle erases lake and nearshore sea and leaves dry-bed caustics and floats",
-          "item": "WP7.8",
-          "repeat": false
-        },
-        {
-          "name": "underwater overhead surface clips to a bright viewport rectangle with scanline bands",
-          "item": "WP7.7",
-          "repeat": false
-        },
-        {
-          "name": "docs/sdk/water.md river walkthrough names non-existent types and wrong signatures",
-          "item": "WP7.10",
-          "repeat": false
-        },
-        {
-          "name": "WP7.2 motion takes lack realtime TAAU sequences on Chrome and Mac",
-          "item": "WP7.2",
-          "repeat": false
-        },
-        {
-          "name": "WP7.6 stream foam is evicted by mouth teleport and fully shaded cool blue at sunset",
-          "item": "WP7.6",
-          "repeat": false
-        },
-        {
-          "name": "E1.rivers maturity ledger claims unproved controls, underwater crossings and Chrome TAAU takes",
-          "item": "WP7.11",
-          "repeat": false
         }
       ]
     }
