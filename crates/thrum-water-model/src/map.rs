@@ -161,6 +161,8 @@ pub struct Map {
     pub held_level_tables: u64,
     pub(crate) rain: Option<crate::RainBands>,
     pub(crate) flow: Option<crate::FlowBands>,
+    pub(crate) flow_enabled: bool,
+    pub(crate) rivers_enabled: bool,
     pub(crate) rivers: Vec<crate::River>,
     // Each body's river and chart index, for a river's chart.
     pub(crate) sampled: Vec<Option<(usize, usize)>>,
@@ -242,6 +244,8 @@ impl Map {
             held_level_tables: 0,
             rain: None,
             flow: None,
+            flow_enabled: true,
+            rivers_enabled: true,
             rivers: Vec::new(),
             sampled: Vec::new(),
             spatial_revision: 0,

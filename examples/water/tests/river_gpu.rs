@@ -5,19 +5,9 @@ mod river_proof;
 mod support;
 
 thrum_test_support::macos_gpu_test! {
-fn metal_map_keeps_bulk_current_through_the_backwater() {
+fn metal_map_samples_backwater_wetting_and_island_depths() {
     river_proof::map::check_backwater_current();
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn metal_samples_the_ridge_and_the_dry_reach_at_their_wetting_gauges() {
     river_proof::map::check_wetting_gauges();
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn metal_matches_the_island_depths_at_and_between_samples() {
     river_proof::map::check_island_depths();
 }
 }
@@ -127,17 +117,10 @@ fn submitted_tidal_depth_from_the_bank_through_the_first_seven_seconds() {
 }
 
 thrum_test_support::macos_gpu_test! {
-fn unrelated_sampled_river_preserves_the_one_sample_surface() {
+fn unrelated_sampled_river_preserves_one_sample_surface_and_basin_shoreline() {
     let Some(gpu) = thrum_test_support::gpu("separate reaches", Some(wgpu::Backend::Metal))
     else { return };
     river_proof::surface::compatibility::check(&gpu);
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn unrelated_sampled_river_preserves_basin_shoreline() {
-    let Some(gpu) = thrum_test_support::gpu("basin shoreline", Some(wgpu::Backend::Metal))
-    else { return };
     river_proof::surface::compatibility::check_basin(&gpu);
 }
 }

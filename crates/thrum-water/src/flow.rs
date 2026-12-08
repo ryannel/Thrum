@@ -106,7 +106,18 @@ impl Flow {
         }
     }
 
-    pub(super) fn record(&mut self, frame: &ContributionFrame, now: f64, invalid: bool) -> f64 {
+    pub(super) fn record(
+        &mut self,
+        frame: &ContributionFrame,
+        now: f64,
+        invalid: bool,
+        enabled: bool,
+    ) -> f64 {
+        if !enabled {
+            self.visible = false;
+            self.pending = FieldWrite::Held;
+            return now - self.committed.unwrap_or(now);
+        }
         let matrix = glam::Mat4::from_cols_array_2d(&frame.view_proj);
         let [x, y, z, w] = std::array::from_fn(|i| matrix.row(i));
         let planes = [w + x, w - x, w + y, w - y, z, w - z];

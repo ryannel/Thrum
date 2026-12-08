@@ -12,7 +12,7 @@ import {waterOverlayWitness} from './water_overlay_witness.mjs';
 import {mirrorWitness} from './water_mirror_witness.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
-if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls','under','under-light','clouds','mirror'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|rain-all|rain-controls|under|under-light|clouds|mirror');
+if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls','under','under-light','clouds','mirror'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|river-all|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|rain-all|rain-controls|under|under-light|clouds|mirror');
 const fullRain = mode === 'rain-all' || mode === 'rain-controls';
 const rainMotion = mode === 'realtime' && ['walk','fill','pan','film-pan','cut'].includes(process.env.THRUM_WATER_RAIN_MOTION)
   ? process.env.THRUM_WATER_RAIN_MOTION : null;
@@ -1061,8 +1061,8 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='mirror'||fullRain||rainMotion?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
-  const route=historyTransitions?'?history=transitions':mirrorRoute??cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='mirror'?'?mirror=calm':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':fullRain||rainMotion?'?rain=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm&rain-mirrors=off':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='mirror'||fullRain||rainMotion?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  const route=historyTransitions?'?history=transitions':mirrorRoute??cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='mirror'?'?mirror=calm':mode==='channel'?'?channel=trade':(mode==='river-calm'||mode==='river-all')?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':fullRain||rainMotion?'?rain=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm&rain-mirrors=off':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   if(liveQuarterTurn && !mirrorWind){
     await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:forcingObserver},sid);
@@ -1133,7 +1133,7 @@ try {
     }
     assert(submitted.generation===Number(/device=(\d+)/.exec(image.identity)[1]),`${name}: frame report generation differs`);
     const record={name,file,...image,...info,frame_report:submitted,sha256_rgba:hash(rgba)};
-    if(mode==='river-calm')record.water=riverLook(rgba,name);
+    if((mode==='river-calm'||mode==='river-all')&&['riffle','pool','ledge'].includes(name))record.water=riverLook(rgba,name);
     if(probe){
       const [params,long,cascades]=await evaluate('__readFields()');
       const anchor=await evaluate('JSON.parse(game.controls_json()).controls.filter(c=>c.key.startsWith("camera.")).map(c=>[c.key,c.value])');
@@ -1940,6 +1940,64 @@ try {
     assert(rows.every(row=>row.minDepth>0&&row.maxDepth<=1),'sheet motion needs corresponding depth');
     assert(foam.peak>0.03&&foam.filmCells>5,'submitted pool must hold foam');
     result.fall={rows,lip,foot,foam,draws:await evaluate('__fallDraws')};
+  } else if(mode==='river-all'){
+    await until(async()=>{
+      const status=await evaluate(`game.frame(${now});game.report()`);
+      return /^Cooked generation [0-9]+ drawn/.test(status);
+    },'cooked river-all island drawn');
+    const files=await evaluate('globalThis.waterRiverFiles');
+    assert(files?.length===2&&files.every(([,key])=>/^[0-9a-f]{64}$/.test(key)),
+      'both keyed river files must be loaded from the package');
+    for(const [name,key] of files){
+      const bytes=await fs.readFile(path.join(output,'rivers',key+'.river'));
+      assert(bytes.subarray(12,44).toString('hex')===key,`stale packaged river ${name}`);
+    }
+    const controls=await evaluate('JSON.parse(game.controls_json()).controls');
+    const keys=controls.map(control=>control.key);
+    for(const key of ['river.enabled','river.flow_bands','spring.stage','lake.stage','sky.solar_time','sun.elevation','sun.azimuth','camera.river']){
+      assert(keys.includes(key),`river-all missing typed control ${key}`);
+    }
+    const applyParams=async(text)=>{
+      await evaluate(`(()=>{const refusal=game.apply_params(${JSON.stringify(text)});if(refusal)throw Error(refusal)})()`);
+    };
+    const paramsText=await fs.readFile(path.join(process.cwd(),'examples/water/river.params.json'),'utf8');
+    await applyParams(paramsText);
+    const flowPasses=await evaluate(`(()=>{
+      const passes={flow:0,foam:0};
+      const start=GPUCommandEncoder.prototype.beginComputePass;
+      GPUCommandEncoder.prototype.beginComputePass=function(desc) {
+        if(desc?.label?.includes('river flow bands'))passes.flow++;
+        if(desc?.label?.endsWith('whitewater'))passes.foam++;
+        return start.call(this,desc);
+      };
+      globalThis.__riverPasses=passes;
+      return passes;
+    })()`);
+    for(const [camera,name] of [[17,'riffle'],[0,'pool'],[3,'ledge']]){
+      await evaluate(`game.edit_control('camera.river',${camera})`);
+      for(let tick=0;tick<(name==='ledge'?72:16);tick++){
+        await until(()=>evaluate('game.frame_ready()'),'river-all frame slot');
+        await drive(1000/30);
+      }
+      await capture(name);
+    }
+    const submitted=await evaluate('__riverPasses');
+    const specialized=await evaluate('__island.source.includes("fn surface_flow(") && __island.source.includes("fn foam_surface(")');
+    assert(specialized&&submitted.flow>flowPasses.flow&&submitted.foam>flowPasses.foam,'river-all flow bands and whitewater must submit');
+    const [riffle,pool,ledge]=result.frames.map(frame=>frame.water);
+    assert(riffle[0].edge_rms>3*pool[0].edge_rms && riffle[0].edge_rms>4,'riffle must glitter while the pool stays smooth');
+    assert(ledge[0].bright_cover>0.001 && ledge[0].bright_cover>2*ledge[1].bright_cover,'bright foam cover must thin below the ledge');
+    // Exercise live typed controls in Chrome: flow, lake stage, flow bands toggle, river selection toggle, solar time.
+    await applyParams(JSON.stringify({'spring.stage':0.85,'lake.stage':0.85,'river.flow_bands':false}));
+    for(let tick=0;tick<6;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all control edit');await drive(1000/30);}
+    await applyParams(JSON.stringify({'river.flow_bands':true,'river.enabled':false}));
+    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all rivers off');await drive(1000/30);}
+    await capture('rivers-off');
+    await applyParams(JSON.stringify({'river.enabled':true,'sky.solar_time':18.2}));
+    for(let tick=0;tick<4;tick++){await until(()=>evaluate('game.frame_ready()'),'river-all sunset');await drive(1000/30);}
+    await capture('rivers-sunset');
+    assert(result.frames.length===5&&new Set(result.frames.map(frame=>frame.sha256_rgba)).size===5,'all five river-all views must submit distinct output');
+    result.river_all={files,solves_in_page:0,controls:keys,passes:submitted};
   } else if(mode==='river-calm'){
     await until(async()=>{
       const status=await evaluate(`game.frame(${now});game.report()`);

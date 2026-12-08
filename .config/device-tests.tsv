@@ -2682,6 +2682,7 @@ water-scene::it	inland_floating_gpu::compact_lake_float_settles_and_remains_shel
 water-scene::it	inland_floating_gpu::lake_remains_sheltered_in_the_gale_and_settles_in_calm	device	workspace	examples/water/tests/inland_floating_gpu.rs
 water-scene::it	inland_floating_gpu::query_current_carries_a_float_and_the_dry_bank_stops_it	device	workspace	examples/water/tests/inland_floating_gpu.rs
 water-scene::it	level_gpu::stage_raises_the_surface_by_two_metres	device	workspace	examples/water/tests/level_gpu.rs
+water-scene::it	river_shade_gpu::wall_shadow_cuts_direct_sun_on_river_and_foam_while_keeping_sky_light	device	workspace	examples/water/tests/river_shade_gpu.rs
 water-scene::it	scene_gpu::optics_sun_edits_keep_the_submitted_camera_independent	device	workspace	examples/water/tests/scene_gpu.rs
 water-scene::it	scene_gpu::scene_ticks_and_declares_one_water_contribution	device	workspace	examples/water/tests/scene_gpu.rs
 water-scene::it	surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut	cpu	workspace	examples/water/tests/surf_cut.rs
@@ -2754,9 +2755,10 @@ water-scene::rain_selection_gpu	selected_yard_steps_without_changing_the_default
 water-scene::rain_shade_gpu	a_wall_shadows_the_direct_sun_at_both_water_heights	device	workspace	examples/water/tests/rain_shade_gpu.rs
 water-scene::river_foam_gpu	chart_loss_makes_and_carries_whitewater_on_the_valley	device	workspace	examples/water/tests/river_foam_gpu.rs
 water-scene::river_foam_gpu	lowering_the_valley_gauge_reduces_foam_below_the_ledge	device	workspace	examples/water/tests/river_foam_gpu.rs
-water-scene::river_gpu	metal_map_keeps_bulk_current_through_the_backwater	device	workspace	examples/water/tests/river_gpu.rs
-water-scene::river_gpu	metal_matches_the_island_depths_at_and_between_samples	device	workspace	examples/water/tests/river_gpu.rs
-water-scene::river_gpu	metal_samples_the_ridge_and_the_dry_reach_at_their_wetting_gauges	device	workspace	examples/water/tests/river_gpu.rs
+water-scene::river_caustics_gpu	calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool	device	workspace	examples/water/tests/river_caustics_gpu.rs
+water-scene::river_controls_gpu	river_controls_preserve_pipelines_resources_and_foam	device	workspace	examples/water/tests/river_controls_gpu.rs
+water-scene::river_controls_gpu	river_parameter_file_and_typed_controls_round_trip	cpu	workspace	examples/water/tests/river_controls_gpu.rs
+water-scene::river_gpu	metal_map_samples_backwater_wetting_and_island_depths	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	sampled_chart_beside_a_hollows_body_draws_both_on_metal	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	submitted_depth_follows_river_interiors_and_all_three_joins_in_swell	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	submitted_depth_follows_the_hollow_and_fall_reach_wetting	device	workspace	examples/water/tests/river_gpu.rs
@@ -2770,8 +2772,7 @@ water-scene::river_gpu	submitted_trade_depth_at_the_middle_gauge_samples	device	
 water-scene::river_gpu	submitted_trade_depth_between_gauge_samples	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	submitted_trade_depth_from_the_tidal_bank_matches_the_live_river_query	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	submitted_trade_depth_matches_the_live_river_query	device	workspace	examples/water/tests/river_gpu.rs
-water-scene::river_gpu	unrelated_sampled_river_preserves_basin_shoreline	device	workspace	examples/water/tests/river_gpu.rs
-water-scene::river_gpu	unrelated_sampled_river_preserves_the_one_sample_surface	device	workspace	examples/water/tests/river_gpu.rs
+water-scene::river_gpu	unrelated_sampled_river_preserves_one_sample_surface_and_basin_shoreline	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_store	river_selection_and_native_keyed_store	cpu	workspace	examples/water/tests/river_store.rs
 water-scene::shafts_gpu	calm_water_stores_the_same_light_with_or_without_the_march	device	workspace	examples/water/tests/shafts_gpu.rs
 water-scene::stage_gpu	lake_stage_floods_and_drains_the_hollow_without_resetting_history	device	workspace	examples/water/tests/stage_gpu.rs

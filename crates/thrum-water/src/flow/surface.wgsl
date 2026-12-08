@@ -1,4 +1,4 @@
-fn flow_height_rate(place: vec2<f32>, drift: vec2<f32>, scale: f32, layer: i32, lod: f32) -> vec2<f32> {
+fn flow_height_rate(place: vec2<f32>, drift: vec2<f32>, scale: f32, layer: i32, lod: f32) -> vec4<f32> {
     let uv = place / scale;
     let height = textureSampleLevel(cascades, periodic, uv, layer, lod).y
         + textureSampleLevel(cascades, periodic, uv, layer + 4, lod).z;
@@ -7,12 +7,12 @@ fn flow_height_rate(place: vec2<f32>, drift: vec2<f32>, scale: f32, layer: i32, 
     let rate = velocity.y + velocity.w;
     // The field ages at a fixed rest coordinate. Carry its samples to their
     // current departure points before applying the Eulerian derivative.
-    return vec2(height + water.cache[0].w * rate, rate - dot(slope, drift));
+    return vec4(height + water.cache[0].w * rate, rate - dot(slope, drift), slope.x, slope.y);
 }
 
-fn surface_flow(spacing: f32, row: SurfaceRow, motion: CascadeMotion) -> vec2<f32> {
+fn surface_flow(spacing: f32, row: SurfaceRow, motion: CascadeMotion) -> vec4<f32> {
     let gains = row.flow_gains;
-    var result = vec2(0.0);
+    var result = vec4(0.0);
     for (var band = 0; band < 2; band++) {
         if gains[band] <= 0.0 { continue; }
         let scale = FLOW_PATCHES[band];

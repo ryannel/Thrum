@@ -28,3 +28,12 @@ and island variants retain their own meshes. The keyed river files are derived f
 the declarations at preparation. The exposed rock placements reuse Thrum's dry-valley mesh, copied byte for byte from
 `examples/starter/assets/meshes/rock.gltf` and `rock.bin`. The valley's baked shoulders
 remain the ground used by the solve.
+
+## WP5 and WP7
+
+Nothing in WP5 or WP7 was copied or translated from a third-party source, Broadsides included.
+Flow-band shaders, caustic slope integration, runtime river/flow controls, `examples/water/river.params.json`,
+Metal GPU tests (`river_controls_gpu.rs`, `river_shade_gpu.rs`, `river_caustics_gpu.rs`), browser and cost
+script additions (`river-all` and `--scene island`), and creator documentation in `docs/sdk/water.md` were
+written for Thrum from the RIVERS design. Waterfall rendering (`WP6` and `WP11`) remains parked unmerged on
+`park/rivers-wp6-post-wp13`. Nothing is GPL or share-alike.

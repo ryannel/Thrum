@@ -1,0 +1,7 @@
+{
+  "river.enabled": true,
+  "spring.stage": 0.5,
+  "lake.stage": 0.5,
+  "river.flow_bands": true,
+  "sky.solar_time": 12
+}

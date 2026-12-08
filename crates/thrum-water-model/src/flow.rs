@@ -243,6 +243,26 @@ impl Map {
         self.flow.as_ref()
     }
 
+    /// Enable or disable the flow bands at runtime without rebuilding the map.
+    pub fn set_flow_bands_enabled(&mut self, enabled: bool) {
+        self.flow_enabled = enabled;
+    }
+
+    /// Whether the flow bands are currently active.
+    pub fn flow_bands_enabled(&self) -> bool {
+        self.flow_enabled && self.flow.is_some()
+    }
+
+    /// Enable or disable the map's rivers at runtime without rebuilding the map.
+    pub fn set_rivers_enabled(&mut self, enabled: bool) {
+        self.rivers_enabled = enabled;
+    }
+
+    /// Whether the map's rivers are currently active.
+    pub fn rivers_enabled(&self) -> bool {
+        self.rivers_enabled
+    }
+
     /// The wind's layers' and the flow bands' depth-limited gains at a map sample. Without flow
     /// bands this is [`limit`] and no flow gain.
     pub(crate) fn limited(
@@ -260,7 +280,11 @@ impl Map {
         point: [f64; 2],
         map: MapSample,
     ) -> (Limited, [f64; 2]) {
-        let Some(bands) = &self.flow else {
+        let Some(bands) = self
+            .flow
+            .as_ref()
+            .filter(|_| self.flow_enabled && self.rivers_enabled)
+        else {
             return (limit(map.row, map.depth, variances, self.profile), [0.0; 2]);
         };
         limit_with_flow(

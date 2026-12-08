@@ -18,6 +18,8 @@ mod realtime;
 #[cfg(target_os = "macos")]
 mod river_inspection;
 #[cfg(target_os = "macos")]
+mod river_wp7_capture;
+#[cfg(target_os = "macos")]
 mod support;
 #[cfg(target_os = "macos")]
 mod surf_cost;
@@ -281,6 +283,15 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     let mode = std::env::var("THRUM_WATER_PROOF").expect("mode");
     let directory = PathBuf::from(std::env::var("THRUM_WATER_OUTPUT").expect("output"));
     std::fs::create_dir_all(&directory).expect("output folder");
+    if mode == "wp7-capture" {
+        let record = river_wp7_capture::run(gpu, &directory);
+        std::fs::write(
+            directory.join("wp7-capture.json"),
+            serde_json::to_vec_pretty(&record).expect("WP7 capture JSON"),
+        )
+        .expect("WP7 capture record");
+        return;
+    }
     if mode == "connected-shore-depth" {
         connected_shore_validation::run(gpu, &directory);
         return;

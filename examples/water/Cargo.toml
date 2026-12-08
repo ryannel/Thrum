@@ -149,6 +149,13 @@ name = "river_store"
 [[test]]
 name = "river_gpu"
 
+# RIVERS WP7 names the controls and caustics Metal proofs.
+[[test]]
+name = "river_controls_gpu"
+
+[[test]]
+name = "river_caustics_gpu"
+
 # PUDDLES WP4 compares the submitted Metal bands with the model.
 [[test]]
 name = "rain_bands_gpu"

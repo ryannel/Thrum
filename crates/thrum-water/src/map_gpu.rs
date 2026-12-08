@@ -384,6 +384,7 @@ pub struct MapGpu {
     hollows: Option<HollowsGpu>,
     rivers: [Option<rivers::ChartLayers>; BODY_LIMIT],
     flow: bool,
+    flow_layers: [[u32; 4]; BODY_LIMIT],
     brink_banks: bool,
     sea_receives_river: bool,
 }
@@ -750,6 +751,7 @@ impl MapGpu {
         }
         let mut info_bytes = bytemuck::bytes_of(&record).to_vec();
         if flow {
+            flow_layers[0][1] = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
             info_bytes.extend_from_slice(bytemuck::bytes_of(&flow_layers));
         }
         let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -773,6 +775,7 @@ impl MapGpu {
             hollows,
             rivers,
             flow,
+            flow_layers,
             brink_banks: (0..record.size_count_sea[2] as usize)
                 .any(|id| !map.brink_banks(id).is_empty()),
             sea_receives_river: river_receivers(map)
@@ -1068,6 +1071,17 @@ impl MapGpu {
         }
         if write {
             queue.write_buffer(&self.info, 0, bytemuck::bytes_of(&self.record));
+        }
+        if self.flow {
+            let desired = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
+            if self.flow_layers[0][1] != desired {
+                self.flow_layers[0][1] = desired;
+                queue.write_buffer(
+                    &self.info,
+                    size_of::<MapRecord>() as u64,
+                    bytemuck::bytes_of(&self.flow_layers),
+                );
+            }
         }
         self.revision = Some(revision);
         self.uploaded_stages = *displayed;

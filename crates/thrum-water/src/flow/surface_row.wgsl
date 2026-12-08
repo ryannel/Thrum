@@ -1,7 +1,7 @@
 
 fn surface_row(point: vec2<f32>, cell: Cell, row: MapRow, body: u32, owned: bool) -> SurfaceRow {
     let depth = select(1e30, row.water.x - cell.bed, cell.inside);
-    let raw_flow = map_flow(point, body).xy;
+    let raw_flow = select(vec2(0.0), map_flow(point, body).xy, map.flow_layers[0].y != 0u);
     let swash = flow_swatch(row.gains * water.heights, raw_flow, map.swash.x, map.origin_spacing_margin.w);
     let gains = limit_wind_with_flow(row.gains, water.heights, depth, swash);
     let record = map.bodies[body];

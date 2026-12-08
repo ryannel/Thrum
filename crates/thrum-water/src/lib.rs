@@ -262,6 +262,7 @@ pub struct Water {
     cascade_cadence: wave_quality::Cadence,
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
+    rivers_enabled: bool,
     previous: Option<(f64, thrum_render::contribution::EffectTime, f64)>,
     recorded: Option<(f64, thrum_render::contribution::EffectTime, f64)>,
     invalid: bool,
@@ -572,6 +573,7 @@ impl Water {
             cascade_cadence: wave_quality::Cadence::default(),
             flow,
             flow_query_pending: None,
+            rivers_enabled: true,
             previous: None,
             recorded: None,
             invalid: true,
@@ -1219,6 +1221,9 @@ impl SceneContribution for Water {
         }
         let previous = self.previous.map_or(now, |(time, _, _)| time);
         let map = self.map.lock().expect("water map lock");
+        let rivers_enabled = map.rivers_enabled();
+        let flow_bands_enabled = rivers_enabled && map.flow_bands_enabled();
+        self.rivers_enabled = rivers_enabled;
         let live_map = live.as_ref().and_then(|sample| sample.map.as_ref());
         let surface_map = live_map.unwrap_or(&map);
         let row = reference_row(surface_map, self.body);
@@ -1489,7 +1494,7 @@ impl SceneContribution for Water {
                 .map(|visual| if visual { cascade_age } else { 0.0 }),
         );
         if let Some(flow) = &mut self.flow {
-            let age = flow.record(frame, now, self.invalid);
+            let age = flow.record(frame, now, self.invalid, flow_bands_enabled);
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "display age is in GPU seconds"
@@ -1786,6 +1791,9 @@ impl SceneContribution for Water {
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
                 let reduced = self.cache_quality.knobs()[3].value == 1;
                 for draw in &p.draws {
+                    if draw.river && !self.rivers_enabled {
+                        continue;
+                    }
                     let triangles = draw.indices(reduced);
                     if !triangles.is_empty()
                         && (self.interaction.is_some()

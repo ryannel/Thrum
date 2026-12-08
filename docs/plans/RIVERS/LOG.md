@@ -705,3 +705,14 @@
 - 2026-12-08 Lead decision, within the [forest valley showcase goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) ("get a little river flowing through the scene"): "park the waterfall. ... Park WP6 and WP11 with a reopen condition (a fresh approach after the showcase ships, resuming from park/rivers-wp6-post-wp13 and the WP6 handoff). Keep WP7's visitor controls and motion checks, but take the waterfall out of WP7 and anything else that waits on WP6, so the river work and the modules waiting on Rivers can go on."
   Post-WP13 candidate `15ddd6fcc` and repair `9ec30d6ac` failed clean-context WP6.14 on Metal and Chrome ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md); kept on `park/rivers-wp6-post-wp13` and `build/rivers-d8`).
   Parked WP6 and WP11; removed waterfall views, sheet/fall claims and WP7.12 from WP7 so WP7 closes the delivered river slice (`WP4`–`WP5`) and records waterfalls as parked in `E1.rivers`.
+
+- 2026-12-08 WP7 built ([evidence](../../../.orchestrate/evidence/RIVERS/WP7/README.md)). Verified on M3 Max Metal and hardware Chrome WebGPU:
+  - Typed controls (`river.enabled`, `river.flow_bands`, `spring.stage`, `lake.stage`, `sky.solar_time`, `sun.elevation`, `sun.azimuth`, `camera.river`) and `examples/water/river.params.json` work on Mac and Chrome without rebuilding pipelines or resetting foam (`river_controls_gpu`).
+  - Ruling 7 lent Sun visibility (`point_sun_visibility` in `surface/radiance.wgsl` with `late_sun_visibility`) cuts shadowed direct Sun below 2% on both river surface and foam while keeping sky light unchanged (`it::river_shade_gpu`).
+  - Calm riffle caustics driven by flow-band slopes (`flow/surface.wgsl`, `flow/geometry.wgsl`) form a moving net over the riffle and stay flat under the pool (`river_caustics_gpu`).
+  - Hardware Chrome runs rivers, flow bands, whitewater, packaged keys (zero page solves) and live controls together (`check_water_browser.mjs --case river-all`).
+  - Paired 2560×1440 Metal `river-all` cost beside WP5 and release CPU island solve cost (`river_cost.py --scene island`) recorded under shared load.
+  - T2 visual inspections verified TAAU motion/cut/toggle history reset (Mac and Chrome), low-Sun valley-wall shadows at 10° and 25°, dawn-to-night lighting with zero night glow, and split-lens underwater crossings in the stream pool and river lower pool.
+  - Creator docs added in `docs/sdk/water.md`; `E1.rivers` in `docs/design/maturity.json` and `docs/provenance/RIVERS.md` updated.
+  - **Remains parked:** `WP6` and `WP11` (waterfall rendering and heavy flood fall, retained unmerged on `park/rivers-wp6-post-wp13` for a fresh approach after the forest valley showcase ships).
+  - **Not built by this module:** mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.

@@ -104,7 +104,77 @@ field and queries.
 
 For **CLOUDS**, lend cloud transmittance through the scene's direct-Sun light path and composite
 later volumes against post-water depth. Rain comes through the shared rain record rather than a
-per-water rain force. For **RIVERS**, the steady solve publishes the charts and fall records
-instead of another draw surface. For **PUDDLES**, supply the hollows body and wet-ground provider.
+per-water rain force. For **PUDDLES**, supply the hollows body and wet-ground provider.
 The [runnable water examples](../../examples/water/README.md) demonstrate these handoffs and
 the streams' and hollows' preparation rules.
+
+## Add a river or stream
+
+A river is solved once ahead of time on the CPU with `thrum-river-model` (no graphics device
+required), stored as a keyed `.river` file, and loaded into `thrum-water-model::Map` as charts
+and a `River` record. **A browser page never solves**: `thrum-river-model` is a native-only
+build or preparation dependency, and a WebAssembly page only decodes packaged `.river` bytes
+through `thrum_water_model::RiverFile::read`.
+
+1. **Declare the river** with `thrum_river_model::Declaration`:
+   - **Rectangle (`Grid`)**: slice the `Map`'s bed onto the solve's rectangle with
+     `Grid::new(origin, spacing, size, heights)` on the same lattice as `thrum_water_model::Bed`.
+   - **Sources (`Source`)**: declare either a spring (`Source::Spring(Spring { name, place, discharge, radius })`)
+     or a source body (`Source::Body` with its outlet extent and stage range).
+   - **Bodies water may reach (`Receiver`)**: name every sea, basin or downstream chart the river
+     can enter, with its extent and level range.
+   - **Roughness (`Manning`)**: set Manning's `n` (`Manning::Uniform(n)` or a per-cell grid) and
+     a solver `Profile` (stopping tolerances, step budget and brink thresholds).
+   - **Flow samples (`Samples`)**: for a spring-fed stream, pass the declared discharges in
+     ascending order; for a source-body river, solve across the source body's stage range with
+     samples no more than `0.3 m` apart (`sample_levels`).
+2. **Solve and store (native only)**:
+   - Compute the content key from the grid, declaration, samples, profile and `SOLVER_VERSION`
+     with `thrum_river_model::key_for_samples`.
+   - If `<key>.river` already exists on disk, load it with `thrum_water_model::RiverFile::read(&bytes, &key)`.
+     Otherwise run `thrum_river_model::solve_samples(&grid, &declaration, &samples, &profile)`,
+     serialize with `thrum_river_model::write(&solution_samples, key)`, and save `<key>.river`
+     so later runs and browser packages reuse it without solving.
+3. **Attach the solved river to the `Map`**:
+   - Convert each reach in `RiverFile::reaches` to a `Chart` via `reach.chart(&bed, body_index)`
+     and append a `Body { kind: BodyKind::Chart(chart), .. }` to the map's body list before
+     calling `Map::prepare(bed, bodies, map_profile)`.
+   - Build the `River` record with `file.river(&bed, name, &reach_body_ids, gauge)` and attach it
+     with `map.add_river(river)`. Use `Gauge::Stage(Stage { min, max, value })` over
+     `file.gauge_range()` for a spring-fed stream, or `Gauge::Body(source_body_id)` for a river
+     fed by a lake or upper chart.
+4. **Name the flow bands in the map's profile**:
+   - Call `map.set_flow_bands(Some(FlowBands::new(FlowBandsProfile::default())?))` before
+     constructing `Water::mapped`. This enables the two current-carried flow wave layers on the
+     surface, body queries and caustics without affecting non-river bodies.
+   - Enable `Water::enable_foam` so the solve's chart loss feeds whitewater, and set
+     `Profile::caustics = true` when riffle caustics are desired.
+   - At runtime, toggle flow bands or rivers without rebuilding pipelines via
+     `map.set_flow_bands_enabled(bool)` and `map.set_rivers_enabled(bool)`.
+5. **Set stage and flow at runtime**:
+   - For a spring-fed stream, call `map.set_gauge(river_id, value)` inside `file.gauge_range()`.
+   - For a source-body river, move the source body with `map.set_stage(body_id, level)`; every
+     reach of that river follows the source body's level automatically.
+   - Neither call rebuilds GPU pipelines or resets active wakes or foam.
+
+### What is refused and why
+
+- **`RiverError::Invalid`**: non-finite origin/heights, non-positive spacing, grid smaller than
+  `3 × 3`, or out-of-range declaration/profile fields.
+- **`RiverError::ReachesEdge`**: wet water reaches the edge of the solve's rectangle — widen the
+  rectangle or add a declared receiver where the water leaves.
+- **`RiverError::NoWayDown`**: a source has no downhill path to any declared receiver body.
+- **`RiverError::BelowSill`**: a source body's stage range dips at or below its outlet sill
+  (the refusal names the body, sill height, place and lowest stage).
+- **`RiverError::NotConverged`**: the solve did not meet its level-rate and discharge-imbalance
+  tolerances within the profile's step budget; nothing is written.
+- **`RiverError::EndNotStraight`**: a mouth or source join does not lie along a single grid row
+  or column.
+- **File and map refusals**: `RiverFile::read` refuses a file whose stored key does not match
+  the expected key (any change to bed, declaration, `n`, samples or `SOLVER_VERSION` invalidates
+  the key). `Map::add_river` refuses mismatched gauges, out-of-range gauge values, or a river
+  that violates bank containment, leaving the `Map` unchanged on error.
+
+See [`examples/water/src/river.rs`](../../examples/water/src/river.rs) and
+[`examples/water/river.params.json`](../../examples/water/river.params.json) for a complete
+spring-fed stream and lake-outlet river wired into `Water::mapped` on both Mac and Chrome.

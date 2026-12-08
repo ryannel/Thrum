@@ -352,6 +352,8 @@ fn build_selection(
     let spectrum = thrum_sea_model::Spectrum::build(&forcing)?;
     let mut profile = crate::profile(&spectrum);
     profile.optics = Some(thrum_water::Optics::default());
+    profile.caustics = flow;
+    profile.underwater = flow;
     profile.query = Some(thrum_water::query::QueryLimits {
         points: 24,
         max_age: 8,
@@ -404,6 +406,8 @@ fn build_selection(
     let query = water.query_mailbox().expect("river queries");
     let report = water.report();
     let mut controls = Controls::new();
+    let river_enabled = controls.toggle("river.enabled", "Rivers", true)?;
+    let flow_bands = controls.toggle("river.flow_bands", "Flow bands", flow)?;
     let camera = controls
         .slider(
             "camera.river",
@@ -428,16 +432,15 @@ fn build_selection(
         .slider("sun.elevation", "Sun elevation", -15.0..=90.0)
         .default(48.0)
         .add()?;
-    let azimuth = falls
-        .then(|| {
-            controls
-                .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
-                .default(165.0)
-                .add()
-        })
-        .transpose()?;
+    let azimuth = controls
+        .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
+        .default(165.0)
+        .add()?;
+    let solar = crate::settings::solar_time(&mut controls)?;
     let stage_map = Arc::clone(&map);
     let initial = fall.as_ref().map_or(VIEWS[0].1, |fall| fall.cameras[0]);
+    let previous = std::cell::Cell::new(None::<(usize, bool)>);
+    let epoch = std::cell::Cell::new(0_u64);
     let game = SkyGame::new(controls, initial, move |values, sky| {
         #[expect(
             clippy::cast_possible_truncation,
@@ -445,14 +448,26 @@ fn build_selection(
             reason = "bounded view index"
         )]
         let view = values.get(camera).round() as usize;
+        let enabled = values.is_on(river_enabled);
+        let bands = values.is_on(flow_bands);
+        if previous
+            .replace(Some((view, enabled)))
+            .is_some_and(|old| old != (view, enabled))
+        {
+            epoch.set(epoch.get().wrapping_add(1));
+        }
+        sky.camera_epoch = epoch.get();
         sky.camera = fall
             .as_ref()
             .map_or_else(|| VIEWS[view].1, |fall| fall.cameras[view]);
         sky.sun_elevation_degrees = values.get(sun);
-        sky.sun_azimuth_degrees = azimuth.map_or(165.0, |control| values.get(control));
+        sky.sun_azimuth_degrees = values.get(azimuth);
+        solar(values, sky);
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
         let mut map = stage_map.lock().expect("river map");
+        map.set_rivers_enabled(enabled);
+        map.set_flow_bands_enabled(bands);
         map.set_stage(1, f64::from(values.get(lake)))
             .expect("bounded lake stage");
         map.set_stage(0, f64::from(values.get(tide)))
@@ -491,7 +506,8 @@ fn build_selection(
         follow,
     );
     let game = if draw_water {
-        game.with_contribution(Box::new(water), || ContentStatus::Drawn(1))
+        game.with_sun_path(water.sun_path_provider())
+            .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
     } else {
         game
     };
