@@ -19,6 +19,10 @@ pub(super) enum Take {
         #[serde(default = "default_pan_seconds")]
         seconds: f64,
     },
+    RidgeTurn {
+        from: f32,
+        to: f32,
+    },
     Walk,
     VegetationOrbit,
     VegetationHold,
@@ -121,6 +125,28 @@ impl Take {
                 let yaw = (to - from).mul_add(phase(2.0, *seconds) as f32, *from);
                 driver.host_mut().set_camera_yaw(yaw.to_radians())?;
                 Ok(Some(json!({"camera.yaw": yaw})))
+            }
+            Self::RidgeTurn { from, to } => {
+                let progress = phase(1.0, 4.0) as f32;
+                let opposite = (5.5..7.0).contains(&elapsed);
+                let next = if elapsed >= 7.0 {
+                    eye
+                } else {
+                    [eye[0] + 40.0 * progress, eye[1], eye[2]]
+                };
+                let bearing = if elapsed >= 7.0 {
+                    *from
+                } else if opposite {
+                    *to + 180.0
+                } else {
+                    (to - from).mul_add(progress, *from)
+                };
+                let yaw = ((bearing + 180.0).rem_euclid(360.0)) - 180.0;
+                let cut = opposite != *discrete_done;
+                crate::host::set_haze_eye(driver.host_mut(), next, cut)?;
+                driver.host_mut().set_camera_yaw(yaw.to_radians())?;
+                *discrete_done = opposite;
+                Ok(Some(json!({"eye": next, "camera.yaw": yaw, "cut": cut})))
             }
             Self::VegetationOrbit => {
                 let (eye, pitch, yaw) = crate::vegetation::orbit(elapsed);

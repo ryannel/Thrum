@@ -1467,14 +1467,13 @@ pub(crate) fn set_camera_yaw(runtime: &mut Runtime, radians: f32) -> Result<(), 
 
 #[cfg(all(target_os = "macos", feature = "proving"))]
 pub(crate) fn set_haze_eye(runtime: &mut Runtime, eye: [f32; 3], cut: bool) -> Result<(), String> {
-    if runtime
+    let unchanged = runtime
         .source()
         .authored_camera()
-        .is_some_and(|camera| camera.eye().map(f32::to_bits) == eye.map(f32::to_bits))
-    {
-        return Ok(());
+        .is_some_and(|camera| camera.eye().map(f32::to_bits) == eye.map(f32::to_bits));
+    if !unchanged {
+        runtime.continuous_source_mut().move_capture_eye(eye)?;
     }
-    runtime.continuous_source_mut().move_capture_eye(eye)?;
     if cut {
         runtime.invalidate_history();
     }

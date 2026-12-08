@@ -1615,6 +1615,33 @@ impl BrowserGame {
             .map_err(js_error)
     }
 
+    /// Stage a cloud refresh stride (1, 2 or 4) for the cloud inspection.
+    /// # Errors
+    /// Refuses an unavailable cloud layer or an unsupported stride.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_refresh_stride(&mut self, stride: u32) -> Result<(), JsValue> {
+        if !matches!(stride, 1 | 2 | 4) {
+            return Err(js_error("cloud refresh stride must be 1, 2 or 4"));
+        }
+        let shell = &mut self.page.shell;
+        let knob = shell
+            .host()
+            .quality_knobs()
+            .into_iter()
+            .find(|knob| knob.name.ends_with("cloud refresh exponent"))
+            .ok_or_else(|| js_error("cloud refresh exponent is unavailable"))?;
+        shell
+            .set_quality_knob(&knob.name, stride.trailing_zeros())
+            .map_err(js_error)
+    }
+
+    /// Cloud GPU resource residency breakdown in bytes for a submitted capture.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_resource_bytes(&self) -> Option<String> {
+        let resources = game::cloud_input(&self.page.shell)?.resource_bytes();
+        Some(serde_json::json!(resources).to_string())
+    }
+
     /// Resolved cloud layer and form identity for a submitted capture.
     #[cfg(feature = "proving")]
     pub fn cloud_capture_settings(&self) -> Option<String> {
