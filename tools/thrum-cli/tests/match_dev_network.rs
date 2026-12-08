@@ -57,9 +57,14 @@ fn conditioner_feature_is_absent_when_dev_is_off() {
         .lines()
         .filter(|line| line.contains("thrum-transport "))
         .collect();
-    assert!(!transport_off.is_empty(), "expected thrum-transport in tree:\n{tree_off}");
     assert!(
-        transport_off.iter().all(|line| !line.contains("conditioner")),
+        !transport_off.is_empty(),
+        "expected thrum-transport in tree:\n{tree_off}"
+    );
+    assert!(
+        transport_off
+            .iter()
+            .all(|line| !line.contains("conditioner")),
         "conditioner must be absent when dev is off:\n{transport_off:?}"
     );
 
@@ -96,15 +101,13 @@ fn conditioner_feature_is_absent_when_dev_is_off() {
 }
 
 #[cfg(target_os = "macos")]
+#[expect(clippy::too_many_lines, reason = "end-to-end MCP network tool test")]
 #[test]
 fn mcp_network_tool_sets_and_reads_conditions_and_figures() {
     // 1. Locate the prebuilt dev+multiplayer SDK fixture executable.
     let fixture_exe = std::env::var_os("THRUM_SDK_MATCH_DEV_FIXTURE").unwrap_or_else(|| {
         let output = Command::new("python3")
-            .arg(
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("tests/build_sdk_match_dev_fixture.py"),
-            )
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/build_sdk_match_dev_fixture.py"))
             .output()
             .expect("build SDK match dev fixture");
         assert!(
@@ -323,11 +326,24 @@ fn mcp_network_tool_sets_and_reads_conditions_and_figures() {
         (80.0..=190.0).contains(&delta),
         "expected MCP network RTT to rise by ~120ms (before={baseline_rtt:.1}, after={rtt_after:.1}, delta={delta:.1}): {after}"
     );
-    assert!(content["metrics"]["loss_rate"].as_f64().is_some(), "{after}");
-    assert!(content["metrics"]["ticks_ahead"].as_u64().is_some(), "{after}");
-    assert!(content["metrics"]["corrections"].as_u64().is_some(), "{after}");
+    assert!(
+        content["metrics"]["loss_rate"].as_f64().is_some(),
+        "{after}"
+    );
+    assert!(
+        content["metrics"]["ticks_ahead"].as_u64().is_some(),
+        "{after}"
+    );
+    assert!(
+        content["metrics"]["corrections"].as_u64().is_some(),
+        "{after}"
+    );
 
-    drop(rpc(7, "tools/call", json!({"name": "stop", "arguments": {}})));
+    drop(rpc(
+        7,
+        "tools/call",
+        json!({"name": "stop", "arguments": {}}),
+    ));
     drop(mcp_in);
     let mcp_status = mcp.wait().unwrap();
     assert!(mcp_status.success(), "thrum mcp exited with {mcp_status}");

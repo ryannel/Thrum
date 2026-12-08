@@ -35,13 +35,22 @@ fn spawn_hero(_: Joined) -> impl Spawn {
     (Transform2d::at(0, 0), Hero { health: 80 })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "rule system parameter and bounded non-negative speed"
+)]
 fn tick_score(mut score: ResMut<'_, Score>, feel: Res<'_, Feel>) {
-    score.0 = score.0.wrapping_add(feel.speed.float().round().max(0.0) as u32);
+    score.0 = score
+        .0
+        .wrapping_add(feel.speed.float().round().max(0.0) as u32);
 }
 
 #[derive(Clone, Default)]
 struct ShownTint(f32);
 
+#[expect(clippy::needless_pass_by_value, reason = "frame rule parameter")]
 fn draw_arena(look: Screen<'_, Look>, mut shown: Screen<'_, ShownTint>) {
     shown.0 = look.tint;
 }
@@ -185,11 +194,9 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
     table.step_for(seconds(0.25)).unwrap();
     assert!(table.digests_agree());
 
-    let storage_path = std::env::temp_dir().join(format!(
-        "thrum-wp31-local-{}.json",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_file(&storage_path);
+    let storage_path =
+        std::env::temp_dir().join(format!("thrum-wp31-local-{}.json", std::process::id()));
+    drop(std::fs::remove_file(&storage_path));
     table
         .peer(guest)
         .use_settings_file(storage_path.clone())
@@ -216,10 +223,8 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
         .get_ref()
         .set_read_timeout(Some(Duration::from_millis(10)))
         .unwrap();
-    let reply: Value = thrum_test_support::wait::until(
-        "local setting reply",
-        Duration::from_secs(3),
-        || {
+    let reply: Value =
+        thrum_test_support::wait::until("local setting reply", Duration::from_secs(3), || {
             assert!(table.peer(guest).__dev_pump());
             let mut line = String::new();
             match guest_dev.read_line(&mut line) {
@@ -235,8 +240,7 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
                 }
                 Err(e) => panic!("dev link read error: {e}"),
             }
-        },
-    );
+        });
     assert!(reply["error"].is_null(), "{reply}");
     assert_eq!(
         reply["tick"].as_u64(),
@@ -271,8 +275,11 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
 
     // Persists in that machine's storage.
     let stored = std::fs::read_to_string(&storage_path).unwrap();
-    assert!(stored.contains("42"), "expected persisted tint=42: {stored}");
-    let _ = std::fs::remove_file(&storage_path);
+    assert!(
+        stored.contains("42"),
+        "expected persisted tint=42: {stored}"
+    );
+    drop(std::fs::remove_file(&storage_path));
 
     // Leaves the host's value unchanged.
     let host_after = table
@@ -290,8 +297,11 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
     let temp_rec = std::env::temp_dir().join(format!("thrum-wp31-rec-{}.run", std::process::id()));
     recording.write(&temp_rec).unwrap();
     let encoded = std::fs::read_to_string(&temp_rec).unwrap();
-    let _ = std::fs::remove_file(&temp_rec);
-    assert!(!encoded.contains("Look"), "local setting must not appear in recording");
+    drop(std::fs::remove_file(&temp_rec));
+    assert!(
+        !encoded.contains("Look"),
+        "local setting must not appear in recording"
+    );
     let replayed = match_game().play_run(recording).unwrap();
     assert_eq!(replayed.digest(), table.host().digest());
     println!(
@@ -365,7 +375,10 @@ fn windowless_match_admits_lowest_seat_shared_setting_and_refuses_others_and_dev
     let s0_setting = recv(&mut seat0_dev);
     assert_eq!(s0_setting["id"], 4);
     assert!(s0_setting["error"].is_null(), "{s0_setting}");
-    assert!(s0_setting["tick"].as_u64().unwrap() > before, "{s0_setting}");
+    assert!(
+        s0_setting["tick"].as_u64().unwrap() > before,
+        "{s0_setting}"
+    );
 
     assert_eq!(table.host().resource::<Feel>().unwrap().speed, 8);
     assert_eq!(table.peer(seat0).resource::<Feel>().unwrap().speed, 8);

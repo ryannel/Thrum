@@ -112,7 +112,10 @@ fn live_match_worlds_expose_committed_dev_reads_without_accepting_writes() {
                 host_reads.push_str(&request.to_string());
                 host_reads.push('\n');
             }
-            home_tools.get_mut().write_all(host_reads.as_bytes()).unwrap();
+            home_tools
+                .get_mut()
+                .write_all(host_reads.as_bytes())
+                .unwrap();
         }
     }
 

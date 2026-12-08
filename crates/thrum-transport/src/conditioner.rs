@@ -283,9 +283,8 @@ impl ConditionedLink {
             let queued = self.flight[index].queued;
             let accepted = if direction == 0 {
                 match self.inner.send(lane, &self.flight[index].bytes, now) {
-                    Ok(()) => true,
                     Err(LinkError::Full) => false,
-                    Err(_) => true,
+                    Ok(()) | Err(_) => true,
                 }
             } else {
                 self.outer
@@ -400,7 +399,10 @@ mod tests {
 
         cond.pump(60);
         memory.advance(60);
-        assert_eq!(host.receive(Lane::Datagram).as_deref(), Some(b"ping".as_slice()));
+        assert_eq!(
+            host.receive(Lane::Datagram).as_deref(),
+            Some(b"ping".as_slice())
+        );
 
         host.send(Lane::Datagram, b"pong", 60).unwrap();
         memory.advance(60);
@@ -411,7 +413,10 @@ mod tests {
         assert!(client.receive(Lane::Datagram).is_none());
 
         cond.pump(120);
-        assert_eq!(client.receive(Lane::Datagram).as_deref(), Some(b"pong".as_slice()));
+        assert_eq!(
+            client.receive(Lane::Datagram).as_deref(),
+            Some(b"pong".as_slice())
+        );
         assert_eq!(cond.measured_rtt_us(120), Some(120_000));
         assert_eq!(client.counters(120).rtt_us, Some(120_000));
     }
@@ -451,6 +456,9 @@ mod tests {
         assert_eq!(reliable, (0_u8..40).collect::<Vec<_>>());
         let (lost, sent) = cond.loss_counts(300);
         assert_eq!(sent, 40);
-        assert!(lost > 0 && lost < 40, "expected partial datagram loss: {lost}/{sent}");
+        assert!(
+            lost > 0 && lost < 40,
+            "expected partial datagram loss: {lost}/{sent}"
+        );
     }
 }

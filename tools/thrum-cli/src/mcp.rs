@@ -93,7 +93,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
 }
 
 enum Connection {
-    Owned(AgentGame),
+    Owned(Box<AgentGame>),
     Attached {
         socket: std::net::SocketAddr,
         client: String,
@@ -354,7 +354,7 @@ impl Session<'_> {
         }
         self.generation += 1;
         let tools = game.tools.address.clone();
-        self.running = Some(Connection::Owned(game));
+        self.running = Some(Connection::Owned(Box::new(game)));
         match self.call("status", json!({})) {
             Ok(status) => Ok(
                 json!({"session": self.generation, "target": target, "tools": tools, "status": status}),

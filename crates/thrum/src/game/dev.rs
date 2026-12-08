@@ -418,50 +418,7 @@ impl TestGame {
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
-            Request::Status => {
-                #[cfg(feature = "multiplayer")]
-                let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) = {
-                    let in_match = !matches!(self.dev_access, Access::Solo);
-                    let role = match self.dev_access {
-                        Access::Solo => "solo",
-                        Access::MatchListenHost | Access::MatchHeadlessHost => "host",
-                        Access::MatchGuest { .. } => "guest",
-                    };
-                    let windowed_host = match self.dev_access {
-                        Access::Solo | Access::MatchListenHost => true,
-                        Access::MatchHeadlessHost => false,
-                        Access::MatchGuest { windowed_host } => windowed_host,
-                    };
-                    let can_edit_shared = self.check_shared_setting_authority("status").is_ok();
-                    let can_edit_world =
-                        matches!(self.dev_access, Access::Solo | Access::MatchListenHost);
-                    let seat = self.my_player().ok().map(crate::Player::index);
-                    (
-                        in_match,
-                        role,
-                        windowed_host,
-                        can_edit_shared,
-                        can_edit_world,
-                        seat,
-                    )
-                };
-                #[cfg(not(feature = "multiplayer"))]
-                let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) =
-                    (false, "solo", true, true, true, Some(0usize));
-                Ok(Reply::Now(json!({
-                    "version": dev::VERSION,
-                    "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
-                    "paused": self.authority.state.paused(),
-                    "game_tick": self.authority.state.tick_number(self.runtime.tick()),
-                    "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
-                    "in_match": in_match,
-                    "role": role,
-                    "windowed_host": windowed_host,
-                    "can_edit_shared": can_edit_shared,
-                    "can_edit_world": can_edit_world,
-                    "seat": seat,
-                })))
-            }
+            Request::Status => Ok(Reply::Now(self.dev_status_value())),
             Request::Entities {
                 group,
                 has,
@@ -497,47 +454,7 @@ impl TestGame {
                 "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
                 "resources": self.authority.state.dev_resources().map(|(value, _)| value.name()).collect::<Vec<_>>(),
             }))),
-            Request::Settings => {
-                let panel = self.settings_panel(true)?;
-                let mut document: Value = serde_json::from_str(&panel.controls.describe_json())
-                    .map_err(|error| Error::invalid("settings panel", error.to_string()))?;
-                #[cfg(feature = "multiplayer")]
-                let (can_edit_shared, shared_authority, can_edit_local) = (
-                    self.check_shared_setting_authority("settings").is_ok(),
-                    match self.dev_access {
-                        Access::Solo | Access::MatchListenHost
-                        | Access::MatchGuest {
-                            windowed_host: true,
-                        } => "host",
-                        Access::MatchHeadlessHost
-                        | Access::MatchGuest {
-                            windowed_host: false,
-                        } => "lowest_seat",
-                    },
-                    !matches!(self.dev_access, Access::MatchHeadlessHost),
-                );
-                #[cfg(not(feature = "multiplayer"))]
-                let (can_edit_shared, shared_authority, can_edit_local) = (true, "host", true);
-                for control in document["controls"]
-                    .as_array_mut()
-                    .expect("typed controls array")
-                {
-                    let key = control["key"].as_str().expect("typed control key");
-                    let local = matches!(panel.owner(key), Some(Owner::Local(_)));
-                    control["owner"] = Value::from(if local { "local" } else { "shared" });
-                    control["editable"] = Value::from(if local {
-                        can_edit_local
-                    } else {
-                        can_edit_shared
-                    });
-                    control["authority"] = Value::from(if local {
-                        "local"
-                    } else {
-                        shared_authority
-                    });
-                }
-                Ok(Reply::Now(document))
-            }
+            Request::Settings => self.dev_settings_value().map(Reply::Now),
             Request::WatchEntity {
                 entity,
                 components,
@@ -642,58 +559,9 @@ impl TestGame {
                 }
                 self.queue_dev_action(action).map(Reply::Now)
             }
-            Request::Pause => {
-                #[cfg(feature = "multiplayer")]
-                if !matches!(self.dev_access, Access::Solo) {
-                    self.check_match_pause_authority()?;
-                    if !self.authority.state.paused() {
-                        self.pause();
-                    }
-                    return Ok(Reply::Now(Value::Null));
-                }
-                if !self.authority.state.paused() {
-                    self.pause();
-                    self.step()?;
-                } else if self.inputs.pause == Some(false) {
-                    self.inputs.pause = None;
-                }
-                Ok(Reply::Now(Value::Null))
-            }
-            Request::Resume => {
-                #[cfg(feature = "multiplayer")]
-                if !matches!(self.dev_access, Access::Solo) {
-                    self.check_match_pause_authority()?;
-                    if self.authority.state.paused() {
-                        self.unpause();
-                    }
-                    return Ok(Reply::Now(Value::Null));
-                }
-                if self.authority.state.paused() {
-                    self.unpause();
-                }
-                Ok(Reply::Now(Value::Null))
-            }
-            Request::Step { ticks } => {
-                #[cfg(feature = "multiplayer")]
-                if !matches!(self.dev_access, Access::Solo) {
-                    return Err(Error::invalid(
-                        "dev step",
-                        "stepping ticks is not supported in a match",
-                    ));
-                }
-                if ticks > 120 {
-                    return Err(Error::invalid(
-                        "dev step",
-                        "step at most 120 ticks at a time",
-                    ));
-                }
-                for _ in 0..ticks {
-                    self.inputs.time_step =
-                        self.authority.state.paused() && self.inputs.pause.is_none();
-                    self.step()?;
-                }
-                Ok(Reply::Now(Value::Null))
-            }
+            Request::Pause => self.dev_pause().map(|()| Reply::Now(Value::Null)),
+            Request::Resume => self.dev_resume().map(|()| Reply::Now(Value::Null)),
+            Request::Step { ticks } => self.dev_step(ticks).map(|()| Reply::Now(Value::Null)),
             Request::Network => self.dev_network_snapshot().map(Reply::Now),
             Request::SetNetwork {
                 delay_ms,
@@ -704,6 +572,143 @@ impl TestGame {
                 .dev_set_network(delay_ms, jitter_ms, loss_ppm, seat)
                 .map(Reply::Now),
         }
+    }
+
+    fn dev_pause(&mut self) -> Result {
+        #[cfg(feature = "multiplayer")]
+        if !matches!(self.dev_access, Access::Solo) {
+            self.check_match_pause_authority()?;
+            if !self.authority.state.paused() {
+                self.pause();
+            }
+            return Ok(());
+        }
+        if !self.authority.state.paused() {
+            self.pause();
+            self.step()?;
+        } else if self.inputs.pause == Some(false) {
+            self.inputs.pause = None;
+        }
+        Ok(())
+    }
+
+    fn dev_resume(&mut self) -> Result {
+        #[cfg(feature = "multiplayer")]
+        if !matches!(self.dev_access, Access::Solo) {
+            self.check_match_pause_authority()?;
+            if self.authority.state.paused() {
+                self.unpause();
+            }
+            return Ok(());
+        }
+        if self.authority.state.paused() {
+            self.unpause();
+        }
+        Ok(())
+    }
+
+    fn dev_step(&mut self, ticks: u32) -> Result {
+        #[cfg(feature = "multiplayer")]
+        if !matches!(self.dev_access, Access::Solo) {
+            return Err(Error::invalid(
+                "dev step",
+                "stepping ticks is not supported in a match",
+            ));
+        }
+        if ticks > 120 {
+            return Err(Error::invalid(
+                "dev step",
+                "step at most 120 ticks at a time",
+            ));
+        }
+        for _ in 0..ticks {
+            self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_none();
+            self.step()?;
+        }
+        Ok(())
+    }
+
+    fn dev_status_value(&self) -> Value {
+        #[cfg(feature = "multiplayer")]
+        let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) = {
+            let in_match = !matches!(self.dev_access, Access::Solo);
+            let role = match self.dev_access {
+                Access::Solo => "solo",
+                Access::MatchListenHost | Access::MatchHeadlessHost => "host",
+                Access::MatchGuest { .. } => "guest",
+            };
+            let windowed_host = match self.dev_access {
+                Access::Solo | Access::MatchListenHost => true,
+                Access::MatchHeadlessHost => false,
+                Access::MatchGuest { windowed_host } => windowed_host,
+            };
+            let can_edit_shared = self.check_shared_setting_authority("status").is_ok();
+            let can_edit_world = matches!(self.dev_access, Access::Solo | Access::MatchListenHost);
+            let seat = self.my_player().ok().map(crate::Player::index);
+            (
+                in_match,
+                role,
+                windowed_host,
+                can_edit_shared,
+                can_edit_world,
+                seat,
+            )
+        };
+        #[cfg(not(feature = "multiplayer"))]
+        let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) =
+            (false, "solo", true, true, true, Some(0usize));
+        json!({
+            "version": dev::VERSION,
+            "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
+            "paused": self.authority.state.paused(),
+            "game_tick": self.authority.state.tick_number(self.runtime.tick()),
+            "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
+            "in_match": in_match,
+            "role": role,
+            "windowed_host": windowed_host,
+            "can_edit_shared": can_edit_shared,
+            "can_edit_world": can_edit_world,
+            "seat": seat,
+        })
+    }
+
+    fn dev_settings_value(&self) -> Result<Value> {
+        let panel = self.settings_panel(true)?;
+        let mut document: Value = serde_json::from_str(&panel.controls.describe_json())
+            .map_err(|error| Error::invalid("settings panel", error.to_string()))?;
+        #[cfg(feature = "multiplayer")]
+        let (can_edit_shared, shared_authority, can_edit_local) = (
+            self.check_shared_setting_authority("settings").is_ok(),
+            match self.dev_access {
+                Access::Solo
+                | Access::MatchListenHost
+                | Access::MatchGuest {
+                    windowed_host: true,
+                } => "host",
+                Access::MatchHeadlessHost
+                | Access::MatchGuest {
+                    windowed_host: false,
+                } => "lowest_seat",
+            },
+            !matches!(self.dev_access, Access::MatchHeadlessHost),
+        );
+        #[cfg(not(feature = "multiplayer"))]
+        let (can_edit_shared, shared_authority, can_edit_local) = (true, "host", true);
+        for control in document["controls"]
+            .as_array_mut()
+            .expect("typed controls array")
+        {
+            let key = control["key"].as_str().expect("typed control key");
+            let local = matches!(panel.owner(key), Some(Owner::Local(_)));
+            control["owner"] = Value::from(if local { "local" } else { "shared" });
+            control["editable"] = Value::from(if local {
+                can_edit_local
+            } else {
+                can_edit_shared
+            });
+            control["authority"] = Value::from(if local { "local" } else { shared_authority });
+        }
+        Ok(document)
     }
 
     #[cfg(feature = "multiplayer")]

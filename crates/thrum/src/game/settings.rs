@@ -128,16 +128,7 @@ impl TestGame {
                     self.screen.match_saves.role,
                     crate::save::params::ScreenSaveRole::WindowlessMatch
                 );
-                if !windowless {
-                    if seat == 0 {
-                        Ok(())
-                    } else {
-                        Err(crate::Error::invalid(
-                            key,
-                            "only the host may change shared settings in a match",
-                        ))
-                    }
-                } else {
+                if windowless {
                     let lowest = self
                         .authority
                         .state
@@ -153,6 +144,13 @@ impl TestGame {
                             "only the lowest seat may change shared settings in a windowless match",
                         ))
                     }
+                } else if seat == 0 {
+                    Ok(())
+                } else {
+                    Err(crate::Error::invalid(
+                        key,
+                        "only the host may change shared settings in a match",
+                    ))
                 }
             }
         }

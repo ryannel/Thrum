@@ -32,7 +32,7 @@ fn spawn_runner(_: Joined) -> impl Spawn {
 }
 
 fn steer_runner(pos: &mut Transform2d, input: &Move) {
-    pos.position.x = pos.position.x + input.go.x * num(2.0);
+    pos.position.x += input.go.x * num(2.0);
 }
 
 fn track(scene: &mut Scene<Track>) {
@@ -63,7 +63,12 @@ fn make_world(role: Role) -> MatchWorld {
         )
         .unwrap();
     let identity = test_game.match_identity().unwrap();
-    MatchWorld::new(test_game, identity, Settings::default().image_limit as usize, role)
+    MatchWorld::new(
+        test_game,
+        identity,
+        Settings::default().image_limit as usize,
+        role,
+    )
 }
 
 fn attach(game: &mut TestGame) -> BufReader<TcpStream> {
@@ -84,10 +89,7 @@ fn request(stream: &mut BufReader<TcpStream>, id: u64, mut body: Value) {
     stream.get_mut().write_all(line.as_bytes()).unwrap();
 }
 
-fn read_reply_pumping(
-    stream: &mut BufReader<TcpStream>,
-    mut pump: impl FnMut(),
-) -> Value {
+fn read_reply_pumping(stream: &mut BufReader<TcpStream>, mut pump: impl FnMut()) -> Value {
     stream
         .get_ref()
         .set_read_timeout(Some(Duration::from_millis(10)))
@@ -112,6 +114,10 @@ fn read_reply_pumping(
 }
 
 #[cfg(target_os = "macos")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "end-to-end loopback conditioning test"
+)]
 #[test]
 fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() {
     let host_carrier =
@@ -143,11 +149,14 @@ fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() 
     let mut host_digests = BTreeMap::new();
 
     let start = Instant::now();
-    let step_once = |host: &mut thrum_network::session::Host<MatchWorld, crate::input::frame::session::Wire>,
-                         replica: &mut prediction::Replica,
-                         cond: &mut ConditionedLink,
-                         ordered: &mut VecDeque<_>,
-                         host_digests: &mut BTreeMap<u64, u64>| {
+    let step_once = |host: &mut thrum_network::session::Host<
+        MatchWorld,
+        crate::input::frame::session::Wire,
+    >,
+                     replica: &mut prediction::Replica,
+                     cond: &mut ConditionedLink,
+                     ordered: &mut VecDeque<_>,
+                     host_digests: &mut BTreeMap<u64, u64>| {
         let now_us = u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX);
         let now_ms = now_us / 1_000;
         while let Some(link) = host_carrier.accept() {
@@ -202,23 +211,44 @@ fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() 
 
     // Wait for guest to join and reach playing state.
     thrum_test_support::wait::until("guest joined loopback host", Duration::from_secs(5), || {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
         replica.world().game.my_player().ok().map(|_| ())
     });
 
     // Run baseline for 250ms and read baseline network snapshot.
     let base_until = Instant::now() + Duration::from_millis(250);
     while Instant::now() < base_until {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
         std::thread::sleep(Duration::from_millis(5));
     }
     request(&mut guest_dev, 1, json!({"request": "network"}));
     let baseline = read_reply_pumping(&mut guest_dev, || {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
     });
     assert!(baseline["error"].is_null(), "{baseline}");
     let baseline_rtt = baseline["result"]["metrics"]["rtt_ms"].as_f64().unwrap();
-    assert!(baseline_rtt < 30.0, "expected low loopback baseline RTT: {baseline}");
+    assert!(
+        baseline_rtt < 30.0,
+        "expected low loopback baseline RTT: {baseline}"
+    );
 
     // Apply 60ms one-way delay, 10ms jitter, 2% loss (20_000 ppm) over the dev link.
     request(
@@ -234,25 +264,49 @@ fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() 
     );
 
     let set_reply = read_reply_pumping(&mut guest_dev, || {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
     });
     assert_eq!(set_reply["id"], 2);
     assert!(set_reply["error"].is_null(), "{set_reply}");
     let input_reply = read_reply_pumping(&mut guest_dev, || {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
     });
     assert_eq!(input_reply["id"], 3);
     assert!(input_reply["error"].is_null(), "{input_reply}");
 
     let cond_until = Instant::now() + Duration::from_millis(800);
     while Instant::now() < cond_until {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
         std::thread::sleep(Duration::from_millis(5));
     }
 
     request(&mut guest_dev, 4, json!({"request": "network"}));
     let after = read_reply_pumping(&mut guest_dev, || {
-        step_once(&mut host, &mut replica, &mut cond, &mut ordered, &mut host_digests);
+        step_once(
+            &mut host,
+            &mut replica,
+            &mut cond,
+            &mut ordered,
+            &mut host_digests,
+        );
     });
     assert_eq!(after["id"], 4);
     assert!(after["error"].is_null(), "{after}");
