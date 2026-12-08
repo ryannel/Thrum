@@ -187,7 +187,10 @@ try {
         const row = await paced();
         if (!row.match?.scene_type.endsWith('::Ended')) return false;
         if (row.ui_text.includes('Defeat')) ended.push(row);
-        return ended.length >= 12;
+        const span = ended.length >= 2
+          ? ended[ended.length - 1].match.commit_tick - ended[0].match.commit_tick
+          : 0;
+        return ended.length >= 12 && (ended.length >= 90 || span >= 120);
       }, 'the last hero to fall and the defeat screen to draw', 90000);
       await save('chrome-defeat.json', ended);
     }

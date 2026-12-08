@@ -1619,3 +1619,9 @@
   matching ordered decoders restored `CheckpointA(42)` into `Arena` with matching digests), 16/16
   `thrum-cli::it match_world::` rehearsals, and 69/69 `thrum-engine` `multiplayer,dev` library tests.
   [Save-wire proof](../../../.orchestrate/evidence/GAME-SDK/WP5/save-wire/proof.md)
+- 2026-12-08 Widened Chrome's `Ended` defeat-screen trace window in `scripts/sdk_recording_browser.mjs`
+  from 12 frames to at least 90 frames or a 120-tick span so the three-process `WP5.10` check reliably
+  retains common committed defeat ticks when native processes step multiple ticks per frame under load.
+  Reran `WP5.10` (`sdk_crowd_match.py windowed`) on `2ea18ec37` under the `chrome` lock: passed with
+  23 common committed defeat ticks and matching confirmed play at tick 1899 (`0897dc0d49503583`).
+  [Windowed proof](../../../.orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md)
