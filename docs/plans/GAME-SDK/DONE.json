@@ -1616,16 +1616,16 @@
           "statement": "In a rehearsed dev TestMatch, a dev edit and a shared setting sent over a guest's link are refused with the reason, while both sent over the host's link are admitted at a tick on every machine and held by the match's recording, which replays to the same committed digests. A local setting set over one peer's link changes that peer's screen in its next picture, persists in that machine's storage, agrees with that peer's panel, steps no tick, changes no digest, is absent from the match's recording and leaves every other peer's value unchanged. In a match started with start_match_with_no_window(), a shared setting sent over the lowest seat's link is admitted at one tick on every machine and held by the recording as that seat's panel edit is, while a shared setting sent over another seat's link and any dev edit are refused with the reason. Guard: merge-tier CPU match authority rehearsals.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_authority::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.1.log"
         },
         {
           "id": "WP31.2",
           "statement": "In a dev match over TRANSPORT's real link, setting delay, jitter and loss on one peer's link wraps that link in TRANSPORT's conditioner (absent when dev is off), raises measured round trip by approximately twice the configured one-way delay while all peers' confirmed digests remain equal, reports round trip, loss, ticks run ahead and corrections over the dev link, and sets and reads back both the conditions and the link's figures through thrum mcp's network tool. Guard: loopback conditioner and MCP network tool tests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_network::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.2.log"
         },
         {
           "id": "WP31.3",
