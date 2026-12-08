@@ -3965,7 +3965,7 @@
         {
           "verdict": "fail",
           "commit": "c2cbc5cea7145ce73f67c2e0dc3073a3d2ab5cca",
-          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review-3.md",
           "items": {
             "WP41.1": "fail",
             "WP41.2": "fail"
@@ -4006,6 +4006,41 @@
             "turns": 1
           },
           "at": "2026-12-08T07:12:52Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "4b459f7a64aeccda6906ae3eeb0e691d72a56fe3",
+          "review": ".orchestrate/evidence/CLOUDS/WP41-review.md",
+          "items": {
+            "WP41.1": "fail",
+            "WP41.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Mac Metal",
+              "item": "WP41.1",
+              "repeat": true
+            },
+            {
+              "name": "Opposite noon sky fails whole-view cumulus bar with smooth laminar fins and pinched anvil horn on Chrome WebGPU",
+              "item": "WP41.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP41 fails review on both Mac Metal (`WP41.1`) and portable Chrome WebGPU (`WP41.2`). In independent 1920\u00d71080 T2 `fixed` valley captures built from clean checkout `4b459f7a64ae` (incorporating builder code commit `737c218a20e2` and record commit `c36ab3737df0`), the owner noon view and the opposite tongue cue (`line (2)`) both pass \u2014 background blue sky now transmits cleanly through the continuous ~36 px frayed outer overhang (`x = 362..398, y = 294..326`, `T_near = 0.13..0.80`, `B \u2212 R = +15..+80`) while its shaded root (`x = 280..316`) stays attached with zero detached specks. However, the translated opposite view still fails the whole-sky fair-weather cumulus bar and `line (1)`: the foreground upper-left bank (`site (0, -2)`, profile 6) renders with uniform out-of-focus blur across its outer shell and shadows beside the crisp `site (2, -2)` tower, a flat clipped-white upper-left wedge and single diagonal white fin (`10,999 px` at `Luma = 235..239`, `15.7%` of the bank, `2px Laplacian RMS = 2.94` vs `6.13` on `site (2, -2)`), and an upright ~114 px right-hand wall (`x \u2248 308..316, y = 172..286`).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 13312202,
+            "output": 79817,
+            "turns": 1
+          },
+          "at": "2026-12-08T16:14:57Z"
         }
       ],
       "authorised": {
