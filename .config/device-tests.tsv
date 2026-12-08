@@ -1684,8 +1684,10 @@ thrum-render::extract	replay_generation_blocks_adjacent_pose_reuse	cpu	feature:t
 thrum-render::extract	skipped_page_or_origin_change_rebuilds_instead_of_patching	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
 thrum-render::extract	slot_reuse_invalidates_pose_and_retired_slots_are_reported_once	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
 thrum-render::extract	sparse_visuals_can_occupy_high_physical_slots	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
+thrum-render::extract	stale_generation_on_slot_reuse_fails_consumed_row_contract	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
 thrum-render::extract	ten_thousand_adjacent_visuals_patch_without_allocations	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
 thrum-render::extract	ten_thousand_visuals_reuse_all_allocations_after_warmup	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
+thrum-render::extract	two_slot_extraction_preserves_history_retires_missing_row_and_resets_reused_slot	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
 thrum-render::extract	visual_generation_change_resets_prior_pose_even_at_the_same_world_tick	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/extract.rs
 thrum-render::far_aerial_gpu	lent_air_extends_continuously_and_preserves_the_finite_operation	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/far_aerial_gpu.rs
 thrum-render::frame_error_kinds	the_default_sprite_callback_returns_a_matchable_render_failure	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/frame_error_kinds.rs
@@ -1864,10 +1866,12 @@ thrum-render::visibility_buckets	churn_reveal_resize_and_device_replacement_keep
 thrum-render::visibility_buckets	mesh_face_on_its_bounds_keeps_flush_ties_at_rounded_far_poses	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/visibility_buckets/main.rs
 thrum-render::visibility_buckets	mixed_field_host::mixed_field_host_device_publication_after_resize_keeps_occlusion_hidden	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/visibility_buckets/mixed_field_host.rs
 thrum-render::visibility_buckets	mixed_field_host::mixed_field_host_surface_resize_keeps_occlusion_hidden	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/visibility_buckets/mixed_field_host.rs
+thrum-render::wgsl_records	a_changed_view_record_field_offset_fails	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	a_new_bound_struct_requires_a_host_record	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	a_same_size_type_change_fails	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	all_production_buffer_structs_match_rust_records	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	production_shader_creation_goes_through_the_catalog	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
+thrum-render::wgsl_records	synthetic_view_record_matches_scene_wgsl_layout_and_offsets	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_single_declaration	bound_records_have_one_declaration	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
 thrum-render::wgsl_single_declaration	copied_bound_declaration_is_rejected	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
 thrum-render::wgsl_single_declaration	repeated_composition_and_an_unbound_namesake_are_allowed	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
@@ -2804,6 +2808,7 @@ xtask::bin/xtask	device_tests::tests::filter_args_group_exact_cases_by_binary	cp
 xtask::bin/xtask	device_tests::tests::inventory_partitions_workspace_and_draw_probe_without_overlap	cpu	workspace	tools/xtask/src/device_tests.rs
 xtask::bin/xtask	device_tests::tests::package_selection_filters_workspace_and_draw_probe_cases	cpu	workspace	tools/xtask/src/device_tests.rs
 xtask::bin/xtask	device_tests::tests::reconcile_junit_catches_skips_failures_timeouts_missing_and_unexpected	cpu	workspace	tools/xtask/src/device_tests.rs
+xtask::bin/xtask	device_tests::tests::shared_render_contract_edits_select_cpu_proofs_on_both_sides	cpu	workspace	tools/xtask/src/device_tests.rs
 xtask::bin/xtask	device_tests::tests::touched_packages_take_direct_owners_including_both_sides_of_a_move	cpu	workspace	tools/xtask/src/device_tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_assertion_fails_even_after_passing_late_batch	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs

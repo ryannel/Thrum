@@ -2,7 +2,10 @@
 
 use std::{collections::BTreeSet, fs, path::Path};
 
-use thrum_render::RecordLayout;
+use thrum_render::{
+    RecordLayout,
+    synthetic::{SyntheticScene, SyntheticView},
+};
 use thrum_test_support::records;
 use wgpu::naga::valid::{Capabilities, ValidationFlags, Validator};
 
@@ -81,4 +84,109 @@ fn a_same_size_type_change_fails() {
     let changed = source.replace("padding: vec2<u32>", "padding: vec2<i32>");
     assert_ne!(source, changed, "mutated the bound view declaration");
     check(&changed, "mutated scene", &thrum_render::record_layouts());
+}
+
+#[test]
+fn synthetic_view_record_matches_scene_wgsl_layout_and_offsets() {
+    let view = SyntheticView::perspective(
+        [0.0, 2.0, 6.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        1.0,
+        16.0 / 9.0,
+        0.1,
+        100.0,
+    )
+    .expect("valid perspective synthetic view")
+    .with_exposure(0.5)
+    .expect("valid fixed exposure")
+    .with_jitter_phase(7, [64, 32]);
+    assert!(
+        view.view_proj_columns()
+            .into_iter()
+            .flatten()
+            .all(f32::is_finite)
+    );
+    assert_eq!(view.camera_position(), [0.0, 2.0, 6.0]);
+
+    let scene = SyntheticScene::grid(2).expect("two-slot synthetic scene");
+    let packed_instance = scene.instances[0]
+        .pack(u32::try_from(scene.materials.len()).expect("material count fits u32"))
+        .expect("packed instance record");
+
+    let layouts = thrum_render::record_layouts();
+    let (_, source) = thrum_render::composed_sources()
+        .into_iter()
+        .find(|(name, _)| *name == "Scene")
+        .expect("production scene source");
+    let checked = check(&source, "Scene", &layouts);
+    assert!(checked.contains("ViewRecord"));
+    assert!(checked.contains("ViewAuxRecord"));
+    assert!(checked.contains("InstanceRecord"));
+
+    let find_layout = |name: &str| {
+        layouts
+            .iter()
+            .find(|layout| layout.name == name)
+            .unwrap_or_else(|| panic!("missing host layout {name}"))
+    };
+    let view_record = find_layout("ViewRecord");
+    assert_eq!(view_record.size, 240);
+    assert_eq!(
+        view_record
+            .members
+            .iter()
+            .map(|member| (member.name, member.offset))
+            .collect::<Vec<_>>(),
+        vec![
+            ("view_proj", 0),
+            ("previous_view_proj", 64),
+            ("camera_xyz_time", 128),
+            ("pre_exposure_inv_exposure_jitter", 144),
+            ("unjittered_view_proj", 160),
+            ("mip_bias", 224),
+            ("jitter_phase", 228),
+            ("padding", 232),
+        ]
+    );
+
+    let view_aux = find_layout("ViewAuxRecord");
+    assert_eq!(view_aux.size, 144);
+    assert_eq!(
+        view_aux
+            .members
+            .iter()
+            .map(|member| (member.name, member.offset))
+            .collect::<Vec<_>>(),
+        vec![
+            ("inverse_view_proj", 0),
+            ("viewport_inv_viewport", 64),
+            ("near_far", 80),
+            ("time", 96),
+            ("flags", 112),
+            ("subrectangle", 128),
+        ]
+    );
+
+    let instance_record = find_layout("InstanceRecord");
+    assert_eq!(packed_instance.len(), instance_record.size);
+}
+
+#[test]
+#[should_panic(expected = "ViewRecord.jitter_phase offset")]
+fn a_changed_view_record_field_offset_fails() {
+    let (_, source) = thrum_render::composed_sources()
+        .into_iter()
+        .find(|(name, _)| *name == "Scene")
+        .expect("production scene source");
+    let changed = source.replace(
+        "jitter_phase: u32,\n    padding: vec2<u32>,",
+        "@align(8) jitter_phase: u32,\n    padding: u32,",
+    );
+    assert_ne!(source, changed, "mutated ViewRecord.jitter_phase offset");
+    check(
+        &changed,
+        "mutated view offset",
+        &thrum_render::record_layouts(),
+    );
 }

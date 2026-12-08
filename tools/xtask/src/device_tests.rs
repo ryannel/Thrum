@@ -1261,4 +1261,83 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn shared_render_contract_edits_select_cpu_proofs_on_both_sides() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("workspace root");
+        let graph = Graph::read().expect("read workspace graph");
+        let inventory = Inventory::read(root).expect("read device-tests.tsv");
+        let cpu_cases_for = |path: &str| -> BTreeSet<String> {
+            let crate::selection::Selection::Packages(selected) =
+                crate::selection::select(&graph, &[path.to_owned()])
+            else {
+                panic!("expected package selection for {path}");
+            };
+            let packages: BTreeSet<String> = selected.into_keys().collect();
+            inventory
+                .workspace_cases(false, Some(&packages))
+                .into_iter()
+                .map(|case| case.full_name())
+                .collect()
+        };
+
+        // WP31.1: C02/C07 producer and consumer edits both select the two-slot CPU proof
+        // and the two V1 publication/slot-churn CPU proofs without device access.
+        let c02_c07_cases = [
+            "thrum-render::extract two_slot_extraction_preserves_history_retires_missing_row_and_resets_reused_slot",
+            "thrum-render::extract stale_generation_on_slot_reuse_fails_consumed_row_contract",
+            "v1-game scene::tests::published_deltas_match_full_visual_extraction_through_churn_and_skips",
+            "v1-game scene::tests::physical_slot_is_used_instead_of_stable_identity_as_gpu_slot",
+        ];
+        for path in [
+            "crates/thrum-core/src/world.rs",
+            "crates/thrum-render/src/extract.rs",
+            "crates/thrum-render/src/synthetic/scene_apply.rs",
+        ] {
+            let cpu = cpu_cases_for(path);
+            for expected in c02_c07_cases {
+                assert!(
+                    cpu.contains(expected),
+                    "{path} must select CPU case {expected}"
+                );
+            }
+        }
+        let v1_scene_cpu = cpu_cases_for("examples/v1-game/src/scene.rs");
+        for expected in [
+            "v1-game scene::tests::published_deltas_match_full_visual_extraction_through_churn_and_skips",
+            "v1-game scene::tests::physical_slot_is_used_instead_of_stable_identity_as_gpu_slot",
+        ] {
+            assert!(
+                v1_scene_cpu.contains(expected),
+                "examples/v1-game/src/scene.rs must select CPU case {expected}"
+            );
+        }
+
+        // WP31.2: Rust packing and WGSL consumer edits both select the view-record layout
+        // and offset proofs on CPU without device access.
+        let view_abi_cases = [
+            "thrum-render synthetic::view::temporal_tests::continuous_halton_values_and_exact_record_layout",
+            "thrum-render::wgsl_records synthetic_view_record_matches_scene_wgsl_layout_and_offsets",
+            "thrum-render::wgsl_records a_changed_view_record_field_offset_fails",
+            "thrum-render::wgsl_records all_production_buffer_structs_match_rust_records",
+        ];
+        for path in [
+            "crates/thrum-render/src/synthetic/view.rs",
+            "crates/thrum-render/src/records.rs",
+            "crates/thrum-render/src/records/view.wgsl",
+            "crates/thrum-render/src/records/view_aux.wgsl",
+            "crates/thrum-render/src/synthetic/synthetic.wgsl",
+        ] {
+            let cpu = cpu_cases_for(path);
+            for expected in view_abi_cases {
+                assert!(
+                    cpu.contains(expected),
+                    "{path} must select CPU case {expected}"
+                );
+            }
+        }
+    }
 }

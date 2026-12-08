@@ -1,5 +1,9 @@
 //! A2 render-column lifecycle and steady-state allocation checks.
-use thrum_render::extract::{RenderExtractor, SourceTick};
+use thrum_render::{
+    abi::InstanceRecord,
+    extract::{RenderExtractor, SourceTick},
+    synthetic::SyntheticScene,
+};
 
 #[global_allocator]
 static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
@@ -367,4 +371,140 @@ fn ten_thousand_adjacent_visuals_patch_without_allocations() {
         }
     });
     assert_eq!(counted.count, 0);
+}
+
+fn assert_reused_slot(row: &InstanceRecord, prior_generation: u32, expected_position: [f32; 3]) {
+    assert!(row.is_active(), "reused physical slot must be active");
+    assert_ne!(
+        row.generation(),
+        prior_generation,
+        "reused physical slot must advance its consumed generation"
+    );
+    assert_eq!(row.current[3][..3], expected_position);
+    assert_eq!(
+        row.previous[3][..3],
+        expected_position,
+        "reused physical slot must reset its prior transform"
+    );
+}
+
+#[test]
+fn two_slot_extraction_preserves_history_retires_missing_row_and_resets_reused_slot() {
+    let mut scene = SyntheticScene::grid(2).expect("two synthetic slots");
+    let mut extractor = RenderExtractor::new(2, 2);
+    let mut changed_slots = Vec::new();
+
+    // Tick 1: seed both physical slots.
+    extractor.extract(source(1, 1), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 101, [1.0, 0.25, 0.0], 0));
+        assert!(sink.push(1, 1, 202, [2.0, -0.5, 0.0], 1));
+    });
+    let seeded = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_eq!(seeded.dropped_invalid, 0);
+    assert_eq!(seeded.moving, 0);
+    assert_eq!(changed_slots, [0, 1]);
+    assert!(scene.instances[0].is_active());
+    assert_eq!(scene.instances[0].generation(), 1);
+    assert_eq!(scene.instances[0].material(), 0);
+    assert_eq!(scene.instances[0].current[3][..3], [1.0, 0.25, 0.0]);
+    assert_eq!(scene.instances[0].previous[3][..3], [1.0, 0.25, 0.0]);
+    assert!(scene.instances[1].is_active());
+    assert_eq!(scene.instances[1].generation(), 1);
+    assert_eq!(scene.instances[1].material(), 1);
+    assert_eq!(scene.instances[1].current[3][..3], [2.0, -0.5, 0.0]);
+    assert_eq!(scene.instances[1].previous[3][..3], [2.0, -0.5, 0.0]);
+
+    // Tick 2: adjacent tick preserves slot 0's prior transform while slot 1 stays stationary.
+    extractor.extract(source(1, 2), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 101, [1.5, 0.25, 0.0], 0));
+        assert!(sink.push(1, 1, 202, [2.0, -0.5, 0.0], 1));
+    });
+    let adjacent = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_eq!(adjacent.dropped_invalid, 0);
+    assert_eq!(adjacent.moving, 1);
+    assert_eq!(changed_slots, [0]);
+    assert!(scene.instances[0].is_active());
+    assert_eq!(scene.instances[0].generation(), 1);
+    assert_eq!(scene.instances[0].current[3][..3], [1.5, 0.25, 0.0]);
+    assert_eq!(scene.instances[0].previous[3][..3], [1.0, 0.25, 0.0]);
+    assert!(scene.instances[1].is_active());
+    assert_eq!(scene.instances[1].current[3][..3], [2.0, -0.5, 0.0]);
+    assert_eq!(scene.instances[1].previous[3][..3], [2.0, -0.5, 0.0]);
+
+    // Tick 3: slot 1 disappears and is retired to an inactive row; slot 0 continues moving.
+    extractor.extract(source(1, 3), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 101, [1.75, 0.25, 0.0], 0));
+    });
+    let retired = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_eq!(retired.dropped_invalid, 0);
+    assert_eq!(retired.moving, 1);
+    assert_eq!(changed_slots, [0, 1]);
+    assert!(scene.instances[0].is_active());
+    assert_eq!(scene.instances[0].current[3][..3], [1.75, 0.25, 0.0]);
+    assert_eq!(scene.instances[0].previous[3][..3], [1.5, 0.25, 0.0]);
+    assert!(!scene.instances[1].is_active());
+    assert_eq!(scene.instances[1].generation(), 0);
+
+    // Tick 4: stationary slot 0 catches up; already-retired slot 1 is not re-reported as changed.
+    extractor.extract(source(1, 4), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 101, [1.75, 0.25, 0.0], 0));
+    });
+    let settled = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_eq!(settled.dropped_invalid, 0);
+    assert_eq!(settled.moving, 0);
+    assert_eq!(changed_slots, [0]);
+    assert!(!scene.instances[1].is_active());
+    assert_eq!(scene.instances[1].generation(), 0);
+
+    // Tick 5: retired slot 1 is reused by a new generation; history resets to the new pose.
+    extractor.extract(source(1, 5), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 101, [1.75, 0.25, 0.0], 0));
+        assert!(sink.push(1, 2, 303, [4.0, 0.75, 0.0], 0));
+    });
+    let reused_retired = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_eq!(reused_retired.dropped_invalid, 0);
+    assert_eq!(reused_retired.moving, 0);
+    assert_eq!(changed_slots, [1]);
+    assert_reused_slot(&scene.instances[1], 1, [4.0, 0.75, 0.0]);
+    assert_eq!(scene.instances[1].generation(), 2);
+    assert_eq!(scene.instances[1].material(), 0);
+
+    // Tick 6: active slot 0 is reused in place by generation 2 while slot 1 moves adjacently.
+    let prior_slot0_generation = scene.instances[0].generation();
+    extractor.extract(source(1, 6), [0.0; 3], |sink| {
+        assert!(sink.push(0, 2, 404, [5.0, 0.0, 0.0], 1));
+        assert!(sink.push(1, 2, 303, [4.5, 0.75, 0.0], 0));
+    });
+    let reused_active = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_eq!(reused_active.dropped_invalid, 0);
+    assert_eq!(reused_active.moving, 1);
+    assert_eq!(changed_slots, [0, 1]);
+    assert_reused_slot(&scene.instances[0], prior_slot0_generation, [5.0, 0.0, 0.0]);
+    assert_eq!(scene.instances[0].generation(), 2);
+    assert_eq!(scene.instances[0].material(), 1);
+    assert!(scene.instances[1].is_active());
+    assert_eq!(scene.instances[1].generation(), 2);
+    assert_eq!(scene.instances[1].current[3][..3], [4.5, 0.75, 0.0]);
+    assert_eq!(scene.instances[1].previous[3][..3], [4.0, 0.75, 0.0]);
+}
+
+#[test]
+#[should_panic(expected = "reused physical slot must advance its consumed generation")]
+fn stale_generation_on_slot_reuse_fails_consumed_row_contract() {
+    let mut scene = SyntheticScene::grid(2).expect("two synthetic slots");
+    let mut extractor = RenderExtractor::new(2, 2);
+    let mut changed_slots = Vec::new();
+
+    extractor.extract(source(1, 1), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 101, [1.0, 0.0, 0.0], 0));
+    });
+    scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    let prior_generation = scene.instances[0].generation();
+
+    // Negative control: slot 0 is reused for a new entity without advancing its generation.
+    extractor.extract(source(1, 2), [0.0; 3], |sink| {
+        assert!(sink.push(0, 1, 404, [5.0, 0.0, 0.0], 0));
+    });
+    scene.apply_render_columns(extractor.frame(), &mut changed_slots);
+    assert_reused_slot(&scene.instances[0], prior_generation, [5.0, 0.0, 0.0]);
 }
