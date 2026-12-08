@@ -135,6 +135,7 @@ impl Proxy {
 }
 
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));

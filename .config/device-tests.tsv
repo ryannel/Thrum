@@ -1098,12 +1098,12 @@ thrum-matches	launcher::tests::a_queued_report_uses_receipt_time_not_supervisor_
 thrum-matches	log::tests::paused_sink_keeps_a_bounded_backlog_across_host_lifetimes	cpu	workspace	crates/thrum-matches/src/log/tests.rs
 thrum-matches	log::tests::shutdown_discards_queued_data_if_the_sink_never_responds	cpu	workspace	crates/thrum-matches/src/log/tests.rs
 thrum-matches	log::tests::unfinished_host_lines_share_the_queue_budget_until_admitted_or_discarded	cpu	workspace	crates/thrum-matches/src/log/tests.rs
-thrum-matches::it	bounds::configured_proxy_counts_the_last_address_only_for_trusted_peers	cpu	workspace	crates/thrum-matches/tests/bounds.rs
-thrum-matches::it	bounds::direct_pending_total_form_and_deadline	cpu	workspace	crates/thrum-matches/tests/bounds.rs
-thrum-matches::it	bounds::direct_rates_ignore_a_header_and_reset_on_the_manual_clock	cpu	workspace	crates/thrum-matches/tests/bounds.rs
-thrum-matches::it	bounds::proxy::shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish	cpu	workspace	crates/thrum-matches/tests/bounds/proxy.rs
-thrum-matches::it	bounds::proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage	cpu	workspace	crates/thrum-matches/tests/bounds.rs
-thrum-matches::it	bounds::starting_hosts_count_against_capacity	cpu	workspace	crates/thrum-matches/tests/bounds.rs
+thrum-matches::it	bounds::configured_proxy_counts_the_last_address_only_for_trusted_peers	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/bounds.rs
+thrum-matches::it	bounds::direct_pending_total_form_and_deadline	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/bounds.rs
+thrum-matches::it	bounds::direct_rates_ignore_a_header_and_reset_on_the_manual_clock	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/bounds.rs
+thrum-matches::it	bounds::proxy::shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/bounds/proxy.rs
+thrum-matches::it	bounds::proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/bounds.rs
+thrum-matches::it	bounds::starting_hosts_count_against_capacity	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/bounds.rs
 thrum-matches::it	fixture::run_folders_survive_a_stale_candidate	cpu	workspace	crates/thrum-matches/tests/fixture.rs
 thrum-matches::it	google_cloud::lost_reply_reuses_request_and_pending_operation_has_no_ticket	cpu	workspace	crates/thrum-matches/tests/google_cloud.rs
 thrum-matches::it	google_cloud::operation_error_and_wrong_build_retire_only_after_cleanup	cpu	workspace	crates/thrum-matches/tests/google_cloud.rs
@@ -1111,15 +1111,15 @@ thrum-matches::it	google_cloud::placement_uses_admitted_client_or_default_and_pr
 thrum-matches::it	guide::operator_links_do_not_require_the_design_library	cpu	workspace	crates/thrum-matches/tests/guide.rs
 thrum-matches::it	guide::refusal_table_lists_every_wire_word	cpu	workspace	crates/thrum-matches/tests/guide.rs
 thrum-matches::it	guide::settings_table_matches_service_defaults	cpu	workspace	crates/thrum-matches/tests/guide.rs
-thrum-matches::it	launcher::a_closed_log_sink_does_not_hold_the_host_or_service_open	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::a_report_is_late_when_only_its_prefix_arrives_before_the_deadline	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::host_finishes_a_burst_before_the_log_destination_resumes_reading	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::killed_service_closes_input_and_restart_counts_an_occupied_orphan	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::launcher_counts_bound_ports_and_reuses_an_exited_hosts_port	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::longest_and_service_stop_force_hosts_that_ignore_eof	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::service_stop_releases_pending_heads_and_bodies_without_waiting_for_the_deadline	cpu	workspace	crates/thrum-matches/tests/launcher.rs
-thrum-matches::it	launcher::successive_hosts_retire_even_when_the_log_backlog_is_full	cpu	workspace	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::a_closed_log_sink_does_not_hold_the_host_or_service_open	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::a_report_is_late_when_only_its_prefix_arrives_before_the_deadline	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::host_finishes_a_burst_before_the_log_destination_resumes_reading	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::killed_service_closes_input_and_restart_counts_an_occupied_orphan	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::launcher_counts_bound_ports_and_reuses_an_exited_hosts_port	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::longest_and_service_stop_force_hosts_that_ignore_eof	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::service_stop_releases_pending_heads_and_bodies_without_waiting_for_the_deadline	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
+thrum-matches::it	launcher::successive_hosts_retire_even_when_the_log_backlog_is_full	cpu	ignored:workspace, long:thrum-matches:it:release	crates/thrum-matches/tests/launcher.rs
 thrum-matches::it	service::requests_reveal_only_a_live_code_for_the_same_build	cpu	workspace	crates/thrum-matches/tests/service.rs
 thrum-network	session::clock::tests::a_delayed_poll_can_author_each_recent_future_frame	cpu	workspace	crates/thrum-network/src/session/clock.rs
 thrum-network	session::clock::tests::a_delayed_poll_fills_consecutive_targets_after_reaching_the_staging_limit	cpu	workspace	crates/thrum-network/src/session/clock.rs

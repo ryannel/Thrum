@@ -1464,14 +1464,14 @@
     {
       "id": "WP33",
       "name": "Repeat failures reach their owners with evidence and the queue cost is measured",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "statement": "The incident record covers river_gpu, foam_scene_gpu, wet_shore_gpu, lens_gpu, cooked_material_gpu, the water island helper, transport ticket_address and the matches fixture. For each, it names the actual case, revision, owner and loaded/isolated evidence or the missing observation. Each confirmed load-only case has a scheduled destination, preserved assertion, recorded exposure and an owning-module fix package. Cases that also fail alone are routed as defects.",
           "ask": "Trace one row per named family to its original verdicts and exact case. For each confirmed load-only case, does its scheduled selector include it and its merge selection exclude it? Trace each required repair to its owning package or, for a reproducible regression, the recorded revert.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP33/record.md#wp331--incident-triage-across-all-eight-named-families (thrum-matches-release-long.log, thrum-matches-merge-fast.log, ticket-address-isolated.log, gpu-tests 1796710687982-d50a9ba95d55.json)",
           "verdict": "",
           "review": "",
           "id": "WP33.1"
@@ -1480,8 +1480,8 @@
           "statement": "A replayable readout covers a four-day interval of ordinary merge attempts. It reports run and rejection counts with denominators, median and p90 queue wait, median check duration, GPU attempts in merge, and age of scheduled GPU verdicts. The lead can rerun it on the first four days after activation and compare the results with the 7 December figures.",
           "ask": "Recompute the summary on archived runs and a fixture with an overdue GPU verdict. Are missing records visible and are check failures distinguished from merge rejections? Is the post-cutover interval anchored to the enabling push and reported as incomplete while it is still collecting?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP33/record.md#wp332--replayable-four-day-queue-and-verdict-readout (four-day-dec03-07.json, four-day-latest.json; test_merge_window 17/17 pass)",
           "verdict": "",
           "review": "",
           "check": "cd scripts && python3 -m unittest test_merge_window",

@@ -53,6 +53,7 @@ impl Drop for Orphan {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn launcher_counts_bound_ports_and_reuses_an_exited_hosts_port() {
     let folder = Folder::new();
     let range = fixture::available_ports(3);
@@ -96,6 +97,7 @@ fn launcher_counts_bound_ports_and_reuses_an_exited_hosts_port() {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket() {
     let folder = Folder::new();
     let ports = fixture::available_ports(1);
@@ -154,6 +156,7 @@ fn assert_host_log(log: &str, port: u16) {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn host_finishes_a_burst_before_the_log_destination_resumes_reading() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
@@ -180,6 +183,7 @@ fn host_finishes_a_burst_before_the_log_destination_resumes_reading() {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn successive_hosts_retire_even_when_the_log_backlog_is_full() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
@@ -221,6 +225,7 @@ fn successive_hosts_retire_even_when_the_log_backlog_is_full() {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn a_closed_log_sink_does_not_hold_the_host_or_service_open() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
@@ -239,6 +244,7 @@ fn a_closed_log_sink_does_not_hold_the_host_or_service_open() {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn a_report_is_late_when_only_its_prefix_arrives_before_the_deadline() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
@@ -262,6 +268,7 @@ fn a_report_is_late_when_only_its_prefix_arrives_before_the_deadline() {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn service_stop_releases_pending_heads_and_bodies_without_waiting_for_the_deadline() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
@@ -305,6 +312,7 @@ fn service_stop_releases_pending_heads_and_bodies_without_waiting_for_the_deadli
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn longest_and_service_stop_force_hosts_that_ignore_eof() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(2));
@@ -332,6 +340,7 @@ fn longest_and_service_stop_force_hosts_that_ignore_eof() {
 
 #[cfg(unix)]
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn killed_service_closes_input_and_restart_counts_an_occupied_orphan() {
     let folder = Folder::new();
     let range = fixture::available_ports(1);

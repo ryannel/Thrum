@@ -16,7 +16,10 @@ from merge_check_archive import (
     archive_path, checkout_key, collect_pushes, digest, discover_gpu_free_activation,
     discover_overlap_activation, prune, read_json, write_json,
 )
-from verify_merge_window import LIMIT, retention_boundary, summarize, window
+from verify_merge_window import (
+    BASELINE_DEC07, FOUR_DAY_SECONDS, GPU_VERDICT_OVERDUE_SECONDS, LIMIT,
+    four_day_readout, retention_boundary, summarize, window,
+)
 
 
 def fixture_git(root, *args):
@@ -940,6 +943,147 @@ class MergeWindow(unittest.TestCase):
                     self.assertEqual((verdict, count, over), (result["verdict"], result["count"], result["over_300"]))
                     if verdict == "incomplete":
                         self.assertNotIn("seconds", result["pushes"][1])
+
+    def test_four_day_readout_metrics_overdue_gpu_verdict_and_missing_records(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            window_dir = root / "post-WP32"
+            archive = root / "archive"
+            main_checks = root / "main-checks"
+            gpu_runs = main_checks / "gpu-tests" / "runs"
+            window_dir.mkdir()
+            archive.mkdir()
+            gpu_runs.mkdir(parents=True)
+
+            activated = 1_800_000_000
+            write_json(window_dir / "activation.json", {
+                "commit": digest("wp32-enable"),
+                "pushed_s": activated,
+                "command": COMMAND,
+            })
+
+            def add_archived_run(index, started_s, seconds, exit_code, *, stdout_text, stderr_text="", lock=None):
+                key = digest(f"tree-{index}")
+                invocation = digest(f"inv-{index}")[:32]
+                ending = started_s + seconds
+                stem = f"{key[:24]}-{digest(COMMAND)[:16]}-42-{int(ending * 10 ** 9)}"
+                row = {
+                    "command": COMMAND, "started_s": started_s, "seconds": seconds,
+                    "exit": exit_code, "lock": lock, "role": "build",
+                    "stdout": f"/rotated/checks/{stem}.stdout",
+                    "stderr": f"/rotated/checks/{stem}.stderr",
+                }
+                out_dir = archive / invocation
+                out_dir.mkdir()
+                for field, value in (("stdout", stdout_text), ("stderr", stderr_text)):
+                    with gzip.open(out_dir / f"{field}.gz", "wt") as stream:
+                        stream.write(value)
+                write_json(out_dir / "record.json", {
+                    "id": invocation, "state": "complete", "command": COMMAND,
+                    "candidate": digest(f"cand-{index}"), "base": digest("base"),
+                    "checkout_key": key, "started_s": started_s + 0.01,
+                    "ended_s": ending - 0.1, "exit": exit_code, "host": "arm64",
+                    "load_samples": [],
+                    "streams": {"stdout": digest(stdout_text), "stderr": digest(stderr_text)},
+                })
+                write_json(out_dir / "ledger.json", {"id": invocation, "row": row})
+                return row
+
+            timed = [
+                # Run 1: clean CPU-only pass (0 GPU attempts)
+                add_archived_run(
+                    1, activated + 100, 200.0, 0,
+                    stdout_text="selected: the test binaries of 2 packages\nGPU tests: 0.0 s (0%)\n",
+                ),
+                # Run 2: failed check with timeout + GPU cases detected
+                add_archived_run(
+                    2, activated + 500, 400.0, 1,
+                    stdout_text="test stopped at 10 s side by side: water-scene::river_gpu x\nGPU tests: 12.5 s (80%)\n",
+                ),
+                # Run 3: failed check with CPU-only GPU attempt sentinel
+                add_archived_run(
+                    3, activated + 900, 300.0, 1,
+                    stdout_text="selected: the whole workspace\n",
+                    stderr_text="panicked: thrum-cpu-only-gpu-attempt: gpu() called\n",
+                ),
+                # Run 4: unbound timed row (missing archive record must be visible)
+                {
+                    "command": COMMAND, "started_s": activated + 1200, "seconds": 250.0,
+                    "exit": 0, "lock": None, "role": "build",
+                    "stdout": "/rotated/checks/missing-archive-row.stdout",
+                    "stderr": "/rotated/checks/missing-archive-row.stderr",
+                },
+            ]
+            # 3 merge attempts: 2 accepted, 1 rejected (distinct from 2 check failures!)
+            merges = [
+                {"asked_s": activated + 50, "done_s": activated + 350, "ok": True, "conflicts": False, "main_broken": False},
+                {"asked_s": activated + 400, "done_s": activated + 1000, "ok": False, "conflicts": False, "main_broken": False},
+                {"asked_s": activated + 1000, "done_s": activated + 2200, "ok": True, "conflicts": False, "main_broken": False},
+            ]
+            locks = [
+                {"lock": "merge", "asked_s": activated + 50, "got_s": activated + 60, "released_s": activated + 350},
+                {"lock": "merge", "asked_s": activated + 400, "got_s": activated + 420, "released_s": activated + 1000},
+            ]
+            write_json(archive / "timed.json", timed)
+            write_json(archive / "merges.json", merges)
+            write_json(archive / "locks.json", locks)
+
+            # Scheduled GPU verdict: passed at activated + 1000, then failed at activated + 5000
+            write_json(gpu_runs / "1-pass.json", {
+                "check": "gpu-tests", "kind": "tip", "commit": digest("good"),
+                "result": "pass", "started_s": activated + 800, "finished_s": activated + 1000,
+            })
+            write_json(gpu_runs / "2-fail.json", {
+                "check": "gpu-tests", "kind": "tip", "commit": digest("bad"),
+                "result": "fail", "started_s": activated + 4800, "finished_s": activated + 5000,
+            })
+
+            # 1) Still collecting (1 day after activation): incomplete, GPU verdict overdue (>7200s)
+            mid_now = activated + 86400
+            mid = four_day_readout(archive, window_dir=window_dir, now_s=mid_now, main_checks_dir=main_checks)
+            self.assertEqual(mid["status"], "incomplete")
+            self.assertFalse(mid["complete"])
+            self.assertEqual(mid["remaining_seconds"], 3 * 86400.0)
+            self.assertEqual(mid["anchor"]["kind"], "activation")
+            self.assertEqual(mid["anchor"]["pushed_s"], activated)
+            # Check failures (2/4) distinguished from merge rejections (1/3)
+            self.assertEqual((mid["check_runs"]["total"], mid["check_runs"]["failed"]), (4, 2))
+            self.assertEqual(mid["check_runs"]["timeout_failed"], 1)
+            self.assertEqual(mid["check_runs"]["median_duration_s"], 275.0)
+            self.assertEqual((mid["merge_attempts"]["total"], mid["merge_attempts"]["rejected"]), (3, 1))
+            self.assertEqual(mid["queue_wait_s"]["median_s"], 600.0)
+            self.assertEqual(mid["queue_wait_s"]["count"], 3)
+            # GPU attempts in merge: run 2 (gpu_cases) + run 3 (cpu_only_gpu_attempt) = 2/4
+            self.assertEqual(mid["gpu_attempts_in_merge"]["total_runs"], 2)
+            self.assertEqual(mid["gpu_attempts_in_merge"]["denominator_runs"], 4)
+            self.assertEqual(mid["gpu_attempts_in_merge"]["runs_with_gpu_cases"], 1)
+            self.assertEqual(mid["gpu_attempts_in_merge"]["runs_with_cpu_only_gpu_attempt_error"], 1)
+            # Missing archive record is visible
+            self.assertEqual(mid["missing_records"]["missing_archive_runs"], 1)
+            self.assertEqual(mid["missing_records"]["missing_sources"], [])
+            # Overdue GPU verdict: latest pass was at activated+1000, age = 85400s > 7200s
+            self.assertTrue(mid["scheduled_gpu_verdicts"]["overdue"])
+            self.assertEqual(mid["scheduled_gpu_verdicts"]["age_seconds"], 85400.0)
+            self.assertEqual(mid["scheduled_gpu_verdicts"]["latest_run"]["result"], "fail")
+            self.assertEqual(mid["baseline_dec07"], BASELINE_DEC07)
+
+            # 2) Fresh GPU verdict at activated + 4d - 1800s -> complete and not overdue
+            end_s = activated + FOUR_DAY_SECONDS
+            write_json(gpu_runs / "3-pass.json", {
+                "check": "gpu-tests", "kind": "tip", "commit": digest("good2"),
+                "result": "pass", "started_s": end_s - 2000, "finished_s": end_s - 1800,
+            })
+            done = four_day_readout(archive, window_dir=window_dir, now_s=end_s + 10, main_checks_dir=main_checks)
+            self.assertEqual(done["status"], "complete")
+            self.assertTrue(done["complete"])
+            self.assertEqual(done["remaining_seconds"], 0.0)
+            self.assertFalse(done["scheduled_gpu_verdicts"]["overdue"])
+            self.assertEqual(done["scheduled_gpu_verdicts"]["age_seconds"], 1800.0)
+
+            # 3) Missing main-checks source is visible
+            missing = four_day_readout(archive, window_dir=window_dir, now_s=end_s, main_checks_dir=root / "absent")
+            self.assertIn("main-checks/gpu-tests/runs", missing["missing_records"]["missing_sources"])
+            self.assertTrue(missing["scheduled_gpu_verdicts"]["overdue"])
 
 
 if __name__ == "__main__":

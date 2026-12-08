@@ -2,12 +2,14 @@
 """Audit the first 20 ordinary Rust landings after the recorded activation push."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
 import statistics
 import subprocess
 import sys
+import time
 
 from merge_check_archive import (
     COMMAND, LEDGER_PRECISION, PLANS, PLAN_PUSH_EXCLUSION, digest, git, git_range,
@@ -18,6 +20,22 @@ from merge_check_archive import (
 
 LIMIT = 20
 BOUND = 300
+FOUR_DAY_SECONDS = 4 * 86400
+GPU_VERDICT_OVERDUE_SECONDS = 7200
+BASELINE_DEC07 = {
+    "date": "2026-12-07",
+    "window_days": 4,
+    "check_runs": 391,
+    "check_failure_rate_approx": round(1 / 6, 4),
+    "median_check_duration_s": 900.0,
+    "merge_requests": 176,
+    "merge_rejections": 54,
+    "merge_rejection_rate": round(54 / 176, 4),
+    "median_queue_wait_s": 37 * 60.0,
+    "p90_queue_wait_s": 4 * 3600.0,
+    "gpu_case_share": "352/580",
+    "gpu_summed_time_share_pct": [91, 93],
+}
 
 
 def summarize(stdout, stderr):
@@ -316,25 +334,357 @@ def retention_boundary(window_dir, archive):
     return float("inf")
 
 
+def _percentile(values, fraction):
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * fraction)))
+    return round(ordered[index], 1)
+
+
+def _iso_utc(stamp):
+    return datetime.fromtimestamp(stamp, timezone.utc).isoformat() if stamp is not None else None
+
+
+def _inspect_run_streams(archive, invocation):
+    directory = archive / invocation
+    if not (directory / "stdout.gz").is_file() or not (directory / "stderr.gz").is_file():
+        return None
+    try:
+        stdout = read_stream(directory, "stdout")
+        stderr = read_stream(directory, "stderr")
+    except (OSError, EOFError, ValueError):
+        return None
+    gpu_time_match = re.search(r"GPU tests:\s*([\d.]+)\s*s", stdout)
+    gpu_time_s = float(gpu_time_match[1]) if gpu_time_match else 0.0
+    draw_probe = bool(re.search(r"^==> draw-probe\b", stdout, re.M))
+    cpu_only_gpu_attempt = "thrum-cpu-only-gpu-attempt:" in stderr or "thrum-cpu-only-gpu-attempt:" in stdout
+    timed_out = bool(
+        re.search(r"test stopped at 10 s|TIMEOUT\s*\[|timed out", stdout + "\n" + stderr)
+    )
+    return {
+        "gpu_cases": gpu_time_s > 0.0 or draw_probe,
+        "gpu_time_s": gpu_time_s,
+        "cpu_only_gpu_attempt": cpu_only_gpu_attempt,
+        "timed_out": timed_out,
+    }
+
+
+def _scheduled_gpu_verdicts(main_checks_dir, start_s, effective_end_s, overdue_s):
+    if main_checks_dir is None:
+        return {
+            "missing_source": True,
+            "source": None,
+            "overdue_threshold_s": overdue_s,
+            "total_in_interval": 0,
+            "passed_in_interval": 0,
+            "failed_in_interval": 0,
+            "unjudged_in_interval": 0,
+            "latest_pass": None,
+            "latest_run": None,
+            "age_seconds": None,
+            "overdue": True,
+        }
+    runs_dir = main_checks_dir / "gpu-tests" / "runs"
+    if not runs_dir.is_dir():
+        runs_dir = main_checks_dir / "runs" if (main_checks_dir / "runs").is_dir() else main_checks_dir
+    if not runs_dir.is_dir():
+        return {
+            "missing_source": True,
+            "source": str(runs_dir),
+            "overdue_threshold_s": overdue_s,
+            "total_in_interval": 0,
+            "passed_in_interval": 0,
+            "failed_in_interval": 0,
+            "unjudged_in_interval": 0,
+            "latest_pass": None,
+            "latest_run": None,
+            "age_seconds": None,
+            "overdue": True,
+        }
+    tip_runs = []
+    unreadable = 0
+    for path in sorted(runs_dir.glob("*.json")):
+        try:
+            row = json.loads(path.read_text())
+        except (OSError, ValueError):
+            unreadable += 1
+            continue
+        if row.get("kind", "tip") != "tip":
+            continue
+        finished_s = row.get("finished_s") or row.get("started_s")
+        if finished_s is None or finished_s > effective_end_s:
+            continue
+        tip_runs.append((float(finished_s), row))
+    tip_runs.sort(key=lambda item: item[0])
+    in_interval = [row for finished_s, row in tip_runs if start_s <= finished_s <= effective_end_s]
+    passing = [(finished_s, row) for finished_s, row in tip_runs if row.get("result") == "pass"]
+    latest_pass = None
+    age_seconds = None
+    if passing:
+        pass_s, pass_row = passing[-1]
+        age_seconds = round(max(0.0, effective_end_s - pass_s), 1)
+        latest_pass = {
+            "commit": pass_row.get("commit"),
+            "finished_s": pass_s,
+            "finished_utc": _iso_utc(pass_s),
+        }
+    latest_run = None
+    if tip_runs:
+        run_s, run_row = tip_runs[-1]
+        latest_run = {
+            "commit": run_row.get("commit"),
+            "result": run_row.get("result"),
+            "finished_s": run_s,
+            "finished_utc": _iso_utc(run_s),
+        }
+    return {
+        "missing_source": False,
+        "unreadable_records": unreadable,
+        "source": str(runs_dir),
+        "overdue_threshold_s": overdue_s,
+        "total_in_interval": len(in_interval),
+        "passed_in_interval": sum(row.get("result") == "pass" for row in in_interval),
+        "failed_in_interval": sum(row.get("result") == "fail" for row in in_interval),
+        "unjudged_in_interval": sum(row.get("result") == "unjudged" for row in in_interval),
+        "latest_pass": latest_pass,
+        "latest_run": latest_run,
+        "age_seconds": age_seconds,
+        "overdue": age_seconds is None or age_seconds > overdue_s,
+    }
+
+
+def four_day_readout(
+    archive,
+    *,
+    window_dir=None,
+    start_s=None,
+    end_s=None,
+    now_s=None,
+    days=4,
+    main_checks_dir=None,
+    overdue_s=GPU_VERDICT_OVERDUE_SECONDS,
+):
+    """Replay a four-day interval of ordinary merge attempts, check runs and GPU verdicts."""
+    span_s = float(days) * 86400.0
+    if window_dir is not None:
+        start = read_json(window_dir / "activation.json")
+        if not start or start.get("command") != COMMAND or "pushed_s" not in start or "commit" not in start:
+            raise ValueError("activation.json must pin the activation commit, pushed_s and configured command")
+        start_s = float(start["pushed_s"])
+        end_s = start_s + span_s
+        anchor = {
+            "kind": "activation",
+            "window": window_dir.name,
+            "commit": start["commit"],
+            "pushed_s": start_s,
+            "pushed_utc": _iso_utc(start_s),
+            "command": start["command"],
+        }
+    else:
+        if start_s is None and end_s is None:
+            raise ValueError("provide window_dir, start_s or end_s for a four-day readout")
+        if start_s is None:
+            end_s = float(end_s)
+            start_s = end_s - span_s
+        elif end_s is None:
+            start_s = float(start_s)
+            end_s = start_s + span_s
+        else:
+            start_s, end_s = float(start_s), float(end_s)
+        anchor = {
+            "kind": "interval",
+            "start_s": start_s,
+            "end_s": end_s,
+        }
+
+    reference_s = time.time() if now_s is None else float(now_s)
+    complete = reference_s >= end_s
+    remaining_s = round(max(0.0, end_s - reference_s), 1)
+    effective_end_s = min(end_s, reference_s)
+
+    missing_sources = []
+    timed_path = archive / "timed.json"
+    merges_path = archive / "merges.json"
+    locks_path = archive / "locks.json"
+    for label, path in (("timed.json", timed_path), ("merges.json", merges_path), ("locks.json", locks_path)):
+        if not path.is_file():
+            missing_sources.append(label)
+
+    timed = read_json(timed_path, [])
+    merges = read_json(merges_path, [])
+    locks = read_json(locks_path, [])
+    bindings, _ = archive_index(archive, timed)
+
+    runs_in_window = [
+        row for row in timed
+        if row.get("command") == COMMAND and start_s <= row.get("started_s", -1) <= effective_end_s
+    ]
+    durations = [float(row["seconds"]) for row in runs_in_window if row.get("seconds") is not None]
+    passed_runs = sum(row.get("exit") == 0 for row in runs_in_window)
+    failed_runs = sum(row.get("exit") != 0 for row in runs_in_window)
+
+    inspected_runs = 0
+    missing_archive_runs = 0
+    timeout_failed_runs = 0
+    runs_with_gpu_lock = 0
+    runs_with_gpu_cases = 0
+    runs_with_cpu_only_gpu_attempt_error = 0
+    total_gpu_attempt_runs = 0
+
+    for row in runs_in_window:
+        has_gpu_lock = bool(row.get("lock") and "gpu" in str(row.get("lock")).lower())
+        if has_gpu_lock:
+            runs_with_gpu_lock += 1
+        invocation = bindings.get(row.get("stdout"))
+        stream_info = _inspect_run_streams(archive, invocation) if invocation else None
+        has_gpu_cases = False
+        has_gpu_error = False
+        if stream_info is None:
+            missing_archive_runs += 1
+        else:
+            inspected_runs += 1
+            has_gpu_cases = stream_info["gpu_cases"]
+            has_gpu_error = stream_info["cpu_only_gpu_attempt"]
+            if has_gpu_cases:
+                runs_with_gpu_cases += 1
+            if has_gpu_error:
+                runs_with_cpu_only_gpu_attempt_error += 1
+            if row.get("exit") != 0 and stream_info["timed_out"]:
+                timeout_failed_runs += 1
+        if has_gpu_lock or has_gpu_cases or has_gpu_error:
+            total_gpu_attempt_runs += 1
+
+    merges_in_window = [
+        row for row in merges
+        if start_s <= row.get("done_s", -1) <= effective_end_s
+    ]
+    accepted_merges = sum(bool(row.get("ok")) for row in merges_in_window)
+    rejected_merges = sum(not row.get("ok") for row in merges_in_window)
+    queue_waits = [
+        max(0.0, float(row["done_s"]) - float(row["asked_s"]))
+        for row in merges_in_window
+        if row.get("asked_s") is not None and row.get("done_s") is not None
+    ]
+
+    locks_in_window = [
+        row for row in locks
+        if start_s <= row.get("released_s", -1) <= effective_end_s
+    ]
+    lock_waits = [
+        max(0.0, float(row["got_s"]) - float(row["asked_s"]))
+        for row in locks_in_window
+        if row.get("asked_s") is not None and row.get("got_s") is not None
+    ]
+
+    gpu_verdicts = _scheduled_gpu_verdicts(main_checks_dir, start_s, effective_end_s, overdue_s)
+    if gpu_verdicts["missing_source"]:
+        missing_sources.append("main-checks/gpu-tests/runs")
+
+    return {
+        "status": "complete" if complete else "incomplete",
+        "complete": complete,
+        "remaining_seconds": remaining_s,
+        "anchor": anchor,
+        "interval": {
+            "days": days,
+            "start_s": start_s,
+            "start_utc": _iso_utc(start_s),
+            "end_s": end_s,
+            "end_utc": _iso_utc(end_s),
+            "observed_through_s": effective_end_s,
+            "observed_through_utc": _iso_utc(effective_end_s),
+        },
+        "check_runs": {
+            "total": len(runs_in_window),
+            "passed": passed_runs,
+            "failed": failed_runs,
+            "failure_rate": round(failed_runs / len(runs_in_window), 4) if runs_in_window else None,
+            "timeout_failed": timeout_failed_runs,
+            "median_duration_s": round(statistics.median(durations), 1) if durations else None,
+            "p90_duration_s": _percentile(durations, 0.9),
+            "inspected_archive_runs": inspected_runs,
+            "missing_archive_runs": missing_archive_runs,
+        },
+        "merge_attempts": {
+            "total": len(merges_in_window),
+            "accepted": accepted_merges,
+            "rejected": rejected_merges,
+            "rejection_rate": round(rejected_merges / len(merges_in_window), 4) if merges_in_window else None,
+            "conflicts": sum(bool(row.get("conflicts")) for row in merges_in_window),
+            "main_broken": sum(bool(row.get("main_broken")) for row in merges_in_window),
+        },
+        "queue_wait_s": {
+            "count": len(queue_waits),
+            "median_s": round(statistics.median(queue_waits), 1) if queue_waits else None,
+            "p90_s": _percentile(queue_waits, 0.9),
+            "lock_wait_count": len(lock_waits),
+            "lock_wait_median_s": round(statistics.median(lock_waits), 1) if lock_waits else None,
+            "lock_wait_p90_s": _percentile(lock_waits, 0.9),
+        },
+        "gpu_attempts_in_merge": {
+            "total_runs": total_gpu_attempt_runs,
+            "denominator_runs": len(runs_in_window),
+            "runs_with_gpu_lock": runs_with_gpu_lock,
+            "runs_with_gpu_cases": runs_with_gpu_cases,
+            "runs_with_cpu_only_gpu_attempt_error": runs_with_cpu_only_gpu_attempt_error,
+            "inspected_archive_runs": inspected_runs,
+            "missing_archive_runs": missing_archive_runs,
+        },
+        "scheduled_gpu_verdicts": gpu_verdicts,
+        "missing_records": {
+            "missing_sources": missing_sources,
+            "missing_archive_runs": missing_archive_runs,
+        },
+        "baseline_dec07": BASELINE_DEC07,
+    }
+
+
 def main(default_archive=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("window", type=Path, help="window evidence directory")
+    parser.add_argument("window", nargs="?", type=Path, help="window evidence directory")
     parser.add_argument("--archive", type=Path, help="retained archive, if outside the window directory")
     parser.add_argument("--invocation", help="reconcile one timed invocation without ordinary check logs")
+    parser.add_argument("--four-day", action="store_true", help="replay a four-day merge queue and verdict readout")
+    parser.add_argument("--start-s", type=float, help="interval start epoch seconds (for --four-day without activation)")
+    parser.add_argument("--end-s", type=float, help="interval end epoch seconds (for --four-day without activation)")
+    parser.add_argument("--now-s", type=float, help="override observation clock epoch seconds (for --four-day)")
+    parser.add_argument("--days", type=float, default=4.0, help="interval length in days (default 4)")
+    parser.add_argument("--main-checks", type=Path, help="main-checks directory holding gpu-tests/runs")
+    parser.add_argument("--overdue-s", type=float, default=GPU_VERDICT_OVERDUE_SECONDS,
+                        help="overdue threshold in seconds for scheduled GPU verdicts (default 7200)")
     args = parser.parse_args()
-    bundled = args.window / "archive"
-    archive = args.archive or (bundled if bundled.is_dir() else default_archive or args.window)
+    if not args.four_day and args.window is None:
+        parser.error("window directory is required unless --four-day is set")
+    bundled = (args.window / "archive") if args.window else None
+    archive = args.archive or (bundled if bundled and bundled.is_dir() else default_archive or args.window)
+    if archive is None:
+        parser.error("--archive or window directory is required")
     try:
         common = Path(git(Path.cwd(), "rev-parse", "--path-format=absolute", "--git-common-dir"))
     except subprocess.CalledProcessError:
         common = None
+    main_checks_dir = args.main_checks or (common / "orchestrate" / "main-checks" if common else None)
     try:
-        matched = (invocation_record(archive, args.invocation) if args.invocation
-                   else window(args.window, archive, common=common))
+        if args.four_day:
+            matched = four_day_readout(
+                archive,
+                window_dir=args.window,
+                start_s=args.start_s,
+                end_s=args.end_s,
+                now_s=args.now_s,
+                days=args.days,
+                main_checks_dir=main_checks_dir,
+                overdue_s=args.overdue_s,
+            )
+        elif args.invocation:
+            matched = invocation_record(archive, args.invocation)
+        else:
+            matched = window(args.window, archive, common=common)
     except (OSError, ValueError, KeyError, EOFError) as error:
         sys.exit(f"window evidence error: {error}")
     print(json.dumps(matched, indent=2))
-    return 0 if args.invocation or matched["verdict"] == "pass" else 1
+    return 0 if args.four_day or args.invocation or matched["verdict"] == "pass" else 1
 
 
 if __name__ == "__main__":

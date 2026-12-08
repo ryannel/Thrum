@@ -12,6 +12,7 @@ use serde_json::json;
 use crate::fixture::{self, Answer, Api, Folder, InProcess, ORIGIN, RULE, read_answer, wait};
 
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn starting_hosts_count_against_capacity() {
     let folder = Folder::new();
     folder.mode("held");
@@ -51,6 +52,7 @@ fn starting_hosts_count_against_capacity() {
 }
 
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(5));
@@ -91,6 +93,7 @@ fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
 }
 
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(5));
@@ -166,6 +169,7 @@ fn first_answer(mut sockets: Vec<TcpStream>) -> (Answer, Vec<TcpStream>) {
 }
 
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn direct_pending_total_form_and_deadline() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));
@@ -213,6 +217,7 @@ fn direct_pending_total_form_and_deadline() {
 }
 
 #[test]
+#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, fixture::available_ports(1));

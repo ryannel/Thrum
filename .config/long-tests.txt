@@ -25,6 +25,7 @@ thrum-water-model shore_blend release
 # ambient_gpu native early time: a displacement or slope error confined to one texel of a
 # production long-wave cache level can escape sampled checks.
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
+thrum-matches it release # GATE-TIME WP33: bounds::* and launcher::* spawn thrum-matches subprocesses and fail under CPU load at fixture.rs:333 (6s wait / 10s limit) while passing in isolation; exposure: up to 4h scheduled long-tests window for match-service subprocess bounds/launcher regressions until MATCH-HOSTING fixes startup/wait under load
 
 # Tests behind a Cargo feature. `./dev check` builds and lints the tests of each package named here
 # with these features on; `./dev long-tests` runs its tests that are not ignored, in the debug build,
