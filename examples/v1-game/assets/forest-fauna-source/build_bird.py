@@ -22,7 +22,9 @@ from mesh_utils import (
     q_axis,
     q_euler_zxy,
     q_rot_vec,
+    q_slerp,
     reset_scene,
+    smooth_part_weights,
     smootherstep,
     smoothstep,
     write_png_rgba,
@@ -66,9 +68,13 @@ def generate_bird_textures(out_dir: Path):
     wx = HB_X_MIN + (HB_X_MAX - HB_X_MIN) * np.clip((u - HB_U_MIN) / (HB_U_MAX - HB_U_MIN), 0.0, 1.0)
     wy = HB_Y_MIN + (HB_Y_MAX - HB_Y_MIN) * np.clip((HB_V_MAX - v) / (HB_V_MAX - HB_V_MIN), 0.0, 1.0)
 
-    # Dorsal dark umber-brown mantle/crown vs creamy-buff breast with dark raptor belly band
-    split_y = 0.255 + 0.24 * np.clip(wx - 0.02, 0.0, 0.26)
-    back_t = np.clip((wy - split_y) / 0.032, 0.0, 1.0)
+    # Dorsal dark umber-brown mantle/rump/crown vs creamy-buff breast with dark raptor belly band
+    split_y = np.interp(
+        wx,
+        [-0.22, -0.13, 0.02, 0.14, 0.22, 0.30],
+        [0.210, 0.216, 0.246, 0.278, 0.312, 0.326],
+    ).astype(np.float32)
+    back_t = np.clip((wy - split_y) / 0.030, 0.0, 1.0)
     belly_band = np.exp(-((wx - 0.01) / 0.075) ** 2) * (streak > 0.58).astype(np.float32) * (1.0 - back_t)
     breast_r = (0.88 - 0.48 * belly_band) + 0.04 * barb
     breast_g = (0.81 - 0.50 * belly_band) + 0.04 * barb
@@ -280,35 +286,48 @@ def build_bird_geometry(joints):
         ]
         add_loft_to_bm(bm, brings, uv, (0.0, 1.0), (0.0, 1.0), cap_start=True, cap_end=True)
 
-    def w_body(pos):
+    def w_body_raw(pos):
         x, y, z = pos
-        if y < 0.195 and abs(z) > 0.022 and -0.06 < x < 0.03:
-            th = 17 if z < 0.0 else 20
-            t = smoothstep((0.195 - y) / 0.035)
-            return [(1, 1.0 - t), (th, t)]
+        az = abs(z)
         if x < 0.04:
             t = smoothstep((x - (-0.04)) / 0.10)
-            return [(1, 1.0 - t), (2, t)]
-        if x < 0.17:
+            w_core = [(1, 1.0 - t), (2, t)]
+        elif x < 0.17:
             t = smoothstep((x - 0.12) / 0.07)
-            return [(2, 1.0 - t), (3, t)]
-        if x < 0.23:
+            w_core = [(2, 1.0 - t), (3, t)]
+        elif x < 0.23:
             t = smoothstep((x - 0.18) / 0.06)
-            return [(3, 1.0 - t), (4, t)]
-        return [(4, 1.0)]
+            w_core = [(3, 1.0 - t), (4, t)]
+        else:
+            w_core = [(4, 1.0)]
 
-    parts.append((
-        build_remeshed_object(
-            "bird_body",
-            make_body,
-            _hawk_body_uv,
-            voxel_size=0.0058,
-            smooth_iters=4,
-            smooth_factor=0.45,
-            decimate_ratio=0.38,
-        ),
-        w_body,
-    ))
+        # Smooth continuous feathered-thigh blend (eliminates hard groin box cutoff & flight-tuck stretch!)
+        m_thigh = (
+            smoothstep((0.215 - y) / 0.065)
+            * smoothstep((az - 0.012) / 0.028)
+            * smoothstep((x - (-0.090)) / 0.045)
+            * smoothstep((0.060 - x) / 0.045)
+        )
+        m_core = max(0.0, 1.0 - m_thigh)
+        acc = {}
+        for ji, w in w_core:
+            acc[ji] = acc.get(ji, 0.0) + m_core * w
+        if m_thigh > 1e-5:
+            th = 17 if z < 0.0 else 20
+            acc[th] = acc.get(th, 0.0) + m_thigh
+        return list(acc.items())
+
+    body_obj = build_remeshed_object(
+        "bird_body",
+        make_body,
+        _hawk_body_uv,
+        voxel_size=0.0058,
+        smooth_iters=4,
+        smooth_factor=0.45,
+        decimate_ratio=0.38,
+    )
+    w_body = smooth_part_weights(body_obj, w_body_raw, iterations=18, blend=0.60)
+    parts.append((body_obj, w_body))
 
     # 2. Recessed Dark Glossy Raptor Eyes (joint 4)
     def make_eyes(bm, uv):
@@ -476,6 +495,47 @@ def build_bird_geometry(joints):
     return parts
 
 
+def _folded_shoulder_quat(s):
+    """Exact chest-space shoulder quaternion laying the folded wing flush along the sloping back and flank."""
+    def norm(v):
+        n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        return (v[0] / n, v[1] / n, v[2] / n)
+
+    def cross(a, b):
+        return (
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        )
+
+    # Wingspan (s*Z) runs backward along the sloping chest/rump toward the tail base, converging gently inward
+    span_dir = norm((-0.985, 0.005, -s * 0.165))
+    z_dir = span_dir if s > 0.0 else (-span_dir[0], -span_dir[1], -span_dir[2])
+    # Dorsal surface (+Y) faces outward along the flank and curves upward over the dorsal back
+    y_hint = (0.0, 0.36, s * 0.93)
+    x_dir = norm(cross(y_hint, z_dir))
+    y_dir = norm(cross(z_dir, x_dir))
+
+    m00, m01, m02 = x_dir[0], y_dir[0], z_dir[0]
+    m10, m11, m12 = x_dir[1], y_dir[1], z_dir[1]
+    m20, m21, m22 = x_dir[2], y_dir[2], z_dir[2]
+    tr = m00 + m11 + m22
+    if tr > 0.0:
+        k = math.sqrt(tr + 1.0) * 2.0
+        return ((m21 - m12) / k, (m02 - m20) / k, (m10 - m01) / k, 0.25 * k)
+    if m00 > m11 and m00 > m22:
+        k = math.sqrt(1.0 + m00 - m11 - m22) * 2.0
+        return (0.25 * k, (m01 + m10) / k, (m02 + m20) / k, (m21 - m12) / k)
+    if m11 > m22:
+        k = math.sqrt(1.0 + m11 - m00 - m22) * 2.0
+        return ((m01 + m10) / k, 0.25 * k, (m12 + m21) / k, (m02 - m20) / k)
+    k = math.sqrt(1.0 + m22 - m00 - m11) * 2.0
+    return ((m02 + m20) / k, (m12 + m21) / k, 0.25 * k, (m10 - m01) / k)
+
+
+_FOLDED_SH_Q = {-1.0: _folded_shoulder_quat(-1.0), 1.0: _folded_shoulder_quat(1.0)}
+
+
 def _bird_pose(
     joints,
     root_y=0.24,
@@ -512,19 +572,28 @@ def _bird_pose(
     pose[7][1] = list(q_axis("y", tail_spread))
     pose[8][1] = list(q_axis("y", -tail_spread))
 
-    # Left (-1) and Right (+1) wings: mirror rx and ry cleanly.
-    # When wing_fold_t -> 1.0 (perched), the primaries stack tightly into a sleek closed wingtip
-    # resting above the tail base (y >= 0.18 m), smoothly fanning back open during takeoff unfold!
-    pr_sx = lerp(1.0, 0.24, wing_fold_t)
-    pr_sz = lerp(1.0, 0.62, wing_fold_t)
-    el_sx = lerp(1.0, 0.58, wing_fold_t)
-    wr_sx = lerp(1.0, 0.62, wing_fold_t)
+    # Left (-1) and Right (+1) wings:
+    # When wing_fold_t -> 1.0 (perched), wings slerp smoothly into a flush dorsal/flank cape
+    # telescoping smoothly along the sloping back and converging to sleek closed primary tips
+    # right over the dark rump and tail base (zero upward wing walls, zero downward spikes!).
+    sh_sx = lerp(1.0, 0.28, wing_fold_t)
+    sh_sz = lerp(1.0, 0.64, wing_fold_t)
+    wr_sx = lerp(1.0, 0.84, wing_fold_t)
+    wr_sz = lerp(1.0, 0.88, wing_fold_t)
+    pr_sx = lerp(1.0, 0.62, wing_fold_t)
+    pr_sz = lerp(1.0, 0.76, wing_fold_t)
     for s, j_sh, j_el, j_wr, j_pr in ((-1.0, 9, 10, 11, 12), (1.0, 13, 14, 15, 16)):
-        pose[j_sh][1] = list(q_euler_zxy(rz=sh_twist, rx=s * sh_flap, ry=s * sh_sweep))
+        q_flight_sh = q_euler_zxy(rz=sh_twist, rx=s * sh_flap, ry=s * sh_sweep)
+        pose[j_sh][0] = [
+            -0.01,
+            lerp(0.025, 0.014, wing_fold_t),
+            s * lerp(0.065, 0.074, wing_fold_t),
+        ]
+        pose[j_sh][1] = list(q_slerp(q_flight_sh, _FOLDED_SH_Q[s], wing_fold_t))
+        pose[j_sh][2] = [sh_sx, 1.0, sh_sz]
         pose[j_el][1] = list(q_euler_zxy(rz=0.0, rx=s * el_flap_x, ry=s * el_fold_y))
-        pose[j_el][2] = [el_sx, 1.0, 1.0]
         pose[j_wr][1] = list(q_euler_zxy(rz=0.0, rx=s * wr_flap_x, ry=s * wr_fold_y))
-        pose[j_wr][2] = [wr_sx, 1.0, 1.0]
+        pose[j_wr][2] = [wr_sx, 1.0, wr_sz]
         pose[j_pr][1] = list(q_euler_zxy(rz=0.0, rx=s * pr_lift_x, ry=s * pr_fan_y))
         pose[j_pr][2] = [pr_sx, 1.0, pr_sz]
 
@@ -540,15 +609,15 @@ def _bird_pose(
     return pose
 
 
-# Sleek perched flank wing fold: wings tuck tightly along upper flanks (width <= 0.26 m, min_y >= 0.17 m)
-# with stacked primaries pointing backward cleanly over the tail base (ZERO downward spikes across legs!).
+# Sleek perched dorsal/flank wing fold driven by _FOLDED_SH_Q + wing_fold_t=1.0:
+# wings lie smoothly along the sloping back and flanks, converging over the rump and tail base!
 FOLDED_WING = dict(
-    sh_flap=1.42,
-    sh_sweep=-0.06,
-    sh_twist=-0.88,
-    el_fold_y=-2.48,
+    sh_flap=0.0,
+    sh_sweep=0.0,
+    sh_twist=0.0,
+    el_fold_y=0.0,
     el_flap_x=0.0,
-    wr_fold_y=2.30,
+    wr_fold_y=0.0,
     wr_flap_x=0.0,
     pr_fan_y=0.0,
     pr_lift_x=0.0,
@@ -630,7 +699,7 @@ def sample_bird_takeoff(joints, t):
             neck_pitch=-0.30,
             head_pitch=-0.14,
             head_yaw=0.22 * look,
-            tail_pitch=-0.42,
+            tail_pitch=-0.26,
             tail_spread=-0.08,
             leg_tuck=0.0,
             leg_crouch=0.0,
@@ -645,17 +714,17 @@ def sample_bird_takeoff(joints, t):
             root_pitch=lerp(0.46, 0.22, u),
             neck_pitch=lerp(-0.30, -0.10, u),
             head_pitch=lerp(-0.14, 0.04, u),
-            tail_pitch=lerp(-0.42, -0.12, u),
+            tail_pitch=lerp(-0.26, -0.12, u),
             tail_spread=lerp(-0.08, 0.34, u),
-            sh_flap=lerp(FOLDED_WING["sh_flap"], -0.76, u),
-            sh_sweep=lerp(FOLDED_WING["sh_sweep"], 0.12, u),
-            sh_twist=lerp(FOLDED_WING["sh_twist"], 0.08, u),
-            el_fold_y=lerp(FOLDED_WING["el_fold_y"], 0.0, u),
-            el_flap_x=lerp(FOLDED_WING["el_flap_x"], -0.10, u),
-            wr_fold_y=lerp(FOLDED_WING["wr_fold_y"], 0.0, u),
-            wr_flap_x=lerp(FOLDED_WING["wr_flap_x"], -0.12, u),
-            pr_fan_y=lerp(FOLDED_WING["pr_fan_y"], 0.10, u),
-            pr_lift_x=lerp(FOLDED_WING["pr_lift_x"], -0.12, u),
+            sh_flap=-0.76,
+            sh_sweep=0.12,
+            sh_twist=0.08,
+            el_fold_y=0.0,
+            el_flap_x=lerp(0.0, -0.10, u),
+            wr_fold_y=0.0,
+            wr_flap_x=lerp(0.0, -0.12, u),
+            pr_fan_y=lerp(0.0, 0.10, u),
+            pr_lift_x=lerp(0.0, -0.12, u),
             wing_fold_t=lerp(1.0, 0.0, u),
             leg_tuck=0.0,
             leg_crouch=0.85 * crouch,

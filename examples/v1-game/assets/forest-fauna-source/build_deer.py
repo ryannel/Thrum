@@ -140,7 +140,7 @@ def generate_deer_textures(out_dir: Path):
     cg = cg * (1.0 - 0.42 * nose_ring) + 0.70 * (0.42 * nose_ring)
     cb = cb * (1.0 - 0.42 * nose_ring) + 0.59 * (0.42 * nose_ring)
 
-    nose_tip = np.clip((wx - 0.885) / 0.032, 0.0, 1.0) * (wy > 1.15).astype(np.float32)
+    nose_tip = np.clip((wx - 0.892) / 0.030, 0.0, 1.0) * np.clip((wy - 1.182) / 0.018, 0.0, 1.0)
     cr = cr * (1.0 - nose_tip) + 0.08 * nose_tip
     cg = cg * (1.0 - nose_tip) + 0.07 * nose_tip
     cb = cb * (1.0 - nose_tip) + 0.07 * nose_tip
@@ -229,7 +229,7 @@ def deer_skeleton():
     add("neck_base", 3, (0.13, 0.03, 0.0))              # 4  world ( 0.43, 0.88, 0)
     add("neck_mid", 4, (0.15, 0.22, 0.0))               # 5  world ( 0.58, 1.10, 0)
     add("head", 5, (0.13, 0.20, 0.0))                   # 6  world ( 0.71, 1.30, 0)
-    add("jaw", 6, (0.03, -0.085, 0.0))                  # 7  world ( 0.74, 1.215, 0) recessed TMJ inside cheek!
+    add("jaw", 6, (0.05, -0.095, 0.0))                  # 7  world ( 0.76, 1.205, 0) recessed mandible hinge inside cheek!
     add("ear_l", 6, (-0.02, 0.06, -0.055))              # 8
     add("ear_r", 6, (-0.02, 0.06, 0.055))               # 9
     add("tail", 1, (-0.26, 0.02, 0.0))                  # 10 world (-0.54, 0.88, 0)
@@ -307,18 +307,29 @@ def build_deer_geometry(joints):
         nrings = [_organic_ring(x, cy, 0.0, rt, rb, rz, 16, pt) for x, cy, rt, rb, rz, pt in neck_profile]
         add_loft_to_bm(bm, nrings, uv, (0.0, 1.0), (0.0, 1.0), cap_start=True, cap_end=True)
 
-        # Upper cranium, cheeks, and upper snout/muzzle (flat lower lip plane where seated deer_jaw meets!)
+        # Upper cranium, cheeks, and unified snout/muzzle with seamlessly welded lower mandible (ZERO cheek gap!)
         head_profile = [
             (0.60, 1.24, 0.060, 0.058, 0.056, 0.12),
             (0.66, 1.26, 0.072, 0.072, 0.068, 0.04),
-            (0.73, 1.258, 0.064, 0.062, 0.064, -0.06),
-            (0.80, 1.238, 0.044, 0.032, 0.044, -0.14),
-            (0.87, 1.216, 0.034, 0.022, 0.035, -0.16),
-            (0.925, 1.202, 0.025, 0.017, 0.028, -0.16),
-            (0.945, 1.198, 0.013, 0.010, 0.016, -0.16),
+            (0.73, 1.258, 0.064, 0.064, 0.064, -0.06),
+            (0.80, 1.238, 0.044, 0.036, 0.044, -0.14),
+            (0.87, 1.216, 0.034, 0.026, 0.034, -0.16),
+            (0.925, 1.202, 0.025, 0.020, 0.026, -0.16),
+            (0.945, 1.198, 0.013, 0.011, 0.016, -0.16),
         ]
         hrings = [_organic_ring(x, cy, 0.0, rt, rb, rz, 16, pt) for x, cy, rt, rb, rz, pt in head_profile]
         add_loft_to_bm(bm, hrings, uv, (0.0, 1.0), (0.0, 1.0), cap_start=True, cap_end=True)
+
+        # Sleek lower mandible welded seamlessly into the cheeks and muzzle (no detached rod, no chin pouch!)
+        jaw_profile = [
+            (0.720, 1.212, 0.020, 0.020, 0.034, -0.10),
+            (0.780, 1.202, 0.017, 0.017, 0.030, -0.14),
+            (0.845, 1.193, 0.014, 0.014, 0.024, -0.16),
+            (0.895, 1.186, 0.011, 0.011, 0.019, -0.16),
+            (0.928, 1.184, 0.008, 0.008, 0.014, -0.16),
+        ]
+        jrings = [_organic_ring(x, cy, 0.0, rt, rb, rz, 12, pt) for x, cy, rt, rb, rz, pt in jaw_profile]
+        add_loft_to_bm(bm, jrings, uv, (0.0, 1.0), (0.0, 1.0), cap_start=True, cap_end=True)
 
         for s in (-1.0, 1.0):
             add_ellipsoid_to_bm(bm, (0.725, 1.292, s * 0.046), (0.038, 0.022, 0.024), rot_z=-0.12)
@@ -384,7 +395,11 @@ def build_deer_geometry(joints):
             w_core = [(4, 1.0 - t), (5, t)]
         else:
             t = min(1.0, (neck_arc - 0.76) / 0.20)
-            w_core = [(5, 1.0 - t), (6, t)]
+            y_mouth = 1.208 - 0.16 * max(0.0, x - 0.78)
+            m_jaw = smoothstep((x - 0.79) / 0.065) * smoothstep((y_mouth - y) / 0.028)
+            w_head = t * (1.0 - m_jaw)
+            w_jaw = t * m_jaw
+            w_core = [(5, 1.0 - t), (6, w_head), (7, w_jaw)]
 
         # B. Smooth foreleg mask (strictly 0 on brisket/chest where y >= 0.74 or x <= 0.18 or |z| <= 0.042!)
         m_fore = (
@@ -470,50 +485,7 @@ def build_deer_geometry(joints):
     )
     parts.append((body_obj, w_unified_body))
 
-    # 2. Seated Anatomical Lower Jaw (flush with upper lip at rest, tucked deeply inside cheeks at TMJ!)
-    def make_jaw(bm, uv):
-        jaw_profile = [
-            (0.715, 1.216, 0.022, 0.024, 0.036, -0.10),  # rear ramus tucked inside cheeks (no gap!)
-            (0.765, 1.206, 0.020, 0.022, 0.033, -0.14),  # mid cheek overlap
-            (0.825, 1.196, 0.017, 0.019, 0.028, -0.16),  # lower jaw body
-            (0.885, 1.186, 0.014, 0.016, 0.023, -0.16),  # chin
-            (0.928, 1.182, 0.009, 0.010, 0.015, -0.16),  # lower lip flush under nose
-        ]
-        rings = [_organic_ring(x, cy, 0.0, rt, rb, rz, 12, pt) for x, cy, rt, rb, rz, pt in jaw_profile]
-        n_rings, n_sides = len(rings), len(rings[0])
-        vrings = [[bm.verts.new(Vector(p)) for p in r] for r in rings]
-        for k in range(n_rings - 1):
-            u0 = lerp(0.915, 0.955, k / (n_rings - 1))
-            u1 = lerp(0.915, 0.955, (k + 1) / (n_rings - 1))
-            for j in range(n_sides):
-                jn = (j + 1) % n_sides
-                sa0 = math.sin(2.0 * math.pi * j / n_sides)
-                sa1 = math.sin(2.0 * math.pi * jn / n_sides)
-                # Top surface (sa > 0.3) maps to dark oral interior (v < 0.30); sides to fawn (0.55); chin to pale (0.85)
-                v0 = lerp(0.85, 0.18, 0.5 * (sa0 + 1.0))
-                v1 = lerp(0.85, 0.18, 0.5 * (sa1 + 1.0))
-                f = bm.faces.new((vrings[k][j], vrings[k][jn], vrings[k + 1][jn], vrings[k + 1][j]))
-                f.smooth = True
-                for lp, uvc in zip(f.loops, ((u0, v0), (u0, v1), (u1, v1), (u1, v0))):
-                    lp[uv].uv = uvc
-        for end_idx, flip in ((0, True), (n_rings - 1, False)):
-            c = sum((Vector(p) for p in rings[end_idx]), Vector((0, 0, 0))) / n_sides
-            vc = bm.verts.new(c)
-            for j in range(n_sides):
-                jn = (j + 1) % n_sides
-                tri = (vc, vrings[end_idx][j], vrings[end_idx][jn]) if flip else (vc, vrings[end_idx][jn], vrings[end_idx][j])
-                f = bm.faces.new(tri)
-                f.smooth = True
-                for lp in f.loops:
-                    lp[uv].uv = (0.935, 0.55)
-
-    def w_jaw(pos):
-        t = smoothstep((pos[0] - 0.720) / 0.055)
-        return [(6, 1.0 - t), (7, t)]
-
-    parts.append((build_part_object("deer_jaw", make_jaw, subsurf_levels=1), w_jaw))
-
-    # 3. Recessed Glossy Dark Eyes (joint 6)
+    # 2. Recessed Glossy Dark Eyes (joint 6)
     def make_eyes(bm, uv):
         for s in (-1.0, 1.0):
             ret = bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=0.0155)
@@ -826,7 +798,7 @@ def sample_deer_drink(joints, t, dur=DRINK_DUR):
 
     sip_env = smoothstep((s - 0.27) / 0.05) * (1.0 - smoothstep((s - 0.66) / 0.05))
     sip_wave = max(0.0, math.sin(2.0 * math.pi * (t - 0.27 * dur) * 1.55))
-    jaw_open = 0.275 * sip_env * sip_wave  # 15.8 deg max clean lip opening on seated jaw!
+    jaw_open = 0.160 * sip_env * sip_wave  # ~9.2 deg realistic gentle deer sip on welded mandible!
     swallow = smoothstep((s - 0.72) / 0.06) * (1.0 - smoothstep((s - 0.84) / 0.08))
 
     targets = {tag: (x, 0.0, 0.0) for tag, x in DRINK_FOOT_X.items()}

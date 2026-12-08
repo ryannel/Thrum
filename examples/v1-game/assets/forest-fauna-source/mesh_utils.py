@@ -32,6 +32,22 @@ def q_norm(q):
     return tuple(c / n for c in q)
 
 
+def q_slerp(a, b, t):
+    """Spherical linear interpolation between two XYZW unit quaternions."""
+    a, b = q_norm(a), q_norm(b)
+    dot = sum(x * y for x, y in zip(a, b))
+    if dot < 0.0:
+        b = tuple(-x for x in b)
+        dot = -dot
+    if dot > 0.9995:
+        return q_norm(tuple(x + t * (y - x) for x, y in zip(a, b)))
+    th0 = math.acos(min(1.0, dot))
+    th = th0 * t
+    s0 = math.cos(th) - dot * math.sin(th) / math.sin(th0)
+    s1 = math.sin(th) / math.sin(th0)
+    return tuple(s0 * x + s1 * y for x, y in zip(a, b))
+
+
 def q_axis(axis, angle):
     """Unit XYZW quaternion for rotation around axis ('x', 'y', 'z') by angle radians."""
     h = 0.5 * angle

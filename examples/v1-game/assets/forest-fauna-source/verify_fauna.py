@@ -302,7 +302,7 @@ def verify_generated(generated: Path):
             min_drink_carpus_deg = min(min_drink_carpus_deg, math.degrees(math.acos(c)))
     require(max_drink_hoof_err <= 0.002, f"deer drink hoof y err {max_drink_hoof_err:.4f}m")
     require(min_muzzle_y <= 0.10, f"deer drink muzzle too high: {min_muzzle_y:.4f}m")
-    require(max_jaw_deg >= 15.0, f"deer drink jaw opening too small: {max_jaw_deg:.2f} deg")
+    require(7.5 <= max_jaw_deg <= 13.0, f"deer drink jaw opening out of natural sip range [7.5, 13.0]: {max_jaw_deg:.2f} deg")
     require(min_drink_carpus_deg >= 145.0, f"deer drink foreleg carpus buckled to {min_drink_carpus_deg:.1f} deg")
 
     # 2. Grounded hoof count & smoothness across EVERY frame of deer audition clip (ZERO 4-hoof levitation, ZERO snaps!)
@@ -343,7 +343,7 @@ def verify_generated(generated: Path):
     bird_aud_max_step = max_joint_step_deg(bird_aud["poses"])
     require(bird_aud_max_step <= 12.0, f"bird audition joint snap {bird_aud_max_step:.2f} deg/frame")
 
-    # 6. Bird deformed skin vertex bounds (perched folded width <= 0.28 m AND wing min_y >= 0.155 m!)
+    # 6. Bird deformed skin vertex bounds & flight edge stretch (perched folded wings follow sloping back & converge over tail!)
     ib_b = compute_inv_binds(bird_takeoff["joints"])
     perched_pts = deform_positions(bird_takeoff, bird_takeoff["poses"][0], ib_b)
     wing_pts_perched = [
@@ -353,6 +353,11 @@ def verify_generated(generated: Path):
     folded_w = max(p[2] for p in wing_pts_perched) - min(p[2] for p in wing_pts_perched)
     folded_min_y = min(p[1] for p in wing_pts_perched)
     folded_max_y = max(p[1] for p in wing_pts_perched)
+    rear_wing_pts = [p for p in wing_pts_perched if p[0] < -0.14]
+    require(len(rear_wing_pts) > 20, "bird perched wings do not extend over rear back/rump")
+    rear_folded_max_y = max(p[1] for p in rear_wing_pts)
+    tip_wing_pts = [p for p in wing_pts_perched if p[0] < -0.18]
+    tip_folded_max_z = max(abs(p[2]) for p in tip_wing_pts) if tip_wing_pts else 999.0
 
     glide_pts = deform_positions(bird_glide, bird_glide["poses"][0], ib_b)
     glide_w = max(p[2] for p in glide_pts) - min(p[2] for p in glide_pts)
@@ -360,9 +365,17 @@ def verify_generated(generated: Path):
         (max(p[2] for p in pts) - min(p[2] for p in pts))
         for pts in (deform_positions(bird_flap, f, ib_b) for f in bird_flap["poses"][::4])
     )
-    require(folded_w <= 0.28, f"bird folded deformed skin width {folded_w:.4f}m exceeds 0.28m")
+    bird_flight_stretch = max_edge_stretch(
+        bird_flap,
+        [bird_flap["poses"][0], bird_flap["poses"][10], bird_flap["poses"][21], bird_glide["poses"][0]],
+        ib_b,
+    )
+    require(folded_w <= 0.22, f"bird folded deformed skin width {folded_w:.4f}m exceeds 0.22m")
     require(folded_min_y >= 0.155, f"bird perched wing hangs too low: min_y={folded_min_y:.4f}m < 0.155m")
-    require(folded_max_y <= 0.42, f"bird perched wing sticks too high: max_y={folded_max_y:.4f}m > 0.42m")
+    require(folded_max_y <= 0.355, f"bird perched wing arches too high: max_y={folded_max_y:.4f}m > 0.355m")
+    require(rear_folded_max_y <= 0.29, f"bird perched rear wing (x<-0.14) too high: max_y={rear_folded_max_y:.4f}m > 0.29m")
+    require(tip_folded_max_z <= 0.055, f"bird perched wingtips do not converge over tail: max_|z|={tip_folded_max_z:.4f}m")
+    require(bird_flight_stretch <= 3.5, f"bird flight deformed edge stretch {bird_flight_stretch:.2f}x exceeds 3.5x")
     require(glide_w >= 1.18, f"bird glide wingspan {glide_w:.4f}m below 1.18m")
     require(flap_w >= 1.18, f"bird flap wingspan {flap_w:.4f}m below 1.18m")
 
@@ -378,6 +391,9 @@ def verify_generated(generated: Path):
         "deer_max_edge_stretch": round(deer_max_stretch, 3),
         "bird_folded_deformed_width_m": round(folded_w, 4),
         "bird_folded_wing_min_y_m": round(folded_min_y, 4),
+        "bird_folded_wing_max_y_m": round(folded_max_y, 4),
+        "bird_folded_rear_max_y_m": round(rear_folded_max_y, 4),
+        "bird_flight_max_edge_stretch": round(bird_flight_stretch, 3),
         "bird_glide_wingspan_m": round(glide_w, 4),
         "bird_flap_max_wingspan_m": round(flap_w, 4),
         "bird_audition_max_joint_step_deg": round(bird_aud_max_step, 2),

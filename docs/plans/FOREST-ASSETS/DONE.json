@@ -185,8 +185,8 @@
           "statement": "Inspect a rigged forest deer and bird at normal camera distance, backlit and from the side in the lit animation scene.",
           "target": "mac-metal",
           "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair3/inspection.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         },
@@ -195,8 +195,8 @@
           "statement": "Inspect a rigged forest deer and bird at normal camera distance, backlit and from the side in the lit animation scene.",
           "target": "chrome-webgpu",
           "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair3/inspection.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         },
@@ -206,7 +206,7 @@
           "target": "mac-metal",
           "ask": "Follow each animal from its permitted input or Tripo task to its retained master, Blender fixes, cook and bundle manifest. Can each selected asset restore locally without a service credential, and are any rights-limited candidates excluded from both deliverable closures?",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair2/restore.md",
+          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair3/restore.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         }
