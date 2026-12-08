@@ -1383,7 +1383,7 @@
     {
       "id": "WP31",
       "name": "Shared render contracts fail on CPU in a small world",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "statement": "A two-slot extraction applied to the synthetic scene preserves adjacent-tick history, retires a missing row, and resets history on slot reuse. The CPU proof observes the consumed rows. A stale-generation fault fails it.",
@@ -1391,8 +1391,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP31/record.md (WP31.1; extract.log, cited_and_selection.log, wp31_1_stale_generation_mutation.log at 8b35bac59)",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP31-review.md",
           "check": "cargo test --locked --offline -p thrum-render --test extract",
           "id": "WP31.1"
         },
@@ -1402,8 +1402,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP31/record.md (WP31.2; wgsl_records.log, cited_and_selection.log, wp31_2_offset_mutation.log at 8b35bac59)",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP31-review.md",
           "check": "cargo test --locked --offline -p thrum-render --test wgsl_records",
           "id": "WP31.2"
         }

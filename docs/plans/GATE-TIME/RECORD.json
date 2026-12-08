@@ -3348,7 +3348,31 @@
     },
     "WP31": {
       "definitions": "d9709b7a42a95d406c403c809aac124872d0573a48f8bdfa28bddecc61cff4c6",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "5dec5311306599f7c0f5fc10df3decdc923e798b",
+          "review": ".orchestrate/evidence/GATE-TIME/WP31-review.md",
+          "items": {
+            "WP31.1": "pass",
+            "WP31.2": "pass"
+          },
+          "summary": "`GATE-TIME` WP31 passes. In `crates/thrum-render/tests/extract.rs`, a two-slot CPU extraction applied to `SyntheticScene::apply_render_columns` observes adjacent-tick history preservation, missing-row retirement, and history reset with generation advancement on both retired-slot and active-slot reuse, failing on both the in-suite and live consumer stale-generation controls. In `crates/thrum-render/tests/wgsl_records.rs` (alongside `synthetic::view::temporal_tests::continuous_halton_values_and_exact_record_layout`), the CPU merge selection compares the renderer's `ViewRecord` and `ViewAuxRecord` Rust layout against the composed `\"Scene\"` WGSL bindings, fails the named `\"ViewRecord.jitter_phase offset\"` assertion when an equal-size field offset shifts, and is selected without device access by changes on either side of both contracts.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 8627441,
+            "output": 59479,
+            "turns": 1
+          },
+          "at": "2026-12-08T07:31:33Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 5 Must Fi",
@@ -3375,6 +3399,13 @@
           "output": 146506,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5dec5311306599f7c0f5fc10df3decdc923e798b",
+        "review": ".orchestrate/evidence/GATE-TIME/WP31-review.md",
+        "checked": "6bb1aa28bd10c9558978de94bd72ca52e15b1378",
+        "at": "2026-12-08T07:31:33Z"
       }
     },
     "WP32": {
