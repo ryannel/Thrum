@@ -174,7 +174,7 @@
     {
       "id": "WP3",
       "name": "See a deer and bird move under the valley light",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "FAUNA:WP1"
       ],
@@ -236,7 +236,17 @@
           "item": "WP3.2",
           "repeat": true
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "`agent_loop.py merge --worktree .` cannot acquire the `merge` lock because orphaned `pid 16904` (`agent_loop.py merge --worktree .` in `/Users/ryannel/Workspace/thrum-gate-time-25288dc8`, elapsed `02:49:43`, holding the lock for `37m+` past the 30-minute limit with 7 requests queued) is stuck and needs the lead to clear it.",
+        "work": {
+          "commit": "dd5902e2089414dc46bc18c4bc28eac19d2b3ab8",
+          "branch": "build/forest-assets-ff03e040",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/FOREST-ASSETS/WP3-handoff.md"
+      }
     }
   ]
 }
