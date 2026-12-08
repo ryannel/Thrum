@@ -5,22 +5,9 @@
 
 ## Open for the user
 
-- Assumption: V1 has first call on builders. The SDK uses `SIM-3D` and `AUDIO` for collision and sound.
-- Assumption: 3D collision includes [camera pitch and a boom that avoids the level](DESIGN.md#camera-pitch-and-rigs). Terrain shares its source for drawing and collision. A level can also place scenery without collision.
-- Assumption: mesh and terrain shape edits take effect on restart. Appearance edits redraw immediately.
-- Assumption: pads work on Mac and Chrome. Phones use touch. WP19 is the owner’s sitting for pad feel and sound.
-- Assumption: the SDK includes the [round-four additions](DESIGN.md#what-round-4-found).
-- Assumption: a save restores kept children under kept parents and a carried relic without its parent at its saved world position. It resumes the phase clock and restarts the scene clock.
-- Assumption: a windowless host reads its save once and continues through the lobby. The lowest seat supplies shared settings. Screen saves, screen restores and dev edits are refused. A service-started host keeps no save.
-- Assumption: the [rules](DESIGN.md#3-rules-and-the-tick) govern named random draws and dealers, uncounted test and save draws, function pointers and the checked rules module.
-- Assumption: phase length is fixed before entry. An expired hand holds a paused answer through the first resumed tick and reports an unread answer lost.
-- Assumption: fresh readers judge the guarded SDK book in WP25 and WP8.
-- Assumption: the release package is `thrum-engine`, imported as `thrum`. Publishing and licensing are the owner’s decisions. Templates opt into the Mac backend with its feature and two patches.
-- Assumption: game makers use `thrum`. The checkout keeps its `cargo play` alias until WP10.
-- Assumption: [code reload](DESIGN.md#code-that-reloads) restarts solo play. World compatibility determines whether the game keeps the world, re-enters its scene or starts in the first scene.
-- Assumption: a windowless agent session renders offscreen on the GPU. A key opens the inspector, profiles and network panel beside the game in a browser.
-- Assumption: players receive invite codes by link, paste or launch argument. A link needs a game page. Typed entry waits for the text field.
-- Assumption: Mac exports are unsigned, the Xcode project targets the simulator, and the book builds into a folder. The owner decides signing and hosting.
+- Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting remain the owner's decisions, and the checkout keeps its `cargo play` alias until WP10.
+- Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, pads run on Mac and Chrome while phones use touch, and WP19 is the owner's hardware sitting for pad feel and sound.
+- Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8.
 
 ## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window: done
 
@@ -82,61 +69,72 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP24-review.md)
 
-## WP34 The workspace checks on Linux and Windows and the packaged SDK still runs on Mac and Chrome
+## WP34 The workspace checks on Linux and Windows and the packaged SDK still runs on Mac and Chrome: done
 
-Run the existing release checks with WP34’s evidence folder.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP34-review.md)
 
-## WP13 A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test
+## WP13 A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test: done
 
-[Solo save and recording cases](DESIGN.md#wp13-proof-cases)
+[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
-## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed
+## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed: done
 
-WP5's implementation is merged on `main` at `5f3738ab7f02`
-([builder handoff](../../../.orchestrate/evidence/GAME-SDK/WP5-handoff.md)), and waits on
-`PLATFORM-RUNTIME-MAC:WP7` so `scripts/background_launch.py` tears down cleanly while `Screen Sharing Virtual Display`
-is connected. Once `PLATFORM-RUNTIME-MAC:WP7` is Done, rerun `WP5.10` (`python3 scripts/sdk_crowd_match.py windowed`)
-and `WP5.11` (`python3 scripts/sdk_crowd_match.py serve`) and restore the verified item results and evidence paths
-from `git show 5f3738ab7f02:docs/plans/GAME-SDK/DONE.json`.
-
-Keep the named WP5.1–WP5.9 rehearsals in the existing `thrum-cli --test it` binary. Exercise each
-fault in the smallest CPU world that exposes it with simulated time. Preserve the explicit boundary
-inputs, including WP5.1’s traffic comparison. Keep each merge-tier case within about ten seconds.
-WP5.13 admits the feature-gated SDK library tests for compilation and linting at merge and execution
-on main. A full-size soak belongs on main only when its own item identifies a scale-only fault.
-
-Use `scripts/sdk_crowd_match.py` for WP5.10–WP5.12. Its Mac host, Chrome and second
-Mac process runs remain work-package acceptance evidence. Keep the records and captures in
-`.orchestrate/evidence/GAME-SDK/WP5/` and verify the [match cases](DESIGN.md#wp5-proof-cases) at the integrated revision.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 
 ## WP31 A game's tools work in a match, and set its network conditions
 
+Lift WP5.9's match read-only hold in `TestMatch` and `tools/thrum-cli` by each screen's authority, and wrap real links in `thrum-transport`'s conditioner only under `dev` (seam ruling 13).
+
 ## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb
+
+Draw touch controls through `thrum-ui` without altering `GAME-UI`'s layout API, and wire `thrum-app`'s simulator shell and `tools/thrum-cli/src/launch` to the scene-restart payload and loopback dev link.
 
 ## WP15 A game is played with a gamepad on the Mac and in Chrome
 
+Register any Mac pad framework or crate in `.config/architecture.toml` (seam ruling 3), bind modal navigation through `thrum-ui`'s key-to-intent table, and place tests under `pad_input` in `crates/thrum/tests/it.rs` (`SPLIT-SCREEN` WP2 reserves `local_pads`).
+
 ## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight
 
+Enable `sound` in `thrum-engine`'s `default` features while keeping `Audio`, `Sound`, `Music` and `TestScreen` available without it, place tests under `sound_mix` (`SPLIT-SCREEN` WP3 reserves `local_audio`), and run the simulator check outside the `chrome` lock.
+
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
+
+Add the SDK starter, stones and lighthouse as new kit games on `thrum-engine` while leaving the legacy `thrum_app::sky` scenes until WP10 (seam ruling 6), and keep stationary `MeshPlacement` size and identity-turn defaults unchanged.
 
 ## WP14 A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once
 
 ## WP16 A 3D character walks over hills, climbs steps and is stopped by walls, proved with no window
 
+Expose `Collider3d`, `Space3d`, `Level3d`, `LevelMut3d` and `Terrain::from_heights` unconditionally over `thrum-sim3d` (including `--no-default-features`) and allow `thrum-sim3d` on `thrum-engine` in `.config/architecture.toml`.
+
 ## WP17 A third-person 3D game on the Mac and in Chrome stands on the ground it draws
 
+Cook each terrain's mesh and `thrum-sim3d` heights from one source under seam ruling 9, holding live solid-shape replacements until restart while promoting texture edits live.
+
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
+
+Use `thrum-matches`'s HTTP create/resolve protocol and `GAME-UI`'s browser clipboard route (seam ruling 14) as built.
 
 ## WP27 A game is exported as a Mac app, a website folder, an Xcode project and a Linux host
 
 ## WP25 A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt
 
+Ask the lead to commission WP25.3's separate fresh-reader session once the built book folder is ready, and retain its transcript and built game as evidence.
+
 ## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
 
+Keep the Mac's AppKit window, controls panel and `wgpu` device alive across game-library reloads, isolating `prefabs!` and `ids!` sets per library and repreparing capacity when `max_entities` grows.
+
 ## WP8 A newcomer builds a 2D game, a 3D game and an online game from the book alone
+
+Enforce seam ruling 5's location-based SDK boundary rule in `scripts/repo_check.py` and `scripts/game_gate.py`, and ask the lead to commission the three separate fresh-reader sessions (2D, 3D and online).
 
 ## WP19 The owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong
 
 ## WP9 The showcase is written on the SDK, and passes the V1 exit check from the games repository
 
+Rewrite `thrum-games/v1-game` through `scripts/game_gate.py` without touching Thrum's frozen proving ground or exact baselines, drop its `.config/architecture.toml` exemption, and add a dated note to `SHOWCASE`'s V1 exit record.
+
 ## WP10 The SDK is the one way to make a game: the old kit is gone and the engine's guides point at it
+
+Remove the legacy `thrum_app::sky` starter, stones and lighthouse scenes, `./dev starter`, the `cargo play` alias and unreferenced `GAME-SDK` record scripts; keep `./dev scene` or `thrum_app::sky` only if another module's engine proof or open check still calls it, naming those callers in `LOG.md`.

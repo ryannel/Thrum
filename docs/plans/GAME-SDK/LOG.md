@@ -1625,3 +1625,9 @@
   Reran `WP5.10` (`sdk_crowd_match.py windowed`) on `2ea18ec37` under the `chrome` lock: passed with
   23 common committed defeat ticks and matching confirmed play at tick 1899 (`0897dc0d49503583`).
   [Windowed proof](../../../.orchestrate/evidence/GAME-SDK/WP5/windowed/proof.md)
+- 2026-12-08 Planned the remaining stretch of `GAME-SDK` from `WP31` through `WP10` (`WP31`, `WP7`,
+  `WP15`, `WP18`, `WP4`, `WP14`, `WP16`, `WP17`, `WP26`, `WP27`, `WP25`, `WP30`, `WP8`, `WP19`, `WP9`,
+  `WP10`) in `DONE.json` and `PLAN.md` against the approved design and owner decisions O1–O12.
+  Reopened `WP4` in its planned slot after `WP18`, updated its Cargo selectors from `-p thrum` to
+  `-p thrum-engine`, added `WP4.6` for the `3d` template and chapter, and aligned `WP15` and `WP18`
+  test module names (`pad_input`, `sound_mix`) with `SPLIT-SCREEN` (`local_pads`, `local_audio`).
