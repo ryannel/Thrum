@@ -174,7 +174,7 @@
     {
       "id": "WP3",
       "name": "See a deer and bird move under the valley light",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "FAUNA:WP1"
       ],
@@ -185,8 +185,8 @@
           "statement": "Inspect a rigged forest deer and bird at normal camera distance, backlit and from the side in the lit animation scene.",
           "target": "mac-metal",
           "inspect": "Run the scene on Mac and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair2/inspection.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         },
@@ -195,8 +195,8 @@
           "statement": "Inspect a rigged forest deer and bird at normal camera distance, backlit and from the side in the lit animation scene.",
           "target": "chrome-webgpu",
           "inspect": "Run the scene on hardware Chrome and inspect T2 fixed and realtime output at normal viewing size. 1. Could these animals appear in the shipped scene at this distance? 2. Do the deer's hooves, neck and jaw hold through idle, walk and drink? 3. Do folded and extended wings read correctly through takeoff, flapping and glide?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP3/repair2/inspection.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         },
@@ -211,44 +211,30 @@
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP3-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Deer drink and locomotion tear the withers and brisket skin and inflate a closed-mouth white chin pouch on Mac Metal",
+          "name": "Perched hawk folded wings arch upright above the back and expose an unpainted white rump gap above the tail on Mac Metal",
           "item": "WP3.1",
-          "different": "The round-1 unwelded cylinder-part seams, detached jaw rod and 107-degree crouched forelegs were removed by voxel remeshing and staggered drink targets, but the new voxel-remeshed deer body has no mouth cleft and uses hard x > 0.15 / x > 0.33 weight cutoffs in w_unified_body, ballooning the closed lower snout into a white throat pouch on every sip and stretching triangle edges 14.7x at the withers and 25.8x into a protruding brisket fin.",
+          "different": "The round-2 downward primary spikes hanging to y = 0.0568 m across the yellow legs and vertical covert striping were fixed (min_y = 0.156 m), but FOLDED_WING pitches the -X wing chord upward (sh_twist = -0.88 rad against root_pitch = +0.46 rad, wrist at y = 0.338 m) so both folded wing slabs stand upright up to y = 0.4126 m above the shoulders while exposing a bare cream-white dorsal rump cylinder (split_y = 0.255) and open sky gap above the y = 0.160 m tail.",
           "repeat": false
         },
         {
-          "name": "Deer levitates all four hooves 10 cm into mid-air during step-off and braking and snaps its foreleg 20.6 degrees entering drink on Mac Metal",
+          "name": "Unwelded deer_jaw rod bisects the closed snout and opens a see-through cheek gap during drink sips on Mac Metal",
           "item": "WP3.1",
-          "different": "The round-1 unblended cuts and packed-clip mid-walk hoof teleports were replaced by sample_deer_audition's new step-arc transition curves, which lift all four hooves 9.5-11.8 cm off the ground simultaneously across 26 frames while the torso floats level, then drop root_y 2.6 cm in one frame at 5.0 s.",
-          "repeat": false
+          "repeat": true
         },
         {
-          "name": "Perched hawk vertically rolled wings hang 12 separated black primary spikes downward below the belly and across the legs on Mac Metal",
-          "item": "WP3.1",
-          "different": "The round-1 0.69 m lateral perched splay, flight-wing secondary comb gaps and 39.2-degree glide snap are fixed, but the new vertical-roll FOLDED_WING pose drapes the fanned flight primaries straight downward to y = 0.0568 m across the tarsi with vertical zebra barring instead of stacking into a closed wingtip over the tail.",
-          "repeat": false
-        },
-        {
-          "name": "Deer drink and locomotion tear the withers and brisket skin and inflate a closed-mouth white chin pouch on Chrome WebGPU",
+          "name": "Perched hawk folded wings arch upright above the back and expose an unpainted white rump gap above the tail on Chrome WebGPU",
           "item": "WP3.2",
-          "different": "The round-1 unwelded cylinder-part seams, detached jaw rod and 107-degree crouched forelegs were removed by voxel remeshing and staggered drink targets, but the new voxel-remeshed deer body has no mouth cleft and uses hard x > 0.15 / x > 0.33 weight cutoffs in w_unified_body, ballooning the closed lower snout into a white throat pouch on every sip and stretching triangle edges 14.7x at the withers and 25.8x into a protruding brisket fin.",
+          "different": "The round-2 downward primary spikes hanging to y = 0.0568 m across the yellow legs and vertical covert striping were fixed (min_y = 0.156 m), but FOLDED_WING pitches the -X wing chord upward (sh_twist = -0.88 rad against root_pitch = +0.46 rad, wrist at y = 0.338 m) so both folded wing slabs stand upright up to y = 0.4126 m above the shoulders while exposing a bare cream-white dorsal rump cylinder (split_y = 0.255) and open sky gap above the y = 0.160 m tail.",
           "repeat": false
         },
         {
-          "name": "Deer levitates all four hooves 10 cm into mid-air during step-off and braking and snaps its foreleg 20.6 degrees entering drink on Chrome WebGPU",
+          "name": "Unwelded deer_jaw rod bisects the closed snout and opens a see-through cheek gap during drink sips on Chrome WebGPU",
           "item": "WP3.2",
-          "different": "The round-1 unblended cuts and packed-clip mid-walk hoof teleports were replaced by sample_deer_audition's new step-arc transition curves, which lift all four hooves 9.5-11.8 cm off the ground simultaneously across 26 frames while the torso floats level, then drop root_y 2.6 cm in one frame at 5.0 s.",
-          "repeat": false
-        },
-        {
-          "name": "Perched hawk vertically rolled wings hang 12 separated black primary spikes downward below the belly and across the legs on Chrome WebGPU",
-          "item": "WP3.2",
-          "different": "The round-1 0.69 m lateral perched splay, flight-wing secondary comb gaps and 39.2-degree glide snap are fixed, but the new vertical-roll FOLDED_WING pose drapes the fanned flight primaries straight downward to y = 0.0568 m across the tarsi with vertical zebra barring instead of stacking into a closed wingtip over the tail.",
-          "repeat": false
+          "repeat": true
         }
       ]
     }
