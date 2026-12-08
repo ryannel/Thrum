@@ -228,7 +228,7 @@
     {
       "id": "WP7",
       "name": "Unattended Mac window launches and checks succeed while Screen Sharing is connected",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Unattended native window commands and checks run reliably while Screen Sharing Virtual Display is connected without disconnecting the owner's remote session, piling up virtual displays, evicting a concurrent run's active virtual display, or loosening local physical-display teardown checks.",
       "items": [
         {
