@@ -177,7 +177,57 @@
     },
     "WP2": {
       "definitions": "cd979efc5694d275ce36f010d9e1748d71584bff9ef74b4c0ed23a891363d0da",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "704f5d624dcea89a659c1e2744ba297f19198726",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Mac Metal",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Chrome WebGPU",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "Pool-entry hydraulic jump fills the quiet pool with foam while the riffle lacks whitewater and unoccluded sunset sky cuts off at a rectangular SSR notch on Mac Metal",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Pool-entry hydraulic jump fills the quiet pool with foam, unoccluded sunset sky cuts off at a rectangular SSR notch, and black horizontal bars cross the far pool sill on Chrome WebGPU",
+              "item": "WP2.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails visual inspection on both native Mac Metal (`WP2.1`) and hardware Chrome WebGPU (`WP2.2`), while passing its `FOREST-ASSETS WP1` product-identity and dependency-hash traces, the folded-bank / river-waterline / `CLOUDS` mist / domain-bounds CPU guard and code audit (`WP2.3`), the `VEGETATION` planting-mask and `PUDDLES` drainage-input contract (`WP2.4`), and both targets' capture-off route-cost and preload byte-reconciliation checks (`WP2.5`, `WP2.6`). Instead of blending scree, exposed rock, soil, and needles across the bank (`DESIGN.md`), `generate.py` replaces a boolean `2 m \u00d7 2 m` cell mask (`is_dressed_bank_cell`) with an unmodulated `2 m`-repeating `dressed-bank-floor` mesh that cuts off in a razor-sharp line across the open hillside, covers the east bank's `GROUND_ROCK` stony margin (including `stony_margin = [-15.0, 2.0]`) with dry tan pine needles, and extends `4\u20135 m` underwater into the clear pool and riffle in 90-degree `2 m \u00d7 2 m` rectangular stair-steps. Along the river, steady supercritical riffle flow (`Fr = 1.00\u20131.16`) produces little whitewater in the shallow reach (`z = -38..-18 m`) before hitting a hydraulic jump at the pool entry (`z = -18..-10 m`) that fills the upper half of the \"quieter, reflective pool\" with white foam lace, while screen-space reflection (SSR) misses at the viewport edge expose unoccluded bright sunset horizon sky through the `200 m` western mountain wall in a sharp rectangular notch (and Chrome WebGPU additionally renders three black horizontal bars across the far pool sill).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 33590437,
+            "output": 144762,
+            "turns": 1
+          },
+          "at": "2026-12-08T20:31:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of TERRAIN at .orchestrate/evidence/TERRAIN/design-review.md asked for changes, with its 5 Must Fix fi",
