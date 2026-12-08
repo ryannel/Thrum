@@ -1,0 +1,30 @@
+{
+  "format": "thrum-v1-moving-route",
+  "version": 1,
+  "cooked_root": "e6442faad56eb92c5a2e8700494a56e0bd612962afd09f8645d2964b6f74692b",
+  "cooked_generation": 1,
+  "tick_hz": 60,
+  "phase": [1, 2],
+  "origin_tick": 31,
+  "start": {"solar_hours": 16.0},
+  "render_extent": [1280, 720],
+  "keys": [
+    {"tick": 0, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
+    {"tick": 130, "eye": [0, 244.9226672381398, 16], "yaw_degrees": -71, "pitch_degrees": -5},
+    {"tick": 165, "eye": [4.8, 241.85, 11.8], "yaw_degrees": -23.7, "pitch_degrees": -9.0},
+    {"tick": 410, "eye": [4.8, 241.85, 11.8], "yaw_degrees": -23.7, "pitch_degrees": -9.0}
+  ],
+  "cuts": [],
+  "checkpoints": [
+    {"tick": 12, "name": "clear"},
+    {"tick": 65, "name": "low-mist"},
+    {"tick": 125, "name": "fog"},
+    {"tick": 175, "name": "overcast-dry"},
+    {"tick": 270, "name": "rain-shower"},
+    {"tick": 340, "name": "post-shower-wet"},
+    {"tick": 356, "name": "midnight-rain"},
+    {"tick": 385, "name": "dawn-cut"},
+    {"tick": 405, "name": "post-skip-wet"}
+  ],
+  "overlay": "off"
+}

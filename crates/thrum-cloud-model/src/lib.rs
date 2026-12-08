@@ -33,7 +33,9 @@ pub use field::{
     PLUME_SHELTERED_RANGE, PLUME_THRESHOLD_MEAN, PUFF_FINE_STRETCH, ProceduralColumn, Profile,
     Sample, Type, plume_edge_density,
 };
-pub use forest::{DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay};
+pub use forest::{
+    DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay, WeatherSelection,
+};
 pub use ground::{Affinity, Fog, Ground, GroundProfile, GroundState, Surface, SurfacePoint};
 pub use library::{HashedShapes, PlacedLibrary, PlacedSlab, ShapeSource};
 pub use medium::{Coefficients, Handover, Light};

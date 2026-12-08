@@ -2477,6 +2477,10 @@ v1-game::it	effect_display_phase_gpu::submitted_effects_consume_unclamped_clock_
 v1-game::it	effect_resume_gpu::submitted_frames_exclude_stopped_time_and_discarded_fraction	device	workspace	examples/v1-game/tests/effect_resume_gpu.rs
 v1-game::it	effect_state_gpu::effect_state_script_matches_literal_table	device	workspace	examples/v1-game/tests/effect_state_gpu.rs
 v1-game::it	exit_scene_gpu::exit_scene_uses_cooked_rows_and_matches_the_cpu_frustum	device	workspace	examples/v1-game/tests/exit_scene_gpu.rs
+v1-game::it	forest_rain_commit::equal_area_open_and_half_transmitting_canopy_partition_and_five_selections	cpu	workspace	examples/v1-game/tests/forest_rain_commit.rs
+v1-game::it	forest_rain_commit::failed_wet_jump_tick_rolls_back_all_five_and_agrees_with_retry_direct_and_replay	cpu	workspace	examples/v1-game/tests/forest_rain_commit.rs
+v1-game::it	forest_rain_commit::hour_jump_matches_ordinary_tick_in_rain_and_first_zero_input_tick	cpu	workspace	examples/v1-game/tests/forest_rain_commit.rs
+v1-game::it	forest_rain_commit::redelivering_committed_interval_adds_no_mass_and_refuses_conflict	cpu	workspace	examples/v1-game/tests/forest_rain_commit.rs
 v1-game::it	host_gpu::autonomous_world_page_drives_the_existing_gpu_scene	device	workspace	examples/v1-game/tests/host_gpu.rs
 v1-game::it	host_gpu::committed_ticks_drive_latest_gpu_frame_and_overload_is_explicit	device	workspace	examples/v1-game/tests/host_gpu.rs
 v1-game::it	host_gpu::game_atmosphere_capture_has_visible_finite_pixels	device	workspace	examples/v1-game/tests/host_gpu.rs

@@ -679,8 +679,24 @@ impl GameSetup {
                 )
                 .await;
         }
-        let (rain_world, rain_surface) = if setup.rain == crate::RainSelection::Off {
-            (None, None)
+        #[cfg(feature = "proving")]
+        let forest_rain_mode = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestRain;
+        #[cfg(not(feature = "proving"))]
+        let forest_rain_mode = false;
+        let (rain_world, mut forest_rain_world, rain_surface) = if forest_rain_mode {
+            if setup.content != GameContent::Exit || wetness.is_some() {
+                return Err(FrameError::InvalidState(
+                    "forest rain needs the populated valley and its own wetness field",
+                ));
+            }
+            let (world, surface) = crate::rain::ForestRain::prepare_valley(
+                crate::rain::FOREST_RAIN_FLUX,
+                crate::rain::FOREST_DRYING_FLUX,
+            )
+            .map_err(FrameError::Scene)?;
+            (None, Some(world), Some(surface))
+        } else if setup.rain == crate::RainSelection::Off {
+            (None, None, None)
         } else {
             if setup.content != GameContent::Exit || wetness.is_some() {
                 return Err(FrameError::InvalidState(
@@ -697,7 +713,7 @@ impl GameSetup {
             }
             let (world, surface) =
                 crate::rain::ValleyRain::prepare(setup.rain).map_err(FrameError::Scene)?;
-            (Some(world), Some(surface))
+            (Some(world), None, Some(surface))
         };
         let mut scene = GameScene::scene(config.render_extent, setup)?;
         scene.wetness = wetness;
@@ -733,7 +749,12 @@ impl GameSetup {
         }
         let cloud_sky = cloud_sky_profile(setup, config.render_extent, capabilities);
         let ground = ground_config(setup)?;
-        let weather = clouded_weather(setup, shapes.as_ref(), ground.as_ref())?;
+        let weather = clouded_weather(
+            setup,
+            shapes.as_ref(),
+            ground.as_ref(),
+            forest_rain_world.take(),
+        )?;
         let weather_edits = (rain_world.is_some()
             || weather.is_some()
                 && (ground.is_some() || cfg!(any(target_os = "macos", target_arch = "wasm32"))))
@@ -862,7 +883,10 @@ impl GameSetup {
     pub(crate) fn selected_cloud_sky(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
         let sky = self.clouds.sky_profile(extent)?;
         #[cfg(feature = "proving")]
-        if self.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
+        if matches!(
+            self.cloud_sequence,
+            crate::clouds::WeatherSequence::ForestDay | crate::clouds::WeatherSequence::ForestRain
+        ) {
             // Resolve the grazing beams against the bank before handing
             // them to the shared Sun-path windows. Keep the per-pixel stops.
             return Some(thrum_clouds::SkyProfile {
@@ -954,11 +978,14 @@ fn clouded_weather(
     setup: GameSetup,
     shapes: Option<&crate::PlacedSky>,
     ground: Option<&thrum_clouds::GroundConfig>,
+    forest_rain: Option<crate::rain::ForestRain>,
 ) -> Result<Option<crate::simulation::Weather>, runtime::FrameError> {
     #[cfg(feature = "proving")]
-    if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay
-        && (setup.clouds != crate::CloudSelection::Ground(crate::GroundWeather::ForestMist)
-            || setup.content != GameContent::Exit)
+    if matches!(
+        setup.cloud_sequence,
+        crate::clouds::WeatherSequence::ForestDay | crate::clouds::WeatherSequence::ForestRain
+    ) && (setup.clouds != crate::CloudSelection::Ground(crate::GroundWeather::ForestMist)
+        || setup.content != GameContent::Exit)
     {
         return Err(runtime::FrameError::InvalidState(
             "forest day needs the exit valley and forest-ground resources",
@@ -992,6 +1019,22 @@ fn clouded_weather(
             .map(Some)
             .map_err(|error| runtime::FrameError::World(error.to_string()));
     }
+    #[cfg(feature = "proving")]
+    if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestRain {
+        let ground =
+            ground
+                .filter(|_| shapes.is_none())
+                .ok_or(runtime::FrameError::InvalidState(
+                    "forest rain needs the ground cloud profile",
+                ))?;
+        let rain = forest_rain.ok_or(runtime::FrameError::InvalidState(
+            "forest rain requires transactional valley rain state",
+        ))?;
+        return crate::forest_day::rain_weather(&ground.fog, rain)
+            .map(Some)
+            .map_err(|error| runtime::FrameError::World(error.to_string()));
+    }
+    drop(forest_rain);
     let state = shapes.map_or_else(
         || thrum_cloud_model::State::new(initial, 5.0, 0),
         |placed| placed.state(initial),
@@ -1312,6 +1355,10 @@ impl GameWorld {
     #[cfg(all(target_os = "macos", feature = "proving"))]
     pub(crate) fn inline_authority_hash(&self) -> Option<u64> {
         self.0.inline_authority_hash()
+    }
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fn drain_env_tick_samples(&mut self) -> Vec<serde_json::Value> {
+        self.0.drain_env_tick_samples()
     }
 
     /// Delay before the next inline world deadline.

@@ -38,6 +38,40 @@ pub struct DayEdit {
     pub change: DayChange,
 }
 
+/// One of the five public weather selections for the forest proving ground.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WeatherSelection {
+    /// Clear sky and dry ground, no low mist or fog bank.
+    #[default]
+    Clear,
+    /// Ground-hugging radiative valley mist pooling in hollows.
+    LowMist,
+    /// Advected fog bank obscuring sightlines through the bank.
+    Fog,
+    /// Closed overcast cloud deck with no rain.
+    Overcast,
+    /// Closed overcast storm deck with active vertical precipitation.
+    Rain,
+}
+
+impl WeatherSelection {
+    /// Whether this selection enables vertical precipitation.
+    pub fn raining(self) -> bool {
+        self == Self::Rain
+    }
+
+    /// Lowercase name reported in committed pages and diagnostics.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Clear => "clear",
+            Self::LowMist => "low-mist",
+            Self::Fog => "fog",
+            Self::Overcast => "overcast",
+            Self::Rain => "rain",
+        }
+    }
+}
+
 /// Authored environment controls. Renderer and wall clocks never write them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DayChange {
@@ -51,6 +85,8 @@ pub enum DayChange {
     Sky(Parameters),
     /// Select clear ground or radiatively cooled low mist.
     LowMist(bool),
+    /// Select one of the five public weather presets.
+    Weather(WeatherSelection),
 }
 
 /// Solar endpoints, including persistent markers for consumers that miss a draw.
@@ -62,7 +98,7 @@ pub struct DayPhase {
     cut_epoch: u64,
     held: bool,
     rate: DayRate,
-    mist: bool,
+    weather: WeatherSelection,
 }
 
 impl DayPhase {
@@ -95,7 +131,12 @@ impl DayPhase {
 
     /// Whether the selected weather calls for radiative low mist.
     pub fn low_mist(self) -> bool {
-        self.mist
+        self.weather == WeatherSelection::LowMist
+    }
+
+    /// The accepted public weather selection.
+    pub fn weather(self) -> WeatherSelection {
+        self.weather
     }
 }
 
@@ -125,7 +166,7 @@ impl ForestDay {
                 cut_epoch: 0,
                 held: false,
                 rate: DayRate::Ordinary,
-                mist: false,
+                weather: WeatherSelection::Clear,
             },
         })
     }
@@ -149,7 +190,7 @@ impl ForestDay {
     /// evaluates the same true Sun that the renderer uses, from normalized phase.
     /// # Errors
     /// Invalid or off-tick edits, a nonconsecutive tick or invalid arithmetic leave
-    /// the entire endpoint unchanged. Low mist requires an authored ground model.
+    /// the entire endpoint unchanged. Low mist and fog require an authored ground model.
     pub fn step(
         &mut self,
         tick: u64,
@@ -165,6 +206,7 @@ impl ForestDay {
         };
         let mut jump = false;
         let mut sky = None;
+        let mut weather_edit = None;
         for edit in edits {
             if edit.tick != tick {
                 return Err(Error::Tick);
@@ -179,8 +221,27 @@ impl ForestDay {
                 DayChange::Hold(held) => phase.held = held,
                 DayChange::Rate(rate) => phase.rate = rate,
                 DayChange::Sky(value) if value.valid() => sky = Some(value),
-                DayChange::LowMist(mist) if ground.is_some() => phase.mist = mist,
-                DayChange::Jump(_) | DayChange::Sky(_) | DayChange::LowMist(_) => {
+                DayChange::LowMist(mist) if ground.is_some() => {
+                    phase.weather = if mist {
+                        WeatherSelection::LowMist
+                    } else {
+                        WeatherSelection::Clear
+                    };
+                }
+                DayChange::Weather(selection)
+                    if ground.is_some()
+                        || !matches!(
+                            selection,
+                            WeatherSelection::LowMist | WeatherSelection::Fog
+                        ) =>
+                {
+                    phase.weather = selection;
+                    weather_edit = Some(selection);
+                }
+                DayChange::Jump(_)
+                | DayChange::Sky(_)
+                | DayChange::LowMist(_)
+                | DayChange::Weather(_) => {
                     return Err(Error::Invalid);
                 }
             }
@@ -191,22 +252,40 @@ impl ForestDay {
         }
 
         let mut clouds = (*self.clouds).clone();
-        if let Some(target) = sky {
+        let effective_sky = sky.or_else(|| {
+            weather_edit.map(|selection| {
+                let (coverage, kind) = match selection {
+                    WeatherSelection::Clear => (0.0, 0.66),
+                    WeatherSelection::LowMist | WeatherSelection::Fog => (0.25, 0.66),
+                    WeatherSelection::Overcast | WeatherSelection::Rain => (1.0, 0.0),
+                };
+                Parameters {
+                    coverage,
+                    kind,
+                    wind: clouds.parameters().wind,
+                    time_scale: 1.0,
+                }
+            })
+        });
+        if let Some(target) = effective_sky {
             clouds.set_target(target)?;
         }
-        if phase.mist != self.phase.mist {
-            // Condensate outlines the hollow; the wider air path separates
-            // the distant ridges even where no liquid-water pocket is present.
-            let (amount, moisture, range, spectral_slope) = if phase.mist {
-                (0.8, 1.0, 45_000.0, 1.2)
-            } else {
-                (0.0, 0.0, 244_000.0, 0.0)
+        if (phase.weather != self.phase.weather || weather_edit.is_some())
+            && let Some(ground) = ground
+        {
+            // Radiative rows outline the valley hollows; non-radiative rows
+            // hold the advected fog bank that obscures landmarks along the sightline.
+            let (radiative, bank, moisture, range, spectral_slope) = match phase.weather {
+                WeatherSelection::Clear => (0.0, 0.0, 0.0, 244_000.0, 0.0),
+                WeatherSelection::LowMist => (0.8, 0.0, 1.0, 45_000.0, 1.2),
+                WeatherSelection::Fog => (0.0, 1.0, 0.9, 35_000.0, 0.0),
+                WeatherSelection::Overcast => (0.0, 0.0, 0.25, 80_000.0, 0.4),
+                WeatherSelection::Rain => (0.0, 0.0, 0.7, 35_000.0, 0.2),
             };
             let amounts: Vec<f64> = ground
-                .ok_or(Error::Invalid)?
                 .rows()
                 .iter()
-                .map(|row| if row.radiative { amount } else { 0.0 })
+                .map(|row| if row.radiative { radiative } else { bank })
                 .collect();
             clouds.ground_mut().set_targets(&amounts, moisture, range)?;
             clouds.ground_mut().set_angstrom_target(spectral_slope)?;

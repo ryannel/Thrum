@@ -30,7 +30,18 @@ impl DeviceProfile {
     pub fn limits(self, adapter: &wgpu::Adapter) -> wgpu::Limits {
         match self {
             Self::Native => adapter.limits(),
-            Self::Portable => wgpu::Limits::default(),
+            Self::Portable => {
+                let adapter_limits = adapter.limits();
+                wgpu::Limits {
+                    max_uniform_buffers_per_shader_stage: adapter_limits
+                        .max_uniform_buffers_per_shader_stage
+                        .min(15),
+                    max_sampled_textures_per_shader_stage: adapter_limits
+                        .max_sampled_textures_per_shader_stage
+                        .min(24),
+                    ..Default::default()
+                }
+            }
         }
     }
 }

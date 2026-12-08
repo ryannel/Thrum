@@ -823,7 +823,9 @@ pub async fn create_route_game(
             #[cfg(feature = "proving")]
             cloud_initial_time: weather.initial_time.unwrap_or(0.0),
             #[cfg(feature = "proving")]
-            cloud_sequence: if weather.forest_day {
+            cloud_sequence: if weather.forest_rain {
+                crate::clouds::WeatherSequence::ForestRain
+            } else if weather.forest_day {
                 crate::clouds::WeatherSequence::ForestDay
             } else {
                 crate::clouds::WeatherSequence::Held
@@ -848,6 +850,8 @@ pub async fn create_route_game(
 struct CaptureWeather {
     #[serde(default)]
     forest_day: bool,
+    #[serde(default)]
+    forest_rain: bool,
     preset: Option<String>,
     rate: Option<f64>,
     wind: Option<f64>,

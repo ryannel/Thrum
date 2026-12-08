@@ -5,7 +5,7 @@ mod mirror_bindings;
 use mirror_bindings::MirrorBindings;
 
 use super::{
-    Profile, SURFACE_PASS,
+    Profile, RAIN_STREAKS_PASS, SURFACE_PASS,
     caustics::{Caustics, shafts},
     falls,
     foam::{self, Foam},
@@ -74,6 +74,7 @@ pub(super) struct Prepared {
     pub(super) overlay_depth: Option<Depth>,
     pub(super) query_markers: Option<super::overlay::QueryMarkers>,
     spray: Option<wgpu::RenderPipeline>,
+    rain_streaks: Option<wgpu::RenderPipeline>,
     pub(super) surface_sampled_textures: Option<usize>,
     pub(super) wet_ground: Option<thrum_render::wetness::PreparedWetness>,
     standing_film: bool,
@@ -110,6 +111,7 @@ struct SurfacePipelines {
     film: Option<wgpu::RenderPipeline>,
     overlay: Option<wgpu::RenderPipeline>,
     spray: Option<wgpu::RenderPipeline>,
+    rain_streaks: Option<wgpu::RenderPipeline>,
     underwater: Option<UnderwaterPipelines>,
     lens_shader: Option<thrum_render::runtime::PipelineInput<wgpu::ShaderModule>>,
     caustics: Option<Caustics>,
@@ -168,6 +170,14 @@ fn spray_declaration() -> AfterOpaquePass {
         ..declaration(false)
     }
 }
+fn rain_streaks_declaration() -> AfterOpaquePass {
+    AfterOpaquePass {
+        name: RAIN_STREAKS_PASS.into(),
+        depth: true,
+        write_depth: false,
+        ..declaration(false)
+    }
+}
 impl Prepared {
     fn surface_index(&self) -> usize {
         self.before_lens_history_index()
@@ -196,6 +206,12 @@ impl Prepared {
         self.spray.as_ref().map(|_| self.surface_index() + 1)
     }
 
+    pub(super) fn rain_streaks_index(&self) -> Option<usize> {
+        self.rain_streaks
+            .as_ref()
+            .map(|_| self.surface_index() + usize::from(self.spray.is_some()) + 1)
+    }
+
     pub(super) fn overlay_depth_index(&self) -> Option<usize> {
         self.overlay_depth
             .as_ref()
@@ -209,7 +225,10 @@ impl Prepared {
     }
 
     fn diagnostics_index(&self) -> usize {
-        self.surface_index() + usize::from(self.spray.is_some()) + 1
+        self.surface_index()
+            + usize::from(self.spray.is_some())
+            + usize::from(self.rain_streaks.is_some())
+            + 1
     }
 
     pub(super) fn draw_spray(
@@ -228,6 +247,27 @@ impl Prepared {
         );
         pass.set_bind_group(3, self.render_group(), &[]);
         pass.draw(0..6, 0..Foam::SPRAY_COUNT);
+    }
+
+    pub(super) fn draw_rain_streaks(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &thrum_render::contribution::ContributionFrame,
+    ) {
+        let pipeline = self
+            .rain_streaks
+            .as_ref()
+            .expect("prepared rain streaks pass");
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(
+            2,
+            self.environment
+                .group(frame.exposure_side)
+                .expect("exposure side"),
+            &[],
+        );
+        pass.set_bind_group(3, self.render_group(), &[]);
+        pass.draw(0..6, 0..Rain::STREAK_COUNT);
     }
 
     pub(super) fn draw_overlay(
@@ -520,6 +560,11 @@ impl Prepared {
             let mut spray = spray_declaration();
             spray.accesses.clone_from(&surface_accesses);
             graph.after_opaque.push(spray);
+        }
+        if self.rain_streaks.is_some() {
+            let mut streaks = rain_streaks_declaration();
+            streaks.accesses.clone_from(&surface_accesses);
+            graph.after_opaque.push(streaks);
         }
         if self.overlay.is_some() {
             let mut overlay = overlay_declaration();
@@ -993,6 +1038,7 @@ pub(super) fn new(
             overlay_surf.is_some(),
             overlay_depth.is_some(),
             foam.as_ref().is_some_and(Foam::has_spray),
+            profile.rain_streaks && rain.is_some(),
         ),
     )?;
     let lens_cut = lens_buffers
@@ -1080,6 +1126,7 @@ pub(super) fn new(
         overlay_depth,
         query_markers,
         spray: pipelines.spray,
+        rain_streaks: pipelines.rain_streaks,
         surface_sampled_textures: pipelines.sampled_textures,
         wet_ground: wet_ground.cloned(),
         standing_film,
@@ -1290,9 +1337,10 @@ fn surface_pipelines(
     ),
     first_caustic: Option<usize>,
     (caustic_optics, shafts): (Option<optics::Optics>, bool),
-    (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray): (
+    (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray, rain_streaks): (
         bool,
         Option<&wgpu::BindGroupLayout>,
+        bool,
         bool,
         bool,
         bool,
@@ -1470,6 +1518,8 @@ fn surface_pipelines(
         )
     });
     let spray = spray.then(|| diagnostic(include_str!("crest_spray.wgsl"), SurfaceDraw::Spray));
+    let rain_streaks = rain_streaks
+        .then(|| diagnostic(include_str!("rain_streaks.wgsl"), SurfaceDraw::RainStreaks));
     let film = if let Some(wet) = wet_ground.filter(|_| standing_film || foam.is_some() && shore) {
         let shader = if standing_film {
             let film_source = if surface_gather.is_some() {
@@ -1552,6 +1602,7 @@ fn surface_pipelines(
         film,
         overlay,
         spray,
+        rain_streaks,
         underwater,
         lens_shader,
         caustics,
@@ -1967,6 +2018,7 @@ enum SurfaceDraw<'a> {
         inputs: Option<&'a wgpu::BindGroupLayout>,
     },
     Spray,
+    RainStreaks,
     Lens,
     LensMedium,
 }
@@ -1995,6 +2047,11 @@ fn create_pipeline(
             "water_field_overlay",
         ),
         SurfaceDraw::Spray => (spray_declaration(), "spray_vertex", "spray_fragment"),
+        SurfaceDraw::RainStreaks => (
+            rain_streaks_declaration(),
+            "rain_streak_vertex",
+            "rain_streak_fragment",
+        ),
         SurfaceDraw::Lens => (
             declaration(true),
             "underwater_vertex",
@@ -2008,7 +2065,7 @@ fn create_pipeline(
     };
     let film = matches!(draw, SurfaceDraw::Film { .. });
     let overlay = matches!(draw, SurfaceDraw::Overlay { .. });
-    let spray = matches!(draw, SurfaceDraw::Spray);
+    let spray = matches!(draw, SurfaceDraw::Spray | SurfaceDraw::RainStreaks);
     let underwater = matches!(draw, SurfaceDraw::Lens);
     let lens_medium = matches!(draw, SurfaceDraw::LensMedium);
     let mapped = matches!(

@@ -107,8 +107,10 @@ pub(super) fn record(
     } else {
         CameraRoute::parse(text, camera, tick_hz)
     }?;
-    let forest =
-        crate::selected_setup()?.cloud_sequence == crate::clouds::WeatherSequence::ForestDay;
+    let forest = matches!(
+        crate::selected_setup()?.cloud_sequence,
+        crate::clouds::WeatherSequence::ForestDay | crate::clouds::WeatherSequence::ForestRain
+    );
     if forest {
         driver
             .host_mut()

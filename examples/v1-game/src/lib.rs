@@ -45,7 +45,10 @@ pub use interface_text::InterfaceText;
 #[cfg(feature = "proving")]
 pub mod lent;
 mod rain;
-pub use rain::{RainSelection, RainValleyError, prepare_rain_cooked_valley};
+pub use rain::{
+    FOREST_CLASS, FOREST_DRYING_FLUX, FOREST_RAIN_FLUX, ForestRain, RainSelection, RainValleyError,
+    VALLEY_PRODUCT_REVISIONS, prepare_rain_cooked_valley,
+};
 #[cfg(feature = "proving")]
 pub use rain::{RainWitness, rain_witness_points};
 mod forest_terrain;

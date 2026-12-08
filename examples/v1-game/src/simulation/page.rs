@@ -53,7 +53,21 @@ pub struct PublishedPage(
 impl PublishedPage {
     /// The rain and drying flux for this endpoint, if the valley selected rain.
     pub fn rain(&self) -> Option<thrum_rain_model::Rain> {
-        self.1.as_ref().map(|page| page.record)
+        self.1
+            .as_ref()
+            .map(|page| page.record)
+            .or_else(|| self.forest_rain().map(|rain| rain.page().record))
+    }
+
+    /// Transactional forest rain state committed with this world page.
+    pub fn forest_rain(&self) -> Option<&crate::rain::ForestRain> {
+        self.weather_component()?.forest_rain()
+    }
+
+    pub(crate) fn rain_page(&self) -> Option<&crate::rain::RainPage> {
+        self.1
+            .as_ref()
+            .or_else(|| self.forest_rain().map(crate::rain::ForestRain::page))
     }
 
     /// Weather from this exact committed page, absent when clouds are disabled.

@@ -71,6 +71,8 @@ pub enum WeatherSequence {
     MistSweep,
     /// Drive the forest proving ground through its shared world-tick route.
     ForestDay,
+    /// Drive the five-selection forest rain and timing proving-ground route.
+    ForestRain,
     /// Turn the selected wind 90 degrees after ten seconds.
     WindTurn,
 }
@@ -79,7 +81,7 @@ pub enum WeatherSequence {
 impl WeatherSequence {
     pub(crate) fn target(self, initial: Parameters, seconds: f64) -> Parameters {
         match self {
-            Self::Held | Self::MistSweep | Self::ForestDay => initial,
+            Self::Held | Self::MistSweep | Self::ForestDay | Self::ForestRain => initial,
             Self::WindTurn => Parameters {
                 wind: if seconds < 10.0 {
                     initial.wind

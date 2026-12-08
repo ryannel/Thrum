@@ -10,6 +10,7 @@ mod canopy;
 mod error;
 mod fill;
 mod ground;
+mod interval;
 mod look;
 mod rings;
 mod state;
@@ -22,6 +23,7 @@ pub use ground::{
     Flow, GroundClass, GroundStores, MAX_CLASSES, REACHES, Store, WetPoint, Wetness, band_fill,
     band_step, reach_weights, relief_share, shore_fill, sky_share, wetness, wetness_at,
 };
+pub use interval::{ApplyOutcome, RainExchange, RainInterval, RainReceipt, StreamCursor};
 pub use look::{FILM_REFLECTANCE, Material, porosity, wet_albedo, wet_look};
 pub use rings::{Raindrop, Ring, RingProfile, Water, Wavenumbers, drops_over, marshall_palmer};
 pub use tree::{Ground, Node, SmallHollow, Tree};

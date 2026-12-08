@@ -6,7 +6,8 @@ mod page;
 mod rules;
 mod types;
 mod weather;
-pub(crate) use weather::{SolarTime, Weather};
+pub(crate) use weather::SolarTime;
+pub use weather::Weather;
 
 use std::mem::size_of;
 
@@ -133,7 +134,7 @@ fn setup(
             id: SIMULATE,
             stage: Stage::Simulate,
             accesses: vec![component(position, Write), component(velocity, Read)],
-            after: vec![],
+            after: weather_key.map(|_| WEATHER).into_iter().collect(),
         },
         SystemSpec {
             id: RESOLVE,
@@ -373,7 +374,11 @@ impl Simulation {
         Self::selected(epoch, config, false, false)
     }
 
-    pub(crate) fn new_clouded(epoch: WorldEpoch, config: SimConfig) -> Result<Self, SimError> {
+    /// Build a V1 simulation with the transactional weather component registered.
+    ///
+    /// # Errors
+    /// Invalid capacity, movement speed or schedule declaration.
+    pub fn new_clouded(epoch: WorldEpoch, config: SimConfig) -> Result<Self, SimError> {
         Self::selected(epoch, config, true, false)
     }
 
@@ -413,6 +418,14 @@ impl Simulation {
     /// Last complete world tick.
     pub fn tick(&self) -> u64 {
         self.runtime.tick()
+    }
+    /// Environment CPU time in microseconds for the last committed weather rule step.
+    #[cfg(feature = "proving")]
+    pub(crate) fn last_weather_cpu_us(&self) -> f64 {
+        self.rules
+            .weather
+            .as_ref()
+            .map_or(0.0, |permits| permits.last_step_us())
     }
     /// Diagnostic count of committed ticks whose mover kernel ran on the
     /// Rayon pool, replayed ticks included. Not authority: never captured.

@@ -3,8 +3,9 @@ struct RainSurface {
     canopy: vec4<f32>,
     grid: vec4<u32>,
     footprint_scale: vec4<f32>,
+    streak: vec4<f32>,
 }
-@group(3) @binding(19) var<uniform> rain: RainSurface;
+@group(3) @binding(19) var<storage, read> rain: RainSurface;
 @group(3) @binding(20) var rain_columns: texture_2d<f32>;
 
 fn rain_exposure(point: vec2<f32>, level: f32) -> f32 {

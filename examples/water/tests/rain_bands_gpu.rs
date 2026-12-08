@@ -170,10 +170,11 @@ fn surface_gain_uses_depth_and_the_soft_roof_edge() {
     let mut settings = bytemuck::cast_slice(&[1.28_f32, 2.1, 0.0, 0.001, 0.0, 0.0, 1.0, 0.2]).to_vec();
     settings.extend_from_slice(bytemuck::cast_slice(&[1u32, 1, responses, 1]));
     settings.extend_from_slice(bytemuck::cast_slice(&[1.0_f32, 1.0, 0.0, 0.0]));
+    settings.extend_from_slice(bytemuck::cast_slice(&[0.0_f32, 0.0, 0.0, 0.0]));
     let buffer = |label, contents, usage| device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some(label), contents, usage,
     });
-    let uniform = buffer("rain gain settings", &settings, wgpu::BufferUsages::UNIFORM);
+    let uniform = buffer("rain gain settings", &settings, wgpu::BufferUsages::STORAGE);
     let extent = wgpu::Extent3d { width: 1, height, depth_or_array_layers: 1 };
     let canopy = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("rain gain columns"), size: extent,

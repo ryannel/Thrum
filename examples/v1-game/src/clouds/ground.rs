@@ -158,6 +158,7 @@ pub(crate) fn for_content(
             16.0,
             0.0,
         ),
+        GroundWeather::ForestMist => ([-60.0, -25.0], [180.0, 140.0], 110.0, 28.0, 0.12),
         _ => ([bank_centre_x, 8.0], [60.0, 47.0], 32.0, 11.0, 0.08),
     };
     let profile = GroundProfile {

@@ -53,7 +53,11 @@ impl WorldControls {
 }
 
 /// The world lane and the controlled actor its published pages are read for.
-pub(crate) struct WorldClient(WorldLane<ClockedWorld<GameRules>>, StableId);
+pub(crate) struct WorldClient(
+    WorldLane<ClockedWorld<GameRules>>,
+    StableId,
+    #[cfg(feature = "proving")] std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
+);
 
 impl WorldClient {
     pub(super) fn start(
@@ -71,10 +75,25 @@ impl WorldClient {
     ) -> Result<(Self, WorldControls), String> {
         let initial_controls = driver.held_controls();
         let controlled = driver.controlled_id();
+        #[cfg(feature = "proving")]
+        let env_tick_samples = std::sync::Arc::clone(&driver.world.game().env_tick_samples);
         let (lane, controls) =
             WorldLane::start_with_clock(driver.world, initial_controls, now, wake)
                 .map_err(|error| error.to_string())?;
-        Ok((Self(lane, controlled), WorldControls(controls)))
+        Ok((
+            Self(
+                lane,
+                controlled,
+                #[cfg(feature = "proving")]
+                env_tick_samples,
+            ),
+            WorldControls(controls),
+        ))
+    }
+
+    #[cfg(all(feature = "proving", target_os = "macos"))]
+    pub(super) fn drain_env_tick_samples(&self) -> Vec<serde_json::Value> {
+        std::mem::take(&mut self.2.lock().expect("env tick samples"))
     }
 
     pub(super) fn poll(&mut self, now: Duration) -> Result<WorldAdvance, String> {

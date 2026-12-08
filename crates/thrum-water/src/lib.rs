@@ -44,6 +44,8 @@ use thrum_water_model::Map;
 
 /// The surface pass's timing name.
 pub const SURFACE_PASS: &str = "water surface";
+/// The view-local falling rain streaks pass's timing name.
+pub const RAIN_STREAKS_PASS: &str = "rain streaks";
 /// Rain depth and canopy evaluator used by the surface and its conformance tests.
 pub const RAIN_GAIN_WGSL: &str =
     concat!(include_str!("canopy.wgsl"), include_str!("rain_gain.wgsl"),);
@@ -94,6 +96,8 @@ pub struct Profile {
     pub fine_interaction: bool,
     /// Maximum renewal period of carried detail in a current. None selects four seconds.
     pub carriage_period: Option<std::time::Duration>,
+    /// Draw view-local falling rain streaks from the committed rain interval and shelter.
+    pub rain_streaks: bool,
 }
 
 /// Invalid water configuration or unavailable preparation dependency.
@@ -1715,6 +1719,15 @@ impl SceneContribution for Water {
             if p.spray_index() == Some(index) {
                 if self.recorded_crest.active() {
                     p.draw_spray(pass, frame);
+                }
+                return;
+            }
+            if p.rain_streaks_index() == Some(index) {
+                if p.rain
+                    .as_ref()
+                    .is_some_and(|rain| rain.streak_intensity() > 0.0)
+                {
+                    p.draw_rain_streaks(pass, frame);
                 }
                 return;
             }

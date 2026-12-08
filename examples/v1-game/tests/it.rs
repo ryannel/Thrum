@@ -18,6 +18,7 @@ mod effect_display_phase_gpu;
 mod effect_resume_gpu;
 mod effect_state_gpu;
 mod exit_scene_gpu;
+mod forest_rain_commit;
 mod host_gpu;
 mod lent_products_gpu;
 mod sprite_launch;

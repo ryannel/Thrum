@@ -89,6 +89,7 @@ pub(super) fn run(
             | "exit-route"
             | "forest-route"
             | "forest-day"
+            | "forest-rain"
             | "exit-drift"
             | "exit-stop"
             | "rain-shower"
@@ -666,7 +667,7 @@ fn requested_route(scenario: &str) -> Result<Option<Value>, String> {
 fn is_route(scenario: &str) -> bool {
     matches!(
         scenario,
-        "route" | "clouds-route" | "exit-route" | "forest-route" | "forest-day"
+        "route" | "clouds-route" | "exit-route" | "forest-route" | "forest-day" | "forest-rain"
     )
 }
 
@@ -1034,8 +1035,10 @@ async fn record(
         && crate::content::launch_value("THRUM_SPRITE_PASS_TIMING").as_deref() == Ok("1");
     let observer_pass_timings = matches!(capture_output, RuntimeCaptureOutput::ObserverOnly)
         && crate::content::launch_value("THRUM_CAPTURE_PASS_TIMINGS").as_deref() == Ok("on");
-    let measure_passes =
-        !(elapsed_observation || target_wind) || sprite_scroll_timings || observer_pass_timings;
+    let measure_passes = !(elapsed_observation || target_wind)
+        || sprite_scroll_timings
+        || observer_pass_timings
+        || scenario == "forest-rain";
     if !measure_passes {
         driver.set_timing_requested(false);
     }
@@ -1084,9 +1087,13 @@ async fn record(
     let writer = capture
         .then(|| start_writer(scenario, encoding, disk_limit, recovery_mode))
         .transpose()?;
-    let forest = scenario == "forest-day";
+    let forest = matches!(scenario, "forest-day" | "forest-rain");
     let route = requested_route(scenario)?;
-    let dawn_tick = crate::forest_day::DAWN_TICK;
+    let dawn_tick = if scenario == "forest-rain" {
+        crate::forest_day::RAIN_SKIP_TICK
+    } else {
+        crate::forest_day::DAWN_TICK
+    };
     if forest {
         let authored_dawn = route.as_ref().and_then(|route| {
             let origin = route["origin_tick"].as_u64()?;
@@ -1568,6 +1575,7 @@ fn is_motion_capture(scenario: &str) -> bool {
             "exit-route"
                 | "forest-route"
                 | "forest-day"
+                | "forest-rain"
                 | "rain-shower"
                 | "sprites-status"
                 | "sprites-menu"
@@ -1607,7 +1615,7 @@ fn capture_game(
     let mut game = super::capture_game_with_route_limit(
         matches!(
             scenario,
-            "clouds-route" | "exit-route" | "forest-route" | "forest-day"
+            "clouds-route" | "exit-route" | "forest-route" | "forest-day" | "forest-rain"
         ),
         Some(cooked),
     )?;
@@ -1961,7 +1969,7 @@ fn scenario_bounds(scenario: &str, recovery: super::NativeRecovery) -> (f64, f64
         "clouds-dusk" => (14.5, 14.0, f64::INFINITY),
         "clouds-route" => (34.5, 0.0, f64::INFINITY),
         "exit-route" | "forest-route" => (32.0, 0.0, f64::INFINITY),
-        "forest-day" => (20.0, 0.0, f64::INFINITY),
+        "forest-day" | "forest-rain" => (20.0, 0.0, f64::INFINITY),
         "sun-settle" | "sun-cut" | "sun-motion" => (5.0, 4.0, 4.0),
         "exit-drift" | "sprites-field" => (25.0, 23.0, 23.0),
         "content-edits" => (13.0, 12.0, 12.0),
@@ -2016,6 +2024,7 @@ fn capture_mode(scenario: &str) -> Result<String, String> {
                     | "clouds-dusk"
                     | "exit-route"
                     | "forest-day"
+                    | "forest-rain"
                     | "exit-drift"
                     | "sprites-field"
                     | "sprites-field-cost"

@@ -10,11 +10,12 @@ const control = query.get('control');
 const source = query.get('source') ?? 'sdr';
 const governed = query.get('governor') === 'on';
 const exitRecord = query.get('exit-record');
-const forestDay = query.get('forest-day') === 'on';
+const forestRain = query.get('forest-day') === 'rain';
+const forestDay = query.get('forest-day') === 'on' || forestRain;
 const solarWindow = query.has('solar-window') ? JSON.parse(query.get('solar-window')) : null;
 const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
-const detailedRecord = exitRecord || frameCost === 'detailed';
+const detailedRecord = exitRecord || frameCost === 'detailed' || forestRain;
 const scene = query.get('scene') ?? 'day';
 const forest = scene === 'forest';
 const spriteScroll = scene === 'sprites-scroll';
@@ -125,7 +126,7 @@ async function runCapture() {
   }
   record.diagnostic_clouds = query.get('diagnostic-clouds') === 'on';
   if (clouds !== 'off') record.clouds = clouds;
-  const cloudWeather = forestDay ? {forest_day: true} : view ? {
+  const cloudWeather = forestRain ? {forest_rain: true} : forestDay ? {forest_day: true} : view ? {
     preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
     placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;

@@ -62,6 +62,24 @@ impl WorldPort {
         }
     }
 
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fn drain_env_tick_samples(&mut self) -> Vec<serde_json::Value> {
+        match self {
+            Self::Inline(driver) => std::mem::take(
+                &mut driver
+                    .world
+                    .game()
+                    .env_tick_samples
+                    .lock()
+                    .expect("env tick samples"),
+            ),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Threaded(client) => client.drain_env_tick_samples(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Starting => Vec::new(),
+        }
+    }
+
     pub(super) fn tick(&self) -> u64 {
         match self {
             Self::Inline(driver) => driver.tick(),
@@ -308,6 +326,10 @@ pub(super) struct GameRules {
     weather_edits: Option<super::WeatherEdits>,
     #[cfg(feature = "proving")]
     forest_day: bool,
+    #[cfg(feature = "proving")]
+    forest_rain: bool,
+    #[cfg(feature = "proving")]
+    pub(super) env_tick_samples: std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
     rain: Option<crate::rain::ValleyRain>,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     menu: Option<crate::interface_menu::MenuView>,
@@ -361,6 +383,7 @@ impl WorldDriver {
         #[cfg(feature = "proving")]
         {
             game.forest_day = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay;
+            game.forest_rain = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestRain;
         }
         game.rain = rain;
         Ok(driver)
@@ -401,6 +424,10 @@ impl WorldDriver {
             weather_edits: None,
             #[cfg(feature = "proving")]
             forest_day: false,
+            #[cfg(feature = "proving")]
+            forest_rain: false,
+            #[cfg(feature = "proving")]
+            env_tick_samples: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
             rain: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             menu: None,
@@ -627,6 +654,8 @@ impl WorldGame for GameRules {
         #[cfg(feature = "proving")]
         if self.forest_day {
             crate::forest_day::edits(self.sim.tick().saturating_add(1), &mut commands);
+        } else if self.forest_rain {
+            crate::forest_day::rain_edits(self.sim.tick().saturating_add(1), &mut commands);
         }
         let weather = self
             .weather_edits
@@ -647,6 +676,28 @@ impl WorldGame for GameRules {
                 operation: "simulation step",
                 source,
             })?;
+        #[cfg(feature = "proving")]
+        if self.forest_day || self.forest_rain {
+            let env_cpu_us = self.sim.last_weather_cpu_us();
+            let tick = self.sim.tick();
+            if let Ok(page) = self.sim.published_page()
+                && let Some(phase) = page.forest_phase()
+            {
+                let rain_flux = page.forest_rain().map_or(0.0, |r| r.page().record.flux);
+                self.env_tick_samples
+                    .lock()
+                    .expect("env tick samples")
+                    .push(serde_json::json!({
+                        "tick": tick,
+                        "env_cpu_us": env_cpu_us,
+                        "weather": phase.weather().name(),
+                        "held": phase.held(),
+                        "preset": format!("{:?}", phase.rate()),
+                        "phase": phase.sample(1.0),
+                        "rain_flux": rain_flux,
+                    }));
+            }
+        }
         if let Some(rain) = &mut self.rain {
             rain.step(self.sim.tick(), weather.rain);
         }

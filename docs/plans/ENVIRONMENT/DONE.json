@@ -103,7 +103,7 @@
     {
       "id": "WP2",
       "name": "Watch rain cross the ground and leave it wet",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "PUDDLES:WP6",
         "WATERS:WP9"
@@ -115,8 +115,8 @@
           "statement": "Public edits select clear, low mist, fog, overcast and rain on the proving ground. The accepted selection and the view distinguish low mist from fog, and the exposed bank stays wet after the shower stops.",
           "target": "mac-metal",
           "inspect": "Run the recorded edits on Mac using T2 fixed and realtime output at normal viewing size. 1. Does the changing weather, including the shower on the bank, read as mountain weather in Red Dead Redemption 2? 2. At the accepting tick for each of the five edits, does the committed page report the requested selection? 3. From the same pose at the same solar hour, does low mist pool below a visible landmark while the fog bank obscures that landmark along the sightline? 4. Switch from overcast to rain and back, then accelerate the day. Are falling drops visible against the ground and upright shelter, with rings and darkening where exposed? Do the drops stop while pools and sheen persist?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/visual-assessment.md",
           "verdict": "",
           "review": ""
         },
@@ -125,8 +125,8 @@
           "statement": "Public edits select clear, low mist, fog, overcast and rain on the proving ground. The accepted selection and the view distinguish low mist from fog, and the exposed bank stays wet after the shower stops.",
           "target": "chrome-webgpu",
           "inspect": "Run the recorded edits on hardware Chrome using T2 fixed and realtime output at normal viewing size. 1. Does the changing weather, including the shower on the bank, read as mountain weather in Red Dead Redemption 2? 2. At the accepting tick for each of the five edits, does the committed page report the requested selection? 3. From the same pose at the same solar hour, does low mist pool below a visible landmark while the fog bank obscures that landmark along the sightline? 4. Switch from overcast to rain and back, then accelerate the day. Are falling drops visible against the ground and upright shelter, with rings and darkening where exposed? Do the drops stop while pools and sheen persist?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/visual-assessment.md",
           "verdict": "",
           "review": ""
         },
@@ -135,8 +135,8 @@
           "statement": "For one wet tick on exposed dry ground and under half-transmitting canopy, the first ground receipts are respectively the full and half incident masses on equal projected areas. The canopy sink receives the withheld half. Falling drops read the same committed rain and shelter.",
           "target": "mac-metal",
           "ask": "Trace both receipts before infiltration and runoff, from the incident interval through the PUDDLES partition. Does the view-local streak pass use that interval and the same shelter at drop height, including when the next committed interval switches the source off?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/WP2.3.md",
           "verdict": "",
           "review": ""
         },
@@ -145,8 +145,8 @@
           "statement": "Fail a wet tick carrying an hour jump after staging its rain receipt. The world tick, source endpoint, receiver stores, exchange ledger and stream cursor/digest stay at the prior commit. Retrying, succeeding on the first attempt and replaying from the checkpoint agree on all five. Redelivering the interval adds no mass. With the same rain and drying inputs, a jump delivers the same receipt and store changes as one ordinary tick, both in rain and on the first zero-input tick over wet ground. Guard: the headless world-commit and replay test.",
           "target": "mac-metal",
           "check": "rg -q 'mod forest_rain_commit;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^forest_rain_commit::/)' --no-tests=fail",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/WP2.4.md",
           "verdict": "",
           "review": ""
         },
@@ -156,8 +156,8 @@
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/ENVIRONMENT/WP2/check_timings.py mac-metal",
           "ask": "Do the recorded CPU and GPU samples cover the named transitions on this target, with only a CPU tick on the skipped draw, and pass the project tripwire for missing measurements or collapse under the recorded load?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/timings.md",
           "verdict": "",
           "review": ""
         },
@@ -167,8 +167,8 @@
           "target": "chrome-webgpu",
           "check": "python3 .orchestrate/evidence/ENVIRONMENT/WP2/check_timings.py chrome-webgpu",
           "ask": "Do the recorded CPU and GPU samples cover the named transitions on this target, with only a CPU tick on the skipped draw, and pass the project tripwire for missing measurements or collapse under the recorded load?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/timings.md",
           "verdict": "",
           "review": ""
         }

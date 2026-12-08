@@ -57,8 +57,8 @@ if (!['sdr', 'scene-linear'].includes(args.source) || (args.source === 'scene-li
 if (!['day', 'night', 'noon', 'exit', 'forest', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(args.scene)) throw new Error('Unknown route scene');
 if (!['off', 'on'].includes(args['wasm-receipt'])) throw new Error('Invalid Wasm receipt option');
 if (!['100', '67'].includes(args['forest-scale']) ||
-    !['on', 'off'].includes(args['forest-day']) ||
-    (args['forest-day'] === 'on' && (args.scene !== 'exit' ||
+    !['on', 'rain', 'off'].includes(args['forest-day']) ||
+    (args['forest-day'] !== 'off' && (args.scene !== 'exit' ||
       args.clouds !== 'forest-ground' || !args['route-file'] || args.control !== 'ordinary' || args.reconstruction !== 'taau' || args.governor !== 'off'))) {
   throw new Error('Forest day requires the exit valley route, forest-ground, ordinary controls and fixed-scale TAAU');
 }
@@ -395,7 +395,7 @@ try {
       const state = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.waiting', returnByValue: true }, sessionId);
       if (state.result.value === 'destroy-pending') { await destroyActualDevice(cdp, sessionId, undefined, () => {}); destroyed = true; }
     }
-    if (frameCost !== 'off' || exitRecord !== 'off' || forest || args['forest-day'] === 'on') {
+    if (frameCost !== 'off' || exitRecord !== 'off' || forest || args['forest-day'] !== 'off') {
       // Long observer receipts can exceed a single DevTools message. Freeze
       // the completed page result and transfer it in bounded chunks.
       const size = await cdp.call('Runtime.evaluate', {
@@ -419,7 +419,7 @@ try {
     }
     const r = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.done ? JSON.stringify(window.thrumCapture) : null', returnByValue: true }, sessionId);
     return r.result.value ? JSON.parse(r.result.value) : undefined;
-  }, args['forest-day'] === 'on' && args.mode === 'fixed' ? 270000 : 180000, 'submitted-output route');
+  }, args['forest-day'] !== 'off' && args.mode === 'fixed' ? 270000 : 180000, 'submitted-output route');
   manifest.load_after = loadavg();
   if (frameCost !== 'off') {
     const clock = await cdp.call('Runtime.evaluate', {

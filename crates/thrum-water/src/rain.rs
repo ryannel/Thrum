@@ -27,6 +27,7 @@ struct RainSurface {
     canopy: [f32; 4],
     grid: [u32; 4],
     footprint_scale: [f32; 4],
+    streak: [f32; 4],
 }
 pub(super) struct Rain {
     pub(super) bands: Bands,
@@ -40,12 +41,19 @@ pub(super) struct Rain {
     recorded_time: f64,
     pub(super) pending: bool,
     active: bool,
+    streak_intensity: f32,
     pub(super) recorded_drops: [usize; 2],
 }
 
 impl Rain {
+    pub(super) const STREAK_COUNT: u32 = 3200;
+
     pub(super) fn active(&self) -> bool {
         self.active
+    }
+
+    pub(super) fn streak_intensity(&self) -> f32 {
+        self.streak_intensity
     }
 
     #[expect(
@@ -126,7 +134,7 @@ impl Rain {
         let surface = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("rain surface settings"),
             size: size_of::<RainSurface>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let [a, b] = model.profile().patches;
@@ -146,6 +154,7 @@ impl Rain {
                 code as f32,
                 depth_start as f32,
             ],
+            streak: [0.0; 4],
         };
         Ok(Self {
             bands: Bands::in_cascades(device, model, cascades)
@@ -159,6 +168,7 @@ impl Rain {
             last_time: None,
             pending: false,
             active: false,
+            streak_intensity: 0.0,
             recorded_time: 0.0,
             recorded_drops: [0; 2],
         })
@@ -167,7 +177,7 @@ impl Rain {
     pub(super) fn bindings() -> [wgpu::BindGroupLayoutEntry; 3] {
         let stages = wgpu::ShaderStages::VERTEX_FRAGMENT;
         [
-            binding::uniform(19, stages, 0),
+            binding::storage(19, stages, true, 0),
             binding::texture(
                 20,
                 stages,
@@ -223,10 +233,29 @@ impl Rain {
         }
         self.active = active;
         self.recorded_time = time;
+        let current_flux = rain.map_or(0.0, |model| {
+            let history = model.history();
+            history.rate(history.last)
+        });
+        let reference_flux = rain.map_or(60.0 / 3600.0, |model| {
+            model
+                .table()
+                .scheduled
+                .last()
+                .map_or(60.0 / 3600.0, |row| row[0])
+                .max(1e-6)
+        });
+        let streak_intensity = if current_flux > 0.0 {
+            ((current_flux / reference_flux) as f32).clamp(0.0, 2.0)
+        } else {
+            0.0
+        };
+        self.streak_intensity = streak_intensity;
         self.settings.grid[3] = u32::from(active);
         self.settings.lengths[2] = live.map_or(0.0, |model| model.moments(time) as f32);
         self.settings.lengths[3] =
             live.map_or(0.0, |model| (4.0 * model.variance(time).sqrt()) as f32);
+        self.settings.streak = [streak_intensity, time as f32, 1.4, 0.3];
         queue.write_buffer(&self.surface, 0, bytemuck::bytes_of(&self.settings));
     }
 
@@ -260,7 +289,14 @@ mod tests {
         records::named(
             "rain surface",
             &records::declarations(crate::RAIN_GAIN_WGSL),
-            &[record!(RainSurface, lengths, canopy, grid, footprint_scale)],
+            &[record!(
+                RainSurface,
+                lengths,
+                canopy,
+                grid,
+                footprint_scale,
+                streak
+            )],
         );
     }
 }

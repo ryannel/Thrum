@@ -940,12 +940,15 @@ impl GameScene {
                 if setup.valley_stars {
                     let catalogue = &star_catalogue::HARVARD;
                     #[cfg(feature = "proving")]
-                    let catalogue =
-                        if setup.cloud_sequence == crate::clouds::WeatherSequence::ForestDay {
-                            &star_catalogue::FOREST_NIGHT
-                        } else {
-                            catalogue
-                        };
+                    let catalogue = if matches!(
+                        setup.cloud_sequence,
+                        crate::clouds::WeatherSequence::ForestDay
+                            | crate::clouds::WeatherSequence::ForestRain
+                    ) {
+                        &star_catalogue::FOREST_NIGHT
+                    } else {
+                        catalogue
+                    };
                     scene.star_catalogue = Some(catalogue);
                 }
                 scene
@@ -1167,7 +1170,7 @@ impl SceneSource<PublishedPage> for GameScene {
         }
     }
     fn extract(&self, into: &mut RenderExtractor, page: &PublishedPage) -> ExtractReport {
-        if let Some((surface, rain)) = self.rain.as_ref().zip(page.1.as_ref()) {
+        if let Some((surface, rain)) = self.rain.as_ref().zip(page.rain_page()) {
             surface.borrow_mut().publish(rain);
         }
         if let Some(input) = &self.cloud_input

@@ -1,12 +1,16 @@
 //! Shared proving-ground inputs, independent of presentation and host cadence.
 use std::sync::Arc;
-use thrum_cloud_model::{DayChange, DayEdit, DayRate, Ground, GroundState, Parameters, State};
+use thrum_cloud_model::{
+    DayChange, DayEdit, DayRate, Ground, GroundState, Parameters, State, WeatherSelection,
+};
 
 use crate::simulation::{Command, Weather};
 
 const START: f64 = 16.4 / 24.0;
+const RAIN_START: f64 = 16.0 / 24.0;
 const WIND: [f64; 2] = [2.0, 0.0];
 pub(crate) const DAWN_TICK: u64 = 411;
+pub(crate) const RAIN_SKIP_TICK: u64 = 416;
 
 pub(crate) fn weather(ground: &Arc<Ground>) -> Result<Weather, thrum_cloud_model::Error> {
     let mut state = State::new(sky(0.0), 12.0, 0)?;
@@ -16,6 +20,19 @@ pub(crate) fn weather(ground: &Arc<Ground>) -> Result<Weather, thrum_cloud_model
         244_000.0,
     )?);
     Weather::forest(state, Arc::clone(ground), START)
+}
+
+pub(crate) fn rain_weather(
+    ground: &Arc<Ground>,
+    rain: crate::rain::ForestRain,
+) -> Result<Weather, thrum_cloud_model::Error> {
+    let mut state = State::new(sky(0.0), 0.7, 0)?;
+    state.set_ground(GroundState::new(
+        vec![0.0; ground.rows().len()],
+        0.0,
+        244_000.0,
+    )?);
+    Weather::forest_with_rain(state, Arc::clone(ground), RAIN_START, Some(rain))
 }
 
 fn sky(coverage: f64) -> Parameters {
@@ -61,12 +78,46 @@ pub(crate) fn edits(tick: u64, out: &mut Vec<Command>) {
     );
 }
 
+pub(crate) fn rain_edits(tick: u64, out: &mut Vec<Command>) {
+    use DayChange::{Hold, Jump, Rate, Weather as Select};
+    let changes: &[DayChange] = match tick {
+        35 => &[Hold(true), Select(WeatherSelection::Clear)],
+        45 => &[Select(WeatherSelection::LowMist)],
+        100 => &[Select(WeatherSelection::Fog)],
+        165 => &[Select(WeatherSelection::Overcast)],
+        210 => &[Select(WeatherSelection::Rain)],
+        315 => &[
+            Select(WeatherSelection::Overcast),
+            Hold(false),
+            Rate(DayRate::TimeLapse),
+        ],
+        375 => &[
+            Select(WeatherSelection::Rain),
+            Jump(23.5 / 24.0),
+            Rate(DayRate::Fastest),
+        ],
+        RAIN_SKIP_TICK => &[
+            Select(WeatherSelection::Overcast),
+            Jump(15.5 / 24.0),
+            Rate(DayRate::Ordinary),
+        ],
+        _ => &[],
+    };
+    out.extend(
+        changes
+            .iter()
+            .copied()
+            .map(|change| Command::EditForestDay(DayEdit { tick, change })),
+    );
+}
+
 /// Snapshot only, including the actual engine Sun sampler and the cloud/aerosol
 /// values fed by GameScene extraction. Does not advance or predict the world.
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(crate) fn observe(world: &mut crate::host::GameWorld) -> serde_json::Value {
     use serde_json::json;
     use thrum_render::runtime::FrameWorld as _;
+    let env_tick_samples = world.drain_env_tick_samples();
     let Ok(publication) = world.publication() else {
         return serde_json::Value::Null;
     };
@@ -80,6 +131,23 @@ pub(crate) fn observe(world: &mut crate::host::GameWorld) -> serde_json::Value {
         reason = "matches the actual Sun sampler precision"
     )]
     let sun = crate::clouds::ground::sun(phase.sample(1.0) as f32, tick, 1.0);
+    let rain = page.forest_rain().map(|rain| {
+        let ex = rain.exchange();
+        let receipt = ex.last_receipt();
+        let cursor = ex.cursor();
+        let open = ex.stores().store(0, 0);
+        json!({
+            "flux": rain.page().record.flux,
+            "drying": rain.page().record.drying,
+            "incident_kg": receipt.incident_kg,
+            "canopy_sink_kg": receipt.canopy_sink_kg,
+            "first_receiver_kg": receipt.first_receiver_kg,
+            "cursor_tick": cursor.applied_tick,
+            "stream_digest": cursor.stream_digest,
+            "open_surface_m": open.surface,
+            "open_pores_fill": open.fill,
+        })
+    });
     json!({
         "tick": tick,
         "phase_previous": phase.sample(0.0),
@@ -88,15 +156,19 @@ pub(crate) fn observe(world: &mut crate::host::GameWorld) -> serde_json::Value {
         "cut_epoch": phase.cut_epoch(),
         "held": phase.held(),
         "preset": format!("{:?}", phase.rate()),
+        "weather": phase.weather().name(),
         "travel": cloud.travel(),
         "cloud_evolution": cloud.time(),
         "wind": cloud.parameters().wind,
         "coverage": cloud.parameters().coverage,
         "cooling": cloud.ground().cooling(),
         "mist": cloud.ground().amount(0, true),
+        "fog_bank": cloud.ground().amount(1, false),
         "haze_range": cloud.ground().visual_range(),
         "sun": sun.toward_sun.map(f32::to_bits),
         "lux": sun.top_illuminance_lux,
         "celestial_basis": sun.equatorial_to_world.map(|axis| axis.map(f32::to_bits)),
+        "rain": rain,
+        "env_tick_samples": env_tick_samples,
     })
 }

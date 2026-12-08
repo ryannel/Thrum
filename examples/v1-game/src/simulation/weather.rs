@@ -11,8 +11,9 @@ use thrum_core::{
     },
 };
 
+/// Transactional weather component owned by the V1 simulation world.
 #[derive(Clone, PartialEq)]
-pub(crate) struct Weather {
+pub struct Weather {
     model: WeatherModel,
     demo: Option<crate::clouds::PlacementDemo>,
     #[cfg(feature = "proving")]
@@ -22,8 +23,11 @@ pub(crate) struct Weather {
 #[derive(Clone, PartialEq)]
 enum WeatherModel {
     Legacy(Arc<thrum_cloud_model::State>, Option<GroundDay>),
-    #[cfg_attr(not(feature = "proving"), allow(dead_code))]
-    Forest(ForestDay, Arc<thrum_cloud_model::Ground>),
+    Forest(
+        ForestDay,
+        Arc<thrum_cloud_model::Ground>,
+        Option<Arc<crate::rain::ForestRain>>,
+    ),
 }
 
 impl Weather {
@@ -50,30 +54,50 @@ impl Weather {
         self
     }
 
-    #[cfg(feature = "proving")]
-    pub(crate) fn forest(
+    /// Construct a forest day weather component with optional transactional rain.
+    ///
+    /// # Errors
+    /// Rejects a phase outside `[0, 1)`.
+    pub fn forest_with_rain(
         state: thrum_cloud_model::State,
         fog: Arc<thrum_cloud_model::Ground>,
         phase: f64,
+        rain: Option<crate::rain::ForestRain>,
     ) -> Result<Self, thrum_cloud_model::Error> {
         Ok(Self {
-            model: WeatherModel::Forest(ForestDay::new(state, phase)?, fog),
+            model: WeatherModel::Forest(ForestDay::new(state, phase)?, fog, rain.map(Arc::new)),
             demo: None,
             #[cfg(feature = "proving")]
             sequence: None,
         })
     }
 
+    #[cfg(feature = "proving")]
+    pub(crate) fn forest(
+        state: thrum_cloud_model::State,
+        fog: Arc<thrum_cloud_model::Ground>,
+        phase: f64,
+    ) -> Result<Self, thrum_cloud_model::Error> {
+        Self::forest_with_rain(state, fog, phase, None)
+    }
+
     pub(super) fn clouds(&self) -> &Arc<thrum_cloud_model::State> {
         match &self.model {
-            WeatherModel::Forest(day, _) => day.clouds(),
+            WeatherModel::Forest(day, _, _) => day.clouds(),
             WeatherModel::Legacy(state, _) => state,
         }
     }
 
     pub(crate) fn forest_phase(&self) -> Option<DayPhase> {
         match &self.model {
-            WeatherModel::Forest(day, _) => Some(day.phase()),
+            WeatherModel::Forest(day, _, _) => Some(day.phase()),
+            WeatherModel::Legacy(..) => None,
+        }
+    }
+
+    pub(crate) fn forest_rain(&self) -> Option<&crate::rain::ForestRain> {
+        match &self.model {
+            WeatherModel::Forest(_, _, rain) => rain.as_deref(),
             WeatherModel::Legacy(..) => None,
         }
     }
@@ -151,6 +175,24 @@ pub(super) struct Permits {
     pub(super) handle: Option<Handle>,
     read: ReadPermit<Weather>,
     write: WritePermit<Weather>,
+    last_step_us: std::sync::atomic::AtomicU64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn now_us() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f64()
+        * 1_000_000.0
+}
+
+#[cfg(target_arch = "wasm32")]
+fn now_us() -> f64 {
+    web_sys::window()
+        .and_then(|window| window.performance())
+        .map_or(0.0, |perf| perf.now() * 1_000.0)
 }
 
 impl Permits {
@@ -159,9 +201,30 @@ impl Permits {
             handle: None,
             read: runtime.read_permit(WEATHER).map_err(super::map_runtime)?,
             write: runtime.write_permit(WEATHER).map_err(super::map_runtime)?,
+            last_step_us: std::sync::atomic::AtomicU64::new(0),
         })
     }
+
+    pub(super) fn last_step_us(&self) -> f64 {
+        f64::from_bits(self.last_step_us.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
     pub(super) fn step(
+        &self,
+        world: &mut WorldTxn<'_>,
+        tick: u64,
+        dt: f64,
+        commands: &[super::Command],
+    ) -> Result<(), SimError> {
+        let start = now_us();
+        let result = self.step_inner(world, tick, dt, commands);
+        let elapsed = (now_us() - start).max(0.0);
+        self.last_step_us
+            .store(elapsed.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        result
+    }
+
+    fn step_inner(
         &self,
         world: &mut WorldTxn<'_>,
         tick: u64,
@@ -172,7 +235,7 @@ impl Permits {
         let mut value = world
             .with(&self.read, handle, Clone::clone)
             .map_err(|_| SimError::InvalidHandle)?;
-        if let WeatherModel::Forest(day, ground) = &mut value.model {
+        if let WeatherModel::Forest(day, ground, rain) = &mut value.model {
             let mut edits = Vec::new();
             for command in commands {
                 match *command {
@@ -212,6 +275,12 @@ impl Permits {
                 f64::from(sun.toward_sun[1].asin().to_degrees())
             })
             .map_err(|_| SimError::InvalidConfig)?;
+            if let Some(rain) = rain {
+                let phase = day.phase();
+                Arc::make_mut(rain)
+                    .step_interval(tick, dt, phase.control_epoch(), phase.weather().raining())
+                    .map_err(|_| SimError::InvalidConfig)?;
+            }
             return world
                 .put(&self.write, handle, value)
                 .map(|_| ())
@@ -308,7 +377,11 @@ impl Permits {
 }
 
 impl Simulation {
-    pub(crate) fn seed_weather(&mut self, state: Option<Weather>) -> Result<(), SimError> {
+    /// Seed the singleton weather entity into a clouded simulation.
+    ///
+    /// # Errors
+    /// Returns [`SimError::InvalidConfig`] when weather is absent or missing.
+    pub fn seed_weather(&mut self, state: Option<Weather>) -> Result<(), SimError> {
         if let Some(permits) = &mut self.rules.weather {
             let initial = state.ok_or(SimError::InvalidConfig)?;
             let handle = self

@@ -260,6 +260,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         Err(std::env::VarError::NotPresent) => crate::clouds::WeatherSequence::Held,
         Ok("coverage-sweep") => crate::clouds::WeatherSequence::CoverageSweep,
         Ok("forest-day") => crate::clouds::WeatherSequence::ForestDay,
+        Ok("forest-rain") => crate::clouds::WeatherSequence::ForestRain,
         Ok("mist-sweep") => crate::clouds::WeatherSequence::MistSweep,
         Ok("presets") => crate::clouds::WeatherSequence::Presets,
         Ok("wind-turn") => crate::clouds::WeatherSequence::WindTurn,

@@ -9,7 +9,8 @@ pub use witness::{RainWitness, rain_witness_points};
 use std::sync::{Arc, Mutex};
 
 use thrum_rain_model::{
-    GroundClass, GroundStores, Profile, Rain, RainState, RingProfile, TickReport, Tree,
+    ApplyOutcome, GroundClass, GroundStores, Profile, Rain, RainError, RainExchange, RainInterval,
+    RainState, RingProfile, TickReport, Tree,
 };
 use thrum_water::{
     Water,
@@ -82,19 +83,264 @@ const CLASS: GroundClass = GroundClass {
     film_roughness: 0.58,
 };
 
+/// Forest proving-ground vertical rain flux in kg/(m²·world s) (= 60 mm/h on the 300 s day).
+pub const FOREST_RAIN_FLUX: f64 = 60.0 * 288.0 / 3600.0;
+/// Gentle post-shower drying in kg/(m²·world s) so wet sheen and pools persist after rain stops.
+pub const FOREST_DRYING_FLUX: f64 = 0.06;
+/// Authored product revisions `[ground_revision, canopy_revision]` for the valley patch.
+pub const VALLEY_PRODUCT_REVISIONS: [u64; 2] = [1, 1];
+
+/// Ground class for the 300-world-second forest proving ground.
+pub const FOREST_CLASS: GroundClass = GroundClass {
+    soak: 13.0 * 288.0 / 3600.0,
+    percolation: 1.6 * 288.0 / 3600.0,
+    ..CLASS
+};
+
 #[expect(clippy::cast_possible_truncation, reason = "wetness field uses f32")]
-fn wet_class() -> wet_ground::GroundClass {
+fn wet_class_from(class: GroundClass) -> wet_ground::GroundClass {
     wet_ground::GroundClass {
-        relief: CLASS.relief as f32,
-        steepest: CLASS.steepest as f32,
-        share: CLASS.share as f32,
-        porosity: CLASS.porosity as f32,
-        film_roughness: CLASS.film_roughness as f32,
+        relief: class.relief as f32,
+        steepest: class.steepest as f32,
+        share: class.share as f32,
+        porosity: class.porosity as f32,
+        film_roughness: class.film_roughness as f32,
         pattern: wet_ground::ReliefPattern::default(),
     }
 }
 
-#[derive(Clone)]
+fn wet_class() -> wet_ground::GroundClass {
+    wet_class_from(CLASS)
+}
+
+/// Transactional rain state stored inside the forest [`Weather`](crate::simulation::Weather)
+/// component so every C09 interval, receiver store, exchange ledger and stream cursor
+/// commits, rolls back and replays atomically with `X[n+1]`.
+#[derive(Clone, Debug)]
+pub struct ForestRain {
+    tree: Arc<Tree>,
+    class: GroundClass,
+    exchange: RainExchange,
+    history: RateHistory,
+    product_revisions: [u64; 2],
+    rain_flux: f64,
+    drying_flux: f64,
+    page: RainPage,
+}
+
+impl PartialEq for ForestRain {
+    fn eq(&self, other: &Self) -> bool {
+        self.class == other.class
+            && self.exchange == other.exchange
+            && self.history == other.history
+            && self.product_revisions == other.product_revisions
+            && self.rain_flux.to_bits() == other.rain_flux.to_bits()
+            && self.drying_flux.to_bits() == other.drying_flux.to_bits()
+    }
+}
+
+impl ForestRain {
+    /// Create a transactional forest rain exchange for an arbitrary prepared [`Tree`].
+    ///
+    /// # Errors
+    /// Refuses invalid ground class parameters or negative/nonfinite rates.
+    pub fn new(
+        tree: Arc<Tree>,
+        class: GroundClass,
+        product_revisions: [u64; 2],
+        rain_flux: f64,
+        drying_flux: f64,
+        dt: f64,
+    ) -> Result<Self, RainError> {
+        if !rain_flux.is_finite()
+            || rain_flux < 0.0
+            || !drying_flux.is_finite()
+            || drying_flux < 0.0
+        {
+            return Err(RainError::Input(
+                "forest rain rates must be finite and >= 0",
+            ));
+        }
+        let exchange = RainExchange::new(&tree, &[class])?;
+        let history = RateHistory::dry(dt, 0, 62);
+        let mut rain = Self {
+            tree,
+            class,
+            exchange,
+            history,
+            product_revisions,
+            rain_flux,
+            drying_flux,
+            page: RainPage {
+                tick: 0,
+                record: Rain {
+                    flux: 0.0,
+                    drying: 0.0,
+                },
+                history: RateHistory::dry(dt, 0, 62),
+                reaches: [[0.0; 2]; 3],
+                levels: Vec::new().into(),
+                hollows: Vec::new().into(),
+            },
+        };
+        rain.project(
+            0,
+            Rain {
+                flux: 0.0,
+                drying: 0.0,
+            },
+        );
+        Ok(rain)
+    }
+
+    /// Prepare the valley proving-ground transactional rain state and its GPU render surface.
+    ///
+    /// # Errors
+    /// Returns an error string when the authored bed, canopy or water map fails validation.
+    pub(crate) fn prepare_valley(
+        rain_flux: f64,
+        drying_flux: f64,
+    ) -> Result<(Self, RainSurface), String> {
+        let canopy = ground::canopy().map_err(|error| error.to_string())?;
+        let profile = model_profile();
+        let bed = ground::bed()?;
+        let tree =
+            Arc::new(Tree::prepare(&bed, &canopy, &profile).map_err(|error| error.to_string())?);
+        let world = Self::new(
+            Arc::clone(&tree),
+            FOREST_CLASS,
+            VALLEY_PRODUCT_REVISIONS,
+            rain_flux,
+            drying_flux,
+            STEP,
+        )
+        .map_err(|error| error.to_string())?;
+        let mut map = build_water_map(&world.tree, &world.page.levels)?;
+        let schedule = RainBandsProfile {
+            count: 40.0,
+            ..RainBandsProfile::default()
+        };
+        let rings = RingProfile {
+            count: schedule.count,
+            reference_rate: (rain_flux * 3600.0).max(60.0),
+            classes: vec![[4.0, 4.5], [4.5, 5.2], [5.2, 6.5]],
+            ..RingProfile::default()
+        };
+        let bands = RainBands::new(
+            schedule,
+            Arc::new(rings.table()),
+            world.page.history.clone(),
+            Arc::<thrum_rain_model::Canopy>::clone(&canopy),
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        map.set_rain(Some(bands));
+        let mut surface = RainSurface {
+            ground: WetGround::new_forward_at_datum(
+                canopy.canopy_grid(),
+                ground::wetness_grid(&world.tree),
+                &[wet_class_from(FOREST_CLASS)],
+                world.tree.hollow_count(),
+                PATCH_DATUM,
+            )
+            .ok_or("valley wetness field exceeds its render projection")?,
+            map: Arc::new(Mutex::new(map)),
+            last_tick: None,
+            open_store: [0.0; 2],
+            report: None,
+            streaks: true,
+        };
+        surface.publish(&world.page);
+        Ok((world, surface))
+    }
+
+    /// Stage and apply one C09 vertical-rain interval for world tick `[tick - 1, tick)`.
+    ///
+    /// # Errors
+    /// Returns [`RainError`] if the interval violates monotonicity or model invariants.
+    pub fn step_interval(
+        &mut self,
+        tick: u64,
+        dt: f64,
+        control_epoch: u64,
+        raining: bool,
+    ) -> Result<ApplyOutcome, RainError> {
+        let from_tick = tick
+            .checked_sub(1)
+            .ok_or(RainError::Input("rain interval requires tick >= 1"))?;
+        let interval = RainInterval {
+            from_tick,
+            to_tick: tick,
+            source_revision: tick,
+            control_epoch,
+            product_revisions: self.product_revisions,
+            flux: if raining { self.rain_flux } else { 0.0 },
+            drying: if raining { 0.0 } else { self.drying_flux },
+            world_dt: dt,
+        };
+        let outcome = self.exchange.apply(&self.tree, 0, interval)?;
+        if matches!(outcome, ApplyOutcome::Applied(_)) {
+            self.history.commit(interval.flux);
+            self.project(tick, interval.rain());
+        }
+        Ok(outcome)
+    }
+
+    /// Redeliver an explicit C09 interval (used to prove idempotent duplicate handling).
+    ///
+    /// # Errors
+    /// Refuses conflicting digests or missing predecessors.
+    pub fn redeliver(&mut self, interval: RainInterval) -> Result<ApplyOutcome, RainError> {
+        self.exchange.apply(&self.tree, 0, interval)
+    }
+
+    /// The underlying transactional exchange (stores, account, cursor, receipts).
+    pub fn exchange(&self) -> &RainExchange {
+        &self.exchange
+    }
+
+    /// The prepared hollows tree for this rain receiver.
+    pub fn tree(&self) -> &Tree {
+        &self.tree
+    }
+
+    pub(crate) fn page(&self) -> &RainPage {
+        &self.page
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "GPU projection of f64 model"
+    )]
+    fn project(&mut self, tick: u64, record: Rain) {
+        let state = self.exchange.state();
+        let stores = self.exchange.stores();
+        let levels: Arc<[f64]> = state.levels(&self.tree).into();
+        let hollows: Arc<[HollowWetness]> = levels
+            .iter()
+            .enumerate()
+            .map(|(i, &level)| HollowWetness {
+                level: (level - f64::from(PATCH_DATUM)) as f32,
+                mark: (state.marks()[i] - f64::from(PATCH_DATUM)) as f32,
+                margin: state.bands()[i] as f32,
+                held_fill: state.held_fill(&self.tree, &self.class, i) as f32,
+            })
+            .collect();
+        let reaches = std::array::from_fn(|reach| {
+            let store = stores.store(0, reach);
+            [store.surface as f32, store.fill as f32]
+        });
+        self.page = RainPage {
+            tick,
+            record,
+            history: self.history.clone(),
+            reaches,
+            hollows,
+            levels,
+        };
+    }
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct RainPage {
     tick: u64,
     pub(crate) record: Rain,
@@ -120,6 +366,7 @@ pub(crate) struct RainSurface {
     last_tick: Option<u64>,
     open_store: [f32; 2],
     report: Option<Arc<Mutex<thrum_water::WaterReport>>>,
+    streaks: bool,
 }
 
 impl ValleyRain {
@@ -161,6 +408,7 @@ impl ValleyRain {
             last_tick: None,
             open_store: [0.0; 2],
             report: None,
+            streaks: false,
         };
         surface.publish(&world.page);
         Ok((world, surface))
@@ -207,42 +455,7 @@ impl ValleyRain {
     }
 
     fn water_map(&self) -> Result<Map, String> {
-        let hollows = self
-            .tree
-            .water_hollows(&self.page.levels)
-            .and_then(|hollows| {
-                hollows.with_optical_types(vec![
-                    Some(HollowOptics {
-                        extinction: 23.0,
-                        scatter: [0.10, 0.072, 0.046],
-                        bed_tint: [0.72, 0.75, 0.78],
-                    });
-                    self.tree.hollow_count()
-                ])
-            })
-            .map_err(|error| format!("{error:?}"))?;
-        let body = Body {
-            name: "Valley hollows".into(),
-            kind: BodyKind::Hollows(hollows),
-            level: 0.0,
-            stage: Stage {
-                min: 0.0,
-                max: 0.0,
-                value: 0.0,
-            },
-            fetch: 1.0,
-            gains: [0.0; 4],
-        };
-        Map::prepare_with(
-            ground::map_bed(&self.tree)?,
-            vec![body],
-            thrum_water_model::Profile {
-                margin_height: 0.0,
-                swash_ratio: 0.0,
-            },
-            model_profile().map_limits(),
-        )
-        .map_err(|error| format!("{error:?}"))
+        build_water_map(&self.tree, &self.page.levels)
     }
 
     fn advance_stores(&mut self, age: u64) {
@@ -324,6 +537,44 @@ impl ValleyRain {
     }
 }
 
+fn build_water_map(tree: &Tree, levels: &[f64]) -> Result<Map, String> {
+    let hollows = tree
+        .water_hollows(levels)
+        .and_then(|hollows| {
+            hollows.with_optical_types(vec![
+                Some(HollowOptics {
+                    extinction: 23.0,
+                    scatter: [0.10, 0.072, 0.046],
+                    bed_tint: [0.72, 0.75, 0.78],
+                });
+                tree.hollow_count()
+            ])
+        })
+        .map_err(|error| format!("{error:?}"))?;
+    let body = Body {
+        name: "Valley hollows".into(),
+        kind: BodyKind::Hollows(hollows),
+        level: 0.0,
+        stage: Stage {
+            min: 0.0,
+            max: 0.0,
+            value: 0.0,
+        },
+        fetch: 1.0,
+        gains: [0.0; 4],
+    };
+    Map::prepare_with(
+        ground::map_bed(tree)?,
+        vec![body],
+        thrum_water_model::Profile {
+            margin_height: 0.0,
+            swash_ratio: 0.0,
+        },
+        model_profile().map_limits(),
+    )
+    .map_err(|error| format!("{error:?}"))
+}
+
 fn weather(age: u64) -> (Rain, f64) {
     match age {
         0..SHOWER_START => (
@@ -379,6 +630,7 @@ impl RainSurface {
                     reflection_reach: 24.0,
                     ..Default::default()
                 }),
+                rain_streaks: self.streaks,
                 ..Default::default()
             },
         )
