@@ -31,6 +31,16 @@
         "by": "plan",
         "task": "TERRAIN WP1 needs something no plan provides yet. The builder wrote: Commission a cooked terrain material path that adds",
         "at": "2026-12-05T13:52:39Z"
+      },
+      "ready_for_review": {
+        "commit": "4d926c006ff4090c9ea537f5b2861f46e0a7aa20",
+        "checked": "4d926c006ff4090c9ea537f5b2861f46e0a7aa20",
+        "at": "2026-12-08T06:07:18Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null
       }
     },
     "WP2": {
