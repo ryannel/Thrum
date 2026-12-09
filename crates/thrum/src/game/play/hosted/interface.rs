@@ -12,10 +12,47 @@ use thrum_ui::{
 use crate::{
     Key, TestGame,
     frame::{
+        pad::PadIntent,
         touch::{ActiveStick, TouchButtonDraw, TouchOverlay},
-        ui::{Element, Group, Place},
+        ui::{Element, Glyph, Group, Place, Prompt},
     },
 };
+
+/// The interface's key type: the window's keys and the pad's menu controls, each bound to an intent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(super) enum UiKey {
+    Key(KeyCode),
+    Pad(u8),
+}
+
+fn lift_contact(contact: Contact<KeyCode>) -> Contact<UiKey> {
+    match contact {
+        Contact::Key(code) => Contact::Key(UiKey::Key(code)),
+        Contact::Pointer(button) => Contact::Pointer(button),
+        Contact::Touch(id) => Contact::Touch(id),
+    }
+}
+
+fn lift(event: Event<KeyCode>) -> Event<UiKey> {
+    match event {
+        Event::Press {
+            contact,
+            position,
+            intent,
+        } => Event::Press {
+            contact: lift_contact(contact),
+            position,
+            intent,
+        },
+        Event::Repeat(contact) => Event::Repeat(lift_contact(contact)),
+        Event::Move(contact, at) => Event::Move(lift_contact(contact), at),
+        Event::Hover(at) => Event::Hover(at),
+        Event::Release(contact, at) => Event::Release(lift_contact(contact), at),
+        Event::Cancel(contact) => Event::Cancel(lift_contact(contact)),
+        Event::Interrupted => Event::Interrupted,
+        Event::Text(text, source) => Event::Text(text, source),
+    }
+}
 
 const MODAL: NodeId = 1;
 const ROOT: NodeId = 2;
@@ -41,6 +78,10 @@ const TOUCH_BUTTON_PRESSED: Image = Image {
     frame: 3,
     texels: [128, 128],
 };
+const PROMPT_FACE: u32 = 4;
+const PROMPT_PAD: u32 = 8;
+const PROMPT_KEY: u32 = 9;
+const PROMPT_HEIGHT: f64 = 30.0;
 const ACCENT: [f32; 4] = [0.20, 0.63, 0.85, 1.0];
 const SURFACE: [f32; 4] = [0.012, 0.024, 0.045, 0.96];
 const INK: [f32; 4] = [0.94, 0.97, 1.0, 1.0];
@@ -58,6 +99,7 @@ const WHITE: Image = Image {
 enum Identity {
     Group(usize, u8),
     Element(usize, usize),
+    Prompt(usize, usize, u8),
     Control(u64, u8),
     TouchStick(u8),
     TouchButton(usize, u8),
@@ -73,7 +115,7 @@ pub(super) struct Display {
     last_viewport: Option<Viewport>,
     identities: HashMap<Identity, NodeId>,
     draft: Option<Draft>,
-    router: Router<KeyCode>,
+    router: Router<UiKey>,
     submitted_keys: HashMap<NodeId, u64>,
     scale: u32,
     open: bool,
@@ -303,6 +345,8 @@ impl Display {
                             .expect("prepared tree")
                             .set_fraction(id, f64::from(*value));
                     }
+                    // A prompt's glyph and caption are its structure.
+                    Element::Prompt(_) => {}
                 }
             }
         }
@@ -393,6 +437,7 @@ impl Display {
                 Element::Text(_, true) => TITLE_HEIGHT,
                 Element::Text(_, false) => TEXT_HEIGHT,
                 Element::Bar(_) => 7.0,
+                Element::Prompt(_) => PROMPT_HEIGHT,
                 Element::Control(control) if control.detail.is_some() => 64.0,
                 Element::Control(_) => 46.0,
             })
@@ -447,6 +492,11 @@ impl Display {
                     bar.size = [Size::fixed(inner), Size::fixed(7.0)];
                     column.children.push(bar);
                 }
+                Element::Prompt(prompt) => {
+                    column
+                        .children
+                        .push(self.prompt(index, element, prompt, inner));
+                }
                 Element::Control(control) => {
                     let mut button = Node::new(
                         self.id(Identity::Control(control.id, 0)),
@@ -496,6 +546,64 @@ impl Display {
         }
         panel.children.push(column);
         panel
+    }
+
+    fn prompt(&mut self, group: usize, element: usize, prompt: &Prompt, width: f64) -> Node {
+        let mut row = Node::new(
+            self.id(Identity::Element(group, element)),
+            NodeKind::Overlay,
+        );
+        row.size = [Size::fixed(width), Size::fixed(PROMPT_HEIGHT)];
+        let characters = prompt.label.chars().count();
+        let (frame, ink, glyph_width) = match prompt.glyph {
+            Glyph::Face(face) => (PROMPT_FACE + u32::from(face), INK, PROMPT_HEIGHT),
+            Glyph::Pad => (
+                PROMPT_PAD,
+                INK,
+                (14.0 + 9.0 * characters as f64).max(PROMPT_HEIGHT),
+            ),
+            Glyph::Key => (
+                PROMPT_KEY,
+                [0.03, 0.05, 0.09, 1.0],
+                (14.0 + 9.0 * characters as f64).max(PROMPT_HEIGHT),
+            ),
+        };
+        let mut plate = Node::new(
+            self.id(Identity::Prompt(group, element, 0)),
+            NodeKind::Image(Image {
+                sheet: TOUCH_SHEET,
+                frame,
+                texels: [128, 128],
+            }),
+        );
+        plate.anchor = [Anchor::Point(0.0), Anchor::Centre];
+        plate.size = [Size::fixed(glyph_width), Size::fixed(PROMPT_HEIGHT)];
+        row.children.push(plate);
+        let mut label = text(
+            self.id(Identity::Prompt(group, element, 1)),
+            &prompt.label,
+            16.0,
+            glyph_width,
+            ink,
+        );
+        if let NodeKind::Text(text) = &mut label.kind {
+            text.options.alignment = Alignment::Centre;
+            text.options.wrap = false;
+        }
+        label.anchor = [Anchor::Point(0.0), Anchor::Centre];
+        row.children.push(label);
+        if let Some(caption) = &prompt.caption {
+            let mut caption = text(
+                self.id(Identity::Prompt(group, element, 2)),
+                caption,
+                16.0,
+                (width - glyph_width - 10.0).max(20.0),
+                INK,
+            );
+            caption.anchor = [Anchor::Point(glyph_width + 10.0), Anchor::Centre];
+            row.children.push(caption);
+        }
+        row
     }
 
     pub(super) fn submitted(&mut self, now: Duration) {
@@ -696,6 +804,46 @@ impl Display {
             Event::Hover(position) => Event::Hover(point(position)),
             event => event,
         };
+        self.deliver(lift(event), pointer_position, now, game);
+    }
+
+    /// Work the interface with a pad's menu control: a direction, activate or cancel.
+    pub(super) fn route_pad(
+        &mut self,
+        intent: PadIntent,
+        down: bool,
+        now: Duration,
+        game: &mut TestGame,
+    ) {
+        use thrum_ui::{Direction, Intent};
+        self.router.advance(now);
+        let contact = Contact::Key(UiKey::Pad(intent as u8));
+        let event = if down {
+            Event::Press {
+                contact,
+                position: None,
+                intent: Some(match intent {
+                    PadIntent::Up => Intent::Direction(Direction::Up),
+                    PadIntent::Down => Intent::Direction(Direction::Down),
+                    PadIntent::Left => Intent::Direction(Direction::Left),
+                    PadIntent::Right => Intent::Direction(Direction::Right),
+                    PadIntent::Activate => Intent::Activate,
+                    PadIntent::Cancel => Intent::Cancel,
+                }),
+            }
+        } else {
+            Event::Release(contact, None)
+        };
+        self.deliver(event, None, now, game);
+    }
+
+    fn deliver(
+        &mut self,
+        event: Event<UiKey>,
+        pointer_position: Option<[f64; 2]>,
+        now: Duration,
+        game: &mut TestGame,
+    ) {
         match self.router.route(event, now) {
             Some(Routed::Activated(node)) => {
                 self.activation = Some(node);
@@ -787,6 +935,7 @@ fn same_structure(before: &[Group], after: &[Group]) -> bool {
                     .all(|(old, new)| match (old, new) {
                         (Element::Text(_, a), Element::Text(_, b)) => a == b,
                         (Element::Bar(_), Element::Bar(_)) => true,
+                        (Element::Prompt(a), Element::Prompt(b)) => a == b,
                         (Element::Control(a), Element::Control(b)) => {
                             a.id == b.id && a.detail.is_some() == b.detail.is_some()
                         }
@@ -799,7 +948,7 @@ fn same_structure(before: &[Group], after: &[Group]) -> bool {
     clippy::cast_possible_truncation,
     reason = "interface touch coordinates fit f32"
 )]
-fn forward_pointer(event: &Event<KeyCode>, game: &mut TestGame) {
+fn forward_pointer(event: &Event<UiKey>, game: &mut TestGame) {
     match event {
         Event::Press {
             contact: Contact::Pointer(button),
@@ -844,11 +993,11 @@ fn forward_pointer(event: &Event<KeyCode>, game: &mut TestGame) {
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "512x128 procedural anti-aliased touch stick and button atlas"
+    reason = "1280x128 procedural anti-aliased touch stick, button and prompt glyph atlas"
 )]
 fn touch_shapes_sheet() -> EmbeddedSheet {
     const CELL: u32 = 128;
-    const FRAMES: u32 = 4;
+    const FRAMES: u32 = 10;
     const WIDTH: u32 = CELL * FRAMES;
     const HEIGHT: u32 = CELL;
     let mut rgba = vec![0_u8; (WIDTH * HEIGHT * 4) as usize];
@@ -873,22 +1022,46 @@ fn touch_shapes_sheet() -> EmbeddedSheet {
         out[3] = (out_a * 255.0).round() as u8;
         out
     };
+    // A rounded square's distance, shifted so its edge sits where the disc's does.
+    let rounded = |dx: f32, dy: f32| -> f32 {
+        let corner = 24.0_f32;
+        let half = outer_r - corner;
+        let qx = dx.abs() - half;
+        let qy = dy.abs() - half;
+        qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) + half
+    };
 
+    // (fill, rim, rounded): frames 0 to 3 draw touch controls, 4 to 9 draw prompt glyphs.
     let palettes = [
         // 0: stick base (translucent dark disc + crisp bright rim)
-        ([0.05, 0.10, 0.17, 0.45], [0.85, 0.94, 1.0, 0.82]),
+        ([0.05, 0.10, 0.17, 0.45], [0.85, 0.94, 1.0, 0.82], false),
         // 1: stick knob (vibrant cyan disc + bright white rim)
-        ([0.28, 0.76, 0.96, 0.92], [0.98, 0.99, 1.0, 0.94]),
+        ([0.28, 0.76, 0.96, 0.92], [0.98, 0.99, 1.0, 0.94], false),
         // 2: touch button idle (dark translucent disc + cyan rim)
-        ([0.04, 0.08, 0.15, 0.68], [0.35, 0.76, 0.96, 0.90]),
+        ([0.04, 0.08, 0.15, 0.68], [0.35, 0.76, 0.96, 0.90], false),
         // 3: touch button pressed (bright cyan disc + white rim)
-        ([0.20, 0.60, 0.84, 0.90], [0.98, 0.99, 1.0, 1.0]),
+        ([0.20, 0.60, 0.84, 0.90], [0.98, 0.99, 1.0, 1.0], false),
+        // 4 to 7: the face buttons south, east, west and north (green, red, blue, amber)
+        ([0.20, 0.62, 0.22, 1.0], [0.86, 0.96, 0.86, 1.0], false),
+        ([0.78, 0.17, 0.15, 1.0], [0.98, 0.86, 0.85, 1.0], false),
+        ([0.13, 0.38, 0.80, 1.0], [0.84, 0.90, 0.99, 1.0], false),
+        ([0.88, 0.62, 0.08, 1.0], [0.99, 0.94, 0.80, 1.0], false),
+        // 8: another pad control (dark rounded plate + light rim)
+        ([0.10, 0.12, 0.16, 0.97], [0.80, 0.86, 0.93, 1.0], true),
+        // 9: a keycap (pale plate + soft grey rim)
+        ([0.90, 0.93, 0.97, 1.0], [0.55, 0.61, 0.70, 1.0], true),
     ];
 
     for y in 0..HEIGHT {
         for x in 0..CELL {
-            let dist = (x as f32 - center).hypot(y as f32 - center);
-            for (frame, &(fill, ring)) in palettes.iter().enumerate() {
+            let dx = x as f32 - center;
+            let dy = y as f32 - center;
+            for (frame, &(fill, ring, square)) in palettes.iter().enumerate() {
+                let dist = if square {
+                    rounded(dx, dy)
+                } else {
+                    dx.hypot(dy)
+                };
                 let px = blend_disc_ring(fill, ring, dist);
                 let idx = ((y * WIDTH + (frame as u32 * CELL + x)) * 4) as usize;
                 rgba[idx..idx + 4].copy_from_slice(&px);
@@ -898,24 +1071,12 @@ fn touch_shapes_sheet() -> EmbeddedSheet {
     EmbeddedSheet {
         extent: [WIDTH, HEIGHT],
         rgba: Arc::from(rgba),
-        frames: Arc::from([
-            SpriteRect {
-                origin: [0, 0],
+        frames: (0..FRAMES)
+            .map(|frame| SpriteRect {
+                origin: [CELL * frame, 0],
                 size: [CELL, CELL],
-            },
-            SpriteRect {
-                origin: [CELL, 0],
-                size: [CELL, CELL],
-            },
-            SpriteRect {
-                origin: [CELL * 2, 0],
-                size: [CELL, CELL],
-            },
-            SpriteRect {
-                origin: [CELL * 3, 0],
-                size: [CELL, CELL],
-            },
-        ]),
+            })
+            .collect(),
         texels_per_unit: 1.0,
     }
 }

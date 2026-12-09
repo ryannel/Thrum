@@ -28,6 +28,7 @@ use crate::{
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
 
 mod assets;
+mod bindings;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
@@ -591,6 +592,7 @@ impl Game {
             local_settings,
             shared_settings,
             settings_storage: crate::settings::Storage::default(),
+            bindings_store: bindings::Store::default(),
             #[cfg(feature = "multiplayer")]
             multiplayer,
             #[cfg(feature = "multiplayer")]
@@ -847,6 +849,8 @@ impl TestSetup {
         let first = (self.game.first)();
         let mut game = self.game.start(first, self.seed, self.history_ticks)?;
         if let Some(path) = self.settings_path {
+            // A player's bindings and look settings are kept beside the machine's settings.
+            game.use_bindings_file(path.with_extension("bindings.json"));
             game.use_settings_file(path)?;
         }
         Ok(game)
@@ -887,6 +891,7 @@ pub struct TestGame {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     settings_storage: crate::settings::Storage,
+    bindings_store: bindings::Store,
     #[cfg(feature = "multiplayer")]
     multiplayer: Option<Multiplayer>,
     #[cfg(feature = "multiplayer")]

@@ -112,6 +112,15 @@ pub(super) struct Hosted {
     window_interface: WindowInterface,
     #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
     ticket_clipboard: TicketClipboard,
+    pad: Option<Box<dyn PadRoute>>,
+}
+
+/// A shell's gamepad route: the pad's current reading each frame, and the sink for rumble.
+pub(super) trait PadRoute: Send {
+    /// The pad as it reads now; a disconnected reading when no pad is connected.
+    fn read(&mut self) -> crate::__derive::PadReading;
+    /// Play a rumble pulse the game asked for while a pad was connected.
+    fn rumble(&mut self, pulse: crate::frame::RumblePulse);
 }
 
 #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
@@ -214,7 +223,13 @@ impl Hosted {
             window_interface: Arc::default(),
             #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
             ticket_clipboard: Arc::default(),
+            pad: None,
         })
+    }
+
+    /// Read the shell's gamepad route each frame and send it the game's rumble.
+    pub(super) fn use_pad(&mut self, pad: Box<dyn PadRoute>) {
+        self.pad = Some(pad);
     }
 
     #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -360,6 +375,7 @@ impl Hosted {
             #[cfg(feature = "dev")]
             next_dev_frame: None,
             overload: None,
+            pad: self.pad.take(),
         };
         if let Some(entry) = &mut world.scene_entry {
             entry.publish(&game.lock().expect("SDK world"));
@@ -916,6 +932,7 @@ pub(super) struct World {
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
     overload: Option<u64>,
+    pad: Option<Box<dyn PadRoute>>,
 }
 
 impl World {
@@ -1080,10 +1097,30 @@ impl World {
             .filter_map(|element| match element {
                 crate::frame::ui::Element::Text(text, _) => Some(text.as_str()),
                 crate::frame::ui::Element::Control(control) => Some(control.label.as_str()),
+                crate::frame::ui::Element::Prompt(prompt) => Some(prompt.label.as_str()),
                 crate::frame::ui::Element::Bar(_) => None,
             })
             .map(str::to_owned)
             .collect::<Vec<_>>();
+        let prompts = shown
+            .submitted
+            .iter()
+            .flat_map(|group| &group.elements)
+            .filter_map(|element| match element {
+                crate::frame::ui::Element::Prompt(prompt) => Some(serde_json::json!({
+                    "device": format!("{:?}", prompt.device),
+                    "label": prompt.label,
+                    "caption": prompt.caption,
+                })),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let input = &game.screen.input;
+        let pad = serde_json::json!({
+            "device": format!("{:?}", input.device),
+            "connected": input.pad.connected(),
+            "prompts": prompts,
+        });
         #[cfg(feature = "multiplayer")]
         let table = game.match_witness();
         #[cfg(not(feature = "multiplayer"))]
@@ -1091,6 +1128,7 @@ impl World {
         serde_json::json!({
             "interface": interface,
             "ui_text": ui_text,
+            "pad": pad,
             "match": table,
             "commit_tick": tick,
             "digest": (game.replay_finished || game.playback.is_some() || game.recording.is_some()).then(|| format!("{:016x}", game.digest())),
@@ -1268,6 +1306,24 @@ impl FrameWorld for World {
                     game.rewind(ticks)
                         .map_err(|error| FrameError::World(error.to_string()))?;
                 }
+            }
+        }
+        if let Some(pad) = &mut self.pad {
+            let reading = pad.read();
+            #[cfg(feature = "ui")]
+            if let Some(interface) = &self.interface {
+                let intents = game.screen.input.pad(reading);
+                let mut display = interface.lock().expect("SDK interface");
+                for (intent, down) in intents {
+                    display.route_pad(intent, down, now, game);
+                }
+            } else {
+                game.screen_pad(reading);
+            }
+            #[cfg(not(feature = "ui"))]
+            game.screen_pad(reading);
+            for pulse in crate::frame::pad::take_rumble(&game.screen.input.remap) {
+                pad.rumble(pulse);
             }
         }
         #[cfg(feature = "dev")]

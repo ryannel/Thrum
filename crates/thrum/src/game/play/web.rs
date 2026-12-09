@@ -33,13 +33,18 @@ pub(super) fn launch(game: Game) -> Result {
     wasm_bindgen_futures::spawn_local(async move {
         let result = async {
             let mut game = game;
-            if replay.is_none()
-                && (!game.description.persisted.is_empty() || !game.description.captures.is_empty())
-            {
+            // The browser's saves keep the player's bindings for every game, and its save slots
+            // for a game that persists them. A replay keeps nothing.
+            let mut bindings = None;
+            if replay.is_none() {
                 let browser = crate::save::browser::Browser::open(module.package().into())
                     .await
                     .map_err(js)?;
-                game.description.save_setup.backend = crate::save::Backend::Browser(browser);
+                if !game.description.persisted.is_empty() || !game.description.captures.is_empty() {
+                    game.description.save_setup.backend =
+                        crate::save::Backend::Browser(browser.clone());
+                }
+                bindings = Some(browser);
             }
             #[cfg(feature = "multiplayer")]
             let match_join = canvas
@@ -79,6 +84,9 @@ pub(super) fn launch(game: Game) -> Result {
                 game.screen.input.touch.visible = true;
             }
             assets.verify(&game).map_err(js)?;
+            if let Some(browser) = bindings {
+                game.use_bindings_browser(browser);
+            }
             #[cfg(feature = "dev")]
             let (game, tools_url) = {
                 let mut game = game;
@@ -124,6 +132,7 @@ pub(super) fn launch(game: Game) -> Result {
             let mut hosted = Hosted::new(game, assets, source).map_err(js)?;
             #[cfg(feature = "dev")]
             hosted.tools_url(tools_url);
+            hosted.use_pad(Box::new(WebPad));
             if let Some(entry) = entry {
                 hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
                     let _reported = entry.call2(
@@ -450,4 +459,97 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         set(&api, "exchangeDev", &exchange.into_js_value());
     }
     set(window, "thrum", &api);
+}
+
+/// The browser's pad route: the first standard-mapped pad `navigator.getGamepads()` lists, read
+/// each frame, and rumble through its `vibrationActuator`.
+struct WebPad;
+
+/// The standard mapping's button index for each SDK button bit, in `PadReading` order.
+const STANDARD_BUTTONS: [u32; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 8, 12, 13, 14, 15];
+
+fn first_gamepad() -> Option<JsValue> {
+    let navigator = Reflect::get(&web_sys::window()?.into(), &"navigator".into()).ok()?;
+    let list = Reflect::get(&navigator, &"getGamepads".into())
+        .ok()?
+        .dyn_into::<js_sys::Function>()
+        .ok()?
+        .call0(&navigator)
+        .ok()?;
+    js_sys::Array::from(&list).iter().find(|pad| {
+        !pad.is_null()
+            && !pad.is_undefined()
+            && Reflect::get(pad, &"connected".into()).is_ok_and(|connected| connected.is_truthy())
+    })
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "pad axes and button values lie between -1 and 1"
+)]
+fn number(value: &JsValue, key: &str) -> f32 {
+    Reflect::get(value, &key.into())
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or_default() as f32
+}
+
+impl super::hosted::PadRoute for WebPad {
+    fn read(&mut self) -> crate::__derive::PadReading {
+        let mut reading = crate::__derive::PadReading::default();
+        let Some(pad) = first_gamepad() else {
+            return reading;
+        };
+        reading.connected = true;
+        let buttons = Reflect::get(&pad, &"buttons".into())
+            .map_or_default(|buttons| js_sys::Array::from(&buttons));
+        for (bit, index) in STANDARD_BUTTONS.into_iter().enumerate() {
+            let button = buttons.get(index);
+            let pressed =
+                Reflect::get(&button, &"pressed".into()).is_ok_and(|held| held.is_truthy());
+            reading.set(bit, pressed);
+        }
+        let axes =
+            Reflect::get(&pad, &"axes".into()).map_or_default(|axes| js_sys::Array::from(&axes));
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "pad axes lie between -1 and 1"
+        )]
+        let axis = |index: u32| axes.get(index).as_f64().unwrap_or_default() as f32;
+        // The standard mapping's stick y grows downward; the SDK's grows upward.
+        reading.axes = [
+            axis(0),
+            -axis(1),
+            axis(2),
+            -axis(3),
+            number(&buttons.get(6), "value"),
+            number(&buttons.get(7), "value"),
+        ];
+        reading
+    }
+
+    fn rumble(&mut self, pulse: crate::frame::RumblePulse) {
+        let Some(pad) = first_gamepad() else {
+            return;
+        };
+        let Ok(actuator) = Reflect::get(&pad, &"vibrationActuator".into()) else {
+            return;
+        };
+        let Some(play) = Reflect::get(&actuator, &"playEffect".into())
+            .ok()
+            .and_then(|play| play.dyn_into::<js_sys::Function>().ok())
+        else {
+            return;
+        };
+        let effect = Object::new();
+        set(
+            &effect,
+            "duration",
+            &JsValue::from(f64::from(pulse.seconds) * 1000.0),
+        );
+        set(&effect, "startDelay", &JsValue::from(0.0));
+        set(&effect, "strongMagnitude", &JsValue::from(pulse.strength));
+        set(&effect, "weakMagnitude", &JsValue::from(pulse.strength));
+        let _played = play.call2(&actuator, &"dual-rumble".into(), &effect);
+    }
 }

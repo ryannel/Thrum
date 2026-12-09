@@ -11,6 +11,7 @@ use super::{Game, hosted::Hosted};
 mod capture;
 #[cfg(feature = "dev")]
 mod dev_session;
+mod pad;
 use crate::{Error, Result};
 
 pub(super) fn measure(
@@ -81,13 +82,13 @@ pub(super) fn launch(mut game: Game) -> Result {
         .rules_module
         .expect("checked digest")
         .package();
-    #[cfg(feature = "multiplayer")]
-    let backend = super::super::multiplayer::live::native_saves(package, options.slots.clone());
-    #[cfg(not(feature = "multiplayer"))]
-    let backend = std::env::home_dir()
-        .map(|home| home.join("Library/Application Support/Thrum").join(package))
-        .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
-    game.description.save_setup.backend = backend;
+    let folder = options.slots.clone().or_else(|| {
+        std::env::home_dir()
+            .map(|home| home.join("Library/Application Support/Thrum").join(package))
+    });
+    let bindings = folder.as_ref().map(|folder| folder.join("bindings.json"));
+    game.description.save_setup.backend =
+        folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     #[cfg(feature = "multiplayer")]
     if options.table.is_some() {
         game.require_multiplayer()?;
@@ -143,6 +144,9 @@ pub(super) fn launch(mut game: Game) -> Result {
         }
     }
     assets.verify(&game)?;
+    if let Some(path) = bindings {
+        game.use_bindings_file(path);
+    }
     if let Some(path) = options.record {
         game.record_to_file(&path)?;
     }
@@ -183,6 +187,8 @@ pub(super) fn launch(mut game: Game) -> Result {
             super::scene_entry::write(&output, record);
         })));
     }
+    // Every Mac run, windowed or captured, reads the pad through the same route.
+    hosted.use_pad(Box::new(pad::MacPad::open()));
     #[cfg(feature = "dev")]
     if options.dev_offscreen {
         return dev_session::run(hosted).map_err(|error| Error::invalid(name, error.to_string()));
@@ -259,7 +265,6 @@ enum TableMode {
 struct LaunchOptions {
     #[cfg(feature = "multiplayer")]
     table: Option<TableMode>,
-    #[cfg(feature = "multiplayer")]
     slots: Option<std::path::PathBuf>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
@@ -315,7 +320,6 @@ impl LaunchOptions {
                         )?,
                     ));
                 }
-                #[cfg(feature = "multiplayer")]
                 "--thrum-slot-directory" => options.slots = Some(value.into()),
                 #[cfg(feature = "ui")]
                 "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),

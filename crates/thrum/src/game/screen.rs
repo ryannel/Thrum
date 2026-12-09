@@ -81,6 +81,15 @@ impl TestGame {
         }
     }
 
+    /// Take a reading of this screen's pad, and work a modal with its new presses.
+    pub(crate) fn screen_pad(&mut self, reading: crate::__derive::PadReading) {
+        for (intent, down) in self.screen.input.pad(reading) {
+            if down {
+                self.screen.interface.get_mut().key(intent.key());
+            }
+        }
+    }
+
     fn submit_screen_picture(&mut self) {
         self.screen.looks.get_mut().submitted(self.screen.seconds);
         self.submit_screen_interface();
@@ -186,6 +195,7 @@ impl TestGame {
     ) -> Result {
         self.record_pending_command_waits();
         self.prepare_save_picture();
+        self.screen.input.turn_sticks(dt);
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;
@@ -264,6 +274,7 @@ impl TestGame {
             self.storage.fail(slot.name(), reason);
         }
         self.persist_settings()?;
+        self.persist_bindings();
         let screen = &mut self.screen;
         if let Some(mut camera) = screen.value::<crate::Camera2d>() {
             camera.advance(dt);
@@ -296,6 +307,133 @@ impl TestScreen<'_> {
     /// ```
     pub fn key(&mut self, key: Key, pressed: bool) {
         self.0.screen_key(key, pressed);
+    }
+
+    /// Press and release a pad button, as one press, for example to work a modal by pad.
+    ///
+    /// ```
+    /// use thrum::{Game, Pad, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().pad(Pad::SOUTH);
+    /// ```
+    pub fn pad(&mut self, button: crate::Pad) {
+        self.pad_hold(button, true);
+        self.pad_hold(button, false);
+    }
+
+    /// Hold or release a pad button. A trigger held reads as fully pressed.
+    ///
+    /// ```
+    /// use thrum::{Game, Pad, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().pad_hold(Pad::NORTH, true);
+    /// ```
+    pub fn pad_hold(&mut self, button: crate::Pad, held: bool) {
+        let mut reading = self.connected_pad();
+        if let Some(axis) = button.axis().filter(|axis| *axis >= 4) {
+            reading.axes[axis] = if held { 1.0 } else { 0.0 };
+        }
+        if let Some(index) = button.button() {
+            reading.set(index, held);
+        }
+        self.0.screen_pad(reading);
+    }
+
+    /// Push a pad stick, `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`, to `x` and `y` from −1 to 1, up positive.
+    ///
+    /// ```
+    /// use thrum::{Game, Pad, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().pad_stick(Pad::LEFT_STICK, 0.0, -1.0);
+    /// ```
+    pub fn pad_stick(&mut self, stick: crate::Pad, x: f32, y: f32) {
+        let mut reading = self.connected_pad();
+        let first = match stick.name() {
+            "LEFT_STICK" => 0,
+            "RIGHT_STICK" => 2,
+            _ => return,
+        };
+        reading.axes[first] = x;
+        reading.axes[first + 1] = y;
+        self.0.screen_pad(reading);
+    }
+
+    /// Move one pad axis: a stick's axis from −1 to 1, or a trigger's travel from 0 to 1.
+    ///
+    /// ```
+    /// use thrum::{Game, Pad, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().pad_axis(Pad::RIGHT_TRIGGER, 0.75);
+    /// ```
+    pub fn pad_axis(&mut self, axis: crate::Pad, value: f32) {
+        let mut reading = self.connected_pad();
+        if let Some(axis) = axis.axis() {
+            reading.axes[axis] = value;
+        }
+        self.0.screen_pad(reading);
+    }
+
+    /// Connect or disconnect this screen's pad.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().pad_connected(true);
+    /// ```
+    pub fn pad_connected(&mut self, connected: bool) {
+        let reading = crate::__derive::PadReading {
+            connected,
+            ..self.0.screen.input.pad.raw
+        };
+        self.0.screen_pad(if connected {
+            reading
+        } else {
+            crate::__derive::PadReading::default()
+        });
+    }
+
+    fn connected_pad(&self) -> crate::__derive::PadReading {
+        crate::__derive::PadReading {
+            connected: true,
+            ..self.0.screen.input.pad.raw
+        }
+    }
+
+    /// Take the rumble pulses this screen's pad received since the last call.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.screen().rumbles().is_empty());
+    /// ```
+    pub fn rumbles(&mut self) -> Vec<crate::RumblePulse> {
+        crate::frame::pad::take_rumble(&self.0.screen.input.remap)
+    }
+
+    /// The prompts in the current picture, each with the device whose glyph it shows.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.screen().prompts().is_empty());
+    /// ```
+    pub fn prompts(&mut self) -> Vec<(crate::Device, String)> {
+        use crate::frame::ui::Element;
+        if self.observe_interface().is_err() {
+            return Vec::new();
+        }
+        self.0
+            .screen
+            .interface
+            .borrow()
+            .submitted
+            .iter()
+            .flat_map(|group| &group.elements)
+            .filter_map(|element| match element {
+                Element::Prompt(prompt) => Some((prompt.device, prompt.label.clone())),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Set the virtual touch viewport size and safe-area insets `[left, top, right, bottom]` in points.
@@ -623,6 +761,13 @@ impl TestScreen<'_> {
                             .is_some_and(|detail| detail.contains(text))
                 }
                 Element::Bar(_) => false,
+                Element::Prompt(prompt) => {
+                    prompt.label.contains(text)
+                        || prompt
+                            .caption
+                            .as_ref()
+                            .is_some_and(|caption| caption.contains(text))
+                }
             })
     }
 

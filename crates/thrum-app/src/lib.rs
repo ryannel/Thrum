@@ -39,6 +39,8 @@ mod ios_lease;
 
 pub mod frame;
 mod game;
+#[cfg(all(feature = "gamepad", target_os = "macos"))]
+pub mod gamepad;
 #[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
 mod inline_lifecycle;
 #[cfg(feature = "interface")]

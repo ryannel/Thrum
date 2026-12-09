@@ -100,7 +100,7 @@ impl Browser {
         })
     }
 
-    pub(super) fn read(&self, slot: Slot) -> Option<SlotBytes> {
+    pub(crate) fn read(&self, slot: Slot) -> Option<SlotBytes> {
         self.state
             .lock()
             .expect("browser slots")
@@ -109,7 +109,7 @@ impl Browser {
             .cloned()
     }
 
-    pub(super) fn enqueue(&self, slot: Slot, bytes: Option<SlotBytes>) {
+    pub(crate) fn enqueue(&self, slot: Slot, bytes: Option<SlotBytes>) {
         let mut state = self.state.lock().expect("browser slots");
         state.waiting.insert(slot.name().into(), bytes);
         if state.writing {

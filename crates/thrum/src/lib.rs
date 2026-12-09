@@ -40,8 +40,8 @@ pub use frame::look::{
     SpriteAsset, TileAsset, TilesAsset,
 };
 pub use frame::{
-    ButtonView, Frame, InputContext, Modal, MyInput, Pause, Pointer, PointerCapture, Pose2d,
-    Pose3d, Request, Screen, Ui,
+    Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
+    Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen, Ui,
 };
 pub use game::{
     Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
@@ -226,19 +226,20 @@ pub use thrum_derive::Save;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Action, Actions, Angle, Answer, Asked, Away, Axis, BotInputs, Bundle, Button, Camera2d,
-        CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands, Component, Content,
-        Cooldown, Data, Delivery, Disabled, Draw2d, EffectAsset, Emit, Entities, Entity, Error,
-        Event, Events, Family, Frame, Game, Heading, Hit, Id, InputContext, Inputs, Joined, Key,
-        Layer, Layers, Level2d, LevelMut2d, LevelPiece, List, LocalActions, Mark, MyInput, MyOffer,
-        Num, Offer, OfferId, OfferStatus, Offers, Outbox, Params, Part, Pause, Pending, PerPlayer,
-        Phase, PhaseClock, PhaseMut, Placed, Player, PlayerAway, PlayerBack, PlayerJoined,
-        PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef,
-        Query, Random, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Scene, Scenes,
-        Screen, Seconds, Settings, Shape2d, Shown, Side, Single, Space2d, Spawn, Sprite,
-        SpriteAsset, Stick, Tally, Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset,
-        Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num,
-        prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Action, Actions, Angle, Answer, Asked, Away, Axis, Binding, Bindings, BotInputs, Bundle,
+        Button, Camera2d, CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands,
+        Component, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit,
+        Entities, Entity, Error, Event, Events, Family, Frame, Game, Heading, Hit, Id,
+        InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, List,
+        LocalActions, Mark, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Outbox,
+        Pad, Params, Part, Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Placed, Player,
+        PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut,
+        Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query, Random, Rect, Request, Res, ResMut,
+        Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, Shape2d,
+        Shown, Side, Single, Space2d, Spawn, Sprite, SpriteAsset, Stick, Tally, Text, Tick,
+        TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui,
+        Vec2, Vec3, With, WithDisabled, Without, ids, num, prefabs, rules_module, seconds, test_id,
+        vec2, vec3,
     };
     pub use crate::{
         Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,
@@ -279,7 +280,8 @@ pub mod __derive {
         DataReader, DataWriter, FrameComponent, InvalidData, WritableComponent, schema_id,
     };
     pub use crate::entity::{Changes, family::FamilyRows};
-    pub use crate::frame::input::{BoundField, DeviceInput, ScreenActions};
+    pub use crate::frame::input::{BoundField, DeviceInput, Field, ScreenActions};
+    pub use crate::frame::pad::{FieldBinding, PadReading};
     pub use crate::frame::touch::TouchBinding;
     pub use crate::frame::{
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameTime,

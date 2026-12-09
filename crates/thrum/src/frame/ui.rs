@@ -30,6 +30,27 @@ pub(crate) enum Element {
     Text(String, bool),
     Bar(f32),
     Control(Control),
+    Prompt(Prompt),
+}
+
+/// The key or pad button an action is bound to, drawn as a glyph for the device last used.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Prompt {
+    pub(crate) label: String,
+    pub(crate) device: super::pad::Device,
+    pub(crate) glyph: Glyph,
+    pub(crate) caption: Option<String>,
+}
+
+/// The art a prompt's glyph is drawn on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Glyph {
+    /// A keycap.
+    Key,
+    /// A face button of the common layout, south, east, west and north.
+    Face(u8),
+    /// Any other pad control.
+    Pad,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -339,6 +360,40 @@ impl Ui<'_> {
         ));
     }
 
+    /// Show the key or pad button an action is bound to, as a glyph for the device the player last used.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
+    /// fn hint(mut ui: Ui) { ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump")); }
+    /// ```
+    pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
+        let (label, device, pad) = self.input.prompt_glyph(action);
+        let glyph = match pad.map(super::pad::Pad::name) {
+            None => Glyph::Key,
+            Some("SOUTH") => Glyph::Face(0),
+            Some("EAST") => Glyph::Face(1),
+            Some("WEST") => Glyph::Face(2),
+            Some("NORTH") => Glyph::Face(3),
+            Some(_) => Glyph::Pad,
+        };
+        let index = self.index();
+        let mut state = self.state.borrow_mut();
+        let group = &mut state.draft[index];
+        group.elements.push(Element::Prompt(Prompt {
+            label,
+            device,
+            glyph,
+            caption: None,
+        }));
+        let element = group.elements.len() - 1;
+        PromptView {
+            state: self.state,
+            group: index,
+            element,
+        }
+    }
+
     /// Describe a button and check whether it was clicked.
     ///
     /// ```
@@ -393,6 +448,34 @@ impl FrameArgument for Ui<'_> {
             place: None,
             ordinal: 0,
         })
+    }
+}
+
+/// A prompt just described, which may take a caption.
+///
+/// ```
+/// fn hint(mut ui: thrum::Ui, view: fn(&mut thrum::Ui) -> thrum::PromptView<'_>) { view(&mut ui).caption("Jump"); }
+/// ```
+pub struct PromptView<'a> {
+    state: &'a RefCell<Interface>,
+    group: usize,
+    element: usize,
+}
+
+impl PromptView<'_> {
+    /// Name what the prompt does beside its glyph.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
+    /// fn hint(mut ui: Ui) { ui.prompt(Walk::JUMP).caption("Jump"); }
+    /// ```
+    pub fn caption(self, text: impl Into<String>) {
+        if let Element::Prompt(prompt) =
+            &mut self.state.borrow_mut().draft[self.group].elements[self.element]
+        {
+            prompt.caption = Some(text.into());
+        }
     }
 }
 

@@ -218,6 +218,10 @@ impl Angle {
         self.0.0.to_bits()
     }
 
+    pub(crate) fn turns_f32(self) -> f32 {
+        self.0.float()
+    }
+
     pub(crate) fn from_input_bits(bits: u32) -> Self {
         Self::turns(num(f32::from_bits(bits)))
     }

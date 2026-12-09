@@ -21,6 +21,8 @@ pinned-metal = ["thrum-render/pinned-metal"]
 browser-capture = []
 interface = ["dep:thrum-ui", "objc2-app-kit/NSResponder", "objc2-app-kit/NSPasteboard"]
 creation-counters = ["thrum-render/creation-counters"]
+# The Mac shell's gamepad route: GameController input and Core Haptics rumble.
+gamepad = []
 
 [dependencies]
 thrum-asset-gpu = { version = "=0.1.0", path = "../thrum-asset-gpu" }

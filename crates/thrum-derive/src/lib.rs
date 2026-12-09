@@ -99,19 +99,19 @@ fn derive_actions(input: TokenStream, shared: bool) -> TokenStream {
         .into()
 }
 
-fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
-    let name = &input.ident;
-    let Data::Struct(shape) = &input.data else {
-        return Err(syn::Error::new(
-            name.span(),
+/// An action map's named fields, or the T0231 error for any other shape.
+fn action_fields(input: &DeriveInput) -> syn::Result<&syn::FieldsNamed> {
+    let shape_error = || {
+        syn::Error::new(
+            input.ident.span(),
             "T0231: use a struct with named action fields",
-        ));
+        )
+    };
+    let Data::Struct(shape) = &input.data else {
+        return Err(shape_error());
     };
     let Fields::Named(fields) = &shape.fields else {
-        return Err(syn::Error::new(
-            name.span(),
-            "T0231: use a struct with named action fields",
-        ));
+        return Err(shape_error());
     };
     if !input.generics.params.is_empty() {
         return Err(syn::Error::new(
@@ -119,6 +119,12 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             "T0231: use concrete field types in an action map",
         ));
     }
+    Ok(fields)
+}
+
+fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
+    let name = &input.ident;
+    let fields = action_fields(input)?;
     let mut constants = Vec::new();
     let mut defaults = Vec::new();
     let mut axis_bits = Vec::new();
@@ -129,6 +135,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut field_bindings = Vec::new();
     let mut dev_bindings = Vec::new();
     let mut touch_controls = Vec::new();
+    let mut field_table = Vec::new();
     let mut mouse_look = false;
     let context = input
         .attrs
@@ -172,21 +179,28 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 stringify!(#field_name) => {
                     let edit = ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
                     if let Some(input) = device {
-                        ::thrum::__derive::BoundField::restore_device(
+                        input.restore_field::<Self, _>(
                             &mut self.#field_name,
+                            stringify!(#field_name),
                             &[#(stringify!(#arguments)),*],
-                            input,
                         );
                     }
                     Ok(edit)
                 }
             });
             field_bindings.push(quote! {
-                ::thrum::__derive::BoundField::sample(
+                input.sample_field::<Self, _>(
                     &mut self.#field_name,
+                    stringify!(#field_name),
                     &[#(stringify!(#arguments)),*],
-                    input,
                 );
+            });
+            field_table.push(quote! {
+                ::thrum::__derive::FieldBinding {
+                    name: stringify!(#field_name),
+                    offset: ::core::mem::offset_of!(Self, #field_name),
+                    bindings: &[#(stringify!(#arguments)),*],
+                }
             });
         }
         let constant = format_ident!(
@@ -289,6 +303,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             const LOCAL: bool = !#shared;
             const MOUSE_LOOK: bool = #mouse_look;
             const TOUCH_CONTROLS: &'static [::thrum::__derive::TouchBinding] = &[#(#touch_controls),*];
+            const FIELDS: &'static [::thrum::__derive::FieldBinding] = &[#(#field_table),*];
 
             fn sample(&mut self, input: &::thrum::__derive::DeviceInput<'_>) {
                 #(#field_bindings)*

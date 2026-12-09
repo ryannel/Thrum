@@ -114,3 +114,27 @@ fn multiplayer_is_opt_in_and_does_not_require_a_renderer() {
         }
     }
 }
+
+#[test]
+fn a_game_without_default_features_has_no_pad_dependency() {
+    for target in ["aarch64-apple-darwin", "wasm32-unknown-unknown"] {
+        // Each line names a package and the features it is built with.
+        let features = |mode: &[&str]| {
+            let mut args = vec!["--target", target, "--format", "{p} features={f}"];
+            args.extend_from_slice(mode);
+            closure(&args)
+        };
+        let headless = features(&["--no-default-features"]);
+        let packages = packages(&headless);
+        for absent in ["thrum-app", "objc2", "gilrs"] {
+            assert!(!packages.contains(absent), "{target}: {headless}");
+        }
+        assert!(!headless.contains("gamepad"), "{target}: {headless}");
+        let played = features(&["--no-default-features", "--features", "play"]);
+        let shell = played
+            .lines()
+            .find(|line| line.starts_with("thrum-app "))
+            .unwrap_or_default();
+        assert!(shell.contains("gamepad"), "{target}: {played}");
+    }
+}

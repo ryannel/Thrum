@@ -1,14 +1,16 @@
 pub(crate) mod camera;
 pub(crate) mod input;
 pub(crate) mod look;
+pub(crate) mod pad;
 mod pose;
 mod request;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
+pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
-pub use ui::{ButtonView, Modal, Ui};
+pub use ui::{ButtonView, Modal, PromptView, Ui};
 
 use std::{
     cell::{RefCell, RefMut},
