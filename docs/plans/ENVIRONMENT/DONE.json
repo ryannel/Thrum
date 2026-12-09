@@ -103,7 +103,7 @@
     {
       "id": "WP2",
       "name": "Watch rain cross the ground and leave it wet",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "PUDDLES:WP6",
         "WATERS:WP9"
@@ -117,7 +117,7 @@
           "inspect": "Run the recorded edits on Mac using T2 fixed and realtime output at normal viewing size. 1. Does the changing weather, including the shower on the bank, read as mountain weather in Red Dead Redemption 2? 2. At the accepting tick for each of the five edits, does the committed page report the requested selection? 3. From the same pose at the same solar hour, does low mist pool below a visible landmark while the fog bank obscures that landmark along the sightline? 4. Switch from overcast to rain and back, then accelerate the day. Are falling drops visible against the ground and upright shelter, with rings and darkening where exposed? Do the drops stop while pools and sheen persist?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/visual-assessment.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md"
         },
         {
@@ -127,7 +127,7 @@
           "inspect": "Run the recorded edits on hardware Chrome using T2 fixed and realtime output at normal viewing size. 1. Does the changing weather, including the shower on the bank, read as mountain weather in Red Dead Redemption 2? 2. At the accepting tick for each of the five edits, does the committed page report the requested selection? 3. From the same pose at the same solar hour, does low mist pool below a visible landmark while the fog bank obscures that landmark along the sightline? 4. Switch from overcast to rain and back, then accelerate the day. Are falling drops visible against the ground and upright shelter, with rings and darkening where exposed? Do the drops stop while pools and sheen persist?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ENVIRONMENT/WP2/visual-assessment.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md"
         },
         {
@@ -174,35 +174,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "LowMist pockets lie behind the central ridge so no low mist pools on the visible valley floor",
-          "item": "WP2.1",
-          "repeat": true
-        },
-        {
-          "name": "Chrome LowMist leaves the visible valley floor below the landmark bare",
-          "item": "WP2.2",
-          "repeat": true
-        },
-        {
-          "name": "ForestMist rows[4] stamps coarse 8x8-pixel froxel grid bullseyes across the foreground spur in LowMist",
-          "item": "WP2.1",
-          "different": "Review 1 had no mist in front of the central ridge; the new rows[4] pocket sits on the near rocky spur (x in [-380, +60], dist 220-390 m) with 7.5x higher liquid water (0.00095) inside the 160x90x40 view-volume froxel grid, stamping dark circular 8x8-pixel grid holes around foreground props and slope steps.",
-          "repeat": false
-        },
-        {
-          "name": "Chrome ForestMist rows[4] stamps coarse 8x8-pixel froxel grid bullseyes across the foreground spur in LowMist",
-          "item": "WP2.2",
-          "different": "Review 1 had no mist in front of the central ridge on Chrome; the new rows[4] pocket sits on the near rocky spur inside the 160x90x40 view-volume froxel grid with liquid_water 0.00095, stamping dark circular 8x8-pixel grid holes across the foreground slope.",
-          "repeat": false
-        },
-        {
-          "name": "ForestMist rows[4] regresses WP1 forest-day lookout low mist with foreground froxel grid bullseyes",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     }
   ]
 }

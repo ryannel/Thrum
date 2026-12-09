@@ -207,7 +207,7 @@
         {
           "verdict": "fail",
           "commit": "7ca400e6897d4465d87c4023f29ccd16a42484f7",
-          "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review-2.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -258,6 +258,33 @@
             "turns": 1
           },
           "at": "2026-12-08T22:43:01Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "b41429923cc04917a8d34c89d3b2551e5663525f",
+          "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "summary": "WP2 passes all six items (`WP2.1`\u2013`WP2.6`) and resolves all Must Fix findings from Review 1 and Review 2, completing module `ENVIRONMENT`. In fresh `1280\u00d7720` T2 fixed and realtime captures built from `b41429923cc0` on Mac Metal (`apple-tile`, TAAU) and hardware Chrome WebGPU (`portable`, `wgpu::Limits::default()`, 0 validation errors), moving `GroundWeather::ForestMist` `rows[4]` onto the flat canyon floor (`centre = [-720, -20], radius = [260, 140], liquid_water = 0.00018`) pools smooth valley-floor mist below the central landmark ridge with zero foreground froxel grid bullseyes in both WP2's `LowMist` and WP1's `forest-day` lookout passage, while `Fog` obscures that landmark from the same pose and hour, `Overcast` and `Rain` close the stratiform deck, and falling drops, puddle splash rings, upright shelter dryness, immediate drop cutoff, and lingering wet pools/sheen read plausibly together.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 18874625,
+            "output": 70910,
+            "turns": 1
+          },
+          "at": "2026-12-09T08:54:38Z"
         }
       ],
       "authorised": {
@@ -287,6 +314,13 @@
           "output": 4312092,
           "turns": 14
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "b41429923cc04917a8d34c89d3b2551e5663525f",
+        "review": ".orchestrate/evidence/ENVIRONMENT/WP2-review.md",
+        "checked": "39b2e0e7808c244ec96e9d386e89d31cef1a6ef6",
+        "at": "2026-12-09T08:54:38Z"
       }
     },
     "WP3": {
