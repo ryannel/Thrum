@@ -25,7 +25,11 @@ before WP1.
 `.config/architecture.toml`. `scripts/sim3d_conformance.py` and `examples/sim3d-run` are the pattern for the
 conformance command and its runner. Call SIM-3D's and SIM-2D's helpers as they are and change none of them. The one
 exception is [track 10's seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-10): add the read-only visitor and
-the piece's bounds and layer to `crates/thrum-sim3d` (WP1.10), and touch nothing else there. WP1.5's comparison
+the piece's bounds and layer to `crates/thrum-sim3d` (WP1.10), and touch nothing else there. `FixedLevel::visit`
+in `crates/thrum-sim3d/src/fixed.rs` is the index's traversal and is not the visitor as it stands: its tree widens
+bounds by a tolerance and `Heightfield::visit` never tests height, so the public visitor narrows those candidates
+to the primitives whose own bounds reach the box, as [mechanism 2](DESIGN.md#2-tiles-built-by-voxelising-collision)
+says. WP1.5's comparison
 comes first, because the cell fraction it chooses is in every retained vector.
 
 ## WP2 See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome
@@ -47,13 +51,15 @@ that is free when you land. `thrum-cook`'s cooker scans source files, and the na
 assembled level and uses the cooker's store writer. `Cooker::cycle` in `crates/thrum-cook/src/cooker.rs` builds
 each manifest from the source files alone, so as it stands the next source cook, or the cook a watch runs when it
 starts, would publish a manifest without the nav tiles. Make the cooker carry the published nav tile products
-into every manifest it publishes, which WP3.3 proves. Change nothing else in CONTENT-LOOP's loader, residency or
+into every manifest it publishes, which WP3.3 proves. A manifest the nav cook publishes keeps the published
+manifest's font inputs (`Manifest::font_inputs`) along with its source products, so a reopened cooker still
+finds its font bindings. Change nothing else in CONTENT-LOOP's loader, residency or
 publication. The proving ground's cook step and its fetched store in Chrome are where WP3.7 and WP3.8 run.
 `ForestValley::prepare` refuses a fetched store whose head is not the one `valley.json` pins, so cook the
 navigation selection into a store of its own, fetched in Chrome beside the terrain's as the cloud and sprite
 stores are, and leave the terrain store's head where it is. WP3.1's cases where something outside the padded
 bounds changes test [the tile input](DESIGN.md#2-tiles-built-by-voxelising-collision): build them so SIM-3D's
-index really does give the tile's primitives in another order, or the test passes by luck.
+visitor really does give the tile's primitives in another order, or the test passes by luck.
 
 ## WP4 A walker takes a jump, a drop and a ladder that the scene declared
 

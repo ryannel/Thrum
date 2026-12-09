@@ -112,22 +112,24 @@ agree along their shared edge. Polygons that touch a shared edge are joined by p
 needs each piece's bounds. SIM-3D's public queries return contacts and never geometry, and rays cast down cell
 centres miss vertical walls and thin ones. So WP1 adds two read-only things to `crates/thrum-sim3d`, under
 track 10's seam ruling: a visitor on the fixed level that gives every primitive reaching a box, for chosen layers,
-in a fixed order, as its placed triangle, terrain cell or box; and a piece's world bounds and layer. They read
-what the fixed level already holds. No existing SIM-3D function, result or retained vector changes, and SIM-3D's
+in a fixed order, as its placed triangle, terrain cell or box; and a piece's world bounds and layer. A primitive
+reaches a box when its own bounds do: the visitor tests each primitive's bounds against the box as they are, on
+all three axes and with no tolerance, in the profile's numbers. It gives every primitive whose bounds reach the
+box, once, and none whose bounds miss it. SIM-3D's index widens what it tests by a tolerance and finds terrain
+cells by their ground position alone, so the visitor narrows what the index finds to that set and never passes
+the index's candidates on as they come. Both read what the fixed level already holds. No existing SIM-3D function, result or retained vector changes, and SIM-3D's
 own tests stay as they are. `thrum-nav` keeps no second copy of a level's geometry and takes no geometry from
 anywhere else.
 
-**The tile input.** The visitor answers from SIM-3D's index, which is built over the whole level and widens what
-it tests by a tolerance. So which primitives it gives near a box's edge, and in what order, can change when a
-piece far from the box moves, arrives or leaves. The nav build takes no meaning from either. A tile's **tile
-input** is made in two steps from what the visitor gives for the padded bounds:
-
-1. Keep only the primitives whose own bounds reach the padded bounds, tested against those bounds as they are,
-   with no tolerance, in the profile's numbers.
-2. Put them in an order that depends on the primitives' own values alone: the kind, every number of the placed
-   triangle, terrain cell or box, and whether only navigation sees it. The visitor's order, a piece's place in
-   the level's list and a piece's name are never part of it. Two primitives equal in every value are
-   interchangeable.
+**The tile input.** A tile's **tile input** is the primitives whose own bounds reach the padded bounds, tested
+against those bounds as they are, with no tolerance, in the profile's numbers, put in an order of their own.
+In 3D that set is exactly what the visitor gives for the padded bounds. The visitor's order is not kept: it
+comes from SIM-3D's index, which is built over the whole level, so it can change when a piece far from the
+tile moves, arrives or leaves. The tile input's order depends on the primitives' own values alone: the kind,
+every number of the placed triangle, terrain cell or box, and whether only navigation sees it. The visitor's
+order, a piece's place in the level's list and a piece's name are never part of it. A zero is one value
+whatever its sign, in the order and in every digest made from the tile input. Two primitives equal in every
+value are interchangeable.
 
 The rasterising of step 1 above, the admitted cost of mechanism 3 and the tile identity of mechanism 8 all work
 from the tile input and from nothing else of the level. So a tile's bytes, cost and identity do not change when
