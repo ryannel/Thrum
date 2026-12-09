@@ -402,10 +402,10 @@ fn populate_forest_stand(
     );
 
     let thresholds = DetailThresholds {
-        full_px: 145.0,
-        transition_high_px: 72.0,
-        transition_low_px: 48.0,
-        hysteresis_px: 5.0,
+        full_px: 220.0,
+        transition_high_px: 140.0,
+        transition_low_px: 105.0,
+        hysteresis_px: 6.0,
     };
 
     let mat = |colour, roughness| CookedMaterial {
