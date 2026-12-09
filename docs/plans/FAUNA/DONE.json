@@ -80,7 +80,7 @@
     {
       "id": "WP4",
       "name": "The proving ground builds for Linux and Windows again with the forest wildlife in it",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The workspace type-checks on every desktop target, as it did before the wildlife arrived.",
       "items": [
         {
@@ -88,8 +88,8 @@
           "statement": "`examples/v1-game` compiles its wildlife attach for the same targets at the call in `src/content.rs` and at `GameWorld::attach_fauna` in `src/host/world.rs`, so `scripts/check_cross_target.sh`, unchanged, passes on this work package's checkout for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`. Record: one run of the type-check; the scheduled `cross-target` main-branch check guards it from then on.",
           "check": "git diff --quiet ee250c4be -- scripts/check_cross_target.sh && bash scripts/check_cross_target.sh",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP4/cross-target.log"
         }
       ],
       "failed_reviews": 0,

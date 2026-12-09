@@ -308,7 +308,10 @@ impl GameWorld {
             .expect("interface is attached before the world lane starts");
         driver.world.game_mut().menu = Some(menu);
     }
+}
 
+/// The forest wildlife runs wherever the forest scene runs: native desktop, phone and browser.
+impl GameWorld {
     pub(crate) fn attach_fauna(
         &mut self,
         fauna: crate::fauna::FaunaState,
