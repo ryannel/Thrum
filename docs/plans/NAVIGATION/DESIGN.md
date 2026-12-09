@@ -435,25 +435,38 @@ Each tick the **route pass** runs where the host places it, over the routes in e
   gave, when its held path reports stale, and when the character reaches the end of an incomplete path.
   Searches are served round robin in entity order on a per-tick allowance counted in polygons visited, which is
   work and not time, so the tick a route gets its path is the same on every machine. A route waiting for its
-  turn keeps following the path it held as far as the first tile, link or gate that changed. A route with no
-  path yet gives no corner, and the character stands.
+  turn keeps following the path it held as far as the first tile, link or nav gate whose change made the path
+  stale. A route with no path yet gives no corner, and the character stands.
 - **The next step.** From the character's committed place the pass moves the route along its corridor and gives
-  one of these, which is all a game reads:
+  one of these, which is all a game reads. A character **stands at** a point of the mesh when it is within the
+  nav agent's radius of it across the ground.
 
-  | Next step | What it means |
-  |---|---|
-  | **Corner** | Walk to this point. It says when the corner is the last one |
-  | **Link** | The corner ahead is a nav link's near end: its kind and both ends. The game makes the move |
-  | **Gate** | The way ahead crosses a shut nav gate the filter let the route plan through: which gate. The game opens it |
-  | **Arrived** | The character is within the arrival distance of the goal |
-  | **Searching** | No corner this tick: the route is waiting for a search or for a tile |
-  | **No way** | The goal cannot be reached under the filter. The route led to the reachable point nearest the goal, and gives that point |
+  | Next step | When it is given | What it means |
+  |---|---|---|
+  | **Corner** | The character walks on the mesh towards a point of its path | Walk to this point. It says when the corner is the last one |
+  | **Link** | The character stands at a nav link's near end and the link is next on its path, and on every tick from then until it stands within nearest-point reach of the far end | The link's kind and both ends. The game makes the move |
+  | **Nav gate** | The character stands at the gate stop of a nav gate that is shut and next on its path, and on every tick there until the gate is open | Which gate. The game opens it |
+  | **Arrived** | The character is within the arrival distance of the goal | Stop |
+  | **Searching** | The route is waiting for a search or for a tile | No corner this tick |
+  | **No way** | A finished search found the goal cannot be reached under the filter | The route led to the reachable point nearest the goal, and gives that point |
 
-- **Crossing a link.** A route never moves a body. While a character crosses a link it is off the mesh, the
-  route reports that it is on the link and gives no corner, and the route carries on when the character stands
-  within nearest-point reach of the far end.
+- **Walking up to a link or a nav gate.** Neither changes the next step until the character stands at it. A
+  link is two corners in a row (mechanism 6), and its near end is a corner like any other: a walker fifty
+  metres from a ladder is given Corner after Corner, the last of them the ladder's foot, and Link only once it
+  stands there, which is where mechanism 6's next corner says the corner ahead is a link's far end. A shut nav
+  gate on the path puts one more corner in it, the **gate stop**: the point where the path enters the gate's
+  ground. The walker is given Corner up to the gate stop and Nav gate only once it stands there, so a door
+  across the map is not opened when the guard sets out. An open nav gate adds no corner and is walked through.
+- **Crossing a link.** A route never moves a body. While a character crosses a link it is off the mesh. The
+  route goes on giving Link, which is how it reports that the character is on the link, and gives Corner again
+  when the character stands within nearest-point reach of the far end. The game's own move knows whether it
+  has begun.
+- **Passing a nav gate.** Once the gate is open the route gives the next Corner, beyond the gate. Opening the
+  gate does not make the route's path stale (mechanism 13), so the character walks on without a search.
 - **The corner is data.** The corner a route gives is what NPC's steering walks to. The host copies it onto the
-  entity, so `thrum-npc` still never depends on this crate.
+  entity, so `thrum-npc` still never depends on this crate. While the next step is Nav gate the host leaves
+  the gate stop copied, so steering holds the character there. While it is Link the host copies no corner,
+  because the game's move carries the body. On every other tick without a Corner the character stands.
 - **A route the host suspends** is not advanced and asks for no search. NPC's Dormant tier does that, and this
   crate knows nothing of tiers.
 
@@ -479,8 +492,9 @@ the established answer, and every engine built on it exposes them.
 - **One mesh, many filters.** A filter changes what a search costs and where it may go, and nothing about the
   mesh. So "may climb", "keeps off the flower beds", "prefers the road" and "holds the cellar key" are four
   filters and no second mesh.
-- **A search stays bounded and right.** The coarse graph's estimate uses the lowest multiplier the filter
-  holds, so it is still a lower bound and the long-path search of mechanism 5 still finds the cheapest way.
+- **A search stays bounded and right.** The coarse graph's estimate is scaled by the lowest number the filter
+  holds among its area multipliers and its link scales, so it is still a lower bound and the long-path search
+  of mechanism 5 still finds the cheapest way. A gate's cost only adds, so it does not lower the bound.
 - **A straight walk and reachable** respect the filter too. The nearest point does not: a refused area is still
   mesh, and a character standing on it is on the mesh.
 
@@ -498,14 +512,17 @@ A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
   own, so its box is in the tile input and a tile's bytes change only when a gate is added, moved or removed.
 - **State.** A gate is open or shut. A rule sets it, and whether each gate is open, with a generation that
   rises on each change, is in the nav state beside the links', digested and restored by a rewind. A held path
-  and a route remember the generation of each gate they cross and report stale once one changes.
+  and a route remember the generation of each gate they cross. A change makes them stale only when the gate as
+  it now stands refuses the filter they were found under. So a gate that opens makes no path stale, and a gate
+  that shuts leaves the path of an asker who may open it, who is stopped at it by the route's next step. Such
+  a path may no longer be the cheapest, and it is still a way.
 - **Who passes.** Anyone crosses an open gate at no cost. A shut gate is crossed only by a search whose filter
   says it may open gates, at the added cost the filter gives, and a locked one only when the filter also holds
   its lock number. So a guard plans through the doors he will open, a captain through the locked one, and a
   thief through neither.
 - **Opening is the game's.** A gate says nothing of collision. The leaf that stops a body is a piece or a solid
-  entity on a layer the nav agent does not walk on. A route says when the way ahead crosses a shut gate, and
-  the game's rule opens the gate and moves the leaf.
+  entity on a layer the nav agent does not walk on. A route says when its character stands at a shut gate on its path
+  (mechanism 11), and the game's rule opens the gate and moves the leaf.
 
 A wall that is built, falls or burns still changes the level by mechanism 4, which is right for it: it changes
 where anyone can stand. A gate is for what opens and shuts.
@@ -562,7 +579,10 @@ C05 already governs a cooked product.
 
 **For `GAME-SDK`'s planner.** [The SDK's navigation entry](../GAME-SDK/DESIGN.md#navigation-and-path-queries)
 was rewritten from the six games and now names every word: `scene.navigation(..)` is the nav build, `Route` is
-mechanism 11 with `Next` as its next step, `ground.nav(AGENT)` gives the queries, `NavFilter` is the query filter,
+mechanism 11 with `Next` as its next step, given when mechanism 11's table says: `Next::Link` is first read
+with the character standing at the link's near end and `Next::Gate` with it standing at a shut nav gate, so the
+entry's example starts its climb at the ladder's foot and opens the door it has reached, as written.
+`ground.nav(AGENT)` gives the queries, `NavFilter` is the query filter,
 and a nav link, an area box and a nav gate are pieces a level adds. GAME-SDK WP35 builds those words. It takes
 `thrum-nav` always and `thrum-nav-overlay` behind the SDK's rendered feature. How a game's cook step reaches the
 nav cook is still the SDK's to name when a game ships a level.

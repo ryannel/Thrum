@@ -734,6 +734,16 @@ tile. A query filter says who may plan a way through a shut or locked one. Alway
 
 Proposed: the planner chose the name, from the stealth game's dogfood report.
 
+### Gate stop
+
+The corner a shut nav gate puts in a path that crosses it: the point where the path enters the gate's ground.
+A route gives it as a corner to walk to, and says the character is at the nav gate only once it stands there.
+Defined in [NAVIGATION](NAVIGATION/DESIGN.md#11-routes).
+
+- **Source** — coined for NAVIGATION.
+
+Proposed: the planner chose the name.
+
 ### Local avoidance
 
 Adjusting the velocity a character wants so that it does not run into the characters near it this tick. It is

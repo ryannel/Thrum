@@ -33,7 +33,8 @@ the piece's bounds and layer to `crates/thrum-sim3d` (WP1.10), and touch nothing
 in `crates/thrum-sim3d/src/fixed.rs` is the index's traversal and is not the visitor as it stands: its tree widens
 bounds by a tolerance and `Heightfield::visit` never tests height, so the public visitor narrows those candidates
 to the primitives whose own bounds reach the box, as [mechanism 2](DESIGN.md#2-tiles-built-by-voxelising-collision)
-says. WP1.5's comparison
+says. Give a tile's polygon a nav area (0 everywhere) and a nav gate index (none) in its byte form from the
+start, so WP7 does not change every retained tile vector. WP1.5's comparison
 comes first, because the cell fraction it chooses is in every retained vector.
 
 ## WP2 See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome
