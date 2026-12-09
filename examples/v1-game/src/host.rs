@@ -109,6 +109,8 @@ pub struct GameSetup {
     pub cooked_mesh_rows: MeshRowSource,
     /// Opt-in CPU Weather and GPU Shade, with no cloud layer. Off by default.
     pub clouds: crate::CloudSelection,
+    /// Opt-in CPU forest day/weather authority for wildlife without adding GPU cloud passes.
+    pub forest_fauna_day: bool,
     /// Opt into a shower and a hollows patch in the populated valley.
     pub rain: crate::RainSelection,
     /// Initial authoritative weather controls; ignored when clouds are off.
@@ -201,6 +203,7 @@ impl Default for GameSetup {
             sprite_probe: None,
             cooked_mesh_rows: MeshRowSource::Code,
             clouds: crate::CloudSelection::Off,
+            forest_fauna_day: false,
             rain: crate::RainSelection::Off,
             cloud_weather: crate::clouds::initial_state().parameters(),
             #[cfg(feature = "proving")]
@@ -1080,6 +1083,32 @@ fn clouded_weather(
         ));
     }
     if setup.clouds == crate::CloudSelection::Off {
+        if setup.forest_fauna_day {
+            let fog = crate::clouds::ground::for_content(
+                crate::GroundWeather::ForestMist,
+                GameContent::Exit,
+            )
+            .map_err(|error| runtime::FrameError::World(error.to_string()))?
+            .fog;
+            let mut state = thrum_cloud_model::State::new(
+                thrum_cloud_model::Parameters {
+                    coverage: 0.0,
+                    kind: 0.66,
+                    wind: [2.0, 0.0],
+                    time_scale: 1.0,
+                },
+                0.7,
+                0,
+            )
+            .map_err(|error| runtime::FrameError::World(error.to_string()))?;
+            state.set_ground(
+                thrum_cloud_model::GroundState::new(vec![0.0; fog.rows().len()], 0.0, 244_000.0)
+                    .map_err(|error| runtime::FrameError::World(error.to_string()))?,
+            );
+            return crate::simulation::Weather::forest_with_rain(state, fog, 16.2 / 24.0, None)
+                .map(Some)
+                .map_err(|error| runtime::FrameError::World(error.to_string()));
+        }
         return Ok(None);
     }
     #[cfg(feature = "proving")]
@@ -1135,6 +1164,34 @@ fn clouded_weather(
         return crate::simulation::Weather::forest_environment(
             std::sync::Arc::clone(&ground.fog),
             rain,
+        )
+        .map(Some)
+        .map_err(|error| runtime::FrameError::World(error.to_string()));
+    }
+    if setup.clouds == crate::CloudSelection::Ground(crate::GroundWeather::ForestMist)
+        && shapes.is_none()
+        && let Some(ground) = ground
+    {
+        let mut state = thrum_cloud_model::State::new(
+            thrum_cloud_model::Parameters {
+                coverage: 0.0,
+                kind: 0.66,
+                wind: [2.0, 0.0],
+                time_scale: 1.0,
+            },
+            0.7,
+            0,
+        )
+        .map_err(|error| runtime::FrameError::World(error.to_string()))?;
+        state.set_ground(
+            thrum_cloud_model::GroundState::new(vec![0.0; ground.fog.rows().len()], 0.0, 244_000.0)
+                .map_err(|error| runtime::FrameError::World(error.to_string()))?,
+        );
+        return crate::simulation::Weather::forest_with_rain(
+            state,
+            std::sync::Arc::clone(&ground.fog),
+            16.2 / 24.0,
+            None,
         )
         .map(Some)
         .map_err(|error| runtime::FrameError::World(error.to_string()));

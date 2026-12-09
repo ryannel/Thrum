@@ -84,6 +84,8 @@ pub enum Command {
     },
     /// Apply an ordered forest day edit on its named world tick.
     EditForestDay(thrum_cloud_model::DayEdit),
+    /// Apply a wildlife rule edit on the current committed tick.
+    EditFauna(crate::fauna::FaunaEdit),
     /// Spawn a registered bundle after the current simulation step.
     Spawn(ComponentEntity),
     /// Retire a checked handle after the current simulation step.

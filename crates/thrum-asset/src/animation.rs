@@ -397,13 +397,13 @@ impl Clip {
     }
 }
 
-/// An admitted, shared rig, skin and clip. The conservative radius covers clips, rest and
-/// blends without a meshlet sphere or bind-normal cone.
+/// An admitted, shared rig, skin and one or more clips. The conservative radius covers all clips,
+/// rest and blends without a meshlet sphere or bind-normal cone.
 #[derive(Debug)]
 pub struct SkinnedProduct {
     skeleton: Skeleton,
     skin: Skin,
-    clip: Clip,
+    clips: Vec<Clip>,
     radius: f32,
     root_heading: Quat,
 }
@@ -414,9 +414,27 @@ impl SkinnedProduct {
     /// # Errors
     /// Refuses an incompatible triple or unrepresentable envelope.
     pub fn new(skeleton: Skeleton, skin: Skin, clip: Clip) -> Result<Self, AssetError> {
+        Self::with_clips(skeleton, skin, vec![clip])
+    }
+
+    /// Validate a skin and one or more clips against the same skeleton and compute the
+    /// conservative animated bound covering every clip and blend.
+    ///
+    /// # Errors
+    /// Refuses an empty clip list, incompatible binding or unrepresentable envelope.
+    pub fn with_clips(
+        skeleton: Skeleton,
+        skin: Skin,
+        clips: Vec<Clip>,
+    ) -> Result<Self, AssetError> {
+        if clips.is_empty() {
+            return Err(AssetError::Malformed("skin clip count"));
+        }
         skin.bind(&skeleton)?;
-        clip.bind(&skeleton)?;
-        let radius = bounds::radius(&skeleton, &skin, &clip);
+        for clip in &clips {
+            clip.bind(&skeleton)?;
+        }
+        let radius = bounds::radius(&skeleton, &skin, &clips);
         if !radius.is_finite() || radius <= 0.0 {
             return Err(AssetError::Malformed("skin animated envelope"));
         }
@@ -426,7 +444,7 @@ impl SkinnedProduct {
         Ok(Self {
             skeleton,
             skin,
-            clip,
+            clips,
             radius,
             root_heading,
         })
@@ -444,10 +462,16 @@ impl SkinnedProduct {
         &self.skeleton
     }
 
-    /// Shared cooked clip.
+    /// Primary shared cooked clip.
     #[must_use]
     pub fn clip(&self) -> &Clip {
-        &self.clip
+        &self.clips[0]
+    }
+
+    /// All shared cooked clips bound to this skeleton.
+    #[must_use]
+    pub fn clips(&self) -> &[Clip] {
+        &self.clips
     }
 
     /// Radius about the model-space origin.
@@ -456,13 +480,8 @@ impl SkinnedProduct {
         self.radius
     }
 
-    /// Sample model-space skinning matrices in palette order. A zero blend samples the bind pose.
-    /// The caller reuses the storage across frames.
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "positive phase is bounded by the stored frame count"
-    )]
+    /// Sample model-space skinning matrices in palette order from the primary clip.
+    /// A zero blend samples the bind pose. The caller reuses the storage across frames.
     pub fn sample(
         &self,
         seconds: f32,
@@ -470,16 +489,25 @@ impl SkinnedProduct {
         global: &mut Vec<Mat4>,
         palette: &mut Vec<Mat4>,
     ) {
+        self.sample_clip_from_rest(0, seconds, true, blend, global, palette);
+    }
+
+    /// Sample a selected clip blended from the rest pose (`blend = 0` rest, `blend = 1` clip).
+    pub fn sample_clip_from_rest(
+        &self,
+        clip_index: usize,
+        seconds: f32,
+        looping: bool,
+        blend: f32,
+        global: &mut Vec<Mat4>,
+        palette: &mut Vec<Mat4>,
+    ) {
         global.clear();
         palette.clear();
         let joints = self.skeleton.joints();
-        let samples = self.clip.samples();
-        let count = samples.len() / joints.len();
-        let phase =
-            (seconds.rem_euclid(self.clip.duration()) / self.clip.duration()) * count as f32;
-        let frame = (phase as usize).min(count - 1);
-        let fraction = (phase - frame as f32).clamp(0.0, 1.0);
-        let next = (frame + 1) % count;
+        let clip = self.clips.get(clip_index).unwrap_or(&self.clips[0]);
+        let (frame, next, fraction) = clip_frame_cursor(clip, joints.len(), seconds, looping);
+        let samples = clip.samples();
         let blend = blend.clamp(0.0, 1.0);
         for (index, joint) in joints.iter().enumerate() {
             let start = samples[frame * joints.len() + index];
@@ -510,6 +538,99 @@ impl SkinnedProduct {
             global.push(world);
             palette.push(world * Mat4::from_cols_array_2d(&joint.inverse_bind));
         }
+    }
+
+    /// Sample a cross-fade between two bound clips (`blend = 0` samples `from`, `blend = 1` samples `to`).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "two clip cursors, blend weight and caller-owned output buffers"
+    )]
+    pub fn sample_clips(
+        &self,
+        from_clip: usize,
+        from_seconds: f32,
+        from_loop: bool,
+        to_clip: usize,
+        to_seconds: f32,
+        to_loop: bool,
+        blend: f32,
+        global: &mut Vec<Mat4>,
+        palette: &mut Vec<Mat4>,
+    ) {
+        let blend = blend.clamp(0.0, 1.0);
+        if blend <= 0.0 {
+            self.sample_clip_from_rest(from_clip, from_seconds, from_loop, 1.0, global, palette);
+            return;
+        }
+        if blend >= 1.0 {
+            self.sample_clip_from_rest(to_clip, to_seconds, to_loop, 1.0, global, palette);
+            return;
+        }
+        global.clear();
+        palette.clear();
+        let joints = self.skeleton.joints();
+        let clip_a = self.clips.get(from_clip).unwrap_or(&self.clips[0]);
+        let clip_b = self.clips.get(to_clip).unwrap_or(&self.clips[0]);
+        let (fa, na, fraca) = clip_frame_cursor(clip_a, joints.len(), from_seconds, from_loop);
+        let (fb, nb, fracb) = clip_frame_cursor(clip_b, joints.len(), to_seconds, to_loop);
+        let samples_a = clip_a.samples();
+        let samples_b = clip_b.samples();
+        for (index, joint) in joints.iter().enumerate() {
+            let a0 = samples_a[fa * joints.len() + index];
+            let a1 = samples_a[na * joints.len() + index];
+            let b0 = samples_b[fb * joints.len() + index];
+            let b1 = samples_b[nb * joints.len() + index];
+            let pose_a = a0.interpolate(a1, fraca);
+            let pose_b = b0.interpolate(b1, fracb);
+            let mut local = pose_a.interpolate(pose_b, blend);
+            if index == 0 {
+                let tilt = |pose: JointTransform| RootTilt::new(self.root_heading, pose.rotation);
+                let tilt_a = tilt(a0).interpolate(tilt(a1), fraca);
+                let tilt_b = tilt(b0).interpolate(tilt(b1), fracb);
+                local.rotation = tilt_a
+                    .interpolate(tilt_b, blend)
+                    .rotation(self.root_heading);
+            }
+            let world = global
+                .get(joint.parent as usize)
+                .copied()
+                .unwrap_or(Mat4::IDENTITY)
+                * local.matrix();
+            global.push(world);
+            palette.push(world * Mat4::from_cols_array_2d(&joint.inverse_bind));
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "positive phase is bounded by the stored frame count"
+)]
+fn clip_frame_cursor(
+    clip: &Clip,
+    joint_count: usize,
+    seconds: f32,
+    looping: bool,
+) -> (usize, usize, f32) {
+    let count = clip.samples().len() / joint_count;
+    if count <= 1 {
+        return (0, 0, 0.0);
+    }
+    let duration = clip.duration();
+    if looping {
+        let phase = (seconds.rem_euclid(duration) / duration) * count as f32;
+        let frame = (phase as usize).min(count - 1);
+        let fraction = (phase - frame as f32).clamp(0.0, 1.0);
+        let next = (frame + 1) % count;
+        (frame, next, fraction)
+    } else {
+        let clamped = seconds.clamp(0.0, duration);
+        let phase = (clamped / duration) * (count - 1) as f32;
+        let frame = (phase as usize).min(count - 1);
+        let next = (frame + 1).min(count - 1);
+        let fraction = (phase - frame as f32).clamp(0.0, 1.0);
+        (frame, next, fraction)
     }
 }
 

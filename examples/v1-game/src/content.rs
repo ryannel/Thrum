@@ -368,6 +368,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         } else {
             cloud_weather(clouds)?
         },
+        forest_fauna_day: launch_value("THRUM_FAUNA_STORE").is_ok(),
         #[cfg(feature = "proving")]
         cloud_sequence,
         #[cfg(feature = "proving")]
@@ -666,6 +667,31 @@ fn selected_interface(enabled: bool) -> Result<(Option<u8>, Option<u32>), String
     ))
 }
 
+fn attach_forest_fauna(
+    host: &mut Host,
+    valley: &Arc<crate::ForestValley>,
+    fauna_store: &str,
+) -> Result<thrum_asset_gpu::CookedAssets, String> {
+    let seed = launch_value("THRUM_FAUNA_SEED")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(20_261_209);
+    let scenario = launch_value("THRUM_FAUNA_SCENARIO")
+        .ok()
+        .and_then(|s| crate::fauna::FaunaScenario::parse(&s));
+    let isolate = launch_value("THRUM_FAUNA_ISOLATE_SKIN").as_deref() == Ok("1");
+    let feed = crate::fauna::FaunaFeed::new();
+    let fauna_ground = Arc::new(crate::fauna::ValleyFaunaGround::new(
+        Arc::clone(valley),
+        7.086,
+    ));
+    let fauna_state = crate::fauna::FaunaState::new(seed, fauna_ground);
+    host.world_mut()
+        .attach_fauna(fauna_state, feed.clone(), scenario)?;
+    crate::fauna::prepare_fauna_assets(std::path::PathBuf::from(fauna_store).into(), feed, isolate)
+        .map_err(|e| e.to_string())
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "central scene selector dispatching proving-ground modes"
@@ -704,13 +730,15 @@ fn attach_selected(
         let ground = std::fs::read(folder.join("ground.bin")).map_err(|e| e.to_string())?;
         let surface = std::fs::read(folder.join("surface.bin")).ok();
         let river = std::fs::read(folder.join("river.bin")).ok();
-        let valley = crate::ForestValley::open_with_extras(
-            &manifest,
-            &ground,
-            surface.as_deref(),
-            river.as_deref(),
-        )
-        .map_err(|e| e.to_string())?;
+        let valley = Arc::new(
+            crate::ForestValley::open_with_extras(
+                &manifest,
+                &ground,
+                surface.as_deref(),
+                river.as_deref(),
+            )
+            .map_err(|e| e.to_string())?,
+        );
         let route = launch_value("THRUM_FOREST_APPROACH").unwrap_or_else(|_| "open-bank".into());
         let camera = valley.camera(&route).map_err(|e| e.to_string())?;
         let assets = valley
@@ -718,18 +746,27 @@ fn attach_selected(
             .map_err(|e| e.to_string())?;
         let assets = configure(assets)?;
         let river_map = valley.prepare_river_map().map_err(|e| e.to_string())?;
-        let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
+        let mut forest = crate::forest_terrain::LoadedForest::new(Arc::clone(&valley), &assets);
         let stats = Arc::clone(&forest.stats);
+        let mut contributions: Vec<Box<dyn thrum_render::contribution::SceneContribution>> =
+            vec![Box::new(assets)];
+        if let Some(map) = river_map {
+            let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
+                .map_err(|e| e.to_string())?;
+            contributions.push(Box::new(water));
+        }
+        if let Ok(fauna_store) = launch_value("THRUM_FAUNA_STORE") {
+            let fauna_assets = attach_forest_fauna(host, &valley, &fauna_store)?;
+            forest.fauna_stats = Some(fauna_assets.stats());
+            contributions.push(Box::new(fauna_assets));
+        }
         let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
-            if let Some(map) = river_map {
-                let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
-                    .map_err(|e| e.to_string())?;
-                Box::new(thrum_render::contribution::SceneContributions::new(vec![
-                    Box::new(assets),
-                    Box::new(water),
-                ]))
+            if contributions.len() == 1 {
+                contributions.pop().expect("one contribution")
             } else {
-                Box::new(assets)
+                Box::new(thrum_render::contribution::SceneContributions::new(
+                    contributions,
+                ))
             };
         host.set_game_contribution(contribution)?;
         host.set_scene_camera(camera)?;

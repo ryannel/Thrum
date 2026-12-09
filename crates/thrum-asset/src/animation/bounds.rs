@@ -5,7 +5,7 @@ use super::{Clip, Skeleton, Skin};
 /// Triangle inequality on local translations and spectral norm bounds on local scales.
 /// Unit rotations preserve length, normalized nonnegative weights make a convex combination.
 /// Extrema of linearly interpolated translations/scales are bounded by the sample extrema.
-pub(super) fn radius(skeleton: &Skeleton, skin: &Skin, clip: &Clip) -> f32 {
+pub(super) fn radius(skeleton: &Skeleton, skin: &Skin, clips: &[Clip]) -> f32 {
     let joints = skeleton.joints();
     let mut reach: Vec<_> = joints
         .iter()
@@ -16,10 +16,12 @@ pub(super) fn radius(skeleton: &Skeleton, skin: &Skin, clip: &Clip) -> f32 {
             )
         })
         .collect();
-    for frame in clip.samples().chunks_exact(joints.len()) {
-        for (joint, local) in reach.iter_mut().zip(frame) {
-            joint.0 = joint.0.max(Vec3::from(local.translation).length());
-            joint.1 = joint.1.max(Vec3::from(local.scale).max_element());
+    for clip in clips {
+        for frame in clip.samples().chunks_exact(joints.len()) {
+            for (joint, local) in reach.iter_mut().zip(frame) {
+                joint.0 = joint.0.max(Vec3::from(local.translation).length());
+                joint.1 = joint.1.max(Vec3::from(local.scale).max_element());
+            }
         }
     }
     for (index, joint) in joints.iter().enumerate().skip(1) {

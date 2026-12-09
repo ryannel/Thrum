@@ -50,7 +50,7 @@ pub mod records;
 pub mod rows;
 mod skin;
 mod staging;
-pub use skin::{AnimationSample, AnimationStats, SkinnedPlacement};
+pub use skin::{AnimationSample, AnimationStats, ClipSample, SkinnedPlacement};
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};

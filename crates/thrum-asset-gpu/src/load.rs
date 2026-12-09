@@ -23,7 +23,7 @@ use crate::mesh_upload::MeshUpload;
 use crate::skin::resident::Resident as SkinResident;
 use thrum_asset::animation::{Clip, Skeleton, Skin, SkinnedProduct};
 
-type SkinHashes = [ContentHash; 3];
+type SkinHashes = Vec<ContentHash>;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::staging::Progress;
 use crate::staging::{Bytes, Filler, StagedUpload, StagingPlan, StagingRing};
@@ -632,7 +632,8 @@ impl Loader {
             next.textures.insert(*hash, Arc::clone(volume));
         }
         for placed in &set.skins {
-            next.skins.insert(placed.hashes, Arc::clone(&placed.skin));
+            next.skins
+                .insert(placed.hashes.clone(), Arc::clone(&placed.skin));
             next.textures
                 .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
             if let (Some((hash, _)), Some(detail)) = (placed.products.detail_normal, &placed.detail)
@@ -1048,11 +1049,13 @@ impl Loader {
         };
         for placement in &self.config.skinned {
             let portable = &[Profile::Portable];
-            let hashes = [
-                hash(&placement.skeleton, ProductKind::Skeleton, portable)?,
-                hash(&placement.geometry.mesh, ProductKind::Skin, portable)?,
-                hash(&placement.clip, ProductKind::AnimationClip, portable)?,
-            ];
+            let mut hashes = Vec::with_capacity(3 + placement.extra_clips.len());
+            hashes.push(hash(&placement.skeleton, ProductKind::Skeleton, portable)?);
+            hashes.push(hash(&placement.geometry.mesh, ProductKind::Skin, portable)?);
+            hashes.push(hash(&placement.clip, ProductKind::AnimationClip, portable)?);
+            for extra in &placement.extra_clips {
+                hashes.push(hash(extra, ProductKind::AnimationClip, portable)?);
+            }
             let resident = if let Some(resident) =
                 skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))
             {
@@ -1060,11 +1063,13 @@ impl Loader {
             } else {
                 let product = |h: &ContentHash| source.map(h);
                 let assembled = (|| {
-                    SkinnedProduct::new(
-                        Skeleton::open(product(&hashes[0])?)?,
-                        Skin::open(product(&hashes[1])?)?,
-                        Clip::open(product(&hashes[2])?)?,
-                    )
+                    let skeleton = Skeleton::open(product(&hashes[0])?)?;
+                    let skin = Skin::open(product(&hashes[1])?)?;
+                    let mut clips = Vec::with_capacity(hashes.len() - 2);
+                    for clip_hash in &hashes[2..] {
+                        clips.push(Clip::open(product(clip_hash)?)?);
+                    }
+                    SkinnedProduct::with_clips(skeleton, skin, clips)
                 })()
                 .map_err(|error| error.to_string())?;
                 Arc::new(SkinResident::stage(&self.device, plan, assembled)?)
@@ -1094,11 +1099,12 @@ impl Loader {
             let detail = detail_normal
                 .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
                 .transpose()?;
-            skins.insert(hashes, Arc::clone(&resident));
+            skins.insert(hashes.clone(), Arc::clone(&resident));
+            let mesh_hash = hashes[1];
             placements.push(ResidentSkin {
                 hashes,
                 products: PlacementProducts {
-                    mesh: hashes[1],
+                    mesh: mesh_hash,
                     base_colour: texture_hash,
                     detail_normal,
                 },

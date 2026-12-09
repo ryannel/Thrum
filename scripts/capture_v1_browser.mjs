@@ -46,6 +46,9 @@ args.culling = 'default';
 args['solar-window'] = '';
 args['forest-binding'] = '';
 args['forest-store'] = '';
+args['fauna-store'] = '';
+args['fauna-scenario'] = '';
+args['fauna-seed'] = '';
 args['forest-day'] = 'off';
 args['forest-scale'] = '100';
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -196,6 +199,7 @@ async function pinnedStore(store) {
   return products;
 }
 const forestFiles = forest ? await pinnedStore(path.resolve(args['forest-store'])) : null;
+const faunaFiles = args['fauna-store'] ? await pinnedStore(path.resolve(args['fauna-store'])) : null;
 if (forest) {
   const binding = path.resolve(args['forest-binding']);
   await admitFile(files, '/valley.json', path.join(binding, 'valley.json'), 'application/json');
@@ -269,9 +273,9 @@ let control, launchError, socket, cdp, server, cook, failure;
 const spoolPath = path.join(output, 'frames.rgba');
 const rawSpool = spoolRaw ? await fs.open(spoolPath, 'wx+') : undefined;
 const { receive, pending } = captureReceiver(output, frameBytes, manifest, error => { failure ??= error; }, { slow: args.control === 'slow', rawSpool });
-let cloudServer, forestServer;
+let cloudServer, forestServer, faunaServer;
 try {
-  let cookedOrigin, libraryOrigin, spriteSource, sheetEdit;
+  let cookedOrigin, libraryOrigin, faunaOrigin, spriteSource, sheetEdit;
   if (cloudFiles.size) {
     ({ server: cloudServer, origin: libraryOrigin } = await serve(cloudFiles, (_request, response) => {
       response.setHeader('Access-Control-Allow-Origin', '*');
@@ -326,6 +330,12 @@ try {
     const head = await cookedHead(output);
     if (head.root !== route.cooked_root || head.generation !== route.cooked_generation) throw new Error(`Cooked root mismatch ${JSON.stringify(head)}`);
     manifest.cooked = head;
+  }
+  if (faunaFiles) {
+    ({ server: faunaServer, origin: faunaOrigin } = await serve(faunaFiles, (_request, response) => {
+      response.setHeader('Access-Control-Allow-Origin', '*');
+      return false;
+    }));
   }
   const profile = path.join(output, `chrome-profile-${randomUUID()}`);
   manifest.flags = [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-crashpad-for-testing', '--disable-component-update', '--window-size=1280,1100', 'about:blank'];
@@ -401,8 +411,11 @@ try {
   const spoolQuery = exitSpool ? '&exit-spool' : '';
   const cullingQuery = args.culling === 'default' ? '' : `&culling=${args.culling}`;
   const forestQuery = forest ? `&approach=${path.basename(args['route-file'], '.json')}` : '';
+  const faunaQuery = faunaOrigin
+    ? `&fauna-store=${encodeURIComponent(faunaOrigin)}${args['fauna-scenario'] ? `&fauna-scenario=${encodeURIComponent(args['fauna-scenario'])}` : ''}${args['fauna-seed'] ? `&fauna-seed=${encodeURIComponent(args['fauna-seed'])}` : ''}`
+    : '';
   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;
@@ -617,6 +630,7 @@ finally {
   cook?.kill();
   cloudServer?.close();
   forestServer?.close();
+  faunaServer?.close();
   // Realtime atmosphere takes can keep large readback pools alive until the
   // owned Chrome process exits. Allow it to drain those pools under shared load.
   const drainLargeCapture = forest || downloadSpool || Boolean(args.haze) || (spoolRaw && (args.atmosphere !== 'off' || chartTake !== 'off'));

@@ -3,7 +3,51 @@
 #[cfg(target_os = "macos")]
 mod metal_preparation;
 
+#[cfg(all(target_os = "macos", feature = "proving"))]
+fn maybe_run_fauna_proving() -> bool {
+    if let Some(output) = std::env::var_os("THRUM_FAUNA_WITNESS") {
+        let fauna_store = std::env::var_os("THRUM_FAUNA_STORE")
+            .unwrap_or_else(|| report_capture_failure("THRUM_FAUNA_STORE is required"));
+        let binding = std::env::var_os("THRUM_FOREST_BINDING").map(std::path::PathBuf::from);
+        if let Err(error) = v1_game::fauna::witness::run(
+            std::path::Path::new(&output),
+            std::path::Path::new(&fauna_store),
+            binding.as_deref(),
+        ) {
+            report_capture_failure(&format!("fauna witness: {error}"));
+        }
+        return true;
+    }
+    if let Some(output) =
+        std::env::var_os("THRUM_FAUNA_COST").or_else(|| std::env::var_os("THRUM_CLEARING_COST"))
+    {
+        let fauna_store = std::env::var_os("THRUM_ASSET_STORE")
+            .or_else(|| std::env::var_os("THRUM_FAUNA_STORE"))
+            .unwrap_or_else(|| report_capture_failure("THRUM_ASSET_STORE is required"));
+        let valley_dir = std::env::var_os("THRUM_FOREST_BINDING")
+            .unwrap_or_else(|| report_capture_failure("THRUM_FOREST_BINDING is required"));
+        let valley_store = std::env::var_os("THRUM_FOREST_STORE").map_or_else(
+            || std::path::Path::new(&valley_dir).join("store"),
+            std::path::PathBuf::from,
+        );
+        if let Err(error) = v1_game::fauna::cost::run(
+            std::path::Path::new(&output),
+            std::path::Path::new(&fauna_store),
+            std::path::Path::new(&valley_dir),
+            &valley_store,
+        ) {
+            report_capture_failure(&format!("fauna cost: {error}"));
+        }
+        return true;
+    }
+    false
+}
+
 #[cfg(target_os = "macos")]
+#[cfg_attr(
+    feature = "proving",
+    expect(clippy::too_many_lines, reason = "proving capture dispatch")
+)]
 fn main() {
     #[cfg(feature = "creation-counters")]
     configure_command_recording();
@@ -38,6 +82,10 @@ fn main() {
     }
     let mesh_stages = apply_mesh_stages_opt_in(&mut hardware, &mut prefer_apple_tile_with)
         .unwrap_or_else(|error| report_capture_failure(&error));
+    #[cfg(feature = "proving")]
+    if maybe_run_fauna_proving() {
+        return;
+    }
     #[cfg(feature = "proving")]
     if let Some(output) = std::env::var_os("THRUM_CAPTURE_RUNTIME") {
         let mut hardware = hardware;

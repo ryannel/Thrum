@@ -169,6 +169,7 @@ pub(crate) fn observe(world: &mut crate::host::GameWorld) -> serde_json::Value {
         "lux": sun.top_illuminance_lux,
         "celestial_basis": sun.equatorial_to_world.map(|axis| axis.map(f32::to_bits)),
         "rain": rain,
+        "fauna": page.fauna().map(|f| crate::fauna::observe(f)),
         "env_tick_samples": env_tick_samples,
     })
 }

@@ -928,14 +928,15 @@ fn fault(error: impl fmt::Display) -> ForestValleyError {
 }
 
 pub(crate) struct LoadedForest {
-    pub(crate) valley: ForestValley,
+    pub(crate) valley: Arc<ForestValley>,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) detail: Option<MaterialReload>,
     pub(crate) stats: Arc<Mutex<thrum_asset_gpu::CookedStats>>,
+    pub(crate) fauna_stats: Option<Arc<Mutex<thrum_asset_gpu::CookedStats>>>,
 }
 
 impl LoadedForest {
-    pub(crate) fn new(valley: ForestValley, assets: &CookedAssets) -> Self {
+    pub(crate) fn new(valley: Arc<ForestValley>, assets: &CookedAssets) -> Self {
         Self {
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             detail: valley
@@ -945,6 +946,7 @@ impl LoadedForest {
                 .map(|_| assets.material()),
             valley,
             stats: assets.stats(),
+            fauna_stats: None,
         }
     }
 

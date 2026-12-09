@@ -21,6 +21,7 @@ pub mod cooked;
 #[cfg(feature = "proving")]
 pub mod effect;
 mod exit_scene;
+pub mod fauna;
 #[cfg(feature = "proving")]
 mod forest_day;
 #[cfg(feature = "proving")]

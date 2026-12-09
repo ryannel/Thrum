@@ -16,6 +16,7 @@ use thrum_core::{
 pub struct Weather {
     model: WeatherModel,
     demo: Option<crate::clouds::PlacementDemo>,
+    fauna: Option<Arc<crate::fauna::FaunaState>>,
     #[cfg(feature = "proving")]
     sequence: Option<(WeatherSequence, thrum_cloud_model::Parameters)>,
 }
@@ -38,6 +39,7 @@ impl Weather {
         Self {
             model: WeatherModel::Legacy(Arc::new(state), None),
             demo,
+            fauna: None,
             #[cfg(feature = "proving")]
             sequence: None,
         }
@@ -67,9 +69,23 @@ impl Weather {
         Ok(Self {
             model: WeatherModel::Forest(ForestDay::new(state, phase)?, fog, rain.map(Arc::new)),
             demo: None,
+            fauna: None,
             #[cfg(feature = "proving")]
             sequence: None,
         })
+    }
+
+    /// Attach committed-tick wildlife simulation to this forest weather component.
+    #[must_use]
+    pub fn with_fauna(mut self, fauna: crate::fauna::FaunaState) -> Self {
+        self.fauna = Some(Arc::new(fauna));
+        self
+    }
+
+    /// Committed wildlife state for this endpoint, when enabled.
+    #[must_use]
+    pub fn fauna(&self) -> Option<&Arc<crate::fauna::FaunaState>> {
+        self.fauna.as_ref()
     }
 
     /// Construct the interactive forest environment proving-ground weather with
@@ -200,6 +216,7 @@ pub(super) struct Permits {
     read: ReadPermit<Weather>,
     write: WritePermit<Weather>,
     last_step_us: std::sync::atomic::AtomicU64,
+    pending_fauna: std::sync::Mutex<Option<crate::fauna::FaunaState>>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -226,6 +243,7 @@ impl Permits {
             read: runtime.read_permit(WEATHER).map_err(super::map_runtime)?,
             write: runtime.write_permit(WEATHER).map_err(super::map_runtime)?,
             last_step_us: std::sync::atomic::AtomicU64::new(0),
+            pending_fauna: std::sync::Mutex::new(None),
         })
     }
 
@@ -304,6 +322,22 @@ impl Permits {
                 Arc::make_mut(rain)
                     .step_interval(tick, dt, phase.control_epoch(), phase.weather().raining())
                     .map_err(|_| SimError::InvalidConfig)?;
+            }
+            if value.fauna.is_none()
+                && let Ok(mut pending) = self.pending_fauna.lock()
+                && let Some(fauna) = pending.take()
+            {
+                value.fauna = Some(Arc::new(fauna));
+            }
+            if let Some(fauna) = &mut value.fauna {
+                let fauna = Arc::make_mut(fauna);
+                for command in commands {
+                    if let super::Command::EditFauna(edit) = *command {
+                        fauna.apply_edit(edit);
+                    }
+                }
+                let rain_flux = rain.as_ref().map_or(0.0, |r| r.page().record.flux);
+                fauna.step(tick, dt, day.phase(), rain_flux);
             }
             return world
                 .put(&self.write, handle, value)
@@ -419,6 +453,18 @@ impl Simulation {
                 .map_err(super::map_runtime)?;
             permits.handle = Some(handle);
         }
+        Ok(())
+    }
+    /// Attach committed-tick wildlife state to a seeded forest weather simulation.
+    ///
+    /// # Errors
+    /// Returns [`SimError::InvalidConfig`] when weather is absent.
+    pub fn attach_fauna(&mut self, fauna: crate::fauna::FaunaState) -> Result<(), SimError> {
+        let permits = self.rules.weather.as_ref().ok_or(SimError::InvalidConfig)?;
+        *permits
+            .pending_fauna
+            .lock()
+            .map_err(|_| SimError::InvalidConfig)? = Some(fauna);
         Ok(())
     }
 }

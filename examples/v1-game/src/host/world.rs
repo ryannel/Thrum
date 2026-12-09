@@ -308,6 +308,26 @@ impl GameWorld {
             .expect("interface is attached before the world lane starts");
         driver.world.game_mut().menu = Some(menu);
     }
+
+    pub(crate) fn attach_fauna(
+        &mut self,
+        fauna: crate::fauna::FaunaState,
+        feed: crate::fauna::FaunaFeed,
+        scenario: Option<crate::fauna::FaunaScenario>,
+    ) -> Result<(), String> {
+        let driver = self
+            .0
+            .inline_lifecycle()
+            .map_err(|_| "fauna must be attached before the world lane starts".to_owned())?;
+        feed.publish(std::sync::Arc::new(fauna.clone()));
+        let game = driver.world.game_mut();
+        game.sim
+            .attach_fauna(fauna)
+            .map_err(|error| format!("attach fauna: {error:?}"))?;
+        game.fauna_feed = Some(feed);
+        game.fauna_scenario = scenario;
+        Ok(())
+    }
 }
 
 /// The game body stays here; scheduling and the fixed clock belong to core.
@@ -331,6 +351,8 @@ pub(super) struct GameRules {
     #[cfg(feature = "proving")]
     pub(super) env_tick_samples: std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
     rain: Option<crate::rain::ValleyRain>,
+    fauna_feed: Option<crate::fauna::FaunaFeed>,
+    fauna_scenario: Option<crate::fauna::FaunaScenario>,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     menu: Option<crate::interface_menu::MenuView>,
 }
@@ -429,6 +451,8 @@ impl WorldDriver {
             #[cfg(feature = "proving")]
             env_tick_samples: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
             rain: None,
+            fauna_feed: None,
+            fauna_scenario: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             menu: None,
         };
@@ -657,6 +681,9 @@ impl WorldGame for GameRules {
         } else if self.forest_rain {
             crate::forest_day::rain_edits(self.sim.tick().saturating_add(1), &mut commands);
         }
+        if let Some(scenario) = self.fauna_scenario {
+            scenario.edits(self.sim.tick().saturating_add(1), &mut commands);
+        }
         let next_tick = self.sim.tick().saturating_add(1);
         let weather = self
             .weather_edits
@@ -709,6 +736,12 @@ impl WorldGame for GameRules {
                 operation: "simulation step",
                 source,
             })?;
+        if let Some(feed) = &self.fauna_feed
+            && let Ok(page) = self.sim.published_page()
+            && let Some(state) = page.fauna()
+        {
+            feed.publish(std::sync::Arc::clone(state));
+        }
         #[cfg(feature = "proving")]
         if self.forest_day || self.forest_rain {
             let env_cpu_us = self.sim.last_weather_cpu_us();

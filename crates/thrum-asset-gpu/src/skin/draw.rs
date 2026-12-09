@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use thrum_asset::animation::SkinVertex;
 use thrum_render::{
     binding,
@@ -351,9 +351,18 @@ fn in_frustum(matrix: [[f32; 4]; 4], centre: Vec3, r: f32) -> bool {
         .all(|plane| plane.dot(centre.extend(1.0)) >= -r * plane.truncate().length())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PoseKey {
+    clip_index: usize,
+    seconds_bits: u32,
+    clip_loop: bool,
+    from: Option<(usize, u32, bool)>,
+    blend_bits: u32,
+}
+
 #[derive(Default)]
 struct Pose {
-    key: Option<[u32; 2]>,
+    key: Option<PoseKey>,
     palette: Vec<Mat4>,
 }
 
@@ -366,7 +375,7 @@ struct Poses {
     history_selected: bool,
     global: Vec<Mat4>,
     upload: Vec<PaletteJoint>,
-    uploaded_key: Option<([u32; 2], [u32; 2])>,
+    uploaded_key: Option<(PoseKey, PoseKey)>,
     header: Option<Header>,
 }
 
@@ -450,15 +459,28 @@ impl Instance {
         let product = &self.resident.product;
         let sample = self.placement.sample(frame.time, product.clip().duration());
         let delta = Vec3::from(sample.translation);
+        let rot = Quat::from_array(sample.rotation);
         if !sample.active
             || !delta.is_finite()
+            || !rot.is_finite()
+            || rot.length_squared() < 1e-6
             || !sample.clip_seconds.is_finite()
             || !sample.blend.is_finite()
+            || sample
+                .blend_from
+                .is_some_and(|from| !from.seconds.is_finite())
         {
             return;
         }
+        let rot = rot.normalize();
         let mut model = self.base_model;
-        model.w_axis += delta.extend(0.0);
+        if rot == Quat::IDENTITY {
+            model.w_axis += delta.extend(0.0);
+        } else {
+            let base_pos = model.w_axis.truncate();
+            model.w_axis = Vec4::W;
+            model = Mat4::from_translation(base_pos + delta) * Mat4::from_quat(rot) * model;
+        }
         let r = product.radius() * model.x_axis.truncate().length();
         let centre = model.w_axis.truncate();
         let visible = Visible::select(frame, views, centre, r);
@@ -487,19 +509,64 @@ impl Instance {
             usize::from(!visible.main && visible.secondary != 0 && caster.is_none());
         stats.joints += product.skeleton().joints().len();
         let distance = centre.distance(Vec3::from(frame.camera));
-        let loop_time = sample.clip_seconds.rem_euclid(product.clip().duration());
-        let seconds = if distance > self.placement.far_distance {
-            (loop_time * 12.0).floor() / 12.0
+        let far = distance > self.placement.far_distance;
+        let quantize = |clip_index: usize, raw_seconds: f32, looping: bool| {
+            let clip = product
+                .clips()
+                .get(clip_index)
+                .unwrap_or_else(|| product.clip());
+            let duration = clip.duration();
+            let t = if looping {
+                raw_seconds.rem_euclid(duration)
+            } else {
+                raw_seconds.clamp(0.0, duration)
+            };
+            if far { (t * 12.0).floor() / 12.0 } else { t }
+        };
+        let seconds = quantize(sample.clip_index, sample.clip_seconds, sample.clip_loop);
+        let blend_from = sample.blend_from.map(|from| {
+            let from_t = quantize(from.clip_index, from.seconds, from.looping);
+            (from.clip_index, from_t, from.looping)
+        });
+        let blend = if far {
+            (sample.blend.clamp(0.0, 1.0) * 12.0).round() / 12.0
         } else {
-            loop_time
+            sample.blend.clamp(0.0, 1.0)
         };
         let mut poses = self.poses.borrow_mut();
         let Poses {
             current, global, ..
         } = &mut *poses;
-        let key = [seconds.to_bits(), sample.blend.to_bits()];
+        let key = PoseKey {
+            clip_index: sample.clip_index,
+            seconds_bits: seconds.to_bits(),
+            clip_loop: sample.clip_loop,
+            from: blend_from.map(|(i, t, l)| (i, t.to_bits(), l)),
+            blend_bits: blend.to_bits(),
+        };
         if current.key != Some(key) {
-            product.sample(seconds, sample.blend, global, &mut current.palette);
+            if let Some((from_clip, from_seconds, from_loop)) = blend_from {
+                product.sample_clips(
+                    from_clip,
+                    from_seconds,
+                    from_loop,
+                    sample.clip_index,
+                    seconds,
+                    sample.clip_loop,
+                    blend,
+                    global,
+                    &mut current.palette,
+                );
+            } else {
+                product.sample_clip_from_rest(
+                    sample.clip_index,
+                    seconds,
+                    sample.clip_loop,
+                    blend,
+                    global,
+                    &mut current.palette,
+                );
+            }
             current.key = Some(key);
             stats.sampled_joints += current.palette.len();
         }
@@ -517,7 +584,7 @@ impl Instance {
         &self,
         queue: &wgpu::Queue,
         poses: &mut Poses,
-        key: [u32; 2],
+        key: PoseKey,
         may_continue: bool,
         stats: &mut AnimationStats,
     ) {

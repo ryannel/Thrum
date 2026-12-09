@@ -439,7 +439,8 @@ impl Rules {
                 | Command::SetWeather(_)
                 | Command::SetGroundWeather(_)
                 | Command::SetWeatherSolarTime { .. }
-                | Command::EditForestDay(_) => {}
+                | Command::EditForestDay(_)
+                | Command::EditFauna(_) => {}
             }
         }
         for index in 0..stage.touched.len() {

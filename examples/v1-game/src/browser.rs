@@ -822,6 +822,7 @@ pub async fn create_route_game(
             #[cfg(feature = "proving")]
             diagnostic_clouds: diagnostic_clouds.unwrap_or(false),
             clouds: cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?,
+            forest_fauna_day: weather.forest_fauna,
             #[cfg(feature = "proving")]
             cloud_weather,
             #[cfg(feature = "proving")]
@@ -856,6 +857,8 @@ struct CaptureWeather {
     forest_day: bool,
     #[serde(default)]
     forest_rain: bool,
+    #[serde(default)]
+    forest_fauna: bool,
     preset: Option<String>,
     rate: Option<f64>,
     wind: Option<f64>,
@@ -1447,7 +1450,8 @@ impl BrowserGame {
     /// Refuses mismatched content, an unknown approach or a scene attachment failure.
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "wasm-bindgen requires owned Option<Vec<u8>>"
+        clippy::too_many_arguments,
+        reason = "wasm-bindgen requires owned Option<Vec<u8>> and optional fauna parameters"
     )]
     pub fn attach_forest_valley(
         &mut self,
@@ -1458,30 +1462,116 @@ impl BrowserGame {
         surface: Option<Vec<u8>>,
         river: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
-        let valley = crate::ForestValley::open_with_extras(
+        self.attach_forest_valley_inner(
+            store, manifest, ground, approach, surface, river, None, None, None,
+        )
+    }
+
+    /// Attach the dressed forest valley together with remote cooked wildlife (deer and bird).
+    ///
+    /// # Errors
+    /// Refuses an invalid manifest, missing river/surface packet, or invalid fauna store.
+    #[expect(
+        clippy::needless_pass_by_value,
+        clippy::too_many_arguments,
+        reason = "wasm-bindgen requires owned Option<Vec<u8>> and optional fauna parameters"
+    )]
+    pub fn attach_forest_valley_with_fauna(
+        &mut self,
+        store: &CookedValley,
+        manifest: &str,
+        ground: &[u8],
+        approach: &str,
+        surface: Option<Vec<u8>>,
+        river: Option<Vec<u8>>,
+        fauna_store: &CookedValley,
+        fauna_scenario: Option<String>,
+        fauna_seed: Option<u64>,
+    ) -> Result<(), JsValue> {
+        self.attach_forest_valley_inner(
+            store,
             manifest,
             ground,
-            surface.as_deref(),
-            river.as_deref(),
+            approach,
+            surface,
+            river,
+            Some(fauna_store),
+            fauna_scenario,
+            fauna_seed,
         )
-        .map_err(js_error)?;
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "shared implementation for forest valley with optional fauna"
+    )]
+    fn attach_forest_valley_inner(
+        &mut self,
+        store: &CookedValley,
+        manifest: &str,
+        ground: &[u8],
+        approach: &str,
+        surface: Option<Vec<u8>>,
+        river: Option<Vec<u8>>,
+        fauna_store: Option<&CookedValley>,
+        fauna_scenario: Option<String>,
+        fauna_seed: Option<u64>,
+    ) -> Result<(), JsValue> {
+        let valley = Arc::new(
+            crate::ForestValley::open_with_extras(
+                manifest,
+                ground,
+                surface.as_deref(),
+                river.as_deref(),
+            )
+            .map_err(js_error)?,
+        );
         let camera = valley.camera(approach).map_err(js_error)?;
         let assets = valley
             .prepare(CookedSource::Remote(store.feed.clone()))
             .map_err(js_error)?;
         let river_map = valley.prepare_river_map().map_err(js_error)?;
-        let forest = crate::forest_terrain::LoadedForest::new(valley, &assets);
+        let mut forest = crate::forest_terrain::LoadedForest::new(Arc::clone(&valley), &assets);
         let stats = Arc::clone(&forest.stats);
+        let mut contributions: Vec<Box<dyn thrum_render::contribution::SceneContribution>> =
+            vec![Box::new(assets)];
+        if let Some(map) = river_map {
+            let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
+                .map_err(js_error)?;
+            contributions.push(Box::new(water));
+        }
+        if let Some(fauna_remote) = fauna_store {
+            let seed = fauna_seed.unwrap_or(20_261_209);
+            let scenario = fauna_scenario
+                .as_deref()
+                .and_then(crate::fauna::FaunaScenario::parse);
+            let feed = crate::fauna::FaunaFeed::new();
+            let fauna_ground = Arc::new(crate::fauna::ValleyFaunaGround::new(
+                Arc::clone(&valley),
+                7.086,
+            ));
+            let fauna_state = crate::fauna::FaunaState::new(seed, fauna_ground);
+            self.page
+                .shell
+                .world_mut()
+                .attach_fauna(fauna_state, feed.clone(), scenario)
+                .map_err(js_error)?;
+            let fauna_assets = crate::fauna::prepare_fauna_assets(
+                CookedSource::Remote(fauna_remote.feed.clone()),
+                feed,
+                false,
+            )
+            .map_err(js_error)?;
+            forest.fauna_stats = Some(fauna_assets.stats());
+            contributions.push(Box::new(fauna_assets));
+        }
         let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
-            if let Some(map) = river_map {
-                let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
-                    .map_err(js_error)?;
-                Box::new(thrum_render::contribution::SceneContributions::new(vec![
-                    Box::new(assets),
-                    Box::new(water),
-                ]))
+            if contributions.len() == 1 {
+                contributions.pop().expect("one contribution")
             } else {
-                Box::new(assets)
+                Box::new(thrum_render::contribution::SceneContributions::new(
+                    contributions,
+                ))
             };
         self.page
             .shell

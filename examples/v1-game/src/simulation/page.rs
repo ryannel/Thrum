@@ -81,6 +81,11 @@ impl PublishedPage {
         self.weather_component()?.forest_phase()
     }
 
+    /// Committed wildlife state for this world publication, when enabled.
+    pub fn fauna(&self) -> Option<&Arc<crate::fauna::FaunaState>> {
+        self.weather_component()?.fauna()
+    }
+
     pub(crate) fn weather_solar(&self) -> Option<super::weather::SolarTime> {
         self.weather_component()?.solar()
     }

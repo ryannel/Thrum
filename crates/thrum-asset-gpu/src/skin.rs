@@ -9,15 +9,35 @@ use crate::MeshPlacement;
 pub(crate) mod draw;
 pub(crate) mod resident;
 
+/// Secondary clip cursor used when cross-fading between two clips on the same skeleton.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipSample {
+    /// Bound clip index (`0` is the primary clip, `1..` are extra clips in declaration order).
+    pub clip_index: usize,
+    /// Local time in seconds inside that clip.
+    pub seconds: f32,
+    /// Wrap time modulo clip duration when true; clamp to `[0, duration]` when false.
+    pub looping: bool,
+}
+
 /// Presentation pose requested from committed game data.
 #[derive(Clone, Copy, Debug)]
 pub struct AnimationSample {
+    /// Bound clip index (`0` is the primary clip, `1..` are extra clips in declaration order).
+    pub clip_index: usize,
     /// Local time in the selected clip, in seconds.
     pub clip_seconds: f32,
-    /// Blend from rest (0) into the sampled clip (1).
+    /// Wrap `clip_seconds` modulo clip duration when true; clamp to `[0, duration]` when false.
+    pub clip_loop: bool,
+    /// Optional clip cursor to blend from (`blend = 0` samples `blend_from`, `blend = 1` samples
+    /// the target clip). When `None`, `blend` blends from the skeleton rest pose.
+    pub blend_from: Option<ClipSample>,
+    /// Blend weight in `[0, 1]`: from rest (or `blend_from`) into the target clip.
     pub blend: f32,
     /// World-space translation added to the placement, separate from the clip root.
     pub translation: [f32; 3],
+    /// World-space unit orientation quaternion (XYZW) applied around the placement origin.
+    pub rotation: [f32; 4],
     /// Hide the instance from all views and invalidate its correspondence on return.
     pub active: bool,
     /// Allow the placement to cast shadows for this sample. Its authored flag must also be on.
@@ -27,9 +47,13 @@ pub struct AnimationSample {
 impl Default for AnimationSample {
     fn default() -> Self {
         Self {
+            clip_index: 0,
             clip_seconds: 0.0,
+            clip_loop: true,
+            blend_from: None,
             blend: 1.0,
             translation: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
             active: true,
             casts_shadows: true,
         }
@@ -44,6 +68,7 @@ pub struct SkinnedPlacement {
     pub(crate) geometry: MeshPlacement,
     pub(crate) skeleton: String,
     pub(crate) clip: String,
+    pub(crate) extra_clips: Vec<String>,
     driver: Option<Driver>,
     /// Beyond this distance, hold the sampled clip pose between 12 Hz updates.
     /// The world transform still follows the presentation sample every frame.
@@ -56,6 +81,7 @@ impl fmt::Debug for SkinnedPlacement {
             .field("geometry", &self.geometry)
             .field("skeleton", &self.skeleton)
             .field("clip", &self.clip)
+            .field("extra_clips", &self.extra_clips)
             .field("far_distance", &self.far_distance)
             .finish_non_exhaustive()
     }
@@ -74,9 +100,24 @@ impl SkinnedPlacement {
             geometry,
             skeleton: skeleton.into(),
             clip: clip.into(),
+            extra_clips: Vec::new(),
             driver: None,
             far_distance: 32.0,
         }
+    }
+
+    /// Attach additional cooked clips bound to the same skeleton (`clip_index` `1..`).
+    #[must_use]
+    pub fn with_clips(mut self, clips: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.extra_clips.extend(clips.into_iter().map(Into::into));
+        self
+    }
+
+    /// Override the distance beyond which pose sampling drops to 12 Hz.
+    #[must_use]
+    pub const fn with_far_distance(mut self, distance: f32) -> Self {
+        self.far_distance = distance;
+        self
     }
 
     /// Supply the presentation pose from scene data. The sampler must be read-only: discarded
