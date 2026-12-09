@@ -1794,7 +1794,31 @@
     },
     "WP14": {
       "definitions": "1b0a95790cc5561002265ff80a7fd21d8680288eb906c0b53628963e48cdebe4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "374dba83ec1794a1046bf2b4ff587a446ed8ffbe",
+          "review": ".orchestrate/evidence/RIVERS/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass"
+          },
+          "summary": "Work package `WP14` of `RIVERS` passes independent verification on commit `374dba83ec17` (builder code commit `6d71d1b72813`, merged tip `ec4022500e19`). Replacing `WP7`'s constant `bed_fallback` and map-depth-scaled `bed_weight` in `crates/thrum-water/src/underwater.wgsl` (`underside_light`) with `gathered_bed_light` restores `WATERS`' three-source underwater reflection rule so all 28 cases of `water-scene::lens_gpu` pass with `optical_sources.rs` untouched from `91835fc77`. Fresh T2 Metal dive captures in both shallow river pools \u2014 together with Gale-storm, `10\u00b0` low-Sun, and `2560\u00d71440` TAAU fast-pitch edge-condition takes \u2014 keep `WP7.7`'s continuous underside look free of rectangular viewport cutouts, dark voids, side bars, and horizontal scanline bands.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24205290,
+            "output": 86614,
+            "turns": 1
+          },
+          "at": "2026-12-09T07:23:49Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "[check-failure:727f75ed98c24a0b] The main-branch check gpu-tests fails since commit 552d98c77838 (ENVIRONMENT WP2: Add f",
@@ -1824,6 +1848,13 @@
           "output": 132840,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "374dba83ec1794a1046bf2b4ff587a446ed8ffbe",
+        "review": ".orchestrate/evidence/RIVERS/WP14-review.md",
+        "checked": "ec4022500e195124d10452057dcd1804d6f49b74",
+        "at": "2026-12-09T07:23:49Z"
       }
     }
   },

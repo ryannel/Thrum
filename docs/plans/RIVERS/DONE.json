@@ -688,7 +688,7 @@
     {
       "id": "WP14",
       "name": "From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "WP7.7's accepted look, kept: Sea of Thieves' underwater bar (WATERS WP15) and Red Dead Redemption 2's clear stream water for the surface seen from beneath in a shallow pool. The light it reflects comes only from the sources WATERS' design names.",
       "items": [
         {
@@ -699,7 +699,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP14/README.md#wp141; .orchestrate/evidence/RIVERS/WP14/WP14-check.log; .orchestrate/evidence/RIVERS/WP14/short-gpu-proof.json"
+          "evidence": ".orchestrate/evidence/RIVERS/WP14/README.md#wp141; .orchestrate/evidence/RIVERS/WP14/WP14-check.log; .orchestrate/evidence/RIVERS/WP14/short-gpu-proof.json",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP14-review.md"
         },
         {
           "id": "WP14.2",
@@ -708,8 +710,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP14/README.md#wp142; .orchestrate/evidence/RIVERS/WP14/dive-captures/stream_pool_dive.mp4; .orchestrate/evidence/RIVERS/WP14/dive-captures/river_pool_dive.mp4; .orchestrate/evidence/RIVERS/WP14/dive-captures/wp7-capture.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP14-review.md"
         }
       ],
       "failed_reviews": 0,
