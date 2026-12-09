@@ -631,10 +631,11 @@ impl SceneContribution for Shade {
                 self.last_upload_bytes = gpu.weather.fill_work().1
                     + gpu.weather.volume.fill_work().1
                     + gpu.weather.volume.view_upload_bytes()
-                    + gpu
-                        .sky
-                        .as_ref()
-                        .map_or(0, crate::layer::Layer::upload_bytes);
+                    + if gpu.sky.is_some() {
+                        crate::layer::Layer::upload_bytes()
+                    } else {
+                        0
+                    };
             }
         }
     }

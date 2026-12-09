@@ -640,7 +640,7 @@ impl Layer {
         }
     }
 
-    pub(crate) fn upload_bytes(&self) -> u64 {
+    pub(crate) fn upload_bytes() -> u64 {
         (size_of::<Uniform>() + 32) as u64
     }
 
