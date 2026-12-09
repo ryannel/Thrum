@@ -272,7 +272,35 @@
     },
     "WP3": {
       "definitions": "4eda106eb6fa2ddab77886e877660355a9a196e75ddbec5f29b40519830319a9",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "e8385a10aa2c0551c8ab6bf6b440b42c57504d82",
+          "review": ".orchestrate/evidence/MESH-SHADING/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass"
+          },
+          "summary": "WP3 passes. The `THRUM_MESH_STAGES=on` launch opt-in enables preferred `mesh-stages`, prefers the `AppleTile` recipe only when the opened Metal device enables the stages and no `THRUM_RECIPE` override is set, requests `CookedDrawPath::MeshStages` for cooked placements, and falls back cleanly with explicit diagnostics across every portable, missing-fact, and device-retry case. Independent release builds and T2 engine captures from `e8385a10aa2c` across the valley, fast-yaw snap turns, populated V1 exit scene, and soaked-rain edge conditions confirm that the mesh-stage path is visually indistinguishable from the indexed path, while the retained paired timing record, triangle-share entity derivation, public documentation, and maturity ledger row accurately report this Mac's results without overclaiming.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24502242,
+            "output": 113750,
+            "turns": 1
+          },
+          "at": "2026-12-09T07:23:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Builders are blocking on the \"no exact baseline moves\" item. About 60 open items across 18 modules (CLOUDS WP7.9, RAY-TR",
@@ -300,6 +328,13 @@
           "output": 776251,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e8385a10aa2c0551c8ab6bf6b440b42c57504d82",
+        "review": ".orchestrate/evidence/MESH-SHADING/WP3-review.md",
+        "checked": "ec4022500e195124d10452057dcd1804d6f49b74",
+        "at": "2026-12-09T07:23:03Z"
       }
     }
   },
