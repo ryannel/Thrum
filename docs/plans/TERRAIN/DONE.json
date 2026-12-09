@@ -83,8 +83,8 @@
           "target": "mac-metal",
           "inspect": "Walk the dressed bend on native Mac in low grazing light and calm wind. Follow the riffle to the pool and turn towards the soil slope. Inspect T2 fixed views and realtime motion at normal size. 1. Does the bend as a whole read as a riverbank in Red Dead Redemption 2's mountain forests? 2. Do the rock and deadwood meet the soil naturally, with believable texture scale and roughness underfoot? 3. Does the water meet the bank around the bend, with surface detail travelling downstream through bright, rough shallows and slowing into the quieter, reflective pool?",
           "ask": "From the forest-floor material, granite and deadwood actually drawn on native Mac, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.1.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         },
@@ -94,8 +94,8 @@
           "target": "chrome-webgpu",
           "inspect": "Walk the dressed bend on hardware Chrome in low grazing light and calm wind. Follow the riffle to the pool and turn towards the soil slope. Inspect T2 fixed views and realtime motion at normal size. 1. Does the bend as a whole read as a riverbank in Red Dead Redemption 2's mountain forests? 2. Do the rock and deadwood meet the soil naturally, with believable texture scale and roughness underfoot? 3. Does the water meet the bank around the bend, with surface detail travelling downstream through bright, rough shallows and slowing into the quieter, reflective pool?",
           "ask": "From the forest-floor material, granite and deadwood actually drawn on hardware Chrome, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.2.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         },
