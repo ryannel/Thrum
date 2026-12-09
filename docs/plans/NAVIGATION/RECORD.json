@@ -1,10 +1,10 @@
 {
   "module": "NAVIGATION",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/NAVIGATION/design-review.md",
-    "commit": "00a7bf28c8f9636fd0ca2af3127880e00c9bfa38",
-    "hash": "db85fa9ac97366203ef1744925a53fc9cd9ad44138fbeda8af426c5952033132",
+    "commit": "7b4cbc1ef78f6cef66164c894f88eedc40d06c64",
+    "hash": "8407237d72cba55d469596749c6fcba37991ec380982d27e55b4e8951b9205ac",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,11 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 13458520,
-      "output": 129134,
+      "cached": 6013326,
+      "output": 49773,
       "turns": 1
     },
-    "at": "2026-12-09T16:47:21Z"
+    "at": "2026-12-09T17:21:17Z"
   },
   "work_packages": {
     "WP1": {
@@ -54,5 +54,27 @@
   "planner": {
     "host": "claude",
     "at": "2026-12-09T17:12:40Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/NAVIGATION/design-review-1.md",
+      "commit": "00a7bf28c8f9636fd0ca2af3127880e00c9bfa38",
+      "hash": "db85fa9ac97366203ef1744925a53fc9cd9ad44138fbeda8af426c5952033132",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 13458520,
+        "output": 129134,
+        "turns": 1
+      },
+      "at": "2026-12-09T16:47:21Z"
+    }
+  ]
 }
