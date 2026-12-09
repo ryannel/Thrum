@@ -53,12 +53,12 @@
       }
     },
     "WP4": {
-      "definitions": "77c37c1c1433f4c27fd9d71e9cbc36277be58e862ee068ee8b7be492ec420a5e",
+      "definitions": "405f9e856e88d3e796e5d9bb0433a3153998c6f41d69cca2b34394b0f87c26e5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
-        "at": "2026-12-09T21:47:13Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+        "at": "2026-12-09T22:16:33Z"
       }
     },
     "WP5": {
@@ -128,11 +128,15 @@
     {
       "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands cleanly, without planning every feature. Six agents (Claude Opus 5.5 high) each wrote a real game against GAME-SDK, NAVIGATION, NPC and ANIMATION designs: tmp/sdk-dogfood-ai/{wildlife-3d,stealth-3d,colony-2d,racer-online,horde-coop-3d,town-life-3d}/ with REPORT.md each, and // SDK:, // SDK guess:, // SDK ext: markers in the code. Read all six reports and weigh the frictions across games (recurring ones first; examples: area costs and query filters with nav gates for doors; flow fields that rebuild per tick on a flat grid; an engine-owned route/path-following component; dormant entities with stale positions and no game-side dormancy reasons; entity colliders joining level collision; world seat limits versus AI rivals; per-player control versus engine-moved vehicles). Revise the GAME-SDK, NAVIGATION, NPC and ANIMATION designs (and ARCHITECTURE track 10 where it changes) so the base shape is right and each later feature has a named clean expansion point; settle the SDK AI surface that GAME-SDK WP35 was to choose. Do not plan every feature. Record which report finding each change answers. The game-AI track stays parked until the owner approves it.",
       "at": "2026-12-09T21:47:13Z"
+    },
+    {
+      "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-09T22:16:33Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T21:47:13Z"
+    "at": "2026-12-09T22:16:33Z"
   },
   "design_history": [
     {
