@@ -714,3 +714,8 @@
   underwater crossings (smooth TIR bed fallback), dawn–night foam lighting, paired 1440p/CPU cost records, and
   verified `docs/sdk/water.md`, `E1.rivers` and `docs/provenance/RIVERS.md`.
   **Remains parked:** `WP6` and `WP11` (waterfall rendering, `park/rivers-wp6-post-wp13`). **Not built:** mist at a fall, spray from rapids, a rise that travels, rain as a source, standing waves that overturn.
+
+- 2026-12-09 Planner, main-branch check `gpu-tests`: failing on `a_raised_bed_without_opaque_geometry_cannot_colour_the_sky_window`.
+  The bisect named `ENVIRONMENT` WP2 (`552d98c77`), which failed only on its own `device_recipe` test, since fixed; the raised-bed
+  test first fails with WP7's `63045e19b`. Run at `91835fc77`: fails as recorded; with `bed_fallback` zeroed in `underside_light` it
+  passes. Planned WP14 to restore `WATERS`' three-source rule and keep WP7.7's look from the gather; `main` stays red on `gpu-tests` until it merges.

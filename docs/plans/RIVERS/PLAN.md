@@ -52,6 +52,14 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/RIVERS/WP13-review.md)
 
+## WP14 From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again
+
+`main` fails the hourly `gpu-tests` check until this merges. Read
+[the unseen bed under a shallow reflection](DESIGN.md#the-unseen-bed-under-a-shallow-reflection-wp14) first.
+The shader is `underside_light` in `crates/thrum-water/src/underwater.wgsl`, which `WATERS` owns and this
+work package may edit; the guard test stays as it is. WP7's dive captures
+(`examples/water/tests/river_wp7_capture.rs`) take WP14.2's sequences.
+
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
 Parked until after the forest valley showcase ships; reopen with a fresh approach resuming from

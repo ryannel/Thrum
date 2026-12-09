@@ -1685,3 +1685,31 @@ valley. The test stays in the fast tier and asks for no device.
 The measure of the repair is the test process's CPU time alone, user and system together, because a busy
 Mac moves it far less than the clock: 2 s or less, from [the plan's target](PLAN.md#open-for-the-human)
 for a fast test.
+
+## The unseen bed under a shallow reflection (WP14)
+
+WP7 filled the dark surround of the underside in a shallow pool with a constant stony colour, weighted by
+how near the map's bed lies along the reflected ray. That made the map's bed height a source of scenery
+colour, which [`WATERS`' rule for the surface from beneath](../WATERS/DESIGN.md#under-water) does not allow:
+outside Snell's window the reflected ray reads a registered body or the copied scene, "and where it finds
+neither it takes the water's own light along the reflected path down to the map's bed". The hourly
+`gpu-tests` check has failed since `63045e19b` on
+`lens_review::optical_sources::a_raised_bed_without_opaque_geometry_cannot_colour_the_sky_window`: with no
+opaque geometry, a raised bed changes the centre pixel by 24 and 40 units in green and blue against a
+tolerance of 1.0. With the constant term zeroed at `91835fc77` the test passes, flat and raised beds equal.
+
+The rule stands, and WP14 restores it. The underside's reflected light outside the window has three sources
+and no other: a registered body, gathered opaque geometry, and the water's own light along the reflected
+path. The map's bed sets that path's length and never its colour. A scene with no opaque geometry
+therefore shows only water and sky from beneath, whatever its bed.
+
+WP7.7's look must hold with it. Review 1 of WP7 failed the shallow pools on two faults: a bright rectangle
+where the reflected ray's hits ended at the viewport's border, and a dark void around it where a short path
+to an unseen bed gathers little of the water's own light. Both come from the bed being real geometry that
+the screen does not hold. So the unseen bed's light is taken from the gather: from bed and bank that are
+gathered in this frame, carried to the reflected ray that leaves the screen and weighted by the gather's
+own coverage, so that an empty gather contributes nothing. Hits fade toward the viewport's border, as WP7
+made them, so nothing switches at the screen's edge. Which gathered texels stand in for the unseen bed, and
+how the weight falls off, are the builder's, judged by WP14.2's dives. No new pass, target or view is added:
+the gather is already whole-screen while the lens is admitted, and the cost stays within
+[`WATERS`' under-water row](../WATERS/DESIGN.md#cost-account).
