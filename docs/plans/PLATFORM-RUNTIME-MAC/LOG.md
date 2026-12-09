@@ -292,14 +292,15 @@ loss after the present call. Times are relative to the measured arm's start.
   helperless `T-*` display without piling up, and clean helper exits record `removed: false` instead of failing
   teardown. WP6's attended physical-panel proofs remain unchanged.
 
-- 2026-12-08 WP7 builder. Added prohibited-activation `screens` probing in `scripts/virtual_display.m`,
-  cross-worktree per-user `flock` serialization inherited only by the `virtual-display` helper under
-  `Screen Sharing Virtual Display`, and truthful `removed: false` teardown on clean helper exits in
-  `scripts/background_launch.py`, documented in `docs/CAPTURE.md`. Verified: all 9 CPU unit tests in
-  `scripts/test_background_launch.py` pass (covering physical-display removal/failure, Screen Sharing clean
-  exit/nonzero exit/mode deferral, unclean helper exit/`drained: false` failures, helper-only FD inheritance,
-  launcher `SIGKILL` drain hold, nested bypass, and non-Screen-Sharing concurrency), and the live Mac proof
-  `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/prove_screen_sharing.py` passed under active
-  `Screen Sharing Virtual Display` (`screen_sharing_receipts.json`: exit `0`/`7`/`75`, HiDPI + 1× replacement
-  with at most one `T-*` display, two concurrent Metal runs with two sequential windows in run 1, and launcher
-  `SIGKILL` draining before waiter allocation with zero activations or main-screen migrations).
+- 2026-12-08 WP7 builder. Leases now serialize on a per-user lock under `Screen Sharing Virtual Display`, and a
+  clean helper exit records `removed: false` instead of failing teardown. The nine CPU tests in
+  `scripts/test_background_launch.py` and the live Mac proof under Screen Sharing passed.
+  [Detail](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/builder-log-detail.md)
+
+- 2026-12-09 Owner: "The display never turns off now. It should unlock when needed but it's not good for it to be
+  on 24/7." Planned WP8 ahead of the Blocked WP6. The lead found the cause: AGENTS.md and about thirty scripts
+  wake and hold the display for every run, and the power log shows a wake about once a second while builders
+  capture. The planner also found that the virtual-display lease wakes before it allocates and its helper holds
+  a no-display-sleep assertion for the whole lease, neither of them measured. WP8 measures which run kinds need
+  the built-in panel, puts every wake and hold behind `scripts/panel_hold.py`, and replaces the AGENTS.md rule.
+  The never-locked guidance stays. WP6's items are unchanged.

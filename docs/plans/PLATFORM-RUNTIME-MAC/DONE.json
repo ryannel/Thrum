@@ -258,6 +258,66 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP8",
+      "name": "The built-in panel sleeps while builders capture and wakes only for work that shows on it",
+      "status": "not_started",
+      "quality_bar": "The owner's words of 9 December 2026: the display comes on when it is needed and is not on 24/7. Which runs need it is measured on this Mac, not assumed. A run that does not need the built-in panel never lights it, and a run that does holds it only while that run faces the panel. No agent ends BLOCKED for a locked Mac or asks the owner to unlock it.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "On this Mac with the built-in panel online, each of the five run kinds virtual-window, virtual-screenshot, offscreen, headless-chrome and simulator has one recorded result: works asleep, needs the display, or not measured with its reason. Each result comes from a control arm with the display awake and an arm started with it asleep, by the design's meaning of \"works\" for that kind. An asleep arm counts only when the built-in display read asleep at every sample from the run's start to its end and the power log shows no display-on row and no display wake or hold by any process in that interval. The helper's tracked table holds exactly these results with the date and macOS version, and treats a kind that was not measured as needing the display.",
+          "target": "mac-metal",
+          "ask": "From the measurement record under .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP8/measure/ and the helper's table: 1. Does each of the five kinds have a passing control arm and an asleep arm, or a stated reason it could not be measured? 2. For each asleep arm that counts, do the samples show the built-in display asleep throughout, at least one sample a second, and does the power log excerpt for the interval show no display-on row and no wake or hold? 3. Was every wake and hold in the measured path removed for the asleep arm, the lease's own included? 4. Does each kind's result in the tracked table equal the record's, and does the provenance record state them?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "`scripts/panel_hold.py` decides every display wake and hold from a run's kind and the measured table. (1) For a kind that needs the display it wakes the display, confirms the built-in panel awake, cycles display sleep once when the session-lock flag still reads true, holds the display while the command runs and releases the hold when the command exits zero, exits nonzero or the calling process is killed, returning the command's exit status. (2) For a kind that works asleep it runs the command and makes no wake and no hold. (3) A hold asked for inside a hold makes no second one. (4) A panel run with no built-in panel online exits 75 before any wake. (5) A hold of a stated number of seconds ends at that time. (6) Every hold is recorded with its kind, reason, caller, process and start and end. (7) No tracked Python, Rust, JavaScript, Swift, Objective-C or shell source file, or `dev`, other than the helper and its test, names `caffeinate`, `displaysleepnow`, `NoDisplaySleep`, `PreventUserIdleDisplaySleep`, `UserIsActive` or `IOPMAssertionDeclareUserActivity`, and neither does the dispatcher blob pinned in ORCHESTRATE.md's exact-images line. Guard: CPU tests against stand-in system commands in `scripts/test_panel_hold.py`, run by `./dev check`.",
+          "target": "mac-metal",
+          "check": "python3 scripts/test_panel_hold.py",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "Every call site the design lists states the run kind of what it opens and takes its wake and hold from the helper or takes none. A panel hold starts at the run's panel preflight and ends with its last presented frame, outside builds, exports and trace finalisation. The virtual-display lease makes no wake and no hold of its own. Each proof keeps the assertions it had.",
+          "target": "mac-metal",
+          "ask": "Reading the diff of the files listed under Call sites in DESIGN.md: 1. Does each former wake or hold now state a kind that matches what the run opens (built-in panel, leased virtual display, no window, headless Chrome, simulator), with scripts that can run either way choosing from the lease they were given? 2. Does each panel hold cover only the panel-facing part of its run? 3. Do background_launch.py and virtual_display.m take no wake or hold except through the helper's decision for the run inside the lease? 4. Is every proof's pass condition unchanged apart from where its wake comes from? 5. Does exact_images_dispatch.py run without the helper, and does ORCHESTRATE.md pin its new blob?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "One command replays a builder's ordinary captures through the repository's own entry points, in this order: a five-second release v1-game run under scripts/background_launch.py with realtime engine capture; a fixed engine capture with no window; a fixed headless-Chrome capture of the browser showcase; an OS screenshot of the leased virtual display, or its recorded permission refusal; then a five-second panel hold around a command that only waits. Each capture produces its expected output. Sampled at least five times a second through the whole replay, no process in the command's own process tree wakes the display or holds a display assertion except during a step whose kind the measured table marks as needing the display, and within two seconds of the panel hold ending none does. With no built-in panel online the panel step's exit-75 refusal is recorded and the other steps are still judged.",
+          "target": "mac-metal",
+          "check": "python3 scripts/check_panel_hold.py replay",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "AGENTS.md's display rule, in no more lines than the rule it replaces, says to leave the built-in panel asleep, names scripts/panel_hold.py as the only way to wake or hold it and only for work that shows on the panel or reads it, names the kinds measured to need no wake, tells agents not to call caffeinate or pmset for the display themselves, and keeps that the Mac never locks, that CGSSessionScreenIsLocked reads true while the display sleeps, and that no agent ends BLOCKED for a locked Mac or asks the owner to unlock it. docs/CAPTURE.md says the same for unattended windows and panel sittings.",
+          "target": "mac-metal",
+          "check": "grep -q 'scripts/panel_hold.py' AGENTS.md && grep -q 'scripts/panel_hold.py' docs/CAPTURE.md && ! grep -q 'hold it awake for that work' AGENTS.md && grep -q 'ask the owner to unlock' AGENTS.md && grep -q 'CGSSessionScreenIsLocked' AGENTS.md",
+          "reads": [
+            "AGENTS.md",
+            "docs/CAPTURE.md"
+          ],
+          "ask": "Does AGENTS.md's rule state each of the six points in the statement, in no more lines than the bullet it replaced, and does it agree with the measured table and with docs/CAPTURE.md? Would an agent that needs Computer Use or a desktop screenshot know the one command to run, and would an agent running a virtual-display window, an engine capture or headless Chrome know to wake nothing?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
       "status": "blocked",

@@ -5,6 +5,7 @@ and [bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md).
 [Plan](PLAN.md) · [done when](DONE.json).
 This document collects the existing Mac mechanisms and qualification boundaries, including the owner's console
 witness correction. Independent review of this consolidated design is owed to the lead/loop.
+[The panel policy](#the-built-in-panel-sleeps-unless-a-run-needs-it-wp8) decides when a run may wake the built-in panel.
 
 ## Outcome and scope
 
@@ -181,6 +182,118 @@ while Screen Sharing is connected.
   receipt without raising `RuntimeError`, preserving the wrapped command's exit status and `DisplayDeferred` exit
   `75`. Keep `WP6`'s attended physical-panel items and assertions unchanged, and document the Screen Sharing lease
   behavior in `docs/CAPTURE.md`.
+
+## The built-in panel sleeps unless a run needs it (WP8)
+
+The owner, 9 December 2026: “The display never turns off now. It should unlock when needed but it's not good
+for it to be on 24/7.” The cause is that every unattended run wakes the display. AGENTS.md tells agents to wake
+and hold it for any work that needs the screen. About thirty scripts call `caffeinate -u` or `caffeinate -d`
+themselves, the virtual-display lease wakes the display before it allocates
+(`scripts/background_launch.py`), and its helper holds a no-display-sleep assertion for the whole lease
+(`scripts/virtual_display.m`). None of these was measured to be needed. The power log shows a display wake
+about once a second while builders capture, so the idle timer never runs out.
+
+**Run kinds.** A run that opens or captures anything belongs to one of six kinds. The list is closed:
+
+| Kind | What the run does | What “works” means with the built-in panel asleep |
+|---|---|---|
+| `panel` | Shows on the built-in panel or reads it: a panel sitting for cadence, full screen, EDR or physical qualification, OS capture of a window on the panel, Computer Use, a screenshot of the desktop | Needs the panel by definition; not measured |
+| `virtual-window` | Opens native windows on a leased temporary virtual display | Starting asleep, the lease is established with no wake, each window lands on the leased display, and a five-second release `v1-game` run makes a surface submission in every second and yields its `realtime` engine capture |
+| `virtual-screenshot` | Takes an OS screenshot of a leased virtual display or of a window on it | The image shows the game's current frame and is not blank or stale: two shots a second apart differ while the game moves |
+| `offscreen` | Engine capture with no window | A `fixed` capture gives the same images as the awake control |
+| `headless-chrome` | Chrome with `--headless=new` and an owned profile | The browser showcase's `fixed` capture completes on the hardware WebGPU adapter and gives the same checkpoints as the awake control |
+| `simulator` | Drives the booted iPhone simulator through `simctl` or XCTest | One `ios-sim` function check passes as its awake control does |
+
+**The measurement (WP8.1).** Each kind but `panel` is run twice on this Mac, once with the display awake as the
+control and once starting with it asleep, with every wake and hold in its own path removed for the asleep arm.
+The other builders wake the display constantly until this work package lands, so the arms run in the
+repository's quiet window, taken once for all five kinds and kept under 15 minutes. The measurement refuses with
+exit 75, before it asks for the window, when the built-in panel is not online (as under Screen Sharing), because
+then nothing can be learned about it. An asleep arm counts only when CoreGraphics reports the built-in display
+asleep at every sample from the run's start to its end, sampled at least once a second, and the power log
+(`pmset -g log`) shows no display-on row and no user-activity or display-sleep assertion created by any process
+in that interval. An arm that was woken by something else is void and is taken again. Each kind gets one of
+three results: `works asleep`, `needs the display` (the control passed and the asleep arm did not), or `not
+measured` with its reason, such as a refused Screen Recording grant. The record also notes what
+`CGSSessionScreenIsLocked` read in each arm, as a witness only. The results are the helper's table, tracked in
+the repository with the date and macOS version, and summarised in the module's provenance record. A kind that
+is `not measured` is treated as needing the display.
+
+**One helper decides.** `scripts/panel_hold.py` is the only code in the repository that wakes the display,
+holds it awake or cycles its sleep. A caller states its run kind and a reason and gives the command or the
+block to run. The helper looks the kind up in the measured table:
+
+- A kind that works asleep runs with no wake and no hold. The helper never lights the panel for it, whatever
+  the session-lock flag reads, because a sleeping display is not a locked Mac.
+- A kind that needs the display gets a [panel hold](../GLOSSARY.md#panel-hold): the helper wakes the display,
+  confirms the built-in panel reports awake, runs the command, and releases the hold when the command ends.
+  The Mac never locks, but `CGSSessionScreenIsLocked` can stay true after a wake. The helper then cycles the
+  display once (`pmset displaysleepnow`, three seconds, wake again), which is the recipe AGENTS.md carries
+  today. The hold is tied to the life of the process that asked, so it ends when that process exits, fails or
+  is killed, and a panel can never be left held by a run that is gone.
+- A hold covers the part of a run that faces the panel, from its preflight to its last presented frame. Builds,
+  exports, trace finalisation and reviews of the output run outside it, as `cloud_cadence_capture.py` already
+  arranges.
+- A hold asked for inside a hold takes no second one. A `panel` run with no built-in panel online is refused
+  with exit 75 before any wake, as `scripts/panel_sitting.py` refuses today.
+- Work that is not one command, such as Computer Use, takes a hold of a stated length in seconds.
+- Keeping the Mac from idle system sleep without touching the display is a separate request to the same
+  helper, so no script needs `caffeinate` for it.
+- Every hold is recorded with its kind, reason, calling script, process and start and end times, in one
+  per-user place outside any checkout, so one report covers every worktree.
+
+The command form, for agents, shell and JavaScript callers, is
+`python3 scripts/panel_hold.py run --kind <kind> --reason "<why>" -- <command>`. Python callers import the same
+decision. `python3 scripts/panel_hold.py audit --since <duration>` reads the power log and the hold record and
+prints each display wake and hold in the period with its process, whether a recorded hold explains it, and the
+minutes the built-in panel was lit. It exits nonzero when a wake has no recorded hold. Worktrees that predate
+this work package still wake the display themselves, so the audit is the lead's tool for a real builder hour
+once the builders have taken main, and no item runs it.
+
+**If virtual-display windows need the display.** macOS may stop presenting to every display, virtual ones
+included, when the displays sleep. If WP8.1 finds that, a `virtual-window` or `virtual-screenshot` run gets a
+hold for the length of that run and no longer: the lease no longer holds the display from allocation to
+teardown regardless of what runs inside it. The builder then writes in the module log how many such runs an
+ordinary hour holds and for how long, because the panel would still be lit for much of a busy hour and the
+owner decides whether that is enough (see [the plan's assumption](PLAN.md#open-for-the-owner)). This work
+package does not darken, dim or disable the built-in panel by another route.
+
+**Call sites.** Every one of these states a kind and takes its wake and hold from the helper, or takes none.
+Each proof keeps its assertions; only where the wake comes from changes.
+
+- Leases and launchers: `scripts/background_launch.py`, `scripts/virtual_display.m`,
+  `scripts/check_background_windows.py`, `scripts/session_windowed.py`, `scripts/host_lifecycle.py`.
+- Built-in panel work: `scripts/panel_sitting.py`, `scripts/cloud_cadence_capture.py`,
+  `scripts/apple_presentation.py`, `scripts/apple_display_proof.py`, `scripts/apple_governor_proof.py`,
+  `scripts/render2d_crisp.py`, `scripts/render2d_edr.py`.
+- SDK and interface proofs: `scripts/game_sdk_proof.py`, `scripts/sdk_outside_game.py`, `scripts/sdk_mcp.py`,
+  `scripts/sdk_recording.py`, `scripts/sdk_publish_ready.py`, `scripts/sdk_tools_page.py`,
+  `scripts/sdk_crowd_match.py`, `scripts/game_ui_status.py`, `scripts/game_ui_menu.py`,
+  `scripts/game_ui_crowd.py`, `scripts/game_ui_sim.py`, `scripts/game_ui_crowd_sim.py`.
+- Scheduled and browser checks: `scripts/exact_images_dispatch.py` (and `scripts/native_motion_schedule.py`,
+  which uses its `device_command`), `scripts/check_water_browser.mjs`.
+- Their tests: `scripts/test_background_launch.py`, `scripts/test_cloud_cadence_capture.py`,
+  `scripts/test_apple_presentation.py`, `scripts/test_panel_sitting.py`.
+
+A script that can run either on a leased virtual display or on the built-in panel states the kind of the run it
+is making, from the lease it was given, and not a fixed one. The `exact-images` main-branch check runs
+`exact_images_dispatch.py` as a Git blob pinned in `ORCHESTRATE.md`, across earlier revisions where the helper
+does not exist. The dispatcher therefore takes no display wake and imports nothing from the helper, and the
+same change moves the pin to the new blob.
+
+**The rule for agents.** AGENTS.md's display bullet is replaced, in no more lines than it has now, by a rule
+that says: the built-in panel sleeps when idle and is left asleep; only work that shows on it or reads it needs
+it awake, and that work runs through the helper's command, which wakes the panel, holds it for that command and
+lets it sleep after; agents never call `caffeinate` or `pmset` for the display themselves; the Mac never
+locks, `CGSSessionScreenIsLocked` reads true while the display sleeps, and no agent ends `BLOCKED` for a locked
+Mac or asks the owner to unlock it. It names which kinds were measured to need no wake.
+`docs/CAPTURE.md` says the same where it describes unattended windows and panel sittings.
+
+**Guard.** A CPU test run by `./dev check` fails when a tracked Python, Rust, JavaScript, Swift, Objective-C or
+shell source file, or `dev`, other than the helper and its test, names `caffeinate`, `displaysleepnow` or a
+power assertion that wakes or holds the display (`NoDisplaySleep`, `PreventUserIdleDisplaySleep`,
+`UserIsActive`, `IOPMAssertionDeclareUserActivity`), and when the dispatcher blob pinned in `ORCHESTRATE.md`
+does. It goes in with the migration, so it never fails on main.
 
 ## Ownership and lifetime
 

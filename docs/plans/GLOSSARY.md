@@ -784,3 +784,17 @@ from its clip and phase with no work on the CPU. Defined in
 - **Source** — the technique known as animation textures or vertex animation textures.
 
 Proposed: the planner chose the name.
+
+### Panel hold
+
+The stretch of a run during which the Mac's built-in panel is woken and kept from sleeping because the run
+shows on it or reads it, such as a panel sitting or Computer Use. Only `scripts/panel_hold.py` takes one, from
+the run's kind and a measured table of which kinds need the panel, and it ends with the run. A run on a
+temporary virtual display, an engine capture with no window and headless Chrome take none where the
+measurement shows they work with the panel asleep. It is not a lock on the Mac, which never locks. Defined in
+[PLATFORM-RUNTIME-MAC's design](PLATFORM-RUNTIME-MAC/DESIGN.md#the-built-in-panel-sleeps-unless-a-run-needs-it-wp8).
+
+- **Source** — the owner's "It should unlock when needed but it's not good for it to be on 24/7", 9 December
+  2026; the field's term is a display wake lock or power assertion.
+
+Proposed: the planner chose the name.
