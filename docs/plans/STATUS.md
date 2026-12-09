@@ -301,6 +301,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - NPC assumes: taking turns (WP4) and noticing a walker (WP5) are inspected on the Mac alone. Chrome and the iPhone simulator prove the same bits headless. ([plan](NPC/PLAN.md))
 - NPC assumes: rivals (WP8) are proved headless: they hold a line, pass and never collide. How racing against them feels is judged in the racer. ([plan](NPC/PLAN.md))
 - NPC assumes: a flow field is a grid of cells, in 2D and over the ground in 3D, and not a field over nav polygons. ([plan](NPC/PLAN.md))
+- NPC assumes: a group that reads NAVIGATION's boundary edges has the radius its mesh was built for. Bodies of another size on one mesh are not planned. ([plan](NPC/PLAN.md))
 - NPC assumes: an ambient swarm does not collide with the level and holds up to 10,000 instances. ([plan](NPC/PLAN.md))
 - ANIMATION assumes: motion matching and learned animation wait for a game that brings dense captured motion. Buying or capturing that motion is the owner's decision. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: from this module's first work package, the skeletal cook, products and skinned draw that FAUNA WP1 delivered are this module's to extend. FAUNA keeps the forest's wildlife. ([plan](ANIMATION/PLAN.md))
