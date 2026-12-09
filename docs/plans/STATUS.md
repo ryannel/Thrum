@@ -384,6 +384,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Nav area (the planner chose the established term, qualified)
 - A name in the glossary waits for your agreement: Query filter (the planner chose the established term)
 - A name in the glossary waits for your agreement: Nav gate (the planner chose the name, from the stealth game's dogfood report)
+- A name in the glossary waits for your agreement: Gate stop (the planner chose the name)
 - A name in the glossary waits for your agreement: Local avoidance (the planner chose the established term)
 - A name in the glossary waits for your agreement: Smart object (the planner chose the established term)
 - A name in the glossary waits for your agreement: Spot (the planner chose "spot" over "slot", as all six dogfood games did)
