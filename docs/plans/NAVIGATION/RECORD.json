@@ -18,7 +18,13 @@
       "output": 49773,
       "turns": 1
     },
-    "at": "2026-12-09T17:21:17Z"
+    "at": "2026-12-09T17:21:17Z",
+    "items_owed": [
+      "WP3",
+      "WP4",
+      "WP5",
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -39,6 +45,43 @@
         "at": "2026-12-09T17:12:40Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "ac79a245e1119255525a5902abe98b1e0c50ea9b6e551e9f50a228bd834318b4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-09T17:47:48Z"
+      }
+    },
+    "WP4": {
+      "definitions": "eed095ac4ddbe64e62b1446293e5d76848025f873601569eb246152de6bb9164",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-09T17:47:48Z"
+      }
+    },
+    "WP5": {
+      "definitions": "61e0c3f5224267f3477f8966af8dd5df160e3ed00f7df4aa2a0b875cd7f78292",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-09T17:47:48Z"
+      }
+    },
+    "WP6": {
+      "definitions": "7a8c4306ca055a7ec18b9582819e4480032c0990b088fea91bf20553649f3074",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-09T17:47:48Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -49,11 +92,15 @@
     {
       "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 6 Must Fix findings. Revise NAVIGATION and GAME-SDK, SIM-3D wherever those findings call for a plan change.",
       "at": "2026-12-09T17:12:40Z"
+    },
+    {
+      "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-09T17:47:48Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T17:12:40Z"
+    "at": "2026-12-09T17:47:48Z"
   },
   "design_history": [
     {
