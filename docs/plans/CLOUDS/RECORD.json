@@ -3787,7 +3787,7 @@
         {
           "verdict": "fail",
           "commit": "36beb2907af181772f8c8d5238bb4e22a9bdfa40",
-          "review": ".orchestrate/evidence/CLOUDS/WP38-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP38-review-1.md",
           "items": {
             "WP38.1": "fail",
             "WP38.2": "fail",
@@ -3829,6 +3829,37 @@
             "turns": 1
           },
           "at": "2026-12-08T23:06:52Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "3e1fbcbfbaafebae30c1bd0bcac4366309c77cfa",
+          "review": ".orchestrate/evidence/CLOUDS/WP38-review.md",
+          "items": {
+            "WP38.1": "pass",
+            "WP38.2": "fail",
+            "WP38.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Chrome yaw -135 frayed wings break into regular vertical stipple and detached specks",
+              "item": "WP38.2",
+              "repeat": true
+            }
+          ],
+          "summary": "`WP38` **fails**: `WP38.1` (`mac-metal`) and `WP38.3` (`mac-metal`) pass, and three of the four earlier Must Fix findings\u2014the live weather-change 2\u00d72 stale-history checkerboard halo on Mac Metal and Chrome WebGPU, and the `WP38.3` ray-witness and live-telemetry gaps\u2014are resolved. However, `WP38.2` (`chrome-webgpu`) fails again on a repeat Must Fix: on Portable Chrome WebGPU (`960\u00d7540` half-scale cloud layer without TAAU), ~12\u201316 km frayed wings at `yaw \u2248 \u2212150\u00b0 .. \u2212135\u00b0` in both `fair` and `broken` weather still break into ~20 regular vertically-stretched stipple pills and detached floating specks at `1920\u00d71080` player size. Tightening `threshold.wgsl`'s plume-fine fade to `smoothstep(3.0, 8.5, ...)` leaves `fine_weight = 0.915..0.984` on Chrome because silhouette refinement lowers `material_footprint / fine_texel` to `3.41..3.99` (`fine_texel = 6.506 m`), and `resolve.wgsl`'s new `traced` step-jitter blend clamps history to `[sample.low, sample.high] == [value, value]`, making it a mathematical no-op.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 35145673,
+            "output": 160529,
+            "turns": 1
+          },
+          "at": "2026-12-09T10:22:36Z"
         }
       ],
       "authorised": {
