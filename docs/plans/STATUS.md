@@ -289,23 +289,32 @@ A planner or the lead chose each of these where your words left it open. Each st
 - NAVIGATION assumes: a nav link is declared by the scene and never found by the engine, and a rule may close and open one as it does a gate. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: navigation in a streamed world follows the regions that are loaded and never asks for one. A walker at the edge of the loaded world may wait a tick or more for its tile when the next region arrives, and WP5 records how long. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered, and the navigation overlay is not drawn over a 2D game until a 2D game asks. ([plan](NAVIGATION/PLAN.md))
-- NAVIGATION assumes: WP3 to WP6 were given items before WP1, WP2 and the SDK's three small games (GAME-SDK WP35) were built, at the lead's task of 9 December 2026. WP3 waits for GAME-SDK WP35, so a planner can still change them from what those find. WP6 waits for a 2D game that asks. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: WP3 to WP6 keep the items they were given before WP1 and WP2 were built. The six dogfood games of 9 December 2026 changed none of them, and WP3 no longer waits for GAME-SDK WP35. WP6 waits for a 2D game that asks. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: the engine follows a path for a character, as a route. A game may still ask for a path and follow it by hand. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: walkers of one body share one mesh and differ by query filter. A second nav agent is for a different body. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: a door that opens and shuts is a nav gate, which rebuilds no tile. A piece of the level that changes still makes the tiles near it answer as absent until they are rebuilt, and a route waits that out. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: WP7 is new from the dogfood games and gets items after the owner approves the design. ([plan](NAVIGATION/PLAN.md))
 - NPC assumes: a game writes its characters' decisions in Rust. The engine ships no behaviour-tree runtime, visual editor, planner or script language. ([plan](NPC/PLAN.md))
 - NPC assumes: how much simulation a character gets depends on its distance to points of interest in the world, normally players' characters, and never on a camera. ([plan](NPC/PLAN.md))
 - NPC assumes: characters trained by machine learning and characters driven by a language model are not part of this. ([plan](NPC/PLAN.md))
 - NPC assumes: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in SIM-3D. ([plan](NPC/PLAN.md))
-- NPC assumes: WP2 to WP9 were given items before WP1 was built and before the SDK's three small games (GAME-SDK WP35), at the lead's task of 9 December 2026. WP4 waits for GAME-SDK WP35, as track 10 orders, so a planner can still change WP4 to WP9 from what those games find. WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks. ([plan](NPC/PLAN.md))
+- NPC assumes: WP2 to WP9 were given items before WP1 was built. The items of WP3 to WP8 were changed on 9 December 2026 from six dogfood games, and WP4 no longer waits for GAME-SDK WP35. WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks. ([plan](NPC/PLAN.md))
+- NPC assumes: a Dormant character's place is worked out from an itinerary the game gave it, and the game SDK writes it. A game may also make a character dormant, or keep it awake, for reasons of its own. ([plan](NPC/PLAN.md))
+- NPC assumes: a claim on a spot made in a rule is answered in the same tick, in the order the calls are made. Only claims made inside a parallel pass wait for the pass to end. ([plan](NPC/PLAN.md))
+- NPC assumes: an option's score is compensated for how many considerations it has, as in Dave Mark's infinite axis utility system. ([plan](NPC/PLAN.md))
 - NPC assumes: `thrum-npc` never depends on `thrum-nav`. The game, through the SDK, hands it the navigation mesh's corners, edges and walkable ground. ([plan](NPC/PLAN.md))
 - NPC assumes: until the forest's own animals arrive with FAUNA WP3, the herd and flock are judged in the proving ground's valley on how they move as groups, drawn with a stand-in animal and bird and with posts standing in for trees. ([plan](NPC/PLAN.md))
 - NPC assumes: the look is judged against Red Dead Redemption 2's herds, drinking animals, startled deer and bird flocks, and the ambient swarm against ABZÛ's schools of fish. ([plan](NPC/PLAN.md))
 - NPC assumes: taking turns (WP4) and noticing a walker (WP5) are inspected on the Mac alone. Chrome and the iPhone simulator prove the same bits headless. ([plan](NPC/PLAN.md))
 - NPC assumes: rivals (WP8) are proved headless: they hold a line, pass and never collide. How racing against them feels is judged in the racer. ([plan](NPC/PLAN.md))
-- NPC assumes: a flow field is a grid of cells, in 2D and over the ground in 3D, and not a field over nav polygons. ([plan](NPC/PLAN.md))
-- NPC assumes: a group that reads NAVIGATION's boundary edges has the radius its mesh was built for. Bodies of another size on one mesh are not planned. ([plan](NPC/PLAN.md))
+- NPC assumes: a flow field's nodes are grid cells, one for each floor a walker can stand on, with nav links as edges, and not nav polygons. It follows goals that move at the rate it can settle. ([plan](NPC/PLAN.md))
+- NPC assumes: a member reads the boundary edges of its own nav agent's mesh, so bodies of more than one size can share a group. ([plan](NPC/PLAN.md))
 - NPC assumes: an ambient swarm does not collide with the level and holds up to 10,000 instances. ([plan](NPC/PLAN.md))
 - ANIMATION assumes: motion matching and learned animation wait for a game that brings dense captured motion. Buying or capturing that motion is the owner's decision. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: from this module's first work package, the skeletal cook, products and skinned draw that FAUNA WP1 delivered are this module's to extend. FAUNA keeps the forest's wildlife. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: a game chooses what a character plays in Rust through the SDK. The engine ships no animation graph editor or state-machine asset. ([plan](ANIMATION/PLAN.md))
+- ANIMATION assumes: what a character is doing is world state a rule writes (an activity and a stance), and the rig says which clip or locomotion set that plays. A clip over the gait, such as a swing while walking, has a place in the pose stack and no work package. ([plan](ANIMATION/PLAN.md))
+- ANIMATION assumes: WP8 is new from the dogfood games of 9 December 2026 and gets items after the owner approves the design. ([plan](ANIMATION/PLAN.md))
 - A name in the glossary waits for your agreement: Game SDK (the planner chose the name and the crate's name, `thrum`)
 - A name in the glossary waits for your agreement: Scene (the planner chose this meaning for game code)
 - A name in the glossary waits for your agreement: Rule (the planner chose "rule" over "system" and "behaviour" for game code)
@@ -363,22 +372,33 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Skinning (the planner chose the animation term)
 - A name in the glossary waits for your agreement: Joint palette (the builder uses “joint palette” to distinguish draw transforms from the authored hierarchy)
 - A name in the glossary waits for your agreement: Non-player character (NPC) (the planner chose the name for the module and its crate, `thrum-npc`)
+- A name in the glossary waits for your agreement: Driven character (the planner chose the name, from the racer's dogfood report)
+- A name in the glossary waits for your agreement: Solid entity (the planner chose the name, from the colony game's dogfood report)
+- A name in the glossary waits for your agreement: Group (the planner chose this meaning, to keep the scene's declaration apart from a game's herd)
 - A name in the glossary waits for your agreement: Navigation mesh (the planner chose the established term)
 - A name in the glossary waits for your agreement: Nav agent (the planner chose the qualified form)
 - A name in the glossary waits for your agreement: Nav tile (the planner chose the name)
 - A name in the glossary waits for your agreement: Tile input (the planner chose the name)
 - A name in the glossary waits for your agreement: Nav link (the planner chose the name)
+- A name in the glossary waits for your agreement: Route (the planner chose the name, which four of the six dogfood games guessed)
+- A name in the glossary waits for your agreement: Nav area (the planner chose the established term, qualified)
+- A name in the glossary waits for your agreement: Query filter (the planner chose the established term)
+- A name in the glossary waits for your agreement: Nav gate (the planner chose the name, from the stealth game's dogfood report)
 - A name in the glossary waits for your agreement: Local avoidance (the planner chose the established term)
 - A name in the glossary waits for your agreement: Smart object (the planner chose the established term)
+- A name in the glossary waits for your agreement: Spot (the planner chose "spot" over "slot", as all six dogfood games did)
 - A name in the glossary waits for your agreement: Percept (the planner chose the name)
 - A name in the glossary waits for your agreement: Navigation overlay (the planner chose the name)
 - A name in the glossary waits for your agreement: Point of interest (the planner chose the name)
+- A name in the glossary waits for your agreement: Itinerary (the planner chose the name, to keep "route" for NAVIGATION's)
 - A name in the glossary waits for your agreement: Edge source (the planner chose the name)
 - A name in the glossary waits for your agreement: Ground source (the planner chose the name)
 - A name in the glossary waits for your agreement: Flow field (the planner chose the established term)
 - A name in the glossary waits for your agreement: Racing line (the planner chose the established term)
 - A name in the glossary waits for your agreement: Ambient swarm (the planner chose the name)
 - A name in the glossary waits for your agreement: Locomotion set (the planner chose the name)
+- A name in the glossary waits for your agreement: Activity (the planner chose the name)
+- A name in the glossary waits for your agreement: Stance (the planner chose the name)
 - A name in the glossary waits for your agreement: Clip mark (the planner chose the name)
 - A name in the glossary waits for your agreement: Pose texture (the planner chose the name)
 
@@ -386,7 +406,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md)
 - The stable, detailed valley sky runs at gameplay cost (CLOUDS WP29): Not Started · [plan](CLOUDS/PLAN.md)
-- A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb (GAME-SDK WP7): Ready for Review · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
+- GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Travel from the forest floor to an unbroken distant canopy (VEGETATION WP2): In Progress · [plan](VEGETATION/PLAN.md) · [latest review](../../.orchestrate/evidence/VEGETATION/WP2-review.md)
 - Watch deer visit the river and birds take flight (FAUNA WP2): Not Started · [plan](FAUNA/PLAN.md)
@@ -518,7 +538,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP5 of 33 · Parked |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | WP7 of 35 · Ready for Review |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | Design Ready for Review |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 | Waiting: On Dependency, SHOWCASE:WP17 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 2 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP10 of 10 · Blocked: Needs Context |
@@ -529,6 +549,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP2 of 3 · Not Started |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
-| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; GAME-SDK WP35 for WP3; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package | WP1 of 6 · Parked |
-| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 for WP3's herd in the valley; GAME-SDK WP35 for WP4; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package | WP1 of 9 · Parked |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package | WP1 of 7 · Parked |
+| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package | WP7 of 7 · Waiting: For Planning |
+| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package | WP1 of 9 · Parked |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package | WP8 of 8 · Waiting: For Planning |
