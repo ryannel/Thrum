@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
@@ -160,17 +160,7 @@
           "item": "WP2.1",
           "repeat": true
         }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "environment `crates.io` yanked `serde 1.0.229` (pinned on `origin/main`), causing `scripts/sim2d_profile.py check` (`scripts/game_rules.py:check_isolated`) to fail `--offline` resolution during `agent_loop.py merge --worktree .`; updating `serde` on `main` or copying `Cargo.lock` in `scripts/game_rules.py` would unblock the merge.",
-        "work": {
-          "commit": "7a8fa4b749a01adadca10aa1f5a00fa1bc2755e4",
-          "branch": "build/terrain-d3d6d530",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/TERRAIN/WP2-handoff.md"
-      }
+      ]
     }
   ]
 }
