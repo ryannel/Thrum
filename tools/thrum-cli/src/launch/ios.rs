@@ -112,26 +112,43 @@ pub(super) fn build_app(
     }
 
     let artifacts = messages(&mut build)?;
-    let artifact = artifacts
-        .iter()
-        .find(|artifact| {
-            artifact["reason"] == "compiler-artifact"
+    let mut links = std::collections::BTreeSet::new();
+    let mut rlib = None;
+    for artifact in &artifacts {
+        if artifact["reason"] == "build-script-executed" {
+            for linked in artifact["linked_paths"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+            {
+                links.insert(linked.to_owned());
+            }
+            continue;
+        }
+        if artifact["reason"] != "compiler-artifact" {
+            continue;
+        }
+        for file in artifact["filenames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+        {
+            let path = Path::new(file);
+            if let Some(parent) = path.parent() {
+                links.insert(format!("dependency={}", parent.display()));
+            }
+            if rlib.is_none()
                 && artifact["package_id"] == cargo.game["id"]
                 && (has_kind(&artifact["target"], "lib") || has_kind(&artifact["target"], "rlib"))
-        })
-        .ok_or("Cargo did not emit the game library for aarch64-apple-ios-sim")?;
-    let rlib = artifact["filenames"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(serde_json::Value::as_str)
-        .find(|path| Path::new(path).extension().is_some_and(|ext| ext == "rlib"))
-        .map(PathBuf::from)
-        .ok_or("Cargo did not emit an .rlib for the iOS simulator build")?;
-    let deps_dir = rlib
-        .parent()
-        .ok_or("iOS rlib has no parent directory")?
-        .join("deps");
+                && path.extension().is_some_and(|ext| ext == "rlib")
+            {
+                rlib = Some(path.to_owned());
+            }
+        }
+    }
+    let rlib = rlib.ok_or("Cargo did not emit an .rlib for the iOS simulator build")?;
 
     fs::create_dir_all(work)?;
     let shim_rs = work.join("ios_shim.rs");
@@ -155,9 +172,11 @@ pub(super) fn build_app(
             "aarch64-apple-ios-sim",
             "--extern",
         ])
-        .arg(format!("{lib_name}={}", rlib.display()))
-        .arg("-L")
-        .arg(format!("dependency={}", deps_dir.display()))
+        .arg(format!("{lib_name}={}", rlib.display()));
+    for link in &links {
+        rustc.args(["-L", link]);
+    }
+    rustc
         .arg("-o")
         .arg(&staticlib)
         .arg(&shim_rs)
