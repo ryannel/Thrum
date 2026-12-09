@@ -80,6 +80,20 @@ impl TestGame {
         self.panel_edit_inner(key, value, None)
     }
 
+    #[cfg(feature = "play")]
+    pub(super) fn panel_edit_from_screen(&mut self, key: &str, value: &Json) -> Result {
+        #[cfg(feature = "multiplayer")]
+        {
+            let panel = self.settings_panel(true)?;
+            if matches!(panel.owner(key), Some(Owner::Shared(_)))
+                && self.check_shared_setting_authority(key).is_err()
+            {
+                return Ok(());
+            }
+        }
+        self.panel_edit(key, value).map(|_| ())
+    }
+
     #[cfg(all(feature = "dev", feature = "multiplayer"))]
     pub(super) fn panel_edit_for_dev(&mut self, key: &str, value: &Json, id: u64) -> Result<Owner> {
         self.panel_edit_inner(key, value, Some(id))

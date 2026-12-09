@@ -10,7 +10,7 @@ const tick = value => `Tick ${value}`;
 const ms = nanos => `${(nanos / 1e6).toFixed(3)} ms`;
 const buttons = [...document.querySelectorAll("nav button")];
 const client = crypto.randomUUID();
-const replies = new Map(), subscriptions = new Map();
+const replies = new Map(), subscriptions = new Map(), networkReplies = new Set();
 let serial = 0, outbox = [], connected = false, view = "entities";
 let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch, profileWatch;
 const historyLimit = 120;
@@ -45,8 +45,11 @@ function receive(message) {
     }
     const callback = replies.get(message.id);
     replies.delete(message.id);
+    const isNetworkPoll = networkReplies.delete(message.id);
     if (message.error) {
-        error(message.error);
+        if (!(isNetworkPoll && (!gameStatus?.in_match || view !== "network"))) {
+            error(message.error);
+        }
         subscriptions.delete(message.id);
     }
     callback?.(message);
@@ -62,6 +65,7 @@ function reset() {
     entityWatch = profileWatch = null;
     replies.clear();
     subscriptions.clear();
+    networkReplies.clear();
     outbox = [];
     settingsNodes.clear();
     $("controls").replaceChildren();
@@ -612,14 +616,15 @@ $("network-form").onsubmit = event => {
 $("net-reset").onclick = () => applyNetworkConditions(0, 0, 0);
 
 function readNetwork() {
-    send("network", {}, message => {
+    const id = send("network", {}, message => {
         if (message.error) {
             readStatus();
             return;
         }
-        if (!message.result || view !== "network") return;
+        if (!message.result || !gameStatus?.in_match || view !== "network") return;
         renderNetwork(message);
     });
+    networkReplies.add(id);
 }
 function renderNetwork(message) {
     const { conditions, metrics, role } = message.result;

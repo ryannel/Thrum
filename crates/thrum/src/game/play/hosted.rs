@@ -795,7 +795,8 @@ impl Game for Hosted {
         if !edits.settings.is_empty() {
             let mut game = source.game.lock().expect("SDK world");
             for (key, value) in edits.settings {
-                game.panel_edit(&key, &value).map_err(rejected)?;
+                game.panel_edit_from_screen(&key, &value)
+                    .map_err(rejected)?;
             }
         }
         #[cfg(feature = "ui")]

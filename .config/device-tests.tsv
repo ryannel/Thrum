@@ -346,6 +346,7 @@ thrum-cli::it	dev_reads::groups_fields_and_watches_read_only_the_last_committed_
 thrum-cli::it	dev_reads::per_player_reads_project_the_committed_value_of_an_occupied_seat	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	match_dev_authority::delayed_windowless_shared_settings_reply_only_after_own_commit	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
 thrum-cli::it	match_dev_authority::host_and_guest_authority_and_recording_replay	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
+thrum-cli::it	match_dev_authority::host_setting_burst_and_guest_screen_panel	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
 thrum-cli::it	match_dev_authority::local_setting_stays_on_peer_screen_and_persists_without_stepping	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
 thrum-cli::it	match_dev_authority::multiple_host_dev_edits_and_commit_time_refusal	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
 thrum-cli::it	match_dev_authority::windowless_match_lowest_seat_shared_settings_and_no_dev_edits	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
@@ -834,6 +835,7 @@ thrum-engine	game::multiplayer::tests::catalog_identity::hello_compares_save_dec
 thrum-engine	game::multiplayer::tests::controller_can_read_confirmed_dependencies_and_emit	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
 thrum-engine	game::multiplayer::tests::dev_authority::delayed_windowless_shared_settings_reply_only_after_own_commit	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
 thrum-engine	game::multiplayer::tests::dev_authority::host_and_guest_authority_and_recording_replay	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
+thrum-engine	game::multiplayer::tests::dev_authority::host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_shared_edit	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
 thrum-engine	game::multiplayer::tests::dev_authority::local_setting_changes_peer_screen_and_persists_without_stepping_or_recording	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
 thrum-engine	game::multiplayer::tests::dev_authority::multiple_host_dev_edits_and_commit_time_refusal_are_not_dropped	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
 thrum-engine	game::multiplayer::tests::dev_authority::windowless_match_admits_lowest_seat_shared_setting_and_refuses_others_and_dev_edits	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs

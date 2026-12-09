@@ -594,3 +594,76 @@ fn delayed_windowless_shared_settings_reply_only_after_own_commit() {
         replayed.digest()
     );
 }
+
+#[test]
+fn host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_shared_edit() {
+    let mut table = TestMatch::setup(match_game).start_match().unwrap();
+    table.host().start_recording().unwrap();
+    let guest = table.join(Link::default()).unwrap();
+    let mut host_dev = attach(table.host());
+
+    table.step_for(seconds(0.25)).unwrap();
+    assert!(table.digests_agree());
+
+    // 1. Guest in-game panel drag on a shared setting must not fail the frame or change world state,
+    // while dev-link / TestScreen edits still refuse.
+    #[cfg(feature = "play")]
+    {
+        table
+            .peer(guest)
+            .panel_edit_from_screen("feel.speed", &json!(9.0))
+            .expect("guest in-game panel edit on shared setting must not fail the frame");
+        assert_eq!(table.peer(guest).resource::<Feel>().unwrap().speed, 4);
+    }
+    assert!(
+        table
+            .peer(guest)
+            .panel_edit("feel.speed", &json!(9.0))
+            .is_err(),
+        "direct panel_edit / TestScreen edit on guest must still return refusal"
+    );
+
+    // 2. Host burst of 10 shared setting edits + 1 dev edit in one turn (> MAX_ACTIONS = 8)
+    // must stage across ticks without overflowing SessionError::Input.
+    for i in 1_u64..=10 {
+        let speed = 1.0 + (i as f64) * 0.8;
+        send(
+            &mut host_dev,
+            i,
+            json!({"request": "set_setting", "key": "feel.speed", "value": speed}),
+        );
+    }
+    send(
+        &mut host_dev,
+        11,
+        json!({"request": "set_resource", "name": "Score", "field": ["0"], "value": 777}),
+    );
+
+    table.step_for(seconds(0.4)).unwrap();
+
+    let mut last_tick = 0_u64;
+    for expected_id in 1_u64..=11 {
+        let reply = recv(&mut host_dev);
+        assert_eq!(reply["id"], expected_id, "unexpected reply order: {reply}");
+        assert!(reply["error"].is_null(), "burst edit failed: {reply}");
+        let tick = reply["tick"].as_u64().unwrap();
+        assert!(
+            tick >= last_tick,
+            "ticks must be non-decreasing: {last_tick} -> {tick}"
+        );
+        last_tick = tick;
+    }
+
+    assert_eq!(table.host().resource::<Feel>().unwrap().speed, 9);
+    assert!(table.host().resource::<Score>().unwrap().0 >= 777);
+    assert!(table.digests_agree());
+
+    let recording = table.host().finish_recording().expect("recording");
+    let replayed = match_game().play_run(recording).unwrap();
+    assert_eq!(replayed.digest(), table.host().digest());
+    assert_eq!(replayed.resource::<Feel>().unwrap().speed, 9);
+    println!(
+        "burst_and_guest_panel_verified last_tick={last_tick} digest={:016x}",
+        replayed.digest()
+    );
+}

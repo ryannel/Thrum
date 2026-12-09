@@ -13,7 +13,12 @@ pub(super) fn stage(host: &mut Host<MatchWorld, Wire>, tick: u64) -> Result {
     #[cfg(feature = "dev")]
     world.game.__dev_pump();
     let mut sample = local_controls(world, Some(0));
-    sample.actions.extend(screen_orders(&mut world.game)?);
+    let reserve_scene = usize::from(world.game.screen.requested_scene.get_mut().is_some());
+    let budget = thrum_network::input_batch::MAX_ACTIONS
+        .saturating_sub(sample.actions.len() + reserve_scene);
+    sample
+        .actions
+        .extend(screen_orders(&mut world.game, budget)?);
     world.game.stage_match_scene(&mut sample.actions)?;
     host.stage_local(tick, sample.axes, sample.actions)
         .map_err(link_error)?;
@@ -43,7 +48,10 @@ pub(super) fn advance_replica(
     if ordered.is_empty() && replica.world().game.my_player().is_ok() {
         let game = &mut replica.world_mut().game;
         game.screen.requested_scene.get_mut().take();
-        ordered.extend(screen_orders(game)?);
+        ordered.extend(screen_orders(
+            game,
+            thrum_network::input_batch::MAX_ACTIONS,
+        )?);
     }
     while let Some(action) = ordered.front() {
         match replica.command(action) {
@@ -169,12 +177,15 @@ pub(super) fn link_error(error: impl std::fmt::Display) -> Error {
     Error::invalid("match link", error.to_string())
 }
 
-fn screen_orders(game: &mut TestGame) -> Result<Vec<Sample>> {
+fn screen_orders(game: &mut TestGame, max_orders: usize) -> Result<Vec<Sample>> {
     let mut orders = Vec::new();
-    if let Some(pause) = game.inputs.pause.take() {
+    if orders.len() < max_orders
+        && let Some(pause) = game.inputs.pause.take()
+    {
         orders.push(Sample::pause(pause));
     }
-    for setting in game.inputs.settings.drain(..) {
+    while orders.len() < max_orders && !game.inputs.settings.is_empty() {
+        let setting = game.inputs.settings.remove(0);
         if let Some(sample) = Sample::shared_setting(setting.as_ref(), &game.shared_settings) {
             orders.push(sample);
             #[cfg(feature = "dev")]
@@ -182,38 +193,55 @@ fn screen_orders(game: &mut TestGame) -> Result<Vec<Sample>> {
         }
     }
     #[cfg(feature = "dev")]
-    for (setting, id) in game.pending_match_settings.drain(..) {
+    while orders.len() < max_orders
+        && let Some((setting, id)) = game.pending_match_settings.pop_front()
+    {
         if let Some(sample) = Sample::shared_setting(setting.as_ref(), &game.shared_settings) {
             orders.push(sample);
             game.in_flight_setting_replies.push_back(Some(id));
         }
     }
     #[cfg(feature = "dev")]
-    if let Some((edit, id)) = game.pending_match_edits.pop_front()
+    if orders.len() < max_orders
+        && let Some((edit, id)) = game.pending_match_edits.pop_front()
         && let Some(sample) = Sample::dev_edit(&edit)
     {
         orders.push(sample);
         game.in_flight_edit_replies.push_back(id);
     }
-    game.lobby_orders(&mut orders);
-    let replies = game.screen.replies.get_mut();
-    if !replies.is_empty() {
-        let reply = replies.remove(0);
-        if let Some(index) = game.authority.state.offers.reply_index(&reply) {
-            orders.push(Sample::offer_reply(reply.key().1, index));
+    if orders.len() < max_orders {
+        let mut lobby = Vec::new();
+        game.lobby_orders(&mut lobby);
+        for order in lobby.into_iter().take(max_orders - orders.len()) {
+            orders.push(order);
         }
     }
-    let tested = (!game.pending_commands.is_empty()).then(|| game.pending_commands.remove(0));
-    let screen = game.screen.outbox.get_mut().pop_front();
-    for message in tested.into_iter().chain(screen) {
-        orders.push(
-            Sample::command(&message, &game.authority.program).ok_or_else(|| {
-                Error::invalid(
-                    message.name(),
-                    "the screen command is not registered or exceeds the action limit",
-                )
-            })?,
-        );
+    if orders.len() < max_orders {
+        let replies = game.screen.replies.get_mut();
+        if !replies.is_empty() {
+            let reply = replies.remove(0);
+            if let Some(index) = game.authority.state.offers.reply_index(&reply) {
+                orders.push(Sample::offer_reply(reply.key().1, index));
+            }
+        }
+    }
+    if orders.len() < max_orders {
+        let tested = (!game.pending_commands.is_empty()).then(|| game.pending_commands.remove(0));
+        let screen = if orders.len() + usize::from(tested.is_some()) < max_orders {
+            game.screen.outbox.get_mut().pop_front()
+        } else {
+            None
+        };
+        for message in tested.into_iter().chain(screen) {
+            orders.push(
+                Sample::command(&message, &game.authority.program).ok_or_else(|| {
+                    Error::invalid(
+                        message.name(),
+                        "the screen command is not registered or exceeds the action limit",
+                    )
+                })?,
+            );
+        }
     }
     Ok(orders)
 }

@@ -39,3 +39,11 @@ fn delayed_windowless_shared_settings_reply_only_after_own_commit() {
         "delayed_replies_correlated_verified",
     );
 }
+
+#[test]
+fn host_setting_burst_and_guest_screen_panel() {
+    rehearsal(
+        "game::multiplayer::tests::dev_authority::host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_shared_edit",
+        "burst_and_guest_panel_verified",
+    );
+}
