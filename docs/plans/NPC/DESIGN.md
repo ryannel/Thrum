@@ -25,7 +25,7 @@ hand in its rules. The SDK has bots: a player seat whose input a rule writes. FA
 scene rule chose. Nothing steers a group, avoids a neighbour properly, senses, remembers or reserves.
 
 **Commissioned.** The mechanisms below, in a new crate `thrum-npc`, registered as a rule package, depending on
-`thrum-core`, `thrum-sim2d`, `thrum-sim3d` and, from the work package that follows paths, `thrum-nav`.
+`thrum-core`, `thrum-sim2d`, `thrum-sim3d` and, from the first work package that reads the nav mesh, `thrum-nav`.
 
 **The engine's part and the game's.** The engine owns what is the same in every game and costly in the hot loop:
 the neighbour pass, steering arithmetic, avoidance, the perception budget, reservations, the cadence of thinking
@@ -65,8 +65,22 @@ engine has no type for a species, a need or a tactic.
 ### 1. One neighbour pass, shared
 
 Each tick, for each group the game declares, the engine gathers every member's nearest neighbours within a radius,
-up to a fixed count, from SIM-2D's or SIM-3D's index, in a fixed order. Flocking, avoidance and proximity sensing
-all read that one list. It is the dominant cost of every crowd technique surveyed, so it is paid once.
+up to a fixed count, with one query for each member to SIM-2D's or SIM-3D's index. Flocking, avoidance and
+proximity sensing all read that one list. It is the dominant cost of every crowd technique surveyed, so it is paid
+once.
+
+**The order.** A neighbour is within the radius when the distance between the two centres is no more than the
+radius. A list holds the nearest first, by squared distance between centres, and equal distances by ascending
+slot. It is cut to the count and leaves out the member itself. This is the order `CircleIndex::nearest` and
+`ColliderIndex::nearest` already return, so the pass adds no sort of its own.
+
+**The counts of work.** The pass reports, for each group, the queries it made and the neighbours it returned. For
+a group in a 3D level it also sums the boxes examined and pair tests that `ColliderIndex::nearest` returns.
+`CircleIndex` is a hashed grid that returns no counts and has no boxes, and it stays unchanged, so a group in a 2D
+level reports queries and neighbours only.
+
+In WP1 a list holds the group's own members. How bodies outside the group, such as another species or a player's
+walker, reach avoidance and proximity sensing is settled when WP2 gets its items.
 
 Every kernel reads the world as committed at the start of the tick and writes only the intent of the entity it is
 working on. So members can be processed in any order on any number of cores and the result is the same bits.
@@ -91,7 +105,8 @@ Two compositions are named because the first games need them:
 Ground characters use optimal reciprocal collision avoidance. Each takes half the responsibility for each
 neighbour, which gives one half-plane of allowed velocities per neighbour, and picks the allowed velocity nearest
 the one steering wanted by a small linear program. The mesh's boundary edges near the character, from NAVIGATION,
-enter as fixed obstacles, so a crowd does not shoulder its members off walkable ground.
+enter as fixed obstacles, so a crowd does not shoulder its members off walkable ground. Boundary edges make
+`thrum-nav` a dependency from WP2, unless the planner who gives WP2 its items has the game pass edge segments in.
 
 **Why this and not another.** Each character's answer depends only on last tick's neighbours, so it runs on every
 core and is deterministic by construction. It needs only the profile's add, multiply, divide and square root. It is
@@ -107,7 +122,7 @@ A **smart object** is an entity with one or more slots: a place and facing relat
 it is for. A character asks for the nearest free slot with a tag within a radius, claims it, walks to it, uses it
 and releases it. Claims made in one tick are settled in entity order, so on every machine the same character gets
 the seat and the others are refused that tick. When the object despawns or is disabled, its claims end and each
-holder gets an event.
+holder gets an event. When a holder despawns, its claim ends and the slot is free.
 
 The reservation is the engine's part. What using a slot means (drink for a while, then lift the head) is the
 game's rule.
@@ -140,8 +155,8 @@ game marks, normally each player's character. The tiers are:
 |---|---|
 | **Full** | Every tick: steering, avoidance, senses and choice at their set cadence |
 | **Reduced** | Steering and choice every few ticks, staggered. Fewer neighbours. Senses at a longer interval |
-| **Far** | Follows its path without avoidance, at a long interval, moved by the distance its speed covers in that interval |
-| **Dormant** | Out of the collider index. Advanced along its route or schedule by arithmetic when next looked at |
+| **Far** | Follows its path without avoidance. Its wanted velocity is worked out at a long interval and held between, so the game's movement rule still moves it every tick |
+| **Dormant** | Out of the collider index. Advanced along its route or schedule by arithmetic when a point of interest comes near or a rule queries it |
 
 The game sets the radii and may leave tiers out. A tier is world state, changes with hysteresis and is the same on
 every machine. The character is the same entity in every tier, as in Assassin's Creed Origins and Kingdom Come:
@@ -184,13 +199,16 @@ racer's work package states avoidance along a course, in distance along it and o
 Distant birds, fish, insects and leaves that no rule reads are not NPCs. They are an effect: positions simulated
 by a compute pass on the scene effect graph with the same flock terms, drawn as instances animated in the vertex
 shader, as ABZÛ's fish are. This is where the GPU does the whole job, on the Mac and in Chrome. It is named here
-because it shares the steering arithmetic, and it is the last work package because nothing waits for it.
+because it shares the steering arithmetic, and it is the last work package because nothing waits for it. A rule
+package may not depend on `thrum-render` or `wgpu`, so the compute pass and its drawing live in a presentation
+crate outside `thrum-npc`, which shares only the steering constants and types.
 
 ## Range
 
 - **Population.** V1's representative scene has 1,000 to 2,000 movers, and SIM-2D's reference crowd has 10,000
-  bodies. WP1 measures the neighbour pass and steering at 2,000 in 3D and 10,000 in 2D and records them. No number
-  here is a budget.
+  bodies. WP1 measures the neighbour pass and steering at 2,000 in 3D and 10,000 in 2D and records them, under
+  whatever load the machine has. No number here is a budget, and the record claims nothing about scaling with
+  cores: steering alone at 2,000 bodies is too small a job for more cores to shorten.
 - **Group size.** From a pair to the whole population in one group.
 - **Density.** From scattered animals to bodies touching. The head-on narrow case is named as a limit.
 - **Dimensions.** Ground characters in a 3D level, flyers in 3D, and bodies in a 2D level.

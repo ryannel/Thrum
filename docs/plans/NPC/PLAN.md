@@ -19,7 +19,8 @@ before WP1.
 `crates/thrum-sim3d` is the pattern for the crate, its one test binary and its registration as a rule package.
 `examples/crowd-2d` with `examples/crowd-2d-run` and `examples/walk-3d` with `examples/sim3d-run` are the pattern
 for the reference herd and flock and their runner, and `scripts/sim3d_conformance.py` for the conformance command.
-Call SIM-2D's and SIM-3D's helpers as they are and change none of them. The herd walks toward its goal directly
+Call SIM-2D's and SIM-3D's helpers as they are and change none of them. `CircleIndex::nearest` returns no work
+counts and takes no body to leave out, so the pass leaves the member out itself and counts only what it can see. The herd walks toward its goal directly
 here: paths come in WP3, so this work package does not need `thrum-nav`.
 
 ## WP2 Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching

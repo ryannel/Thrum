@@ -13,8 +13,8 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "For a group of bodies in a 2D level and a group in a 3D level, each member's neighbour list equals a brute-force search for the nearest members within the radius, up to the count, in the design's order, with the member itself left out. The lists are the same with one worker and with many, and the pass reports how many index boxes and pair tests it made. Guard: the neighbour tests in `./dev check`.",
-          "check": "rg -q 'mod neighbours;' crates/thrum-npc/tests/it.rs && cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^neighbours::/)' --no-tests=fail",
+          "statement": "For a group of bodies in a 2D level and a group in a 3D level, each member's neighbour list equals a brute-force search: the other members whose centres lie within the radius of its own, nearest first by squared distance between centres, equal distances by ascending slot, cut to the count. The lists are the same with one worker and with many. The pass reports its work: queries made and neighbours returned for both groups, and for the 3D group the boxes examined and pair tests that SIM-3D's index returns. SIM-2D's index returns no counts, so none are claimed from it. Guard: the neighbour tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^neighbours::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
             "crates/thrum-sim3d/",
@@ -34,7 +34,7 @@
         {
           "id": "WP1.2",
           "statement": "Each steering term does what the design names on a fixture of one to three bodies: seek closes on its target; arrive stops at it without passing it; flee opens the distance; wander replays from the same seed and differs between two entities; keep apart, match heading and keep together each turn a body the way two placed neighbours require; follow a leader trails it; and a body stays inside a region and inside an altitude band above a heightfield. In every case the wanted velocity never exceeds the speed limit, and its change from tick to tick never exceeds the acceleration and turn-rate limits. Guard: the steering tests in `./dev check`.",
-          "check": "rg -q 'mod steering;' crates/thrum-npc/tests/it.rs && cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^steering::/)' --no-tests=fail",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^steering::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
             "crates/thrum-sim3d/",
@@ -53,7 +53,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "The reference herd and flock are a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace. A herd of at least 50 ground bodies, each carried by SIM-3D's kinematic move, follows a goal that moves across a heightfield with a hill. A flock of at least 50 flyers circles in an altitude band and crosses a ridge higher than the band's floor. Members' weights and speeds vary by the keyed random function. The trace rewinds by up to 8 ticks and replays with a corrected goal. On the Mac, development and release builds reproduce the retained world digest of every tick, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero or as stated: the herd's centre travels the trace's route; no herd member ends farther from the centre than the spread the test states; no flyer passes below the ground or the band's floor over the ridge; and a rewind's replay changed a digest. Guard: the retained digests in `./dev check`, within the merge tier's ten seconds.",
+          "statement": "The reference herd and flock are a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace. A herd of at least 50 ground bodies, each carried by SIM-3D's kinematic move, follows a goal that moves across a heightfield with a hill. A flock of at least 50 flyers circles in an altitude band and crosses a ridge higher than the band's floor. Members' weights and speeds vary by the keyed random function. The trace rewinds by up to 8 ticks and replays with a corrected goal. On the Mac, development and release builds reproduce the retained world digest of every tick, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero or as stated: the herd's centre travels the trace's route; no herd member ends farther from the centre than the spread the test states; no flyer passes below the ground or the band's floor over the ridge; a rewind's replay changed a digest; and in every tick stepped, each group's neighbour pass made exactly one query for each member, though each member's steering combines several terms. The conformance command fails when one word of a retained digest is changed. Guard: the retained digests in `./dev check`, within the merge tier's ten seconds.",
           "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^herd::/)' --no-tests=fail && python3 scripts/npc_conformance.py herd --target mac-metal",
           "reads": [
             "crates/thrum-npc/",
@@ -159,14 +159,25 @@
         },
         {
           "id": "WP1.7",
-          "statement": "On the Mac the cost of a tick is on record from two separate release runs, with the build and the machine's load: the neighbour pass and the steering kernels, each alone, for 2,000 bodies in a 3D level and for 10,000 in a 2D level, with index boxes and pair tests counted, on one worker and on all performance cores. SIM-2D's retained crowd-tick figure stands beside the 2D rows, labelled with what differs in what was timed. The command fails on a missing row or count and never on a time. Record: the Mac cost record.",
+          "statement": "On the Mac the cost of a tick is on record from two separate release runs, each with the source revision it was built from and the machine's load: the neighbour pass and the steering kernels, each alone, for 2,000 bodies in a 3D level and for 10,000 in a 2D level, on one worker and on all performance cores. Every neighbour row carries the pass's work counts: queries made and neighbours returned, and in 3D the boxes examined and pair tests as well. SIM-2D's retained crowd-tick figure stands beside the 2D rows, labelled with what differs in what was timed. The figures are taken while other builders work. They are a record, and claim nothing about speed or about how the time falls with more cores. The command fails on a missing row, count, revision or load. It never fails on a time, or because the checkout has moved on from the recorded revision. Record: the Mac cost record.",
           "check": "python3 scripts/npc_conformance.py costs --check .orchestrate/evidence/NPC/WP1/costs.json",
-          "ask": "Does the record show the neighbour pass paid once for a group, and does the time on all cores fall as the core count would lead you to expect?",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "tests/fixtures/sim-2d/"
+          ],
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,
