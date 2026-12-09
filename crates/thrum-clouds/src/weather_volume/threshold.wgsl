@@ -30,10 +30,10 @@ fn plume_threshold(
     let stretched = (point * (HEAPED_COARSE_SCALE * PLUME_FINE_STRETCH) + HEAPED_FINE_OFFSET)
         / HEAPED_PERIOD;
     let fine_texel = HEAPED_TEXEL / (HEAPED_COARSE_SCALE * max(PLUME_FINE_STRETCH.x, PLUME_FINE_STRETCH.z));
-    // At coarse footprints carry the mean erosion, not a thresholded
-    // random value from a feature much smaller than the ray footprint.
-    // Preserve translucent residual extinction in weather_firm.
-    let fine_weight = 1.0 - smoothstep(3.0, 8.5, footprint / fine_texel);
+    // Fade vertically-stretched fine noise out before it aliases past the
+    // per-pixel angular footprint (Nyquist ~2 fine texels), keeping thin
+    // mid-distance wings joined without vertical stipple on un-reconstructed layers.
+    let fine_weight = 1.0 - smoothstep(1.5, 3.2, footprint / fine_texel);
     var fine = 0.5;
     if fine_weight > 0.0 {
         let detail = 1.0 - textureSampleLevel(shape, noise,

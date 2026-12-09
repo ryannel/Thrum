@@ -46,6 +46,10 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
     let camera=atmosphere.camera_altitude.xyz;let ray=normalize(clip.xyz/clip.w-camera);
+    let uv_y = uv + vec2(0.0, 1.0 / f32(size.y));
+    let clip_y = cloud.inverse_raster * vec4(uv_y * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+    let ray_y = normalize(clip_y.xyz / clip_y.w - camera);
+    let pixel_angle = max(length(ray_y - ray), 1.0 / f32(size.y));
     let air_camera=camera-vec3(cloud.drift.x,0.0,cloud.drift.y);
     var total=CloudTransport(vec3(0.0),1.0,0.0);
     var part=CloudTransport(vec3(0.0),1.0,0.0);
@@ -198,7 +202,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
             // in optical thickness warrants finer sampling. In smooth
             // interiors reuse the probe, including its material footprint.
             let probe_at = distance + step * jitter;
-            let footprint = max(probe_at / f32(size.y), 0.5 * step);
+            let footprint = max(probe_at * pixel_angle, 0.5 * step);
             probe = cloud_full_column(air_camera + ray * probe_at, footprint);
             reuse_probe = true;
             let enters = probe.x > 0.0 && previous_density == 0.0;
@@ -219,7 +223,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         let at = distance + step * select(0.5, jitter, adaptive);
         let point=air_camera+ray*at;
         let world=camera+ray*at;
-        let footprint=at/f32(size.y);
+        let footprint=at*pixel_angle;
         let transmission=total.transmittance*part.transmittance;
         var sigma=0.0;
         var radiance=vec3(0.0);

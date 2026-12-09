@@ -195,9 +195,6 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                             value = mix(value,clamp(retained_in_current_storage(old),sample.low,sample.high),weight);
                             age = select(0.0,old_age+1.0,weight>0.0);
                         }
-                    } else if traced && cloud.temporal.w == 0u && coherent_steady {
-                        let retained = clamp(retained_in_current_storage(old), sample.low, sample.high);
-                        value = mix(value, retained, 0.5);
                     }
                     reactive = abs(value.a-old.a)*(1.0-value.a);
                 }
