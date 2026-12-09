@@ -32,21 +32,21 @@
       "ends_stretch": true
     },
     "WP2": {
-      "definitions": "51ae80f49b13b1f8f50e040913edde24d0b9b02a4b6827a1c2a93cc3aab9669e",
+      "definitions": "3ab25918340c89290d3d23451bc74ccd9ca0e115ef885ef3f4881ad3844819f6",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+        "at": "2026-12-09T18:39:00Z"
       }
     },
     "WP3": {
-      "definitions": "40dbc5f63d9f0c743e74ac1643466b2141579dba4e1657a30233598a08adf18e",
+      "definitions": "f88da614be6253b1a21aabd0de07d3500548b6ca985faeded44f6dad477a4435",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+        "at": "2026-12-09T18:39:00Z"
       }
     },
     "WP4": {
@@ -95,12 +95,12 @@
       }
     },
     "WP9": {
-      "definitions": "8e09c570cde5d0897762fcee4cc65e01af050a1cf4001e85a46fc32ff3252fda",
+      "definitions": "9f61029ca783921077bafe3894aa726a841fc49532f90d80e6de41705d4cf86e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+        "at": "2026-12-09T18:39:00Z"
       },
       "ends_stretch": true
     }
@@ -117,11 +117,15 @@
     {
       "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-09T18:11:08Z"
+    },
+    {
+      "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-09T18:39:00Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T18:11:08Z"
+    "at": "2026-12-09T18:39:00Z"
   },
   "design_history": [
     {
