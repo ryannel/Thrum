@@ -8,6 +8,12 @@ The [design](DESIGN.md) goes through independent design review before WP1. Each 
 
 ## WP1 See an articulated animal walk in a lit clearing
 
+## WP4 The proving ground builds for Linux and Windows again with the forest wildlife in it
+
+WP2's merge `4ee7fa28d` left `attach_forest_fauna` in `examples/v1-game/src/content.rs` calling
+`GameWorld::attach_fauna` on every target, while the method sits in an impl that exists only on Mac and wasm with
+`proving` on. Choose the gate that matches where the wildlife can run. Mac and Chrome behaviour stays as WP2 built it.
+
 ## WP2 Watch deer visit the river and birds take flight
 
 ## WP3 A deer herd finds its own way to the river, takes turns at the bank, startles at the viewer and stands on the ground it walks, and a flock circles above
