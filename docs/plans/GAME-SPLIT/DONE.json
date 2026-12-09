@@ -207,7 +207,7 @@
     {
       "id": "WP4",
       "name": "The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there",
-      "status": "blocked",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -295,17 +295,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_hardware",
-        "what": "Restart the host Mac's wedged WindowServer / GUI session (or reboot the Mac) so Chrome (`SLSNewConnection`), `virtual-display`, and `pmset` stop hanging, then re-run the WP4 verifier on `b3ddc550104d5839f61973c84f256ad272f10864`.",
-        "work": {
-          "commit": "b3ddc550104d5839f61973c84f256ad272f10864",
-          "branch": "build/game-split-d8",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/GAME-SPLIT/WP4-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP5",
