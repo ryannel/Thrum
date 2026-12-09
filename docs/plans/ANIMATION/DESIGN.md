@@ -107,8 +107,8 @@ At run time:
 
 - **One gait at a time.** On every tick one gait of the set plays for an instance. Two gaits are never blended.
 - **Pace within a gait.** A travelling gait's phase advances by the distance the body achieved divided by that
-  gait's stride, and the stride is scaled by the instance's own scale, so a fawn that is a small hind takes a
-  fawn's steps. The gait plays faster as the body moves faster, so at every speed a planted foot sweeps back in
+  gait's stride, and the stride and the gait's band of speeds are scaled by the instance's own scale, so a
+  fawn that is a small hind takes a fawn's steps and breaks into a trot at a fawn's speed. The gait plays faster as the body moves faster, so at every speed a planted foot sweeps back in
   the clip exactly as far as the body went forward, and a blocked step consumes no stride. Each gait serves the
   band of speeds round its own. A set may name several loops with one footfall pattern, such as a slow and a fast
   walk, and each is a gait with its own band.
@@ -191,7 +191,8 @@ How much animation an instance gets is decided for each view, not in the simulat
 | **Mid** | Locomotion at a reduced rate with interpolation, no planted feet or ground layer |
 | **Far** | No pose is evaluated and no palette uploaded for the instance: its gait and phase index a **pose texture** baked at cook, and the vertex stage skins from it |
 
-A pose texture holds a set's clips as joint matrices, one row for each sampled moment. A far instance plays the
+A pose texture holds a rig's clips, the gaits of each of its locomotion sets and the clips of its activities,
+as joint matrices, one row for each sampled moment. A far instance plays the
 same one gait at the same phase as it would near, which mechanism 2 makes possible because no pose is ever a blend
 of two gaits. Its phase still advances by achieved distance or heading, which is one division for each instance.
 So a tier changes at matching gait and phase at any speed and does not pop, and the inspection is the judge of
@@ -308,15 +309,27 @@ are doing something. WP8 builds this mechanism, with the activity, stance and he
 the scaled stride and phase offset of mechanism 2.
 
 - **An activity is mapped to a clip on the rig**, as content: this activity plays this clip, as a loop or once,
-  and may name the clip that follows. No frame function picks it, so nothing is scanned each frame and a far
-  instance plays the same clip from its pose texture.
-- **A whole-body activity takes the place of the gait** while the body is not travelling: drink, sit, hammer,
-  sleep. It plays by committed game time from the tick the activity began, the change to it and back is
-  inertialised, and a body that starts to travel returns to its gait at once. The ground layer and the look
-  still apply over it.
-- **A stance chooses the locomotion set.** A rig may name several sets with different gaits over the same
-  speeds: upright, crouched, stalking, alert. The stance says which is in use. A change of stance is a change
-  of gait, at the matching phase and inertialised, so the rule that one gait plays at a time holds.
+  and a clip played once may name the clip that follows it, as lying down is followed by lying. A clip played
+  once with none to follow gives way to the idle when it ends. No frame function picks it, so nothing is
+  scanned each frame and a far instance plays the same clip from its pose texture.
+- **A whole-body activity takes the place of the gait** while the body stands: drink, sit, hammer, sleep. Its
+  clip plays by committed game time from the tick it took the gait's place, so a body given an activity while
+  it travels plays its gait until it stands and then starts the clip from its beginning. The change to it,
+  from one activity to another and back is inertialised. A body that starts to travel or turn returns to its
+  gait on that tick. Getting up is an activity like any other: a rule writes it and holds the body still for
+  as long as its own timer says.
+- **Feet through an activity.** The cooker finds an activity clip's contacts as it finds a gait's. A foot the
+  clip has in contact is locked and meets the ground as mechanism 3 says, so a drinking animal's hooves stay
+  where it stopped and a body lying on a slope lies on the slope. The look applies over the activity's pose.
+- **A stance chooses the locomotion set.** A rig has a default set and may name further sets under stances,
+  with different gaits over the same speeds: upright, crouched, stalking, alert. The stance says which is in
+  use, and a stance the rig does not name plays the default set. A change of stance is a change of gait, at
+  the matching phase and inertialised, so the rule that one gait plays at a time holds. The cooker therefore
+  records the matching phase for each pair of travelling gaits across a rig's sets, not only within one. A
+  body moving faster than the fastest band of its stance's set plays that set's fastest gait.
+- **What the cooker refuses of a rig**, each by name: a stance or an activity named twice, a set or an
+  activity clip that does not share the skeleton's binding, an activity clip with a travelling root, a
+  following clip the rig does not hold, and a clip named to follow a loop.
 - **The pose stack.** A pose is made in this order, and a later feature is a layer at a named place in it:
 
   | Order | Layer | State |
@@ -366,6 +379,7 @@ planned, and none changes a mechanism above.
 ## Range
 
 - **Skeletons.** Two-legged, four-legged and winged, from FAUNA WP1's twelve-joint fixture to a selected animal.
+  The four-legged fixture carries WP1 and WP2, WP8 adds a two-legged fixture and WP5 a winged one.
 - **Speed.** From standing to the fastest gait in the set, and turning from on the spot to the turn rate the game's
   movement allows.
 - **Ground.** Slopes up to the nav agent's limit and steps up to its step height. Until NAVIGATION names a nav

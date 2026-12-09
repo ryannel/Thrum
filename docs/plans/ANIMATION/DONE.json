@@ -259,6 +259,118 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP8",
+      "name": "An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "Red Dead Redemption 2's deer drinking at a river and bedding down: the head lowered and lifted with the body's weight behind it, and legs folding under the animal and unfolding in one motion, on feet that do not move. The Last of Us Part II's Ellie going into and out of a crouch on the move: one continuous change of posture with every foot planted.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "In the clearing's activity take a fixture animal drinks at the pool and returns to its walk, another lies down on a slope and gets up, a smaller one walks beside a full-size one, and a two-legged fixture crouches and stands while walking and while standing, each from the activity, stance and motion the world committed for it, with no clip chosen and no pose written in the example.",
+          "inspect": "Run the clearing on the Mac with the activity take: two fixture animals walk side by side at one speed to the pool's edge and stop, one drinks, lifts and turns its head to a target that appears, drinks again and is made to walk off in the middle of a drink; the other lies down on the slope, lies there, gets up and walks on; a third animal at a smaller scale walks beside a full-size one at the same speed; and a two-legged fixture walks upright, drops to a crouch while walking, walks on crouched, stops, and stands up where it stopped. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the feet. 1. Seen whole, do the animals drink, bed down and rise as the reference's deer do, and does the character drop into and out of its crouch as the reference's does, as bodies that carry weight and not poses switched on? 2. From the walk into the drink and out of it, is the motion continuous, with no pop, and does every hoof stay where the animal stopped for as long as it drinks? 3. Does the drinking animal lift and turn its head to the target and go back to drinking, without the rest of its body restarting or snapping? 4. Made to walk off in the middle of a drink, does it go straight into its walk with no snap and no sliding hoof? 5. Does the other animal go down through its legs in one motion, lie on the slope neither sunk into it nor floating over it, and get up onto feet that are where it then stands? 6. Does the small animal take shorter steps, and more of them, than the full-size one beside it, with no hoof sliding on either? 7. Do the two animals walking side by side at one speed step out of unison? 8. As the character crouches while walking and as it stands up, does each foot land once and stay where it landed, with no pop, no slide and no leg bending the wrong way? 9. Crouched, does it walk with a crouched walk of its own, not the upright walk lowered?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "In the clearing's activity take a fixture animal drinks at the pool and returns to its walk, another lies down on a slope and gets up, a smaller one walks beside a full-size one, and a two-legged fixture crouches and stands while walking and while standing, each from the activity, stance and motion the world committed for it, with no clip chosen and no pose written in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the activity take: two fixture animals walk side by side at one speed to the pool's edge and stop, one drinks, lifts and turns its head to a target that appears, drinks again and is made to walk off in the middle of a drink; the other lies down on the slope, lies there, gets up and walks on; a third animal at a smaller scale walks beside a full-size one at the same speed; and a two-legged fixture walks upright, drops to a crouch while walking, walks on crouched, stops, and stands up where it stopped. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the feet. 1. Seen whole, do the animals drink, bed down and rise as the reference's deer do, and does the character drop into and out of its crouch as the reference's does, as bodies that carry weight and not poses switched on? 2. From the walk into the drink and out of it, is the motion continuous, with no pop, and does every hoof stay where the animal stopped for as long as it drinks? 3. Does the drinking animal lift and turn its head to the target and go back to drinking, without the rest of its body restarting or snapping? 4. Made to walk off in the middle of a drink, does it go straight into its walk with no snap and no sliding hoof? 5. Does the other animal go down through its legs in one motion, lie on the slope neither sunk into it nor floating over it, and get up onto feet that are where it then stands? 6. Does the small animal take shorter steps, and more of them, than the full-size one beside it, with no hoof sliding on either? 7. Do the two animals walking side by side at one speed step out of unison? 8. As the character crouches while walking and as it stands up, does each foot land once and stay where it landed, with no pop, no slide and no leg bending the wrong way? 9. Crouched, does it walk with a crouched walk of its own, not the upright walk lowered?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "With no device, for a rig that maps one activity to a loop, one to a clip played once that names a loop to follow it, and one to a clip played once with none to follow: a standing body given an activity plays that activity's clip in place of its idle, by committed game time from the tick the clip took the gait's place; the clip played once is followed by its loop from the tick it ends, and the one with none to follow gives way to the idle; the change into an activity, from one activity to another and back to the idle is inertialised, with the pose and its rate of change continuous within the tolerance the test states, and one clip's pose evaluated on every tick of it; a body given an activity while it travels plays its gait until it stands, and the clip then starts from its beginning; a body that starts to travel or turn during an activity plays its gait from that tick; a foot the activity's clip has in contact holds the world position it stood at, within the stated tolerance, and over a slope given by a height and normal query its sole lies on the ground; a look target turns the look chain over the activity's pose; a held body, and a body in the air whose set names no flying gait, plays its activity, or its idle when it has none, and advances no gait whatever distance it achieves; a tick of a held pause advances no clip and repeated samples return the same pose; the entity's committed transform is the same after posing as before; and the same published motion and activity give the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the activity tests in `./dev check`.",
+          "check": "rg -q 'mod activity;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^activity::/)' --no-tests=fail",
+          "ask": "Trace a drink from the tick that publishes the activity to the joint palette. Is the clip found from the rig's own mapping for that instance, with no pass that visits every entity on each drawn frame to find the ones doing something? Does the clip's time advance on published ticks and not once for each drawn frame? Is the pose made in the order of the design's pose stack, with the turn's bend and lean, the feet and the look applied after the activity or gait? Does anything write or offset the entity's committed transform?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "With no device, for a rig with a default locomotion set and a second set under a named stance, each an idle and a walk: the stance published for a tick chooses the set whose gait plays; one gait plays for an instance on every tick, and no pose is a blend of two gaits; a change of stance while the body travels starts the other set's gait for that speed at the cooked matching phase, and a change while it stands goes to the other set's idle; each change is inertialised, with the pose and its rate of change continuous within the tolerance the test states; a foot both gaits have in contact at the change holds its world position through it, within the stated tolerance; a stance the rig does not name plays the default set; a body moving faster than the fastest band of its stance's set plays that set's fastest gait; and the same published motion and stance give the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the stance tests in `./dev check`.",
+          "check": "rg -q 'mod stance;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^stance::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "With no device: an instance at half and at twice its skeleton's size advances a travelling gait's phase by the distance it achieved over the stride times its scale, changes gait at the band's speeds times its scale, and holds a planted foot at its world position within the tolerance the test states; two instances with different entities, given the same motion from the same tick, differ in gait phase and in idle phase by the difference of their keyed offsets, and each still holds its planted feet; and an entity's offset is the same on a second run and when other instances are added or removed. Guard: the tests of scale and phase offset in `./dev check`.",
+          "check": "rg -q 'mod individual;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^individual::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.6",
+          "statement": "The cooker admits, for a rig, a default locomotion set, further sets each under a named stance, and activities each mapped to a clip played as a loop or once, where a clip played once may name the clip that follows it. For each activity clip it records each named foot's contact parts, and for each pair of travelling gaits across the rig's sets the matching phase, which for the two-legged fixture's upright and crouched walks agrees with a search of every phase that the test makes for the phase with the most of the same feet down. It refuses, each by name, a stance or an activity named twice, a set or an activity clip that does not share the skeleton's binding, an activity clip with a travelling root, a following clip the rig does not hold and a clip named to follow a loop. A rig with one set and no activity is admitted. A refused replacement leaves the last good rig in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod rig_activities;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^rig_activities::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
       "status": "parked",
@@ -291,7 +403,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "With no device, for a set of instances and views: each instance's tier for a view follows its size in that view, and an instance held at a boundary does not change back and forth; an instance takes the richest tier any view asks of it, and one that only a mirror or a shadow view sees takes that view's tier; for a far instance no pose is evaluated, by the count the path reports; a far instance has the gait and phase the same instance has when held near, at the slowest, own and fastest speeds of a gait's band, across a change of gait and in a turn on the spot, and a tick with no achieved distance and no achieved heading advances neither; for an instance travelling straight on flat ground at each of those three speeds, the poses either side of a change between any two tiers agree within the tolerance the test states; a mid instance evaluates poses at its reduced rate, and its interpolated pose stays within the stated tolerance of the pose evaluated every frame; and the same published motion gives the same tiers and poses at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the tier tests in `./dev check`.",
+          "statement": "With no device, for a set of instances and views: each instance's tier for a view follows its size in that view, and an instance held at a boundary does not change back and forth; an instance takes the richest tier any view asks of it, and one that only a mirror or a shadow view sees takes that view's tier; for a far instance no pose is evaluated, by the count the path reports; a far instance in a named stance plays that stance's gait, and a far instance doing a whole-body activity plays the activity's clip at the clip time the same instance has when held near; a far instance has the gait and phase the same instance has when held near, at the slowest, own and fastest speeds of a gait's band, across a change of gait and in a turn on the spot, and a tick with no achieved distance and no achieved heading advances neither; for an instance travelling straight on flat ground at each of those three speeds, the poses either side of a change between any two tiers agree within the tolerance the test states; a mid instance evaluates poses at its reduced rate, and its interpolated pose stays within the stated tolerance of the pose evaluated every frame; and the same published motion gives the same tiers and poses at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the tier tests in `./dev check`.",
           "check": "rg -q 'mod tiers;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^tiers::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -311,7 +423,7 @@
         },
         {
           "id": "WP3.4",
-          "statement": "The cooker bakes a locomotion set's gaits into a pose texture. Each row decodes to the joint matrices the sampler gives for that clip at that moment, a phase between two rows interpolates to the sampled pose, and a loop's last row meets its first, each within the tolerance the test states. It refuses, each by name, a clip that does not share the skeleton's binding and a set whose joints or rows exceed the size the product states. A refused replacement leaves the last good texture in use. Guard: the cook tests in `./dev check`.",
+          "statement": "The cooker bakes a rig's clips, the gaits of each of its locomotion sets and the clips of its activities, into a pose texture. Each row decodes to the joint matrices the sampler gives for that clip at that moment, a phase between two rows interpolates to the sampled pose, and a loop's last row meets its first, each within the tolerance the test states. It refuses, each by name, a clip that does not share the skeleton's binding and a rig whose joints or rows exceed the size the product states. A refused replacement leaves the last good texture in use. Guard: the cook tests in `./dev check`.",
           "check": "rg -q 'mod pose_texture;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^pose_texture::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",

@@ -13,7 +13,7 @@ before WP1. Each visible work package ends in the running scene on native Mac an
 - Assumption: from this module's first work package, the skeletal cook, products and skinned draw that FAUNA WP1 delivered are this module's to extend. FAUNA keeps the forest's wildlife.
 - Assumption: a game chooses what a character plays in Rust through the SDK. The engine ships no animation graph editor or state-machine asset.
 - Assumption: what a character is doing is world state a rule writes (an activity and a stance), and the rig says which clip or locomotion set that plays. A clip over the gait, such as a swing while walking, has a place in the pose stack and no work package.
-- Assumption: WP8 is new from the dogfood games of 9 December 2026 and gets items after the owner approves the design.
+- Assumption: a clip an activity plays once, with no clip named to follow it, gives way to the idle when it ends, and a smaller instance changes gait at a proportionally lower speed.
 
 ## WP1 A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome
 
@@ -39,6 +39,17 @@ goes here, so the scene code under `examples/clearing/src/` ends with none. The 
 which authors the fixture's keyframes, stays.
 
 ## WP8 An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing
+
+It builds [mechanism 8](DESIGN.md#8-activities-stances-and-the-pose-stack) with the held support of mechanism 1
+and the scaled stride and keyed phase offset of mechanism 2, on the locomotion, footing, ground layer and look
+that WP1 and WP2 left in `thrum-animation`. The clearing's generator gains what the activity take needs: on the
+fixture animal a drinking loop, a clip that lies down, a lying loop and a clip that gets up, and a two-legged
+fixture with an upright and a crouched set, each an idle and a walk. The two-legged fixture is the first body
+on two legs that mechanisms 2 and 3 pose, so a fault it shows in WP1's or WP2's code is fixed here. The
+activity, the stance and the look target of each body in the take are written by a seeded rule in the example,
+as the pace take's motion is. `Activity`, `Stance` and `LookAt` as words a game writes are GAME-SDK WP36's,
+which starts after this, so nothing under `crates/thrum` changes here. The far tier is WP3, which bakes these
+clips into the pose texture. Layer 2 of the pose stack, an action over the gait, is not built.
 
 ## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
 
