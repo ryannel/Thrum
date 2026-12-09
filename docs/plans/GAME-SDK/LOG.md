@@ -1642,3 +1642,9 @@
   `thrum mcp`'s `network` tool, and added the tools page's fourth `Network` tab and Settings ownership badges.
   Verified `WP31.1` (3/3), `WP31.2` (3/3), and `WP31.3` (live Mac host + Chrome guest match, `+177.2 ms` RTT, equal digests).
   [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
+- 2026-12-09 Fixed all four `WP31` review Must Fixes on `d7c4348a2`: staged one host dev edit per tick with exact
+  per-order FIFO reply correlation and commit-time error replies (`WP31.1`, now 5/5), polled `status` live in
+  `tools.js` across lobby join/leave/seating transitions and cleared match dev state on lobby return (`WP31.3`),
+  kept MCP `host`/`join` launches unpaused with `"ticket"` surfaced and exempted `mcp-attach-*` from `Broker`'s
+  3 s lease (`WP31.2`), and reset `ConditionedLink` loss counters on `recondition` without double-counting native packets.
+  [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
