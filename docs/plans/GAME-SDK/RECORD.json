@@ -4315,6 +4315,28 @@
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
         "at": "2026-12-08T19:50:05Z"
+      },
+      "ready_for_review": {
+        "commit": "b3b999fa9a3ad021e5a2cb5f84e6d0303e1a985d",
+        "checked": "b3b999fa9a3ad021e5a2cb5f84e6d0303e1a985d",
+        "at": "2026-12-09T08:46:41Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 297430908,
+          "output": 1009952,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 297430908,
+          "output": 1009952,
+          "turns": 4
+        }
       }
     },
     "WP7": {
