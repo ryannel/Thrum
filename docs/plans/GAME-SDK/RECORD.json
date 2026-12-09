@@ -4314,7 +4314,7 @@
         {
           "verdict": "fail",
           "commit": "cb530b2bd848bda6519e9377631f40fede79825f",
-          "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP31-review-1.md",
           "items": {
             "WP31.1": "fail",
             "WP31.2": "fail",
@@ -4356,6 +4356,50 @@
             "turns": 1
           },
           "at": "2026-12-09T09:21:08Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a882b2a22b3023dba08e275c8fdb75b445ab03e5",
+          "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md",
+          "items": {
+            "WP31.1": "fail",
+            "WP31.2": "pass",
+            "WP31.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Editing a shared setting on a guest's in-game settings panel freezes or aborts the guest game",
+              "item": "WP31.1",
+              "different": "Earlier WP31.1 failures were dropped multi-edit batches on the host and premature dev-link replies (both now fixed); this is a regression in Hosted::apply/panel_edit_inner where dragging a shared control on a guest's built-in game panel errors out of the frame loop.",
+              "repeat": false
+            },
+            {
+              "name": "Staging more than eight match actions or dev shared-setting edits in one host tick fails the match",
+              "item": "WP31.1",
+              "different": "Earlier WP31.1 multi-edit failure overwrote dev edits in TickInputs.edit (now fixed by popping one edit per tick); this defect drains all pending_match_settings into one tick and overflows thrum_network::input_batch::MAX_ACTIONS (8) in Host::stage_local.",
+              "repeat": false
+            },
+            {
+              "name": "WP31.3 check and retained after-delay capture do not prove or show rising corrections",
+              "item": "WP31.3",
+              "different": "Earlier WP31.3 failure was missing live status polling across lobby transitions (now fixed); here drive_tools.mjs asserts corrections >= before (0 >= 0) instead of > and the retained network-after.png and match-trace.json show 0 corrections.",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP31` fails on checkout `a882b2a22b30` (builder commit `381001445cc2`): all four earlier Must Fix defects are resolved and `WP31.2` now passes, while `WP31.1` and `WP31.3` fail on new defects. In `WP31.1`, adding the shared-setting authority check inside `TestGame::panel_edit_inner` causes dragging a shared control on a guest's built-in game settings panel to return an error out of `Hosted::apply` and freeze or abort the guest's frame loop, and draining all queued `pending_match_settings` into one host tick overflows `thrum_network::input_batch::MAX_ACTIONS` (`8`) and terminates the match. In `WP31.3`, `drive_tools.mjs` asserts `corrections >=` (`0 >= 0`) rather than `>`, and the retained `network-after.png` capture and `match-trace.json` record `0` corrections throughout the delayed phase.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 34063374,
+            "output": 135791,
+            "turns": 1
+          },
+          "at": "2026-12-09T11:10:32Z"
         }
       ],
       "authorised": {

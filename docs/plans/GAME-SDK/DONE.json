@@ -1608,7 +1608,7 @@
     {
       "id": "WP31",
       "name": "A game's tools work in a match, and set its network conditions",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Godot 4's debugger and network profiler and Chrome DevTools' network conditioning bar: a developer sees each setting's owner across machines, tunes delay, jitter and loss on one peer's link without breaking determinism, and reads round trip, loss, ticks run ahead and corrections live beside the match.",
       "items": [
         {
@@ -1616,8 +1616,8 @@
           "statement": "In a rehearsed dev TestMatch, a dev edit and a shared setting sent over a guest's link are refused with the reason, while both sent over the host's link are admitted at a tick on every machine and held by the match's recording, which replays to the same committed digests. A local setting set over one peer's link changes that peer's screen in its next picture, persists in that machine's storage, agrees with that peer's panel, steps no tick, changes no digest, is absent from the match's recording and leaves every other peer's value unchanged. In a match started with start_match_with_no_window(), a shared setting sent over the lowest seat's link is admitted at one tick on every machine and held by the recording as that seat's panel edit is, while a shared setting sent over another seat's link and any dev edit are refused with the reason. Guard: merge-tier CPU match authority rehearsals.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_authority::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.1.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md"
         },
@@ -1628,7 +1628,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.2.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md"
         },
         {
@@ -1638,33 +1638,31 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the tools page's Network and Settings views beside a live match pass as an inspector in the class of Godot 4's network profiler and Chrome DevTools? 1. Is the Network section absent when the tools page is attached to a solo game and visible beside the live match? 2. Are the delay, jitter and loss controls and the live round-trip, loss, ticks-ahead and correction figures legible without overlap, and do the figures rise correspondingly after the delay is applied? 3. Does the Settings section identify shared versus local ownership clearly on both host and guest attachments, refusing authoritative edits on the guest with a clear reason?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Host match dev edits drop all but the last edit per tick while replying success",
+          "name": "Editing a shared setting on a guest's in-game settings panel freezes or aborts the guest game",
           "item": "WP31.1",
+          "different": "Earlier WP31.1 failures were dropped multi-edit batches on the host and premature dev-link replies (both now fixed); this is a regression in Hosted::apply/panel_edit_inner where dragging a shared control on a guest's built-in game panel errors out of the frame loop.",
           "repeat": false
         },
         {
-          "name": "Deferred match dev-link replies fire before their own edit or shared setting commits",
+          "name": "Staging more than eight match actions or dev shared-setting edits in one host tick fails the match",
           "item": "WP31.1",
+          "different": "Earlier WP31.1 multi-edit failure overwrote dev edits in TickInputs.edit (now fixed by popping one edit per tick); this defect drains all pending_match_settings into one tick and overflows thrum_network::input_batch::MAX_ACTIONS (8) in Host::stage_local.",
           "repeat": false
         },
         {
-          "name": "Tools page never refreshes match status across lobby join, leave, or seating",
+          "name": "WP31.3 check and retained after-delay capture do not prove or show rising corrections",
           "item": "WP31.3",
-          "repeat": false
-        },
-        {
-          "name": "MCP match start deadlocks paused without exposing a ticket and attach expires watches",
-          "item": "WP31.2",
+          "different": "Earlier WP31.3 failure was missing live status polling across lobby transitions (now fixed); here drive_tools.mjs asserts corrections >= before (0 >= 0) instead of > and the retained network-after.png and match-trace.json show 0 corrections.",
           "repeat": false
         }
       ]
