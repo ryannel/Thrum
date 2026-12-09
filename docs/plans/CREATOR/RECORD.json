@@ -550,7 +550,29 @@
         "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
         "at": "2026-12-05T08:18:29Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "77b9773a5a2994b23f33fe0dc58e06f0674a95ab",
+        "checked": "f63310aa3b91e03a3b481adc818e03f7a43e8856",
+        "at": "2026-12-09T10:24:18Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 26103231,
+          "output": 133350,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 26103231,
+          "output": 133350,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

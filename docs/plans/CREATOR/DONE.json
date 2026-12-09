@@ -279,7 +279,7 @@
     {
       "id": "WP6",
       "name": "Control forest weather, hour and time-lapse from either viewer",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "ENVIRONMENT:WP2"
       ],
