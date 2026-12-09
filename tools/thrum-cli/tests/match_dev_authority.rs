@@ -23,3 +23,19 @@ fn windowless_match_lowest_seat_shared_settings_and_no_dev_edits() {
         "windowless_match_authority_verified",
     );
 }
+
+#[test]
+fn multiple_host_dev_edits_and_commit_time_refusal() {
+    rehearsal(
+        "game::multiplayer::tests::dev_authority::multiple_host_dev_edits_and_commit_time_refusal_are_not_dropped",
+        "multi_edit_batch_verified",
+    );
+}
+
+#[test]
+fn delayed_windowless_shared_settings_reply_only_after_own_commit() {
+    rehearsal(
+        "game::multiplayer::tests::dev_authority::delayed_windowless_shared_settings_reply_only_after_own_commit",
+        "delayed_replies_correlated_verified",
+    );
+}

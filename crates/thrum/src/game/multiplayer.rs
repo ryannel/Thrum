@@ -274,6 +274,10 @@ impl super::TestGame {
 
     // Listen hosts and replicas admit the same sampled frame types that a
     // solo world receives. In particular a held frame is not a new sample.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "barrier admission and dev-reply dispatch"
+    )]
     fn commit_session_input(
         &mut self,
         frames: &[thrum_core::sim::InputFrame<crate::input::frame::session::Sample>;
@@ -327,6 +331,10 @@ impl super::TestGame {
                 );
             }
         }
+        #[cfg(feature = "dev")]
+        let mut setting_replies: Vec<(u64, Result)> = Vec::new();
+        #[cfg(feature = "dev")]
+        let mut edit_replies: Vec<(u64, Result)> = Vec::new();
         if frames
             .iter()
             .flat_map(|frame| &frame.actions)
@@ -342,6 +350,8 @@ impl super::TestGame {
                 .multiplayer
                 .as_ref()
                 .map_or(Pausing::Nobody, |options| options.pausing);
+            #[cfg(feature = "dev")]
+            let local_seat = self.my_player().ok().map(crate::Player::seat);
             for (seat, frame) in frames.iter().enumerate() {
                 let Some(entry) = roster.occupant(seat) else {
                     continue;
@@ -413,25 +423,60 @@ impl super::TestGame {
                         if allowed {
                             input.settings.push(Arc::clone(setting));
                         }
+                        #[cfg(feature = "dev")]
+                        if local_seat == Some(seat)
+                            && let Some(Some(id)) = self.in_flight_setting_replies.pop_front()
+                        {
+                            let outcome = if allowed {
+                                Ok(())
+                            } else if windowed_host {
+                                Err(Error::invalid(
+                                    "set_setting",
+                                    "only the host may change shared settings in a match",
+                                ))
+                            } else {
+                                Err(Error::invalid(
+                                    "set_setting",
+                                    "only the lowest seat may change shared settings in a windowless match",
+                                ))
+                            };
+                            setting_replies.push((id, outcome));
+                        }
                     } else if let Some(command) = action.admitted_command(entry.player) {
                         input.commands.push(command);
                     }
                     #[cfg(feature = "dev")]
-                    if windowed_host
-                        && seat == 0
-                        && let Some(edit) = action.admitted_dev_edit()
-                        && let Ok(world_edit) = self.prepare_recorded_edit(&edit)
-                    {
-                        input.edit = Some(world_edit);
-                        if self.recording.is_some() {
-                            input.recorded_edit = Some(edit);
+                    if let Some(edit) = action.admitted_dev_edit() {
+                        let reply_id = if local_seat == Some(seat) {
+                            self.in_flight_edit_replies.pop_front()
+                        } else {
+                            None
+                        };
+                        let outcome = if !windowed_host {
+                            Err(Error::invalid(
+                                "dev edit",
+                                "a windowless match does not accept dev edits",
+                            ))
+                        } else if seat != 0 {
+                            Err(Error::invalid(
+                                "dev edit",
+                                "only the host may send dev edits in a match",
+                            ))
+                        } else {
+                            self.prepare_recorded_edit(&edit).map(|world_edit| {
+                                input.edit = Some(world_edit);
+                                if self.recording.is_some() {
+                                    input.recorded_edit = Some(edit);
+                                }
+                            })
+                        };
+                        if let Some(id) = reply_id {
+                            edit_replies.push((id, outcome));
                         }
                     }
                 }
             }
         }
-        #[cfg(feature = "dev")]
-        let (admitted_settings, admitted_edit) = (!input.settings.is_empty(), input.edit.is_some());
         if let Err(error) = self.step_admitted(&input) {
             let Some(piece) = input.restore.take() else {
                 return Err(error);
@@ -454,7 +499,7 @@ impl super::TestGame {
             self.restart_warning = Some(error.to_string());
         }
         #[cfg(feature = "dev")]
-        self.flush_match_dev_replies(admitted_settings, admitted_edit);
+        self.send_match_dev_replies(setting_replies, edit_replies);
         Ok(())
     }
 }

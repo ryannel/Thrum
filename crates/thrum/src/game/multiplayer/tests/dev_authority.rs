@@ -394,3 +394,203 @@ fn windowless_match_admits_lowest_seat_shared_setting_and_refuses_others_and_dev
         replayed.digest()
     );
 }
+
+#[test]
+fn multiple_host_dev_edits_and_commit_time_refusal_are_not_dropped() {
+    let mut table = TestMatch::setup(match_game).start_match().unwrap();
+    table.host().start_recording().unwrap();
+    let guest = table.join(Link::default()).unwrap();
+    let mut host_dev = attach(table.host());
+
+    table.step_for(seconds(0.25)).unwrap();
+    assert!(table.digests_agree());
+
+    // Find the first hero entity so we can edit it, despawn it, and then attempt an edit
+    // against the despawned handle in the same burst.
+    send(
+        &mut host_dev,
+        100,
+        json!({"request": "entities", "group": {"by": "component", "name": "Hero"}, "limit": 8}),
+    );
+    table.step_for(seconds(0.05)).unwrap();
+    let listed = recv(&mut host_dev);
+    let hero_id = listed["result"][0]["entity"]
+        .as_str()
+        .expect("hero entity id")
+        .to_owned();
+
+    // Queue 4 dev edits before the next tick is staged:
+    // 1) Set Score = 500
+    // 2) Set Hero.health = 250
+    // 3) Despawn Hero
+    // 4) Set Hero.health = 999 (valid when queued, must fail at commit time after #3 despawns Hero!)
+    send(
+        &mut host_dev,
+        1,
+        json!({"request": "set_resource", "name": "Score", "field": ["0"], "value": 500}),
+    );
+    send(
+        &mut host_dev,
+        2,
+        json!({"request": "set_component", "entity": hero_id, "name": "Hero", "field": ["health"], "value": 250}),
+    );
+    send(
+        &mut host_dev,
+        3,
+        json!({"request": "despawn", "entity": hero_id}),
+    );
+    send(
+        &mut host_dev,
+        4,
+        json!({"request": "set_component", "entity": hero_id, "name": "Hero", "field": ["health"], "value": 999}),
+    );
+
+    table.step_for(seconds(0.4)).unwrap();
+
+    let r1 = recv(&mut host_dev);
+    let r2 = recv(&mut host_dev);
+    let r3 = recv(&mut host_dev);
+    let r4 = recv(&mut host_dev);
+
+    assert_eq!(r1["id"], 1);
+    assert!(r1["error"].is_null(), "edit 1 must succeed: {r1}");
+    assert_eq!(r2["id"], 2);
+    assert!(r2["error"].is_null(), "edit 2 must succeed: {r2}");
+    assert_eq!(r3["id"], 3);
+    assert!(r3["error"].is_null(), "edit 3 must succeed: {r3}");
+    assert_eq!(r4["id"], 4);
+    assert!(
+        r4["error"].is_string(),
+        "edit 4 targeting despawned entity must return commit-time error: {r4}"
+    );
+
+    let t1 = r1["tick"].as_u64().unwrap();
+    let t2 = r2["tick"].as_u64().unwrap();
+    let t3 = r3["tick"].as_u64().unwrap();
+    let t4 = r4["tick"].as_u64().unwrap();
+    assert!(
+        t1 < t2 && t2 < t3 && t3 < t4,
+        "edits must commit on distinct strictly increasing ticks: {t1} {t2} {t3} {t4}"
+    );
+
+    // Score >= 500 on both host and guest (tick_score adds feel.speed each tick after Score=500).
+    let host_score = table.host().resource::<Score>().unwrap().0;
+    let guest_score = table.peer(guest).resource::<Score>().unwrap().0;
+    assert!(
+        host_score >= 500,
+        "Score edit was lost on host: {host_score}"
+    );
+    assert!(
+        guest_score >= 500,
+        "Score edit was lost on guest: {guest_score}"
+    );
+    assert!(table.digests_agree());
+
+    // Recording replays to the exact same digests and score.
+    let recording = table.host().finish_recording().expect("recording");
+    let replayed = match_game().play_run(recording).unwrap();
+    assert_eq!(replayed.digest(), table.host().digest());
+    assert_eq!(replayed.resource::<Score>().unwrap().0, host_score);
+    println!(
+        "multi_edit_batch_verified ticks=({t1},{t2},{t3},{t4}) score={host_score} digest={:016x}",
+        replayed.digest()
+    );
+}
+
+#[test]
+fn delayed_windowless_shared_settings_reply_only_after_own_commit() {
+    let mut table = TestMatch::setup(match_game)
+        .start_match_with_no_window()
+        .unwrap();
+    table.host().start_recording().unwrap();
+    let seat0 = table.join(Link::delayed(seconds(0.06))).unwrap();
+    let _seat1 = table.join(Link::default()).unwrap();
+    let mut seat0_dev = attach(table.peer(seat0));
+
+    table.step_for(seconds(0.35)).unwrap();
+    assert!(table.digests_agree());
+
+    // Send setting #10, step 2 ticks (still in flight over 60ms delay), then send setting #11.
+    send(
+        &mut seat0_dev,
+        10,
+        json!({"request": "set_setting", "key": "feel.speed", "value": 6.0}),
+    );
+    table.step_for(seconds(0.04)).unwrap();
+    send(
+        &mut seat0_dev,
+        11,
+        json!({"request": "set_setting", "key": "feel.speed", "value": 9.0}),
+    );
+
+    // Step one tick at a time and check each reply at the exact moment it arrives.
+    seat0_dev
+        .get_ref()
+        .set_read_timeout(Some(Duration::from_millis(5)))
+        .unwrap();
+    let mut got_10: Option<(u64, f32)> = None;
+    let mut got_11: Option<(u64, f32)> = None;
+    for _ in 0..40 {
+        table.step_for(seconds(0.02)).unwrap();
+        loop {
+            let mut line = String::new();
+            match seat0_dev.read_line(&mut line) {
+                Ok(0) => panic!("dev link closed"),
+                Ok(_) => {
+                    let msg: Value = serde_json::from_str(&line).unwrap();
+                    let speed = table.peer(seat0).resource::<Feel>().unwrap().speed.float();
+                    let tick = msg["tick"].as_u64().unwrap();
+                    assert!(msg["error"].is_null(), "{msg}");
+                    match msg["id"].as_u64() {
+                        Some(10) => {
+                            assert!(got_11.is_none(), "id 11 replied before id 10: {msg}");
+                            assert!(
+                                (speed - 6.0).abs() < 0.01,
+                                "at id 10 reply tick {tick}, expected feel.speed=6.0, got {speed}"
+                            );
+                            got_10 = Some((tick, speed));
+                        }
+                        Some(11) => {
+                            assert!(got_10.is_some(), "id 11 replied before id 10: {msg}");
+                            assert!(
+                                (speed - 9.0).abs() < 0.01,
+                                "at id 11 reply tick {tick}, expected feel.speed=9.0, got {speed}"
+                            );
+                            got_11 = Some((tick, speed));
+                        }
+                        other => panic!("unexpected reply id {other:?}: {msg}"),
+                    }
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    break;
+                }
+                Err(e) => panic!("read error: {e}"),
+            }
+        }
+        if got_10.is_some() && got_11.is_some() {
+            break;
+        }
+    }
+
+    let (t10, _) = got_10.expect("id 10 reply");
+    let (t11, _) = got_11.expect("id 11 reply");
+    assert!(
+        t11 > t10,
+        "id 11 must commit strictly after id 10 (t10={t10}, t11={t11})"
+    );
+    table.step_for(seconds(0.25)).unwrap();
+    assert!(table.digests_agree());
+    let recording = table.host().finish_recording().expect("recording");
+    let replayed = match_game().play_run(recording).unwrap();
+    assert_eq!(replayed.digest(), table.host().digest());
+    assert_eq!(replayed.resource::<Feel>().unwrap().speed, 9);
+    println!(
+        "delayed_replies_correlated_verified t10={t10} t11={t11} digest={:016x}",
+        replayed.digest()
+    );
+}

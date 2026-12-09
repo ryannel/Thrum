@@ -177,13 +177,23 @@ fn screen_orders(game: &mut TestGame) -> Result<Vec<Sample>> {
     for setting in game.inputs.settings.drain(..) {
         if let Some(sample) = Sample::shared_setting(setting.as_ref(), &game.shared_settings) {
             orders.push(sample);
+            #[cfg(feature = "dev")]
+            game.in_flight_setting_replies.push_back(None);
         }
     }
     #[cfg(feature = "dev")]
-    while let Some(edit) = game.pending_match_edits.pop_front() {
-        if let Some(sample) = Sample::dev_edit(&edit) {
+    for (setting, id) in game.pending_match_settings.drain(..) {
+        if let Some(sample) = Sample::shared_setting(setting.as_ref(), &game.shared_settings) {
             orders.push(sample);
+            game.in_flight_setting_replies.push_back(Some(id));
         }
+    }
+    #[cfg(feature = "dev")]
+    if let Some((edit, id)) = game.pending_match_edits.pop_front()
+        && let Some(sample) = Sample::dev_edit(&edit)
+    {
+        orders.push(sample);
+        game.in_flight_edit_replies.push_back(id);
     }
     game.lobby_orders(&mut orders);
     let replies = game.screen.replies.get_mut();

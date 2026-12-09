@@ -9,12 +9,13 @@ thrum mcp
 Set your MCP client's command to `thrum`, its argument to `mcp`, and its
 working directory to the game. It uses standard input and output, so a client
 starts it directly and talks to it without a port or a browser extension.
-The tools connect only to the development game that this server starts.
+The tools connect to a development game that this server starts, or attach to
+a running game's loopback tools server with `target: "attach"`.
 They are not part of an exported game.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused, using `target` of `offscreen` (the default), `mac-metal`, or `chrome-webgpu`. Stop releases the game and its link. The windowless game still renders. When resumed, it advances without a display clock. |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host: true` or `join: "<ticket>"`, or attach to a running tools server with `target: "attach"` and `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
@@ -25,6 +26,7 @@ They are not part of an exported game.
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
+| `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. |
 
 ## Find a slow rule in a crowd

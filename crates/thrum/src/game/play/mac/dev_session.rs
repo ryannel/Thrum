@@ -17,6 +17,7 @@ pub(super) fn run(game: Hosted) -> Result<(), Box<dyn std::error::Error>> {
     } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     let rate = u64::from(game.rate());
     let mut output = Offscreen::new(game, &device, &capabilities, &queue, [960, 540])?;
+    let step = Duration::from_nanos(1_000_000_000_u64.div_ceil(rate));
     let mut elapsed = Duration::ZERO;
     while output.host().world().dev_attached() {
         output.step_at(elapsed)?;
@@ -25,7 +26,11 @@ pub(super) fn run(game: Hosted) -> Result<(), Box<dyn std::error::Error>> {
             std::thread::sleep(Duration::from_millis(12));
         } else {
             // Fixed virtual opportunities, independent of how fast the GPU retires.
-            elapsed += Duration::from_nanos(1_000_000_000_u64.div_ceil(rate));
+            elapsed += step;
+            #[cfg(feature = "multiplayer")]
+            if output.host().world().in_match() {
+                std::thread::sleep(step);
+            }
         }
     }
     Ok(())

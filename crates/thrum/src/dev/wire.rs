@@ -144,10 +144,6 @@ pub(crate) struct Connection {
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<super::LinkedAction>,
     pub(crate) pending_actions: Vec<super::LinkedAction>,
-    #[cfg(feature = "multiplayer")]
-    pub(crate) pending_setting_replies: VecDeque<u64>,
-    #[cfg(feature = "multiplayer")]
-    pub(crate) pending_edit_replies: VecDeque<u64>,
     closed: bool,
 }
 
@@ -174,10 +170,6 @@ impl Connection {
             profiles: BTreeSet::new(),
             actions: Vec::new(),
             pending_actions: Vec::new(),
-            #[cfg(feature = "multiplayer")]
-            pending_setting_replies: VecDeque::new(),
-            #[cfg(feature = "multiplayer")]
-            pending_edit_replies: VecDeque::new(),
             closed: false,
         }
     }

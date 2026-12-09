@@ -16,7 +16,7 @@ let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch,
 const historyLimit = 120;
 let history = [], review, entityDirty = false;
 let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
-let gameStatus = null, networkHistory = [], networkSynced = false;
+let gameStatus = null, statusPending = false, networkHistory = [], networkSynced = false;
 
 function error(message) {
     $("error").hidden = !message;
@@ -55,6 +55,7 @@ function reset() {
     connected = false;
     catalog = undefined;
     gameStatus = null;
+    statusPending = false;
     networkHistory = [];
     networkSynced = false;
     reading = false;
@@ -92,9 +93,10 @@ async function pump() {
         $("connection").lastElementChild.textContent = connectionLabel();
         if (connected && performance.now() >= refreshDue) {
             refreshDue = performance.now() + (view === "network" ? 250 : 850);
+            readStatus();
             if (view === "entities") readTable();
             if (view === "settings") readSettings();
-            if (view === "network") readNetwork();
+            if (view === "network" && gameStatus?.in_match) readNetwork();
         }
     } catch (failure) {
         reset();
@@ -112,12 +114,39 @@ function connectionLabel() {
     return `Game attached · Match ${gameStatus.role}${seat}`;
 }
 function readStatus() {
+    if (statusPending) return;
+    statusPending = true;
     send("status", {}, message => {
+        statusPending = false;
         if (!message.result) return;
+        const prev = gameStatus;
         gameStatus = message.result;
+        const wasInMatch = Boolean(prev?.in_match);
         const inMatch = Boolean(gameStatus.in_match);
         $("nav-network").hidden = !inMatch;
-        if (!inMatch && view === "network") switchView("entities");
+        if (wasInMatch !== inMatch) {
+            networkHistory = [];
+            networkSynced = false;
+            if (!inMatch) {
+                error(null);
+                if (view === "network") switchView("entities");
+            }
+            if (view === "settings") {
+                settingsNodes.clear();
+                $("controls").replaceChildren();
+                readSettings();
+            }
+        } else if (
+            prev &&
+            (prev.seat !== gameStatus.seat ||
+                prev.role !== gameStatus.role ||
+                prev.can_edit_shared !== gameStatus.can_edit_shared) &&
+            view === "settings"
+        ) {
+            settingsNodes.clear();
+            $("controls").replaceChildren();
+            readSettings();
+        }
         $("connection").lastElementChild.textContent = connectionLabel();
     });
 }
@@ -584,6 +613,10 @@ $("net-reset").onclick = () => applyNetworkConditions(0, 0, 0);
 
 function readNetwork() {
     send("network", {}, message => {
+        if (message.error) {
+            readStatus();
+            return;
+        }
         if (!message.result || view !== "network") return;
         renderNetwork(message);
     });

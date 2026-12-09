@@ -160,7 +160,7 @@ impl Session<'_> {
         match name {
             "start" => return self.start(&input),
             "stop" => {
-                let stopped = self.running.take().is_some();
+                let stopped = self.close_running();
                 self.events.clear();
                 return Ok(json!({"stopped": stopped}));
             }
@@ -315,10 +315,21 @@ impl Session<'_> {
                 .game_args
                 .extend(["--thrum-scene".into(), scene.clone()]);
         }
-        if input["host"].as_bool() == Some(true) {
+        let hosting = input["host"].as_bool() == Some(true);
+        let joining = input["join"].as_str();
+        if hosting && joining.is_some() {
+            return Err("pass either host or join, not both".into());
+        }
+        if hosting && command.mode == Mode::Web {
+            return Err(
+                "hosting a match requires offscreen or mac-metal; chrome-webgpu can join with join"
+                    .into(),
+            );
+        }
+        if hosting {
             command.bind = Some("127.0.0.1:0".into());
         }
-        if let Some(ticket) = input["join"].as_str() {
+        if let Some(ticket) = joining {
             command.join = Some(ticket.to_owned());
         }
         if let Some(file) = input["record"].as_str() {
@@ -355,13 +366,49 @@ impl Session<'_> {
         self.generation += 1;
         let tools = game.tools.address.clone();
         self.running = Some(Connection::Owned(Box::new(game)));
-        match self.call("status", json!({})) {
-            Ok(status) => Ok(
-                json!({"session": self.generation, "target": target, "tools": tools, "status": status}),
-            ),
+        let status = if hosting {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                match self.call("status", json!({})) {
+                    Ok(status) => {
+                        if status["result"]["ticket"].is_string() || Instant::now() >= deadline {
+                            break Ok(status);
+                        }
+                        thread::sleep(POLL);
+                    }
+                    Err(error) => break Err(error),
+                }
+            }
+        } else {
+            self.call("status", json!({}))
+        };
+        match status {
+            Ok(status) => {
+                let mut out = json!({
+                    "session": self.generation,
+                    "target": target,
+                    "tools": tools,
+                    "status": status,
+                });
+                if let Some(ticket) = out["status"]["result"]["ticket"].as_str() {
+                    out["ticket"] = Value::from(ticket);
+                }
+                Ok(out)
+            }
             Err(error) => {
-                self.running.take();
+                self.close_running();
                 Err(error)
+            }
+        }
+    }
+
+    fn close_running(&mut self) -> bool {
+        match self.running.take() {
+            None => false,
+            Some(Connection::Owned(_)) => true,
+            Some(Connection::Attached { socket, client }) => {
+                drop(poll_attached(socket, &client, &[], true));
+                true
             }
         }
     }
@@ -387,34 +434,48 @@ impl Session<'_> {
                     .ok_or_else(|| "cannot open a dev link client".into())
             }
             Connection::Attached { socket, client } => {
-                use std::io::Read as _;
-                let body = json!({"client": client, "requests": pending}).to_string();
-                let mut stream =
-                    std::net::TcpStream::connect_timeout(socket, Duration::from_secs(2))?;
-                stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-                stream.set_write_timeout(Some(Duration::from_secs(2)))?;
-                write!(
-                    stream,
-                    "POST /poll HTTP/1.1\r\nHost: {socket}\r\nOrigin: http://{socket}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                    body.len()
-                )?;
-                let mut response = Vec::new();
-                stream.read_to_end(&mut response)?;
-                let split = response
-                    .windows(4)
-                    .position(|w| w == b"\r\n\r\n")
-                    .ok_or("malformed tools poll response")?;
-                let parsed: Value = serde_json::from_slice(&response[split + 4..])?;
-                let events = parsed["events"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .collect();
-                Ok(events)
+                poll_attached(*socket, client, &pending, false)
             }
         }
     }
+}
+
+impl Drop for Session<'_> {
+    fn drop(&mut self) {
+        self.close_running();
+    }
+}
+
+fn poll_attached(
+    socket: std::net::SocketAddr,
+    client: &str,
+    pending: &[Value],
+    close: bool,
+) -> Result<VecDeque<Value>> {
+    use std::io::Read as _;
+    let body = json!({"client": client, "requests": pending, "close": close}).to_string();
+    let mut stream = std::net::TcpStream::connect_timeout(&socket, Duration::from_secs(2))?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+    write!(
+        stream,
+        "POST /poll HTTP/1.1\r\nHost: {socket}\r\nOrigin: http://{socket}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )?;
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response)?;
+    let split = response
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or("malformed tools poll response")?;
+    let parsed: Value = serde_json::from_slice(&response[split + 4..])?;
+    let events = parsed["events"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    Ok(events)
 }
 
 mod schemas;

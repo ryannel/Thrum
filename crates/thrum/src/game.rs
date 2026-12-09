@@ -608,7 +608,13 @@ impl Game {
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
             dev_access: dev::Access::Solo,
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            pending_match_settings: std::collections::VecDeque::new(),
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            in_flight_setting_replies: std::collections::VecDeque::new(),
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
             pending_match_edits: std::collections::VecDeque::new(),
+            #[cfg(all(feature = "dev", feature = "multiplayer"))]
+            in_flight_edit_replies: std::collections::VecDeque::new(),
             #[cfg(all(feature = "dev", feature = "multiplayer"))]
             match_network: dev::MatchNetworkState::default(),
             #[cfg(feature = "dev")]
@@ -898,7 +904,13 @@ pub struct TestGame {
     #[cfg(all(feature = "dev", feature = "multiplayer"))]
     dev_access: dev::Access,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]
-    pending_match_edits: std::collections::VecDeque<recording::DevEdit>,
+    pending_match_settings: std::collections::VecDeque<(ValueRef, u64)>,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    in_flight_setting_replies: std::collections::VecDeque<Option<u64>>,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    pending_match_edits: std::collections::VecDeque<(recording::DevEdit, u64)>,
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    in_flight_edit_replies: std::collections::VecDeque<u64>,
     #[cfg(all(feature = "dev", feature = "multiplayer"))]
     match_network: dev::MatchNetworkState,
     #[cfg(feature = "dev")]

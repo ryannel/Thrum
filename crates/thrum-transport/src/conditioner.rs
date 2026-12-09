@@ -119,6 +119,8 @@ impl ConditionedLink {
         validate(conditioner)?;
         conditioner.seed = self.conditioner.seed;
         self.conditioner = conditioner;
+        self.datagrams_sent = 0;
+        self.datagrams_lost = 0;
         Ok(())
     }
 
@@ -157,19 +159,18 @@ impl ConditionedLink {
         }
     }
 
-    /// Return `(lost, sent)` packet counts combining the underlying link and conditioned datagrams.
+    /// Return `(lost, sent)` packet counts for conditioned datagrams, falling back to the
+    /// underlying link's counters when no conditioned datagrams have been observed yet.
     #[must_use]
     pub fn loss_counts(&self, now_ms: u64) -> (u64, u64) {
+        if self.datagrams_sent > 0 {
+            return (self.datagrams_lost, self.datagrams_sent);
+        }
         let counts = self.inner.counters(now_ms);
-        let lost = counts
-            .packets_lost
-            .unwrap_or(0)
-            .saturating_add(self.datagrams_lost);
-        let sent = counts
-            .packets_sent
-            .unwrap_or(0)
-            .saturating_add(self.datagrams_sent);
-        (lost, sent)
+        (
+            counts.packets_lost.unwrap_or(0),
+            counts.packets_sent.unwrap_or(0),
+        )
     }
 
     /// Pump lifecycle events, outbound messages, inbound messages and due flights at `now_ms`.
@@ -444,7 +445,14 @@ mod tests {
             cond.pump(u64::from(i));
             memory.advance(u64::from(i));
         }
+        let (lost, sent) = cond.loss_counts(40);
+        assert_eq!(sent, 40);
+        assert!(
+            lost > 0 && lost < 40,
+            "expected partial datagram loss: {lost}/{sent}"
+        );
         cond.recondition(zero_conditioner()).unwrap();
+        assert_eq!(cond.loss_counts(40), (0, 0));
         for t in 40..300 {
             cond.pump(t);
             memory.advance(t);
@@ -454,11 +462,5 @@ mod tests {
             reliable.push(bytes[0]);
         }
         assert_eq!(reliable, (0_u8..40).collect::<Vec<_>>());
-        let (lost, sent) = cond.loss_counts(300);
-        assert_eq!(sent, 40);
-        assert!(
-            lost > 0 && lost < 40,
-            "expected partial datagram loss: {lost}/{sent}"
-        );
     }
 }

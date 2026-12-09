@@ -417,6 +417,7 @@ impl TestGame {
         #[cfg(feature = "dev")]
         {
             self.dev_access = crate::game::dev::Access::Solo;
+            self.clear_match_dev_state();
         }
     }
 

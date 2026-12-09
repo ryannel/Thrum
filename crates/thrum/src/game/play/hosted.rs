@@ -968,6 +968,11 @@ impl World {
             .paused()
     }
 
+    #[cfg(all(target_os = "macos", feature = "dev", feature = "multiplayer"))]
+    pub(super) fn in_match(&self) -> bool {
+        self.game.lock().expect("SDK world").in_match()
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(super) fn wants_pointer(&self) -> bool {
         self.game.lock().expect("SDK world").wants_pointer()

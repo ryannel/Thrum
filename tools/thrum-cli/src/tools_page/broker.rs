@@ -185,7 +185,9 @@ impl Broker {
             .clients
             .iter()
             .filter(|(client, observer)| {
-                client.as_str() != "mcp" && observer.seen.elapsed() >= LEASE
+                client.as_str() != "mcp"
+                    && !client.starts_with("mcp-attach-")
+                    && observer.seen.elapsed() >= LEASE
             })
             .map(|(client, _)| client.clone())
             .collect();
@@ -208,5 +210,56 @@ impl Broker {
             }
             false
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease() {
+        let mut broker = Broker::default();
+        broker.heard();
+        drop(broker.poll(
+            &json!({
+                "client": "browser-tab",
+                "requests": [{"id": 1, "request": "watch_entity", "entity": "e1"}]
+            }),
+            false,
+        ));
+        drop(broker.poll(
+            &json!({
+                "client": "mcp",
+                "requests": [{"id": 1, "request": "watch_entity", "entity": "e2"}]
+            }),
+            true,
+        ));
+        drop(broker.poll(
+            &json!({
+                "client": "mcp-attach-42-1",
+                "requests": [{"id": 1, "request": "watch_entity", "entity": "e3"}]
+            }),
+            false,
+        ));
+        drop(broker.outgoing());
+
+        let past = Instant::now()
+            .checked_sub(LEASE + Duration::from_secs(1))
+            .unwrap();
+        for observer in broker.clients.values_mut() {
+            observer.seen = past;
+        }
+        broker.expire();
+
+        assert!(!broker.clients.contains_key("browser-tab"));
+        assert!(broker.clients.contains_key("mcp"));
+        assert!(broker.clients.contains_key("mcp-attach-42-1"));
+        let stops = broker.outgoing();
+        assert_eq!(
+            stops.len(),
+            1,
+            "only browser-tab watch should be stopped: {stops:?}"
+        );
     }
 }

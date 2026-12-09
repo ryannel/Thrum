@@ -77,6 +77,15 @@ impl TestGame {
     }
 
     pub(super) fn panel_edit(&mut self, key: &str, value: &Json) -> Result<Owner> {
+        self.panel_edit_inner(key, value, None)
+    }
+
+    #[cfg(all(feature = "dev", feature = "multiplayer"))]
+    pub(super) fn panel_edit_for_dev(&mut self, key: &str, value: &Json, id: u64) -> Result<Owner> {
+        self.panel_edit_inner(key, value, Some(id))
+    }
+
+    fn panel_edit_inner(&mut self, key: &str, value: &Json, dev_id: Option<u64>) -> Result<Owner> {
         let (_, field) = settings::split(key)?;
         let mut panel = self.settings_panel(true)?;
         let value = settings::edit_value(&mut panel, key, value)?;
@@ -99,6 +108,24 @@ impl TestGame {
             Owner::Shared(setting) => {
                 #[cfg(feature = "multiplayer")]
                 self.check_shared_setting_authority(key)?;
+                #[cfg(all(feature = "dev", feature = "multiplayer"))]
+                if let Some(id) = dev_id
+                    && !matches!(self.dev_access, crate::game::dev::Access::Solo)
+                {
+                    let mut overlay = self.inputs.settings.clone();
+                    for (queued, _) in &self.pending_match_settings {
+                        if let Some(slot) = overlay.iter_mut().find(|w| w.id() == queued.id()) {
+                            *slot = std::sync::Arc::clone(queued);
+                        } else {
+                            overlay.push(std::sync::Arc::clone(queued));
+                        }
+                    }
+                    let next =
+                        (setting.edit)(&self.authority.state.resources, &overlay, field, value)?;
+                    self.pending_match_settings.push_back((next, id));
+                    return Ok(owner);
+                }
+                let _ = dev_id;
                 let value = (setting.edit)(
                     &self.authority.state.resources,
                     &self.inputs.settings,

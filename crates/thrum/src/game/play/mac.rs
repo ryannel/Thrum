@@ -149,7 +149,7 @@ pub(super) fn launch(mut game: Game) -> Result {
     #[cfg(feature = "dev")]
     let game = {
         let mut game = game;
-        if options.dev_paused {
+        if options.dev_paused && live_local.is_none() {
             game.pause();
             game.step()?;
         }

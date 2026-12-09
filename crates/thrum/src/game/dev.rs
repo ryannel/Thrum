@@ -394,22 +394,65 @@ impl TestGame {
     }
 
     #[cfg(feature = "multiplayer")]
-    pub(super) fn flush_match_dev_replies(&mut self, settings_admitted: bool, edit_admitted: bool) {
+    pub(super) fn send_match_dev_replies(
+        &mut self,
+        setting_replies: Vec<(u64, Result)>,
+        edit_replies: Vec<(u64, Result)>,
+    ) {
         let Some(link) = &mut self.dev_link else {
             return;
         };
-        let tick = self.runtime.tick();
-        if settings_admitted {
-            while let Some(id) = link.pending_setting_replies.pop_front() {
-                link.send(&json!({"id": id, "tick": tick, "result": Value::Null}));
-            }
+        if setting_replies.is_empty() && edit_replies.is_empty() {
+            return;
         }
-        if edit_admitted {
-            while let Some(id) = link.pending_edit_replies.pop_front() {
-                link.send(&json!({"id": id, "tick": tick, "result": Value::Null}));
+        let tick = self.runtime.tick();
+        for (id, outcome) in setting_replies.into_iter().chain(edit_replies) {
+            match outcome {
+                Ok(()) => link.send(&json!({"id": id, "tick": tick, "result": Value::Null})),
+                Err(error) => link.send(&json!({
+                    "id": id,
+                    "tick": tick,
+                    "error": error.to_string(),
+                    "error_code": error.code(),
+                })),
             }
         }
         link.flush();
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn clear_match_dev_state(&mut self) {
+        self.match_network = MatchNetworkState::default();
+        let tick = self.runtime.tick();
+        let mut abandoned = Vec::new();
+        while let Some((_, id)) = self.pending_match_settings.pop_front() {
+            abandoned.push(id);
+        }
+        while let Some(id) = self.in_flight_setting_replies.pop_front() {
+            if let Some(id) = id {
+                abandoned.push(id);
+            }
+        }
+        while let Some((_, id)) = self.pending_match_edits.pop_front() {
+            abandoned.push(id);
+        }
+        while let Some(id) = self.in_flight_edit_replies.pop_front() {
+            abandoned.push(id);
+        }
+        if let Some(link) = &mut self.dev_link
+            && !abandoned.is_empty()
+        {
+            let err = Error::invalid("dev match", "left the match before the change committed");
+            for id in abandoned {
+                link.send(&json!({
+                    "id": id,
+                    "tick": tick,
+                    "error": err.to_string(),
+                    "error_code": err.code(),
+                }));
+            }
+            link.flush();
+        }
     }
 
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
@@ -529,15 +572,13 @@ impl TestGame {
             Request::Spawn { prefab } => self.dev_admit_request(id, DevEdit::Spawn { prefab }),
             Request::Despawn { entity } => self.dev_admit_request(id, DevEdit::Despawn { entity }),
             Request::SetSetting { key, value } => {
+                #[cfg(feature = "multiplayer")]
+                let owner = self.panel_edit_for_dev(&key, &value, id)?;
+                #[cfg(not(feature = "multiplayer"))]
                 let owner = self.panel_edit(&key, &value)?;
                 if matches!(owner, Owner::Shared(_)) {
                     #[cfg(feature = "multiplayer")]
                     if !matches!(self.dev_access, Access::Solo) {
-                        self.dev_link
-                            .as_mut()
-                            .expect("attached tool")
-                            .pending_setting_replies
-                            .push_back(id);
                         return Ok(Reply::Defer);
                     }
                     self.step()?;
@@ -628,9 +669,22 @@ impl TestGame {
         Ok(())
     }
 
+    #[cfg(all(target_os = "macos", feature = "play", feature = "multiplayer"))]
+    pub(crate) fn in_match(&self) -> bool {
+        !matches!(self.dev_access, Access::Solo)
+    }
+
+    #[cfg(feature = "multiplayer")]
+    fn match_ticket(&self) -> Option<&str> {
+        match &self.screen.session.state {
+            super::multiplayer::SessionState::Hosting { ticket, .. } => ticket.as_deref(),
+            _ => None,
+        }
+    }
+
     fn dev_status_value(&self) -> Value {
         #[cfg(feature = "multiplayer")]
-        let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) = {
+        let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat, ticket) = {
             let in_match = !matches!(self.dev_access, Access::Solo);
             let role = match self.dev_access {
                 Access::Solo => "solo",
@@ -652,12 +706,13 @@ impl TestGame {
                 can_edit_shared,
                 can_edit_world,
                 seat,
+                self.match_ticket(),
             )
         };
         #[cfg(not(feature = "multiplayer"))]
-        let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat) =
-            (false, "solo", true, true, true, Some(0usize));
-        json!({
+        let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat, ticket) =
+            (false, "solo", true, true, true, Some(0usize), None::<&str>);
+        let mut status = json!({
             "version": dev::VERSION,
             "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
             "paused": self.authority.state.paused(),
@@ -669,7 +724,11 @@ impl TestGame {
             "can_edit_shared": can_edit_shared,
             "can_edit_world": can_edit_world,
             "seat": seat,
-        })
+        });
+        if let Some(ticket) = ticket {
+            status["ticket"] = Value::from(ticket);
+        }
+        status
     }
 
     fn dev_settings_value(&self) -> Result<Value> {
@@ -779,7 +838,7 @@ impl TestGame {
                     })
                 })
                 .collect();
-            Ok(json!({
+            let mut snapshot = json!({
                 "role": role,
                 "conditions": {
                     "delay_ms": net.delay_ms,
@@ -793,7 +852,11 @@ impl TestGame {
                     "corrections": net.corrections,
                 },
                 "peers": peers,
-            }))
+            });
+            if let Some(ticket) = self.match_ticket() {
+                snapshot["ticket"] = Value::from(ticket);
+            }
+            Ok(snapshot)
         }
     }
 
@@ -852,12 +915,7 @@ impl TestGame {
                         "the dev edit exceeds the match action limit",
                     ));
                 }
-                self.pending_match_edits.push_back(edit);
-                self.dev_link
-                    .as_mut()
-                    .expect("attached tool")
-                    .pending_edit_replies
-                    .push_back(id);
+                self.pending_match_edits.push_back((edit, id));
                 return Ok(Reply::Defer);
             }
             Access::MatchHeadlessHost => {
