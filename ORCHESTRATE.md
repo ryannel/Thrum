@@ -385,6 +385,6 @@ judges the record and reruns what it retains.
 | Role            | Codex | Antigravity            | Claude                 |
 |-----------------|-------|------------------------|------------------------|
 | Planner         | -     | -                      | claude-fable-5-2 medium |
-| Builder         | -     | gemini-4-neon medium   | -                      |
-| Reviewer        | -     | gemini-4-carbon medium |                        |
-| Design reviewer | -     | gemini-4-carbon medium |                        |
+| Builder         | -     | gemini-4-neon medium   | claude-opus-5-5 medium |
+| Reviewer        | -     | gemini-4-carbon medium | claude-opus-5-5 medium |
+| Design reviewer | -     | gemini-4-carbon medium | claude-opus-5-5 medium |
