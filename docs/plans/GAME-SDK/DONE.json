@@ -1634,8 +1634,8 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the tools page's Network and Settings views beside a live match pass as an inspector in the class of Godot 4's network profiler and Chrome DevTools? 1. Is the Network section absent when the tools page is attached to a solo game and visible beside the live match? 2. Are the delay, jitter and loss controls and the live round-trip, loss, ticks-ahead and correction figures legible without overlap, and do the figures rise correspondingly after the delay is applied? 3. Does the Settings section identify shared versus local ownership clearly on both host and guest attachments, refusing authoritative edits on the guest with a clear reason?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md",
           "verdict": "",
           "review": ""
         }

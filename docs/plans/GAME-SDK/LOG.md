@@ -1636,3 +1636,14 @@
   `--zero .`, split `WP18.4` (`simulator` lock) and `WP30.6` (`needs: access`), moved full `WP4.6`/`WP27.1` builds
   out of 10 s `nextest` checks, added iPhone shell exemptions in `WP8.1`/`WP9.1`, and applied Suggestions 1–3.
   [Details](../../../.orchestrate/evidence/GAME-SDK/design-review-52-changes.md)
+- 2026-12-09 Built and proved `WP31` ("A game's tools work in a match, and set its network conditions") on commit
+  `d6455a7a8`: lifted the match read-only dev-link hold with host/guest and windowless lowest-seat authority for
+  shared settings and dev edits (held in match recordings), kept local settings screen-local and persisted without
+  stepping ticks, added `thrum-transport`'s `conditioner`-gated `ConditionedLink` (enabled only under `thrum-engine`'s
+  `dev` feature per Seam Ruling 13), added `thrum mcp`'s `network` tool and attach support, and added the tools page's
+  fourth `Network` tab and Settings ownership badges. Verified `WP31.1` (3/3 `match_dev_authority::`), `WP31.2`
+  (3/3 `match_dev_network::`), and `WP31.3` (live Mac host + Chrome WebGPU guest match: solo hides Network, guest
+  shared setting edit refused with `T0401`, applying `80 ms` delay / `15 ms` jitter / `2%` loss raised median RTT from
+  `0.0 ms` to `177.19 ms`, loss to `1.4%`, median ticks ahead from `22` to `26`, corrections from `0` to `2`, with
+  matching confirmed digests across host and guest).
+  [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
