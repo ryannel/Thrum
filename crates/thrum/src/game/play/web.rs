@@ -247,6 +247,9 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         let before = game.shell.presented();
         #[cfg(feature = "ui")]
         if let Some(window) = web_sys::window() {
+            if is_touch_viewport(&window) {
+                game.shell.host().world().set_touch_visible(true);
+            }
             game.shell
                 .set_interface_output(window.device_pixel_ratio(), read_safe_area(&window));
         }

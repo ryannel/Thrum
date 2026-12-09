@@ -1003,6 +1003,19 @@ impl World {
         self.input.lock().expect("iOS platform input").push(event);
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn set_touch_visible(&self, visible: bool) {
+        if visible {
+            self.game
+                .lock()
+                .expect("SDK world")
+                .screen
+                .input
+                .touch
+                .visible = true;
+        }
+    }
+
     pub(super) fn witness(&self) -> serde_json::Value {
         let game = self.game.lock().expect("SDK world");
         let state = &game.authority.state;
