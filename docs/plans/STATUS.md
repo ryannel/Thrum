@@ -357,6 +357,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Percept (the planner chose the name)
 - A name in the glossary waits for your agreement: Point of interest (the planner chose the name)
 - A name in the glossary waits for your agreement: Locomotion set (the planner chose the name)
+- A name in the glossary waits for your agreement: Clip mark (the planner chose the name)
 - A name in the glossary waits for your agreement: Pose texture (the planner chose the name)
 
 ### Now and next
@@ -458,7 +459,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7), 2 Dec · review `.orchestrate/evidence/TEST-SUPPORT/WP7-review.md` (cleared)
 - Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5), 2 Dec · review `.orchestrate/evidence/AUDIO/WP5-review.md` (cleared)
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3), 2 Dec · review `.orchestrate/evidence/GAME-SDK/WP3-review.md` (cleared)
-- The quiet-window test passes on orchestrate 3.5.1 and drives the hourly runner through orchestrate's documented commands (BASELINE-GUARD WP6), 2 Dec · review `.orchestrate/evidence/BASELINE-GUARD/WP6-review.md` (cleared)
 
 ## All modules
 
@@ -512,4 +512,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; the owner's approval of the design for every work package | WP3 of 6 · Waiting: For Planning |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 for the herd in the valley; SIM-3D WP6 for rivals on a course; the owner's approval of the design for every work package | WP2 of 9 · Waiting: For Planning |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package | WP7 of 7 · Waiting: For Planning |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package | WP1 of 7 · Parked |
