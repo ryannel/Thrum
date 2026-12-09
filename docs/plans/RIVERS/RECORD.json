@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/RIVERS/design-review.md",
-    "commit": "8b00e145f486990635986eb6a67aaec355b25f34",
-    "hash": "f3bb21505c732ba6e8c56d878657f502e8cd62a4a4454df3801f163e7b9c8d71",
+    "commit": "1e7140b11569270f1842b8d8ec9a3b17e274e1ef",
+    "hash": "38a9d52749bfb01adaf42a66ad67a772628185e566c278798c05bbac235dc3a5",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,14 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 8621246,
-      "output": 54386,
+      "cached": 10257601,
+      "output": 58548,
       "turns": 1
     },
-    "at": "2026-12-08T05:27:14Z",
-    "items_owed": [
-      "WP14"
-    ]
+    "at": "2026-12-09T04:50:08Z"
   },
   "work_packages": {
     "WP1": {
@@ -2765,6 +2762,29 @@
         "turns": 1
       },
       "at": "2026-12-07T17:55:00Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/RIVERS/design-review-33.md",
+      "commit": "8b00e145f486990635986eb6a67aaec355b25f34",
+      "hash": "f3bb21505c732ba6e8c56d878657f502e8cd62a4a4454df3801f163e7b9c8d71",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 8621246,
+        "output": 54386,
+        "turns": 1
+      },
+      "at": "2026-12-08T05:27:14Z",
+      "items_owed": [
+        "WP14"
+      ]
     }
   ],
   "decisions": [
