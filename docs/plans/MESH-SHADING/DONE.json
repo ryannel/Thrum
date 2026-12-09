@@ -233,7 +233,7 @@
     {
       "id": "WP3",
       "name": "A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces",
-      "status": "in_progress",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
@@ -304,7 +304,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_hardware",
+        "what": "Recover the Mac's wedged SkyLight/WindowServer display subsystem (currently hanging AppKit initialization in `CGSDisplayInitialize -> initDisplayState()`) so `WP3.2` (`python3 scripts/mesh_stage_proof.py opt-in`) can open its virtual display and complete Ready for Review verification on merged commit `72794d6b3`.",
+        "work": {
+          "commit": "72794d6b3127331181e39e294cf77e86255efdd8",
+          "branch": "build/mesh-shading",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/MESH-SHADING/WP3-handoff.md"
+      }
     }
   ]
 }
