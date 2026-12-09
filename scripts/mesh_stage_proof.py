@@ -180,23 +180,184 @@ def compare_shadow_maps(output, hour, arm):
     return rows
 
 
+def parse_window_summary(stderr):
+    for line in reversed(stderr.splitlines()):
+        if "adapter=" in line and "recipe=" in line and "cooked_draw_resolved=" in line:
+            fields = {}
+            for part in line.split("; "):
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    fields[key.strip()] = value.strip()
+            return fields, line
+    raise AssertionError(f"missing Mac window selection summary in stderr:\n{stderr}")
+
+
+def run_opt_in_proof(output):
+    store = output / "store"
+    cook_valley(store)
+    subprocess.run([
+        "cargo", "build", "--locked", "--offline", "-p", "v1-game", "--bin", "v1-game",
+    ], cwd=ROOT, check=True)
+    binary = ROOT / "target/debug/v1-game"
+    base_env = {
+        k: v for k, v in os.environ.items()
+        if k not in (
+            "THRUM_RECIPE", "THRUM_HARDWARE", "THRUM_MESH_STAGES",
+            "THRUM_WINDOW_DEVICE_FAULT", "THRUM_CAPTURE_RUNTIME", "THRUM_CAPTURE_SCENE",
+        )
+    }
+    base_env.update(
+        THRUM_ASSET_STORE=str(store),
+        THRUM_SCENE="valley",
+        THRUM_V1_FRAMES="30",
+        THRUM_REQUIRE_GPU="1",
+    )
+    cases = [
+        ("opt-in", {"THRUM_MESH_STAGES": "on"}),
+        ("opt-in-portable", {"THRUM_MESH_STAGES": "on", "THRUM_RECIPE": "portable"}),
+        ("opt-in-no-apple-tile", {
+            "THRUM_MESH_STAGES": "on",
+            "THRUM_WINDOW_DEVICE_FAULT": "hide-apple-tile",
+        }),
+        ("opt-in-device-retry", {
+            "THRUM_MESH_STAGES": "on",
+            "THRUM_WINDOW_DEVICE_FAULT": "fail-first-device",
+        }),
+        ("default", {}),
+    ]
+    from background_launch import virtual_display
+
+    results = {}
+    with virtual_display(base_env) as (display_env, _receipt):
+        for name, extra in cases:
+            env = {**display_env, **extra}
+            completed = subprocess.run(
+                [str(binary)],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=120,
+            )
+            combined = completed.stdout + "\n" + completed.stderr
+            (output / f"{name}.log").write_text(combined)
+            if completed.returncode != 0:
+                raise AssertionError(
+                    f"{name}: window launch failed with exit {completed.returncode}:\n{combined}"
+                )
+            fields, summary_line = parse_window_summary(combined)
+            declined_pref = fields.get("preferred_recipe_declined")
+            if declined_pref == "None":
+                declined_pref = None
+            results[name] = {
+                "env_delta": extra,
+                "recipe": fields.get("recipe"),
+                "registry_digest": fields.get("registry_digest"),
+                "preferred_recipe_declined": declined_pref,
+                "hardware": fields.get("hardware"),
+                "cooked_draw_requested": fields.get("cooked_draw_requested"),
+                "cooked_draw_resolved": fields.get("cooked_draw_resolved"),
+                "cooked_draw_fallback": fields.get("cooked_draw_fallback"),
+                "mesh_stage_draws": int(fields["mesh_stage_draws"]),
+                "indexed_indirect_draws": int(fields["indexed_indirect_draws"]),
+                "indexed_direct_draws": int(fields["indexed_direct_draws"]),
+                "summary": summary_line,
+            }
+            print(json.dumps({"case": name, **{k: v for k, v in results[name].items() if k != "summary"}}),
+                  flush=True)
+
+    # 1. Opt-in with no recipe named: AppleTile, mesh-stages enabled, MeshStages, draws > 0.
+    opt_in = results["opt-in"]
+    if opt_in["recipe"] != "Ok(AppleTile)":
+        raise AssertionError(f"opt-in resolved unexpected recipe: {opt_in}")
+    if "feature: MeshStages, required: false }, declined: None" not in (opt_in["hardware"] or ""):
+        raise AssertionError(f"opt-in did not enable mesh-stages: {opt_in}")
+    if opt_in["cooked_draw_requested"] != "Some(MeshStages)" or opt_in["cooked_draw_resolved"] != "Some(MeshStages)":
+        raise AssertionError(f"opt-in did not resolve to MeshStages: {opt_in}")
+    if opt_in["mesh_stage_draws"] <= 0:
+        raise AssertionError(f"opt-in recorded zero mesh-stage draws: {opt_in}")
+    if opt_in["cooked_draw_fallback"] is not None or opt_in["preferred_recipe_declined"] is not None:
+        raise AssertionError(f"opt-in reported unexpected fallback/decline: {opt_in}")
+
+    # 2. Opt-in + THRUM_RECIPE=portable: Portable, Indirect, 0 mesh draws, recipe reason.
+    portable = results["opt-in-portable"]
+    if portable["recipe"] != "Ok(Portable)":
+        raise AssertionError(f"opt-in-portable resolved unexpected recipe: {portable}")
+    if portable["cooked_draw_requested"] != "Some(MeshStages)" or portable["cooked_draw_resolved"] != "Some(Indirect)":
+        raise AssertionError(f"opt-in-portable resolved unexpected draw path: {portable}")
+    if portable["mesh_stage_draws"] != 0:
+        raise AssertionError(f"opt-in-portable drew mesh stages: {portable}")
+    if not portable["cooked_draw_fallback"] or "recipe" not in portable["cooked_draw_fallback"].lower():
+        raise AssertionError(f"opt-in-portable missing recipe fallback reason: {portable}")
+    if portable["preferred_recipe_declined"] is not None:
+        raise AssertionError(f"explicit portable override should not report declined preference: {portable}")
+
+    # 3. Opt-in + adapter facts hiding Apple tile: Portable, Indirect, 0 mesh draws, recipe reason + why Apple tile was not taken.
+    no_tile = results["opt-in-no-apple-tile"]
+    if no_tile["recipe"] != "Ok(Portable)":
+        raise AssertionError(f"opt-in-no-apple-tile resolved unexpected recipe: {no_tile}")
+    if no_tile["preferred_recipe_declined"] != "Some(UnsupportedAppleTile)":
+        raise AssertionError(f"opt-in-no-apple-tile missing why Apple tile was not taken: {no_tile}")
+    if no_tile["cooked_draw_requested"] != "Some(MeshStages)" or no_tile["cooked_draw_resolved"] != "Some(Indirect)":
+        raise AssertionError(f"opt-in-no-apple-tile resolved unexpected draw path: {no_tile}")
+    if no_tile["mesh_stage_draws"] != 0:
+        raise AssertionError(f"opt-in-no-apple-tile drew mesh stages: {no_tile}")
+    if not no_tile["cooked_draw_fallback"] or "recipe" not in no_tile["cooked_draw_fallback"].lower():
+        raise AssertionError(f"opt-in-no-apple-tile missing recipe fallback reason: {no_tile}")
+
+    # 4. Opt-in + first device request fails: ordinary device, default recipe & path, reports why.
+    retry = results["opt-in-device-retry"]
+    default = results["default"]
+    if retry["recipe"] != default["recipe"] or retry["recipe"] != "Ok(Portable)":
+        raise AssertionError(f"opt-in-device-retry recipe differed from default: {retry} vs {default}")
+    if retry["registry_digest"] != default["registry_digest"]:
+        raise AssertionError(f"opt-in-device-retry device differed from default: {retry} vs {default}")
+    if "feature: MeshStages, required: false }, declined: Some(" not in (retry["hardware"] or ""):
+        raise AssertionError(f"opt-in-device-retry missing declined hardware reason: {retry}")
+    if retry["cooked_draw_requested"] != "Some(MeshStages)" or retry["cooked_draw_resolved"] != default["cooked_draw_resolved"]:
+        raise AssertionError(f"opt-in-device-retry resolved unexpected draw path: {retry}")
+    if retry["mesh_stage_draws"] != 0:
+        raise AssertionError(f"opt-in-device-retry drew mesh stages: {retry}")
+    if not retry["cooked_draw_fallback"]:
+        raise AssertionError(f"opt-in-device-retry missing fallback reason: {retry}")
+
+    # 5. Default (no selection): Portable, empty hardware, Auto -> Indirect, 0 mesh draws.
+    if default["recipe"] != "Ok(Portable)" or default["hardware"] != "[]":
+        raise AssertionError(f"default launch changed recipe or hardware: {default}")
+    if default["cooked_draw_requested"] != "Some(Auto)" or default["cooked_draw_resolved"] != "Some(Indirect)":
+        raise AssertionError(f"default launch changed cooked draw path: {default}")
+    if default["mesh_stage_draws"] != 0:
+        raise AssertionError(f"default launch drew mesh stages: {default}")
+    if default["cooked_draw_fallback"] is not None or default["preferred_recipe_declined"] is not None:
+        raise AssertionError(f"default launch reported unexpected fallback/decline: {default}")
+
+    (output / "opt-in.json").write_text(json.dumps(results, indent=2) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("case", choices=("selection", "prepared", "eligibility", "residency",
                                          "cull-equal", "parity", "material", "edit", "lifecycle",
-                                         "shadows-off", *VALLEY_CASES))
+                                         "shadows-off", "opt-in", *VALLEY_CASES))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if os.uname().sysname != "Darwin":
-        parser.error("MESH-SHADING M1 proofs require macOS Metal")
+        parser.error("MESH-SHADING proofs require macOS Metal")
     valley = args.case in VALLEY_CASES
-    milestone = "M2" if valley or args.case in ("edit", "lifecycle", "shadows-off") else "M1"
+    if args.case == "opt-in":
+        milestone = "WP3"
+    else:
+        milestone = "M2" if valley or args.case in ("edit", "lifecycle", "shadows-off") else "M1"
     scratch = ROOT / f"tmp/mesh-shading-{milestone}"
     scratch.mkdir(parents=True, exist_ok=True)
     output = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix=f"{args.case}-", dir=scratch))
     output.mkdir(parents=True, exist_ok=True)
     print(f"proof output {output}", flush=True)
     print(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(), flush=True)
+    if args.case == "opt-in":
+        run_opt_in_proof(output)
+        return
     env = {**os.environ, "THRUM_REQUIRE_GPU": "1", "THRUM_MESH_STAGE_PROOF_DIR": str(output)}
     if valley:
         store = output / "store"

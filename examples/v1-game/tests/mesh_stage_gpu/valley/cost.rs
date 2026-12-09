@@ -131,8 +131,11 @@ fn route_cost() {
     } else {
         MeshStages
     };
-    // Keep both timing arms on the same hardware generation profile.
-    let gpu = Gpu::new(&test_gpu, true, "apple-tile", |_| {});
+    let gpu = if arm == "indexed" {
+        Gpu::new(&test_gpu, false, "apple-tile", |_| {})
+    } else {
+        Gpu::new_opt_in(&test_gpu)
+    };
     let extent = [width, width * 9 / 16];
     let mut valley = Valley::new(&gpu, path, true, extent, 12.0, SunProbe::None);
     let route = valley.install_route(12.0);
@@ -260,9 +263,34 @@ fn route_cost() {
             }));
         }
     }
+    let resolved_recipe = gpu.capabilities.recipe().expect("resolved recipe");
+    let resolved_path = valley
+        .stats
+        .lock()
+        .expect("draw observations")
+        .draw_path
+        .expect("resolved cooked draw path");
+    let hardware: Vec<_> = gpu
+        .capabilities
+        .hardware()
+        .iter()
+        .map(|entry| {
+            json!({
+                "name": entry.request.feature.name(),
+                "required": entry.request.required,
+                "enabled": entry.declined.is_none(),
+                "declined": entry.declined,
+            })
+        })
+        .collect();
     let record = json!({
-        "arm": arm, "path": format!("{path:?}"), "recipe": "AppleTile", "extent": extent,
-        "adapter": gpu.device.adapter_info().name, "registry_digest": gpu.capabilities.registry_digest(),
+        "arm": arm,
+        "path": format!("{resolved_path:?}"),
+        "recipe": format!("{resolved_recipe:?}"),
+        "hardware": hardware,
+        "extent": extent,
+        "adapter": gpu.device.adapter_info().name,
+        "registry_digest": gpu.capabilities.registry_digest(),
         "frames": frames,
     });
     std::fs::write(

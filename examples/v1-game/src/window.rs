@@ -60,7 +60,6 @@ pub enum RuntimeCaptureOutput {
         images: bool,
     },
     /// Keep every submitted image with the opted-in cooked mesh stages.
-    #[cfg(feature = "draw-probe")]
     MeshStageImages,
     /// Run the same scenario without the image readback and writer.
     ObserverOnly,
@@ -70,7 +69,6 @@ pub enum RuntimeCaptureOutput {
 impl RuntimeCaptureOutput {
     fn cooked_path(self) -> thrum_asset_gpu::CookedDrawPath {
         match self {
-            #[cfg(feature = "draw-probe")]
             Self::MeshStageImages => thrum_asset_gpu::CookedDrawPath::MeshStages,
             _ => thrum_asset_gpu::CookedDrawPath::Auto,
         }
@@ -154,6 +152,8 @@ pub fn run_scene_capture(
 pub struct WindowGovernor {
     /// Enable the governor for a prepared TAAU scene.
     pub enabled: bool,
+    /// Opt in to cooked object and mesh stages.
+    pub mesh_stages: bool,
     /// Typed override for the display-link request.
     pub frame_rate: Option<thrum_app::MacFrameRate>,
     /// Typed launch setting for the Mac output grid.
@@ -378,6 +378,8 @@ pub fn run_window(
             prefer_apple_tile_with,
             #[cfg(feature = "proving")]
             device_fault,
+            mesh_stages: governor.mesh_stages,
+            cooked_stats: None,
         }))
     };
     #[cfg(feature = "proving")]
@@ -457,6 +459,8 @@ struct WindowGame {
     prefer_apple_tile_with: Vec<HardwareFeature>,
     #[cfg(feature = "proving")]
     device_fault: Option<thrum_app::WindowDeviceFault>,
+    mesh_stages: bool,
+    cooked_stats: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
 }
 
 #[cfg(feature = "proving")]
@@ -594,6 +598,8 @@ fn capture_game_with_route_limit(
         hardware: Vec::new(),
         prefer_apple_tile_with: Vec::new(),
         device_fault: None,
+        mesh_stages: false,
+        cooked_stats: None,
         quality: WindowQuality::Static,
         capture_route: std::env::var_os("THRUM_CAPTURE_RUNTIME_ROUTE")
             .map(std::fs::read_to_string)
@@ -648,6 +654,14 @@ impl WindowGame {
             }
         }
     }
+    fn window_cooked_path(&self) -> thrum_asset_gpu::CookedDrawPath {
+        if self.mesh_stages {
+            thrum_asset_gpu::CookedDrawPath::MeshStages
+        } else {
+            thrum_asset_gpu::CookedDrawPath::Auto
+        }
+    }
+
     fn axes(&self) -> [f32; 3] {
         let horizontal = axis(
             self.held_keys & (KEY_A | KEY_LEFT) != 0,
@@ -778,6 +792,30 @@ impl RuntimeSetup for WindowGame {
         }
     }
 
+    fn selection_report(&self) -> Option<String> {
+        use std::fmt::Write as _;
+        let stats = self.cooked_stats.as_ref()?.lock().ok()?;
+        let mut text = format!(
+            "cooked_draw_requested={:?}; cooked_draw_resolved={:?}; mesh_stage_draws={}; indexed_indirect_draws={}; indexed_direct_draws={}",
+            stats.requested_draw_path,
+            stats.draw_path,
+            stats.mesh_stage_draws,
+            stats.indexed_indirect_draws,
+            stats.indexed_direct_draws,
+        );
+        if let Some(fallback) = &stats.draw_fallback {
+            let _ = write!(text, "; cooked_draw_fallback={fallback}");
+        }
+        if !stats.mesh_stage_exclusions.is_empty() {
+            let _ = write!(
+                text,
+                "; mesh_stage_exclusions={:?}",
+                stats.mesh_stage_exclusions
+            );
+        }
+        Some(text)
+    }
+
     async fn prepare_runtime(
         &mut self,
         gpu: Gpu<'_>,
@@ -869,10 +907,17 @@ impl RuntimeSetup for WindowGame {
             }
             crate::content::attach_cooked_scene_with_path(&mut host, cooked.path)?
         } else {
-            crate::attach_cooked_scene(&mut host)?
+            crate::content::attach_cooked_scene_with_path(&mut host, self.window_cooked_path())?
         };
+        #[cfg(feature = "proving")]
+        self.cooked_stats.clone_from(&content);
         #[cfg(not(feature = "proving"))]
-        crate::attach_cooked_scene(&mut host)?;
+        {
+            self.cooked_stats = crate::content::attach_cooked_scene_with_path(
+                &mut host,
+                self.window_cooked_path(),
+            )?;
+        }
         #[cfg(feature = "proving")]
         if let Some(output) = self.exit_content_output.clone()
             && let Some(stats) = content.as_ref()

@@ -2172,7 +2172,6 @@ pub(super) fn prepare_route(
         std::fs::write(folder.join("terrain-preload.json"), record.to_string())
             .map_err(|error| error.to_string())?;
     }
-    #[cfg(feature = "draw-probe")]
     if let Some(output) = report_folder {
         let stats = stats
             .lock()

@@ -204,6 +204,13 @@ pub trait Game {
         None
     }
 
+    /// Extra selection report appended to the Mac window's closing summary (for example,
+    /// cooked draw path resolution and draw counts).
+    #[cfg(target_os = "macos")]
+    fn selection_report(&self) -> Option<String> {
+        None
+    }
+
     /// Scene kind selected before the Mac window prepares its surface.
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {

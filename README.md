@@ -59,5 +59,5 @@ On Windows, use Git Bash for `./dev` or run `./dev.ps1 check` from PowerShell. S
 
 - **Planning & Status:** [Vision & scope](docs/plans/VISION.md) · [Architecture & modules](docs/plans/ARCHITECTURE.md) · [Status](docs/plans/STATUS.md) · [Maturity ledger](docs/design/MATURITY.md)
 - **Design & Decisions:** [Engine design](docs/design/README.md) · [Hardware-native decision](docs/design/decisions/HARDWARE-NATIVE-ENGINE.md)
-- **Subsystems:** [Sound](docs/SOUND.md) · [Cooked sprite sheets](docs/SPRITE-SHEETS.md) · [Cooked product leases](docs/COOKED-LEASES.md)
+- **Subsystems:** [Sound](docs/SOUND.md) · [Cooked sprite sheets](docs/SPRITE-SHEETS.md) · [Cooked product leases](docs/COOKED-LEASES.md) · [Mesh stages](docs/MESH-STAGES.md)
 - **Contributing:** [Contributing](CONTRIBUTING.md) · [Repository layout](docs/REPOSITORY.md) · [Provenance](docs/provenance/IMPORT.md)

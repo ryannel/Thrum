@@ -146,6 +146,8 @@ fn scene_capture_game(
         hardware: Vec::new(),
         prefer_apple_tile_with: Vec::new(),
         device_fault: None,
+        mesh_stages: false,
+        cooked_stats: None,
     }))
 }
 

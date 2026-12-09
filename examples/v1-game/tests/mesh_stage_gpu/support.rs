@@ -319,6 +319,34 @@ impl Gpu {
         }
     }
 
+    pub(super) fn new_opt_in(gate: &thrum_test_support::Gpu) -> Self {
+        let gate = gate.fresh_adapter();
+        let hardware = HardwareRequest::parse("mesh-stages?").expect("preferred mesh stages");
+        let (device, queue, mut capabilities) = gate
+            .device_with_hardware_adjusted(
+                thrum_test_support::Profile::Portable,
+                &thrum_test_support::Restriction::default(),
+                1,
+                &hardware,
+                |_| {},
+            )
+            .expect("opt-in Metal launch");
+        assert_eq!(device.adapter_info().backend, wgpu::Backend::Metal);
+        if capabilities
+            .features()
+            .contains(wgpu::Features::EXPERIMENTAL_MESH_SHADER)
+        {
+            capabilities =
+                capabilities.with_preferred_recipe(thrum_render::capabilities::Recipe::AppleTile);
+        }
+        Self {
+            gate,
+            device,
+            queue,
+            capabilities,
+        }
+    }
+
     pub(super) fn scene(
         &self,
         fixture: &Fixture,

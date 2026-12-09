@@ -46,7 +46,7 @@ def main():
     if args.fixed_only:
         return
     subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-p", "v1-game",
-                    "--features", "draw-probe", "--bin", "v1-game"], cwd=ROOT, env=env, check=True)
+                    "--bin", "v1-game"], cwd=ROOT, env=env, check=True)
     route = json.loads((ROOT / "examples/v1-game/routes/moving-v1.json").read_text())
     route["overlay"] = "off"
     route["render_extent"] = [1280, 720]
@@ -58,14 +58,18 @@ def main():
             arm_env = dict(env)
             arm_env.pop("THRUM_VALLEY_MESH_STAGE_PROBE", None)
             arm_env.pop("THRUM_HARDWARE", None)
+            arm_env.pop("THRUM_MESH_STAGES", None)
+            arm_env.pop("THRUM_RECIPE", None)
+            recipe_args = ["--recipe", "apple-tile"]
             if arm == "mesh":
-                arm_env.update(THRUM_HARDWARE="mesh-stages", THRUM_VALLEY_MESH_STAGE_PROBE="culled")
+                arm_env.update(THRUM_MESH_STAGES="on", THRUM_HARDWARE="mesh-stages")
+                recipe_args = []
             destination = output / f"realtime-{light}-{arm}"
             subprocess.run([
                 sys.executable, str(ROOT / "scripts/capture_v1_runtime.py"), "--binary",
                 str(ROOT / "target/release/v1-game"), "--store", str(store),
                 "--output", str(destination), "--case", "route", "--route", str(route_file),
-                "--mode", "realtime", "--recipe", "apple-tile", "--extent", "1280", "720",
+                "--mode", "realtime", *recipe_args, "--extent", "1280", "720",
                 "--admission", "wait",
             ], cwd=ROOT, env=arm_env, check=True)
             path = json.loads((destination / "cooked-path.json").read_text())

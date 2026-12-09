@@ -46,6 +46,10 @@ pub(crate) trait RuntimeSetup {
         None
     }
     #[cfg(target_os = "macos")]
+    fn selection_report(&self) -> Option<String> {
+        None
+    }
+    #[cfg(target_os = "macos")]
     fn world(&self) -> Option<&dyn thrum_app::WorldLink>;
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
@@ -120,6 +124,11 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
     #[cfg(target_os = "macos")]
     fn window_device_fault(&self) -> Option<thrum_app::WindowDeviceFault> {
         self.0.window_device_fault()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn selection_report(&self) -> Option<String> {
+        self.0.selection_report()
     }
 
     #[cfg(target_os = "macos")]

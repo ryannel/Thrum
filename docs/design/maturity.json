@@ -303,6 +303,14 @@
     },
     "evidence": ".orchestrate/evidence/MESH-SHADING/M2.md"
   },
+  "mesh_shading": {
+    "scope": "Opt-in Metal object and mesh stages for cooked placements on Apple tile (MESH-SHADING WP1-WP3); off by default, not performance-qualified, entities remain on CULLING's bucket route",
+    "implementation": "Launch hardware opt-in (mesh-stages required/preferred), registry preferred-recipe admission (AppleTile when no THRUM_RECIPE is named and stages are enabled), per-mesh limit eligibility, forward and two-sided Sun-map object/mesh pipelines with shared cull rule and paired material reload, indexed fallback, and THRUM_MESH_STAGES=on valley launch selection.",
+    "correctness": "Mac Metal proofs cover launch admission and preferred-hardware retry (WP1.1, WP3.2), six-plane and normal-cone cull byte equality in forward and Sun maps (WP1.2, WP2.1, WP2.2), frame-contract and low-Sun shadow parity with controls (WP1.3, WP2.3), path selection and portable/missing-feature/limit fallbacks (WP1.4, WP1.6, WP3.2), off-frame pipeline preparation and atomic mixed-path material reload (WP1.5, WP1.7), zero-overhead residency when inactive (WP1.8), publication switch and device replacement lifecycle (WP2.5, WP2.6), and shadows-off mode (WP2.8).",
+    "visuals": "Builder-inspected T2 fixed stills (noon and low Sun) and realtime moving route with snap turns on Apple M3 Max AppleTile with THRUM_MESH_STAGES=on and mesh-stages required, whole and native-size crops, judged against WP2.4's six-point list.",
+    "device": "Run on Apple M3 Max (30 GPU cores, 36.0 GiB, macOS 26.6.2) on AppleTile under shared host load: 1280x720 timed-pass span and frame CPU fell within spread; 1920x1080 timed-pass span was +2.018 ms (+35.8%, spread 1.314 ms) higher than indexed indirect (driven by 20 Sun map passes) while frame CPU fell within spread (-0.074 ms vs 0.226 ms spread). Not performance-qualified under C12, not a default, and no claim is made for other Macs, the portable recipe, traced shadows, or Chrome. Physical iPhone remains owed.",
+    "evidence": ".orchestrate/evidence/MESH-SHADING/WP3/README.md"
+  },
   "sim2d_m1": {
     "scope": "SIM-2D M1 at aa8dd9cb, registered headless reference crowd",
     "implementation": "feature_complete",

@@ -1644,8 +1644,12 @@ impl<G: WindowGame + 'static> App<G> {
         };
         let shadows = presented.last().map(|sample| sample.shadow_selection);
         let ambient = presented.last().map(|sample| sample.ambient_occlusion);
+        let selection_extra = self
+            .game
+            .selection_report()
+            .map_or_else(String::new, |report| format!("; {report}"));
         let culling = format!(
-            "{culling}; culling_selection={selection:?}; shadow_selection={shadows:?}; ambient_occlusion={ambient:?}; {}",
+            "{culling}; culling_selection={selection:?}; shadow_selection={shadows:?}; ambient_occlusion={ambient:?}; {}{selection_extra}",
             self.device_report
         );
         Ok(format!(

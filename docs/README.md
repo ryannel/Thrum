@@ -5,7 +5,7 @@ whole engine, contracts and selected initial mechanisms. [Repository layout](REP
 [asset lifecycle](ASSET-LIFECYCLE.md) apply to work here. [Message links](TRANSPORT.md) is the game maker's guide to
 `thrum-transport`.
 
-[Rain and puddles](sdk/rain.md) covers authoring a sheltered yard, publishing its rain tick and enabling the water capabilities.
+[Rain and puddles](sdk/rain.md) covers authoring a sheltered yard, publishing its rain tick and enabling the water capabilities. [Mesh stages](MESH-STAGES.md) explains how to opt in to Metal object and mesh stages for cooked meshes on macOS.
 [Ray-traced shadows and ambient occlusion](RAY-TRACING.md) covers opting a Mac launch into ray queries, scene requests, fallback behaviour, measured costs and limits.
 
 [Evidence](../.orchestrate/evidence/README.md) contains dated supporting reports, which can be superseded by the

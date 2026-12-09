@@ -233,7 +233,7 @@
     {
       "id": "WP3",
       "name": "A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces",
-      "status": "not_started",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
@@ -247,8 +247,8 @@
           "check": "python3 scripts/mesh_stage_cost.py check",
           "ask": "Did every run resolve to the Apple tile recipe, the two arms differing in the cooked path alone, on the final build and in the design's order? Is each sentence the record draws from the pair no stronger than its spread allows, and does none call the span the whole frame's GPU time?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MESH-SHADING/WP3/README.md#wp31--paired-timing-under-shared-host-load",
           "verdict": "",
           "review": ""
         },
@@ -259,8 +259,8 @@
           "ask": "Is each case launched through the Mac window's host as a person would launch it, with only the device request's failure and the adapter's recipe facts injected, and do the first two cases differ in `THRUM_RECIPE` alone?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MESH-SHADING/WP3/opt-in/opt-in.json",
           "verdict": "",
           "review": ""
         },
@@ -269,8 +269,8 @@
           "statement": "With the opt-in selection on the final build, the valley as the V1 exit leaves it passes WP2.4's inspection list. The record states the result for each entry of the list.",
           "inspect": "One capture pass on the final build, launched with the opt-in selection, no recipe named and `mesh-stages` required, so its frames cannot be the fallback's: `fixed` stills at the route's stops at noon and at a low Sun and a `realtime` sequence of the route with its snap turns, whole and as native-size crops, with the capture's own report of the enabled features, the resolved recipe and the resolved cooked path beside them. Judged by WP2.4's list.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MESH-SHADING/WP3/README.md#wp33--final-build-visual-inspection",
           "verdict": "",
           "review": ""
         },
@@ -279,8 +279,8 @@
           "statement": "The record says, from its rows, what share of cooked triangles the cone test and the frustum test each removed in each pass, for terrain and for the other cooked meshes apart, and what the pair shows the path saved or cost in the timed-pass span and in frame CPU time. From the shares measured on the other cooked meshes it says what the same tests would be expected to remove from the exit scene's entities, so that the next plan can decide whether entities are drawn this way.",
           "ask": "Is the expectation for entities derived from triangle shares measured on meshes like the exit scene's props, with its assumptions stated, and not asserted?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MESH-SHADING/WP3/README.md#wp34--triangle-culling-shares-and-entity-expectation",
           "verdict": "",
           "review": ""
         },
@@ -289,8 +289,8 @@
           "statement": "A creator can turn the path on for a scene from the public documentation: the launch's list and what required and preferred mean, the scene's request, that the path draws only on the Apple tile recipe and what the valley's one setting does about the recipe, what a request resolves to on the portable recipe, on a device without the stages and for a mesh the device cannot bind, that nothing selects it unasked, and what this Mac's record shows.",
           "ask": "Could an agent that has read only the public documentation launch a scene on the mesh stages on this Mac and read back that it did?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/MESH-STAGES.md",
           "verdict": "",
           "review": ""
         },
@@ -299,8 +299,8 @@
           "statement": "The maturity ledger has a row for the mesh-stage path, with implementation, correctness, visuals and device kept apart. It records the path as run on this Mac, not performance-qualified and not a default, and claims nothing for a Mac, a recipe or a target that was not run.",
           "ask": "Does the row match what WP1 to WP3 ran, with the physical iPhone recorded as owed?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/design/maturity.json",
           "verdict": "",
           "review": ""
         }

@@ -36,6 +36,8 @@ fn main() {
             }
         }
     }
+    let mesh_stages = apply_mesh_stages_opt_in(&mut hardware, &mut prefer_apple_tile_with)
+        .unwrap_or_else(|error| report_capture_failure(&error));
     #[cfg(feature = "proving")]
     if let Some(output) = std::env::var_os("THRUM_CAPTURE_RUNTIME") {
         let mut hardware = hardware;
@@ -54,10 +56,22 @@ fn main() {
             Err(std::env::VarError::NotPresent) => v1_game::RuntimeCaptureOutput::Images,
             _ => report_capture_failure("capture observer arm must be 1 when set"),
         };
+        let capture_output =
+            if mesh_stages && capture_output == v1_game::RuntimeCaptureOutput::Images {
+                v1_game::RuntimeCaptureOutput::MeshStageImages
+            } else {
+                capture_output
+            };
         #[cfg(feature = "draw-probe")]
         let capture_output = match std::env::var("THRUM_VALLEY_MESH_STAGE_PROBE").as_deref() {
             Err(std::env::VarError::NotPresent) => capture_output,
-            Ok("culled") if capture_output == v1_game::RuntimeCaptureOutput::Images => {
+            Ok("culled")
+                if matches!(
+                    capture_output,
+                    v1_game::RuntimeCaptureOutput::Images
+                        | v1_game::RuntimeCaptureOutput::MeshStageImages
+                ) =>
+            {
                 v1_game::RuntimeCaptureOutput::MeshStageImages
             }
             _ => report_capture_failure(
@@ -142,6 +156,7 @@ fn main() {
         .unwrap_or_else(|error| report_capture_failure(&error.to_string()));
     let governor = v1_game::WindowGovernor {
         enabled: governor_enabled().unwrap_or_else(|error| report_capture_failure(&error)),
+        mesh_stages,
         frame_rate: window_frame_rate().unwrap_or_else(|error| report_capture_failure(&error)),
         output_scale: output_scale_setting("THRUM_MAC_OUTPUT_SCALE")
             .unwrap_or_else(|error| report_capture_failure(&error)),
@@ -681,4 +696,30 @@ fn governor_enabled() -> Result<bool, String> {
         Ok("off") | Err(std::env::VarError::NotPresent) => Ok(false),
         _ => Err("THRUM_GOVERNOR must be on or off".to_owned()),
     }
+}
+
+#[cfg(target_os = "macos")]
+fn apply_mesh_stages_opt_in(
+    hardware: &mut Vec<thrum_render::capabilities::HardwareRequest>,
+    prefer_apple_tile_with: &mut Vec<thrum_render::capabilities::HardwareFeature>,
+) -> Result<bool, String> {
+    use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
+    let enabled = match std::env::var("THRUM_MESH_STAGES").as_deref() {
+        Ok("on") => true,
+        Ok("off") | Err(std::env::VarError::NotPresent) => false,
+        _ => return Err("THRUM_MESH_STAGES must be on or off".to_owned()),
+    };
+    if enabled {
+        prefer_apple_tile_with.push(HardwareFeature::MeshStages);
+        if !hardware
+            .iter()
+            .any(|request| request.feature == HardwareFeature::MeshStages)
+        {
+            hardware.push(HardwareRequest {
+                feature: HardwareFeature::MeshStages,
+                required: false,
+            });
+        }
+    }
+    Ok(enabled)
 }
