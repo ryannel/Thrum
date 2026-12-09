@@ -118,6 +118,8 @@ pub struct BrowserGame {
     #[cfg(feature = "proving")]
     cloud_observation: Option<Rc<RefCell<cloud_observation::PreviousSun>>>,
     cooked: Option<Arc<Mutex<CookedStats>>>,
+    vegetation_water: Option<Arc<Mutex<thrum_water::WaterReport>>>,
+    vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
     #[cfg(feature = "proving")]
     content_preview: Option<crate::content_preview::PreviewRecord>,
     /// Explicit material reloads of the attached cooked valley (development builds only).
@@ -615,6 +617,8 @@ async fn create_game_with_content(
         cooked,
         #[cfg(not(feature = "proving"))]
         cooked: None,
+        vegetation_water: None,
+        vegetation_wind: None,
         #[cfg(feature = "proving")]
         content_preview: None,
         #[cfg(feature = "dev-material")]
@@ -1245,7 +1249,8 @@ impl BrowserGame {
                 "content preview needs the ordinary valley forward pass",
             ));
         }
-        let mut wp2_water: Option<(thrum_water::Water, std::sync::Arc<std::sync::Mutex<thrum_water::WaterReport>>)> = None;
+        let mut wp2_water: Option<(thrum_water::Water, Arc<Mutex<thrum_water::WaterReport>>)> =
+            None;
         let mut wp2_wind: Option<thrum_asset_gpu::FoliageWind> = None;
         #[cfg(feature = "proving")]
         let (camera, assets) = if let Some(path) = &vegetation_path {
@@ -1371,8 +1376,8 @@ impl BrowserGame {
             } else {
                 Box::new(assets)
             };
-        self.page.shell.host_mut().source_mut().vegetation_water = wp2_water_report;
-        self.page.shell.host_mut().source_mut().vegetation_wind = wp2_wind;
+        self.vegetation_water = wp2_water_report;
+        self.vegetation_wind = wp2_wind;
         let contribution = crate::clouds::with_shade(
             contribution,
             game::cloud_input(&self.page.shell),
@@ -1551,8 +1556,8 @@ impl BrowserGame {
                 &stats,
                 source.authored_camera().map(crate::SceneCamera::eye),
                 game::camera_orientation(shell),
-                source.vegetation_water.as_ref(),
-                source.vegetation_wind.as_ref(),
+                self.vegetation_water.as_ref(),
+                self.vegetation_wind.as_ref(),
             )
             .to_string(),
         )
@@ -1630,7 +1635,7 @@ impl BrowserGame {
     /// Update the live committed vegetation wind vector in world m/s.
     #[cfg(feature = "proving")]
     pub fn set_vegetation_wind(&mut self, x: f32, z: f32) {
-        if let Some(handle) = &self.page.shell.host().source().vegetation_wind {
+        if let Some(handle) = &self.vegetation_wind {
             handle.set([x, z]);
         }
     }
