@@ -4310,7 +4310,54 @@
     },
     "WP31": {
       "definitions": "9274d878cb2c819c06727e77cc7022389b3912c4df38dd39d1cb50a4534a6e98",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "cb530b2bd848bda6519e9377631f40fede79825f",
+          "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md",
+          "items": {
+            "WP31.1": "fail",
+            "WP31.2": "fail",
+            "WP31.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Host match dev edits drop all but the last edit per tick while replying success",
+              "item": "WP31.1",
+              "repeat": false
+            },
+            {
+              "name": "Deferred match dev-link replies fire before their own edit or shared setting commits",
+              "item": "WP31.1",
+              "repeat": false
+            },
+            {
+              "name": "Tools page never refreshes match status across lobby join, leave, or seating",
+              "item": "WP31.3",
+              "repeat": false
+            },
+            {
+              "name": "MCP match start deadlocks paused without exposing a ticket and attach expires watches",
+              "item": "WP31.2",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP31` fails on checkout `cb530b2bd848` (builder commit `b3b999fa9a3a`) across `WP31.1`, `WP31.2` and `WP31.3`. In `WP31.1`, staging multiple dev edits on the host silently overwrites all but the last edit per tick while replying success to every request, and `flush_match_dev_replies` acknowledges queued dev edits and shared-setting edits before their own tick has committed. In `WP31.3`, the tools page calls `readStatus()` only once on initial attachment, so entering or leaving a match through the standard lobby leaves the `Network` tab hidden during a live match or stuck visible with `T0401` errors after returning to solo; in `WP31.2`, the new `host` and `join` options on `thrum mcp`'s `start` tool deadlock the host paused at tick 1 without exposing a match ticket, and `target: \"attach\"` loses watch subscriptions after `Broker`'s 3-second lease.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 30291507,
+            "output": 133742,
+            "turns": 1
+          },
+          "at": "2026-12-09T09:21:08Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
