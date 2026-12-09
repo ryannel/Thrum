@@ -22,8 +22,11 @@ the built V1 page and open
 `/?scene=vegetation&assets=<cooker-origin>&foliage=cutout&wind=crosswind`.
 
 [The target proof driver](../../../../scripts/prove_vegetation_stand.py) records fixed submitted
-images and elapsed orbits, with an independent, capture-disabled cost arm. See the module log and
-proof record for the exact invocation and device scope.
+images and elapsed orbits, with an independent, capture-disabled cost arm. For WP2's bank-to-ridge
+canopy, overlook edits, basin mirror and four-workload cost comparison,
+[the ridge proof driver](../../../../scripts/prove_vegetation_ridge.py) drives both targets against
+the pinned WP2 plant family store. See the module log and proof record for the exact invocation and
+device scope.
 
 The ground, understory and planting layout are retained cook inputs. The background conifer
 can be rebaked from its transparent master with

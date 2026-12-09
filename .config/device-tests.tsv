@@ -157,7 +157,12 @@ thrum-asset	remote::tests::generations_never_go_backwards_within_an_epoch	cpu	wo
 thrum-asset	remote::tests::head_statuses_are_classified	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
 thrum-asset	remote::tests::tampered_bytes_are_refused_and_the_resident_generation_stays	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
 thrum-asset	remote::tests::urls_are_built_from_a_checked_origin	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
+thrum-asset-gpu	draw::foliage::impostor::tests::impostor_uniform_layout_matches_wgsl	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
 thrum-asset-gpu	draw::foliage::tests::independently_seeded_roots_retain_distinct_phases	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
+thrum-asset-gpu	foliage::atlas::tests::selects_every_direction_smoothly_across_octahedral_seams	cpu	workspace	crates/thrum-asset-gpu/src/foliage/atlas.rs
+thrum-asset-gpu	foliage::lod::tests::detail_selection_uses_hysteresis_and_bounded_overlap	cpu	workspace	crates/thrum-asset-gpu/src/foliage/lod.rs
+thrum-asset-gpu	foliage::lod::tests::projected_height_matches_perspective_formula	cpu	workspace	crates/thrum-asset-gpu/src/foliage/lod.rs
+thrum-asset-gpu	foliage::placement::tests::clearing_mask_and_exclusion_band_preserves_surviving_identities_and_heights	cpu	workspace	crates/thrum-asset-gpu/src/foliage/placement.rs
 thrum-asset-gpu	draw::foliage::tests::wind_samples_the_committed_interval_and_rejects_a_different_timeline	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
 thrum-asset-gpu	draw::tests::a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_dense	device	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
 thrum-asset-gpu	draw::tests::placed_material_keeps_legacy_lanes_when_detail_is_neutral	cpu	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
@@ -2532,6 +2537,10 @@ v1-game::it	lent_products_gpu::placement_and_lease_switch_together_in_both_contr
 v1-game::it	sprite_launch::sprite_startup_refuses_each_native_witness_selection	cpu	workspace	examples/v1-game/tests/sprite_launch.rs
 v1-game::it	terrain_bank::dressed_bend_transect_mist_refresh_and_bounds	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
 v1-game::it	terrain_bank::folded_bank_cell_preserves_dry_centre_and_cross_section	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
+v1-game::it	vegetation_canopy::wp2_3_wind_expanded_selection_preserves_camera_and_caster_edge_tips	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs
+v1-game::it	vegetation_canopy::wp2_4_skipped_acquisition_reprojects_to_retained_a_and_invalidates_impostor_exchange	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs
+v1-game::it	vegetation_canopy::wp2_5_bank_seed_clears_sightline_and_preserves_cell_edge_tree_and_ground_cover	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs
+v1-game::it	vegetation_canopy::wp2_6_pinned_crown_view_table_preserves_directional_selection_and_landmarks	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs
 v1-game::it	sprite_scene_3d_control::apple_tile_v1_float_graphs_match_before_the_interface	device	workspace	examples/v1-game/tests/sprite_scene_3d_control.rs
 v1-game::it	sprite_scene_3d_control::apple_tile_v1_sdr_graphs_match_before_the_interface	device	workspace	examples/v1-game/tests/sprite_scene_3d_control.rs
 v1-game::it	sprite_scene_3d_control::portable_v1_float_graphs_match_before_the_interface	device	workspace	examples/v1-game/tests/sprite_scene_3d_control.rs
