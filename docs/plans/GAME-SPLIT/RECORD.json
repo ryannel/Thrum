@@ -451,7 +451,7 @@
       }
     },
     "WP4": {
-      "definitions": "fb77dd34757a9ce73abc953d3fc822bce0b6d58c6a2bb3e1fdbc98d03a9872ef",
+      "definitions": "23a97e2bb4e9ef7110601bb168139bca88201065fcb2ccfe98c007ca460b74e8",
       "reviews": [
         {
           "verdict": "fail",
@@ -507,17 +507,17 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Diagnose GAME-SPLIT WP4. Its last review found something only a planner can settle: WP4.3 check --exit contradicts keepi",
-        "at": "2026-12-09T07:55:50Z"
+        "task": "The design review of GAME-SPLIT at .orchestrate/evidence/GAME-SPLIT/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-09T08:11:41Z"
       }
     },
     "WP5": {
-      "definitions": "50ea37a54ce99032351a1e35826c7bc133a609676e17debf23fb6699b28b5bd2",
+      "definitions": "e91e9d6e1a74d553948c51f8d872343bc997856b2bd276ffc66689a3184967ee",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Builders are blocking on the \"no exact baseline moves\" item. About 60 open items across 18 modules (CLOUDS WP7.9, RAY-TR",
-        "at": "2026-11-24T22:06:49Z"
+        "task": "The design review of GAME-SPLIT at .orchestrate/evidence/GAME-SPLIT/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-09T08:11:41Z"
       },
       "ends_stretch": true
     }
@@ -546,11 +546,15 @@
     {
       "task": "Diagnose GAME-SPLIT WP4. Its last review found something only a planner can settle: WP4.3 check --exit contradicts keeping SHOWCASE exit-baseline.json unchanged (WP4.3): SHOWCASE WP8 (1bd3b08c8) refreshed exit_comparison.rows in exit-baseline.json after ATMOSPHERE WP21-WP22 and APPLE-TILE WP18 without refreshing top-level grids (still at 3dbe6c287), so WP4.3's check (check --exit) cannot pass unless exit-baseline.json is edited, contradicting WP4.3's ask and DESIGN.md's rule that baselines stay as SHOWCASE left them.. Its reviews, oldest first: .orchestrate/evidence/GAME-SPLIT/WP4-review.md. What failed in each review: review 1 (2026-12-09): WP4.3 check --exit contradicts keeping SHOWCASE exit-baseline.json unchanged (WP4.3), new; Engine proving rigs, selections and qualification exports remain in thrum-games (WP4.1), new; scripts/run_v1_showcase.py drops recorded commands and runs check --exit for bare check (WP4.5), new; scripts/run_v1_showcase.py hardcodes stale _FROZEN_EXIT_ROWS breaking showcase_cost (WP4.5), new. A plan you keep ends with `KEEP GAME-SPLIT WP4: ...`.",
       "at": "2026-12-09T07:55:50Z"
+    },
+    {
+      "task": "The design review of GAME-SPLIT at .orchestrate/evidence/GAME-SPLIT/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-09T08:11:41Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T07:55:50Z"
+    "at": "2026-12-09T08:11:41Z"
   },
   "design_history": [
     {
