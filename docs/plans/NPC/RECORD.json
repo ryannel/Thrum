@@ -1,10 +1,10 @@
 {
   "module": "NPC",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/NPC/design-review.md",
-    "commit": "f851e42d96f4fe9c4e239b435eb16c90f7bbe101",
-    "hash": "0ff0cd8db32e2581fc3e7a566325b8f337ef8eecab19aad8902a915d6c0cbdca",
+    "commit": "18b9b226f475d547db8f0f0ce2a646e4653a4068",
+    "hash": "f6824b5f73093372df4b0e6793c1cc8fcefb13ce0ffce87dd157860572909a1f",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,11 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 9471920,
-      "output": 99955,
+      "cached": 2295819,
+      "output": 25104,
       "turns": 1
     },
-    "at": "2026-12-09T16:55:58Z"
+    "at": "2026-12-09T17:33:00Z"
   },
   "work_packages": {
     "WP1": {
@@ -45,5 +45,27 @@
   "planner": {
     "host": "claude",
     "at": "2026-12-09T17:27:31Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/NPC/design-review-1.md",
+      "commit": "f851e42d96f4fe9c4e239b435eb16c90f7bbe101",
+      "hash": "0ff0cd8db32e2581fc3e7a566325b8f337ef8eecab19aad8902a915d6c0cbdca",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 9471920,
+        "output": 99955,
+        "turns": 1
+      },
+      "at": "2026-12-09T16:55:58Z"
+    }
+  ]
 }
