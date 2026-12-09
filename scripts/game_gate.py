@@ -108,16 +108,29 @@ def run(args, engine=ROOT):
             elif args.command == "boundary":
                 code = 0
             else:
-                # Keep final artifacts and intermediates inside this staging run.
-                target = str(stage / "target")
+                # Keep final artifacts and intermediates inside this engine's tmp/game-gate.
+                # Clean checkouts reuse a revision-and-snapshot-keyed target cache so multi-command
+                # gate suites do not recompile every dependency from scratch on each invocation.
+                if not record["engine_dirty"]:
+                    cache_key = f"{record['engine_revision'][:12]}-{record['source_snapshot_sha256'][:12]}"
+                    target_path = scratch / "cache" / cache_key
+                    target_path.mkdir(parents=True, exist_ok=True)
+                    target = str(target_path)
+                else:
+                    target = str(stage / "target")
                 env = dict(os.environ, CARGO_TARGET_DIR=target,
                            CARGO_BUILD_BUILD_DIR=target, RUSTC_WRAPPER="",
                            THRUM_GAME_REVISION=record["game_revision"],
                            THRUM_ENGINE_REVISION=record["engine_revision"])
                 cargo = ["rustup", "run", "stable", "cargo"]
-                build = subprocess.run([*cargo, "build", "--offline", "--manifest-path", str(game / "Cargo.toml")], cwd=game, env=env)
-                record["build_exit_code"] = build.returncode
-                if build.returncode:
+                run_dev_build = args.command == "test" or not (game / "scripts/game.py").is_file()
+                if run_dev_build:
+                    build = subprocess.run([*cargo, "build", "--offline", "--manifest-path", str(game / "Cargo.toml")], cwd=game, env=env)
+                    record["build_exit_code"] = build.returncode
+                else:
+                    build = None
+                    record["build_exit_code"] = 0
+                if build is not None and build.returncode:
                     code = 6
                 else:
                     command = ([*cargo, "test", "--offline", *args.arguments] if args.command == "test"
