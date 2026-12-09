@@ -87,3 +87,9 @@
   `exact_baselines.py` with refreshed pins. Verified WP4.1–WP4.7 and added a dated
   function-and-image-agreement note to `V1-EXIT.md`.
   [WP4 evidence](../../../.orchestrate/evidence/GAME-SPLIT/WP4/README.md)
+
+- 2026-12-09 Planner, diagnosis of WP4 after its first failed review. The plan was at fault: WP4.3's check runs
+  `check --exit`, which fails on the exit baseline `SHOWCASE` WP8 left, and its ask wanted that file unchanged.
+  Ruling: WP4 refreshes the first-check grids once by the launcher's refresh
+  ([design](DESIGN.md#the-first-check-grids)). WP4.1, WP4.3 and WP4.5 are written again, each with a closed
+  statement. [Each item's history](../../../.orchestrate/evidence/GAME-SPLIT/WP4-diagnosis.md)

@@ -13,6 +13,7 @@ Read [Mechanisms](DESIGN.md#mechanisms), [the rulings](../ARCHITECTURE.md#seam-r
 - Assumption: Thrum keeps a frozen copy of the V1 scenes, and of the presets, routes and valley sources its reference images are drawn from, as engine test content, because those images and 54 approved checks in other modules' open work packages use them. It is not the game and does not change with it; the game takes its own copies and is free to change them. It keeps the name `v1-game` until the last check that names it is Done, then is renamed.
 - Assumption: the game's plans, reviews and evidence stay in Thrum's `docs/`, because the build loop runs in one repository. Only code and content move.
 - Assumption: `thrum-games` has no remote and no backup beyond this Mac until you ask for one.
+- Assumption: the showcase's exit baseline may be refreshed once during the move without a new visual sitting. `SHOWCASE` WP8 reviewed the new night and sunset light and refreshed only half of the file, so the other half fails on the engine the exit closed on. The other choice reopens `SHOWCASE` to refresh it there first.
 
 ## WP1 From any engine checkout, one command builds and tests a game in a games repository against that checkout
 
@@ -52,6 +53,14 @@ one named exception for work on the showcase. Copy to the game; do not move out 
 from `scripts/run_v1_showcase.py`, so that helper stays engine-side when the launcher becomes a forward. The
 verifier is `BASELINE-GUARD`'s. By ruling 11 it keeps `THRUM_GAMES` in the environment of the commands it
 starts; change nothing else in it.
+
+The first builder's commit and games repository are on main and on disk; this round repairs them. Recreate the
+games repository's one commit. Start its exit baseline from `git show
+1bd3b08c8:examples/v1-game/tests/fixtures/showcase/exit-baseline.json` and make
+[the one refresh](DESIGN.md#the-first-check-grids) with the launcher; do not hand-edit the file. The engine half
+of the old launcher is in Git at `49dce5022~1:scripts/run_v1_showcase.py`
+([the two halves](DESIGN.md#the-launchers-two-halves)). The first review's suggestions 5 and 6 are worth taking:
+the game's record names the engine's commit as the game's when run through the gate.
 
 ## WP5 The proving ground carries its own name, the game's iPhone app has followed the game, and nothing in Thrum is called a game
 

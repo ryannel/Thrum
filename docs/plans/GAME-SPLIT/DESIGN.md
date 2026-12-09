@@ -112,7 +112,10 @@ scene move to the crate they test. A normal web or iPhone build ships no qualifi
 keeps a game's package name, crate name and control keys out of `crates/`.
 
 **4. The move** (WP4), after the V1 exit. `thrum-games` is created with one commit: the package as built with
-`proving` off, with what `SHOWCASE` owns. In Thrum, what stays at `examples/v1-game` is the proving ground, with
+`proving` off, with what `SHOWCASE` owns. Selections other modules added to the package for their own proofs,
+such as `VEGETATION`'s and `TERRAIN`'s forest scenes, and the qualification drivers of engine modules in its
+check scripts and pages, are proving code and stay behind. The capture hooks the game's own exit checks drive
+go with it behind a game feature, so a normal build of the game still ships no test hook. In Thrum, what stays at `examples/v1-game` is the proving ground, with
 the game's launcher, exit configuration and exit baselines gone. Both sides keep a copy of what they both draw
 or read, a preset or a route included: the engine's is the frozen qualification content, which its baselines
 pin, and the game's is the game, free to change. That holds for a fixture too: if the game still draws the field's prop meshes in its valley, the
@@ -161,7 +164,8 @@ tests the committed showcase against the engine revision it records.
 outside. The gate passes a game's own arguments through, so each command line that `SHOWCASE` WP5.5 and WP7.2 to
 WP7.8 pinned on `scripts/run_v1_showcase.py` runs as `python3 scripts/game_gate.py v1-game` with the same
 arguments, on the game in the games repository and the engine at the commit under test, with the thresholds and
-baselines as `SHOWCASE` left them. `exit` with no further argument runs them all:
+baselines as `SHOWCASE` left them, but for [one refresh](#the-first-check-grids). `exit` with no further argument
+runs them all:
 
 - each of the three rows runs the six stops and the exit flythrough and reports what the exit configuration says;
 - the rows agree with each other and with the exit baselines, and the three controls fail as they must;
@@ -176,9 +180,38 @@ history in `.orchestrate/evidence/SHOWCASE/`. The game's `frames` command still 
 never a verdict. So after the move the gate claims function and image agreement at an engine commit, and nothing
 new about looks or cadence.
 
-The record names both revisions and the V1 exit record gains a dated note. `scripts/run_v1_showcase.py` stays in
-Thrum as a forward to the gate, so every command line recorded in evidence still runs. After that the exit's
-function is re-verified at any engine commit by one command: `python3 scripts/game_gate.py v1-game exit`.
+The record names both revisions and the V1 exit record gains a dated note. After that the exit's function is
+re-verified at any engine commit by one command: `python3 scripts/game_gate.py v1-game exit`.
+
+### The first-check grids
+
+The exit baseline file holds two sets of frames: the grids `check --exit` compares (`SHOWCASE` WP5.5), and the
+three rows' grids `exit --compare` compares (WP7.5). `SHOWCASE` WP8 closed the exit at `1bd3b08c8`, after
+`ATMOSPHERE` WP21 and WP22 and `APPLE-TILE` WP18 changed the night and sunset light. It reviewed the new look
+and refreshed the rows' grids. It left the first-check grids at the frames of 3 December, and no WP8 item ran
+`check --exit`, so the file it left (SHA-256 `bb5ede475ab143256749853930b081af85f6178c585813d304d3b863a1117d30`)
+fails that command on the engine it was closed on: night-upslope differs by 38 to 47 against thresholds near 1.
+
+So WP4 refreshes the first-check grids once, by the launcher's own refresh (`check --exit --refresh-baseline
+CAUSE`), which is the route WP5.5 gives for a stop that an engine lighting change moved: it keeps the identity
+and the thresholds, writes nothing unless the three controls fail as they must, and records the cause in the
+file. Nothing else in the file changes: the identity, the thresholds and the whole row comparison are WP8's.
+The refresh needs no new visual sitting, because the look these frames record is the one WP8 reviewed. The log
+and the dated note give the file's hash before and after. This is a ruling on a `SHOWCASE` reference, made by a
+planner on 9 December 2026 under [the baseline rules](../ARCHITECTURE.md#exact-baselines); any later change to
+the game's baselines is `SHOWCASE`'s.
+
+### The launcher's two halves
+
+`scripts/run_v1_showcase.py` served the showcase and other modules' checks on the proving ground. Every command
+line that a check in a done-when file names on it still runs what it ran:
+
+- the showcase's commands forward to the gate with their arguments unchanged: `layout`, `check` (the bare valley
+  against the valley baseline), `check --exit`, `exit`, `frames`, `motion` and `culling --exit`;
+- the other modules' commands stay engine scripts and run on the proving ground: `culling` without `--exit`
+  (`CULLING`), `moving` and `reconstruction` (`APPLE-PRESENTATION`);
+- `frames --check-cost` is `V1-FRAME-COST`'s check on the game's frames. Thrum keeps no copy of the exit
+  configuration, so it reads the game's, found through the gate's locator.
 
 ## Why the move waits for the exit
 
@@ -206,7 +239,7 @@ with it.
 ## What it must not do
 
 Rewrite Git history; push or add a remote to the games repository; change another module's items, tests or
-references; rename what an open check names; put engine proving code in the games repository.
+references, but for [the one refresh](#the-first-check-grids); rename what an open check names; put engine proving code in the games repository.
 
 ## Proof
 

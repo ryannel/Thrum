@@ -2595,7 +2595,11 @@ belongs to its owner.
     pages) stays in Thrum as the proving ground's frozen content; the game takes its own copies, and the
     verifier passes with the games repository unavailable. The verifier is `BASELINE-GUARD`'s; `GAME-SPLIT` WP4
     has it hand `THRUM_GAMES`, alone of the `THRUM_` variables, to the commands it starts, and changes nothing
-    else in it.
+    else in it. One `SHOWCASE` reference moves (ruled 9 December 2026): `SHOWCASE` WP8 refreshed the exit
+    baseline's row grids for the light of `ATMOSPHERE` WP21 and WP22 and left the grids `check --exit` compares
+    at the frames of 3 December, so `GAME-SPLIT` WP4 refreshes those once by the launcher's own refresh, with
+    identity, thresholds and row comparison unchanged
+    ([the first-check grids](GAME-SPLIT/DESIGN.md#the-first-check-grids)).
 
 ### The proving ground, and where a game lives
 
