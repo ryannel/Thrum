@@ -707,7 +707,9 @@ Proposed: the planner chose the name.
 ### Edge source
 
 What the host connects so that local avoidance can read the fixed edges near a point: NAVIGATION's boundary-edge
-query, or a plain list of segments. It keeps `thrum-npc` from depending on `thrum-nav`. Defined in
+query, or a plain list of segments. A source says whether its edges are wall edges, the surfaces of solid things
+that a body's centre keeps its radius from, or boundary edges, which mark where a body's centre may stand, as
+NAVIGATION's do. It keeps `thrum-npc` from depending on `thrum-nav`. Defined in
 [NPC](NPC/DESIGN.md#what-the-host-connects).
 
 - **Source** — coined for NPC, after NAVIGATION's tile store, which a host connects in the same way.

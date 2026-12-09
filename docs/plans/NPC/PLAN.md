@@ -20,6 +20,7 @@ before WP1.
 - Assumption: taking turns (WP4) and noticing a walker (WP5) are inspected on the Mac alone. Chrome and the iPhone simulator prove the same bits headless.
 - Assumption: rivals (WP8) are proved headless: they hold a line, pass and never collide. How racing against them feels is judged in the racer.
 - Assumption: a flow field is a grid of cells, in 2D and over the ground in 3D, and not a field over nav polygons.
+- Assumption: a group that reads NAVIGATION's boundary edges has the radius its mesh was built for. Bodies of another size on one mesh are not planned.
 - Assumption: an ambient swarm does not collide with the level and holds up to 10,000 instances.
 
 ## WP1 A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator
@@ -35,7 +36,8 @@ here: paths come in WP3, so this work package does not need `thrum-nav`.
 
 Everything here is tested against listed edges and needs no navigation mesh: `thrum-nav` may not exist yet and is
 never a dependency. `ColliderIndex` and `CircleIndex` each hold one layer, so a second layer is a second index the
-group queries. The crowd is a second scene in `examples/herd-3d` with its own trace, and the herd's trace and
+group queries. Mechanism 3 names two kinds of edge: the crowd's gap and WP2.7's doorway are wall edges, and
+WP2.2 tests both kinds. The crowd is a second scene in `examples/herd-3d` with its own trace, and the herd's trace and
 retained digests stay byte for byte. WP2.7's rows are taken after the kernels pass.
 
 ## WP3 Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome
@@ -73,7 +75,9 @@ so read that record first.
 ## WP8 Rival craft hold a line on a course and pass each other without colliding
 
 For the racer. It starts after SIM-3D WP6 delivers the guided move, and uses that work package's fixture course,
-its corridor limits and its impacts as delivered, changing nothing in SIM-3D. If the guided move gives no distance
+its corridor limits and its impacts as delivered, changing nothing in SIM-3D. If that fixture course lives in
+`thrum-sim3d`'s own tests, build a course of the same geometry through the crate's public guided-move types and
+do not reach into its test files. If the guided move gives no distance
 along the course through authored connections for a craft, or no corridor limits at a place, write the proposal
 in the log and end `BLOCKED`. A bot seat is the SDK's word. Here a rule of the reference scene writes each rival's
 request.
@@ -82,5 +86,6 @@ request.
 
 Parked beyond the owner's approval: it waits for a scene that asks. EFFECT-GRAPH's `simulate` and `after-opaque`
 stages and its test effect are the pattern, and `thrum-water` beside `thrum-water-model` is the pattern for a
-presentation crate beside its model. The count of device-requiring test cases can only fall, so add none. WP9.5
-removes the cost command only after every record of this module has been made.
+presentation crate beside its model. The count of device-requiring test cases can only fall, so add none. The
+conformance command keeps its `costs` command, because every work package's cost record is checked by it and WP7
+may be built after this one.

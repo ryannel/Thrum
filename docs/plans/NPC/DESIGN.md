@@ -116,7 +116,20 @@ neighbour, which gives one half-plane of allowed velocities per neighbour, and p
 the one steering wanted by a small linear program. Fixed edges near the character enter as obstacles that take no
 share of the responsibility, so a crowd does not shoulder its members off walkable ground. They come from an
 **edge source** the host connects: something that gives the edge segments within a radius of a point, in a fixed
-order. NAVIGATION's boundary-edge query is one and a plain list of segments is another.
+order.
+
+An edge source says which of two kinds its edges are, because the two keep a body at different distances:
+
+- **Wall edges** are the surfaces of solid things. Avoidance keeps the body's centre at least the body's radius
+  from each, so the body's disc never overlaps one. A plain list of a level's walls is a source of wall edges.
+- **Boundary edges** mark where a body's centre may stand, and NAVIGATION's boundary-edge query gives these: its
+  mesh is already pulled back from every wall by the nav agent's radius. Avoidance keeps the centre on its side
+  of each and adds no radius, so a centre may reach the edge. A path's corners lie on these edges, and a member
+  can walk to each one and through any passage the mesh found open. A plain list can hold boundary edges too.
+
+A source holds one kind. Boundary edges are right for a body of the radius their mesh was built for, so a group
+that reads NAVIGATION's edges has that radius. The listed edges of the headless reference scenes and of WP2's
+density record are wall edges.
 
 Avoidance is solved in a plane: the level's plane in 2D, and the horizontal plane for ground characters in a 3D
 level, whose height the kinematic move settles. Flyers do not use it, and keep apart by the steering term. A
@@ -153,8 +166,9 @@ things around the game's own code:
 - **A scored choice.** The game lists options, each with considerations: a number from the world (thirst, distance
   to water, light, alarm) passed through a response curve. An option's score is the product. The highest wins,
   with a bonus for the current option and a minimum stay, so a character commits. Ties go to the earlier option.
-- **A think cadence.** Options are scored every so many ticks, staggered across characters by entity index so the
-  work is even, and at once when an event the game names arrives. Between thinks the current option's rules run.
+- **A think cadence.** Options are scored every so many ticks, staggered across characters by each one's place in
+  entity order among the characters, and not by its raw entity index, so the work is even whatever other entities
+  lie between them, and at once when an event the game names arrives. Between thinks the current option's rules run.
 - **Level of detail.** The cadence stretches with mechanism 6's tier. The game's scoring code is the same in every
   tier and is told how long it has been since it last ran.
 - **A record.** The last scores of each character are kept where the dev link and the tools page can show them, so
@@ -317,7 +331,8 @@ proving ground or the game SDK, connects three things:
 
 - **The corner to walk to**, as data on the entity, written by the game's rule from NAVIGATION's next corner
   (mechanism 2).
-- **The edge source**, which gives avoidance the fixed edges near a point (mechanism 3).
+- **The edge source**, which gives avoidance the fixed edges near a point and says whether they are wall edges
+  or boundary edges (mechanism 3). NAVIGATION's boundary-edge query is connected as boundary edges.
 - **The ground source**, which tells a flow field which cells can be walked (mechanism 7).
 
 So every kernel is tested with a list or a grid in place of the mesh, a 2D level needs no navigation mesh at all,
