@@ -275,7 +275,7 @@
         {
           "verdict": "fail",
           "commit": "fc400aa3c8185fbdd5aafc1fb49650936c6841fd",
-          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review-3.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -320,6 +320,33 @@
             "turns": 1
           },
           "at": "2026-12-09T09:03:31Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "085592c697038cf9c0e11d52939392043db48aa9",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "summary": "WP2 passes all six items (`WP2.1`\u2013`WP2.6`) on both native Mac Metal and hardware Chrome WebGPU, completing `TERRAIN`'s planned stretch. Expanding `dressed-bank-floor` across the walking-distance east bank (`BANK_FLOOR_X = (-26, 20)`, `BANK_FLOOR_Z = (-48, 32)`), dividing perimeter earth/cobble linear target albedos by `floor-colour.jpg`'s linear mean `[0.338, 0.217, 0.131]` in `surface.wgsl` without darkening adjoining terrain tiles, restoring `0.85` near-bank rock-relief normals, enabling short-cascade wind ripple gains `[0.0, 0.0, 0.25, 0.65]`, aligning the outlet planar mirror to `6.96 m` (`0.126 m` below the `7.086 m` pool), and reshaping the riffle-to-pool transition (`Fr = 0.17`, `loss = 0.0 W/m\u00b2` at the riffle tail) resolve all visual Must Fix findings from Reviews 1\u20133 on both targets. Alongside the visual walk, all `FOREST-ASSETS WP1` product and dependency hashes, the `terrain_bank` folded-cell / river-shoreline / `CLOUDS` mist / domain-bounds CPU contract guard, the `VEGETATION` planting-mask and `PUDDLES` drainage-input queries, and both targets' byte-reconciled capture-off route-cost tripwires pass cleanly.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 20585685,
+            "output": 86631,
+            "turns": 1
+          },
+          "at": "2026-12-09T12:12:07Z"
         }
       ],
       "authorised": {
@@ -349,6 +376,13 @@
           "output": 239806,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "085592c697038cf9c0e11d52939392043db48aa9",
+        "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+        "checked": "ccc933e6527057aa431da6ad9b9a6223b6819b53",
+        "at": "2026-12-09T12:12:07Z"
       }
     }
   },

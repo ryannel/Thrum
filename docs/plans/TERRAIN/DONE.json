@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
@@ -85,7 +85,7 @@
           "ask": "From the forest-floor material, granite and deadwood actually drawn on native Mac, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.1.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         },
         {
@@ -96,7 +96,7 @@
           "ask": "From the forest-floor material, granite and deadwood actually drawn on hardware Chrome, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.2.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         },
         {
@@ -142,29 +142,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Mac Metal",
-          "item": "WP2.1",
-          "repeat": true
-        },
-        {
-          "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Chrome WebGPU",
-          "item": "WP2.2",
-          "repeat": true
-        },
-        {
-          "name": "Pool-entry hydraulic jump fills the quiet pool with foam while the riffle lacks whitewater and unoccluded sunset sky cuts off at a rectangular SSR notch on Mac Metal",
-          "item": "WP2.1",
-          "repeat": true
-        },
-        {
-          "name": "Pool-entry hydraulic jump fills the quiet pool with foam, unoccluded sunset sky cuts off at a rectangular SSR notch, and black horizontal bars cross the far pool sill on Chrome WebGPU",
-          "item": "WP2.2",
-          "repeat": true
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     }
   ]
 }
