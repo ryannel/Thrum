@@ -1,6 +1,25 @@
 {
   "module": "NAVIGATION",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/NAVIGATION/design-review.md",
+    "commit": "00a7bf28c8f9636fd0ca2af3127880e00c9bfa38",
+    "hash": "db85fa9ac97366203ef1744925a53fc9cd9ad44138fbeda8af426c5952033132",
+    "by": "review",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
+    "path": "headless",
+    "usage": {
+      "input": 0,
+      "cached": 13458520,
+      "output": 129134,
+      "turns": 1
+    },
+    "at": "2026-12-09T16:47:21Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "96aa45e9c112d898cda6fdea536f5a01c816dc6a66704d6e4254ed0168a7e71b",
