@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/FAUNA/design-review.md",
-    "commit": "27de37deae26a4367432926cfae264c43e3cbfe6",
+    "commit": "369c440a9e744726993dc7397e130c7f1b3e5b9f",
     "hash": "9cac3ee7200d2fbc9564dc2f041b01ebb28e94ea3475b263cb6e714459fd2adb",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
+      "model": "claude-opus-5-5"
     },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 38410,
-      "cached": 217472,
-      "output": 1676,
+      "input": 42069,
+      "cached": 263859,
+      "output": 4022,
+      "cost_usd": 0.469708,
       "turns": 1
     },
-    "at": "2026-12-05T09:32:24Z",
-    "items_owed": [
-      "WP4"
-    ]
+    "at": "2026-12-09T23:22:36Z"
   },
   "work_packages": {
     "WP1": {
@@ -332,6 +329,32 @@
         "turns": 1
       },
       "at": "2026-12-05T08:55:07Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/FAUNA/design-review-3.md",
+      "commit": "27de37deae26a4367432926cfae264c43e3cbfe6",
+      "hash": "9cac3ee7200d2fbc9564dc2f041b01ebb28e94ea3475b263cb6e714459fd2adb",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 38410,
+        "cached": 217472,
+        "output": 1676,
+        "turns": 1
+      },
+      "at": "2026-12-05T09:32:24Z",
+      "items_owed": [
+        "WP4"
+      ]
     }
   ]
 }
