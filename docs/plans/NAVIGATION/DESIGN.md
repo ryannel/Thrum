@@ -102,8 +102,9 @@ Recast's, the method Unreal, Unity, Godot and O3DE all use:
 5. Turn the outlines into convex polygons with a height for each corner.
 
 Every step works in integers on the cell grid and in the profile's numbers, so a tile is a pure function of three
-things: the tile's place on the grid, the nav agent, and the collision pieces that reach its padded bounds. A
-tile's **padded bounds** are its square widened on every side by the nav agent's radius plus a border. A tile is
+things: the tile's place on the grid, the nav agent, and the collision that reaches its padded bounds, which is
+its tile input, defined below. A tile's **padded bounds** are its square widened on every side by the nav agent's
+radius plus a border. A tile is
 built from its padded bounds and only the part inside the tile is kept, so two neighbours built at different times
 agree along their shared edge. Polygons that touch a shared edge are joined by portals when both tiles are present.
 
@@ -115,6 +116,22 @@ in a fixed order, as its placed triangle, terrain cell or box; and a piece's wor
 what the fixed level already holds. No existing SIM-3D function, result or retained vector changes, and SIM-3D's
 own tests stay as they are. `thrum-nav` keeps no second copy of a level's geometry and takes no geometry from
 anywhere else.
+
+**The tile input.** The visitor answers from SIM-3D's index, which is built over the whole level and widens what
+it tests by a tolerance. So which primitives it gives near a box's edge, and in what order, can change when a
+piece far from the box moves, arrives or leaves. The nav build takes no meaning from either. A tile's **tile
+input** is made in two steps from what the visitor gives for the padded bounds:
+
+1. Keep only the primitives whose own bounds reach the padded bounds, tested against those bounds as they are,
+   with no tolerance, in the profile's numbers.
+2. Put them in an order that depends on the primitives' own values alone: the kind, every number of the placed
+   triangle, terrain cell or box, and whether only navigation sees it. The visitor's order, a piece's place in
+   the level's list and a piece's name are never part of it. Two primitives equal in every value are
+   interchangeable.
+
+The rasterising of step 1 above, the admitted cost of mechanism 3 and the tile identity of mechanism 8 all work
+from the tile input and from nothing else of the level. So a tile's bytes, cost and identity do not change when
+anything outside its padded bounds does, however the index is rebuilt.
 
 A nav agent names the collision layers it walks on, as the SDK's entry shows. A scene may also add pieces that
 only navigation sees, to keep walkers out of a place collision does not block, such as deep water.
@@ -139,7 +156,7 @@ the nearest point of interest and then by grid position.
 
 **Admitted cost.** The queue is charged in a unit known before any tile is built. A tile's **admitted cost** is a
 whole number worked out when the tile is queued, from the level alone: the grid columns in its padded bounds, plus,
-for each primitive that reaches them, the columns that primitive's bounds cover. It is never the count of cells a
+for each primitive of its tile input (mechanism 2), the columns that primitive's bounds cover. It is never the count of cells a
 build went on to rasterise, because that is unknown until the build ends and is not known at all when the bytes
 come from a store. The queue keeps a credit. Each tick the credit grows by the per-tick allowance, and while the
 tile at the front costs no more than the credit, that tile is admitted and the credit falls by its cost. A tile
@@ -260,9 +277,11 @@ Mechanism 3 lets a tile's bytes come from a store. WP3 makes that store the game
 apart from loading and has a product hash its actual inputs.
 
 - **Tile identity.** A digest of everything the tile is a function of: its place on the grid, every number of the
-  nav agent with its layers and cell size, each primitive the visitor gives for the padded bounds, in the
-  visitor's order and with the pieces only navigation sees among them, and the builder's version. It is worked
-  out from the level without building the tile, and it is the same bits on every device.
+  nav agent with its layers and cell size, each primitive of the tile input in the tile input's order
+  (mechanism 2), with the pieces only navigation sees among them, and the builder's version. It is worked out
+  from the level without building the tile, and it is the same bits on every device. Because the tile input
+  leaves out everything beyond the padded bounds and has its own order, moving one piece changes the identity
+  of no tile but those whose padded bounds a primitive of it reached or now reaches.
 - **The nav tile product.** A new product kind in `thrum-asset`: the tile's bytes, named by the tile's identity,
   in one portable form. A tile is the same bytes on every device, so one cook serves the Mac, Chrome and the
   iPhone.
@@ -272,6 +291,12 @@ apart from loading and has a product hash its actual inputs.
   tile whose identity the store already holds is not built again, so a cook after an edit builds only the tiles
   the edit reaches. A cook may be handed a level in more than one state, such as a gate open and closed, and the
   store then holds the tiles of both.
+- **Sharing the store with source cooks.** `thrum-cook`'s cooker publishes, each time it cooks, a manifest of
+  the products its source files give. A nav tile product has no source file. So the cooker carries every nav
+  tile product of the published manifest into each manifest it publishes: on a cook, on each cycle of a watch,
+  and after it reopens the store. The nav cook carries the source products the same way. Only the nav cook adds
+  a nav tile product, and a source cook with nothing changed still publishes nothing. Nothing in this plan
+  removes a nav tile product from a store. A store cooked afresh holds only the tiles of its levels.
 - **Reading.** `thrum-nav` depends on neither `thrum-asset` nor `thrum-cook`. The game connects the cooked store
   to the nav build's tile store, as it connects residency's handles. The nav build asks for a tile's bytes when
   the tile is queued, and for every tile of a small level when its scene is entered, and it uses what has arrived
@@ -300,7 +325,9 @@ way out it closes entry to a region before the region's collision retires. Navig
 
 - **A tile is a function of the active collision.** Mechanism 2 holds as written, where "the collision pieces
   that reach its padded bounds" are those active on that tick. A tile at the edge of the active world ends a
-  body's radius short of the edge, as it does at any drop.
+  body's radius short of the edge, as it does at any drop. A tile whose tile input is the same with some
+  regions active as with all of them has one identity in both, so a store cooked from the whole route serves
+  it.
 - **Admission is a change to the level.** On the tick a region is admitted, each tile whose padded bounds the
   region's pieces reach gets a new generation and goes to the front of the queue, by mechanism 4. Admission is
   world state, so this happens on the same tick on every machine, and a rewind across an admission restores the
@@ -327,10 +354,13 @@ the start of a tile's build differs, because there is one layer and no height.
 
 - **The nav agent** is a radius alone.
 - **The build.** SIM-2D's fixed collision is a list of boxes, circles and capsules with an index over their
-  bounds. The 2D build takes the shapes that reach a tile's padded bounds through that index, in its order, from
-  the same list the level's collision was built from, and marks the cells they cover on a flat grid whose cell is
-  the same fixed fraction of the radius as in 3D. Steps 3 to 5 of mechanism 2 then run as they are. SIM-2D does
-  not change.
+  bounds. The 2D build asks that index for the shapes near a tile's padded bounds and reads each from the same
+  list the level's collision was built from. That index too is built over the whole level, and it widens a
+  question by a tolerance that grows with the level's largest coordinate. So the tile input is made as in
+  mechanism 2: only the shapes whose own bounds reach the padded bounds, tested with no tolerance, in an order
+  that depends on each shape's kind and numbers alone and never on the index's order or the shape's place in
+  the list. The build marks the cells those shapes cover on a flat grid whose cell is the same fixed fraction
+  of the radius as in 3D. Steps 3 to 5 of mechanism 2 then run as they are. SIM-2D does not change.
 - **Agreement with SIM-2D.** Each leg of a returned path, swept through SIM-2D's fixed collision as a circle of
   the nav agent's radius less one cell, touches nothing.
 - **Nearest point** looks no further than the body's width, twice the radius, from the position asked.
@@ -379,7 +409,8 @@ versions.
 **Used.** SIM-3D's fixed level, its pieces and their rebuild, the ground height and the kinematic move, as they
 are, plus the read-only visitor and piece bounds that WP1 adds under track 10's seam ruling. `thrum-render`'s
 scene contributions, as they are, from `thrum-nav-overlay` alone. The rules profile as SIM-2D left it. From WP3,
-`thrum-asset`'s store and `thrum-cook`'s store writer, with one product kind added. From WP5, CONTENT-LOOP WP10's
+`thrum-asset`'s store and `thrum-cook`'s store writer, with one product kind added and the cooker carrying nav
+tile products from one manifest to the next. From WP5, CONTENT-LOOP WP10's
 region activation as it delivers it: the tick a region's collision is admitted and the tick its entry closes,
 each as world state with the region's pieces. From WP6, SIM-2D's fixed collision and its sweeps, as they are. No
 contract's text changes: C03 already says navigation results carry generations and are refused when stale, and

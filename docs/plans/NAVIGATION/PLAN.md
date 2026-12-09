@@ -44,8 +44,16 @@ WP2 leaves the tile store seam with a store held in memory, which WP2.3 runs war
 put the cooked store behind it. `ProductKind` in `crates/thrum-asset/src/profile.rs` gets the nav tile kind at
 the next free manifest code, as FAUNA WP1 added its three, and ANIMATION adds kinds of its own, so take the code
 that is free when you land. `thrum-cook`'s cooker scans source files, and the nav cook does not: it is handed an
-assembled level and uses the cooker's store writer. Change nothing else in CONTENT-LOOP's loader, residency or
+assembled level and uses the cooker's store writer. `Cooker::cycle` in `crates/thrum-cook/src/cooker.rs` builds
+each manifest from the source files alone, so as it stands the next source cook, or the cook a watch runs when it
+starts, would publish a manifest without the nav tiles. Make the cooker carry the published nav tile products
+into every manifest it publishes, which WP3.3 proves. Change nothing else in CONTENT-LOOP's loader, residency or
 publication. The proving ground's cook step and its fetched store in Chrome are where WP3.7 and WP3.8 run.
+`ForestValley::prepare` refuses a fetched store whose head is not the one `valley.json` pins, so cook the
+navigation selection into a store of its own, fetched in Chrome beside the terrain's as the cloud and sprite
+stores are, and leave the terrain store's head where it is. WP3.1's cases where something outside the padded
+bounds changes test [the tile input](DESIGN.md#2-tiles-built-by-voxelising-collision): build them so SIM-3D's
+index really does give the tile's primitives in another order, or the test passes by luck.
 
 ## WP4 A walker takes a jump, a drop and a ladder that the scene declared
 
@@ -64,5 +72,8 @@ world state, end `BLOCKED` naming that, and a planner settles the interface.
 
 `crates/thrum-sim2d/src/fixed.rs` identifies shapes by their position in the list its caller built it from, and
 its `visit` gives those positions for a box. Read the level through those two and change nothing in SIM-2D.
-`examples/crowd-2d` is the pattern for a 2D rule package. WP6.7 removes the record commands only after every
+A position only finds a shape: neither it nor `visit`'s order may reach a tile's bytes, cost or identity, and
+`visit` widens its box, so make the tile input as [mechanism 10](DESIGN.md#10-2d-levels) says.
+`examples/crowd-2d` is the pattern for a 2D rule package, and the flat trek's rule package is
+`examples/trek-2d`, beside `examples/trek-3d` and run by `examples/nav-run`. WP6.7 removes the record commands only after every
 record of this module has been made.

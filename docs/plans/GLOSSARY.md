@@ -638,6 +638,16 @@ own, and is a pure function of its place, its nav agent and the collision that r
 
 Proposed: the planner chose the name.
 
+### Tile input
+
+The collision a nav tile is built from: the primitives whose own bounds reach the tile's padded bounds, in an
+order that depends on their own values alone. A tile's bytes, admitted cost and identity come from it and from
+nothing else of the level. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#2-tiles-built-by-voxelising-collision).
+
+- **Source** — coined for NAVIGATION; a build system's "action inputs" is the nearest term.
+
+Proposed: the planner chose the name.
+
 ### Nav link
 
 A way between two places that the navigation mesh does not join and a character crosses by a move of its game's
@@ -676,7 +686,7 @@ Proposed: the planner chose the name.
 
 ### Navigation overlay
 
-The drawing of a level's navigation mesh, portals, tile grid and paths over the running game, for finding out why
+The drawing of a level's navigation mesh, portals, tile grid, nav links and paths over the running game, for finding out why
 a character went wrong. It reads the mesh and changes nothing. Never a "look", which is a drawn component on an
 entity. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#7-seeing-it).
 

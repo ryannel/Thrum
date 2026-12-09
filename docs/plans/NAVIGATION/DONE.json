@@ -452,7 +452,7 @@
       "items": [
         {
           "id": "WP3.1",
-          "statement": "A tile's identity is worked out from the level without building the tile. For one tile of a level of a heightfield, a mesh, boxes and a piece only navigation sees, it is the same on every run, and it differs when any one of these changes alone: the tile's place on the grid, the nav agent's radius, height, step height, steepest slope, layers or cell size, a primitive that reaches the padded bounds, the piece only navigation sees, and the builder's version. It does not differ when a primitive outside the padded bounds changes. A tile's bytes decode to a tile that encodes to the same bytes. Decoding refuses, each with a typed error and without a panic: bytes cut short at every length, bytes of another builder's version, bytes that carry another tile's identity, and bytes whose polygon or portal index points outside the tile. Guard: the tile byte tests in `./dev check`.",
+          "statement": "A tile's identity is worked out from the level without building the tile. For one tile of a level of a heightfield, a mesh, boxes and a piece only navigation sees, it is the same on every run, and it differs when any one of these changes alone: the tile's place on the grid, the nav agent's radius, height, step height, steepest slope, layers or cell size, a primitive whose bounds reach the padded bounds, the piece only navigation sees, and the builder's version. The tile's identity, bytes and admitted cost are all unchanged in each of these four cases, in every one of which at least two primitives inside the padded bounds differ along both ground axes: a piece far outside the padded bounds is moved so that the level's longest ground axis becomes the other one; a far piece is added; the level's pieces are given in another order; and a primitive that SIM-3D's visitor gives for the padded bounds, but whose own bounds lie outside them, is moved and stays outside. A tile's bytes decode to a tile that encodes to the same bytes. Decoding refuses, each with a typed error and without a panic: bytes cut short at every length, bytes of another builder's version, bytes that carry another tile's identity, bytes whose polygon or portal index points outside the tile, and bytes with a corner whose position or height is not a finite number or lies outside the tile. Guard: the tile byte tests in `./dev check`.",
           "check": "rg -q 'mod tile_bytes;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^tile_bytes::/)' --no-tests=fail",
           "ask": "Read the tile decoder in `thrum-nav`. Is every length and index checked before it is used, and is every allocation bounded by the length of the bytes given? Is there any input for which decoding panics or reads past the end?",
           "reads": [
@@ -495,7 +495,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "The nav cook, given a small fixed level and two nav agents, writes one nav tile product for each tile of each nav agent into a cooked store that already holds a mesh product, and each is read back through `thrum-asset` under its tile identity, as a nav tile product, with the bytes a build gives. The mesh product is unchanged. A second cook of the same level builds and writes nothing. After one piece is moved, a cook builds exactly the tiles whose padded bounds the piece's old or new bounds reach. A cook handed the level with its gate open and with it closed leaves the tiles of both in the store. `thrum-nav` is allowed neither `thrum-asset` nor `thrum-cook`, and `thrum-asset` is not allowed `thrum-nav`. Guard: the nav cook tests in `./dev check`.",
+          "statement": "The nav cook, given a small fixed level and two nav agents, writes one nav tile product for each tile of each nav agent into a cooked store that already holds a mesh product cooked from a source file, and each is read back through `thrum-asset` under its tile identity, as a nav tile product, with the bytes a build gives. The mesh product is unchanged. A second cook of the same level builds and writes nothing. After one box is moved, a cook builds exactly the tiles whose padded bounds the box's old or new bounds reach. A cook handed the level with its gate open and with it closed leaves the tiles of both in the store. Source cooks then run on that same store, and each leaves every nav tile product in the published manifest and read back through `thrum-asset` with the same bytes: a source cook after the mesh's source file is edited, which also publishes the changed mesh product; the same by a cooker that has reopened the store; and the cook a watch runs when it starts. A source cook with no source changed publishes no new generation. `thrum-nav` is allowed neither `thrum-asset` nor `thrum-cook`, and `thrum-asset` is not allowed `thrum-nav`. Guard: the nav cook tests in `./dev check`.",
           "check": "rg -q 'mod nav_cook;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^nav_cook::/)' --no-tests=fail && python3 -c \"import tomllib; p = tomllib.load(open('.config/architecture.toml', 'rb'))['packages']; n = set(p['thrum-nav']['allowed_workspace_dependencies']); assert p['thrum-nav'].get('rule_package') and not {'thrum-asset', 'thrum-cook'} & n, n; assert 'thrum-nav' in p['thrum-cook']['allowed_workspace_dependencies']; assert 'thrum-nav' not in p['thrum-asset']['allowed_workspace_dependencies']\"",
           "reads": [
             "crates/thrum-nav/",
@@ -1002,7 +1002,7 @@
         },
         {
           "id": "WP6.3",
-          "statement": "On a 2D level, what holds in 3D holds unchanged. Closing a gate shape gives a new generation to each tile whose padded bounds the gate's bounds reach and to no other, a path held across it reports stale, and the rebuilt tiles equal a fresh build. With tiles on demand round a moving point of interest, each tile's admitted cost and the tick it becomes usable are the same in four runs (one worker, many workers, no tile store and a full one), and the run with a full store builds none. A nav link over a gap is taken, with its kind given at the near end. The overlay geometry lists every polygon, portal, tile and link once, in the level's plane. `thrum-nav` is a rule package allowed `thrum-core`, `thrum-sim3d` and `thrum-sim2d` alone, with six passing rows in the profile's check. Guard: the 2D state tests and the profile's check, in `./dev check`.",
+          "statement": "On a 2D level, what holds in 3D holds unchanged. Closing a gate shape gives a new generation to each tile whose padded bounds the gate's bounds reach and to no other, a path held across it reports stale, and the rebuilt tiles equal a fresh build. A tile's identity, bytes and admitted cost are all unchanged in each of these three cases, in every one of which at least two shapes inside the padded bounds differ along both axes: a shape far outside the padded bounds is moved so that the level's longer axis becomes the other one; the level's shapes are listed in another order; and a far shape is added that makes the level's largest coordinate a hundred times larger, while a shape lies outside the padded bounds by less than SIM-2D's index then widens its box. With tiles on demand round a moving point of interest, each tile's admitted cost and the tick it becomes usable are the same in four runs (one worker, many workers, no tile store and a full one), and the run with a full store builds none. A nav link over a gap is taken, with its kind given at the near end. The overlay geometry lists every polygon, portal, tile and link once, in the level's plane. `thrum-nav` is a rule package allowed `thrum-core`, `thrum-sim3d` and `thrum-sim2d` alone, with six passing rows in the profile's check. Guard: the 2D state tests and the profile's check, in `./dev check`.",
           "check": "rg -q 'mod flat_state;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^flat_state::/)' --no-tests=fail && python3 scripts/sim2d_profile.py check --output tmp/nav/profile-check.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/nav/profile-check.json'))['rows'] if r['package'] == 'thrum-nav']; assert len(rows) == 6 and all(r['result'] == 'pass' for r in rows), rows\" && python3 -c \"import tomllib; n = tomllib.load(open('.config/architecture.toml', 'rb'))['packages']['thrum-nav']; assert n.get('rule_package') and set(n['allowed_workspace_dependencies']) == {'thrum-core', 'thrum-sim3d', 'thrum-sim2d'}, n\"",
           "ask": "Trace a path question on a 2D level and on a 3D level through `thrum-nav`. Do both use one implementation of the search, the funnel, the coarse graph, the nav state, the nav links and the tile store, differing only in how a tile's cells are first marked? Name any second copy.",
           "reads": [
@@ -1046,6 +1046,7 @@
             "scripts/sim2d_browser.mjs",
             "scripts/simulator_lifecycle.py",
             "examples/trek-3d/",
+            "examples/trek-2d/",
             "crates/thrum-sim2d/"
           ],
           "target": "mac-metal",
@@ -1075,6 +1076,7 @@
             "scripts/sim2d_browser.mjs",
             "scripts/simulator_lifecycle.py",
             "examples/trek-3d/",
+            "examples/trek-2d/",
             "crates/thrum-sim2d/"
           ],
           "target": "chrome-webgpu",
@@ -1104,6 +1106,7 @@
             "scripts/sim2d_browser.mjs",
             "scripts/simulator_lifecycle.py",
             "examples/trek-3d/",
+            "examples/trek-2d/",
             "crates/thrum-sim2d/"
           ],
           "target": "ios-sim",
