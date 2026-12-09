@@ -23,12 +23,44 @@ less code than it started with. The ground layer is WP2, so the clearing's floor
 
 ## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches
 
-## WP3 Two thousand animals animate in view at once, and the far ones cost the CPU nothing
+The clearing already has a bank (`examples/clearing/assets/bank.gltf`) beside its flat floor, and the take needs a
+slope and a step as well, made by `examples/clearing/generate.py`. The ground comes from SIM-3D's published level
+as it stands: its ground height and normal, and the slope limit and step height of its kinematic move. SIM-3D
+changes nothing for this. `thrum-animation` keeps no GPU dependency, and its ground tests give the layer a height
+and normal query of their own. The leg solver and hoof anchors that FAUNA's clearing and bank scene wrote for one
+animal are what this work package replaces, so the example ends with none.
+
+## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
+
+Renamed from "the far ones cost the CPU nothing": a far instance still has its instance record and one division
+for its phase, and what it no longer has is a pose or a palette. The herd take is in the proving ground, in the
+clearing's example or beside it, on ground wide enough to hold 2,000 animals from the camera to the far tier. Its
+animals move by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's
+tier. CULLING owns the indirect draws and SCENE-VIEWS the mirror and shadow views, and both are used as they
+stand: if a far instance cannot be drawn through CULLING's path without changing it, write the proposal in the
+log and end `BLOCKED`. FAUNA WP1 already samples less often at distance, which is where the mid tier starts. The
+count of device cases can only fall, so what a device alone shows here is judged in WP3.1 and WP3.2.
 
 ## WP4 Each device skins the way that measured fastest for it
 
+`DeviceRecipe` and the capability record in `crates/thrum-render/src/capabilities` are how a path is selected,
+and CULLING's WP2 is the pattern for a default that follows two measured runs. WP4.5's rows are taken first,
+because they set each device's default, and WP4.1 and WP4.2 are captured after it. The skinned-motion device case
+is extended in place and renamed so its name holds `skinning_paths`, which WP4.4's check looks for, and its row
+in `.config/device-tests.tsv` follows the rename.
+
 ## WP5 A bird flaps, glides and banks from the way it is flying
+
+The bird is a winged fixture from the clearing's generator or the bird FAUNA WP2 flies, whichever has a flap loop
+and a glide on one skeleton. Its flight path is a seeded rule in the example. Taking off and landing are not part
+of this.
 
 ## WP6 A character with dense captured motion moves by motion matching
 
-Parked beyond the owner's approval of the design: it waits for a game that brings the motion data.
+Parked beyond the owner's approval of the design: it waits for a game that brings the motion data. Its items are
+written against [the design's account of it](DESIGN.md#6-the-place-kept-for-motion-matching-and-learned-controllers)
+so the place is exact. The planner who reopens it checks them against the motion set that arrives.
+
+## WP7 A game hears each footfall once, from marks a clip carries
+
+It starts after GAME-SDK WP35, which chooses the SDK's words for a frame function that reads marks.

@@ -66,6 +66,11 @@ between two published ticks at the presentation fraction, as everything else doe
 time-lapse does not speed up a stride, and a replay at a different frame rate shows the same pose at the same tick
 and fraction. FAUNA WP2 proves those properties for the deer, and this module keeps them for every skeleton.
 
+Whatever animation remembers from one moment to the next (a gait's phase, a transition's decaying difference, a
+foot's lock, an eased correction, a smoothed look) advances with the published ticks and is sampled at the
+fraction. None of it advances once for each drawn frame, because a pose that depended on how often it was drawn
+would break the replay property above.
+
 ### 2. The locomotion set
 
 A **locomotion set** is a cooked product that names one skeleton's gaits: an idle, each travelling gait from slow
@@ -91,6 +96,19 @@ At run time:
 - **Transitions** are inertialised: on a change, the difference between the old and new pose is recorded and
   decayed over a short time on top of the new pose. Only one pose is evaluated, and feet are never averaged into a
   slide. This is the Gears of War technique, which Unreal also ships.
+
+**Flight.** A set may name flying gaits: a flap loop and a glide, used while the body is unsupported. A wing has
+no ground contact, so stride matching does not apply. Instead:
+
+- **Wingbeat.** The flap's phase advances by committed game time, at a rate between the limits the set gives,
+  faster the harder the bird is climbing or accelerating.
+- **Flap or glide.** The bird flaps while it climbs or gains speed and glides while it holds or loses height
+  without gaining speed, with hysteresis, and the change is inertialised like any other.
+- **Bank and pitch.** The body rolls into a turn by the angle its speed and turn rate imply, up to the set's
+  limit, and pitches with its climb angle. Both are applied below the root, as the lean of a walking turn is.
+
+The cooker does not ask a flying gait for foot contacts. Taking off and landing are optional starts and stops,
+and no work package here builds them.
 
 **Why this and not another.** A hand-wired blend tree with cross-fades is the old shape and slides feet in every
 transition. Motion matching is the modern shape for bipeds with capture data, which Thrum lacks. Phase-aligned
@@ -123,12 +141,15 @@ How much animation an instance gets is decided for each view, not in the simulat
 |---|---|
 | **Near** | Locomotion, ground layer and look, every frame |
 | **Mid** | Locomotion at a reduced rate with interpolation, no ground layer |
-| **Far** | No CPU work for the instance: its clip and phase index a **pose texture** baked at cook, and the vertex stage skins from it |
+| **Far** | No pose is evaluated and no palette uploaded for the instance: its clip and phase index a **pose texture** baked at cook, and the vertex stage skins from it |
 
 A pose texture holds a clip's joint matrices, one row for each sampled moment. A far instance carries a clip and a
-phase, and thousands of them draw as instances through CULLING's GPU-driven path with nothing uploaded per frame.
-Tiers change at matching clip and phase, so the change does not pop. An instance seen only in a mirror or a shadow
-takes the cheapest tier that view needs.
+phase, for this frame and the last so its motion vectors stay truthful under C07, in the instance record every
+moving instance already has. Thousands of them draw as instances through CULLING's GPU-driven path. Its phase
+still advances by achieved distance, which is one division for each instance. A far instance plays the dominant
+gait of its blend. Tiers change at matching clip and phase, so the change does not pop, and the inspection is the
+judge of that. One pose serves every view of an instance, so an instance takes the richest tier any view asks of
+it, and one seen only in a mirror or a shadow takes the cheapest tier that view needs.
 
 This is how the City Sample's crowds and ABZÛ's fish are drawn, and it is what makes a herd on the far bank and a
 crowd of two thousand affordable.
@@ -141,33 +162,56 @@ a compute pass and draw that buffer in every view. Under
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) the second is a registry-selected
 path, promoted on a device only by a measured win, with vertex skinning as the fallback the same tests exercise.
 
+The rule for promotion is the one [CULLING](../CULLING/DESIGN.md) used for its default mode: paired rows for both
+paths, taken in two separate runs with the load recorded, on a scene with several views of each animal and on the
+herd. Skinning once becomes a device's default only if it wins on the several-view scene in both runs. The herd,
+whose far instances gain nothing from it, is recorded beside it as a tripwire, and a collapse there keeps vertex
+skinning. A device whose capability record lacks what the compute pass needs, or that has no measurement, keeps
+vertex skinning. Far instances are skinned
+from the pose texture in the vertex stage on either path.
+
 ### 6. The place kept for motion matching and learned controllers
 
 Both take the same inputs as mechanism 2 (achieved motion and a wanted future path) and return a pose, so either
 could replace the locomotion set for one skeleton without changing the ground layer, the tiers or the SDK's words.
-A motion-matching database would be a cooked product of feature rows searched each frame. Neither is planned until
-a game brings the motion data, which is a spending decision for the owner.
+Neither is built until a game brings the motion data, which is a spending decision for the owner
+([decision 58](../ARCHITECTURE.md#owner-decisions)). WP6 has items so the place is exact, and stays parked.
+
+When it is built, motion matching works like this. The cooker turns one skeleton's captured clips into a
+**motion database**: one feature row for each sampled moment, holding the feet's positions and velocities, the
+hips' velocity, and the path the root takes over the next second. Captured clips travel, so the cooker reads each
+clip's root travel into those features and stores the pose in place, and the rule that a pose never moves a body
+holds. Each published tick the runtime builds the same features from the pose it is showing and from the
+achieved motion and the wanted path, and takes the row with the lowest cost. It stays on the clip it is playing
+while that clip's next moment is close to the best, and a jump to another clip is inertialised. The ground layer,
+the look, the tiers and the SDK's words apply to the result unchanged. A far instance of such a skeleton plays a
+loop from a pose texture, so the skeleton still names an idle and a travelling loop.
 
 ### 7. Marks
 
 A clip may carry named marks, such as a footfall. The SDK's entry lets a frame function read the marks a playing
 clip passed. Each mark is reported once for the committed moment it belongs to, never once per drawn frame, as C03
-requires of audio events.
+requires of audio events. WP7 builds it, after GAME-SDK WP35 has chosen the SDK's words, because the frame
+function that reads a mark is the SDK's.
 
 ## Range
 
 - **Skeletons.** Two-legged, four-legged and winged, from FAUNA WP1's twelve-joint fixture to a selected animal.
 - **Speed.** From standing to the fastest gait in the set, and turning from on the spot to the turn rate the game's
   movement allows.
-- **Ground.** Slopes up to the nav agent's limit and steps up to its step height.
+- **Ground.** Slopes up to the nav agent's limit and steps up to its step height. Until NAVIGATION names a nav
+  agent these are the slope limit and step height of SIM-3D's kinematic move, which are the same numbers.
+- **Flight.** Climbing, level, descending and circling, between the slowest and fastest airspeed the game's
+  movement gives the bird.
 - **Population.** V1's representative scene has 1,000 to 2,000 movers. The crowd work package shows 2,000 animated
   instances and records what each tier costs. No number here is a budget.
+- **Motion matching.** One two-legged skeleton with dense captured motion, when a game brings it.
 - **Targets.** Native Mac and hardware Chrome for every visible result.
 
 ## Hardware
 
-Pose evaluation for near and mid instances runs on all performance cores. Far instances cost the CPU nothing and
-the GPU a texture fetch for each joint influence. Skinning once per frame for every view is selected where it wins.
+Pose evaluation for near and mid instances runs on all performance cores. Far instances cost the CPU no pose and
+no palette, and cost the GPU a texture fetch for each joint influence. Skinning once per frame for every view is selected where it wins.
 Nothing here is read by a rule, so none of it is bound by the rules profile.
 
 ## Interfaces
@@ -191,6 +235,10 @@ The SDK's names for it are chosen in the work package [track 10](../ARCHITECTURE
 
 **For `FOREST-ASSETS`.** A selected animal needs at least an idle and two travelling gaits as in-place loops on one
 skeleton, and its feet named. Asking for them is a change to that module's delivery, planned with FAUNA WP3.
+
+**Tests.** The count of tests that need a GPU can only fall, by [the settings](../../../ORCHESTRATE.md#test-tiers).
+So this module's new proofs are CPU tests, what a device alone can show is judged in the running scene on both
+targets, and a device assertion that is still needed goes into a device case FAUNA WP1 left, without adding one.
 
 ## Risks
 

@@ -101,6 +101,416 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP2",
+      "name": "Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "SIM-3D:WP4"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer and horses on hillsides and riverbanks: hooves that land flat on the ground they meet, a body that pitches with the slope, and a head that turns to what the animal watches.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "Two fixture animals in the clearing walk up, down and across a slope, over a step no higher than the kinematic move's step height and down the bank to its foot, stop on uneven ground, and watch a target that moves round them, with no leg solver, hoof anchor or pose driver in the example.",
+          "inspect": "Run the clearing on the Mac with the ground take: two fixture animals that walk up, down and across a slope, over a step and down the bank, stop on uneven ground, and watch a target that moves round them and passes behind. Inspect T2 fixed and realtime sequences at normal size from the side, from the front along the slope, and close on the feet. 1. Seen whole, do the animals cross this ground as the reference's deer and horses do, as bodies with weight on ground that is really there? 2. Does every planted hoof sit on the ground, neither sunk into it nor floating above it, on the slope, the side slope, the step and the bank? 3. Does each planted hoof stay where it landed until it lifts, and tilt to the ground under it? 4. Does the body pitch up the hill and down it and roll on the side slope, with the hips lowering where a leg has to reach down? 5. Over the step's edge and at the bank's lip, do the legs adapt smoothly, with no snap, no joint bending the wrong way and no leg stretched straight like a pole? 6. Does the head turn to the target with the neck sharing the turn, stop at a natural limit when the target passes behind, and ease back when the target is taken away? 7. On the flat part of the floor, is the walk as steady as on flat ground alone, with no added wobble or sinking?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "Two fixture animals in the clearing walk up, down and across a slope, over a step no higher than the kinematic move's step height and down the bank to its foot, stop on uneven ground, and watch a target that moves round them, with no leg solver, hoof anchor or pose driver in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the ground take: two fixture animals that walk up, down and across a slope, over a step and down the bank, stop on uneven ground, and watch a target that moves round them and passes behind. Inspect T2 fixed and realtime sequences at normal size from the side, from the front along the slope, and close on the feet. 1. Seen whole, do the animals cross this ground as the reference's deer and horses do, as bodies with weight on ground that is really there? 2. Does every planted hoof sit on the ground, neither sunk into it nor floating above it, on the slope, the side slope, the step and the bank? 3. Does each planted hoof stay where it landed until it lifts, and tilt to the ground under it? 4. Does the body pitch up the hill and down it and roll on the side slope, with the hips lowering where a leg has to reach down? 5. Over the step's edge and at the bank's lip, do the legs adapt smoothly, with no snap, no joint bending the wrong way and no leg stretched straight like a pole? 6. Does the head turn to the target with the neck sharing the turn, stop at a natural limit when the target passes behind, and ease back when the target is taken away? 7. On the flat part of the floor, is the walk as steady as on flat ground alone, with no added wobble or sinking?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "With no device, on a locomotion pose over ground given by a height and normal query: on flat ground at the clip's own height the layer returns the pose it was given, within the tolerance the test states; on a slope, a step and a bank edge each planted foot's sole lies on the ground and is turned to its normal up to the limit; a two-bone leg reaches any target within its reach, and a three-segment hind leg reaches it with its authored hock angle kept; a target beyond reach lowers the hips until the lowest target is in reach, and past the hips' limit the leg stops short of straight and the foot's lock releases, with every value finite; a quadruped's pitch and roll follow the line between the ground under its fore and hind feet; a foot in contact holds its world position while the body moves on and releases at the end of contact; the entity's committed transform is the same after the layer as before it; when the ground under a foot changes height at a step's edge the foot's correction is continuous from one tick to the next; a held pause returns the same pose on repeated samples; and the same published motion and ground give the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the ground tests in `./dev check`.",
+          "check": "rg -q 'mod ground;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^ground::/)' --no-tests=fail",
+          "ask": "Trace a planted foot at the step's edge from the ground probe to the joint palette. Does the layer read only the published ground and the achieved motion? Does anything write or offset the entity's committed transform? Does what the layer remembers advance on published ticks and not once for each drawn frame? Is any leg solver or hoof anchor left in `examples/clearing`?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "With no device, a look target ahead, to each side, above and behind turns the look chain so that each joint takes its share and stays within its limit; the head faces a target the chain's limits can reach and stops at the limits for one they cannot; the approach to a new target and the return when the target is removed are continuous from one tick to the next; and a skeleton with no look chain is posed as if it had no target. Guard: the look tests in `./dev check`.",
+          "check": "rg -q 'mod look;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^look::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "The cooker admits, for a skeleton, each named foot's leg chain of two or three segments and a look chain of neck and head joints with a share and a limit for each. It refuses, each by name, a chain whose joints are not a parent-to-child run in the skeleton, a leg of one segment or of more than three, a foot named twice, and a share or limit outside the range the product states. A set with no look chain is admitted. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod locomotion_rig;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^locomotion_rig::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.6",
+          "statement": "Paired runs of the two fixture animals through the ground take with the ground layer on and off record build, device and backend, viewport, concurrent load, joint counts, poses evaluated, ground queries, animation CPU time, palette bytes uploaded and skinned draw GPU time. A missing measurement or a performance collapse fails. Record: shared-machine cost of the ground layer on the Mac.",
+          "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP2",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP3",
+      "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "CULLING:WP3",
+        "SCENE-VIEWS:WP3"
+      ],
+      "quality_bar": "Assassin's Creed Unity's street crowds for the mass: every figure individually animated into the distance, with no visible change as the camera closes on one. Red Dead Redemption 2's deer for the animal beside the camera.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "In the proving ground's herd take, 2,000 fixture animals stand, walk and trot over open ground at different speeds and headings, moved by a seeded rule in the example, and are animated from beside the camera to the far edge of the ground, in the main view, in their shadows and in a mirror.",
+          "inspect": "Run the herd take on the Mac: 2,000 fixture animals standing, walking and trotting over open ground. Inspect T2 fixed and realtime sequences at normal size: a wide shot of the whole herd, a camera travel from the far edge to beside one animal and back, and a shot into the mirror. 1. Seen whole, does this read as a herd of living animals from the nearest to the farthest, as the crowd reference reads as individuals at every distance? 2. As the camera closes on an animal and draws away again, does it keep its stride, with no pop, change of pose or change of step that you can see? 3. Are the far animals out of step with one another, with legs that move at the pace they travel? 4. Do the far animals' shadows move with their bodies, and does an animal seen only in the mirror keep animating? 5. Do moving far animals stay sharp, with no smear or ghost trailing them? 6. Does the realtime sequence run without a visible hitch while the whole herd is in view?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "In the proving ground's herd take, 2,000 fixture animals stand, walk and trot over open ground at different speeds and headings, moved by a seeded rule in the example, and are animated from beside the camera to the far edge of the ground, in the main view, in their shadows and in a mirror.",
+          "inspect": "Run the herd take in hardware Chrome: 2,000 fixture animals standing, walking and trotting over open ground. Inspect T2 fixed and realtime sequences at normal size: a wide shot of the whole herd, a camera travel from the far edge to beside one animal and back, and a shot into the mirror. 1. Seen whole, does this read as a herd of living animals from the nearest to the farthest, as the crowd reference reads as individuals at every distance? 2. As the camera closes on an animal and draws away again, does it keep its stride, with no pop, change of pose or change of step that you can see? 3. Are the far animals out of step with one another, with legs that move at the pace they travel? 4. Do the far animals' shadows move with their bodies, and does an animal seen only in the mirror keep animating? 5. Do moving far animals stay sharp, with no smear or ghost trailing them? 6. Does the realtime sequence run without a visible hitch while the whole herd is in view?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "With no device, for a set of instances and views: each instance's tier for a view follows its size in that view, and an instance held at a boundary does not change back and forth; an instance takes the richest tier any view asks of it, and one that only a mirror or a shadow view sees takes that view's tier; for a far instance no pose is evaluated and no palette bytes are written, by the counts the path reports, and its instance record holds its clip and phase for this frame and the last; a far instance's phase advances by achieved distance over the stride, and a tick with no achieved distance advances none; for an instance travelling at one gait's own speed on flat ground, the poses either side of a change between any two tiers agree within the tolerance the test states; a mid instance evaluates poses at its reduced rate, and its interpolated pose stays within the stated tolerance of the pose evaluated every frame; and the same published motion gives the same tiers and poses at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the tier tests in `./dev check`.",
+          "check": "rg -q 'mod tiers;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^tiers::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "The cooker bakes a locomotion set's gaits into a pose texture. Each row decodes to the joint matrices the sampler gives for that clip at that moment, a phase between two rows interpolates to the sampled pose, and a loop's last row meets its first, each within the tolerance the test states. It refuses, each by name, a clip that does not share the skeleton's binding and a set whose joints or rows exceed the size the product states. A refused replacement leaves the last good texture in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod pose_texture;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^pose_texture::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "Paired runs of the herd take on the Mac, with tiers on and with every instance held at near, record build, device and backend, viewport, concurrent load, the instances in each tier, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time. A missing measurement, or a performance collapse in the run with tiers on, fails. Record: shared-machine cost of each tier on the Mac.",
+          "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP3",
+          "ask": "Do the retained rows show the far instances with no poses evaluated and no palette bytes, and the run with tiers on below the all-near run in animation CPU time and uploaded bytes? Trace one far instance from its published motion to its draw: is anything computed or uploaded for it each frame beyond its instance record?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP4",
+      "name": "Each device skins the way that measured fastest for it",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "Nothing looks different: Red Dead Redemption 2's deer, as WP1 and WP3 left them, on either skinning path. The gain is the measured one.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "With skinning once forced on, the clearing's pace take and mirror shot and the herd take look the same as with vertex skinning.",
+          "inspect": "Run the clearing's pace take and mirror shot and the herd take on the Mac, each once with vertex skinning and once with skinning once forced on. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. Do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "With skinning once forced on, the clearing's pace take and mirror shot and the herd take look the same as with vertex skinning.",
+          "inspect": "Run the clearing's pace take and mirror shot and the herd take in hardware Chrome, each once with vertex skinning and once with skinning once forced on. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. Do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "With no device: a request to skin once resolves to vertex skinning when the capability record lacks what the compute pass needs, when its facts are unknown, and on a device with no recorded win, and the resolved path and its reason are reported; with skinning once resolved, the prepared frame skins an instance drawn in the main view, a mirror and two shadow cascades once, and with vertex skinning once for each of its draws; and a far instance is skinned from its pose texture on either path. Guard: the selection tests in `./dev check`.",
+          "check": "rg -q 'mod skinning_selection;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skinning_selection::/)' --no-tests=fail",
+          "ask": "Trace the skinning path from the request to the prepared pipelines. Is the capability record, with the recorded win, its only input, and does resolving it open no device?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "On a device, the bent limb of the skinned-motion case is drawn through vertex skinning and through skinning once, and its position, motion and validity outputs agree between the two within the tolerance the test states, including on return without a history pose. Guard: the skinned-motion device case, extended and renamed to say `skinning_paths`, with no device case added.",
+          "check": "rg -q 'mod skinned_motion;' crates/thrum-asset-gpu/tests/it.rs && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^skinned_motion::.*skinning_paths/)' --no-tests=fail",
+          "ask": "Does the skinned-motion device case draw the limb through both paths and compare their outputs, and assert which path ran, so vertex skinning cannot pass as skinning once? Is the count of device cases in `.config/device-tests.tsv` no higher than before this work package?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/"
+          ],
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "On the Mac and in hardware Chrome, paired rows for vertex skinning and skinning once, on the clearing's mirror shot and on the herd take, from two separate runs, record build, device and backend, viewport, concurrent load, instance, view and joint counts, and the frame's GPU and CPU time. Each device's default follows the design's rule: skinning once only if it wins on the mirror shot in both runs and the herd shows no collapse, and vertex skinning on a device that gave no measurement. Record: the skinning rows for each device.",
+          "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP4",
+          "ask": "Do the two retained run logs for each device support the default the code sets for that device, by the design's rule? Do the rows state which path ran, from the path's own report, so a fallback cannot stand in for skinning once?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP5",
+      "name": "A bird flaps, glides and banks from the way it is flying",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "Red Dead Redemption 2's hawks and eagles: wingbeats that work harder in a climb, a still-winged glide, and a body that rolls into its turn.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "A bird over the clearing climbs, flies level, circles at two speeds, glides down and climbs again, driven only by the motion the world committed for it, with no pose driver in the example.",
+          "inspect": "Run the clearing on the Mac with the flight take: a bird that climbs away, levels out, circles twice at different speeds, glides down and climbs again. Inspect T2 fixed and realtime sequences at normal size from below, from the side and from behind along its path. 1. Seen whole, does the bird fly as the reference's hawks and eagles do, held up by its wings? 2. Do the wings beat harder and faster in the climb and ease when it flies level? 3. Does it settle from flapping into a still-winged glide, and start flapping again, with no pop or frozen frame? 4. In each circle, does the body roll into the turn, further in the faster circle, and level as the turn ends? 5. Does the body pitch up with the climb and down with the descent?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "A bird over the clearing climbs, flies level, circles at two speeds, glides down and climbs again, driven only by the motion the world committed for it, with no pose driver in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the flight take: a bird that climbs away, levels out, circles twice at different speeds, glides down and climbs again. Inspect T2 fixed and realtime sequences at normal size from below, from the side and from behind along its path. 1. Seen whole, does the bird fly as the reference's hawks and eagles do, held up by its wings? 2. Do the wings beat harder and faster in the climb and ease when it flies level? 3. Does it settle from flapping into a still-winged glide, and start flapping again, with no pop or frozen frame? 4. In each circle, does the body roll into the turn, further in the faster circle, and level as the turn ends? 5. Does the body pitch up with the climb and down with the descent?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "With no device, for an unsupported body with a set of a flap loop and a glide: the wingbeat's phase advances by committed game time, at a rate that rises with climb and acceleration and stays within the set's limits; a tick of a held pause advances no phase and repeated samples return the same pose; the bird flaps while it climbs or gains speed and glides while it holds or loses height without gaining speed, and does not change back and forth at a motion held on the boundary; the change between flap and glide is inertialised, with pose and rate of change continuous within the tolerance the test states; the body's roll has the sign of the turn, grows with speed and turn rate up to the set's limit and is zero in straight flight; the body's pitch follows the climb angle; the entity's committed transform is the same after posing as before; the ground layer does nothing while the body is unsupported; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the flight tests in `./dev check`.",
+          "check": "rg -q 'mod flight;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^flight::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.4",
+          "statement": "The cooker admits a locomotion set with a flap loop and a glide and asks neither for foot contacts, and admits a set with a flap loop alone, which never glides. It refuses, each by name, a glide with no flap loop, a flying clip that does not share the skeleton's binding and a flying clip with a travelling root. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod flight_set;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^flight_set::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP6",
+      "name": "A character with dense captured motion moves by motion matching",
+      "status": "parked",
+      "park_reason": "No game has brought dense captured motion for a two-legged skeleton, and capturing or licensing it is the owner's spending decision (decision 58). Reopen when a motion set with a recorded licence is in a game's or the proving ground's assets and the owner has approved the game AI design.",
+      "quality_bar": "The Last of Us Part II's Ellie on foot: starts, stops, sharp turns and changes of pace that flow into one another with planted feet and no visible change of clip.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "A two-legged character with the brought motion set walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the clearing's slope, driven only by the motion the world committed for it and the path it is asked to take.",
+          "inspect": "Run the motion-matching take on the Mac: a two-legged character that walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the slope. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as the reference does on foot, as one continuous performance? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body lean and shift its weight with each change of speed and direction, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "A two-legged character with the brought motion set walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the clearing's slope, driven only by the motion the world committed for it and the path it is asked to take.",
+          "inspect": "Run the motion-matching take in hardware Chrome: a two-legged character that walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the slope. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as the reference does on foot, as one continuous performance? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body lean and shift its weight with each change of speed and direction, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "With no device, on a small motion database the test builds: for the queries the test lists the search returns the same row as a search of every row; while the playing clip's next moment costs within the stated bias of the best row the clip continues; a jump to another clip is inertialised, with pose and rate of change continuous within the tolerance the test states and one pose evaluated; no achieved motion and no wanted path select standing rows; the entity's committed transform is the same after posing as before, and the ground layer and the look take the result as they take a locomotion set's; a held pause returns the same pose on repeated samples; and the same published motion and wanted path give the same rows and pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the motion-matching tests in `./dev check`.",
+          "check": "rg -q 'mod motion_match;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^motion_match::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "The cooker turns one skeleton's travelling clips into a motion database whose rows hold the features the design names, with each clip's root travel read into the path features and the stored pose in place, and rows too near a clip's end to have a full path ahead are not candidates. It refuses, each by name, a clip that does not share the skeleton's binding, a clip shorter than the path's span and a set with no standing moment. A refused replacement leaves the last good database in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod motion_database;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^motion_database::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.5",
+          "statement": "Paired runs of the character through the motion-matching take, by motion matching and by a locomotion set made from loops of the same motion, record build, device and backend, viewport, concurrent load, database rows and bytes, search time for each tick, animation CPU time and palette bytes uploaded. A missing measurement or a performance collapse fails. Record: shared-machine cost of motion matching on the Mac.",
+          "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP6",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

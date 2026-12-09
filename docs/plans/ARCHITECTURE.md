@@ -3762,6 +3762,7 @@ planner who gives WP3 its items rewrites it then.
 | Later | NAVIGATION WP3 to WP5 | Cooked tiles, links, streamed worlds | The first game that ships a level, climbs or streams |
 | On request | NAVIGATION WP6, NPC WP7 | 2D paths and flow fields | A 2D game with a crowd, as the swarm game was |
 | On request | NPC WP9, ANIMATION WP5 | Ambient swarms, birds that bank | The forest or a later scene |
+| After GAME-SDK WP35 | ANIMATION WP7 | A game hears each footfall once, from marks a clip carries | A game with footstep sound |
 | Waits for data | ANIMATION WP6 | Motion matching | A game that brings captured motion |
 
 Step 3's SDK work package is the dogfood this track needs early: an interface people write against can be
