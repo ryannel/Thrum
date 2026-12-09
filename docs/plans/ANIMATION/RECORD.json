@@ -1,10 +1,10 @@
 {
   "module": "ANIMATION",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/ANIMATION/design-review.md",
-    "commit": "17a88cedc5034b39abb6dbac65532a08b8e78532",
-    "hash": "3269afe3c0cfc8508e79fcfd31e4f79744923511faa9cec3a106dcb2b915ac42",
+    "commit": "c48bfb5356cf50e98d06ebca3dcb21f74e684cb3",
+    "hash": "6aedcf7f7326a9cbda43da333d488319cd275e58fce7d3bd88768654b8aee8da",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,11 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 15533556,
-      "output": 134296,
+      "cached": 9208490,
+      "output": 61443,
       "turns": 1
     },
-    "at": "2026-12-09T17:51:35Z"
+    "at": "2026-12-09T18:21:35Z"
   },
   "work_packages": {
     "WP1": {
@@ -108,5 +108,27 @@
   "planner": {
     "host": "claude",
     "at": "2026-12-09T18:11:04Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/ANIMATION/design-review-1.md",
+      "commit": "17a88cedc5034b39abb6dbac65532a08b8e78532",
+      "hash": "3269afe3c0cfc8508e79fcfd31e4f79744923511faa9cec3a106dcb2b915ac42",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 15533556,
+        "output": 134296,
+        "turns": 1
+      },
+      "at": "2026-12-09T17:51:35Z"
+    }
+  ]
 }
