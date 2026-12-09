@@ -8,7 +8,6 @@ use thrum_app::{
     GameError, Gpu, KeyCode, OutputMetrics,
     ios::{MobileGame, MobileHost, MobileOptions, MobilePrepared, SceneRequest},
 };
-use thrum_render::runtime::FrameWorld as _;
 
 use super::{
     Game,
@@ -24,6 +23,7 @@ struct IosLaunchOptions {
     dev_link: Option<String>,
     witness_path: Option<PathBuf>,
     script_path: Option<PathBuf>,
+    warning_out: Option<PathBuf>,
 }
 
 impl IosLaunchOptions {
@@ -46,6 +46,9 @@ impl IosLaunchOptions {
                 }
                 Some("--thrum-ios-witness") => {
                     options.witness_path = args.next().map(PathBuf::from);
+                }
+                Some("--thrum-warning-out") => {
+                    options.warning_out = args.next().map(PathBuf::from);
                 }
                 Some("--thrum-ios-touch-script") => {
                     options.script_path = args.next().map(PathBuf::from);
@@ -117,12 +120,15 @@ impl MobileGame for SdkMobile {
         host: &mut MobileHost<Self>,
         scene: &mut Self::Presentation,
         _command: u64,
-        now: Duration,
+        _now: Duration,
     ) -> std::result::Result<(), GameError> {
         if let Some(path) = scene.script_path.clone() {
             apply_scripted_touches(path, host, scene);
         }
-        let _advanced = host.world_mut().advance(now).map_err(GameError::Frame)?;
+        // The shell advances the world when it presents; remember the latest
+        // submission so readback commits only a picture this frame submitted.
+        let prior = host.last_submission();
+        host.continuous_source_mut().begin_frame(prior);
         if scene.pending_capture.is_some() {
             let _polled = host.poll_completed();
             if let Ok(Some(image)) = host.try_submitted_image()
@@ -174,9 +180,8 @@ impl MobileGame for SdkMobile {
     }
 
     fn readback(host: &mut MobileHost<Self>) -> Option<Self::Readback> {
-        #[cfg(feature = "ui")]
-        host.continuous_source_mut()
-            .interface_submitted(Duration::ZERO);
+        let latest = host.last_submission();
+        let _committed = host.source().commit_latest(latest);
         None
     }
 
@@ -318,6 +323,14 @@ pub(super) fn launch(mut game: Game) -> Result {
 
     if let Some(warning) = game.restart_warning.as_deref() {
         use std::io::Write as _;
+        // A simulator app's stdio never reaches `thrum run --ios`, which
+        // launched it detached; the tool reads this file and reports the line.
+        if let Some(path) = &options.warning_out {
+            let tmp = path.with_extension("writing");
+            if std::fs::write(&tmp, format!("{warning}\n")).is_ok() {
+                drop(std::fs::rename(tmp, path));
+            }
+        }
         let _reported = writeln!(std::io::stderr().lock(), "{warning}");
     }
     let cooked = assets.store.clone().map(Into::into);

@@ -799,8 +799,7 @@ impl Game for Hosted {
     fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
-        source.prior_submission.set(prior);
-        source.recycle_picture();
+        source.begin_frame(prior);
         if !edits.settings.is_empty() {
             let mut game = source.game.lock().expect("SDK world");
             for (key, value) in edits.settings {
@@ -821,20 +820,11 @@ impl Game for Hosted {
         let latest = host.last_submission();
         let source = host.source();
         let mut game = source.game.lock().expect("SDK world");
-        let submitted = latest != source.prior_submission.get() && source.picture.is_some();
-        if submitted && let Some(picture) = &source.picture {
-            source.prior_submission.set(latest);
-            game.screen().__picture_submitted();
-            #[cfg(feature = "ui")]
-            if let Some(interface) = &source.interface {
-                interface
-                    .lock()
-                    .expect("SDK interface")
-                    .submitted(game.screen.observed);
-            }
-            game.screen.pending_camera_cuts.clear();
-            game.screen.submitted_camera_character = picture.followed_character;
-        }
+        #[cfg_attr(
+            not(target_os = "macos"),
+            expect(unused_variables, reason = "only the Mac window records submissions")
+        )]
+        let submitted = source.commit_submission(&mut game, latest);
         let wants_pointer = game.wants_pointer();
         let settings = game
             .has_settings()
@@ -1512,11 +1502,41 @@ impl Source {
         }
     }
 
-    #[cfg(all(feature = "ui", target_os = "ios"))]
-    pub(super) fn interface_submitted(&self, now: Duration) {
-        if let Some(interface) = &self.interface {
-            interface.lock().expect("SDK interface").submitted(now);
+    /// Start a host frame: forget the last frame's picture and remember the
+    /// latest submission, so [`Self::commit_submission`] sees only this frame's.
+    pub(super) fn begin_frame(&mut self, prior: Option<u64>) {
+        self.prior_submission.set(prior);
+        self.recycle_picture();
+    }
+
+    /// Commit the picture this frame drew once the host has submitted it:
+    /// the screen's interface swaps in (pauses and input contexts take effect),
+    /// burst lifetimes start, and the camera rig keeps its damping. Every host
+    /// (Mac, web and iOS) calls this after its frame; returns whether a new
+    /// picture was committed.
+    pub(super) fn commit_submission(&self, game: &mut RunningGame, latest: Option<u64>) -> bool {
+        let submitted = latest != self.prior_submission.get() && self.picture.is_some();
+        if submitted && let Some(picture) = &self.picture {
+            self.prior_submission.set(latest);
+            game.screen().__picture_submitted();
+            #[cfg(feature = "ui")]
+            if let Some(interface) = &self.interface {
+                interface
+                    .lock()
+                    .expect("SDK interface")
+                    .submitted(game.screen.observed);
+            }
+            game.screen.pending_camera_cuts.clear();
+            game.screen.submitted_camera_character = picture.followed_character;
         }
+        submitted
+    }
+
+    /// Lock the running game and commit the frame's submission (iOS host).
+    #[cfg(target_os = "ios")]
+    pub(super) fn commit_latest(&self, latest: Option<u64>) -> bool {
+        let mut game = self.game.lock().expect("SDK world");
+        self.commit_submission(&mut game, latest)
     }
 }
 

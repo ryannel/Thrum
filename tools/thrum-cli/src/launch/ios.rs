@@ -383,6 +383,9 @@ fn install_and_launch(
     let mut launch = Command::new("xcrun");
     launch.args(["simctl", "launch", udid, bundle_id]);
     launch.arg("--thrum-entry-out").arg(entry_out);
+    let warning = warning_path(entry_out);
+    drop(fs::remove_file(&warning));
+    launch.arg("--thrum-warning-out").arg(&warning);
     if let Some(resume) = entry_in {
         launch.arg("--thrum-entry-in").arg(resume);
     }
@@ -486,6 +489,26 @@ pub(super) fn run(
                 }
             }
         }
+        report_warning(&entry)?;
         thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// Where the simulator app writes a scene-restart warning (`T0311`), beside
+/// its scene entry record. The app's own stderr never reaches this tool.
+fn warning_path(entry_out: &Path) -> PathBuf {
+    entry_out.with_file_name("restart-warning")
+}
+
+/// Print a warning the relaunched app reported, once, as `thrum run` does on
+/// Mac and web.
+fn report_warning(entry: &Path) -> Result<()> {
+    let path = warning_path(entry);
+    if let Ok(text) = fs::read_to_string(&path) {
+        fs::remove_file(&path)?;
+        for line in text.lines().filter(|line| !line.is_empty()) {
+            writeln!(io::stderr().lock(), "{line}")?;
+        }
+    }
+    Ok(())
 }

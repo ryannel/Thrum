@@ -142,6 +142,40 @@ fn thumb_places_stick_drags_to_edge_turns_with_second_finger_and_hides_on_lift()
 }
 
 #[test]
+fn second_finger_on_the_stick_half_never_turns_heading() {
+    let mut game = arena_game().test().unwrap();
+    game.screen()
+        .touch_viewport([393.0, 852.0], [0.0, 59.0, 0.0, 34.0]);
+    let origin = [110.0_f32, 620.0_f32];
+    game.screen().touch_down(1, origin[0], origin[1]);
+    let radius = game.screen().touch_stick_radius();
+    game.screen()
+        .touch_move(1, origin[0] + radius * 0.5, origin[1]);
+    game.step().unwrap();
+
+    // A palm brush on the stick's own (left) half while the thumb walks,
+    // dragged far sideways, neither turns the heading nor moves the stick.
+    game.screen().touch_down(2, 60.0, 400.0);
+    game.screen().touch_move(2, 180.0, 400.0);
+    game.step().unwrap();
+    let brushed = game.resource::<Sampled>().unwrap();
+    assert_eq!(
+        brushed.heading,
+        Angle::ZERO,
+        "stick-half contact turned heading"
+    );
+    assert!(brushed.walk.x > num(0.45) && brushed.walk.x < num(0.55));
+    assert_eq!(game.screen().touch_stick_position(), Some(origin));
+    game.screen().touch_up(2, 180.0, 400.0);
+
+    // The other half still turns the heading.
+    game.screen().touch_down(3, 280.0, 420.0);
+    game.screen().touch_move(3, 340.0, 420.0);
+    game.step().unwrap();
+    assert_ne!(game.resource::<Sampled>().unwrap().heading, Angle::ZERO);
+}
+
+#[test]
 fn stick_x_axis_scales_with_horizontal_thumb_drag_and_resets_on_lift() {
     let mut game = runner_game().test().unwrap();
     game.screen()

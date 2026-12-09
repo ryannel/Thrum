@@ -316,7 +316,8 @@ impl TouchState {
             return;
         }
         // 3. Look drag on the other half (or anywhere when no stick is bound).
-        if self.has_look_x && self.look.is_none() {
+        //    A second contact on the stick's own half never turns the heading.
+        if self.has_look_x && self.look.is_none() && (!self.has_stick || pos[0] >= midline) {
             self.look = Some((id, pos[0]));
             return;
         }
