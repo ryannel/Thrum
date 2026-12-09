@@ -22,12 +22,12 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "f26a0cdbb16464d2ed2b499da32bf0bdc1ffffd2f6c199a5099c4cb75adc694e",
+      "definitions": "e01e69692a3e0501250194bc73ce70941765d003bbd3ce69cbae90737af76d9c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 6 Must ",
-        "at": "2026-12-09T17:12:40Z"
+        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-09T18:40:27Z"
       }
     },
     "WP2": {
@@ -41,12 +41,12 @@
       "ends_stretch": true
     },
     "WP3": {
-      "definitions": "50189a4d68b9f75c10e654aa6083c424504f02c7055984ecd1a08c1746acc19b",
+      "definitions": "f155b1061930b8392312a3dda9d0e0411423ddc575391103da6dc76afc05ca1c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must ",
-        "at": "2026-12-09T18:11:17Z"
+        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-09T18:40:27Z"
       }
     },
     "WP4": {
@@ -94,11 +94,15 @@
     {
       "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-09T18:11:17Z"
+    },
+    {
+      "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-09T18:40:27Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T18:11:17Z"
+    "at": "2026-12-09T18:40:27Z"
   },
   "design_history": [
     {
