@@ -2350,8 +2350,8 @@
           "statement": "The same sky has dimensional light at noon and low Sun, and darkens with the valley at sunset on Mac",
           "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. At ordinary exposure look toward, across and away from the Sun. Run noon, hold at 10\u00b0, then descend through sunset in fair and broken weather with the ridge and ground in frame. (1) Can you follow light from a warm exposed shoulder into a cooler recess, with the brightest thin rim on the side facing the low Sun? (2) Do thin edges transmit light while thick bodies retain depth, even at the same altitude? (3) Do the sky gaps, terrain shade, mist where present and cloud colour respond to the same Sun through the turn and descent? (4) Do highlights and edges hold in motion without bands, popping or a uniform halo? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP39/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP39-review.md"
         },
@@ -2360,8 +2360,8 @@
           "statement": "The same sky has dimensional light at noon and low Sun, and darkens with the valley at sunset on portable Chrome WebGPU",
           "inspect": "Would this whole sky pass in a shipped high-end game in this view? Record yes or no and the first visible giveaway. At ordinary exposure look toward, across and away from the Sun. Run noon, hold at 10\u00b0, then descend through sunset in fair and broken weather with the ridge and ground in frame. (1) Can you follow light from a warm exposed shoulder into a cooler recess, with the brightest thin rim on the side facing the low Sun? (2) Do thin edges transmit light while thick bodies retain depth, even at the same altitude? (3) Do the sky gaps, terrain shade, mist where present and cloud colour respond to the same Sun through the turn and descent? (4) Do highlights and edges hold in motion without bands, popping or a uniform halo? Independently run the scene. Retain the launch recipe, effective settings, unmarked T2 realtime take with submission times and original-size detail, and identify the playable checkpoint for the owner.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP39/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP39-review.md"
         },
@@ -2369,8 +2369,8 @@
           "id": "WP39.3",
           "statement": "Lighting and aerial perspective preserve the one shared optical path.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP39/WP39.3.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP39-review.md",
           "ask": "On one exposed shoulder and its neighbouring recess, compare fixed-exposure current cloud light, cloud after aerial composition, and final display. Does the difference follow the Sun and path through the same density? Inspect the shadow-only receiver and the view/ground handover for single attenuation and ordered transport. Record the direct-light lookup and update cost alongside the whole view on both targets."

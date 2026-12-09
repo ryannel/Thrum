@@ -124,13 +124,14 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         && max(cloud.bank_noise.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0;
     let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
     let valley_plume_path = WEATHER_SHARED_KEYS && sparse && cloud.light_samples == 0u;
-    let low_sun_env = select(0.0, 1.0 - smoothstep(0.14, 0.36, atmosphere.sun_lux.y), valley_plume_path);
+    let low_sun_env = select(0.0, 1.0 - smoothstep(0.36, 0.62, atmosphere.sun_lux.y), valley_plume_path);
     // Keep an incident horizon direction for the side of the plume at low Sun
     // and after the direct beam sets.
     let toward = mapping.path_border.xyz;
     let upper_direction = normalize(vec3(-toward.x, 1.65, -toward.z));
     var horizon_light = vec4(0.0);
     var high_sky_light = vec4(0.0);
+    var ray_sky = vec4(0.0);
     if ground_plume_path && atmosphere.sun_lux.y < 0.02 {
         let horizon = ground_sky_limit(toward, atmosphere.sun_lux.xyz);
         let after_sunset = 1.0 - smoothstep(-0.015, 0.02, atmosphere.sun_lux.y);
@@ -141,7 +142,10 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         let afterglow = smoothstep(-0.11, -0.02, atmosphere.sun_lux.y);
         let horizon_dir = normalize(vec3(toward.x, 0.06, toward.z));
         horizon_light = vec4(environment_sky_radiance(horizon_dir), low_sun_env * afterglow);
-        high_sky_light = vec4(environment_sky_radiance(upper_direction), low_sun_env);
+        let twilight_cap = 1.0 - smoothstep(-0.01, 0.06, atmosphere.sun_lux.y);
+        if twilight_cap > 0.0 {
+            ray_sky = vec4(environment_sky_radiance(ray), twilight_cap);
+        }
     }
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
@@ -305,9 +309,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                     var vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
                     var sky_depths = vec2(0.0);
                     var high_sky = 0.0;
-                    var valley_ambient = vec4(0.0);
                     var low_solar = solar;
-                    var low_phase = phase;
                     if ground_plume {
                         sky_depths = cloud_plume_sky_depths(point, material_footprint, upper_sigma, twilight);
                         vertical = sky_depths * vec2(2.2, 1.0);
@@ -324,32 +326,16 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         // still comes from the same material extinction.
                         let exposed_fringe = exp(-1.6 * sun_depths.x) * transmission;
                         low_solar *= mix(1.0, exp(-shelter) * (1.0 - 0.24 * exposed_fringe), twilight);
-                    } else if valley_plume && (daylight < 1.0 || !sunlit) {
-                        sky_depths = cloud_plume_sky_depths(point, material_footprint, upper_sigma, twilight);
-                        vertical = sky_depths * vec2(2.2, 1.0);
-                        let relief_weight = (1.0 - smoothstep(22000.0, 48000.0, at)) * refine_light;
-                        valley_ambient = cloud_valley_low_ambient(
-                            point, material_footprint, upper_sigma, sky_depths,
-                            horizon_light, high_sky_light, relief_weight,
-                        );
-                        let billow_relief = valley_ambient.w;
-                        let escape = exp(-mix(0.14, 0.26, twilight) * max(sky_depths.x, 0.25 * sun_depths.x));
-                        diffuse.z *= mix(mix(0.56, 0.40, twilight), 1.0, escape) * mix(0.74, 1.18, billow_relief);
-                        let low_cap = vec2(mix(0.055, 0.28, twilight), mix(0.038, 0.065, twilight));
-                        low_phase = vec3(
-                            phase.xy * inverseSqrt(vec2(1.0) + (phase.xy / low_cap) * (phase.xy / low_cap)),
-                            phase.z,
-                        );
-                        let profile = clamp(upper_sigma / cloud.physical.x, 0.0, 1.0);
-                        let fringe = 1.0 - smoothstep(0.04, 0.48, profile);
-                        let sun_rim = smoothstep(0.93, 0.995, sun_alignment);
-                        let thin_damp = 1.0 - mix(0.62, 0.08, sun_rim) * exp(-1.1 * sun_depths.x) * fringe;
-                        let shelter = (0.09 * sky_depths.x + 0.04 * sun_depths.x) * mix(0.50, 0.85, twilight);
-                        low_solar *= exp(-shelter) * thin_damp;
                     }
                     var source = vec3(0.0);
-                    if daylight < 1.0 || !sunlit {
-                        source = cloud_source_with_diffuse(low_solar,low_phase,sun_depths.x,diffuse.xy,
+                    if valley_plume && (daylight < 1.0 || !sunlit) && low_sun_env > 0.0 {
+                        source = cloud_valley_low_source(
+                            point, material_footprint, at, transmission, solar, phase,
+                            upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight,
+                            horizon_light, ray_sky,
+                        );
+                    } else if daylight < 1.0 || !sunlit {
+                        source = cloud_source_with_diffuse(low_solar,phase,sun_depths.x,diffuse.xy,
                             diffuse.z,vertical,light_angles,at,transmission);
                         if ground_plume && twilight > 0.0 {
                             // Replace only the deck-model ambient. The direct Sun
@@ -359,8 +345,6 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                             }
                             let ambient = cloud_plume_ambient(sky_depths, high_sky, horizon_light, high_sky_light);
                             source += twilight * (ambient - cloud_ambient_light(vertical));
-                        } else if valley_plume && low_sun_env > 0.0 {
-                            source += low_sun_env * (valley_ambient.rgb - cloud_ambient_light(vertical));
                         }
                         if WEATHER_SHARED_KEYS && placed.x == 0.0 && sunlit {
                             let high_sun = smoothstep(0.28, 0.65, mapping.path_border.y);

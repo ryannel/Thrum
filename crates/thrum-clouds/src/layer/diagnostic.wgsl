@@ -19,6 +19,21 @@ fn observe() {
     observation[6]=vec4(phase.xy,cloud.scattering.xy);
     let sun_base=sun_irradiance(vec3(camera.x,cloud.heights.x,camera.z));
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
+    let valley_plume = WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && cloud.light_samples == 0u;
+    let twilight = 1.0 - smoothstep(0.045, 0.22, atmosphere.sun_lux.y);
+    let low_sun_env = select(0.0, 1.0 - smoothstep(0.36, 0.62, atmosphere.sun_lux.y), valley_plume);
+    let toward = mapping.path_border.xyz;
+    var horizon_light = vec4(0.0);
+    var ray_sky = vec4(0.0);
+    if low_sun_env > 0.0 {
+        let afterglow = smoothstep(-0.11, -0.02, atmosphere.sun_lux.y);
+        let horizon_dir = normalize(vec3(toward.x, 0.06, toward.z));
+        horizon_light = vec4(environment_sky_radiance(horizon_dir), low_sun_env * afterglow);
+        let twilight_cap = 1.0 - smoothstep(-0.01, 0.06, atmosphere.sun_lux.y);
+        if twilight_cap > 0.0 {
+            ray_sky = vec4(environment_sky_radiance(ray), twilight_cap);
+        }
+    }
     var distance=max(0.0,(cloud.heights.x-camera.y)/ray.y);
     let end=min(cloud.heights.w,(cloud.heights.y-camera.y)/ray.y);
     var count=0u;
@@ -27,13 +42,35 @@ fn observe() {
         let step=min(end-distance,max(cloud.heights.z,distance*0.002));
         let at=distance+step*0.5;
         let point=air_camera+ray*at;
-        let column=cloud_full_column(point,at/f32(textureDimensions(transport).y));
-        let sigma=cloud_density(point,at/f32(textureDimensions(transport).y));
+        let footprint=at/f32(textureDimensions(transport).y);
+        let column=cloud_full_column(point,footprint);
+        let sigma=cloud_density(point,footprint);
         if sigma>0.0 {
             let world=camera+ray*at;
-            let sun_depths=cloud_local_sun(point,world,at,at/f32(textureDimensions(transport).y),sun_alignment,false);
             let solar=mix(sun_base,sun_top,clamp((point.y-cloud.heights.x)/(cloud.heights.y-cloud.heights.x),0.0,1.0));
-            let source=cloud_source(solar,phase,sun_depths,column.yz,light_angles,at,transmission);
+            var sun_depths=vec2(0.0);
+            var source=vec3(0.0);
+            if valley_plume {
+                let material_footprint = max(footprint, 0.5 * step);
+                let refine_light = smoothstep(0.012, 0.08, transmission);
+                let daylight = smoothstep(0.38, 0.65, mapping.path_border.y);
+                sun_depths = cloud_valley_low_sun(point, world, material_footprint, at, twilight, refine_light);
+                if daylight < 1.0 || !any(solar > vec3(0.0)) {
+                    source = cloud_valley_low_source(
+                        point, material_footprint, at, transmission, solar, phase,
+                        sigma, sun_depths.x, column.yz, sun_alignment, twilight,
+                        horizon_light, ray_sky,
+                    );
+                }
+                if daylight > 0.0 && any(solar > vec3(0.0)) {
+                    let heaped = cloud_daylight_source(point, world, material_footprint,
+                        at, transmission, solar, phase, sigma, 0.0);
+                    source = mix(source, heaped, daylight);
+                }
+            } else {
+                sun_depths=cloud_local_sun(point,world,at,footprint,sun_alignment,false);
+                source=cloud_source(solar,phase,sun_depths,column.yz,light_angles,at,transmission);
+            }
             let segment=cloud_beer(sigma,sigma*source,step);
             let air=environment_aerial(world,vec2(0.5));
             let offset=8u+count*8u;

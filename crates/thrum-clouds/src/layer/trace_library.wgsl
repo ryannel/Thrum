@@ -126,23 +126,24 @@ fn cloud_plume_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance:
 
 // Fast, billow-resolving Sun path for the sparse valley sky at low Sun.
 // The first two taps read full density to carve crowns, rims and crevices;
-// the outer three taps read coarse lobe density and hand off at the exact
-// endpoint to the shared Sun-path product with grazing key-plane filtering.
+// the outer four taps read coarse lobe density across up to 3.2 km of the
+// grazing chord and hand off at the exact endpoint to the shared Sun-path
+// product with grazing key-plane filtering.
 fn cloud_valley_low_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32,
                         twilight: f32, refine: f32) -> vec2<f32> {
     let path = mapping.path_border.xyz;
-    let local = (1.0 - smoothstep(22000.0, 48000.0, distance)) * refine;
+    let local = (1.0 - smoothstep(24000.0, 52000.0, distance)) * refine;
     let extent = max(0.0, cloud.heights.y - point.y);
-    let reach = local * min(mix(520.0, 1480.0, twilight), extent / path.y);
+    let reach = local * min(mix(900.0, 3200.0, twilight), extent / path.y);
     var front = 0.0;
     if reach > 0.0 {
-        let bounds = array<f32, 6>(0.0, 0.055, 0.16, 0.34, 0.62, 1.0);
-        for (var tap = 0u; tap < 5u; tap++) {
+        let bounds = array<f32, 7>(0.0, 0.03, 0.09, 0.21, 0.42, 0.68, 1.0);
+        for (var tap = 0u; tap < 6u; tap++) {
             let start = bounds[tap] * reach;
             let step = (bounds[tap + 1u] - bounds[tap]) * reach;
             let at = point + path * (start + 0.5 * step);
             if tap < 2u {
-                front += step * cloud_density(at, max(footprint, 0.30 * step));
+                front += step * cloud_density(at, max(footprint, 0.28 * step));
             } else {
                 let tap_footprint = max(footprint, 0.5 * step);
                 front += step * (cloud_coarse_column(at, tap_footprint).x + cloud_placed(at, tap_footprint).x);
@@ -167,42 +168,90 @@ fn cloud_valley_low_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, dist
     return vec2(toward, toward + max(0.0, tail.y - tail.z));
 }
 
-// Smooth volumetric sky-access and billow-relief probe for the sparse valley
-// at low Sun and twilight. Averaging three rising directions with near-billow
-// and broad-escape terms avoids horizontal two-tone steps while carving real
-// creases between exposed shoulders and sheltered recesses.
-fn cloud_valley_low_ambient(point: vec3<f32>, footprint: f32, sigma: f32,
-                            sky_depths: vec2<f32>, horizon: vec4<f32>,
-                            high_sky_light: vec4<f32>, refine: f32) -> vec4<f32> {
+// Unified multi-scale low-Sun, sunset, and twilight lighting for the sparse
+// valley sky. Preserves the shared optical path: direct and multi-scale
+// scatter decay smoothly over the committed Sun optical depth, the brightest
+// thin rim stays within a few degrees of the Sun disc, and ambient sky/ground
+// fill always attenuates with optical depth through the committed density.
+fn cloud_valley_low_source(point: vec3<f32>, footprint: f32, distance: f32,
+                           transmission: f32, solar: vec3<f32>, phases: vec3<f32>,
+                           extinction: f32, sun_depth: f32, column_depths: vec2<f32>,
+                           sun_alignment: f32, twilight: f32,
+                           horizon_light: vec4<f32>, ray_sky: vec4<f32>) -> vec3<f32> {
     let direction = mapping.path_border.xyz;
     let across = vec3(direction.z, 0.0, -direction.x);
-    var sky_open = 0.36;
+    let relief_weight = (1.0 - smoothstep(26000.0, 52000.0, distance))
+        * smoothstep(0.004, 0.04, transmission);
+    var sky_access = 0.34;
     var billow_relief = 0.55;
-    if refine > 0.0 {
-        let up = vec3(0.0, 0.62, 0.0);
+    if relief_weight > 0.0 {
+        let up = vec3(0.0, 0.58, 0.0);
         let left = cloud_sky_depth(point, normalize(up + across), footprint);
         let right = cloud_sky_depth(point, normalize(up - across), footprint);
-        let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, 0.42, -direction.z)), footprint);
+        let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, 0.38, -direction.z)), footprint);
         let escape = (cloud_sky_open(left) + cloud_sky_open(right) + cloud_sky_open(lee)) / 3.0;
         let side_min = min(left.x, right.x);
         let near_avg = (left.x + right.x + lee.x) / 3.0;
-        let slope = (sigma - mix(near_avg, side_min, 0.35)) / max(sigma, 0.10 * cloud.physical.x);
+        let slope = (extinction - mix(near_avg, side_min, 0.35)) / max(extinction, 0.10 * cloud.physical.x);
         let shoulder = smoothstep(-0.35, 0.72, slope);
-        sky_open = mix(sky_open, escape, refine);
-        billow_relief = mix(billow_relief, shoulder, refine);
+        sky_access = mix(sky_access, escape, relief_weight);
+        billow_relief = mix(billow_relief, shoulder, relief_weight);
     }
+    let sky_depths = cloud_plume_sky_depths(point, footprint, extinction, twilight);
+    let g = cloud.erosion.z;
+    let depth_above = max(column_depths.x, sky_depths.x);
+    let depth_below = max(column_depths.y, sky_depths.y);
+    // Two-stream diffuse transmittance through the committed density field.
+    let col_upper_t = 1.0 / (1.0 + 0.75 * (1.0 - g) * depth_above);
+    let col_lower_t = 1.0 / (1.0 + 0.75 * (1.0 - g) * depth_below);
+    let relief = mix(0.36, 1.34, billow_relief);
+
+    // Keep the brightest thin rim within a few degrees of the Sun disc
+    // (~2.3..7.2 deg) rather than a uniform 360-degree silhouette halo.
+    let sun_rim = smoothstep(0.992, 0.9992, sun_alignment);
+    let phase_cap = vec2(mix(0.040, 0.11, twilight * sun_rim),
+                         mix(0.034, 0.044, twilight * sun_rim));
+    let capped_xy = phases.xy
+        * inverseSqrt(vec2(1.0) + (phases.xy / phase_cap) * (phases.xy / phase_cap));
+    let beam = cloud_solar_beam(vec3(capped_xy, phases.z), sun_depth, cloud.scattering.xyz);
+
+    let profile = clamp(extinction / cloud.physical.x, 0.0, 1.0);
+    let fringe = 1.0 - smoothstep(0.035, 0.55, profile);
+    let thin_damp = 1.0 - mix(0.84, 0.18, sun_rim) * exp(-0.95 * sun_depth) * fringe;
+
+    // Multi-scale exponential scattering grades smoothly across grazing chords
+    // (tau_sun = 0..60) without a cel-shaded contour step.
+    let scatter = 0.0010
+        + (0.015 * exp(-0.028 * sun_depth) + 0.022 * exp(-0.13 * sun_depth))
+            * (0.18 + 0.82 * sky_access) * relief
+        + 0.024 * exp(-0.48 * sun_depth) * thin_damp * mix(0.55, 1.15, billow_relief);
+
     let hemispheric = cloud_ambient[0].rgb;
     let luminance = vec3(0.2126, 0.7152, 0.0722);
-    let low_sky = 0.11 * horizon.rgb;
-    let cap = 1.35 * dot(luminance, hemispheric);
-    let side = low_sky * min(1.0, cap / max(dot(luminance, low_sky), 1e-8));
-    let sun_open = exp(-0.20 * sky_depths.x);
-    let high_tint = min(0.55 * high_sky_light.rgb, 1.15 * hemispheric);
-    let upper = mix(hemispheric, max(hemispheric, high_tint), 0.65 * high_sky_light.w);
-    let sky = (0.38 + 0.56 * sky_open * mix(0.76, 1.18, billow_relief)) * upper
-        + sun_open * mix(0.18 * hemispheric, side, horizon.w);
-    let lower = cloud_ambient[1].rgb * (0.34 / (1.0 + 0.55 * sky_depths.y)) * mix(0.80, 1.10, billow_relief);
-    return vec4(sky + lower, billow_relief);
+    let low_sky = 0.10 * horizon_light.rgb;
+    let side_cap = 0.85 * dot(luminance, hemispheric);
+    let side = low_sky * min(1.0, side_cap / max(dot(luminance, low_sky), 1e-8));
+    let sun_open = exp(-0.26 * sky_depths.x) * col_upper_t;
+
+    let local_sky = (0.14 + 0.78 * sky_access) * relief;
+    let upper_factor = col_upper_t * mix(0.55, local_sky, relief_weight);
+    let lower_factor = col_lower_t
+        * mix(0.35, (0.12 + 0.34 * sky_access) * mix(0.62, 1.18, billow_relief), relief_weight);
+    var ambient = upper_factor * hemispheric
+        + lower_factor * cloud_ambient[1].rgb
+        + sun_open * side * horizon_light.w * mix(0.45, 1.15, billow_relief);
+
+    // At twilight, cap distant/unlit ambient luminance against the local sky
+    // along the view ray so horizon banks never glow cyan-cream above the sky.
+    if ray_sky.w > 0.0 {
+        let distant = smoothstep(18000.0, 42000.0, distance);
+        let sky_cap = mix(0.72, 0.42, distant) * dot(luminance, ray_sky.rgb);
+        let amb_lum = dot(luminance, ambient);
+        let scale = min(1.0, sky_cap / max(amb_lum, 1e-8));
+        ambient = mix(ambient, ambient * scale, ray_sky.w);
+    }
+
+    return solar * (beam * thin_damp + scatter) + ambient;
 }
 
 // Six balanced offsets in the plane across the Sun ray.

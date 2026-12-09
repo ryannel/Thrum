@@ -296,4 +296,181 @@ fn lighting_stage_snapshots() {
             std::fs::write(path.join("mapping.txt"), origins.join("\n")).expect("mapping snapshot");
         }
     }
+    valley_plume_stage_comparison();
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "fixed fixture coordinates and non-negative sample counts narrow to shader precision"
+)]
+fn valley_plume_stage_comparison() {
+    let Some(thrum_test_support::Opened {
+        gpu, device, queue, ..
+    }) = thrum_test_support::open(
+        "valley plume stage comparison",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    )
+    else {
+        return;
+    };
+    let caps = thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    let state = State::new(
+        thrum_cloud_model::Parameters {
+            coverage: 0.40,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        5.0,
+        0,
+    )
+    .expect("static weather");
+    let c = config();
+    let field = Field::new(c.seed, c.model, c.types.clone())
+        .expect("plume field")
+        .with_heaped_form(HeapedForm::Plumes);
+    let mut centre = [0.0; 2];
+    let mut thickest = 0.0;
+    for x in -20..20 {
+        for z in -20..20 {
+            let p = [f64::from(x) * 250.0, f64::from(z) * 250.0];
+            let column = field.column(p, 0.0, state.parameters());
+            if column.optical_depth > thickest {
+                thickest = column.optical_depth;
+                centre = p;
+            }
+        }
+    }
+    assert!(thickest > 10.0, "occupied plume bank");
+    let column = field.column(centre, 0.0, state.parameters());
+    let shared_altitude = 1600.0 + (column.top - 1600.0) * 0.65;
+    // Walk +Z (toward the Sun) to find the sunward shoulder that still has dense cloud at shared_altitude.
+    let mut sunward_dz = 0.0_f64;
+    for step in 1..=20 {
+        let dz = f64::from(step) * 100.0;
+        let c_edge = field.column([centre[0], centre[1] + dz], 0.0, state.parameters());
+        if c_edge.optical_depth > 8.0 && c_edge.top > shared_altitude + 250.0 {
+            sunward_dz = dz;
+        } else {
+            break;
+        }
+    }
+    let shoulder_dz = (sunward_dz - 250.0).max(100.0);
+    // Sun from +Z; two parallel perpendicular rays (from +X) have identical view direction,
+    // altitude, range, and aerial perspective, isolating exposed shoulder vs. sheltered recess.
+    for (label, elevation) in [("10deg", 10.0_f64), ("1deg-sunset", 1.0_f64)] {
+        let sun = [
+            0.0,
+            elevation.to_radians().sin(),
+            elevation.to_radians().cos(),
+        ];
+        let mut results = Vec::new();
+        for (probe_name, dz) in [
+            ("exposed-shoulder", shoulder_dz),
+            ("sheltered-recess", -300.0_f64),
+        ] {
+            let target = [centre[0], shared_altitude, centre[1] + dz];
+            let camera = [centre[0] + 3200.0, 280.0, centre[1] + dz];
+            let shade = Shade::new(config())
+                .expect("shade")
+                .with_heaped_form(HeapedForm::Plumes)
+                .with_sky(crate::SkyProfile {
+                    extent: [258, 258],
+                    step: 42.0,
+                    light_samples: 0,
+                    refresh_stride: 1,
+                })
+                .expect("sky");
+            shade
+                .input()
+                .publish(Arc::new(state.clone()))
+                .expect("weather");
+            let textures = Arc::new(Mutex::new(None));
+            let buffers = Arc::new(Mutex::new(None));
+            let observed = Observed {
+                probe: None,
+                shade,
+                output: Arc::clone(&textures),
+                buffers: Arc::clone(&buffers),
+            };
+            pollster::block_on(fixture::run(
+                &device,
+                &caps,
+                &queue,
+                Box::new(observed),
+                camera.map(|v| v as f32),
+                target.map(|v| v as f32),
+                sun.map(|v| v as f32),
+            ));
+            let bytes = {
+                let locked = buffers.lock().expect("buffers");
+                let b = &locked.as_ref().expect("prepared")[0];
+                thrum_test_support::readback::buffer(&device, &queue, b, ..)
+            };
+            let vec4 = |idx: usize| -> [f32; 4] {
+                let o = idx * 16;
+                [
+                    f32::from_le_bytes(bytes[o..o + 4].try_into().unwrap()),
+                    f32::from_le_bytes(bytes[o + 4..o + 8].try_into().unwrap()),
+                    f32::from_le_bytes(bytes[o + 8..o + 12].try_into().unwrap()),
+                    f32::from_le_bytes(bytes[o + 12..o + 16].try_into().unwrap()),
+                ]
+            };
+            let scale = vec4(0)[3];
+            let sky = vec4(3);
+            let count = vec4(7)[0] as usize;
+            assert!(count > 0, "{label} {probe_name} ray crosses plume");
+            let mut pre = [0.0_f64; 3];
+            let mut post = [0.0_f64; 3];
+            let mut trans = 1.0_f64;
+            let mut tau_v = 0.0_f64;
+            let mut w_stau = 0.0_f64;
+            let mut w_sum = 0.0_f64;
+            for i in 0..count {
+                let base = 8 + i * 8;
+                let s = vec4(base + 1);
+                let seg = vec4(base + 5);
+                let air_t = vec4(base + 6);
+                let air_s = vec4(base + 7);
+                let removed = trans * (1.0 - f64::from(seg[3]));
+                w_stau += removed * f64::from(s[1]);
+                w_sum += removed;
+                tau_v += f64::from(s[0]) * f64::from(s[2]);
+                for c in 0..3 {
+                    pre[c] += trans * f64::from(seg[c]);
+                    post[c] += trans
+                        * (f64::from(seg[c]) * f64::from(air_t[c])
+                            + (1.0 - f64::from(seg[3])) * f64::from(air_s[c]));
+                }
+                trans *= f64::from(seg[3]);
+            }
+            let lum = |v: [f64; 3]| 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+            let pre_lin = pre.map(|v| v * f64::from(scale));
+            let post_lin = post.map(|v| v * f64::from(scale));
+            let disp_lin = std::array::from_fn::<f64, 3, _>(|c| {
+                (f64::from(sky[c]) * trans + post[c]) * f64::from(scale)
+            });
+            let mean_stau = w_stau / w_sum.max(1e-8);
+            println!(
+                "valley_plume {label} {probe_name}: alt={shared_altitude:.1}m samples={count} tau_v={tau_v:.2} T={trans:.4} mean_sun_tau={mean_stau:.2} pre_Y={:.4} post_Y={:.4} disp_Y={:.4} pre_rgb=({:.3},{:.3},{:.3}) post_rgb=({:.3},{:.3},{:.3})",
+                lum(pre_lin),
+                lum(post_lin),
+                lum(disp_lin),
+                pre_lin[0],
+                pre_lin[1],
+                pre_lin[2],
+                post_lin[0],
+                post_lin[1],
+                post_lin[2],
+            );
+            results.push((lum(pre_lin), lum(post_lin), lum(disp_lin), mean_stau));
+        }
+        assert!(
+            results[0].0 > results[1].0 && results[0].1 > results[1].1,
+            "{label}: exposed shoulder must be brighter than sheltered recess at the same altitude"
+        );
+    }
 }
