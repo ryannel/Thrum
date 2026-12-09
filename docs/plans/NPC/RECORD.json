@@ -1,10 +1,10 @@
 {
   "module": "NPC",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/NPC/design-review.md",
-    "commit": "18b9b226f475d547db8f0f0ce2a646e4653a4068",
-    "hash": "f6824b5f73093372df4b0e6793c1cc8fcefb13ce0ffce87dd157860572909a1f",
+    "commit": "c48bfb5356cf50e98d06ebca3dcb21f74e684cb3",
+    "hash": "f25f8e2b0d0011448087c194517e0cc0f90770e0e49a526cd4d264bfb7f9948e",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,21 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 2295819,
-      "output": 25104,
+      "cached": 13880992,
+      "output": 120731,
       "turns": 1
     },
-    "at": "2026-12-09T17:33:00Z",
-    "items_owed": [
-      "WP2",
-      "WP3",
-      "WP4",
-      "WP5",
-      "WP6",
-      "WP7",
-      "WP8",
-      "WP9"
-    ]
+    "at": "2026-12-09T18:28:26Z"
   },
   "work_packages": {
     "WP1": {
@@ -153,6 +143,36 @@
         "turns": 1
       },
       "at": "2026-12-09T16:55:58Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/NPC/design-review-2.md",
+      "commit": "18b9b226f475d547db8f0f0ce2a646e4653a4068",
+      "hash": "f6824b5f73093372df4b0e6793c1cc8fcefb13ce0ffce87dd157860572909a1f",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 2295819,
+        "output": 25104,
+        "turns": 1
+      },
+      "at": "2026-12-09T17:33:00Z",
+      "items_owed": [
+        "WP2",
+        "WP3",
+        "WP4",
+        "WP5",
+        "WP6",
+        "WP7",
+        "WP8",
+        "WP9"
+      ]
     }
   ]
 }
