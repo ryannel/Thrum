@@ -286,6 +286,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 - NAVIGATION assumes: WP2's valley gets its obstacles from a navigation selection in the proving ground: solid bank boulders, a stand of solid posts standing in for tree trunks, a fallen-log gate and the deep river closed to walkers. Real trees become obstacles only when a module makes them solid, which no plan does yet. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: Recast's method is ported into the rules profile under its zlib licence, with a provenance record. No navigation crate is taken as a dependency. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in SIM-3D. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: a nav link is declared by the scene and never found by the engine, and a rule may close and open one as it does a gate. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: navigation in a streamed world follows the regions that are loaded and never asks for one. A walker at the edge of the loaded world may wait a tick or more for its tile when the next region arrives, and WP5 records how long. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered, and the navigation overlay is not drawn over a 2D game until a 2D game asks. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: WP3 to WP6 were given items before WP1, WP2 and the SDK's three small games (GAME-SDK WP35) were built, at the lead's task of 9 December 2026. WP3 waits for GAME-SDK WP35, so a planner can still change them from what those find. WP6 waits for a 2D game that asks. ([plan](NAVIGATION/PLAN.md))
 - NPC assumes: a game writes its characters' decisions in Rust. The engine ships no behaviour-tree runtime, visual editor, planner or script language. ([plan](NPC/PLAN.md))
 - NPC assumes: how much simulation a character gets depends on its distance to points of interest in the world, normally players' characters, and never on a camera. ([plan](NPC/PLAN.md))
 - NPC assumes: characters trained by machine learning and characters driven by a language model are not part of this. ([plan](NPC/PLAN.md))
@@ -353,6 +357,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Navigation mesh (the planner chose the established term)
 - A name in the glossary waits for your agreement: Nav agent (the planner chose the qualified form)
 - A name in the glossary waits for your agreement: Nav tile (the planner chose the name)
+- A name in the glossary waits for your agreement: Nav link (the planner chose the name)
 - A name in the glossary waits for your agreement: Local avoidance (the planner chose the established term)
 - A name in the glossary waits for your agreement: Smart object (the planner chose the established term)
 - A name in the glossary waits for your agreement: Percept (the planner chose the name)
@@ -511,6 +516,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP2 of 3 · Not Started |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
-| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; the owner's approval of the design for every work package | WP3 of 6 · Waiting: For Planning |
+| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; GAME-SDK WP35 for WP3; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package | WP1 of 6 · Parked |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 for the herd in the valley; SIM-3D WP6 for rivals on a course; the owner's approval of the design for every work package | WP2 of 9 · Waiting: For Planning |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package | WP1 of 7 · Parked |
