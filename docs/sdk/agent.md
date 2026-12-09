@@ -77,6 +77,8 @@ list of nested field names.
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |
+| `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
+| `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
 
 `group` uses `by` of `prefab` or `component` with `name`, or
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,

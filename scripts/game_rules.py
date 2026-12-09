@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 
@@ -283,6 +284,9 @@ class Rules:
 
     def check_isolated(self, workspace, build_directory, profile, art, outcomes):
         manifest = workspace / "Cargo.toml"
+        lock = ROOT / "Cargo.lock"
+        if lock.is_file():
+            shutil.copyfile(lock, workspace / "Cargo.lock")
         manifest.write_text('[workspace]\n[package]\nname = "checked-game-rules"\n'
                             'version = "0.0.0"\nedition = "2024"\n'
                             '[dependencies]\nthrum = { package = '

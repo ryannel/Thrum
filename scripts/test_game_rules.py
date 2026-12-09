@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,7 @@ class ExternalRules(unittest.TestCase):
         self.root = self.source / "lib.rs"
         self.rules = self.source / "rules.rs"
         self.manifest = self.game / "Cargo.toml"
+        shutil.copyfile(ROOT / "Cargo.lock", self.game / "Cargo.lock")
         self.manifest.write_text("[workspace]\n" + MANIFEST + "[dependencies]\n" + THRUM)
         self.root.write_text("mod rules;\n" + BODY)
         self.rules.write_text(SCORE)
