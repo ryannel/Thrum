@@ -21,7 +21,10 @@
       "cost_usd": 0.586342,
       "turns": 1
     },
-    "at": "2026-12-09T22:02:43Z"
+    "at": "2026-12-09T22:02:43Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -53,12 +56,12 @@
       }
     },
     "WP4": {
-      "definitions": "eed095ac4ddbe64e62b1446293e5d76848025f873601569eb246152de6bb9164",
+      "definitions": "72947a99a5fd02fa81884c5b3f31b7c477e96959bbfa47c0371421da3703747f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
-        "at": "2026-12-09T17:47:48Z"
+        "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-09T22:17:42Z"
       }
     },
     "WP5": {
@@ -79,6 +82,15 @@
         "at": "2026-12-09T18:11:17Z"
       },
       "ends_stretch": true
+    },
+    "WP7": {
+      "definitions": "b96868f398a8354eb69dfb8cc4cd3e69f97138524319df17b7cc259c941e5d68",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names the",
+        "at": "2026-12-09T22:17:42Z"
+      }
     }
   },
   "tasks": [
@@ -105,11 +117,15 @@
     {
       "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands cleanly, without planning every feature. Six agents (Claude Opus 5.5 high) each wrote a real game against GAME-SDK, NAVIGATION, NPC and ANIMATION designs: tmp/sdk-dogfood-ai/{wildlife-3d,stealth-3d,colony-2d,racer-online,horde-coop-3d,town-life-3d}/ with REPORT.md each, and // SDK:, // SDK guess:, // SDK ext: markers in the code. Read all six reports and weigh the frictions across games (recurring ones first; examples: area costs and query filters with nav gates for doors; flow fields that rebuild per tick on a flat grid; an engine-owned route/path-following component; dormant entities with stale positions and no game-side dormancy reasons; entity colliders joining level collision; world seat limits versus AI rivals; per-player control versus engine-moved vehicles). Revise the GAME-SDK, NAVIGATION, NPC and ANIMATION designs (and ARCHITECTURE track 10 where it changes) so the base shape is right and each later feature has a named clean expansion point; settle the SDK AI surface that GAME-SDK WP35 was to choose. Do not plan every feature. Record which report finding each change answers. The game-AI track stays parked until the owner approves it.",
       "at": "2026-12-09T21:47:13Z"
+    },
+    {
+      "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-09T22:17:42Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T21:47:13Z"
+    "at": "2026-12-09T22:17:42Z"
   },
   "design_history": [
     {
