@@ -4516,24 +4516,32 @@
         "at": "2026-12-08T19:50:05Z"
       },
       "ready_for_review": {
-        "commit": "98946250210050966d3905d9e302b16b63123d85",
-        "checked": "98946250210050966d3905d9e302b16b63123d85",
-        "at": "2026-12-09T17:11:18Z",
-        "host": "antigravity",
-        "model": "gemini-4-neon",
+        "commit": "111af82b2a55b9d9234c4b31337a00d0d1f9bee5",
+        "checked": "111af82b2a55b9d9234c4b31337a00d0d1f9bee5",
+        "at": "2026-12-09T21:45:23Z",
+        "reused": [
+          "WP7.1"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
         "effort": "medium",
-        "observed": {},
-        "cli": null,
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
         "path": "headless",
         "usage": {
-          "cached": 115252600,
-          "output": 454488,
+          "input": 4492,
+          "cached": 1064194,
+          "output": 2352,
+          "cost_usd": 4.666168,
           "turns": 2
         },
         "session_usage": {
-          "input": 0,
-          "cached": 115252600,
-          "output": 454488,
+          "input": 4492,
+          "cached": 1064194,
+          "output": 2352,
+          "cost_usd": 4.666168,
           "turns": 2
         }
       }

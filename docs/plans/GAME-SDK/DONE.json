@@ -1650,7 +1650,7 @@
     {
       "id": "WP7",
       "name": "A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Brawl Stars and Sky: Children of the Light virtual touch controls: the stick appears where the thumb first lands on its half of the screen, scales cleanly with the viewport while staying clear of safe areas across rotation, and disappears on release while touch buttons fire their actions without leaking touches underneath.",
       "depends_on": [
         "GAME-UI:WP6"
