@@ -71,6 +71,18 @@ pub(super) fn build_app(
     let lib_name = text(target, "name")?.replace('-', "_");
     let pkg_name = text(cargo.game, "name")?;
 
+    let (rlib, links) = build_ios_rlib(cargo, pkg_name, digest, dev)?;
+    fs::create_dir_all(work)?;
+    let staticlib = link_ios_staticlib(cargo, &lib_name, &rlib, &links, work)?;
+    package_ios_app(pkg_name, &staticlib, work)
+}
+
+fn build_ios_rlib(
+    cargo: &Cargo<'_>,
+    pkg_name: &str,
+    digest: &str,
+    dev: bool,
+) -> Result<(PathBuf, std::collections::BTreeSet<String>)> {
     let mut build = cargo.command("build");
     cargo.assets.apply(&mut build);
     build
@@ -95,21 +107,19 @@ pub(super) fn build_app(
         let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
         build.args(["--features", &format!("{name}/dev")]);
     }
-    {
-        let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
-            .into_iter()
-            .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
-            .map(|path| -> Result<_> {
-                let relative = path
-                    .strip_prefix(cargo.directory)?
-                    .to_str()
-                    .ok_or("non-UTF-8 content path")?
-                    .replace(std::path::MAIN_SEPARATOR, "/");
-                Ok((relative, fs::read_to_string(path)?))
-            })
-            .collect::<Result<_>>()?;
-        build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
-    }
+    let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        .map(|path| -> Result<_> {
+            let relative = path
+                .strip_prefix(cargo.directory)?
+                .to_str()
+                .ok_or("non-UTF-8 content path")?
+                .replace(std::path::MAIN_SEPARATOR, "/");
+            Ok((relative, fs::read_to_string(path)?))
+        })
+        .collect::<Result<_>>()?;
+    build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
 
     let artifacts = messages(&mut build)?;
     let mut links = std::collections::BTreeSet::new();
@@ -149,8 +159,16 @@ pub(super) fn build_app(
         }
     }
     let rlib = rlib.ok_or("Cargo did not emit an .rlib for the iOS simulator build")?;
+    Ok((rlib, links))
+}
 
-    fs::create_dir_all(work)?;
+fn link_ios_staticlib(
+    cargo: &Cargo<'_>,
+    lib_name: &str,
+    rlib: &Path,
+    links: &std::collections::BTreeSet<String>,
+    work: &Path,
+) -> Result<PathBuf> {
     let shim_rs = work.join("ios_shim.rs");
     fs::write(
         &shim_rs,
@@ -173,7 +191,7 @@ pub(super) fn build_app(
             "--extern",
         ])
         .arg(format!("{lib_name}={}", rlib.display()));
-    for link in &links {
+    for link in links {
         rustc.args(["-L", link]);
     }
     rustc
@@ -189,7 +207,10 @@ pub(super) fn build_app(
         )
         .into());
     }
+    Ok(staticlib)
+}
 
+fn package_ios_app(pkg_name: &str, staticlib: &Path, work: &Path) -> Result<(PathBuf, String)> {
     let sdk_out = Command::new("xcrun")
         .args(["--sdk", "iphonesimulator", "--show-sdk-path"])
         .output()?;
@@ -266,7 +287,7 @@ pub(super) fn build_app(
         ])
         .arg(&cache)
         .arg(&swift_main)
-        .arg(&staticlib)
+        .arg(staticlib)
         .args([
             "-framework",
             "UIKit",

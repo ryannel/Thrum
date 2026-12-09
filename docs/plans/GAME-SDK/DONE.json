@@ -1650,7 +1650,7 @@
     {
       "id": "WP7",
       "name": "A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Brawl Stars and Sky: Children of the Light virtual touch controls: the stick appears where the thumb first lands on its half of the screen, scales cleanly with the viewport while staying clear of safe areas across rotation, and disappears on release while touch buttons fire their actions without leaking touches underneath.",
       "depends_on": [
         "GAME-UI:WP6"
@@ -1661,8 +1661,8 @@
           "statement": "In a windowless game whose action map binds Stick, Axis, Button and Heading to Touch::stick(), Touch::stick_x(), Touch::button(..) and Touch::look_x(), scripted touches prove that a thumb landing on the stick's half places the stick there, dragging fills the stick up to its edge and no further, a second finger on the other half turns the heading while the first still walks, lifting the thumb releases and hides the stick, and a touch on a drawn button presses its action and nothing under it. Guard: merge-tier CPU scripted-touch tests.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^touch_controls::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7.1.log"
         },
         {
           "id": "WP7.2",
@@ -1671,8 +1671,8 @@
           "lock": "simulator",
           "inspect": "First, of the whole: would the drawn touch stick and buttons on the iPhone screen pass in a shipped mobile action game such as Brawl Stars or Sky: Children of the Light (judging function and layout only on the simulator)? 1. Does the stick appear centered where the thumb landed, show thumb deflection within its ring, and disappear once the thumb lifts? 2. Across portrait and both landscape rotations, do the stick, buttons and HUD keep clear of the status bar, dynamic island/notch and home indicator safe areas? 3. Does the tools page beside the simulator list the running app's entities and reflect its dev edit in the next simulator capture?",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7-evidence.md",
           "verdict": "",
           "review": ""
         },
@@ -1683,8 +1683,8 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the responsive touch controls in the mobile browser viewport pass against Brawl Stars or Sky: Children of the Light? 1. Do the stick and buttons scale legibly across portrait and landscape viewports and stay clear of the safe-area insets? 2. In motion, does the character walk while the second finger turns heading, with the stick ring appearing on touch-down and vanishing cleanly on lift?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7-evidence.md",
           "verdict": "",
           "review": ""
         }

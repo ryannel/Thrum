@@ -32,6 +32,10 @@ struct Sampled {
     moved: Vec2,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rules receive Inputs and ResMut by value"
+)]
 fn record_arena(inputs: Inputs<'_, ArenaControls>, mut sampled: ResMut<'_, Sampled>) {
     let map = inputs.of(Player::FIRST);
     sampled.walk = Vec2::from(map.walk);
@@ -49,6 +53,10 @@ fn record_arena(inputs: Inputs<'_, ArenaControls>, mut sampled: ResMut<'_, Sampl
     sampled.moved += map.walk * num(0.5);
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rules receive Inputs and ResMut by value"
+)]
 fn record_runner(inputs: Inputs<'_, RunnerControls>, mut sampled: ResMut<'_, Sampled>) {
     let map = inputs.of(Player::FIRST);
     sampled.run = Num::from(map.run);

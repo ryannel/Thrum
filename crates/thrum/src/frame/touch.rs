@@ -105,6 +105,10 @@ pub(crate) struct TouchButtonDraw {
 /// Degrees turned per interface point dragged on `Touch::look_x()`.
 const LOOK_DEGREES_PER_POINT: f32 = 0.35;
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "touch bindings expose independent presence flags and visibility"
+)]
 pub(crate) struct TouchState {
     pub(crate) viewport: [f32; 2],
     /// Safe-area insets `[left, top, right, bottom]` in interface points.
@@ -151,7 +155,9 @@ impl TouchState {
     pub(crate) fn set_viewport(&mut self, viewport: [f32; 2], insets: [f32; 4]) {
         let viewport = [viewport[0].max(1.0), viewport[1].max(1.0)];
         let insets = insets.map(|v| v.max(0.0));
-        if self.viewport != viewport || self.insets != insets {
+        if self.viewport.map(f32::to_bits) != viewport.map(f32::to_bits)
+            || self.insets.map(f32::to_bits) != insets.map(f32::to_bits)
+        {
             self.viewport = viewport;
             self.insets = insets;
             self.layout_buttons();

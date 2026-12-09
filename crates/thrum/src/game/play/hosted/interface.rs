@@ -573,10 +573,6 @@ impl Display {
         })
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "window pixels fit the SDK's f32 pointer precision"
-    )]
     fn push_touch_stick(&mut self, root: &mut Node, stick: ActiveStick, insets: [f64; 4]) {
         let r = f64::from(stick.radius);
         let d = r * 2.0;
@@ -712,7 +708,12 @@ impl Display {
             }
             Some(Routed::Game(event)) => {
                 if let Some(position) = pointer_position {
-                    game.screen.input.pointer(position.map(|v| v as f32), 0.0);
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        reason = "window pixels fit the SDK's f32 pointer precision"
+                    )]
+                    let point = position.map(|v| v as f32);
+                    game.screen.input.pointer(point, 0.0);
                 }
                 forward_pointer(&event, game);
             }
