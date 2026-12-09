@@ -208,8 +208,10 @@ own code:
   candidate of its own, so "investigate that pebble" is weighed against "creep toward that thief" inside the
   scorer and in the record. A candidate's score is the product of its considerations, each first compensated
   for their number: with n considerations a value v counts as v + (1 − v) × (1 − 1/n) × v, as in Dave Mark's
-  infinite axis utility system, so an option described by ten considerations is not beaten by one described by
-  two at equal values. A consideration of zero still gives zero. The highest wins, with a bonus for the current
+  infinite axis utility system. That narrows the gap between an option described by many considerations and
+  one described by few, and does not close it: at equal values of 0.5, six considerations score 0.126 against
+  two's 0.391, where the plain products are 0.016 and 0.25. The scores are equal only when every value is 0 or
+  1. A consideration of zero still gives zero. The highest wins, with a bonus for the current
   candidate and a minimum stay, so a character commits. Ties go to the earlier option, then the earlier target.
 - **Held by the game.** A rule may hold a character to an option and target until it lets go: a player's
   order, a knock-out, a ridden horse, a role a pack's plan hands out. While held, nothing is scored and the
@@ -218,7 +220,8 @@ own code:
   stay and marks the character to think now, and the record says so. A finished meal is not held for the rest
   of its minimum stay.
 - **A think cadence.** Options are scored every so many ticks. Each character is given a **think number** when
-  it joins its group, from a counter in world state, and scores on the ticks that number falls on. So the work
+  it joins its group, from a counter its group keeps in world state, and scores on the ticks that number falls
+  on. So the work
   is even, and a spawn or a death moves no other character's turn. **Think now** is a mark on the character,
   which is world state: an event the game names sets it on the entity the event is about, and so do done and a
   sense that says so. The mark stays until the character's next think pass, which scores it whatever its turn.
@@ -291,9 +294,9 @@ node that is cheapest.
 - A node is a cell of a square grid on one floor a walker can stand on. In a 2D level a cell has one node. Over
   a 3D level a column of cells has a node for each such floor, so a quay and the roof above it are two nodes,
   and a usable nav link is an edge between the nodes at its ends.
-- A node's cost is one for plain ground and more where the ground source says: a nav area at the cost the
-  field's query filter gives it, and a kind of obstacle the field is told may be crossed at a high cost. So a
-  horde makes for the weakest wall, and a sealed colony is not a place with no way in.
+- A node's cost is one for plain ground and more where the ground source says: costly ground, and a kind of
+  obstacle the field is told may be crossed at a high cost. So a horde makes for the weakest wall, and a sealed
+  colony is not a place with no way in.
 - A field is built for one nav agent's ground, so a wide body reads a field of its own.
 
 A read gives a character the direction, the cost left to the goal and what kind of node is ahead, so a raider
@@ -450,8 +453,18 @@ proving ground or the game SDK, connects these:
 - **The edge source**, which gives avoidance the fixed edges near a point and says whether they are wall edges
   or boundary edges (mechanism 3). NAVIGATION's boundary-edge query is connected as boundary edges.
 - **The ground source**, which gives a flow field its nodes, their edges and their costs (mechanism 7): a grid
-  over SIM-2D's fixed collision in a 2D level, and in a 3D one NAVIGATION's mesh sampled on the grid, a node for
-  each floor, with its areas and nav links.
+  over SIM-2D's fixed collision in a 2D level. In a 3D level the host builds it for one nav agent and one query
+  filter, from queries NAVIGATION and SIM-3D already give and nothing new:
+  - **Floors.** NAVIGATION's nearest point, asked from a cell's centre at steps of the nav agent's height up
+    the level's height. Each answer reaches no further than that height, so the steps miss no floor, and each
+    separate answer that lies in the cell is a node.
+  - **Edges.** Two nodes in neighbouring cells are joined where NAVIGATION's straight walk between them
+    succeeds under the filter, so a wall, a drop and an area the filter refuses all leave no edge. NAVIGATION's
+    nav links near a point give an edge between the nodes at a link's ends, for the kinds the filter takes.
+  - **Obstacles crossed at a cost.** A cell with no floor, where SIM-3D's fixed collision on a layer the field
+    is told may be crossed stands beside a node, is a node of that kind at that layer's cost.
+  - **Not given.** No NAVIGATION query says which nav area a point is in, so a 3D field does not apply a
+    filter's cost multiplier for an area: every floor node costs one. It is a named expansion below.
 - **The place of the dormant.** The tier pass gives where each Dormant character's itinerary puts it, and the
   host writes the transform, suspends the character's route, hands the pass the rest of that route as an
   itinerary, and puts a waking character on the mesh (mechanism 6). `thrum-npc` writes no transform.
@@ -525,11 +538,11 @@ H horde, T town.
 | A Dormant character is out of the game's queries, its place has one owner and follows an itinerary with waits, and it is put on the mesh at waking | [6](#6-simulation-level-of-detail) | W6, S6, C7, T3.2, H3. The town report named it the change that would raise its confidence most |
 | A game keeps a character awake or makes it dormant for its own reasons, wakes it, and finds the dormant near a point | [6](#6-simulation-level-of-detail) | H4, T3.2, C7 |
 | A Far crowd keeps apart | [6](#6-simulation-level-of-detail) | H3 |
-| A flow field has nodes for each floor with nav links as edges, costs and not only walls, a generation that stays readable while the next settles, and readers that keep their last direction | [7](#7-flow-fields) | C2, H1. The horde report's top friction |
+| A flow field has nodes for each floor with nav links as edges, costly ground and obstacles crossed at a cost and not only walls, a generation that stays readable while the next settles, and readers that keep their last direction | [7](#7-flow-fields) | C2, H1. The horde report's top friction |
 | A claim in a serial rule is answered at once; a spot the asker holds is offered to it; find narrows to an owner, a least distance and a test; spots close without disabling; a level piece owns spots; any entity claims | [4](#4-smart-objects) | C4, T3.3, S3, R9, H11, W4, S6 |
 | An option is scored for each target, and the choice and the record hold the target | [5](#5-choosing) | S3, T3.4, R9 |
 | The game holds a choice, and says an option is done | [5](#5-choosing) | W7, C5, S3, T3.4, H's siege planner |
-| Scores are compensated for the number of considerations | [5](#5-choosing) | C5 |
+| Scores are compensated for the number of considerations, by Dave Mark's formula as the report asked, which narrows the gap and does not close it | [5](#5-choosing) | C5 |
 | A think number given at joining; think now is a mark that lasts to the next think; an event names the entity it is about | [5](#5-choosing) | S and H11 on the stagger, T3.1, R9, H11 |
 | Kernels are passes in the written order, and what each reads is said | [1](#1-one-neighbour-pass-shared) | T3.1, C8, W9, R9 |
 | A group is the scene's declaration; a herd, band or squad is the game's entity | [1](#1-one-neighbour-pass-shared) | W9, C9, H's squads |
@@ -558,6 +571,7 @@ planned, and none changes a mechanism above.
 | A Dormant herd that moves as one body | A member with no itinerary takes its herd entity's | C7 |
 | A Dormant character that follows a flow field | An itinerary taken from the field's directions when it falls Dormant | C2 |
 | A schedule the engine can skip ahead | The itinerary, advanced by a span of game time for every character at once | T's time skip |
+| Nav area costs in a 3D flow field | The host's ground source gives each floor node its area's cost once NAVIGATION has a bounded query for the floors over a cell with each one's nav area. That query is NAVIGATION's to add | C2, H1 |
 | A field repaired near a goal that moved, a field for each quarry, and a cost for crowding | Mechanism 7's settling, its goals, and a node cost from the neighbour pass's counts | H1, H10, C |
 | A far mob as one entity carrying a count | Not planned: it breaks "the same entity in every tier". A game spawns from a den instead | H's 10,000 |
 | Take-off, landing and climbing | ANIMATION's expansion points, with a steering term to match | W, S, H5 |

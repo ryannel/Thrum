@@ -13,16 +13,16 @@ before WP1.
 - Assumption: how much simulation a character gets depends on its distance to points of interest in the world, normally players' characters, and never on a camera.
 - Assumption: characters trained by machine learning and characters driven by a language model are not part of this.
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in SIM-3D.
-- Assumption: WP2 to WP9 were given items before WP1 was built. The items of WP3 to WP8 were changed on 9 December 2026 from six dogfood games, and WP4 no longer waits for GAME-SDK WP35. WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks.
+- Assumption: WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks.
 - Assumption: a Dormant character's place is worked out from an itinerary the game gave it, and the game SDK writes it. A game may also make a character dormant, or keep it awake, for reasons of its own.
 - Assumption: a claim on a spot made in a rule is answered in the same tick, in the order the calls are made. Only claims made inside a parallel pass wait for the pass to end.
-- Assumption: an option's score is compensated for how many considerations it has, as in Dave Mark's infinite axis utility system.
+- Assumption: an option's score is compensated for how many considerations it has, as in Dave Mark's infinite axis utility system. This narrows the handicap of an option with more considerations and does not remove it. A game that wants equal scores at equal values would need a geometric mean, which is not planned.
 - Assumption: `thrum-npc` never depends on `thrum-nav`. The game, through the SDK, hands it the navigation mesh's corners, edges and walkable ground.
 - Assumption: until the forest's own animals arrive with FAUNA WP3, the herd and flock are judged in the proving ground's valley on how they move as groups, drawn with a stand-in animal and bird and with posts standing in for trees.
 - Assumption: the look is judged against Red Dead Redemption 2's herds, drinking animals, startled deer and bird flocks, and the ambient swarm against ABZÛ's schools of fish.
 - Assumption: taking turns (WP4) and noticing a walker (WP5) are inspected on the Mac alone. Chrome and the iPhone simulator prove the same bits headless.
 - Assumption: rivals (WP8) are proved headless: they hold a line, pass and never collide. How racing against them feels is judged in the racer.
-- Assumption: a flow field's nodes are grid cells, one for each floor a walker can stand on, with nav links as edges, and not nav polygons. It follows goals that move at the rate it can settle.
+- Assumption: a flow field's nodes are grid cells, one for each floor a walker can stand on, with nav links as edges, and not nav polygons. It follows goals that move at the rate it can settle. In a 3D level a field applies no cost multiplier for a nav area, because NAVIGATION has no query for the area of a floor. Areas a filter refuses are still kept out.
 - Assumption: a member reads the boundary edges of its own nav agent's mesh, so bodies of more than one size can share a group.
 - Assumption: an ambient swarm does not collide with the level and holds up to 10,000 instances.
 
@@ -54,9 +54,7 @@ captures, because it is where the mesh's own edges first meet avoidance.
 
 ## WP4 Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did
 
-Its items were changed on 9 December 2026 from six dogfood games: spots in place of slots, claims answered at
-once in a serial rule, options scored for each target, hold and done, and think numbers. It no longer waits for
-GAME-SDK WP35. The dev link and the tools page
+It does not wait for GAME-SDK WP35. The dev link and the tools page
 are the SDK's (GAME-SDK WP28 and WP29), and this work package adds nothing to them: the record is plain data and
 text that they can show later. The drinking spots and perches go in the wildlife selection WP3 left.
 
