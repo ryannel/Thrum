@@ -684,6 +684,17 @@ engine poses a body from the motion it achieved. Defined in
 
 Proposed: the planner chose the name.
 
+### Clip mark
+
+A named moment a clip carries, such as a footfall, which a game's frame function reads once for the committed
+moment the playing clip passed it. Authored on the clip or derived by the cooker from a gait's foot contacts.
+Not a level's `Mark`, which names a place. Defined in [ANIMATION](ANIMATION/DESIGN.md#7-marks).
+
+- **Source** — Unreal's animation notify and Unity's animation event are the nearest terms; "marks" is the word
+  the game SDK's skeletal animation entry already uses.
+
+Proposed: the planner chose the name.
+
 ### Pose texture
 
 A texture holding a clip's joint matrices, one row for each sampled moment, so the GPU can animate a far instance

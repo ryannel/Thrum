@@ -63,4 +63,12 @@ so the place is exact. The planner who reopens it checks them against the motion
 
 ## WP7 A game hears each footfall once, from marks a clip carries
 
-It starts after GAME-SDK WP35, which chooses the SDK's words for a frame function that reads marks.
+It starts after GAME-SDK WP35, which chooses the SDK's words for a frame function that reads marks and gives a
+game a rig and a locomotion set through `thrum`. This work package adds the reading under those words in
+`crates/thrum`, on the delivery the SDK's frame events already have (`crates/thrum/tests/frame_events.rs` shows
+it), and changes none of WP35's words: if a word is missing or cannot carry what
+[the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end `BLOCKED`. The
+clearing's generator already authors the fixture's footfalls, which WP1's cook test compares the derived contacts
+with, and the pace take is WP1's. The clearing is not an SDK game, so its footfall witness reads marks from
+`thrum-animation` directly. AUDIO schedules no sound for an exact future moment, so a footstep sound starts on
+the frame that reads the mark, at the mark's place.

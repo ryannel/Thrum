@@ -521,6 +521,100 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP7",
+      "name": "A game hears each footfall once, from marks a clip carries",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. It then waits for GAME-SDK WP35, which chooses the SDK's words for reading marks.",
+      "depends_on": [
+        "GAME-SDK:WP35"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer and horses underfoot: every hoof that lands gets its sound and its dust once, at the moment and the place it lands, at any pace.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "In the clearing's pace take, a short-lived witness is drawn at the place of each footfall mark the two fixture animals' clips report, read from the marks alone, with no footfall timing or foot position kept in the example.",
+          "inspect": "Run the clearing on the Mac with the pace take and the footfall witness on: two fixture animals that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, with a small short-lived witness drawn where each footfall mark is reported. Inspect T2 fixed and realtime sequences at normal size from the side and from above, and close on the feet. 1. Seen whole, does each step of each animal get its own witness as the reference's hooves get their sound and dust: at the hoof, as it lands? 2. Does every landing hoof get exactly one witness, with none doubled and none missing, at the walk, at the faster gait and while the pace is changing between them? 3. Does each witness appear on the frame the hoof touches down or the next, neither visibly early nor visibly late? 4. Is each witness under the hoof that landed, not under the body or another leg? 5. While an animal stands still, does no witness appear?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "In the clearing's pace take, a short-lived witness is drawn at the place of each footfall mark the two fixture animals' clips report, read from the marks alone, with no footfall timing or foot position kept in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the pace take and the footfall witness on: two fixture animals that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, with a small short-lived witness drawn where each footfall mark is reported. Inspect T2 fixed and realtime sequences at normal size from the side and from above, and close on the feet. 1. Seen whole, does each step of each animal get its own witness as the reference's hooves get their sound and dust: at the hoof, as it lands? 2. Does every landing hoof get exactly one witness, with none doubled and none missing, at the walk, at the faster gait and while the pace is changing between them? 3. Does each witness appear on the frame the hoof touches down or the next, neither visibly early nor visibly late? 4. Is each witness under the hoof that landed, not under the body or another leg? 5. While an animal stands still, does no witness appear?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "With no device, for an instance whose marks are asked for: over a walk of a counted number of strides at steady speed, and over one that changes gait part-way, each named foot's footfall is reported once for each stride, with a moment inside the tick whose motion reached it and in the order of their moments; a tick with no achieved distance and a tick of a held pause report none; a tick that covers more than one cycle reports each cycle's marks in order; two gaits blended at any weight report one footfall for each foot and take an authored mark from the gait with the larger weight; a clip played by time reports its mark once each loop by committed game time; a mark is read on the first drawn sample at or past its moment and on no later one, so the same published motion drawn at two different cadences gives the same marks with the same moments; a tick published a second time reports no mark already reported for that entity, name and cycle; a report's place is the mark's joint in the shown pose at that moment, and the entity's place for an instance with no pose or a mark with no joint; an instance in the far tier reports the same marks and moments as the same instance held near; and asking for marks leaves the pose and the entity's committed transform as they were. Guard: the mark tests in `./dev check`.",
+          "check": "rg -q 'mod marks;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^marks::/)' --no-tests=fail",
+          "ask": "Trace a footfall from the published tick to the report a frame function reads. Is the mark found from the clip's position before and after the tick, without evaluating a pose to find it? Does anything that decides whether or when a mark is reported advance once for each drawn frame? Is any work done for an instance nobody asked about?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "The cooker carries a clip's authored marks, each a name, a time and an optional joint, into the cooked clip, and derives for each gait of a locomotion set one footfall mark for each named foot at the start of its contact, which for the clearing's fixture agree with its generator's authored footfalls within the tolerance the test states. A clip with no marks cooks to the bytes it cooked to before. It refuses, each by name, a mark outside its clip's length, a mark on a joint the skeleton lacks and an authored mark that takes a derived footfall's name. A refused replacement leaves the last good product in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod clip_marks;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^clip_marks::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.5",
+          "statement": "In a game written on the SDK, with no device, a frame function reads a walking character's footfall marks in the words GAME-SDK WP35 chose: over a walk of a counted number of strides it reads each footfall once, with its moment and place; drawn at two different cadences it reads the same marks; frames drawn during a pause read none, and the walk resumes with none lost or repeated; a dropped picture loses no mark and repeats none; when more marks pass than the frame events' buffer holds, the missed count says how many were lost; and a character with a rig and no marks reads none. Guard: the SDK's mark tests in `./dev check`.",
+          "check": "rg -q 'mod clip_marks;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^clip_marks::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum/",
+            "crates/thrum-derive/",
+            "crates/thrum-cook/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

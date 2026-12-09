@@ -189,10 +189,32 @@ loop from a pose texture, so the skeleton still names an idle and a travelling l
 
 ### 7. Marks
 
-A clip may carry named marks, such as a footfall. The SDK's entry lets a frame function read the marks a playing
-clip passed. Each mark is reported once for the committed moment it belongs to, never once per drawn frame, as C03
-requires of audio events. WP7 builds it, after GAME-SDK WP35 has chosen the SDK's words, because the frame
-function that reads a mark is the SDK's.
+A clip may carry named **marks**, such as a footfall. The SDK's entry lets a frame function read the marks a
+playing clip passed. Each mark is reported once for the committed moment it belongs to, never once per drawn
+frame, as C03 requires of audio events. WP7 builds it, after GAME-SDK WP35 has chosen the SDK's words, because the
+frame function that reads a mark is the SDK's.
+
+- **Where marks come from.** A clip's source may author a mark: a name, a time in the clip and optionally a
+  joint. For each gait of a locomotion set the cooker also derives a footfall mark for each named foot, at the
+  start of that foot's contact, so a walking animal has footfalls nobody typed in. The cooker refuses, by name, a
+  mark outside its clip's length, a mark on a joint the skeleton lacks, and an authored mark that takes a derived
+  footfall's name.
+- **When a mark is passed.** A mark needs no pose. It is found from where the clip stood before and after each
+  published tick: the phase for a gait, which advances by achieved distance, and committed game time for a clip
+  played by time. Its **moment** is the game time inside that tick at which the clip reached it. So a blocked
+  step and a pause pass no mark, a loop passes its mark once each cycle, and a tick that covers several cycles
+  passes each in order.
+- **Blended gaits.** Gaits are blended at one phase and the same foot is down at the same phase in each, so a
+  derived footfall is one mark of the blend. An authored mark is taken from the gait with the larger weight.
+- **When it is reported.** A frame function reads a mark on the first drawn frame that presents the mark's
+  moment or a later one, and never again. Delivery follows the SDK's frame events as they stand: a dropped
+  picture, a missed count when the buffer overflows, and a tick published again after a correction, which reports
+  no mark already reported for that entity, name and cycle.
+- **What a report holds.** The entity, the mark's name, its moment and a place. The place is where the shown pose
+  puts the mark's joint at that moment, after the ground layer. An instance with no pose, or a mark with no
+  joint, gives the entity's place.
+- **Cost.** Marks are found only for an instance a frame function asks about, in any tier. Nothing is found for
+  the rest of a herd.
 
 ## Range
 
