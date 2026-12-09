@@ -2298,7 +2298,7 @@
     {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2359,7 +2359,17 @@
           "item": "WP38.3",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_hardware",
+        "what": "macOS SkyLight/WindowServer is hanging headless Chrome startup inside `SLSMainConnectionID` (blocking `WP38.2` and Chrome `WP38.3` captures); restarting WindowServer or rebooting the Mac unblocks it.",
+        "work": {
+          "commit": "e39f8a67d1662cc18e72056b59c0176860ad128c",
+          "branch": "build/clouds-f5beb8d3",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP38-handoff.md"
+      }
     },
     {
       "id": "WP39",
