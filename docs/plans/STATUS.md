@@ -384,6 +384,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
+- Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md)
 - The stable, detailed valley sky runs at gameplay cost (CLOUDS WP29): Not Started · [plan](CLOUDS/PLAN.md)
 - A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb (GAME-SDK WP7): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -477,15 +478,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout (GAME-SDK WP23), 3 Dec · review `.orchestrate/evidence/GAME-SDK/WP23-review.md` (cleared)
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24), 2 Dec · review `.orchestrate/evidence/GATE-TIME/WP24-review.md` (cleared)
 - The exit scene draws its own terrain west of the lookout, and its props, balloons, Ground weather and setting Sun follow it (SHOWCASE WP11), 2 Dec · review `.orchestrate/evidence/SHOWCASE/WP11-review.md` (cleared)
-- The running world commits a tick while its Metal device is unavailable on a busy Mac (PLATFORM-RUNTIME-MAC WP4), 2 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP4-review.md` (cleared)
-- The field flythrough compares every scheduled view even when Metal is busy (CULLING WP4), 2 Dec · review `.orchestrate/evidence/CULLING/WP4-review.md` (cleared)
 
 ## All modules
 
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 8 · Blocked: Needs Access |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 8 · In Progress |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
