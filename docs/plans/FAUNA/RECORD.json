@@ -21,7 +21,10 @@
       "output": 1676,
       "turns": 1
     },
-    "at": "2026-12-05T09:32:24Z"
+    "at": "2026-12-05T09:32:24Z",
+    "items_owed": [
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -250,6 +253,15 @@
         "at": "2026-12-05T08:51:14Z"
       },
       "ends_stretch": true
+    },
+    "WP4": {
+      "definitions": "625e3d865013b38b5dd7e39019c29f60154ae925e10579c2534cbc5faeecca5e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main check cross-target fails on ee250c4be (x86_64-pc-windows-msvc): examples/v1-game/src/content.rs:690 calls GameWorld",
+        "at": "2026-12-09T23:03:18Z"
+      }
     }
   },
   "tasks": [
@@ -264,11 +276,15 @@
     {
       "task": "The design review of FAUNA at .orchestrate/evidence/FAUNA/design-review.md asked for changes, with its 1 Must Fix findings. Revise FAUNA and CONTENT-LOOP wherever those findings call for a plan change.",
       "at": "2026-12-05T09:27:43Z"
+    },
+    {
+      "task": "Main check cross-target fails on ee250c4be (x86_64-pc-windows-msvc): examples/v1-game/src/content.rs:690 calls GameWorld::attach_fauna, but that method in examples/v1-game/src/host/world.rs:312 sits in an impl gated #[cfg(all(feature = \"proving\", any(target_os = \"macos\", target_arch = \"wasm32\")))]. Introduced by FAUNA WP2 (4ee7fa28d). Log: .git/orchestrate/main-checks/cross-target/logs/20261209-235410-ee250c4be484-9616-609.stderr. Make the call site and the method agree on targets so Linux and Windows cross-target checks build; prove with the cross-target check.",
+      "at": "2026-12-09T23:03:18Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-05T09:27:43Z"
+    "host": "claude",
+    "at": "2026-12-09T23:03:18Z"
   },
   "design_history": [
     {
