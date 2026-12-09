@@ -658,6 +658,9 @@ impl ForestValley {
         let key = decode_hex32(&meta.key)?;
         let file = RiverFile::read(bytes, &key).map_err(|e| fault(format!("{e:?}")))?;
         let bed = self.prepare_bed(meta.bed_origin, meta.bed_spacing, meta.bed_size)?;
+        // Short-cascade calm-wind ripple gains on the sheltered mountain stream:
+        // long swells stay zero while cascades 2-3 gently ripple the pool mirror.
+        let river_wind_gains: [f64; 4] = [0.0, 0.0, 0.25, 0.65];
         let receiver = Body {
             name: meta.receiver_name.clone(),
             kind: BodyKind::Basin {
@@ -670,7 +673,7 @@ impl ForestValley {
                 value: 0.0,
             },
             fetch: 40.0,
-            gains: [0.0; 4],
+            gains: river_wind_gains,
         };
         let mut bodies = vec![receiver];
         let mut reach_ids = Vec::new();
@@ -689,7 +692,7 @@ impl ForestValley {
                     value: 0.0,
                 },
                 fetch: 40.0,
-                gains: [0.0; 4],
+                gains: river_wind_gains,
             });
         }
         let mut map = Map::prepare(
@@ -845,7 +848,7 @@ impl ForestValley {
                         && tile.min[2] < 36.0
                         && tile.max[2] > -50.0;
                     let strength = if near_bank_tile {
-                        0.22
+                        0.85
                     } else {
                         detail.strength
                     };

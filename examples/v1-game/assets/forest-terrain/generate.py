@@ -45,17 +45,18 @@ BANK_KIT_FILES = (
 )
 DELIVERY_JSON = Path(__file__).resolve().parents[1] / "riverbank-kit-source/delivery.json"
 
-# World-space rectangle for the walking-distance dressed forest-floor east bank & soil slope.
-# Every cell stays strictly dry and clear of the stony river margin; surface.wgsl keeps
-# needle_mask == 0.0 across 100% of perimeter edges with >= 3 m interior feathering so no
-# 2 m mesh partition boundary is ever visible.
-BANK_FLOOR_X = (-18.0, 16.0)
-BANK_FLOOR_Z = (-44.0, 28.0)
-BANK_FLOOR_MIN_CHANNEL_DIST = 8.4
+# World-space bounds for the walking-distance dressed east bank & soil slope.
+# Covers every walking-distance cell from the channel centreline up onto the soil slope
+# so no 2 m mesh-partition corner ever sits underfoot in the foreground; surface.wgsl
+# blends smoothly from pine-needle forest floor into a stony cobble margin at the
+# waterline and matches the adjoining terrain tile's exact linear albedo on every edge.
+BANK_FLOOR_X = (-26.0, 20.0)
+BANK_FLOOR_Z = (-48.0, 32.0)
+BANK_FLOOR_MIN_CHANNEL_DIST = 0.0
 
 
 def is_dressed_bank_cell(wx, wz):
-    """True when all four corners of the 2 m cell stay strictly dry inside the dressed east bank."""
+    """True when all four corners of the 2 m cell lie inside the dressed east-bank envelope."""
     for dx in (0.0, STEP):
         for dz in (0.0, STEP):
             x, z = wx + dx, wz + dz

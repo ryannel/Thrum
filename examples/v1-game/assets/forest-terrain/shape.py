@@ -139,23 +139,23 @@ def elevation(x, z):
     gravel_amp = 0.08 + 0.11 * smooth(28, 48, abs(z + 8))
     gravel = gravel_amp * noise(x, z, 8) * (1 - smooth(6, 9, d))
     # WP2 dressed-bend channel profile: a fast, cobble-ribbed shallow riffle
-    # (-50..-21 m) that generates lively whitewater energy loss in the shallows,
-    # transitioning gradually (-21..-8 m) into a deep, wide, slow reflective pool
-    # (-8..+23 m, depth ~1.1 m, speed ~0.16 m/s) so riffle foam decays before
-    # reaching the quiet pool. Gentle sill (+25 m) drains cleanly downstream.
+    # (-50..-22 m) that generates lively whitewater energy loss in the shallows,
+    # transitioning monotonically (-24..-10 m, no hydraulic jump) into a deep, wide,
+    # slow reflective pool (-10..+23 m, depth ~1.1 m, speed ~0.16 m/s) whose level
+    # matches the outlet mirror plane so riffle foam decays before entering the pool.
     in_channel = 1 - smooth(4.5, 12.5, d)
-    riffle_lift = 1.45 * (1 - smooth(-46, -20, z)) * smooth(-86, -64, z)
+    riffle_lift = 1.25 * (1 - smooth(-48, -26, z)) * smooth(-86, -64, z)
     riffle_bars = (
-        (0.20 * sin(z * 1.10 + 0.35 * x) + 0.10 * sin(z * 2.25 - 0.55 * x))
+        (0.18 * sin(z * 1.10 + 0.35 * x) + 0.09 * sin(z * 2.25 - 0.55 * x))
         * smooth(-50, -40, z)
-        * (1 - smooth(-25, -19, z))
+        * (1 - smooth(-30, -24, z))
         * (1 - smooth(3.5, 7.0, d))
     )
     pool_basin = (
-        -1.12
-        * smooth(-22, -7, z)
+        -0.95
+        * smooth(-24, -10, z)
         * (1 - smooth(15, 25, z))
-        * (1 - smooth(6.5, 14.5, d))
+        * (1 - smooth(5.5, 11.5, d))
     )
     pool_sill = 0.12 * exp(-((z - 25) / 4.5) ** 2) * in_channel
     tail_drop = -0.55 * smooth(26, 40, z) * (1 - smooth(48, 55, z)) * in_channel

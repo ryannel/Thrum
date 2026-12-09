@@ -15,7 +15,8 @@ const SPRING_POINT: [f64; 2] = [-12.0, -38.0];
 const RECEIVER_NAME: &str = "Valley outlet";
 const RECEIVER_SEED: [f64; 2] = [-33.5, 42.0];
 const RECEIVER_EXTENT: [[f64; 2]; 2] = [[-48.0, 38.0], [16.0, 50.0]];
-const RECEIVER_LEVEL: f64 = 6.85;
+const RECEIVER_LEVEL: f64 = 6.96;
+const RIVER_WIND_GAINS: [f64; 4] = [0.0, 0.0, 0.25, 0.65];
 
 fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
     let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
@@ -24,13 +25,14 @@ fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
 
 fn manning_grid() -> Manning {
     // Fast cobble-boulder roughness in the shallow riffle (z in -48..-22 m)
-    // yields high energy loss (whitewater in the riffle) at Fr ~ 0.8-1.0,
-    // tapering cleanly to a smooth bed through the deep, slow reflective pool.
+    // yields lively whitewater energy loss in the shallows, then tapers gently
+    // through the transition (-24..-16 m) so flow decelerates subcritically into
+    // the deep reflective pool without a hydraulic jump.
     let mut values = Vec::with_capacity(BED_SIZE[0] * BED_SIZE[1]);
     for iz in 0..BED_SIZE[1] {
         let z = BED_ORIGIN[1] + iz as f64 * BED_SPACING;
-        let riffle = smoothstep(-52.0, -40.0, z) * (1.0 - smoothstep(-26.0, -18.0, z));
-        let n = 0.028 + 0.044 * riffle;
+        let riffle = smoothstep(-52.0, -40.0, z) * (1.0 - smoothstep(-24.0, -16.0, z));
+        let n = 0.028 + 0.072 * riffle;
         for _ix in 0..BED_SIZE[0] {
             values.push(n);
         }
@@ -148,7 +150,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             value: 0.0,
         },
         fetch: 40.0,
-        gains: [0.0; 4],
+        gains: RIVER_WIND_GAINS,
     }];
     let mut reach_ids = Vec::new();
     for reach in &read_back.reaches {
@@ -166,7 +168,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 value: 0.0,
             },
             fetch: 40.0,
-            gains: [0.0; 4],
+            gains: RIVER_WIND_GAINS,
         });
     }
     let mut map = Map::prepare(
