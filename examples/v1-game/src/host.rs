@@ -680,9 +680,10 @@ impl GameSetup {
                 .await;
         }
         #[cfg(feature = "proving")]
-        let forest_rain_mode = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestRain;
+        let forest_rain_mode = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestRain
+            || setup.forest_environment();
         #[cfg(not(feature = "proving"))]
-        let forest_rain_mode = false;
+        let forest_rain_mode = setup.forest_environment();
         let (rain_world, mut forest_rain_world, rain_surface) = if forest_rain_mode {
             if setup.content != GameContent::Exit || wetness.is_some() {
                 return Err(FrameError::InvalidState(
@@ -841,7 +842,14 @@ fn cloud_sky_profile(
 }
 
 #[derive(Clone, Default)]
-struct WeatherEdits(std::sync::Arc<std::sync::Mutex<WeatherTargets>>);
+struct WeatherEdits(std::sync::Arc<std::sync::Mutex<WeatherInbox>>);
+
+#[derive(Default)]
+struct WeatherInbox {
+    pending: WeatherTargets,
+    acked: std::collections::VecDeque<(u64, u64)>,
+    last_acked_seq: u64,
+}
 
 #[derive(Clone, Copy, Default, PartialEq)]
 struct WeatherTargets {
@@ -849,21 +857,23 @@ struct WeatherTargets {
     ground: Option<crate::clouds::GroundTargets>,
     solar: Option<(f32, bool)>,
     rain: crate::controls::RainEdits,
+    forest: crate::controls::ForestEdits,
 }
 
 impl WeatherEdits {
     fn pending(&self) -> WeatherTargets {
-        *self
-            .0
+        self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .pending
     }
 
-    fn committed(&self, target: WeatherTargets) {
-        let mut pending = self
+    fn committed(&self, tick: u64, target: WeatherTargets) {
+        let mut inbox = self
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let pending = &mut inbox.pending;
         if pending.sky == target.sky {
             pending.sky = None;
         }
@@ -876,17 +886,87 @@ impl WeatherEdits {
         if pending.rain == target.rain {
             pending.rain = crate::controls::RainEdits::default();
         }
+        if pending.forest.weather == target.forest.weather {
+            pending.forest.weather = None;
+        }
+        if pending.forest.jump_hour == target.forest.jump_hour {
+            pending.forest.jump_hour = None;
+        }
+        if pending.forest.hold == target.forest.hold {
+            pending.forest.hold = None;
+        }
+        if pending.forest.rate == target.forest.rate {
+            pending.forest.rate = None;
+        }
+        if target.forest.seq > 0 {
+            if pending.forest.is_empty() && pending.forest.seq == target.forest.seq {
+                pending.forest.seq = 0;
+            }
+            if inbox.acked.len() >= 32
+                && let Some((_, old_seq)) = inbox.acked.pop_front()
+            {
+                inbox.last_acked_seq = inbox.last_acked_seq.max(old_seq);
+            }
+            inbox.acked.push_back((tick, target.forest.seq));
+        }
+    }
+
+    fn acked_seq_at(&self, extracted_tick: u64) -> u64 {
+        let inbox = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut acked = inbox.last_acked_seq;
+        for &(tick, seq) in &inbox.acked {
+            if tick <= extracted_tick {
+                acked = acked.max(seq);
+            }
+        }
+        acked
     }
 }
 
 impl GameSetup {
+    /// Whether this setup runs the interactive `ENVIRONMENT` forest weather, solar day
+    /// and rain authority (as opposed to a scripted proving sequence).
+    #[must_use]
+    pub(crate) fn forest_environment(&self) -> bool {
+        let scripted = {
+            #[cfg(feature = "proving")]
+            {
+                matches!(
+                    self.cloud_sequence,
+                    crate::clouds::WeatherSequence::ForestDay
+                        | crate::clouds::WeatherSequence::ForestRain
+                )
+            }
+            #[cfg(not(feature = "proving"))]
+            {
+                false
+            }
+        };
+        !scripted
+            && self.content == GameContent::Exit
+            && self.clouds == crate::CloudSelection::Ground(crate::GroundWeather::ForestMist)
+    }
+
     pub(crate) fn selected_cloud_sky(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
         let sky = self.clouds.sky_profile(extent)?;
-        #[cfg(feature = "proving")]
-        if matches!(
-            self.cloud_sequence,
-            crate::clouds::WeatherSequence::ForestDay | crate::clouds::WeatherSequence::ForestRain
-        ) {
+        let forest = self.forest_environment() || {
+            #[cfg(feature = "proving")]
+            {
+                matches!(
+                    self.cloud_sequence,
+                    crate::clouds::WeatherSequence::ForestDay
+                        | crate::clouds::WeatherSequence::ForestRain
+                )
+            }
+            #[cfg(not(feature = "proving"))]
+            {
+                false
+            }
+        };
+        if forest {
             // Resolve the grazing beams against the bank before handing
             // them to the shared Sun-path windows. Keep the per-pixel stops.
             return Some(thrum_clouds::SkyProfile {
@@ -908,6 +988,9 @@ impl GameSetup {
     pub fn game_controls(
         self,
     ) -> Result<crate::controls::GameControls, thrum_controls::ControlError> {
+        if self.forest_environment() {
+            return crate::controls::GameControls::for_forest();
+        }
         crate::controls::GameControls::with_cloud_ground(
             (self.clouds != crate::CloudSelection::Off).then_some(self.cloud_weather),
             self.clouds.sky_profile([1; 2]).is_some(),
@@ -925,16 +1008,21 @@ pub(crate) fn apply_weather_edits(
     runtime: &Runtime,
     edits: crate::controls::CloudEdits,
     rain: crate::controls::RainEdits,
+    forest: crate::controls::ForestEdits,
 ) -> Result<(), String> {
     let source = runtime.source();
     if let Some(inbox) = &source.weather_edits {
-        let mut pending = inbox
+        let mut guard = inbox
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let pending = &mut guard.pending;
         pending.sky = edits.weather.or(pending.sky);
         pending.ground = edits.ground.or(pending.ground);
         pending.rain.apply(rain);
+        if !forest.is_empty() {
+            pending.forest.merge(forest);
+        }
     }
     if let (Some(input), Some(overlay)) = (&source.cloud_input, edits.overlay) {
         input
@@ -1033,6 +1121,23 @@ fn clouded_weather(
         return crate::forest_day::rain_weather(&ground.fog, rain)
             .map(Some)
             .map_err(|error| runtime::FrameError::World(error.to_string()));
+    }
+    if setup.forest_environment() {
+        let ground =
+            ground
+                .filter(|_| shapes.is_none())
+                .ok_or(runtime::FrameError::InvalidState(
+                    "forest environment needs the ground cloud profile",
+                ))?;
+        let rain = forest_rain.ok_or(runtime::FrameError::InvalidState(
+            "forest environment requires transactional valley rain state",
+        ))?;
+        return crate::simulation::Weather::forest_environment(
+            std::sync::Arc::clone(&ground.fog),
+            rain,
+        )
+        .map(Some)
+        .map_err(|error| runtime::FrameError::World(error.to_string()));
     }
     drop(forest_rain);
     let state = shapes.map_or_else(
@@ -1285,8 +1390,13 @@ impl GameHost for Runtime {
     }
     #[cfg(all(feature = "proving", target_os = "macos"))]
     fn edit_cloud_controls_for_test(&self, edits: crate::controls::CloudEdits) {
-        apply_weather_edits(self, edits, crate::controls::RainEdits::default())
-            .expect("cloud edit inbox");
+        apply_weather_edits(
+            self,
+            edits,
+            crate::controls::RainEdits::default(),
+            crate::controls::ForestEdits::default(),
+        )
+        .expect("cloud edit inbox");
     }
     #[cfg(feature = "proving")]
     fn cloud_ground_product(&self) -> Option<(wgpu::Texture, wgpu::Buffer)> {
@@ -1407,6 +1517,7 @@ fn queue_ground_sun(source: &GameScene, fraction: f32, held: bool) {
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .pending
             .solar = Some((fraction, held));
     }
 }

@@ -374,6 +374,14 @@ pub fn run_window(
                 .map(std::fs::File::create)
                 .transpose()
                 .map_err(|error| thrum_app::GameError::Rejected(error.to_string()))?,
+            #[cfg(feature = "proving")]
+            forest_log: crate::content::launch_value("THRUM_FOREST_LOG")
+                .ok()
+                .map(std::fs::File::create)
+                .transpose()
+                .map_err(|error| thrum_app::GameError::Rejected(error.to_string()))?,
+            #[cfg(feature = "proving")]
+            last_forest_log: None,
             hardware,
             prefer_apple_tile_with,
             #[cfg(feature = "proving")]
@@ -455,6 +463,10 @@ struct WindowGame {
     exit_content_output: Option<std::path::PathBuf>,
     #[cfg(feature = "proving")]
     output_record: Option<std::fs::File>,
+    #[cfg(feature = "proving")]
+    forest_log: Option<std::fs::File>,
+    #[cfg(feature = "proving")]
+    last_forest_log: Option<(u64, u64)>,
     hardware: Vec<HardwareRequest>,
     prefer_apple_tile_with: Vec<HardwareFeature>,
     #[cfg(feature = "proving")]
@@ -592,6 +604,8 @@ fn capture_game_with_route_limit(
         vegetation_content: None,
         exit_content_output: None,
         output_record: None,
+        forest_log: None,
+        last_forest_log: None,
         cloud_capture,
         capture_cooked,
         capture_eye: fixed_capture_eye()?,
@@ -693,6 +707,40 @@ impl RuntimeSetup for WindowGame {
         if sample.surface_presented {
             self.record_output("frame", sample.submission_order, sample.output);
         }
+    }
+
+    #[cfg(feature = "proving")]
+    fn observe_forest_readback(&mut self, tick: u64, phase: thrum_cloud_model::DayPhase) {
+        use std::io::Write as _;
+        let Some(file) = &mut self.forest_log else {
+            return;
+        };
+        let epoch = phase.control_epoch();
+        let should_log = match self.last_forest_log {
+            None => true,
+            Some((last_tick, last_epoch)) => epoch != last_epoch || tick >= last_tick + 30,
+        };
+        if !should_log {
+            return;
+        }
+        self.last_forest_log = Some((tick, epoch));
+        let model = self.demo.model();
+        let formatted = |key| model.find(key).map(|id| model.formatted(id));
+        let row = serde_json::json!({
+            "tick": tick,
+            "control_epoch": epoch,
+            "cut_epoch": phase.cut_epoch(),
+            "weather": phase.weather().name(),
+            "hour": phase.sample(1.0) * 24.0,
+            "held": phase.held(),
+            "rate": crate::controls::rate_name(phase.rate()),
+            "displayed_hour": formatted("sky.solar_time"),
+            "displayed_weather": formatted("environment.weather"),
+            "displayed_hold": formatted("environment.hold_time"),
+            "displayed_rate": formatted("environment.time_rate"),
+        });
+        drop(writeln!(file, "{row}"));
+        drop(file.flush());
     }
 
     #[cfg(feature = "proving")]

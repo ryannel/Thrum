@@ -182,12 +182,37 @@ impl RuntimeSetup for PageGame {
                 .await?
         };
         self.demo.observe_camera(host.camera_orientation());
-        self.demo.observe_time(Self::readback(&host));
+        if let Some(phase) = host.source().forest_phase.get() {
+            self.demo.observe_forest(phase, 0);
+        } else {
+            self.demo.observe_time(Self::readback(&host));
+        }
         Ok(thrum_app::Prepared::inline(host))
     }
 
     fn readback(host: &Runtime) -> f32 {
         super::time_of_day(host)
+    }
+
+    fn key(
+        &mut self,
+        code: thrum_app::KeyCode,
+        pressed: bool,
+    ) -> Result<thrum_app::KeyResponse, String> {
+        const FIVE_DEGREES: f32 = 0.087_266_46;
+        if pressed {
+            match code {
+                thrum_app::KeyCode::KeyQ => self.demo.turn(-FIVE_DEGREES),
+                thrum_app::KeyCode::KeyE => self.demo.turn(FIVE_DEGREES),
+                thrum_app::KeyCode::KeyR => self.demo.tilt(FIVE_DEGREES),
+                thrum_app::KeyCode::KeyF => self.demo.tilt(-FIVE_DEGREES),
+                thrum_app::KeyCode::BracketLeft => self.demo.advance_hours(-1.0),
+                thrum_app::KeyCode::BracketRight => self.demo.advance_hours(1.0),
+                _ => return Ok(thrum_app::KeyResponse::Ignored),
+            }
+            return Ok(thrum_app::KeyResponse::Edited);
+        }
+        Ok(thrum_app::KeyResponse::Ignored)
     }
 }
 

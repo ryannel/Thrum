@@ -143,6 +143,8 @@ fn scene_capture_game(
         vegetation_content: None,
         exit_content_output: None,
         output_record: None,
+        forest_log: None,
+        last_forest_log: None,
         hardware: Vec::new(),
         prefer_apple_tile_with: Vec::new(),
         device_fault: None,

@@ -657,6 +657,7 @@ impl WorldGame for GameRules {
         } else if self.forest_rain {
             crate::forest_day::rain_edits(self.sim.tick().saturating_add(1), &mut commands);
         }
+        let next_tick = self.sim.tick().saturating_add(1);
         let weather = self
             .weather_edits
             .as_ref()
@@ -669,6 +670,38 @@ impl WorldGame for GameRules {
         }
         if let Some((phase, held)) = weather.solar {
             commands.push(crate::simulation::Command::SetWeatherSolarTime { phase, held });
+        }
+        if let Some(selection) = weather.forest.weather {
+            commands.push(crate::simulation::Command::EditForestDay(
+                thrum_cloud_model::DayEdit {
+                    tick: next_tick,
+                    change: thrum_cloud_model::DayChange::Weather(selection),
+                },
+            ));
+        }
+        if let Some(phase) = weather.forest.jump_hour {
+            commands.push(crate::simulation::Command::EditForestDay(
+                thrum_cloud_model::DayEdit {
+                    tick: next_tick,
+                    change: thrum_cloud_model::DayChange::Jump(phase),
+                },
+            ));
+        }
+        if let Some(held) = weather.forest.hold {
+            commands.push(crate::simulation::Command::EditForestDay(
+                thrum_cloud_model::DayEdit {
+                    tick: next_tick,
+                    change: thrum_cloud_model::DayChange::Hold(held),
+                },
+            ));
+        }
+        if let Some(rate) = weather.forest.rate {
+            commands.push(crate::simulation::Command::EditForestDay(
+                thrum_cloud_model::DayEdit {
+                    tick: next_tick,
+                    change: thrum_cloud_model::DayChange::Rate(rate),
+                },
+            ));
         }
         self.sim
             .step(&commands)
@@ -702,7 +735,7 @@ impl WorldGame for GameRules {
             rain.step(self.sim.tick(), weather.rain);
         }
         if let Some(edits) = &self.weather_edits {
-            edits.committed(weather);
+            edits.committed(self.sim.tick(), weather);
         }
         Ok(WorldStep {
             projected_changes: 0,

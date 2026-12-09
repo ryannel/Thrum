@@ -22,27 +22,33 @@
     <main>
       <canvas id="scene" width="1280" height="720" aria-label="Thrum V1 scene"></canvas>
       <section aria-label="Sky, camera and world controls">
-        <!-- Built from the game's typed controls (thrum-controls), the same model as the macOS panel. -->
-        <div id="demo-controls"></div>
         <div class="sky-presets">
-          <button type="button" data-sky="sunrise">Sunrise</button>
-          <button type="button" data-sky="noon">Noon</button>
-          <button type="button" data-sky="sunset">Sunset</button>
-          <button type="button" data-sky="twilight">Twilight</button>
-          <button type="button" data-ground-preset="dawn-mist" hidden>Dawn mist</button>
-          <button type="button" data-ground-preset="sea-fog" hidden>Sea fog</button>
-          <button type="button" id="scene-view">Look at the scene</button>
-          <button type="button" id="restore-graphics" hidden>Restore graphics</button>
+          <button type="button" id="toggle-controls" aria-expanded="true" aria-controls="controls-body">Hide controls</button>
         </div>
-        <!-- ?params=<url>: a parameter file of control keys to display values (see params/). -->
-        <div class="params" id="params" hidden>
-          <button type="button" id="reload-params">Reload parameters</button>
-          <output id="params-status"></output>
-        </div>
-        <!-- ?material=<url> with ?assets: a WGSL material hook for the cooked valley (see materials/). -->
-        <div class="params" id="material" hidden>
-          <button type="button" id="reload-material">Reload material</button>
-          <output id="material-status"></output>
+        <div id="controls-body">
+          <!-- Built from the game's typed controls (thrum-controls), the same model as the macOS panel. -->
+          <div id="demo-controls"></div>
+          <div class="sky-presets">
+            <button type="button" data-sky="sunrise">Sunrise</button>
+            <button type="button" data-sky="noon">Noon</button>
+            <button type="button" data-sky="sunset">Sunset</button>
+            <button type="button" data-sky="twilight">Twilight</button>
+            <button type="button" data-sky="night">Night</button>
+            <button type="button" data-ground-preset="dawn-mist" hidden>Dawn mist</button>
+            <button type="button" data-ground-preset="sea-fog" hidden>Sea fog</button>
+            <button type="button" id="scene-view">Look at the scene</button>
+            <button type="button" id="restore-graphics" hidden>Restore graphics</button>
+          </div>
+          <!-- ?params=<url>: a parameter file of control keys to display values (see params/). -->
+          <div class="params" id="params" hidden>
+            <button type="button" id="reload-params">Reload parameters</button>
+            <output id="params-status"></output>
+          </div>
+          <!-- ?material=<url> with ?assets: a WGSL material hook for the cooked valley (see materials/). -->
+          <div class="params" id="material" hidden>
+            <button type="button" id="reload-material">Reload material</button>
+            <output id="material-status"></output>
+          </div>
         </div>
       </section>
       <p>Move the local player with WASD or arrow keys. <span id="player"></span></p>
@@ -78,7 +84,7 @@
           canvas.style.width = "64px";
           canvas.style.height = "64px";
         }
-        if ((sprites || exit || probe.has("field")) && clouds !== undefined && clouds !== "off") {
+        if ((sprites || (exit && clouds !== "forest-ground") || probe.has("field")) && clouds !== undefined && clouds !== "off") {
           throw new Error("Cloud selection requires the grid or cooked valley scene");
         }
         if (sprites) {
@@ -190,6 +196,9 @@
         if (probe.has("extent-probe")) {
           window.thrumExtentReport = () => JSON.parse(game.route_report(0));
         }
+        if (probe.has("observe-forest")) {
+          window.thrumForestObservation = () => JSON.parse(game.forest_endpoint());
+        }
         if (probe.has("diagnostic-clouds")) {
           const label = document.createElement("p");
           label.textContent = "Diagnostic cloud-shade stand-in, drifting at 160 m/s east and 40 m/s south.";
@@ -277,7 +286,15 @@
           controls.set("camera.yaw", yaw);
           controls.set("camera.pitch", pitch);
         };
-        const skies = { sunrise: [6.1, 90, 0], noon: [12, 0, 20], sunset: [17.9, -90, 0], twilight: [18.48, -90, 0] };
+        const controlsBody = document.querySelector("#controls-body");
+        const toggleControls = document.querySelector("#toggle-controls");
+        toggleControls.addEventListener("click", () => {
+          const nextHidden = !controlsBody.hidden;
+          controlsBody.hidden = nextHidden;
+          toggleControls.setAttribute("aria-expanded", String(!nextHidden));
+          toggleControls.textContent = nextHidden ? "Show controls" : "Hide controls";
+        });
+        const skies = { sunrise: [6.1, 90, 0], noon: [12, 0, 20], sunset: [17.9, -90, 0], twilight: [18.48, -90, 0], night: [0, 0, 0] };
         document.querySelectorAll("[data-sky]").forEach((button) => button.addEventListener("click", () => {
           const [hours, yaw, pitch] = skies[button.dataset.sky];
           controls.set("sky.solar_time", hours);
@@ -395,9 +412,16 @@
           pressed.clear();
           updateControls();
         };
+        const cameraKeys = new Set(["KeyQ", "KeyE", "KeyR", "KeyF", "BracketLeft", "BracketRight"]);
         window.addEventListener("keydown", (event) => {
-          if (menuInput || !movementKeys.has(event.code) || stopped) return;
-          if (event.target instanceof Element && event.target.closest("input, button")) return;
+          if (menuInput || stopped) return;
+          if (event.target instanceof Element && event.target.closest("input, button, select")) return;
+          if (cameraKeys.has(event.code)) {
+            event.preventDefault();
+            if (game.key(event.code, true, performance.now())) controls.refresh();
+            return;
+          }
+          if (!movementKeys.has(event.code)) return;
           event.preventDefault();
           if (pressed.has(event.code)) return;
           pressed.add(event.code);
@@ -412,7 +436,7 @@
         });
         window.addEventListener("blur", clearControls);
         document.addEventListener("focusin", (event) => {
-          if (event.target instanceof Element && event.target.closest("input, button")) clearControls();
+          if (event.target instanceof Element && event.target.closest("input, button, select")) clearControls();
         });
         let lastPlayerUpdate = 0;
         // @proving

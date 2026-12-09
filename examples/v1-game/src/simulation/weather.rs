@@ -72,6 +72,30 @@ impl Weather {
         })
     }
 
+    /// Construct the interactive forest environment proving-ground weather with
+    /// transactional rain, starting clear at 16:00.
+    ///
+    /// # Errors
+    /// Returns a cloud-model configuration refusal.
+    pub fn forest_environment(
+        fog: Arc<thrum_cloud_model::Ground>,
+        rain: crate::rain::ForestRain,
+    ) -> Result<Self, thrum_cloud_model::Error> {
+        let initial = thrum_cloud_model::Parameters {
+            coverage: 0.0,
+            kind: 0.66,
+            wind: [2.0, 0.0],
+            time_scale: 1.0,
+        };
+        let mut state = thrum_cloud_model::State::new(initial, 0.7, 0)?;
+        state.set_ground(thrum_cloud_model::GroundState::new(
+            vec![0.0; fog.rows().len()],
+            0.0,
+            244_000.0,
+        )?);
+        Self::forest_with_rain(state, fog, 16.0 / 24.0, Some(rain))
+    }
+
     #[cfg(feature = "proving")]
     pub(crate) fn forest(
         state: thrum_cloud_model::State,

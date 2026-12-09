@@ -17,6 +17,10 @@ use thrum_ui::Event;
 
 pub(crate) struct Readback {
     solar_time: f32,
+    forest_phase: Option<thrum_cloud_model::DayPhase>,
+    forest_ack_seq: u64,
+    #[cfg(all(target_os = "macos", feature = "proving"))]
+    forest_tick: u64,
     #[cfg(feature = "proving")]
     menu: Option<MenuFrame>,
     #[cfg(feature = "proving")]
@@ -65,6 +69,9 @@ pub(crate) trait RuntimeSetup {
 
     #[cfg(all(target_os = "macos", feature = "proving"))]
     fn observe_frame(&mut self, _sample: &thrum_render::runtime::FrameSample) {}
+
+    #[cfg(all(target_os = "macos", feature = "proving"))]
+    fn observe_forest_readback(&mut self, _tick: u64, _phase: thrum_cloud_model::DayPhase) {}
 
     #[cfg(feature = "proving")]
     fn status_display(&self) -> bool;
@@ -240,7 +247,8 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
         if let Some(overlay) = edits.display_overlay() {
             host::set_display_overlay(host, overlay);
         }
-        host::apply_weather_edits(host, edits.clouds, edits.rain).map_err(GameError::Rejected)
+        host::apply_weather_edits(host, edits.clouds, edits.rain, edits.forest)
+            .map_err(GameError::Rejected)
     }
 
     fn readback(host: &Runtime) -> Readback {
@@ -248,6 +256,10 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
         let menu = host.source().submitted_menu();
         Readback {
             solar_time: T::readback(host),
+            forest_phase: host.source().forest_phase.get(),
+            forest_ack_seq: host.source().forest_ack_seq(),
+            #[cfg(all(target_os = "macos", feature = "proving"))]
+            forest_tick: host.source().extracted_tick(),
             #[cfg(feature = "proving")]
             position: menu
                 .as_ref()
@@ -258,7 +270,15 @@ impl<T: RuntimeSetup> Game for HostedGame<T> {
     }
 
     fn observe(&mut self, readback: Readback) {
-        self.0.demo_mut().observe_time(readback.solar_time);
+        if let Some(phase) = readback.forest_phase {
+            self.0
+                .demo_mut()
+                .observe_forest(phase, readback.forest_ack_seq);
+            #[cfg(all(target_os = "macos", feature = "proving"))]
+            self.0.observe_forest_readback(readback.forest_tick, phase);
+        } else {
+            self.0.demo_mut().observe_time(readback.solar_time);
+        }
     }
 
     #[cfg(feature = "proving")]
@@ -330,6 +350,8 @@ impl Edits for ControlEdits {
     fn merge(self, newer: Self) -> Self {
         let mut rain = self.rain;
         rain.apply(newer.rain);
+        let mut forest = self.forest;
+        forest.merge(newer.forest);
         Self {
             time_of_day: newer.time_of_day.or(self.time_of_day),
             camera_pitch: newer.camera_pitch.or(self.camera_pitch),
@@ -343,6 +365,7 @@ impl Edits for ControlEdits {
                 overlay: newer.clouds.overlay.or(self.clouds.overlay),
             },
             rain,
+            forest,
             #[cfg(feature = "proving")]
             interface_output: newer.interface_output.or(self.interface_output),
             #[cfg(feature = "proving")]

@@ -495,7 +495,8 @@ pub struct GameScene {
     valley_stars: bool,
     pub(super) day_phase_offset: f32,
     ground_solar: std::cell::Cell<Option<crate::simulation::SolarTime>>,
-    pub(super) forest_phase: std::cell::Cell<Option<thrum_cloud_model::DayPhase>>,
+    pub(crate) forest_phase: std::cell::Cell<Option<thrum_cloud_model::DayPhase>>,
+    extracted_tick: std::cell::Cell<u64>,
     ground_aerosol: std::cell::Cell<Option<thrum_render::atmosphere::Aerosol>>,
     #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]
     pub(crate) solar_sweep: Option<SolarSweep>,
@@ -568,6 +569,18 @@ impl GameScene {
     #[doc(hidden)]
     pub fn rain_observation(&self) -> Option<serde_json::Value> {
         self.rain.as_ref().map(|rain| rain.borrow().observation())
+    }
+
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    pub(crate) fn forest_ack_seq(&self) -> u64 {
+        self.weather_edits
+            .as_ref()
+            .map_or(0, |edits| edits.acked_seq_at(self.extracted_tick.get()))
+    }
+
+    #[cfg(all(target_os = "macos", feature = "proving"))]
+    pub(crate) fn extracted_tick(&self) -> u64 {
+        self.extracted_tick.get()
     }
 
     #[expect(
@@ -867,6 +880,7 @@ impl GameScene {
             valley_stars: !setup.content.is_field() && setup.valley_stars,
             day_phase_offset: 0.0,
             forest_phase: std::cell::Cell::default(),
+            extracted_tick: std::cell::Cell::new(0),
             ground_solar: std::cell::Cell::new(
                 matches!(setup.clouds, crate::CloudSelection::Ground(_)).then(Default::default),
             ),
@@ -938,16 +952,24 @@ impl GameScene {
             GameContent::Exit => {
                 let mut scene = crate::exit_scene::scene()?;
                 if setup.valley_stars {
-                    let catalogue = &star_catalogue::HARVARD;
-                    #[cfg(feature = "proving")]
-                    let catalogue = if matches!(
-                        setup.cloud_sequence,
-                        crate::clouds::WeatherSequence::ForestDay
-                            | crate::clouds::WeatherSequence::ForestRain
-                    ) {
+                    let forest_night = setup.forest_environment() || {
+                        #[cfg(feature = "proving")]
+                        {
+                            matches!(
+                                setup.cloud_sequence,
+                                crate::clouds::WeatherSequence::ForestDay
+                                    | crate::clouds::WeatherSequence::ForestRain
+                            )
+                        }
+                        #[cfg(not(feature = "proving"))]
+                        {
+                            false
+                        }
+                    };
+                    let catalogue = if forest_night {
                         &star_catalogue::FOREST_NIGHT
                     } else {
-                        catalogue
+                        &star_catalogue::HARVARD
                     };
                     scene.star_catalogue = Some(catalogue);
                 }
@@ -1178,6 +1200,7 @@ impl SceneSource<PublishedPage> for GameScene {
         {
             self.ground_solar.set(page.weather_solar());
             self.forest_phase.set(page.forest_phase());
+            self.extracted_tick.set(page.id().tick);
             if self.ground_solar.get().is_some() || self.forest_phase.get().is_some() {
                 let ground = state.ground();
                 self.ground_aerosol.set(Some(aerosol(
@@ -1664,6 +1687,7 @@ mod tests {
             valley_stars: true,
             day_phase_offset: 0.1,
             forest_phase: std::cell::Cell::default(),
+            extracted_tick: std::cell::Cell::new(0),
             ground_solar: std::cell::Cell::default(),
             ground_aerosol: std::cell::Cell::default(),
             #[cfg(all(any(target_os = "macos", target_arch = "wasm32"), feature = "proving"))]

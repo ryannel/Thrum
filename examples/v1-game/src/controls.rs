@@ -14,9 +14,14 @@ use thrum_render::synthetic::DisplayOverlay;
 use crate::environment::DayCycle;
 
 mod clouds;
+mod forest;
 mod rain;
 use clouds::CloudControls;
 pub use clouds::CloudEdits;
+use forest::ForestControls;
+pub use forest::{
+    ForestEdits, RATE_CHOICES, WEATHER_CHOICES, parse_rate, parse_weather, rate_name,
+};
 use rain::RainControls;
 pub use rain::RainEdits;
 
@@ -43,6 +48,8 @@ pub struct ControlEdits {
     pub clouds: CloudEdits,
     /// Changes to the selected rain and drying rates.
     pub rain: RainEdits,
+    /// Changes to the forest weather, solar hour, hold and rate authority.
+    pub forest: ForestEdits,
     /// Point grid and usable area reported by the platform shell.
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     pub interface_output: Option<thrum_app::OutputMetrics>,
@@ -97,6 +104,7 @@ pub struct GameControls {
     sun_elevation: Readout,
     clouds: Option<CloudControls>,
     rain: Option<RainControls>,
+    forest: Option<ForestControls>,
     /// Per input control: the model revision last applied to or observed from the game.
     /// A control whose revision is newer holds a pending edit.
     settled: [u64; 6],
@@ -121,6 +129,63 @@ impl GameControls {
         sky: bool,
     ) -> Result<Self, ControlError> {
         Self::with_cloud_ground(weather, sky, None)
+    }
+
+    /// Declare controls for the interactive forest environment proving ground:
+    /// weather preset, solar hour, hold and time-lapse rate bound to the single
+    /// `ForestDay` world authority.
+    ///
+    /// # Errors
+    /// Returns a control declaration refusal.
+    pub fn for_forest() -> Result<Self, ControlError> {
+        let mut model = Controls::new();
+        let solar_time = model
+            .slider("sky.solar_time", "Solar time", 0.0..=1.0)
+            .default(16.0 / 24.0)
+            // 0.01 h, matching the browser page stop.
+            .step(1.0 / 2400.0)
+            .display(Display::clock())
+            .add()?;
+        let sun_elevation =
+            model.readout("sky.sun_elevation", "Sun elevation", Display::degrees())?;
+        let forest = ForestControls::declare(&mut model)?;
+        let one_degree = 1.0_f32.to_radians();
+        let yaw = model
+            .slider("camera.yaw", "Look around", -PI..=PI)
+            .default(0.0)
+            .step(0.05_f32.to_radians())
+            .display(Display::degrees())
+            .add()?;
+        let pitch_limit = PITCH_LIMIT_DEGREES.to_radians();
+        let pitch = model
+            .slider("camera.pitch", "Look up/down", -pitch_limit..=pitch_limit)
+            .default(0.0)
+            .step(one_degree)
+            .display(Display::degrees())
+            .add()?;
+        let paused = model.toggle("world.paused", "Pause world", false)?;
+        let exposure_zones = model.toggle("display.exposure_zones", "Exposure zones", false)?;
+        let motion_view = model.toggle("display.motion", "Motion view", false)?;
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        thrum_app::profile::declare(&mut model)?;
+        let mut controls = Self {
+            model,
+            solar_time,
+            yaw,
+            pitch,
+            paused,
+            exposure_zones,
+            motion_view,
+            sun_elevation,
+            clouds: None,
+            rain: None,
+            forest: Some(forest),
+            settled: [0; 6],
+            sun_for: f32::NAN,
+        };
+        controls.show_sun(16.0 / 24.0);
+        controls.settle_all();
+        Ok(controls)
     }
 
     /// Declare game controls with the targets of a Ground selection, when present.
@@ -174,6 +239,7 @@ impl GameControls {
             sun_elevation,
             clouds,
             rain: None,
+            forest: None,
             settled: [0; 6],
             sun_for: f32::NAN,
         };
@@ -216,6 +282,22 @@ impl GameControls {
         self.show_sun(self.model.get(self.solar_time));
     }
 
+    /// Write back the committed forest weather, hour, hold and rate from `ENVIRONMENT`'s
+    /// published page once all submitted forest edits have committed and been extracted.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "normalized solar phase fits the f32 slider stop"
+    )]
+    pub fn observe_forest(&mut self, phase: thrum_cloud_model::DayPhase, ack_seq: u64) {
+        if let Some(forest) = &mut self.forest {
+            if !forest.can_observe(ack_seq) {
+                return;
+            }
+            forest.observe(&mut self.model, phase);
+        }
+        self.observe_time(phase.sample(1.0) as f32);
+    }
+
     /// Write back the pause preference the game holds. A pending edit is kept.
     pub fn observe_paused(&mut self, paused: bool) {
         if self.model.revision_of(self.paused.id()) <= self.settled[3] {
@@ -227,8 +309,11 @@ impl GameControls {
     /// Edits a person or file made since the last call; each is reported once.
     pub fn take_edits(&mut self) -> ControlEdits {
         let mut edits = ControlEdits::default();
-        if self.pending(0, self.solar_time.id()) {
-            edits.time_of_day = Some(self.model.get(self.solar_time));
+        let solar_edit = self
+            .pending(0, self.solar_time.id())
+            .then(|| self.model.get(self.solar_time));
+        if self.forest.is_none() {
+            edits.time_of_day = solar_edit;
         }
         if self.pending(1, self.yaw.id()) {
             edits.camera_yaw = Some(self.model.get(self.yaw));
@@ -251,6 +336,9 @@ impl GameControls {
         if let Some(rain) = &mut self.rain {
             edits.rain = rain.take_edits(&self.model);
         }
+        if let Some(forest) = &mut self.forest {
+            edits.forest = forest.take_edits(&self.model, solar_edit);
+        }
         self.show_sun(self.model.get(self.solar_time));
         edits
     }
@@ -260,7 +348,10 @@ impl GameControls {
     #[must_use]
     pub fn replay(&self) -> ControlEdits {
         ControlEdits {
-            time_of_day: Some(self.model.get(self.solar_time)),
+            time_of_day: self
+                .forest
+                .is_none()
+                .then(|| self.model.get(self.solar_time)),
             camera_pitch: Some(self.model.get(self.pitch)),
             camera_yaw: Some(self.model.get(self.yaw)),
             paused: None,
@@ -274,6 +365,7 @@ impl GameControls {
                 .rain
                 .as_ref()
                 .map_or_else(RainEdits::default, |rain| rain.replay(&self.model)),
+            forest: ForestEdits::default(),
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             interface_output: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
@@ -508,5 +600,184 @@ mod tests {
             "{}",
             messages[1]
         );
+    }
+
+    #[test]
+    fn forest_controls_issue_typed_edits_without_local_clock_and_keep_hold_on_hour_reload() {
+        let mut controls = GameControls::for_forest().expect("forest declarations");
+        let weather_id = controls
+            .model()
+            .find("environment.weather")
+            .expect("weather");
+        let hold_id = controls
+            .model()
+            .find("environment.hold_time")
+            .expect("hold");
+        let rate_id = controls
+            .model()
+            .find("environment.time_rate")
+            .expect("rate");
+        let hour_id = controls.model().find("sky.solar_time").expect("solar time");
+
+        assert_eq!(
+            controls.model().specs()[weather_id.index()].choices(),
+            Some(super::WEATHER_CHOICES)
+        );
+        assert_eq!(
+            controls.model().specs()[rate_id.index()].choices(),
+            Some(super::RATE_CHOICES)
+        );
+
+        // Select rain, hold sunset, and accelerate rate.
+        controls
+            .model_mut()
+            .edit_value(weather_id, thrum_controls::Value::Text("rain".into()))
+            .expect("rain");
+        controls
+            .model_mut()
+            .edit_value(hold_id, thrum_controls::Value::Flag(true))
+            .expect("hold");
+        controls
+            .model_mut()
+            .edit_value(rate_id, thrum_controls::Value::Text("fastest".into()))
+            .expect("fastest");
+        controls
+            .model_mut()
+            .edit_display(hour_id, 18.0)
+            .expect("sunset");
+        let edits = controls.take_edits();
+        assert!(
+            edits.time_of_day.is_none(),
+            "forest hour edits must not write a host-local day clock"
+        );
+        assert_eq!(
+            edits.forest.weather,
+            Some(thrum_cloud_model::WeatherSelection::Rain)
+        );
+        assert_eq!(edits.forest.hold, Some(true));
+        assert_eq!(edits.forest.rate, Some(thrum_cloud_model::DayRate::Fastest));
+        assert!((edits.forest.jump_hour.expect("jump") - 0.75).abs() < 1e-6);
+        assert_eq!(edits.forest.seq, 1);
+
+        // Reload a parameter file containing only the hour at 06:00: hold, weather and rate stay untouched.
+        let report = controls
+            .model_mut()
+            .apply_file(r#"{"sky.solar_time": 6.0}"#)
+            .expect("valid json");
+        assert!(report.problems.is_empty(), "{:?}", report.problems);
+        let reload = controls.take_edits();
+        assert!(reload.time_of_day.is_none());
+        assert!((reload.forest.jump_hour.expect("dawn jump") - 0.25).abs() < 1e-6);
+        assert!(reload.forest.hold.is_none(), "hour reload keeps time held");
+        assert!(reload.forest.weather.is_none());
+        assert!(reload.forest.rate.is_none());
+        assert_eq!(reload.forest.seq, 2);
+
+        // Coalesce rapid slider drags at the tick boundary.
+        let mut merged = edits.forest;
+        merged.merge(reload.forest);
+        assert!((merged.jump_hour.expect("latest jump") - 0.25).abs() < 1e-6);
+        assert_eq!(merged.hold, Some(true));
+        assert_eq!(merged.seq, 2);
+    }
+
+    #[test]
+    fn forest_readback_suppresses_stale_pages_and_syncs_after_commit() {
+        use thrum_cloud_model::{
+            DayChange, DayEdit, DayRate, ForestDay, Parameters, State, WeatherSelection,
+        };
+
+        let mut controls = GameControls::for_forest().expect("forest declarations");
+        let initial_state = State::new(
+            Parameters {
+                coverage: 0.0,
+                kind: 0.66,
+                wind: [2.0, 0.0],
+                time_scale: 1.0,
+            },
+            0.7,
+            0,
+        )
+        .expect("state");
+        let mut day = ForestDay::new(initial_state, 16.0 / 24.0).expect("day");
+        let stale_phase = day.phase();
+
+        let weather_id = controls
+            .model()
+            .find("environment.weather")
+            .expect("weather");
+        let hold_id = controls
+            .model()
+            .find("environment.hold_time")
+            .expect("hold");
+        let rate_id = controls
+            .model()
+            .find("environment.time_rate")
+            .expect("rate");
+        let hour_id = controls.model().find("sky.solar_time").expect("solar time");
+
+        controls
+            .model_mut()
+            .edit_value(weather_id, thrum_controls::Value::Text("overcast".into()))
+            .expect("overcast");
+        controls
+            .model_mut()
+            .edit_value(hold_id, thrum_controls::Value::Flag(true))
+            .expect("hold");
+        controls
+            .model_mut()
+            .edit_value(rate_id, thrum_controls::Value::Text("time-lapse".into()))
+            .expect("time-lapse");
+        controls
+            .model_mut()
+            .edit_display(hour_id, 6.0)
+            .expect("dawn");
+        let edits = controls.take_edits();
+        assert_eq!(edits.forest.seq, 1);
+
+        // Before the world tick commits, stale readback (ack_seq = 0) must not snap controls back.
+        controls.observe_forest(stale_phase, 0);
+        assert_eq!(controls.model().formatted(weather_id), "overcast");
+        assert_eq!(controls.model().formatted(hour_id), "06:00");
+
+        // Commit the exact typed edits on tick 1.
+        let mut day_edits = Vec::new();
+        if let Some(w) = edits.forest.weather {
+            day_edits.push(DayEdit {
+                tick: 1,
+                change: DayChange::Weather(w),
+            });
+        }
+        if let Some(h) = edits.forest.jump_hour {
+            day_edits.push(DayEdit {
+                tick: 1,
+                change: DayChange::Jump(h),
+            });
+        }
+        if let Some(held) = edits.forest.hold {
+            day_edits.push(DayEdit {
+                tick: 1,
+                change: DayChange::Hold(held),
+            });
+        }
+        if let Some(rate) = edits.forest.rate {
+            day_edits.push(DayEdit {
+                tick: 1,
+                change: DayChange::Rate(rate),
+            });
+        }
+        day.step(1, 1.0 / 60.0, &day_edits, None, |_| 0.0)
+            .expect("step");
+        let committed = day.phase();
+        assert_eq!(committed.weather(), WeatherSelection::Overcast);
+        assert!(committed.held());
+        assert_eq!(committed.rate(), DayRate::TimeLapse);
+        assert!((committed.sample(1.0) - 0.25).abs() < 1e-6);
+
+        // Once ack_seq reaches 1, observe_forest syncs from the committed page.
+        controls.observe_forest(committed, 1);
+        assert_eq!(controls.model().formatted(weather_id), "overcast");
+        assert_eq!(controls.model().formatted(hour_id), "06:00");
+        assert!(controls.take_edits().is_empty());
     }
 }
