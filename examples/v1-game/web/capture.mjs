@@ -903,6 +903,9 @@ async function captureCloudView(view, extent) {
           // presented() is a count, while the capture IDs start at zero.
           opportunity.submission_id = Number(before);
           opportunity.cloud_history_valid = game.cloud_capture_history();
+          const upload = game.cloud_capture_upload_bytes();
+          opportunity.cloud_upload_bytes = upload === undefined ? null : Number(upload);
+          opportunity.cloud_trace_stride = game.cloud_capture_trace_stride() ?? null;
           if (motion.kind === "day") opportunity.solar_hours = game.time_of_day() * 24;
         }
       }

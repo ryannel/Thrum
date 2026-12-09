@@ -237,6 +237,7 @@ pub struct Shade {
     generation: u64,
     dropped: u64,
     valid_recording: bool,
+    last_upload_bytes: u64,
 }
 
 struct Prepared {
@@ -272,6 +273,7 @@ impl Shade {
             generation: 0,
             dropped: 0,
             valid_recording: false,
+            last_upload_bytes: 0,
         })
     }
     /// Select the density source shared with the game's authoritative field.
@@ -625,6 +627,15 @@ impl SceneContribution for Shade {
                 self.valid_recording = false;
                 self.dropped += 1;
             }
+            if self.valid_recording {
+                self.last_upload_bytes = gpu.weather.fill_work().1
+                    + gpu.weather.volume.fill_work().1
+                    + gpu.weather.volume.view_upload_bytes()
+                    + gpu
+                        .sky
+                        .as_ref()
+                        .map_or(0, crate::layer::Layer::upload_bytes);
+            }
         }
     }
     fn effect_runs(&self, index: usize, _frame: &ContributionFrame) -> bool {
@@ -787,7 +798,7 @@ impl SceneContribution for Shade {
                 && let Ok(mut input) = self.input.0.lock()
             {
                 if let Some(sky) = &gpu.sky {
-                    input.sky = Some(sky.products());
+                    input.sky = Some(sky.products(self.last_upload_bytes));
                     let volume = gpu.weather.volume();
                     input.weather_volume = Some(WeatherVolumeReadback {
                         profiles: volume.profiles().clone(),

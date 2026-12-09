@@ -1405,6 +1405,8 @@ async fn record(
                 let layer = driver.host().cloud_sky_products();
                 record["cloud_history_valid"] =
                     json!(layer.as_ref().map(|layer| layer.history_valid));
+                record["cloud_upload_bytes"] =
+                    json!(layer.as_ref().map(|layer| layer.upload_bytes));
                 record["cloud_trace_stride"] = json!(layer.map(|layer| layer.trace_stride));
             }
         }

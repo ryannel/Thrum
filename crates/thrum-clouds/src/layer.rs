@@ -86,6 +86,8 @@ pub struct SkyProducts {
     pub active_extent: [u32; 2],
     /// Number of submitted non-capture layer frames since preparation.
     pub submitted_frames: u32,
+    /// Queue bytes uploaded by the cloud effect for this submission.
+    pub upload_bytes: u64,
     /// Jittered projection used by that submission's trace and resolve.
     pub raster_view_projection: [[f32; 4]; 4],
 }
@@ -395,6 +397,9 @@ impl Layer {
         let parameters = state.parameters();
         let coverage_and_kind =
             [parameters.coverage, parameters.kind].map(|value| (value as f32).to_bits());
+        let coverage_or_kind_changed = self
+            .committed
+            .is_some_and(|old| old.coverage_and_kind != coverage_and_kind);
         let unreliable_sparse_trace = stride > 1
             && self.committed.is_some_and(|old| {
                 // A coverage or type ramp can change optical depth across the
@@ -410,17 +415,21 @@ impl Layer {
             });
         // Without scene motion as a trace input, the current depth is the
         // only verified surface. Use the design's full-trace fallback.
+        // Live coverage/kind ramps change optical depth across the whole sky
+        // independently of camera motion, so force a full trace on sparse_stops too.
         let full_trace = self.stops == Stops::PerPixel
             || reset
             || frame.time.capture
             || active_extent.iter().any(|&side| side < stride)
+            || coverage_or_kind_changed
             || (unreliable_sparse_trace && !sparse_stops);
         self.trace_stride = if full_trace { 1 } else { stride };
         let weather_time = state.time();
         let history_current = !sparse_stops
-            || self.committed.is_some_and(|old| {
-                weather_history_current(weather_time - old.weather_time, stride)
-            });
+            || (!coverage_or_kind_changed
+                && self.committed.is_some_and(|old| {
+                    weather_history_current(weather_time - old.weather_time, stride)
+                }));
         let history_valid = !reset && history_current;
         self.pending = (!frame.time.capture).then_some(LayerSample {
             travel,
@@ -611,7 +620,7 @@ impl Layer {
         pass.draw(0..3, 0..1);
     }
 
-    pub(crate) fn products(&self) -> SkyProducts {
+    pub(crate) fn products(&self, upload_bytes: u64) -> SkyProducts {
         let side = self.temporal.clock.side(0, HistoryBinding::Previous);
         SkyProducts {
             transport: self.temporal.targets.textures[side][0].clone(),
@@ -626,8 +635,13 @@ impl Layer {
             trace_stride: self.committed.map_or(1, |s| s.trace_stride),
             active_extent: self.committed.map_or([0; 2], |s| s.active_extent),
             submitted_frames: self.ordinal,
+            upload_bytes,
             raster_view_projection: self.committed.map_or([[0.0; 4]; 4], |s| s.raster),
         }
+    }
+
+    pub(crate) fn upload_bytes(&self) -> u64 {
+        (size_of::<Uniform>() + 32) as u64
     }
 
     pub(crate) fn resource_bytes(&self) -> Vec<(String, u64)> {

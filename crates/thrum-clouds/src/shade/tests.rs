@@ -21,9 +21,9 @@ impl SceneContribution for Observed {
         let sky = gpu.sky.as_mut().expect("visible clouds");
         let probe = crate::layer::diagnostic::Probe::new(sky, surface.device);
         *self.buffers.lock().expect("buffers") =
-            Some(vec![probe.output.clone(), sky.products().hemisphere_light]);
+            Some(vec![probe.output.clone(), sky.products(0).hemisphere_light]);
         let mut textures = gpu.weather.textures()[..2].to_vec();
-        textures.push(sky.products().fresh_transport);
+        textures.push(sky.products(0).fresh_transport);
         *self.output.lock().expect("textures") = Some(textures);
         self.probe = Some(probe);
         Ok(())

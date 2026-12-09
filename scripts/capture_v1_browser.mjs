@@ -348,7 +348,7 @@ try {
     if (!await browserReady()) return;
     try { return (await fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).trim().split('\n'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }, frameCost === 'off' && !forest && args.scene !== 'vegetation' ? 15000 : 45000, 'Chrome DevTools');
+  }, frameCost === 'off' && !forest && !cloudView && args.scene !== 'vegetation' ? 15000 : 45000, 'Chrome DevTools');
   socket = new WebSocket(`ws://127.0.0.1:${endpoint[0]}${endpoint[1]}`);
   let socketError;
   socket.addEventListener('error', () => { socketError = new Error('Chrome DevTools connection failed'); }, { once: true });

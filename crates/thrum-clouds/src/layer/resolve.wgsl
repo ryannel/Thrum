@@ -176,17 +176,28 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                     let age_limit = f32(stride*stride-1u);
                     let depth_matches = sample.opacity > 0.0 && old_front.y > 0.0
                         && abs(old_front.x-sample.front) < max(0.25,0.12*sample.front);
+                    let opacity_diff = abs(old.a - sample.transport.a);
+                    let coherent_steady = motion < 0.5
+                        && opacity_diff < 0.08
+                        && (depth_matches || (sample.opacity == 0.0 && old_front.y == 0.0));
                     if !traced && old_age < age_limit {
-                        if motion < 0.5 {
+                        if coherent_steady {
                             value = retained_in_current_storage(old);
                             distance = old_front.x;
                             age = old_age+1.0;
+                        } else if motion < 0.5 {
+                            value = clamp(retained_in_current_storage(old), sample.low, sample.high);
+                            distance = select(sample.front, old_front.x, depth_matches);
+                            age = 0.0;
                         } else if depth_matches {
                             let agreement = 1.0-smoothstep(0.025,0.15,abs(old.a-value.a));
                             let weight = agreement*(1.0-smoothstep(0.5,f32(stride),motion));
                             value = mix(value,clamp(retained_in_current_storage(old),sample.low,sample.high),weight);
                             age = select(0.0,old_age+1.0,weight>0.0);
                         }
+                    } else if traced && cloud.temporal.w == 0u && coherent_steady {
+                        let retained = clamp(retained_in_current_storage(old), sample.low, sample.high);
+                        value = mix(value, retained, 0.5);
                     }
                     reactive = abs(value.a-old.a)*(1.0-value.a);
                 }

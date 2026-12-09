@@ -128,6 +128,7 @@ pub struct WeatherVolume {
     view_words: Vec<[u32; 4]>,
     key_count: u32,
     far: Option<far::Far>,
+    last_far_upload_bytes: u64,
     levels: Vec<Level>,
     prepared: bool,
 }
@@ -328,6 +329,7 @@ impl WeatherVolume {
             view_words,
             key_count,
             far,
+            last_far_upload_bytes: 0,
             levels,
             prepared: false,
         })
@@ -360,6 +362,7 @@ impl WeatherVolume {
         camera: [f64; 2],
     ) -> Result<(), Error> {
         self.prepared = false;
+        self.last_far_upload_bytes = 0;
         let stamp = RowStamp {
             tick: time.tick,
             time: state.time(),
@@ -373,7 +376,7 @@ impl WeatherVolume {
                 .map(Recording::keys)
                 .or_else(|| self.schedule.committed())
         {
-            let _ = far.upload(
+            self.last_far_upload_bytes = far.upload(
                 queue,
                 &self.view_data,
                 &self.field,
@@ -625,6 +628,10 @@ impl WeatherVolume {
 
     pub(crate) fn local_volumes(&self) -> bool {
         self.far.is_some()
+    }
+
+    pub(crate) fn view_upload_bytes(&self) -> u64 {
+        self.last_far_upload_bytes + size_of_val(self.view_words.as_slice()) as u64
     }
 
     /// Buffer containing keys, voxel geometry and weights for density readers.

@@ -33,7 +33,7 @@ fn plume_threshold(
     // At coarse footprints carry the mean erosion, not a thresholded
     // random value from a feature much smaller than the ray footprint.
     // Preserve translucent residual extinction in weather_firm.
-    let fine_weight = 1.0 - smoothstep(4.0, 14.0, footprint / fine_texel);
+    let fine_weight = 1.0 - smoothstep(3.0, 8.5, footprint / fine_texel);
     var fine = 0.5;
     if fine_weight > 0.0 {
         let detail = 1.0 - textureSampleLevel(shape, noise,

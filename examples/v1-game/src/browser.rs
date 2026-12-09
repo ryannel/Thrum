@@ -1671,6 +1671,26 @@ impl BrowserGame {
         )
     }
 
+    /// Queue bytes uploaded by the cloud effect for the latest submission.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_upload_bytes(&self) -> Option<u64> {
+        Some(
+            game::cloud_input(&self.page.shell)?
+                .sky_products()?
+                .upload_bytes,
+        )
+    }
+
+    /// Trace stride actually used by the latest submitted cloud layer.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_trace_stride(&self) -> Option<u32> {
+        Some(
+            game::cloud_input(&self.page.shell)?
+                .sky_products()?
+                .trace_stride,
+        )
+    }
+
     /// Hold solar lighting at the current tick while weather continues to evolve.
     #[cfg(feature = "proving")]
     pub fn hold_cloud_capture_sun(&mut self) {
