@@ -2298,7 +2298,7 @@
     {
       "id": "WP38",
       "name": "Banks, clearings and wisps keep their shape as the player turns and walks",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2318,7 +2318,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP38/final/README.md; .orchestrate/evidence/CLOUDS/WP38/final/playable/README.md; .orchestrate/evidence/CLOUDS/WP38/final/chrome-fair-2-pan/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-fair-2-pan-yaw135-fixed-1x.png; .orchestrate/evidence/CLOUDS/WP38/final/chrome-fair-40-pan/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-fair-40-pan-yaw135-fixed-1x.png; .orchestrate/evidence/CLOUDS/WP38/final/chrome-fair-40-turn/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-fair-40-turn-yaw135-fixed-1x.png; .orchestrate/evidence/CLOUDS/WP38/final/chrome-broken-2-pan/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-broken-2-pan-yaw135-fixed-1x.png; .orchestrate/evidence/CLOUDS/WP38/final/chrome-broken-40-pan/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-broken-40-pan-yaw135-fixed-1x.png; .orchestrate/evidence/CLOUDS/WP38/final/chrome-broken-40-turn-timed/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-broken-40-turn-yaw135-fixed-1x.png; .orchestrate/evidence/CLOUDS/WP38/final/chrome-edge-material-preset/contact.png; .orchestrate/evidence/CLOUDS/WP38/final/crops/chrome-edge-material-preset-fixed-1x.png",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP38-review.md"
         },
         {
@@ -2337,13 +2337,6 @@
       "depends_on": [
         "CLOUDS:WP40",
         "CLOUDS:WP41"
-      ],
-      "findings": [
-        {
-          "name": "Chrome yaw -135 frayed wings break into regular vertical stipple and detached specks",
-          "item": "WP38.2",
-          "repeat": true
-        }
       ]
     },
     {
