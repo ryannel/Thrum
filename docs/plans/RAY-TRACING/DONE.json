@@ -601,7 +601,7 @@
     {
       "id": "WP6",
       "name": "A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps",
-      "status": "not_started",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
@@ -699,7 +699,19 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_access",
+        "items": [
+          "WP6.5"
+        ],
+        "what": "WP6.5 (and WP6.2's WindowServer virtual-display launch) \u2014 Unlock the Mac, wake the built-in display and keep it awake for one sitting so the agent can run the capture-off release proving ground twice (opt-in and every effect together) with OS-reported presented intervals and complete `scripts/ray_tracing_proof.py launch`.",
+        "work": {
+          "commit": "bcf687d0fa0aa6738534c8b16418a3c6fdbb9a78",
+          "branch": "build/ray-tracing",
+          "pushed": true
+        }
+      }
     }
   ]
 }
