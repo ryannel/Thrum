@@ -18,7 +18,10 @@
       "output": 61443,
       "turns": 1
     },
-    "at": "2026-12-09T18:21:35Z"
+    "at": "2026-12-09T18:21:35Z",
+    "items_owed": [
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -40,12 +43,12 @@
       }
     },
     "WP3": {
-      "definitions": "9e46eacc1b65611b1dda4f79a9c83a6775b9097a0af9f13cfb9b8ff77207a8d6",
+      "definitions": "4a2551cb181cb01a82eb48bf3b1152c7bb2d0b652a25ae6ce9b529cef7f5d156",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
-        "at": "2026-12-09T18:11:04Z"
+        "task": "Plan the next work packages of module ANIMATION, up to WP8: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-09T21:58:11Z"
       }
     },
     "WP4": {
@@ -85,6 +88,15 @@
         "at": "2026-12-09T18:11:04Z"
       },
       "ends_stretch": true
+    },
+    "WP8": {
+      "definitions": "bf58ee3741921b0f16eb28d5091aa0900b26579f81d3abf546731fa2981a0a41",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module ANIMATION, up to WP8: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-09T21:58:11Z"
+      }
     }
   },
   "tasks": [
@@ -103,11 +115,15 @@
     {
       "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fix findings.",
       "at": "2026-12-09T18:11:04Z"
+    },
+    {
+      "task": "Plan the next work packages of module ANIMATION, up to WP8: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-09T21:58:11Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T18:11:04Z"
+    "at": "2026-12-09T21:58:11Z"
   },
   "design_history": [
     {
