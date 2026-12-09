@@ -22,6 +22,13 @@ use super::{Edits, Session};
 const IOS_MAIN_SWIFT: &str = include_str!("../../support/ios-main.swift");
 const MIN_IOS: &str = "18.0";
 
+#[derive(Default)]
+pub(crate) struct IosEnvironment {
+    pub(crate) device: Option<String>,
+    pub(crate) witness: Option<std::ffi::OsString>,
+    pub(crate) touch_script: Option<std::ffi::OsString>,
+}
+
 pub(crate) fn prerequisites(compiler: &OsStr) -> Result<()> {
     let target = Command::new(compiler)
         .args([
@@ -273,8 +280,8 @@ pub(super) fn build_app(
     Ok((app, bundle_id))
 }
 
-fn simulator_device() -> Result<String> {
-    if let Ok(udid) = std::env::var("THRUM_IOS_DEVICE")
+fn simulator_device(preferred: Option<&str>) -> Result<String> {
+    if let Some(udid) = preferred
         && !udid.trim().is_empty()
     {
         return Ok(udid.trim().to_owned());
@@ -314,6 +321,7 @@ fn install_and_launch(
     entry_out: &Path,
     entry_in: Option<&Path>,
     link: Option<&crate::dev_link::Listener>,
+    ios_env: &IosEnvironment,
 ) -> Result<()> {
     drop(
         Command::new("xcrun")
@@ -334,23 +342,23 @@ fn install_and_launch(
 
     let mut launch = Command::new("xcrun");
     launch.args(["simctl", "launch", udid, bundle_id]);
-    launch.env("SIMCTL_CHILD_THRUM_ENTRY_OUT", entry_out);
+    launch.arg("--thrum-entry-out").arg(entry_out);
     if let Some(resume) = entry_in {
-        launch.env("SIMCTL_CHILD_THRUM_ENTRY_IN", resume);
+        launch.arg("--thrum-entry-in").arg(resume);
     }
     if let Some(scene) = &command.scene {
-        launch.env("SIMCTL_CHILD_THRUM_SCENE", scene);
+        launch.arg("--thrum-scene").arg(scene);
     }
     if let Some(link) = link {
-        launch.env("SIMCTL_CHILD_THRUM_DEV_LINK", link.address()?.to_string());
+        launch
+            .arg("--thrum-dev-link")
+            .arg(link.address()?.to_string());
     }
-    if let Some(store) = std::env::var_os("THRUM_ASSET_STORE") {
-        launch.env("SIMCTL_CHILD_THRUM_ASSET_STORE", store);
+    if let Some(witness) = &ios_env.witness {
+        launch.arg("--thrum-ios-witness").arg(witness);
     }
-    for var in ["THRUM_IOS_WITNESS", "THRUM_IOS_TOUCH_SCRIPT"] {
-        if let Some(val) = std::env::var_os(var) {
-            launch.env(format!("SIMCTL_CHILD_{var}"), val);
-        }
+    if let Some(script) = &ios_env.touch_script {
+        launch.arg("--thrum-ios-touch-script").arg(script);
     }
     let _ = cargo;
     let status = launch.output()?;
@@ -375,6 +383,7 @@ pub(super) fn run(
     digest: &str,
     dev: bool,
     browser: &tools_page::Browser,
+    ios_env: &IosEnvironment,
 ) -> Result<()> {
     let session = Session::new(output)?;
     let build_dir = session.0.join("ios-0");
@@ -384,9 +393,11 @@ pub(super) fn run(
         .then(|| tools_page::Server::start(cargo.directory, false, browser))
         .transpose()?;
     let link = tools.as_ref().and_then(|server| server.link.as_ref());
-    let udid = simulator_device()?;
+    let udid = simulator_device(ios_env.device.as_deref())?;
     let entry = session.0.join("entry");
-    install_and_launch(&udid, &app, &bundle_id, cargo, command, &entry, None, link)?;
+    install_and_launch(
+        &udid, &app, &bundle_id, cargo, command, &entry, None, link, ios_env,
+    )?;
 
     {
         let mut out = io::stdout().lock();
@@ -423,6 +434,7 @@ pub(super) fn run(
                         &entry,
                         resume,
                         link,
+                        ios_env,
                     )?;
                     generation += 1;
                     let mut out = io::stdout().lock();

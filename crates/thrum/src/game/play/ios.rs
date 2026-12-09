@@ -16,16 +16,58 @@ use super::{
 };
 use crate::{Error, Result};
 
+#[derive(Default)]
+struct IosLaunchOptions {
+    scene: Option<String>,
+    entry_out: Option<PathBuf>,
+    entry_in: Option<PathBuf>,
+    dev_link: Option<String>,
+    witness_path: Option<PathBuf>,
+    script_path: Option<PathBuf>,
+}
+
+impl IosLaunchOptions {
+    fn from_args() -> Self {
+        let mut options = Self::default();
+        let mut args = std::env::args_os().skip(1);
+        while let Some(arg) = args.next() {
+            match arg.to_str() {
+                Some("--thrum-scene") => {
+                    options.scene = args.next().and_then(|v| v.into_string().ok());
+                }
+                Some("--thrum-entry-out") => {
+                    options.entry_out = args.next().map(PathBuf::from);
+                }
+                Some("--thrum-entry-in") => {
+                    options.entry_in = args.next().map(PathBuf::from);
+                }
+                Some("--thrum-dev-link") => {
+                    options.dev_link = args.next().and_then(|v| v.into_string().ok());
+                }
+                Some("--thrum-ios-witness") => {
+                    options.witness_path = args.next().map(PathBuf::from);
+                }
+                Some("--thrum-ios-touch-script") => {
+                    options.script_path = args.next().map(PathBuf::from);
+                }
+                _ => {}
+            }
+        }
+        options
+    }
+}
+
 struct SdkMobile {
     hosted: Mutex<Option<Hosted>>,
     witness_path: Option<PathBuf>,
     script_path: Option<PathBuf>,
-    started: Instant,
 }
 
 struct SdkPresentation {
     pending_capture: Option<PathBuf>,
     capture_session: u64,
+    witness_path: Option<PathBuf>,
+    script_path: Option<PathBuf>,
 }
 
 impl MobileGame for SdkMobile {
@@ -57,6 +99,8 @@ impl MobileGame for SdkMobile {
             scene: SdkPresentation {
                 pending_capture: None,
                 capture_session: 0,
+                witness_path: self.witness_path.clone(),
+                script_path: self.script_path.clone(),
             },
             controls: (),
             input,
@@ -75,8 +119,8 @@ impl MobileGame for SdkMobile {
         _command: u64,
         now: Duration,
     ) -> std::result::Result<(), GameError> {
-        if let Some(path) = std::env::var_os("THRUM_IOS_TOUCH_SCRIPT") {
-            apply_scripted_touches(PathBuf::from(path), host, scene);
+        if let Some(path) = scene.script_path.clone() {
+            apply_scripted_touches(path, host, scene);
         }
         let _advanced = host.world_mut().advance(now).map_err(GameError::Frame)?;
         if scene.pending_capture.is_some() {
@@ -107,10 +151,9 @@ impl MobileGame for SdkMobile {
                 host.disable_submitted_capture();
             }
         }
-        if let Some(path) = std::env::var_os("THRUM_IOS_WITNESS") {
+        if let Some(target) = scene.witness_path.as_ref() {
             let report = host.world().witness();
             if let Ok(json) = serde_json::to_string_pretty(&report) {
-                let target = PathBuf::from(path);
                 let tmp = target.with_extension("writing");
                 if std::fs::write(&tmp, json).is_ok() {
                     drop(std::fs::rename(tmp, target));
@@ -217,10 +260,11 @@ fn apply_scripted_touches(
         }
     }
     #[cfg(not(feature = "ui"))]
-    let _ = host;
+    let _ = (host, scene);
 }
 
 pub(super) fn launch(mut game: Game) -> Result {
+    let options = IosLaunchOptions::from_args();
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
     let package = module.package();
@@ -229,15 +273,13 @@ pub(super) fn launch(mut game: Game) -> Result {
         .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     game.description.save_setup.backend = backend;
 
-    let scene = std::env::var("THRUM_SCENE").ok();
-    let entry_out = std::env::var_os("THRUM_ENTRY_OUT").map(PathBuf::from);
-    let entry_in = std::env::var_os("THRUM_ENTRY_IN").map(PathBuf::from);
-    let mut game = if entry_out.is_some() {
-        let resume = entry_in
+    let mut game = if options.entry_out.is_some() {
+        let resume = options
+            .entry_in
             .as_ref()
             .and_then(|path| super::scene_entry::read(path.as_os_str()));
-        game.start_for_tool(scene.as_deref(), resume)?
-    } else if let Some(scene) = scene {
+        game.start_for_tool(options.scene.as_deref(), resume)?
+    } else if let Some(scene) = options.scene {
         game.start_authored(&scene)?
     } else {
         game.test()?
@@ -246,10 +288,10 @@ pub(super) fn launch(mut game: Game) -> Result {
     game.screen.input.touch.visible = true;
 
     #[cfg(feature = "dev")]
-    if let Ok(address) = std::env::var("THRUM_DEV_LINK") {
+    if let Some(address) = options.dev_link {
         let addr: std::net::SocketAddr = address
             .parse()
-            .map_err(|error| Error::invalid("THRUM_DEV_LINK", format!("{error}")))?;
+            .map_err(|error| Error::invalid("--thrum-dev-link", format!("{error}")))?;
         game.__dev_connect(addr)?;
     }
 
@@ -260,7 +302,7 @@ pub(super) fn launch(mut game: Game) -> Result {
     let cooked = assets.store.clone().map(Into::into);
 
     let mut hosted = Hosted::new(game, assets, cooked)?;
-    if let Some(output) = entry_out {
+    if let Some(output) = options.entry_out {
         hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
             super::scene_entry::write(&output, record);
         })));
@@ -268,11 +310,9 @@ pub(super) fn launch(mut game: Game) -> Result {
 
     let mobile = SdkMobile {
         hosted: Mutex::new(Some(hosted)),
-        witness_path: std::env::var_os("THRUM_IOS_WITNESS").map(PathBuf::from),
-        script_path: std::env::var_os("THRUM_IOS_TOUCH_SCRIPT").map(PathBuf::from),
-        started: Instant::now(),
+        witness_path: options.witness_path,
+        script_path: options.script_path,
     };
-    let _ = (&mobile.witness_path, &mobile.script_path, mobile.started);
     thrum_app::ios::run(
         mobile,
         MobileOptions {

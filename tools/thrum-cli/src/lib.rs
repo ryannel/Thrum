@@ -28,6 +28,7 @@ pub struct ProcessEnvironment {
     fixture: Option<std::ffi::OsString>,
     registry: Option<std::ffi::OsString>,
     browser: tools_page::Browser,
+    ios: launch::ios::IosEnvironment,
 }
 
 impl ProcessEnvironment {
@@ -46,6 +47,9 @@ impl ProcessEnvironment {
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
                 Some("THRUM_BACKGROUND") => background = Some(value == "1"),
+                Some("THRUM_IOS_DEVICE") => selected.ios.device = value.into_string().ok(),
+                Some("THRUM_IOS_WITNESS") => selected.ios.witness = Some(value),
+                Some("THRUM_IOS_TOUCH_SCRIPT") => selected.ios.touch_script = Some(value),
                 Some("ORCHESTRATE_ROLE") => {
                     automation = matches!(value.to_str(), Some("build" | "review"));
                 }
@@ -137,7 +141,14 @@ fn dispatch(
                 }
                 Ok(())
             } else {
-                launch::run(cargo, command, output, digest, &environment.browser)
+                launch::run(
+                    cargo,
+                    command,
+                    output,
+                    digest,
+                    &environment.browser,
+                    &environment.ios,
+                )
             }
         },
     )

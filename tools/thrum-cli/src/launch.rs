@@ -26,6 +26,7 @@ pub(crate) fn run(
     output: &Path,
     digest: &str,
     browser: &tools_page::Browser,
+    ios_env: &ios::IosEnvironment,
 ) -> Result<()> {
     if command.mode == Mode::Serve {
         let executable = build(cargo, digest, Mode::Serve, false)?;
@@ -52,7 +53,7 @@ pub(crate) fn run(
         return web::serve(cargo, command, output, &wasm, &watch, dev);
     }
     if command.mode == Mode::Ios {
-        return ios::run(cargo, command, output, digest, dev, browser);
+        return ios::run(cargo, command, output, digest, dev, browser, ios_env);
     }
     let executable = build(cargo, digest, command.mode, dev)?;
     if command.bind.is_some()
