@@ -294,6 +294,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 - NPC assumes: how much simulation a character gets depends on its distance to points of interest in the world, normally players' characters, and never on a camera. ([plan](NPC/PLAN.md))
 - NPC assumes: characters trained by machine learning and characters driven by a language model are not part of this. ([plan](NPC/PLAN.md))
 - NPC assumes: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in SIM-3D. ([plan](NPC/PLAN.md))
+- NPC assumes: WP2 to WP9 were given items before WP1 was built and before the SDK's three small games (GAME-SDK WP35), at the lead's task of 9 December 2026. WP4 waits for GAME-SDK WP35, as track 10 orders, so a planner can still change WP4 to WP9 from what those games find. WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks. ([plan](NPC/PLAN.md))
+- NPC assumes: `thrum-npc` never depends on `thrum-nav`. The game, through the SDK, hands it the navigation mesh's corners, edges and walkable ground. ([plan](NPC/PLAN.md))
+- NPC assumes: until the forest's own animals arrive with FAUNA WP3, the herd and flock are judged in the proving ground's valley on how they move as groups, drawn with a stand-in animal and bird and with posts standing in for trees. ([plan](NPC/PLAN.md))
+- NPC assumes: the look is judged against Red Dead Redemption 2's herds, drinking animals, startled deer and bird flocks, and the ambient swarm against ABZÛ's schools of fish. ([plan](NPC/PLAN.md))
+- NPC assumes: taking turns (WP4) and noticing a walker (WP5) are inspected on the Mac alone. Chrome and the iPhone simulator prove the same bits headless. ([plan](NPC/PLAN.md))
+- NPC assumes: rivals (WP8) are proved headless: they hold a line, pass and never collide. How racing against them feels is judged in the racer. ([plan](NPC/PLAN.md))
+- NPC assumes: a flow field is a grid of cells, in 2D and over the ground in 3D, and not a field over nav polygons. ([plan](NPC/PLAN.md))
+- NPC assumes: an ambient swarm does not collide with the level and holds up to 10,000 instances. ([plan](NPC/PLAN.md))
 - ANIMATION assumes: motion matching and learned animation wait for a game that brings dense captured motion. Buying or capturing that motion is the owner's decision. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: from this module's first work package, the skeletal cook, products and skinned draw that FAUNA WP1 delivered are this module's to extend. FAUNA keeps the forest's wildlife. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: a game chooses what a character plays in Rust through the SDK. The engine ships no animation graph editor or state-machine asset. ([plan](ANIMATION/PLAN.md))
@@ -363,6 +371,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Percept (the planner chose the name)
 - A name in the glossary waits for your agreement: Navigation overlay (the planner chose the name)
 - A name in the glossary waits for your agreement: Point of interest (the planner chose the name)
+- A name in the glossary waits for your agreement: Edge source (the planner chose the name)
+- A name in the glossary waits for your agreement: Ground source (the planner chose the name)
+- A name in the glossary waits for your agreement: Flow field (the planner chose the established term)
+- A name in the glossary waits for your agreement: Racing line (the planner chose the established term)
+- A name in the glossary waits for your agreement: Ambient swarm (the planner chose the name)
 - A name in the glossary waits for your agreement: Locomotion set (the planner chose the name)
 - A name in the glossary waits for your agreement: Clip mark (the planner chose the name)
 - A name in the glossary waits for your agreement: Pose texture (the planner chose the name)
@@ -518,5 +531,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; GAME-SDK WP35 for WP3; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package | WP1 of 6 · Parked |
-| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 for the herd in the valley; SIM-3D WP6 for rivals on a course; the owner's approval of the design for every work package | WP2 of 9 · Waiting: For Planning |
+| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 for WP3's herd in the valley; GAME-SDK WP35 for WP4; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package | WP2 of 9 · Invalid |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package | WP1 of 7 · Parked |
