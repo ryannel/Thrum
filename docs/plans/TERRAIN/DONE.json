@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
@@ -160,17 +160,7 @@
           "item": "WP2.1",
           "repeat": true
         }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "environment macOS WindowServer/SkyLight display initialization (`colorsync.displayservices`) is stalled so Chrome headless cannot open DevToolsActivePort to capture WP2.2 and WP2.6; restarting the host display service or rebooting the Mac would unblock Chrome captures.",
-        "work": {
-          "commit": "88291ae5afe735c45a15f892ec8b34c037dbbf1d",
-          "branch": "build/terrain-d3d6d530",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/TERRAIN/WP2-handoff.md"
-      }
+      ]
     }
   ]
 }
