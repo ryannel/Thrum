@@ -4463,7 +4463,53 @@
     },
     "WP7": {
       "definitions": "c05a7e5fe61abfb589c811d690a7276353ba94966ac20d93f0e62b90a3235439",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d5aaa4ad2e2b617d91fb0c178eebfc1d708cf194",
+          "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "fail",
+            "WP7.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "ios-missing-picture-readback",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "ios-restart-warning-swallowed",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "ios-check-unasserted-readback",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "touch-look-claims-stick-half",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP7` fails review on checkout `d5aaa4ad2e2b` (builder commit `989462502100`): `WP7.1` and `WP7.3` pass, while `WP7.2` fails and one additional design defect lies outside `WP7.1`'s closed checklist. On `thrum run --ios`, `SdkMobile::readback` omits `Hosted::readback` (`game.screen().__picture_submitted()`), leaving pausing modals unpaused while the game's ticks continue running behind them, `ui_text` permanently empty, `Draw2d::burst` lifetimes unstarted, and `Camera2d` character-follow damping cutting every frame; in addition, `thrum run --ios` swallows `T0311:` scene-restart fallback warnings, `WP7/check.py ios-run` omits readback assertions on both scene restart and tools-page dev edits, and `TouchState::down` allows a second contact on the stick's own half of the screen to drive `Touch::look_x()`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 39941036,
+            "output": 201110,
+            "turns": 1
+          },
+          "at": "2026-12-09T18:28:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",

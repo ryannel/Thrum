@@ -1650,7 +1650,7 @@
     {
       "id": "WP7",
       "name": "A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Brawl Stars and Sky: Children of the Light virtual touch controls: the stick appears where the thumb first lands on its half of the screen, scales cleanly with the viewport while staying clear of safe areas across rotation, and disappears on release while touch buttons fire their actions without leaking touches underneath.",
       "depends_on": [
         "GAME-UI:WP6"
@@ -1662,7 +1662,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^touch_controls::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7.1.log"
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7.1.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -1671,10 +1673,10 @@
           "lock": "simulator",
           "inspect": "First, of the whole: would the drawn touch stick and buttons on the iPhone screen pass in a shipped mobile action game such as Brawl Stars or Sky: Children of the Light (judging function and layout only on the simulator)? 1. Does the stick appear centered where the thumb landed, show thumb deflection within its ring, and disappear once the thumb lifts? 2. Across portrait and both landscape rotations, do the stick, buttons and HUD keep clear of the status bar, dynamic island/notch and home indicator safe areas? 3. Does the tools page beside the simulator list the running app's entities and reflect its dev edit in the next simulator capture?",
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7-evidence.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -1685,12 +1687,33 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7-evidence.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "ios-missing-picture-readback",
+          "item": "WP7.2",
+          "repeat": false
+        },
+        {
+          "name": "ios-restart-warning-swallowed",
+          "item": "WP7.2",
+          "repeat": false
+        },
+        {
+          "name": "ios-check-unasserted-readback",
+          "item": "WP7.2",
+          "repeat": false
+        },
+        {
+          "name": "touch-look-claims-stick-half",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP15",
