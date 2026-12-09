@@ -559,7 +559,7 @@ impl Pipelines {
             impostor,
             impostor_leases,
             foliage_wind: config.foliage_wind.clone(),
-            foliage_culling_bypassed: config.foliage_culling_bypassed,
+            foliage_culling_bypassed: config.foliage_culling == crate::FoliageCulling::Bypassed,
             wetness: surface.wetness.cloned(),
             stage_layout: target.stages.clone(),
             stage_cull: config.mesh_stage_cull,

@@ -260,6 +260,16 @@ impl From<PathBuf> for CookedSource {
     }
 }
 
+/// Whether foliage frustum and caster culling runs, or is bypassed for boundary witnesses.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FoliageCulling {
+    /// Cull foliage against each view and caster volume (the default).
+    #[default]
+    Enabled,
+    /// Diagnostic: draw every foliage instance in every view.
+    Bypassed,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum FoliageCoverageReplay {
     Disabled,
@@ -297,8 +307,8 @@ pub struct CookedConfig {
     foliage_coverage: FoliageCoverageReplay,
     /// Shared committed wind source for all foliage geometry and impostor batches.
     pub foliage_wind: Option<FoliageWind>,
-    /// Diagnostic toggle that bypasses foliage frustum and caster culling for boundary witnesses.
-    pub foliage_culling_bypassed: bool,
+    /// Diagnostic switch that bypasses foliage frustum and caster culling for boundary witnesses.
+    pub foliage_culling: FoliageCulling,
     /// Far-crown octahedral impostor batches, sharing leased colour/data atlases across views.
     pub crown_impostors: Vec<CrownImpostorBatch>,
     sheet_leases: std::collections::BTreeSet<String>,
@@ -358,7 +368,7 @@ impl CookedConfig {
             leased: Vec::new(),
             foliage_coverage: FoliageCoverageReplay::Disabled,
             foliage_wind: None,
-            foliage_culling_bypassed: false,
+            foliage_culling: FoliageCulling::Enabled,
             crown_impostors: Vec::new(),
             sheet_leases: std::collections::BTreeSet::new(),
             font_leases: std::collections::BTreeSet::new(),
