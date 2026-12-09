@@ -46,12 +46,12 @@ BANK_KIT_FILES = (
 DELIVERY_JSON = Path(__file__).resolve().parents[1] / "riverbank-kit-source/delivery.json"
 
 # World-space rectangle for the walking-distance dressed forest-floor east bank & soil slope.
-# Every cell stays strictly dry and clear of the stony river margin; surface.wgsl feathers
-# the FOREST-ASSETS WP1 pine-needle floor to 0.0 well inside every perimeter edge so no
+# Every cell stays strictly dry and clear of the stony river margin; surface.wgsl keeps
+# needle_mask == 0.0 across 100% of perimeter edges with >= 3 m interior feathering so no
 # 2 m mesh partition boundary is ever visible.
-BANK_FLOOR_X = (-18.0, 14.0)
-BANK_FLOOR_Z = (-40.0, 26.0)
-BANK_FLOOR_MIN_CHANNEL_DIST = 9.0
+BANK_FLOOR_X = (-18.0, 16.0)
+BANK_FLOOR_Z = (-44.0, 28.0)
+BANK_FLOOR_MIN_CHANNEL_DIST = 8.4
 
 
 def is_dressed_bank_cell(wx, wz):
@@ -469,6 +469,12 @@ def stage_bank_kit(products, bank_kit_dir, surface):
         (-3.2, 1.8, 142.0),
         (-26.5, -16.0, 240.0),
         (-30.5, 4.0, 310.0),
+        # Mid-distance soil slope boulder clusters so the slope reads as rocky mountain forest.
+        (0.8, -3.2, 34.0),
+        (3.4, -1.5, 208.0),
+        (-1.4, 8.8, 86.0),
+        (4.6, 6.2, 275.0),
+        (-7.6, -11.8, 164.0),
     ]:
         y = surface.sample(x, z)[0]
         placements.append(dict(
@@ -490,6 +496,8 @@ def stage_bank_kit(products, bank_kit_dir, surface):
         (-9.8, -1.5),
         (-7.4, -16.5),
         (-5.2, 4.0),
+        (1.6, 4.8),
+        (-3.6, -7.8),
     ]:
         y, _, dx, dz = surface.sample(x, z)
         # Align each 4 m unit-scale deadwood log along the local level contour

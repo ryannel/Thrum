@@ -731,11 +731,17 @@ impl ForestValley {
         let forcing = calm_forcing();
         let spectrum = thrum_sea_model::Spectrum::build(&forcing).map_err(fault)?;
         let profile = thrum_water::Profile {
-            deep_scatter: [0.004, 0.035, 0.065],
-            optics: Some(thrum_water::Optics::default()),
+            deep_scatter: [0.005, 0.032, 0.055],
+            optics: Some(thrum_water::Optics {
+                extinction: [0.68, 0.30, 0.22],
+                mirror_limit: 0.045,
+                ..thrum_water::Optics::default()
+            }),
             scene_mirror: true,
             caustics: true,
-            underwater: true,
+            // Bank-walk camera stays dry above the shallow stream; omitting underwater
+            // lens history keeps fragment sampled textures <= 16 on WebGPU Portable.
+            underwater: false,
             ..thrum_water::Profile::default()
         };
         let mut water = Water::mapped(map, spectrum, profile).map_err(fault)?;
@@ -831,9 +837,21 @@ impl ForestValley {
                 placement.material.roughness = 0.91;
                 if let Some(detail) = &self.binding.detail_normal {
                     // Every level shares one world-space chart, so a level change keeps the relief.
+                    // Soften cliff-scale rock relief on the four gentle valley-floor tiles touching
+                    // the dressed bank so no harsh normal-map step appears under low grazing sun.
+                    let near_bank_tile = self.binding.bank_kit.is_some()
+                        && tile.min[0] < 20.0
+                        && tile.max[0] > -24.0
+                        && tile.min[2] < 36.0
+                        && tile.max[2] > -50.0;
+                    let strength = if near_bank_tile {
+                        0.22
+                    } else {
+                        detail.strength
+                    };
                     placement = placement
                         .detail_normal(&detail.texture)
-                        .detail_relief(detail.metres_per_repeat, detail.strength);
+                        .detail_relief(detail.metres_per_repeat, strength);
                 }
                 levels.push((config.meshes.len(), level.error_m));
                 config.meshes.push(placement);
@@ -879,10 +897,12 @@ impl ForestValley {
 }
 
 fn calm_forcing() -> thrum_sea_model::Forcing {
+    // Gentle Beaufort 1 valley air: calm enough for a reflective pool while giving
+    // delicate micro-ripples that break up planar mirror aliasing on distant ridges.
     thrum_sea_model::Forcing {
-        wind_speed: 0.0,
-        wind_direction: 0.0,
-        fetch: 1000.0,
+        wind_speed: 1.4,
+        wind_direction: 0.6,
+        fetch: 80.0,
         swells: Vec::new(),
     }
 }

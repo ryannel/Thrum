@@ -138,27 +138,27 @@ def elevation(x, z):
     )
     gravel_amp = 0.08 + 0.11 * smooth(28, 48, abs(z + 8))
     gravel = gravel_amp * noise(x, z, 8) * (1 - smooth(6, 9, d))
-    # WP2 dressed-bend channel profile: a steeper, cobble-ribbed shallow riffle
-    # (-54..-17 m) that dissipates energy in the shallows, transitioning smoothly
-    # (-17..-8 m) without an abrupt hydraulic jump into a quieter, deeper reflective
-    # pool (-8..+23 m) held behind a gentle sill (+25 m) before draining cleanly
-    # downstream (+28..+50 m). Zero effect outside d > 14 m so mountain ridges stay unchanged.
+    # WP2 dressed-bend channel profile: a fast, cobble-ribbed shallow riffle
+    # (-50..-21 m) that generates lively whitewater energy loss in the shallows,
+    # transitioning gradually (-21..-8 m) into a deep, wide, slow reflective pool
+    # (-8..+23 m, depth ~1.1 m, speed ~0.16 m/s) so riffle foam decays before
+    # reaching the quiet pool. Gentle sill (+25 m) drains cleanly downstream.
     in_channel = 1 - smooth(4.5, 12.5, d)
-    riffle_lift = 1.05 * (1 - smooth(-46, -15, z)) * smooth(-86, -64, z)
+    riffle_lift = 1.45 * (1 - smooth(-46, -20, z)) * smooth(-86, -64, z)
     riffle_bars = (
-        (0.16 * sin(z * 1.05 + 0.35 * x) + 0.09 * sin(z * 2.15 - 0.55 * x))
+        (0.20 * sin(z * 1.10 + 0.35 * x) + 0.10 * sin(z * 2.25 - 0.55 * x))
         * smooth(-50, -40, z)
-        * (1 - smooth(-21, -15, z))
+        * (1 - smooth(-25, -19, z))
         * (1 - smooth(3.5, 7.0, d))
     )
     pool_basin = (
-        -0.54
-        * smooth(-20, -4, z)
+        -1.12
+        * smooth(-22, -7, z)
         * (1 - smooth(15, 25, z))
-        * (1 - smooth(5.5, 12.5, d))
+        * (1 - smooth(6.5, 14.5, d))
     )
-    pool_sill = 0.08 * exp(-((z - 25) / 4.5) ** 2) * in_channel
-    tail_drop = -0.42 * smooth(26, 40, z) * (1 - smooth(48, 55, z)) * in_channel
+    pool_sill = 0.12 * exp(-((z - 25) / 4.5) ** 2) * in_channel
+    tail_drop = -0.55 * smooth(26, 40, z) * (1 - smooth(48, 55, z)) * in_channel
     tail_rim = 1.25 * smooth(49, 57, z) * (1 - smooth(61, 74, z)) * in_channel
     # Natural micro-undulation on the banks outside the waterline so slopes never read flat,
     # plus a gentle wooded south hill beyond z > 62 m closing off the downstream horizon.

@@ -23,14 +23,14 @@ fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
 }
 
 fn manning_grid() -> Manning {
-    // Higher cobble-boulder roughness in the shallow riffle (z in -46..-17 m)
-    // produces lively whitewater energy dissipation in the shallows, tapering
-    // smoothly to a low-roughness sandy/cobble bed through the quiet pool.
+    // Fast cobble-boulder roughness in the shallow riffle (z in -48..-22 m)
+    // yields high energy loss (whitewater in the riffle) at Fr ~ 0.8-1.0,
+    // tapering cleanly to a smooth bed through the deep, slow reflective pool.
     let mut values = Vec::with_capacity(BED_SIZE[0] * BED_SIZE[1]);
     for iz in 0..BED_SIZE[1] {
         let z = BED_ORIGIN[1] + iz as f64 * BED_SPACING;
-        let riffle = smoothstep(-52.0, -40.0, z) * (1.0 - smoothstep(-21.0, -13.0, z));
-        let n = 0.034 + 0.056 * riffle;
+        let riffle = smoothstep(-52.0, -40.0, z) * (1.0 - smoothstep(-26.0, -18.0, z));
+        let n = 0.028 + 0.044 * riffle;
         for _ix in 0..BED_SIZE[0] {
             values.push(n);
         }
