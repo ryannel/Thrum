@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
@@ -160,7 +160,17 @@
           "item": "WP2.1",
           "repeat": true
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "environment commit 700d129c0 (\"Pin serde to 1.0.228\") is on local branch main (1,383 commits behind origin/main) rather than origin/main (cecbd968b), so origin/main still pins yanked serde 1.0.229 and agent_loop.py merge fails in sim2d_profile.py check; landing the serde 1.0.228 pin onto origin/main would unblock the merge.",
+        "work": {
+          "commit": "6a9e08439cac81268d21764ddd1af81b6e751ee7",
+          "branch": "build/terrain-d3d6d530",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/TERRAIN/WP2-handoff.md"
+      }
     }
   ]
 }
