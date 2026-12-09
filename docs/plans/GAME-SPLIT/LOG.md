@@ -99,3 +99,9 @@
   from WP8's only in `grids` and one added `refresh` object, and that the refresh is the old launcher's own
   function. Both suggestions taken: WP5 also waits for `ENVIRONMENT` WP2 and `TERRAIN` WP2, whose open checks
   name `examples/v1-game`, and WP5.1's ask points at the ruling on relocated references.
+- 2026-12-09 WP4 fix round: stripped `VEGETATION`/`TERRAIN` proving rigs and gated capture hooks behind `exit-capture`
+  in `/Users/ryannel/Workspace/thrum-games` (`f3d0ae0`, single root commit, no remote), restored `exit-baseline.json`
+  from `1bd3b08c8` (`bb5ede475ab1…7d30`) and ran the exact `SHOWCASE` WP5.5 `refresh_exit_baseline` (`1a55274ce07d…39a9`),
+  removed `_FROZEN_EXIT_ROWS` and restored proving-ground commands in `scripts/run_v1_showcase.py`, and forwarded
+  `THRUM_GAME_REVISION`/`THRUM_ENGINE_REVISION` in `scripts/game_gate.py`. Re-verified WP4.1–WP4.7;
+  [WP4 evidence](../../../.orchestrate/evidence/GAME-SPLIT/WP4/README.md).

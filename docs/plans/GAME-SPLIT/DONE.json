@@ -222,8 +222,8 @@
           "check": "python3 scripts/game_gate.py v1-game boundary",
           "ask": "Does `git -C` the games repository show one root commit and no remote? Does its tree, its check drivers and pages included, hold any rig, selection or qualification of an engine module? Does a normal web build of the game export or copy any capture hook?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -245,8 +245,8 @@
           "lock": "gpu",
           "ask": "Are these the commands `SHOWCASE` WP5.5 and WP7.2 to WP7.6 pinned, passed through the gate with their thresholds unchanged? Compared with `git show 1bd3b08c8:examples/v1-game/tests/fixtures/showcase/exit-baseline.json`, does the game's exit baseline differ only in `grids` and in one added top-level `refresh` object, with `about`, `identity`, `builds`, `thresholds`, `run` and `exit_comparison` unchanged? Does `refresh` hold what `SHOWCASE` WP5.5's launcher refresh writes (the cause, the builds before and after, the file's SHA-256 before, the run, and each stop's grid difference), and does the refresh run's record show the three controls failing as they must? Is the Chrome row a real browser run? Does the note in the exit record claim anything about looks or cadence, which this run did not judge?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -267,8 +267,8 @@
           "statement": "Thrum holds nothing that is the game's. The launcher, the exit configuration and the showcase's route baselines are in the games repository, with the game's own copies of the presets, routes and sources it uses, and Thrum keeps no copy of the exit configuration: a Thrum script that needs it reads the game's through the gate's locator. Every command line that a check in any module's done-when file names on `scripts/run_v1_showcase.py` still runs what it ran. The showcase's commands forward to the gate with their arguments unchanged: `layout`, `check` (which compares the bare valley with the valley baseline), `check --exit`, `exit`, `frames`, `motion` and `culling --exit`. The other modules' commands run in Thrum on the proving ground as before: `culling` without `--exit`, `moving` and `reconstruction`. `frames --check-cost` resolves the exit rows the exit configuration gives. What stays at `examples/v1-game` is the engine's proving ground with the frozen qualification content: the scenes, presets, routes, valley sources and pages that the registered baselines and other modules' checks read, at the paths they read them. Its README and crate docs say so.",
           "ask": "What under `examples/`, `scripts/` or `docs/` in Thrum would a change to the showcase game still have to edit? Read the forward and the game's argument parser: for each command line named in the statement, with the options the done-when files give it, does it reach the game's command or the proving ground's, and does bare `check` compare with the valley baseline, not the exit baseline? Do the exit rows `frames --check-cost` resolves equal the game's exit configuration? Is every file the design lists as frozen qualification content still tracked in Thrum at its path? Does the proving ground's first page say that it is engine test content and where the game is?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         },

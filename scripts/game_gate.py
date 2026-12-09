@@ -111,7 +111,9 @@ def run(args, engine=ROOT):
                 # Keep final artifacts and intermediates inside this staging run.
                 target = str(stage / "target")
                 env = dict(os.environ, CARGO_TARGET_DIR=target,
-                           CARGO_BUILD_BUILD_DIR=target, RUSTC_WRAPPER="")
+                           CARGO_BUILD_BUILD_DIR=target, RUSTC_WRAPPER="",
+                           THRUM_GAME_REVISION=record["game_revision"],
+                           THRUM_ENGINE_REVISION=record["engine_revision"])
                 cargo = ["rustup", "run", "stable", "cargo"]
                 build = subprocess.run([*cargo, "build", "--offline", "--manifest-path", str(game / "Cargo.toml")], cwd=game, env=env)
                 record["build_exit_code"] = build.returncode
