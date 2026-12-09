@@ -3,7 +3,7 @@
 | # | Module | What it's for | Needs |
 |---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss | |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display, and lights the built-in panel only for work that shows on it | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 |
@@ -118,7 +118,7 @@ and the boundary with the external swarm-survival game.
 | Module | Milestone or track | Owns (state and code) | Design or planning input |
 |---|---|---|---|
 | `PLATFORM-RUNTIME-IOS` | G3b | The iOS shell: the UIKit lifecycle, touch, the render owner and its surface lease, rotation, device-loss recovery, and the scene extent that follows the oriented surface | [Design](PLATFORM-RUNTIME-IOS/DESIGN.md) |
-| `PLATFORM-RUNTIME-MAC` | G3b | Qualification of the Mac surface, present and cadence path; Mac background window activation, display selection and temporary virtual-display leasing (`scripts/background_launch.py`, `scripts/virtual_display.m`); every wake and hold of the built-in panel (`scripts/panel_hold.py`, from WP8) | [Design](PLATFORM-RUNTIME-MAC/DESIGN.md) |
+| `PLATFORM-RUNTIME-MAC` | G3b | Qualification of the Mac surface, present and cadence path; Mac background window activation, display selection and temporary virtual-display leasing (`scripts/background_launch.py`, `scripts/virtual_display.m`) | [Design](PLATFORM-RUNTIME-MAC/DESIGN.md) |
 | `T2-CAPTURE` | T2 | Engine capture: the submitted-output tap, its readback and writer, the capture modes and their evidence | [Design](T2-CAPTURE/DESIGN.md) |
 | `COOKED-DRAW` | G5 | The direct cooked draw path, its selection alongside the indirect path, and the cooked forward material including optional shading normals | [Design](COOKED-DRAW/DESIGN.md) |
 | `APPLE-TILE` | G3t | Recipe selection from the capability registry, the frame lifecycle and its one split scene/output graph, the pre-tone scene-linear input, the native Metal segment and its provider interface | [Design](APPLE-TILE/DESIGN.md) |
@@ -177,10 +177,7 @@ judge for the showcase, and it is not `CULLING`.
 - **`PLATFORM-RUNTIME-MAC`** owns the Mac's surface, present and cadence path, qualified on the cooked valley in
   its WP2 and WP3. [WP6](PLATFORM-RUNTIME-MAC/DESIGN.md#background-windows-for-automated-runs-wp6) and
   [WP7](PLATFORM-RUNTIME-MAC/DESIGN.md#virtual-display-leases-under-screen-sharing-wp7) own Mac
-  window activation, display selection and temporary virtual-display leasing (including under Screen Sharing) for builders, SDK tools and unattended checks.
-  [WP8](PLATFORM-RUNTIME-MAC/DESIGN.md#the-built-in-panel-sleeps-unless-a-run-needs-it-wp8) owns when a run may wake
-  the built-in panel: every module's Mac script states its run kind to `scripts/panel_hold.py`, which holds the
-  panel only for a run measured to need it, and no script wakes the display itself. Physical-display
+  window activation, display selection and temporary virtual-display leasing (including under Screen Sharing) for builders, SDK tools and unattended checks. Physical-display
   qualification still uses an attended sitting. **`APPLE-PRESENTATION`** owns the governor, which holds the rate when a frame costs too much.
 - **`CULLING`** owns what culling adds to a frame, recorded as paired rows and tripwires, as milestone G3c requires.
   Its items judge which geometry each submitted frame holds, and none judges cadence or takes a sitting

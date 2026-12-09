@@ -7,10 +7,6 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 [web](../PLATFORM-RUNTIME-WEB/PLAN.md)
 
 ## Open for the owner
-- Assumption: if WP8 measures that windows on a temporary virtual display stop drawing while the displays sleep,
-  lighting the built-in panel for the length of each such run, and no longer, is acceptable for now. The panel
-  would then still be lit for much of a busy builder hour, and keeping it dark while those windows draw would be
-  a further piece of work for the owner to ask for.
 - Assumption: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion
   cadence, in place of the Instruments display-swap table, which is empty on this Mac. It is not the kernel's
   swap record or photons. Overturning it means finding why the display source is silent before WP2 can close.
@@ -101,22 +97,6 @@ in `scripts/background_launch.py` and `scripts/virtual_display.m` ahead of WP6 s
 commands and checks run cleanly while `Screen Sharing Virtual Display` is active. Keep WP6's physical-panel
 checks unchanged. For WP7.2's live proof script under `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/`, reuse
 `session_windowed.build` (`match-proof`) and `scripts/background_windows_observer.swift`.
-
-## WP8 The built-in panel sleeps while builders capture and wakes only for work that shows on it
-
-Build [the panel policy](DESIGN.md#the-built-in-panel-sleeps-unless-a-run-needs-it-wp8) ahead of WP6, which stays
-Blocked on its own access question and is not changed. Measure first (WP8.1), because the table decides what
-every other item builds, and take the quiet window once for all five kinds. If the built-in panel is not online
-when you start, build the helper and the migration against a table that marks every kind `not measured`, and end
-`BLOCKED` with `needs_access` for the measurement only.
-
-The call sites belong to several modules, and builders are working in some of them now (`GAME-SDK` WP7 in the
-`sdk_*` scripts, `CLOUDS` WP29 near `cloud_cadence_capture.py`). Change only where each wake comes from, keep
-every other line, and when a rebase conflicts keep the other builder's logic and reapply the one-line change.
-The V1 game's repository carries its own copies of the wake
-(`/Users/ryannel/Workspace/thrum-games/v1-game/scripts/background_launch.py` and `display_helpers.py`). Change
-them the same way there as the last step and prove them with `python3 scripts/game_gate.py v1-game`; no item
-covers them. After the merge, tell the lead the command for the audit of a real builder hour.
 
 ## WP6 Builders can run Thrum on a chosen display while the owner works
 

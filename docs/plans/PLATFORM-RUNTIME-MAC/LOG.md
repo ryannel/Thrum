@@ -304,3 +304,9 @@ loss after the present call. Times are relative to the measured arm's start.
   a no-display-sleep assertion for the whole lease, neither of them measured. WP8 measures which run kinds need
   the built-in panel, puts every wake and hold behind `scripts/panel_hold.py`, and replaces the AGENTS.md rule.
   The never-locked guidance stays. WP6's items are unchanged.
+
+- 2026-12-09 Owner, of WP8: the display-sleep work package is "overthinking it". The lead fixed it directly on
+  main in `f8f41aedf`: AGENTS.md says to let the display sleep and wake it only for work on the built-in panel or
+  a stalled run, and `scripts/background_launch.py` no longer wakes the display. WP8 was Not Started and is
+  removed with its design section, its assumption, the `panel hold` glossary entry and its lines in the module
+  list. No work package replaces it. WP6's items are unchanged.
