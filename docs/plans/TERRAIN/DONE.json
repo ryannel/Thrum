@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
