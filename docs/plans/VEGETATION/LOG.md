@@ -57,3 +57,17 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   Cutout covered 1.017× geometry on both targets. Fourteen mutated copies of the record were each refused.
   Probably true, not shown: Chrome's 38–42 host load (work that began before the quiet window) did not skew its GPU
   spans, which track Metal's within 5 %. [Inspection and timing](../../../.orchestrate/evidence/VEGETATION/WP1/production-stand/inspection.md)
+
+- 2026-12-09 WP2 builder pass on all seven items at revision `32f224c3c` using the pinned FOREST-ASSETS WP2 plant
+  family (`6bf1be47ae395d3cb0d8b1892c1b1cba42750aba842c3bf51e9c088171ab4551`). Added deterministic seeded placement
+  derivation (`derive_placements`), dynamic `FoliageWind`, wind-expanded frustum and caster bounds, per-view projected-size
+  LOD selection with hysteresis and bounded overlap, relightable octahedral crown impostors (forward, secondary mirror,
+  and Sun caster), per-instance C07 history invalidation, and secondary-view foliage rendering in `thrum-asset-gpu`.
+  Verified: WP2.1 (Mac Metal) and WP2.2 (hardware Chrome WebGPU) T2 fixed/realtime bank-to-ridge walks, overlook wind
+  reversal + sunset-to-morning relighting, and quiet `12.0 m` basin mirror slot `0` reflecting the off-screen asymmetric
+  crown; WP2.3–WP2.6 CPU proofs (`vegetation_canopy::`) and equal-size side/above geometry-vs-impostor audits; WP2.7
+  `check_canopy_cost.py ridge` passing on both targets under shared load (Mac Metal medians: `28.54 ms` inside-stand,
+  `30.96 ms` crossover, `29.01 ms` grazing-ridge, `7.94 ms` reflected-basin; Chrome WebGPU medians: `3.93 ms`, `23.99 ms`,
+  `5.11 ms`, `6.68 ms`; `26.76 MB` resident atlases).
+  [Visual inspection](../../../.orchestrate/evidence/VEGETATION/WP2/inspection.md) ·
+  [Ridge timing record](../../../.orchestrate/evidence/VEGETATION/WP2/ridge.json)

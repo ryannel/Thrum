@@ -647,11 +647,7 @@ impl Pipelines {
         if !batch.casts_shadows || !batch.in_caster_view(Some(cascade)) {
             return false;
         }
-        let Some(pipelines) = self
-            .secondary_shadow
-            .get(index)
-            .and_then(Option::as_ref)
-        else {
+        let Some(pipelines) = self.secondary_shadow.get(index).and_then(Option::as_ref) else {
             return false;
         };
         let count = if batch.detail.is_some() {
@@ -724,9 +720,7 @@ impl Batch {
             if cell_visible {
                 for (i, plant) in self.plants.iter().enumerate() {
                     let p_box = self.plant_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
-                    if !bypass_culling
-                        && p_box.is_some_and(|b| !b.overlaps_clip(frame.view_proj))
-                    {
+                    if !bypass_culling && p_box.is_some_and(|b| !b.overlaps_clip(frame.view_proj)) {
                         continue;
                     }
                     let pivot = [
@@ -875,17 +869,16 @@ impl Batch {
             if n == 0 {
                 continue;
             }
-            let entry = if let Some(existing) =
-                draws.secondary_views.iter_mut().find(|v| v.slot == slot)
-            {
-                existing
-            } else {
-                draws.secondary_views.push(FoliageViewDraws {
-                    slot,
-                    ..Default::default()
-                });
-                draws.secondary_views.last_mut().expect("pushed entry")
-            };
+            let entry =
+                if let Some(existing) = draws.secondary_views.iter_mut().find(|v| v.slot == slot) {
+                    existing
+                } else {
+                    draws.secondary_views.push(FoliageViewDraws {
+                        slot,
+                        ..Default::default()
+                    });
+                    draws.secondary_views.last_mut().expect("pushed entry")
+                };
             entry.cells += 1;
             entry.instances += n;
             entry.geometry_draws += 1;

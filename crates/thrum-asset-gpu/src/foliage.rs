@@ -5,7 +5,9 @@ mod atlas;
 mod lod;
 mod placement;
 
-pub use atlas::{CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle};
+pub use atlas::{
+    CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle,
+};
 pub use lod::{
     CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageDetailBand, FoliageViewDraws,
     FoliageWind, projected_height_px, select_detail,

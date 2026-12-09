@@ -14,8 +14,7 @@ use thrum_asset_gpu::{
 };
 use thrum_render::contribution::ShadowBounds;
 
-const CROWN_VIEWS_JSON: &str =
-    include_str!("../assets/forest-family-source/crown-views.json");
+const CROWN_VIEWS_JSON: &str = include_str!("../assets/forest-family-source/crown-views.json");
 
 /// Exact CPU mirror of `wind.wgsl::plant_position` for boundary and motion verification.
 fn eval_wind_position(
@@ -66,7 +65,10 @@ fn wp2_3_wind_expanded_selection_preserves_camera_and_caster_edge_tips() {
 
     let bent_tip = eval_wind_position(tip_local, root, tip_weight, wind, time_s, phase);
     let disp_x = bent_tip.x - (root.x + tip_local.x);
-    assert!(disp_x > 0.05, "expected positive +X wind bend, got {disp_x}");
+    assert!(
+        disp_x > 0.05,
+        "expected positive +X wind bend, got {disp_x}"
+    );
     assert!(
         disp_x < pad,
         "displacement {disp_x} must lie inside conservative pad {pad}"
@@ -159,7 +161,10 @@ fn wp2_4_skipped_acquisition_reprojects_to_retained_a_and_invalidates_impostor_e
         retained_time.unwrap(),
         phase,
     );
-    assert_eq!(prev_pos, pos_a, "C must reproject directly to retained image A");
+    assert_eq!(
+        prev_pos, pos_a,
+        "C must reproject directly to retained image A"
+    );
 
     // Cross detail boundary: Reduced geometry -> newly covered Impostor pixel.
     let thresholds = DetailThresholds::default();
@@ -216,14 +221,16 @@ fn wp2_5_bank_seed_clears_sightline_and_preserves_cell_edge_tree_and_ground_cove
 
     // Confirm both strips were initially occupied by both trees and ground cover.
     for kind in [PlantKind::Tree, PlantKind::GroundCover] {
-        assert!(initial
-            .plants
-            .iter()
-            .any(|p| p.kind == kind && mask_cleared(p.instance.root[0])));
-        assert!(initial
-            .plants
-            .iter()
-            .any(|p| p.kind == kind && exclusion_band.contains(p.instance.root[0], p.instance.root[2])));
+        assert!(
+            initial
+                .plants
+                .iter()
+                .any(|p| p.kind == kind && mask_cleared(p.instance.root[0]))
+        );
+        assert!(
+            initial.plants.iter().any(|p| p.kind == kind
+                && exclusion_band.contains(p.instance.root[0], p.instance.root[2]))
+        );
     }
 
     let opened = derive_placements(

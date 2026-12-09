@@ -737,8 +737,11 @@ fn attach_selected(
         let path = launch_value("THRUM_VEGETATION_PATH").unwrap_or_else(|_| "cutout".into());
         let wind = launch_value("THRUM_VEGETATION_WIND").unwrap_or_else(|_| "crosswind".into());
         if crate::vegetation::ridge::is_wp2_mode(&path) {
-            let prepared =
-                crate::vegetation::ridge::prepare(std::path::PathBuf::from(store).into(), &path, &wind)?;
+            let prepared = crate::vegetation::ridge::prepare(
+                std::path::PathBuf::from(store).into(),
+                &path,
+                &wind,
+            )?;
             let assets = configure(prepared.assets)?;
             let stats = assets.stats();
             host.source_mut().vegetation_wind = Some(prepared.wind);

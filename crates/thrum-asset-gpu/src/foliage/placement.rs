@@ -189,9 +189,7 @@ where
         let rows = (config.extent[1] / spacing).floor().max(0.0) as u32;
         for gz in 0..rows {
             for gx in 0..cols {
-                let slot_key = config
-                    .seed
-                    .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                let slot_key = config.seed.wrapping_mul(0x9e37_79b9_7f4a_7c15)
                     ^ salt.wrapping_mul(0xd1b5_4a32_d192_ed03)
                     ^ (u64::from(gx) << 32)
                     ^ u64::from(gz);
@@ -283,10 +281,7 @@ mod tests {
         let exclusion = ExclusionBand::rect(4.0, 12.0, -32.0, 32.0);
         let mask_strip = |x: f32| (-4.0..=4.0).contains(&x);
 
-        let had_in_mask = before
-            .plants
-            .iter()
-            .any(|p| mask_strip(p.instance.root[0]));
+        let had_in_mask = before.plants.iter().any(|p| mask_strip(p.instance.root[0]));
         let had_in_exclusion = before
             .plants
             .iter()
@@ -305,13 +300,8 @@ mod tests {
         );
 
         // Both previously occupied strips are completely clear.
-        assert!(
-            after
-                .plants
-                .iter()
-                .all(|p| !mask_strip(p.instance.root[0])
-                    && !exclusion.contains(p.instance.root[0], p.instance.root[2]))
-        );
+        assert!(after.plants.iter().all(|p| !mask_strip(p.instance.root[0])
+            && !exclusion.contains(p.instance.root[0], p.instance.root[2])));
 
         // Every surviving tree and ground-cover plant retains exact id, phase, scale, yaw and root height.
         let before_by_id: BTreeMap<u64, DerivedPlant> =
@@ -330,8 +320,16 @@ mod tests {
                 plant_phase(orig.instance.id).to_bits()
             );
             assert_eq!(plant.instance.root, orig.instance.root);
-            assert!((plant.instance.root[1] - slope_height(plant.instance.root[0], plant.instance.root[2])).abs() < 1e-6);
-            assert_eq!(plant.instance.scale.to_bits(), orig.instance.scale.to_bits());
+            assert!(
+                (plant.instance.root[1]
+                    - slope_height(plant.instance.root[0], plant.instance.root[2]))
+                .abs()
+                    < 1e-6
+            );
+            assert_eq!(
+                plant.instance.scale.to_bits(),
+                orig.instance.scale.to_bits()
+            );
             assert_eq!(
                 plant.instance.yaw_degrees.to_bits(),
                 orig.instance.yaw_degrees.to_bits()

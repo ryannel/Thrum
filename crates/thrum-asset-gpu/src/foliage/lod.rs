@@ -287,8 +287,13 @@ mod tests {
     #[test]
     fn projected_height_matches_perspective_formula() {
         let fov = 60_f32.to_radians();
-        let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(fov, 16.0 / 9.0, 0.1);
-        let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 5.0, 20.0), Vec3::new(0.0, 5.0, 0.0), Vec3::Y);
+        let proj =
+            glam::camera::rh::proj::directx::perspective_infinite_reverse(fov, 16.0 / 9.0, 0.1);
+        let view = glam::camera::rh::view::look_at_mat4(
+            Vec3::new(0.0, 5.0, 20.0),
+            Vec3::new(0.0, 5.0, 0.0),
+            Vec3::Y,
+        );
         let vp = (proj * view).to_cols_array_2d();
         let px = projected_height_px(vp, 720.0, [0.0, 5.0, 0.0], 10.0, 1.0);
         let expected = (10.0 / 20.0) * 0.5 * 720.0 / (fov * 0.5).tan();

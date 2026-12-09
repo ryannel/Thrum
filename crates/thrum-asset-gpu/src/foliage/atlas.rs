@@ -186,7 +186,13 @@ impl CrownViewTable {
     /// Decode a covered texel `(px, py)` in a given view into its mesh-local 3D surface position
     /// using the recorded basis, extent and depth range.
     #[must_use]
-    pub fn decode_surface_point(&self, view_index: usize, px: f32, py: f32, norm_depth: f32) -> [f32; 3] {
+    pub fn decode_surface_point(
+        &self,
+        view_index: usize,
+        px: f32,
+        py: f32,
+        norm_depth: f32,
+    ) -> [f32; 3] {
         let view = self.views[view_index];
         let u = (px + 0.5 - view.tile[0] as f32) / view.tile[2] as f32;
         let v = (py + 0.5 - view.tile[1] as f32) / view.tile[3] as f32;
@@ -196,9 +202,7 @@ impl CrownViewTable {
         let dir = Vec3::from_array(view.direction);
         let depth_offset = view.depth_m[0] + (view.depth_m[1] - view.depth_m[0]) * norm_depth;
         // depth_m is measured along eye-to-crown (-dir).
-        (pivot
-            + right * ((u - 0.5) * view.extent_m[0])
-            + up * ((0.5 - v) * view.extent_m[1])
+        (pivot + right * ((u - 0.5) * view.extent_m[0]) + up * ((0.5 - v) * view.extent_m[1])
             - dir * depth_offset)
             .to_array()
     }
@@ -281,11 +285,7 @@ mod tests {
             for theta_step in 0..16 {
                 let phi = (phi_step as f32) * 0.45;
                 let theta = (theta_step as f32) * (std::f32::consts::TAU / 16.0);
-                let dir = [
-                    phi.cos() * theta.cos(),
-                    phi.sin(),
-                    phi.cos() * theta.sin(),
-                ];
+                let dir = [phi.cos() * theta.cos(), phi.sin(), phi.cos() * theta.sin()];
                 let (_, w) = table.select_triangle(dir);
                 assert!(w.iter().all(|&x| x >= 0.0 && x.is_finite()));
                 assert!((w[0] + w[1] + w[2] - 1.0).abs() < 1e-4);

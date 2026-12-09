@@ -16,8 +16,7 @@ use thrum_water_model::{Bed, Body, BodyKind, Map as WaterMap, Profile as BedProf
 
 use crate::SceneCamera;
 
-const CROWN_VIEWS_JSON: &str =
-    include_str!("../../assets/forest-family-source/crown-views.json");
+const CROWN_VIEWS_JSON: &str = include_str!("../../assets/forest-family-source/crown-views.json");
 const EARTH_BIN: &[u8] = include_bytes!("../../assets/vegetation/meshes/earth.bin");
 const EARTH_NX: usize = 185;
 const EARTH_NZ: usize = 252;
@@ -252,7 +251,10 @@ pub(crate) fn prepare(
                 });
             }
         }
-        "audit-full" | "audit-reduced" | "audit-impostor" | "audit-full-above"
+        "audit-full"
+        | "audit-reduced"
+        | "audit-impostor"
+        | "audit-full-above"
         | "audit-impostor-above" => {
             let root_y = earth_height(0.0, -14.0).unwrap_or(1.5);
             let specimen = FoliageInstance {
@@ -418,9 +420,17 @@ fn populate_forest_stand(
         match kind {
             PlantKind::Tree => {
                 let (crown, table, colour) = if species == 0 {
-                    ("close-spruce", Arc::clone(spruce_table), [1.0, 1.0, 1.0, 1.0])
+                    (
+                        "close-spruce",
+                        Arc::clone(spruce_table),
+                        [1.0, 1.0, 1.0, 1.0],
+                    )
                 } else {
-                    ("shoulder-fir", Arc::clone(fir_table), [0.96, 0.99, 0.94, 1.0])
+                    (
+                        "shoulder-fir",
+                        Arc::clone(fir_table),
+                        [0.96, 0.99, 0.94, 1.0],
+                    )
                 };
                 let height_m = table.crown_height_m();
                 let pivot_y = table.pivot_m[1];
@@ -492,7 +502,10 @@ fn populate_forest_stand(
                     instances,
                     max_proj_px: thresholds.transition_high_px,
                     hysteresis_px: thresholds.hysteresis_px,
-                    transition_band_px: (thresholds.transition_low_px, thresholds.transition_high_px),
+                    transition_band_px: (
+                        thresholds.transition_low_px,
+                        thresholds.transition_high_px,
+                    ),
                     colour_factor: colour,
                     roughness: 0.84,
                     wind: initial_wind,

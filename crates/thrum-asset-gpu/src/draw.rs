@@ -853,10 +853,8 @@ impl Pipelines {
         let mut resident_atlas_bytes = 0_u64;
         if let Some(impostor_pipelines) = &self.impostor {
             let mut counted_leases = std::collections::BTreeSet::new();
-            for (batch_cfg, &(colour_lease, data_lease)) in config
-                .crown_impostors
-                .iter()
-                .zip(&self.impostor_leases)
+            for (batch_cfg, &(colour_lease, data_lease)) in
+                config.crown_impostors.iter().zip(&self.impostor_leases)
             {
                 if counted_leases.insert(colour_lease) {
                     resident_atlas_bytes += set.leased[colour_lease].3.bytes;
@@ -876,11 +874,8 @@ impl Pipelines {
                 });
                 self.queue
                     .write_buffer(&material_buffer, 0, bytemuck::bytes_of(&record));
-                let material = self.material_entries(
-                    &material_buffer,
-                    &self.defaults[1],
-                    &self.defaults[0],
-                );
+                let material =
+                    self.material_entries(&material_buffer, &self.defaults[1], &self.defaults[0]);
                 let bound_impostor = impostor_pipelines.bind(
                     self,
                     batch_cfg,

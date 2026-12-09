@@ -111,7 +111,10 @@ pub(in crate::draw) struct ImpostorPipelines {
 }
 
 impl ImpostorPipelines {
-    pub(in crate::draw) fn new(surface: &SceneSurface<'_>, target: &crate::material::Target) -> Self {
+    pub(in crate::draw) fn new(
+        surface: &SceneSurface<'_>,
+        target: &crate::material::Target,
+    ) -> Self {
         let device = surface.device;
         let forward_group = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("crown impostor"),
@@ -401,7 +404,11 @@ impl ImpostorPipelines {
         }
     }
 
-    pub(in crate::draw) fn draw(&self, batch: &BoundImpostorBatch, pass: &mut wgpu::RenderPass<'_>) {
+    pub(in crate::draw) fn draw(
+        &self,
+        batch: &BoundImpostorBatch,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
         let count = batch.main_count.get();
         if count == 0 {
             return;
@@ -421,10 +428,7 @@ impl ImpostorPipelines {
         let Some(pipeline) = self.secondary.get(index) else {
             return;
         };
-        let count = batch
-            .secondary_counts
-            .get(index)
-            .map_or(0, Cell::get);
+        let count = batch.secondary_counts.get(index).map_or(0, Cell::get);
         if count == 0 {
             return;
         }
@@ -516,9 +520,7 @@ impl BoundImpostorBatch {
     ) {
         let wind = live_wind.unwrap_or(self.fallback_wind);
         let pad = wind_displacement_bound(wind);
-        let expanded_cell = self
-            .rest_bounds
-            .and_then(|b| b.expanded([pad, 0.0, pad]));
+        let expanded_cell = self.rest_bounds.and_then(|b| b.expanded([pad, 0.0, pad]));
         self.active_bounds.set(expanded_cell);
 
         let current = History::new(frame.time, wind);
@@ -553,7 +555,9 @@ impl BoundImpostorBatch {
 
         if cell_visible {
             for (i, plant) in self.plants.iter().enumerate() {
-                let p_box = self.plant_boxes[i].expanded([pad, 0.0, pad]).unwrap_or(self.plant_boxes[i]);
+                let p_box = self.plant_boxes[i]
+                    .expanded([pad, 0.0, pad])
+                    .unwrap_or(self.plant_boxes[i]);
                 if !bypass_culling && !p_box.overlaps_clip(frame.view_proj) {
                     continue;
                 }
@@ -583,8 +587,11 @@ impl BoundImpostorBatch {
                     transition_count += 1;
                 }
                 let to_eye = (eye - Vec3::from_array(world_pivot)).normalize_or_zero();
-                let (tri, weights) =
-                    select_octahedral_triangle(&self.view_table, to_eye.to_array(), plant.yaw_degrees);
+                let (tri, weights) = select_octahedral_triangle(
+                    &self.view_table,
+                    to_eye.to_array(),
+                    plant.yaw_degrees,
+                );
                 let model = Mat4::from_cols_array_2d(&plant.placement().transform);
                 // C07 correspondence is valid only when this plant was already rendered as an
                 // impostor in the retained submitted image for this view.
@@ -598,7 +605,12 @@ impl BoundImpostorBatch {
                     model1: model.y_axis.to_array(),
                     model2: model.z_axis.to_array(),
                     model3: model.w_axis.to_array(),
-                    phase_flags: [plant_phase(plant.id), history_valid, ALPHA_CUTOFF, plant.scale],
+                    phase_flags: [
+                        plant_phase(plant.id),
+                        history_valid,
+                        ALPHA_CUTOFF,
+                        plant.scale,
+                    ],
                     view_indices: [tri[0], tri[1], tri[2], 0],
                     view_weights: [weights[0], weights[1], weights[2], 0.0],
                 });
@@ -608,7 +620,8 @@ impl BoundImpostorBatch {
         if !staging.is_empty() {
             queue.write_buffer(&self.main_instances, 0, bytemuck::cast_slice(&staging));
         }
-        self.main_count.set(u32::try_from(staging.len()).unwrap_or(0));
+        self.main_count
+            .set(u32::try_from(staging.len()).unwrap_or(0));
         self.main_transition.set(transition_count);
         self.pending_history.set(Some(current));
 
@@ -678,8 +691,7 @@ impl BoundImpostorBatch {
                 continue;
             }
             let vp = view.record.view_proj;
-            let cell_visible =
-                bypass_culling || expanded_cell.is_none_or(|b| b.overlaps_clip(vp));
+            let cell_visible = bypass_culling || expanded_cell.is_none_or(|b| b.overlaps_clip(vp));
             pending_all[slot].fill(false);
             if !cell_visible {
                 continue;
@@ -778,17 +790,16 @@ impl BoundImpostorBatch {
             if n == 0 {
                 continue;
             }
-            let entry = if let Some(existing) =
-                draws.secondary_views.iter_mut().find(|v| v.slot == slot)
-            {
-                existing
-            } else {
-                draws.secondary_views.push(FoliageViewDraws {
-                    slot,
-                    ..Default::default()
-                });
-                draws.secondary_views.last_mut().expect("pushed entry")
-            };
+            let entry =
+                if let Some(existing) = draws.secondary_views.iter_mut().find(|v| v.slot == slot) {
+                    existing
+                } else {
+                    draws.secondary_views.push(FoliageViewDraws {
+                        slot,
+                        ..Default::default()
+                    });
+                    draws.secondary_views.last_mut().expect("pushed entry")
+                };
             entry.cells += 1;
             entry.instances += n;
             entry.impostor_draws += 1;
@@ -832,7 +843,12 @@ fn build_table_gpu(
             table.pivot_m[2],
             table.max_half_extent_m(),
         ],
-        colour_roughness: [colour_factor[0], colour_factor[1], colour_factor[2], roughness],
+        colour_roughness: [
+            colour_factor[0],
+            colour_factor[1],
+            colour_factor[2],
+            roughness,
+        ],
         current_wind: encode(current.value, ALPHA_CUTOFF),
         previous_wind: previous.map_or([0.0; 4], |past| encode(past.value, 1.0)),
         views,
