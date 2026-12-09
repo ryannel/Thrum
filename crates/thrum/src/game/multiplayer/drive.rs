@@ -77,10 +77,9 @@ pub(super) fn advance_replica(
         .map_err(link_error)?;
     #[cfg(feature = "dev")]
     {
-        let lead = replica
-            .reported_lead()
-            .and_then(|lead| u64::try_from(lead.max(0)).ok())
-            .unwrap_or(0);
+        let confirmed = replica.world().game.runtime.tick();
+        let authored_tick = replica.last_frame().0;
+        let lead = authored_tick.saturating_sub(confirmed);
         let net = &mut replica.world_mut().game.match_network;
         net.ticks_ahead = lead;
         if corrected {
