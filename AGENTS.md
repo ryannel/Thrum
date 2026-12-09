@@ -28,10 +28,10 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   virtual display. Orchestrate roles default to the background window policy, and native check/capture
   tools allocate their display. Use foreground windows only for attended qualification.
   See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).
-- The Mac's display sleeps when idle, and screen capture, window recording and Computer Use stall while it is
-  asleep. Before work that needs the screen, wake it and hold it awake for that work only, for example by running
-  the command under `caffeinate -d -i`. You don't need to ask; let it sleep again afterwards. The Mac never locks:
-  `CGSSessionScreenIsLocked` reads true while the display sleeps or idles, even when it reports itself on. Wake it
+- Let the Mac's display sleep. Don't wake it or hold it awake by default: temporary virtual displays, offscreen
+  captures and headless Chrome don't need the built-in panel. Wake it only for work that shows on the built-in panel
+  (attended panel sittings) or a run that has stalled because the display slept, hold it for that run only, then let
+  it sleep. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or idles. Wake it
   with `caffeinate -u -t 3`; if the flag is still true, cycle the display with `pmset displaysleepnow`, wait three
   seconds, then run `caffeinate -u -t 3` again. Never end `BLOCKED` for a locked Mac or ask the owner to unlock it.
 - If work is delegated, name the model and effort (medium by default) and give the delegate the shared contracts, file

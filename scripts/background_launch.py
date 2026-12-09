@@ -168,7 +168,6 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
         screen_sharing = _screen_sharing_active(binary)
         if screen_sharing:
             lock_fd = _acquire_screen_sharing_lock()
-        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "2"], check=True)
         name = f"T-{uuid.uuid4().hex[:10]}"
         popen_kwargs = dict(
             stdin=subprocess.PIPE,
