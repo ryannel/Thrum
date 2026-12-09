@@ -310,3 +310,9 @@ loss after the present call. Times are relative to the measured arm's start.
   a stalled run, and `scripts/background_launch.py` no longer wakes the display. WP8 was Not Started and is
   removed with its design section, its assumption, the `panel hold` glossary entry and its lines in the module
   list. No work package replaces it. WP6's items are unchanged.
+
+- 2026-12-09 WP6 builder, after Screen Sharing ended. Rebased onto main, keeping WP7's lease replacement and adding
+  the per-client discovery timeout retry to it. Verified on clean `e06b2b60d` with the built-in panel as main:
+  WP6.3 launchers and WP6.5 lifetime passed. The SDK mac-metal release proof first failed on main's new
+  `thrum-build-id` crate, which lacked the internal README the archive check requires; `8ad97e23f` adds it, and the full mac-metal release proof then passed there.
+  [Proofs](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/dec9/)
