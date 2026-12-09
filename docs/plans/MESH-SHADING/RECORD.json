@@ -278,7 +278,29 @@
         "task": "Builders are blocking on the \"no exact baseline moves\" item. About 60 open items across 18 modules (CLOUDS WP7.9, RAY-TR",
         "at": "2026-11-24T22:06:49Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "ec4022500e195124d10452057dcd1804d6f49b74",
+        "checked": "ec4022500e195124d10452057dcd1804d6f49b74",
+        "at": "2026-12-09T06:48:43Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 256125334,
+          "output": 776251,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 256125334,
+          "output": 776251,
+          "turns": 6
+        }
+      }
     }
   },
   "tasks": [
