@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/ANIMATION/design-review.md",
-    "commit": "c48bfb5356cf50e98d06ebca3dcb21f74e684cb3",
-    "hash": "6aedcf7f7326a9cbda43da333d488319cd275e58fce7d3bd88768654b8aee8da",
+    "commit": "9571c1dc39820324699b6a923ff3f4e1f2083c1c",
+    "hash": "2c3229a6ead6aac906d1458a1ee7e675092ca4b541ddca27340295476a84e793",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 9208490,
-      "output": 61443,
+      "input": 68151,
+      "cached": 691123,
+      "output": 10943,
+      "cost_usd": 0.902189,
       "turns": 1
     },
-    "at": "2026-12-09T18:21:35Z",
-    "items_owed": [
-      "WP8"
-    ]
+    "at": "2026-12-09T22:25:14Z"
   },
   "work_packages": {
     "WP1": {
@@ -145,6 +145,29 @@
         "turns": 1
       },
       "at": "2026-12-09T17:51:35Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ANIMATION/design-review-2.md",
+      "commit": "c48bfb5356cf50e98d06ebca3dcb21f74e684cb3",
+      "hash": "6aedcf7f7326a9cbda43da333d488319cd275e58fce7d3bd88768654b8aee8da",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 9208490,
+        "output": 61443,
+        "turns": 1
+      },
+      "at": "2026-12-09T18:21:35Z",
+      "items_owed": [
+        "WP8"
+      ]
     }
   ]
 }
