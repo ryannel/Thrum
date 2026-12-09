@@ -93,3 +93,9 @@
   Ruling: WP4 refreshes the first-check grids once by the launcher's refresh
   ([design](DESIGN.md#the-first-check-grids)). WP4.1, WP4.3 and WP4.5 are written again, each with a closed
   statement. [Each item's history](../../../.orchestrate/evidence/GAME-SPLIT/WP4-diagnosis.md)
+- 2026-12-09 Planner, after the design review that asked for changes (one Must Fix). WP4.3's ask named the keys
+  the first builder's shortened refresh wrote (`builds`, `run`, `refresh_cause`), not what `SHOWCASE` WP5.5's
+  launcher refresh writes. The ask and [the design](DESIGN.md#the-first-check-grids) now say the file differs
+  from WP8's only in `grids` and one added `refresh` object, and that the refresh is the old launcher's own
+  function. Both suggestions taken: WP5 also waits for `ENVIRONMENT` WP2 and `TERRAIN` WP2, whose open checks
+  name `examples/v1-game`, and WP5.1's ask points at the ruling on relocated references.

@@ -194,8 +194,11 @@ fails that command on the engine it was closed on: night-upslope differs by 38 t
 
 So WP4 refreshes the first-check grids once, by the launcher's own refresh (`check --exit --refresh-baseline
 CAUSE`), which is the route WP5.5 gives for a stop that an engine lighting change moved: it keeps the identity
-and the thresholds, writes nothing unless the three controls fail as they must, and records the cause in the
-file. Nothing else in the file changes: the identity, the thresholds and the whole row comparison are WP8's.
+and the thresholds, writes nothing unless the three controls fail as they must, replaces `grids`, and adds one
+top-level `refresh` object: the cause, the builds before and after, the file's SHA-256 before, the run, and each
+stop's grid difference. Nothing else in the file changes: `about`, `identity`, `builds`, `thresholds`, `run`
+and `exit_comparison`, which is the whole row comparison, are WP8's. The refresh is the launcher's function as
+it stands at `49dce5022~1:scripts/run_v1_showcase.py`, not a shorter one written for the move.
 The refresh needs no new visual sitting, because the look these frames record is the one WP8 reviewed. The log
 and the dated note give the file's hash before and after. This is a ruling on a `SHOWCASE` reference, made by a
 planner on 9 December 2026 under [the baseline rules](../ARCHITECTURE.md#exact-baselines); any later change to

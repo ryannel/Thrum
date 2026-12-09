@@ -65,4 +65,6 @@ the game's record names the engine's commit as the game's when run through the g
 ## WP5 The proving ground carries its own name, the game's iPhone app has followed the game, and nothing in Thrum is called a game
 
 The new name is in the design: `examples/proving-ground`, package `proving-ground`. The registry in
-`.config/exact-baselines.json` is `BASELINE-GUARD`'s: change paths only, by the ruling.
+`.config/exact-baselines.json` is `BASELINE-GUARD`'s: change only what
+[the ruling on relocated references](../ARCHITECTURE.md#ruling-on-relocated-references) lets a relocation change:
+the paths, and each relocated baseline's `pin` and `refresh`.
