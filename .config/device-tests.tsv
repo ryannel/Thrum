@@ -1101,6 +1101,7 @@ thrum-engine::it	test_screen::ordinary_queries_and_clicks_see_current_world_but_
 thrum-engine::it	test_screen::ui_and_outbox_in_rules_explain_where_they_belong	cpu	workspace	crates/thrum/tests/test_screen.rs
 thrum-engine::it	tiled_geometry::queries_match_the_exterior	cpu	workspace	crates/thrum/tests/tiled_geometry.rs
 thrum-engine::it	touch_controls::drawn_button_presses_action_without_leaking_to_stick_or_look	cpu	workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	touch_controls::second_finger_on_the_stick_half_never_turns_heading	cpu	workspace	crates/thrum/tests/touch_controls.rs
 thrum-engine::it	touch_controls::stick_x_axis_scales_with_horizontal_thumb_drag_and_resets_on_lift	cpu	workspace	crates/thrum/tests/touch_controls.rs
 thrum-engine::it	touch_controls::thumb_places_stick_drags_to_edge_turns_with_second_finger_and_hides_on_lift	cpu	workspace	crates/thrum/tests/touch_controls.rs
 thrum-engine::it	touch_controls::touch_controls_stay_clear_of_safe_areas_across_rotations	cpu	workspace	crates/thrum/tests/touch_controls.rs
