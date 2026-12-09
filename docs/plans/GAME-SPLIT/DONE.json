@@ -207,8 +207,8 @@
     {
       "id": "WP4",
       "name": "The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there",
-      "status": "ready_for_review",
-      "failed_reviews": 0,
+      "status": "in_progress",
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [
@@ -222,10 +222,10 @@
           "check": "python3 scripts/game_gate.py v1-game boundary",
           "ask": "Does `git -C` the games repository show one root commit and no remote? Does its tree hold any rig, selection or qualification export of an engine module?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -235,8 +235,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
           "id": "WP4.3",
@@ -245,10 +245,10 @@
           "lock": "gpu",
           "ask": "Are these the commands `SHOWCASE` WP5.5 and WP7.2 to WP7.6 pinned, passed through the gate with their thresholds and baselines unchanged? Is the Chrome row a real browser run? Does the note in the exit record claim anything about looks or cadence, which this run did not judge?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
           "id": "WP4.4",
@@ -259,18 +259,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
           "id": "WP4.5",
           "statement": "Thrum holds nothing that is the game's. The launcher, the exit configuration and the exit baselines are in the games repository, with the game's own copies of the presets, routes and sources it uses, and `scripts/run_v1_showcase.py` forwards to the gate so recorded command lines still run. What stays at `examples/v1-game` is the engine's proving ground with the frozen qualification content: the scenes, presets, routes, valley sources and pages that the registered baselines and other modules' checks read, at the paths they read them. Its README and crate docs say so.",
           "ask": "What under `examples/`, `scripts/` or `docs/` in Thrum would a change to the showcase game still have to edit? Is every file the design lists as frozen qualification content still tracked in Thrum at its path? Does the proving ground's first page say that it is engine test content and where the game is?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
           "id": "WP4.6",
@@ -280,8 +280,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
           "id": "WP4.7",
@@ -292,8 +292,31 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
+        }
+      ],
+      "findings": [
+        {
+          "name": "WP4.3 check --exit contradicts keeping SHOWCASE exit-baseline.json unchanged",
+          "item": "WP4.3",
+          "planner": "SHOWCASE WP8 (1bd3b08c8) refreshed exit_comparison.rows in exit-baseline.json after ATMOSPHERE WP21-WP22 and APPLE-TILE WP18 without refreshing top-level grids (still at 3dbe6c287), so WP4.3's check (check --exit) cannot pass unless exit-baseline.json is edited, contradicting WP4.3's ask and DESIGN.md's rule that baselines stay as SHOWCASE left them.",
+          "repeat": false
+        },
+        {
+          "name": "Engine proving rigs, selections and qualification exports remain in thrum-games",
+          "item": "WP4.1",
+          "repeat": false
+        },
+        {
+          "name": "scripts/run_v1_showcase.py drops recorded commands and runs check --exit for bare check",
+          "item": "WP4.5",
+          "repeat": false
+        },
+        {
+          "name": "scripts/run_v1_showcase.py hardcodes stale _FROZEN_EXIT_ROWS breaking showcase_cost",
+          "item": "WP4.5",
+          "repeat": false
         }
       ]
     },

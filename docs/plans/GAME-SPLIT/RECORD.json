@@ -455,7 +455,59 @@
     },
     "WP4": {
       "definitions": "d2cc9a248ad32eaef6cb400c66d59f8c5736e02d5216976655e6329665ae17d6",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "63a5e086b99a59b9d40084bf29ce23797ae5b582",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "pass",
+            "WP4.3": "fail",
+            "WP4.4": "pass",
+            "WP4.5": "fail",
+            "WP4.6": "pass",
+            "WP4.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "WP4.3 check --exit contradicts keeping SHOWCASE exit-baseline.json unchanged",
+              "item": "WP4.3",
+              "planner": "SHOWCASE WP8 (1bd3b08c8) refreshed exit_comparison.rows in exit-baseline.json after ATMOSPHERE WP21-WP22 and APPLE-TILE WP18 without refreshing top-level grids (still at 3dbe6c287), so WP4.3's check (check --exit) cannot pass unless exit-baseline.json is edited, contradicting WP4.3's ask and DESIGN.md's rule that baselines stay as SHOWCASE left them.",
+              "repeat": false
+            },
+            {
+              "name": "Engine proving rigs, selections and qualification exports remain in thrum-games",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "scripts/run_v1_showcase.py drops recorded commands and runs check --exit for bare check",
+              "item": "WP4.5",
+              "repeat": false
+            },
+            {
+              "name": "scripts/run_v1_showcase.py hardcodes stale _FROZEN_EXIT_ROWS breaking showcase_cost",
+              "item": "WP4.5",
+              "repeat": false
+            }
+          ],
+          "summary": "`GAME-SPLIT` WP4 **fails** review (`WP4.2`, `WP4.4`, `WP4.6` and `WP4.7` pass; `WP4.1`, `WP4.3` and `WP4.5` fail). The external games repository at `/Users/ryannel/Workspace/thrum-games` still carries engine-module proving rigs, selections and un-gated capture/qualification exports (`VEGETATION` WP1, `TERRAIN` WP1\u2013WP2, `route_render_scale`, `submitted_capture` in the default web build, and the 2,963-line `check_v1_browser.mjs` harness); `WP4.3` refreshed `SHOWCASE`'s `exit-baseline.json` top-level grids to make `check --exit` pass (which requires a planner ruling because `SHOWCASE` WP8 left top-level `grids` pre-`ATMOSPHERE`-WP21 while `WP4.3` requires both `check --exit` and unchanged baselines); and `WP4.5`'s `scripts/run_v1_showcase.py` forwarder and `v1-game/scripts/game.py` hardcode stale `_FROZEN_EXIT_ROWS` (breaking `showcase_cost`), map bare `check` to `check --exit` instead of `valley-baseline.json`, and drop other recorded `run_v1_showcase.py` subcommands.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 17723449,
+            "output": 128084,
+            "turns": 1
+          },
+          "at": "2026-12-09T07:47:59Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner retired Thrum's SWARM module. The swarm-survival game will be built in its own Git repository by a separate se",
