@@ -207,7 +207,7 @@
     {
       "id": "WP4",
       "name": "The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
