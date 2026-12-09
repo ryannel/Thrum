@@ -340,7 +340,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - Banks, clearings and wisps keep their shape as the player turns and walks (CLOUDS WP38): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP38-review.md)
-- From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14): Ready for Review · [plan](RIVERS/PLAN.md)
 - The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there (GAME-SPLIT WP4): In Progress · [plan](GAME-SPLIT/PLAN.md)
 - A game's tools work in a match, and set its network conditions (GAME-SDK WP31): In Progress · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -349,6 +348,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14), 9 Dec · [review](../../.orchestrate/evidence/RIVERS/WP14-review.md)
 - A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3), 9 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP3-review.md)
 - The valley GPU tail has a measured repair target at 67% output (V1-FRAME-COST WP9), 8 Dec · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP9-review.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7), 8 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
@@ -457,7 +457,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP11 of 35 · Blocked: Needs Access |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP38 of 41 · In Progress |
-| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP14 of 14 · Ready for Review |
+| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 14 · Parked |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
