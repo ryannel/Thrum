@@ -83,7 +83,7 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
         screens_iter = iter(screens_seq)
         last_screens = screens_seq[-1]
 
-        def fake_query_screens(_binary):
+        def fake_query_screens(_binary, **_kwargs):
             nonlocal last_screens
             try:
                 last_screens = next(screens_iter)
@@ -147,7 +147,7 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
                 PHYSICAL_SCREENS,
             ]
 
-            def dynamic_query(_binary):
+            def dynamic_query(_binary, **_kwargs):
                 step = dynamic_query.calls
                 dynamic_query.calls += 1
                 if step == 0:
@@ -192,7 +192,7 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             lock_path = Path(tmp) / "slot.lock"
 
-            def dynamic_query(_binary):
+            def dynamic_query(_binary, **_kwargs):
                 step = dynamic_query.calls
                 dynamic_query.calls += 1
                 if step == 1:
@@ -233,7 +233,7 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
                     lock_path = Path(tmp) / "slot.lock"
                     captured_popen = {}
 
-                    def dynamic_query(_binary):
+                    def dynamic_query(_binary, **_kwargs):
                         step = dynamic_query.calls
                         dynamic_query.calls += 1
                         if step == 1:
@@ -328,7 +328,7 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as tmp:
                     lock_path = Path(tmp) / "slot.lock"
 
-                    def dynamic_query(_binary):
+                    def dynamic_query(_binary, **_kwargs):
                         step = dynamic_query.calls
                         dynamic_query.calls += 1
                         if step == 1:
@@ -406,7 +406,7 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
                     drained = json.dumps({"result": "drained", "display_id": display_id, "drained": True})
                     return FakeHelper(ready, drained, rc=0)
 
-                def fake_query(_binary):
+                def fake_query(_binary, **_kwargs):
                     with name_lock:
                         extra = [
                             {"id": did, "name": name, "builtin": False, "main": False}
@@ -505,7 +505,7 @@ class ScreenSharingKernelLockTests(unittest.TestCase):
             "    if cmd and str(cmd[0]).endswith('caffeinate'):\n"
             "        return subprocess.CompletedProcess(cmd, 0)\n"
             "    return real_run(cmd, *args, **kwargs)\n"
-            "def fake_query_screens(_binary):\n"
+            "def fake_query_screens(_binary, **_kwargs):\n"
             "    screens = [{'id': 21, 'name': 'Screen Sharing Virtual Display', 'builtin': False, 'main': True}]\n"
             "    name_file = os.environ.get('TEST_ACTIVE_NAME_FILE')\n"
             "    if name_file and os.path.exists(name_file):\n"
