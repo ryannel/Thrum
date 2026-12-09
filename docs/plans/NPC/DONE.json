@@ -379,7 +379,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",
@@ -431,7 +433,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
@@ -636,7 +640,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
@@ -808,7 +814,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",
@@ -979,7 +987,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
@@ -1142,7 +1152,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP8",
@@ -1263,14 +1275,16 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP9",
       "name": "Thousands of distant birds, fish or insects that no rule reads swarm on the GPU",
       "status": "parked",
       "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Then it waits for a scene that asks for an ambient swarm, as track 10 says: reopen it when one does.",
-      "quality_bar": "The swarm moves as a school does in ABZÛ, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
+      "quality_bar": "The swarm moves as a school does in ABZ\u00db, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
       "items": [
         {
           "id": "WP9.1",
@@ -1335,7 +1349,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

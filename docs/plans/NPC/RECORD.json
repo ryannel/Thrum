@@ -18,7 +18,17 @@
       "output": 25104,
       "turns": 1
     },
-    "at": "2026-12-09T17:33:00Z"
+    "at": "2026-12-09T17:33:00Z",
+    "items_owed": [
+      "WP2",
+      "WP3",
+      "WP4",
+      "WP5",
+      "WP6",
+      "WP7",
+      "WP8",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -28,6 +38,79 @@
         "by": "plan",
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
         "at": "2026-12-09T17:27:31Z"
+      },
+      "ends_stretch": true
+    },
+    "WP2": {
+      "definitions": "51ae80f49b13b1f8f50e040913edde24d0b9b02a4b6827a1c2a93cc3aab9669e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP3": {
+      "definitions": "40dbc5f63d9f0c743e74ac1643466b2141579dba4e1657a30233598a08adf18e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP4": {
+      "definitions": "b86fc5786d6fd058dac5fc75b24bb74d8dbf9b4d7549446ee08752cc287b8d39",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP5": {
+      "definitions": "8be1a525f520ca4eae3ea55da937196b2c7b81bd4cfcdc015438bdde0ab107c5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP6": {
+      "definitions": "dc483f84ecdea02b3f070c95e1e27a621356a9a88b0960fabcd5f54442e5d4d2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP7": {
+      "definitions": "481c0c74c4c3c48e9d040fba630da89a1d4e563af85ee6588e8637853959fb9f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP8": {
+      "definitions": "d0d61924d1990028a766eb095cd70cc6f922dfa32f4cfcee120f014b3d546167",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
+      }
+    },
+    "WP9": {
+      "definitions": "8e09c570cde5d0897762fcee4cc65e01af050a1cf4001e85a46fc32ff3252fda",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
+        "at": "2026-12-09T18:11:08Z"
       },
       "ends_stretch": true
     }
@@ -40,11 +123,15 @@
     {
       "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-09T17:27:31Z"
+    },
+    {
+      "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-09T18:11:08Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T17:27:31Z"
+    "at": "2026-12-09T18:11:08Z"
   },
   "design_history": [
     {
