@@ -694,6 +694,54 @@ camera is never one.
 
 Proposed: the planner chose the name.
 
+### Edge source
+
+What the host connects so that local avoidance can read the fixed edges near a point: NAVIGATION's boundary-edge
+query, or a plain list of segments. It keeps `thrum-npc` from depending on `thrum-nav`. Defined in
+[NPC](NPC/DESIGN.md#what-the-host-connects).
+
+- **Source** — coined for NPC, after NAVIGATION's tile store, which a host connects in the same way.
+
+Proposed: the planner chose the name.
+
+### Ground source
+
+What the host connects so that a flow field knows which cells can be walked: SIM-2D's fixed collision in a 2D
+level, NAVIGATION's nearest point or SIM-3D's ground in a 3D one. Defined in
+[NPC](NPC/DESIGN.md#what-the-host-connects).
+
+- **Source** — coined for NPC, beside the edge source.
+
+Proposed: the planner chose the name.
+
+### Flow field
+
+A grid of cells that holds, for each cell, the cost of the cheapest way to the nearest of a few shared goals and
+the direction to take. Every character with those goals reads it and none searches for a path. Defined in
+[NPC](NPC/DESIGN.md#7-flow-fields).
+
+- **Source** — the field's established term, as in Photon Quantum's navigation.
+
+Proposed: the planner chose the established term.
+
+### Racing line
+
+The offset across a course that a rival holds at each distance along it. It is the game's data. Defined in
+[NPC](NPC/DESIGN.md#9-bots-and-rivals).
+
+- **Source** — motor racing's term.
+
+Proposed: the planner chose the established term.
+
+### Ambient swarm
+
+Distant birds, fish or insects that no rule reads, simulated and drawn by the GPU alone. It is an effect, never a
+set of non-player characters. Defined in [NPC](NPC/DESIGN.md#10-ambient-swarms).
+
+- **Source** — coined for NPC; the technique is ABZÛ's schools of fish.
+
+Proposed: the planner chose the name.
+
 ### Locomotion set
 
 A cooked product naming one skeleton's gaits, with each gait's stride, foot contacts and phase, from which the

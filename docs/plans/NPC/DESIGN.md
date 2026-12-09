@@ -25,7 +25,10 @@ hand in its rules. The SDK has bots: a player seat whose input a rule writes. FA
 scene rule chose. Nothing steers a group, avoids a neighbour properly, senses, remembers or reserves.
 
 **Commissioned.** The mechanisms below, in a new crate `thrum-npc`, registered as a rule package, depending on
-`thrum-core`, `thrum-sim2d`, `thrum-sim3d` and, from the first work package that reads the nav mesh, `thrum-nav`.
+`thrum-core`, `thrum-sim2d` and `thrum-sim3d` alone. It never depends on `thrum-nav`: what it needs from the
+navigation mesh reaches it as data on the entity or through a source the host connects
+([below](#what-the-host-connects)). Mechanism 10's GPU part is a second crate, `thrum-npc-ambient`, which is not a
+rule package.
 
 **The engine's part and the game's.** The engine owns what is the same in every game and costly in the hot loop:
 the neighbour pass, steering arithmetic, avoidance, the perception budget, reservations, the cadence of thinking
@@ -79,8 +82,12 @@ a group in a 3D level it also sums the boxes examined and pair tests that `Colli
 `CircleIndex` is a hashed grid that returns no counts and has no boxes, and it stays unchanged, so a group in a 2D
 level reports queries and neighbours only.
 
-In WP1 a list holds the group's own members. How bodies outside the group, such as another species or a player's
-walker, reach avoidance and proximity sensing is settled when WP2 gets its items.
+**Other layers.** A list holds the group's own members first of all. From WP2 a group may also name other layers
+of bodies its members keep clear of and sense, such as another species or the players' walkers. The pass then
+makes one query for each member to each named layer's index and merges the answers into one list in the same
+order: squared distance, then the order the group named the layers in, then slot, cut to the count. A body on a
+layer the group did not name is in no list. The counts of work are summed over the layers. For each layer it names,
+the game gives each body's radius and committed velocity, which avoidance needs.
 
 Every kernel reads the world as committed at the start of the tick and writes only the intent of the entity it is
 working on. So members can be processed in any order on any number of cores and the result is the same bits.
@@ -96,7 +103,9 @@ Two compositions are named because the first games need them:
 
 - **A herd** is ground characters with the flock terms, a shared goal reached through
   [NAVIGATION](../NAVIGATION/DESIGN.md)'s path corners, and local avoidance as the final word. A group may carry
-  shared state its members read, such as a goal or an alarm, as Horizon's herds do.
+  shared state its members read, such as a goal or an alarm, as Horizon's herds do. The corner a member walks to
+  is data on the entity. The game's rule writes it from NAVIGATION's next corner for the path that member holds,
+  and asks for a path again when the goal moves or the path reports stale or incomplete.
 - **A flock** is flyers with the flock terms in three dimensions, an altitude band measured from the ground height
   and from an authored canopy height, and a look-ahead ray on a budget so the flock lifts over a ridge.
 
@@ -104,9 +113,16 @@ Two compositions are named because the first games need them:
 
 Ground characters use optimal reciprocal collision avoidance. Each takes half the responsibility for each
 neighbour, which gives one half-plane of allowed velocities per neighbour, and picks the allowed velocity nearest
-the one steering wanted by a small linear program. The mesh's boundary edges near the character, from NAVIGATION,
-enter as fixed obstacles, so a crowd does not shoulder its members off walkable ground. Boundary edges make
-`thrum-nav` a dependency from WP2, unless the planner who gives WP2 its items has the game pass edge segments in.
+the one steering wanted by a small linear program. Fixed edges near the character enter as obstacles that take no
+share of the responsibility, so a crowd does not shoulder its members off walkable ground. They come from an
+**edge source** the host connects: something that gives the edge segments within a radius of a point, in a fixed
+order. NAVIGATION's boundary-edge query is one and a plain list of segments is another.
+
+Avoidance is solved in a plane: the level's plane in 2D, and the horizontal plane for ground characters in a 3D
+level, whose height the kinematic move settles. Flyers do not use it, and keep apart by the steering term. A
+neighbour that runs no avoidance of its own is given no share, and the member takes the whole responsibility for
+it: a player's walker, a body on another layer that the game says does not avoid, and a character that is standing
+still or using a slot.
 
 **Why this and not another.** Each character's answer depends only on last tick's neighbours, so it runs on every
 core and is deterministic by construction. It needs only the profile's add, multiply, divide and square root. It is
@@ -114,13 +130,15 @@ what Godot ships through RVO2, and a variant ships inside Photon Quantum's deter
 avoidance, as in Unreal's Mass, is still marked experimental, needs tuning for each density and can oscillate.
 
 Its known weakness is a dense crowd meeting head on in a narrow place, where it can lock. Ties are broken by entity
-order so one side yields. Beyond that density the answer is a flow field (mechanism 7), not more avoidance.
+order so one side yields. Beyond that density the answer is a flow field (mechanism 7), not more avoidance. WP2
+records where that density lies, on one doorway with opposing groups of growing size.
 
 ### 4. Smart objects
 
 A **smart object** is an entity with one or more slots: a place and facing relative to it, and tags that say what
 it is for. A character asks for the nearest free slot with a tag within a radius, claims it, walks to it, uses it
-and releases it. Claims made in one tick are settled in entity order, so on every machine the same character gets
+and releases it. The nearest is by squared distance, then by the object's entity order, then by the slot's place
+on its object, and a claimed slot is not offered. Claims made in one tick are settled in entity order, so on every machine the same character gets
 the seat and the others are refused that tick. When the object despawns or is disabled, its claims end and each
 holder gets an event. When a holder despawns, its claim ends and the slot is free.
 
@@ -140,7 +158,10 @@ things around the game's own code:
 - **Level of detail.** The cadence stretches with mechanism 6's tier. The game's scoring code is the same in every
   tier and is told how long it has been since it last ran.
 - **A record.** The last scores of each character are kept where the dev link and the tools page can show them, so
-  a developer or an agent can ask why the deer went to the river.
+  a developer or an agent can ask why the deer went to the river. For each option it holds the score and, for each
+  consideration, the number read and what the curve made of it, then the option that won and the reason: highest
+  score, kept by the bonus, held by the minimum stay, or an event. `thrum-npc` gives it as plain data and as lines
+  of text. It is not world state and is in no digest. Showing it on the tools page is the SDK's.
 
 This is the shape Unreal's StateTree settled on (states, selection when something changes, tasks with a lifetime)
 with scored selection in place of a hand-ordered tree, written as a Rust enum and rules gated on it, which the
@@ -158,7 +179,12 @@ game marks, normally each player's character. The tiers are:
 | **Far** | Follows its path without avoidance. Its wanted velocity is worked out at a long interval and held between, so the game's movement rule still moves it every tick |
 | **Dormant** | Out of the collider index. Advanced along its route or schedule by arithmetic when a point of interest comes near or a rule queries it |
 
-The game sets the radii and may leave tiers out. A tier is world state, changes with hysteresis and is the same on
+The game sets the radii and may leave tiers out, and a character that would be in a tier left out is in the next
+one outward. A Dormant character's route or schedule is data the game gave it. Its place when it wakes is where
+that route puts it after the ticks it slept, at the speed it held, worked out once and not stepped. The pass
+reports how many times each kernel ran in each tier.
+
+A tier is world state, changes with hysteresis and is the same on
 every machine. The character is the same entity in every tier, as in Assassin's Creed Origins and Kingdom Come:
 Deliverance II, and the game's code does not branch on the tier.
 
@@ -166,10 +192,20 @@ How each tier is drawn is a separate matter, decided for each view by [ANIMATION
 
 ### 7. Flow fields
 
-Where thousands share a few goals, each character reads its direction from a field instead of searching. A field
-holds, for every cell or nav polygon, the direction of least cost to the goal. It is built outward from the goal on
-a per-tick allowance counted in cells, as NAVIGATION's tiles are, and reused by every character with that goal.
-This is the technique for a swarm, and it waits for a game that asks.
+Where thousands share a few goals, each character reads its direction from a field instead of searching. A **flow
+field** is a square grid of cells over a 2D level's plane or over the ground of a 3D level. For every cell it holds
+the cost of the cheapest way to the nearest of its goals and the direction of the neighbouring cell that is
+cheapest. Which cells can be walked comes from a **ground source** the host connects: SIM-2D's fixed collision in a
+2D level, NAVIGATION's nearest point or SIM-3D's ground and slope in a 3D one.
+
+The field is settled outward from its goals in order of cost, ties by cell index, on a per-tick allowance counted
+in cells, as NAVIGATION's tiles are. How many cells it has settled, its goals and its generation are world state,
+in the digest and restored by a rewind. The costs and directions are derived, as SIM-3D's indexes are, and are
+worked out again from that state when they are missing. So a field is ready on the same tick on every machine. A
+character in a cell the field has not reached steers straight at its goal until it does. When the host says cells
+have changed, or a goal moves to another cell, the field starts again with a new generation. Every character with
+the same goals reads the same field, and keep apart or local avoidance still has the final word. This is the
+technique for a swarm, and it waits for a game that asks.
 
 ### 8. Senses and memory
 
@@ -180,10 +216,12 @@ A character's senses are declared as data:
 - **Proximity**: anything in the neighbour list within a small radius.
 
 Senses run on the think cadence. Line-of-sight rays are the cost, so each tick has an allowance of rays, served
-round-robin in entity order. A sense that is not served this tick keeps what it knew.
+round-robin in entity order. Range, cone and layer are tested first and cost no ray. A sense that is not served
+this tick keeps what it knew.
 
 What a character knows is a short list of **percepts** on the entity: who or what, where it was last sensed, when,
-by which sense and how strongly. A percept ages and is forgotten after a time the game sets. That list is the
+by which sense and how strongly. Sensing the same thing again renews its percept. The list has a size the game
+sets, and when it is full the percept sensed longest ago gives way. A percept ages and is forgotten after a time the game sets. That list is the
 memory. It is world state, so it is saved, digested and replayed. Who counts as friend or foe is a layer mask.
 Awareness meters, light and stealth rules are a game's, built on percepts.
 
@@ -194,6 +232,16 @@ and avoiding other craft give a wanted velocity, and the game's rule turns that 
 racer's work package states avoidance along a course, in distance along it and offset across it, and waits for
 [SIM-3D WP6](../SIM-3D/DESIGN.md#a-guided-move-at-speed-wp6)'s guided move.
 
+**Along a course.** A rival reads its place from the guided move: its distance along the course, its offset across
+it and the corridor's limits there. A **racing line** is the game's data: the offset to hold at each distance
+along the course. The kernel gives a wanted speed and a wanted offset, and the game's rule turns them into the
+guided move's lateral request and its own throttle. Alone, a rival closes on its line. A rival catching a slower
+craft ahead, within a look-ahead the game sets, moves to the side with more room and passes, and equal room is
+settled by entity order. Where neither side has room it matches the speed of the craft ahead until one does. The
+craft being passed holds its line. Who is ahead is measured along the course through its authored connections, so
+a craft on the other arm of a crossing is not ahead and the lap seam is not a gap. Neighbours come from
+mechanism 1's pass over the craft's layer. Blocking, slipstreaming, difficulty and a rival's temper are the game's.
+
 ### 10. Ambient swarms
 
 Distant birds, fish, insects and leaves that no rule reads are not NPCs. They are an effect: positions simulated
@@ -202,6 +250,15 @@ shader, as ABZÛ's fish are. This is where the GPU does the whole job, on the Ma
 because it shares the steering arithmetic, and it is the last work package because nothing waits for it. A rule
 package may not depend on `thrum-render` or `wgpu`, so the compute pass and its drawing live in a presentation
 crate outside `thrum-npc`, which shares only the steering constants and types.
+
+That crate is `thrum-npc-ambient`. It depends on `thrum-npc` and `thrum-render` and uses
+[EFFECT-GRAPH](../EFFECT-GRAPH/DESIGN.md)'s simulation and after-opaque passes as they are. Each simulation step
+sorts the instances into a grid of cells on the GPU and finds neighbours through it, so the cost grows with the
+count and not with its square. Nothing is read back, and the CPU does no work for an instance. A swarm stays
+inside a region and an altitude band its scene gives and does not collide with the level. It is drawn through the
+scene, hidden by nearer things, and hands its motion to reconstruction. A scene without a swarm declares no pass.
+The crate keeps a plain statement of one step for its tests, and adds no test that needs a device: what a device
+alone shows is judged in WP9's inspections.
 
 ## Range
 
@@ -212,6 +269,10 @@ crate outside `thrum-npc`, which shares only the steering constants and types.
 - **Group size.** From a pair to the whole population in one group.
 - **Density.** From scattered animals to bodies touching. The head-on narrow case is named as a limit.
 - **Dimensions.** Ground characters in a 3D level, flyers in 3D, and bodies in a 2D level.
+- **Tiers.** WP6 records a level's cost at the same two populations, with every character Full and with the four
+  tiers round two points of interest.
+- **Ambient swarms.** From a few hundred instances to 10,000 in one swarm. WP9 records the cost at 2,000 and at
+  10,000, on the Mac and in Chrome.
 
 ## Hardware
 
@@ -231,19 +292,70 @@ results and two devices' GPUs do not round alike. Ambient swarms, which no rule 
 | **Scored choice** | Mechanism 5: considerations, curves, commitment, cadence and the record of scores |
 | **Tiers** | Mechanism 6: points of interest, radii, the tier of each character |
 | **Senses and percepts** | Mechanism 8 |
+| **Flow fields** | Mechanism 7, from WP7: goals, the ground source, the allowance, the field a character reads |
+| **Rivals on a course** | Mechanism 9, from WP8: the racing line, the wanted speed and offset |
+| **Ambient swarms** | Mechanism 10, from WP9, in `thrum-npc-ambient`: a swarm's region, band, count and instance mesh |
 | **The conformance command** | `scripts/npc_conformance.py`, which reproduces the retained digests on a target |
 
 **Used.** SIM-2D's and SIM-3D's indexes, rays, ground height and kinematic move, as they are. NAVIGATION's queries
-and boundary edges. The rules profile as SIM-2D left it. No contract's text changes: C03 already makes game and AI
+and boundary edges, connected by the host and never called from `thrum-npc`. From WP8, SIM-3D WP6's guided move
+as it delivers it. From WP9, EFFECT-GRAPH's passes and `thrum-render`'s scene contributions, as they are, from
+`thrum-npc-ambient` alone. The rules profile as SIM-2D left it. No contract's text changes: C03 already makes game and AI
 the source of intent and physics the owner of the resolved pose.
 
 **For `GAME-SDK`'s planner.** Each interface is a rule parameter at extension point 1 of
 [the extension map](../GAME-SDK/DESIGN.md#the-extension-map), and smart objects and senses add components. A game
 that uses none of it pays nothing. The names a game writes are the SDK's to choose in the work package
-[track 10](../ARCHITECTURE.md#track-10-game-ai) names, which writes three small programs against them before the
-later work packages here are given items.
+[track 10](../ARCHITECTURE.md#track-10-game-ai) names, which writes three small programs against them before WP4
+and the later work packages here are built. Those were given items on 9 December 2026 at the lead's task, WP4 waits
+for that work package, and a planner changes them from what the three programs find.
+
+## What the host connects
+
+`thrum-npc` reads the navigation mesh through nothing of its own. The host, which is a reference scene, the
+proving ground or the game SDK, connects three things:
+
+- **The corner to walk to**, as data on the entity, written by the game's rule from NAVIGATION's next corner
+  (mechanism 2).
+- **The edge source**, which gives avoidance the fixed edges near a point (mechanism 3).
+- **The ground source**, which tells a flow field which cells can be walked (mechanism 7).
+
+So every kernel is tested with a list or a grid in place of the mesh, a 2D level needs no navigation mesh at all,
+and NAVIGATION can change how it stores a mesh without touching this module.
+
+## The reference scenes
+
+**Headless.** One reference rule package, `examples/herd-3d`, and its runner, `examples/npc-run`, hold every
+recorded trace of this module: the herd (WP1), the crowd (WP2), the bank (WP4), the watch (WP5), the range (WP6),
+the pour (WP7) and the race (WP8). Each is added beside the earlier ones and leaves their retained digests byte for
+byte. A scene's options, needs, routes and weights are that scene's own rules and stand in for a game's. None of
+them depends on `thrum-nav`: routes are authored points and edges are lists.
+
+**In the proving ground.** WP3 adds a **wildlife selection** to `examples/v1-game`, built on the navigation
+selection that [NAVIGATION WP2](../NAVIGATION/DESIGN.md#the-valley-in-the-proving-ground) delivers: the valley, its
+solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers. It is where the
+real mesh first meets the kernels, and it holds:
+
+- a herd that crosses from the ridge to the riverbank and a flock that circles above the stand, which stands in
+  for trees until a module plants solid ones (WP3);
+- three drinking spots on the bank and perches on the posts, as smart objects (WP4);
+- a walker that comes down from the ridge and leaves (WP5);
+- an ambient swarm over the far ridge (WP9).
+
+The animals are drawn with the clearing's fixture animal on its walk loop and the birds with a simple mesh that
+points the way it flies. Their models and how their legs and wings move are not this module's to judge:
+[ANIMATION](../ANIMATION/DESIGN.md) owns the pose and FAUNA the forest's own animals. The selection changes
+nothing in the skeletal path, in FAUNA's scene rule or in what `ForestValley::collision()` returns.
 
 ## Risks
+
+- **The real mesh meets the kernels late.** WP2 proves avoidance against listed edges, and the navigation mesh's
+  own edges arrive in WP3. WP3's headless guard holds every herd member to the mesh on a short crossing, so a
+  mismatch shows there and not in a capture.
+- **A crowd locks in a doorway.** Mechanism 3 names it. WP2's density record says at what size, and WP7 runs the
+  same doorway on a flow field.
+- **A swarm that reads as particles.** Flock terms with one weight for all give a ball of dots. WP9's inspection
+  asks for travelling density and for birds out of step, against ABZÛ's schools.
 
 - **Flocks that look mechanical.** Boids read as boids when every member has the same weights and speed. The first
   visible work package varies them by a keyed random number for each member and is judged against wildlife in a
