@@ -41,12 +41,12 @@
       "ends_stretch": true
     },
     "WP3": {
-      "definitions": "ac79a245e1119255525a5902abe98b1e0c50ea9b6e551e9f50a228bd834318b4",
+      "definitions": "50189a4d68b9f75c10e654aa6083c424504f02c7055984ecd1a08c1746acc19b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
-        "at": "2026-12-09T17:47:48Z"
+        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must ",
+        "at": "2026-12-09T18:11:17Z"
       }
     },
     "WP4": {
@@ -68,12 +68,12 @@
       }
     },
     "WP6": {
-      "definitions": "7a8c4306ca055a7ec18b9582819e4480032c0990b088fea91bf20553649f3074",
+      "definitions": "ac5de2ec629eb604bcd3e04d1bc882e65707b4231580c1ae396f83f14cb94c43",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names the",
-        "at": "2026-12-09T17:47:48Z"
+        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must ",
+        "at": "2026-12-09T18:11:17Z"
       },
       "ends_stretch": true
     }
@@ -90,11 +90,15 @@
     {
       "task": "Plan the next work packages of module NAVIGATION, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-09T17:47:48Z"
+    },
+    {
+      "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-09T18:11:17Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T17:47:48Z"
+    "at": "2026-12-09T18:11:17Z"
   },
   "design_history": [
     {
