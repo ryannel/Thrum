@@ -1,6 +1,25 @@
 {
   "module": "NPC",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/NPC/design-review.md",
+    "commit": "f851e42d96f4fe9c4e239b435eb16c90f7bbe101",
+    "hash": "0ff0cd8db32e2581fc3e7a566325b8f337ef8eecab19aad8902a915d6c0cbdca",
+    "by": "review",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
+    "path": "headless",
+    "usage": {
+      "input": 0,
+      "cached": 9471920,
+      "output": 99955,
+      "turns": 1
+    },
+    "at": "2026-12-09T16:55:58Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "55f9870e11011ebd28eb4fe0de7518ba30699d9e23b669315a881ceec44671cb",
