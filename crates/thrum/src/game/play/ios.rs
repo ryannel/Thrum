@@ -210,6 +210,15 @@ fn apply_scripted_touches(
         use thrum_ui::{Contact, Event};
         for line in data.lines() {
             let parts: Vec<_> = line.split_whitespace().collect();
+            if let ["rotate", orientation] = parts.as_slice() {
+                let code = match *orientation {
+                    "landscape-left" => 1,
+                    "landscape-right" => 2,
+                    _ => 0,
+                };
+                request_orientation(code);
+                continue;
+            }
             if let ["capture", out_path] = parts.as_slice() {
                 scene.capture_session += 1;
                 if host
@@ -261,6 +270,18 @@ fn apply_scripted_touches(
     }
     #[cfg(not(feature = "ui"))]
     let _ = (host, scene);
+}
+
+#[expect(
+    unsafe_code,
+    reason = "UIKit orientation request bridged synchronously via Swift @_cdecl"
+)]
+fn request_orientation(mode: i32) {
+    unsafe extern "C" {
+        fn thrum_ios_request_orientation(mode: i32);
+    }
+    // SAFETY: Swift dispatches the UIWindowScene geometry update onto the main queue.
+    unsafe { thrum_ios_request_orientation(mode) };
 }
 
 pub(super) fn launch(mut game: Game) -> Result {

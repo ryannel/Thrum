@@ -638,7 +638,7 @@ impl Display {
                 value: button.label.to_owned(),
                 font: 0,
                 options: TextOptions {
-                    points: 15.0,
+                    points: 16.0,
                     scale: 1,
                     extent: [0, 0],
                     alignment: Alignment::Centre,
