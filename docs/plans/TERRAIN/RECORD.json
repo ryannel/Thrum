@@ -181,7 +181,7 @@
         {
           "verdict": "fail",
           "commit": "704f5d624dcea89a659c1e2744ba297f19198726",
-          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -226,6 +226,51 @@
             "turns": 1
           },
           "at": "2026-12-08T20:31:58Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "41463daf7f169e895cea11faa72719e18399a968",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Water surface pipeline layout binds 17 fragment sampled textures against WebGPU's 16-texture portable limit, rejecting every frame submission and rendering solid black output on Chrome WebGPU",
+              "item": "WP2.2",
+              "different": "Review 1 rendered the valley and river on Chrome WebGPU before commit 04eb4cfb4 lowered DeviceProfile::Portable to WebGPU's 16-texture stage limit; enabling scene_mirror: true in cc379bc4a adds Mirrors::layout()'s 2 fragment sampled textures (15 -> 17), causing Dawn to reject CreatePipelineLayout(\"water surface\") and every frame's Queue.Submit([[Invalid CommandBuffer]]) so all submitted frames are solid black (RGB 0,0,0)",
+              "repeat": false
+            },
+            {
+              "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Mac Metal",
+              "item": "WP2.1",
+              "repeat": true
+            },
+            {
+              "name": "Pool-entry hydraulic jump fills the quiet pool with foam while the riffle lacks whitewater and unoccluded sunset sky cuts off at a rectangular SSR notch on Mac Metal",
+              "item": "WP2.1",
+              "repeat": true
+            }
+          ],
+          "summary": "WP2 fails visual inspection on both hardware Chrome WebGPU (`WP2.2`) and native Mac Metal (`WP2.1`), while passing its `FOREST-ASSETS WP1` product-identity and dependency-hash traces (`WP2.1`/`WP2.2` `ask`), the folded-bank / river-waterline / `CLOUDS` mist / domain-bounds CPU guard and code audit (`WP2.3`), the `VEGETATION` planting-mask and `PUDDLES` drainage-input contract (`WP2.4`), and both targets' capture-off route-cost and preload byte-reconciliation checks (`WP2.5`, `WP2.6`). On hardware Chrome WebGPU, enabling `scene_mirror: true` in `ForestValley::prepare_river_water` (`cc379bc4a3b9`) pushes the `\"water surface\"` and `\"water through lens\"` pipeline layouts to `17` fragment-stage sampled textures against `DeviceProfile::Portable`'s `16`-texture WebGPU baseline limit (`04eb4cfb4127`), causing Dawn to reject `CreatePipelineLayout(\"water surface\")` and every frame's `Queue.Submit([[Invalid CommandBuffer]])` so Chrome submits `100%` solid black (`RGB = 0, 0, 0`) frames. On native Mac Metal, restricting `is_dressed_bank_cell` to dry ground (`east_dist >= 9.0 m`) and enabling `scene_mirror: true` resolved the submerged `2 m` grid steps, exposed a stony shoreline margin, and removed the rectangular orange sunset-sky SSR notch, but the `2 m \u00d7 2 m` `dressed-bank-floor` mesh cutout still leaves a sharp 90-degree `2 m` grid corner in the walker's foreground (`riffle`, `step-00..06`) and dark `2 m` sawtooth triangles along the bank (`transition`) over a barren sandy-brown mid-distance slope (`slope`), while the shallow riffle still lacks whitewater (`step-00..03`), advected foam still fills the entire quiet pool during the walk (`step-05..13`), and the planar mirror cuts a jagged stair-stepped milky-grey silhouette down the middle of the pool (`fixed-pool`, `step-13`).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 37356887,
+            "output": 137974,
+            "turns": 1
+          },
+          "at": "2026-12-09T02:14:44Z"
         }
       ],
       "authorised": {
