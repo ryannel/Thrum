@@ -202,7 +202,7 @@ fn impostor_evaluate(input: ImpostorVarying) -> ImpostorSurface {
     result.world_pos = base_world + vec3<f32>(sway_curr.x, 0.0, sway_curr.y) * height_frac;
     let sway_prev = impostor_coarse_sway(impostor_table.previous_wind, input.phase_flags.x);
     result.prev_world_pos = base_world + vec3<f32>(sway_prev.x, 0.0, sway_prev.y) * height_frac;
-    result.world_normal = normalize((rot_scale / scale) * n_local);
+    result.world_normal = normalize(rot_scale * n_local);
     return result;
 }
 

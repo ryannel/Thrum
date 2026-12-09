@@ -144,7 +144,7 @@ if (!['off','checkpoint','scrub','ground-pan','cost'].includes(args.atmosphere) 
 if (!['off', 'on'].includes(args['retain-raw']) || (args['retain-raw'] === 'on' &&
     ((args.scene !== 'exit' && !forest && args.atmosphere === 'off' && chartTake === 'off') ||
       args.mode !== 'realtime' || args.control !== 'ordinary'))) throw new Error('Raw retention requires a realtime exit or atmosphere capture');
-if (!['cutout', 'geometry', 'cutout-coverage', 'geometry-coverage', 'off'].includes(args.foliage) || !['still', 'crosswind'].includes(args.wind)) throw new Error('Invalid vegetation fixture options');
+if (!['cutout', 'geometry', 'cutout-coverage', 'geometry-coverage', 'off', 'ridge', 'ridge-coverage', 'ridge-off', 'inside-stand', 'inside-stand-coverage', 'inside-stand-off', 'crossover', 'crossover-coverage', 'crossover-off', 'grazing-ridge', 'grazing-ridge-coverage', 'grazing-ridge-off', 'basin', 'basin-coverage', 'basin-off', 'basin-mirror-eye', 'overlook', 'audit-full', 'audit-reduced', 'audit-impostor', 'audit-full-above', 'audit-impostor-above'].includes(args.foliage) || !['still', 'crosswind', 'east', 'west', 'reversed'].includes(args.wind)) throw new Error('Invalid vegetation fixture options');
 const output = path.resolve(args.output);
 const tmp = await fs.realpath('tmp');
 if (!output.startsWith(tmp + path.sep) || !args.output) throw new Error('Use a new output directory under tmp/');

@@ -460,7 +460,9 @@ enum MediumSource {
 /// the engine's frame host samples for each frame.
 pub struct GameScene {
     pub(crate) forest: Option<crate::forest_terrain::LoadedForest>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) vegetation_water: Option<std::sync::Arc<std::sync::Mutex<thrum_water::WaterReport>>>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
     scene_aerosol: Option<thrum_render::atmosphere::Aerosol>,
     pub(super) rain: Option<std::cell::RefCell<crate::rain::RainSurface>>,
@@ -854,7 +856,9 @@ impl GameScene {
             sheet_stats: None,
             rain: None,
             forest: None,
+            #[cfg(not(target_arch = "wasm32"))]
             vegetation_water: None,
+            #[cfg(not(target_arch = "wasm32"))]
             vegetation_wind: None,
             // Select the forest's air when preparing the renderer, before
             // the cooked valley attaches. Sky, sun and ground share it.
@@ -1676,7 +1680,9 @@ mod tests {
             sheet_stats: None,
             rain: None,
             forest: None,
+            #[cfg(not(target_arch = "wasm32"))]
             vegetation_water: None,
+            #[cfg(not(target_arch = "wasm32"))]
             vegetation_wind: None,
             scene_aerosol: None,
             cloud_input: None,

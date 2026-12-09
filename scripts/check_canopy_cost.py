@@ -16,7 +16,7 @@ PLANTINGS = f'{ASSETS}/vegetation/plantings.json'
 EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json')
 RIDGE_EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP2/ridge.json')
 RIDGE_WORKLOADS = ('inside-stand', 'crossover', 'grazing-ridge', 'reflected-basin')
-BASIN_LEVEL_M = 2.0
+BASIN_LEVEL_M = 12.0
 # The walking fixture records the full ten-cascade Sun graph, with three extra
 # outline samples on each of the first three cascades and both height passes.
 # Keep this inventory independent of the measurements it validates.

@@ -26,7 +26,7 @@ const EARTH_X0: f32 = -69.0;
 const EARTH_Z0: f32 = -100.5;
 
 /// Water level of the quiet proving-ground basin in world metres.
-pub(crate) const BASIN_LEVEL_M: f32 = 2.0;
+pub(crate) const BASIN_LEVEL_M: f32 = 12.0;
 
 #[derive(serde::Deserialize)]
 struct RawView {
@@ -142,14 +142,14 @@ pub(crate) fn is_wp2_mode(mode: &str) -> bool {
 /// Build the quiet level basin water contribution (`y = 2.0 m`, `scene_mirror: true`, 1 slot).
 pub(crate) fn build_basin_water() -> Result<(Water, Arc<Mutex<WaterReport>>), String> {
     // 11 x 11 grid covering x in [-20, 20], z in [-28, 12] at 4 m spacing.
-    // Interior is sunken to y = 0.0 m; perimeter banks rise to y = 5.0 m, isolating one basin at y = 2.0 m.
+    // Interior is sunken to y = 10.0 m; perimeter banks rise to y = 15.0 m, isolating one basin at y = 12.0 m.
     let nx = 11_usize;
     let nz = 11_usize;
     let mut heights = Vec::with_capacity(nx * nz);
     for iz in 0..nz {
         for ix in 0..nx {
             let rim = ix == 0 || ix == nx - 1 || iz == 0 || iz == nz - 1;
-            heights.push(if rim { 5.0_f64 } else { 0.0_f64 });
+            heights.push(if rim { 15.0_f64 } else { 10.0_f64 });
         }
     }
     let map = WaterMap::prepare(
@@ -228,11 +228,11 @@ pub(crate) fn prepare(
                 water = Some(build_basin_water()?);
             }
             if !off {
-                // Asymmetric far crown rooted on the far bank at [0.0, 6.0, -24.0], strictly above
+                // Asymmetric far crown rooted on the far bank at [0.0, 16.0, -24.0], strictly above
                 // the main basin camera's upper frustum plane, so only the basin mirror sees it.
                 let asymmetric_crown = FoliageInstance {
                     id: 0xBA51_0001,
-                    root: [0.0, 6.0, -24.0],
+                    root: [0.0, 16.0, -24.0],
                     scale: 1.05,
                     yaw_degrees: 15.0,
                 };
@@ -556,13 +556,13 @@ fn camera_for_mode(mode: &str) -> Result<SceneCamera, String> {
             make([2.0, y, 22.0], [-4.0, y - 0.6, -55.0], 50.0)
         }
         "basin" | "basin-off" => {
-            // Pitched down -33.7 deg so the far crown at [0, 6..17.6, -24] is strictly above the
-            // top frustum plane while its reflection in y = 2.0 lands in the centre of the pool.
-            make([0.0, 11.0, 10.0], [0.0, 2.0, -3.5], 46.0)
+            // Pitched down -33.7 deg so the far crown at [0, 16..27.6, -24] is strictly above the
+            // top frustum plane while its reflection in y = 12.0 lands in the centre of the pool.
+            make([0.0, 21.0, 10.0], [0.0, 12.0, -3.5], 46.0)
         }
         "basin-mirror-eye" => {
-            // Exact reflection of [0, 11, 10] across y = 2.0 is [0, -7, 10], looking at the crown.
-            make([0.0, -7.0, 10.0], [0.0, 11.56, -24.0], 46.0)
+            // Exact reflection of [0, 21, 10] across y = 12.0 is [0, 3, 10], looking at the crown.
+            make([0.0, 3.0, 10.0], [0.0, 21.56, -24.0], 46.0)
         }
         "audit-full" | "audit-reduced" | "audit-impostor" => {
             let y = earth_height(0.0, -14.0).unwrap_or(1.5) + 5.56;

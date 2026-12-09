@@ -146,7 +146,7 @@ class RidgeChecker(unittest.TestCase):
                 'capture_enabled': False,
                 'load_1m': [2.5, 2.7],
                 'submitted_mirrors': (
-                    [{'slot': 0, 'level': 2.0, 'extent': [640, 360]}, None]
+                    [{'slot': 0, 'level': 12.0, 'extent': [640, 360]}, None]
                     if workload == 'reflected-basin' else None
                 ),
             }
