@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-26 of 46 modules done · 19 in progress · 1 to come
+27 of 46 modules done · 18 in progress · 1 to come
 
 ### Needs you now
 
@@ -340,7 +340,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Control forest weather, hour and time-lapse from either viewer (CREATOR WP6): Ready for Review · [plan](CREATOR/PLAN.md)
 - Banks, clearings and wisps keep their shape as the player turns and walks (CLOUDS WP38): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP38-review.md)
 - The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there (GAME-SPLIT WP4): In Progress · [plan](GAME-SPLIT/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SPLIT/WP4-review.md)
 - A game's tools work in a match, and set its network conditions (GAME-SDK WP31): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
@@ -349,6 +348,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- Control forest weather, hour and time-lapse from either viewer (CREATOR WP6), 9 Dec · [review](../../.orchestrate/evidence/CREATOR/WP6-review.md)
 - Watch rain cross the ground and leave it wet (ENVIRONMENT WP2), 9 Dec · [review](../../.orchestrate/evidence/ENVIRONMENT/WP2-review.md)
 - From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14), 9 Dec · [review](../../.orchestrate/evidence/RIVERS/WP14-review.md)
 - A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3), 9 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP3-review.md)
@@ -446,7 +446,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
-| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | WP6 of 6 · Ready for Review |
+| 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Done 9 Dec |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 | Done 5 Dec |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 2 Dec |
