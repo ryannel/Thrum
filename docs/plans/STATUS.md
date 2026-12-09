@@ -15,7 +15,6 @@ The orchestrate script writes this page from the plan files and record files aft
 
 A planner or the lead chose each of these where your words left it open. Each stands until you say otherwise.
 
-- PLATFORM-RUNTIME-MAC assumes: if WP8 measures that windows on a temporary virtual display stop drawing while the displays sleep, ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - T2-CAPTURE assumes: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame. ([plan](T2-CAPTURE/PLAN.md))
@@ -382,11 +381,9 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Locomotion set (the planner chose the name)
 - A name in the glossary waits for your agreement: Clip mark (the planner chose the name)
 - A name in the glossary waits for your agreement: Pose texture (the planner chose the name)
-- A name in the glossary waits for your agreement: Panel hold (the planner chose the name)
 
 ### Now and next
 
-- The built-in panel sleeps while builders capture and wakes only for work that shows on it (PLATFORM-RUNTIME-MAC WP8): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - The stable, detailed valley sky runs at gameplay cost (CLOUDS WP29): Not Started · [plan](CLOUDS/PLAN.md)
 - A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb (GAME-SDK WP7): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
@@ -488,7 +485,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display, and lights the built-in panel only for work that shows on it | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP8 of 9 · Not Started |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP6 of 8 · Blocked: Needs Access |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
