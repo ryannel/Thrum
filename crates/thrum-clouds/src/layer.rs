@@ -124,6 +124,7 @@ struct LayerSample {
     travel: [f64; 2],
     weather_time: f64,
     coverage_and_kind: [u32; 2],
+    sun_direction: [f32; 3],
     environment: thrum_render::atmosphere::EnvironmentEpoch,
     history_valid: bool,
     raster: [[f32; 4]; 4],
@@ -400,6 +401,18 @@ impl Layer {
         let coverage_or_kind_changed = self
             .committed
             .is_some_and(|old| old.coverage_and_kind != coverage_and_kind);
+        let sun_direction = environment.true_sun.toward_sun;
+        // During rapid low-Sun descent (such as sunset/twilight time-lapse),
+        // solar colour and intensity shift across the whole sky each frame.
+        // Force a full trace so un-reconstructed sparse blocks do not show a
+        // 2x2 stale-lighting checkerboard.
+        let sun_lighting_changed = self.committed.is_some_and(|old| {
+            let dy = (old.sun_direction[1] - sun_direction[1]).abs();
+            let dot = old.sun_direction[0] * sun_direction[0]
+                + old.sun_direction[1] * sun_direction[1]
+                + old.sun_direction[2] * sun_direction[2];
+            (sun_direction[1] < 0.22 && dy > 2.5e-4) || dot < 0.999_95
+        });
         let unreliable_sparse_trace = stride > 1
             && self.committed.is_some_and(|old| {
                 // A coverage or type ramp can change optical depth across the
@@ -415,18 +428,21 @@ impl Layer {
             });
         // Without scene motion as a trace input, the current depth is the
         // only verified surface. Use the design's full-trace fallback.
-        // Live coverage/kind ramps change optical depth across the whole sky
-        // independently of camera motion, so force a full trace on sparse_stops too.
+        // Live coverage/kind ramps and rapid sunset descents change radiance
+        // across the whole sky independently of camera motion, so force a
+        // full trace on sparse_stops too.
         let full_trace = self.stops == Stops::PerPixel
             || reset
             || frame.time.capture
             || active_extent.iter().any(|&side| side < stride)
             || coverage_or_kind_changed
+            || sun_lighting_changed
             || (unreliable_sparse_trace && !sparse_stops);
         self.trace_stride = if full_trace { 1 } else { stride };
         let weather_time = state.time();
         let history_current = !sparse_stops
             || (!coverage_or_kind_changed
+                && !sun_lighting_changed
                 && self.committed.is_some_and(|old| {
                     weather_history_current(weather_time - old.weather_time, stride)
                 }));
@@ -435,6 +451,7 @@ impl Layer {
             travel,
             weather_time,
             coverage_and_kind,
+            sun_direction,
             environment: environment.epoch,
             history_valid,
             raster: frame.view_proj,

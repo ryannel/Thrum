@@ -124,6 +124,87 @@ fn cloud_plume_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance:
     return vec2(toward, toward + max(0.0, tail.y - tail.z));
 }
 
+// Fast, billow-resolving Sun path for the sparse valley sky at low Sun.
+// The first two taps read full density to carve crowns, rims and crevices;
+// the outer three taps read coarse lobe density and hand off at the exact
+// endpoint to the shared Sun-path product with grazing key-plane filtering.
+fn cloud_valley_low_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32, distance: f32,
+                        twilight: f32, refine: f32) -> vec2<f32> {
+    let path = mapping.path_border.xyz;
+    let local = (1.0 - smoothstep(22000.0, 48000.0, distance)) * refine;
+    let extent = max(0.0, cloud.heights.y - point.y);
+    let reach = local * min(mix(520.0, 1480.0, twilight), extent / path.y);
+    var front = 0.0;
+    if reach > 0.0 {
+        let bounds = array<f32, 6>(0.0, 0.055, 0.16, 0.34, 0.62, 1.0);
+        for (var tap = 0u; tap < 5u; tap++) {
+            let start = bounds[tap] * reach;
+            let step = (bounds[tap + 1u] - bounds[tap]) * reach;
+            let at = point + path * (start + 0.5 * step);
+            if tap < 2u {
+                front += step * cloud_density(at, max(footprint, 0.30 * step));
+            } else {
+                let tap_footprint = max(footprint, 0.5 * step);
+                front += step * (cloud_coarse_column(at, tap_footprint).x + cloud_placed(at, tap_footprint).x);
+            }
+        }
+    }
+    let end = world + path * reach;
+    var tail = cloud_sun_depths(end, world.y);
+    let filtered = twilight * refine;
+    if filtered > 0.0 {
+        let forward = normalize(path.xz);
+        let across = vec2(-forward.y, forward.x);
+        let key_interval = mapping.middle.z / f32(textureDimensions(sun_middle).x);
+        let radius = max(footprint, 0.57 * key_interval) * filtered;
+        let diagonal = radius * (0.85 * forward + 0.53 * across);
+        let offset = vec3(diagonal.x, 0.0, diagonal.y);
+        let lower = cloud_sun_depths(end - offset, world.y);
+        let upper = cloud_sun_depths(end + offset, world.y);
+        tail = mix(tail, 0.5 * (lower + upper), 0.72 * filtered);
+    }
+    let toward = front + tail.x;
+    return vec2(toward, toward + max(0.0, tail.y - tail.z));
+}
+
+// Smooth volumetric sky-access and billow-relief probe for the sparse valley
+// at low Sun and twilight. Averaging three rising directions with near-billow
+// and broad-escape terms avoids horizontal two-tone steps while carving real
+// creases between exposed shoulders and sheltered recesses.
+fn cloud_valley_low_ambient(point: vec3<f32>, footprint: f32, sigma: f32,
+                            sky_depths: vec2<f32>, horizon: vec4<f32>,
+                            high_sky_light: vec4<f32>, refine: f32) -> vec4<f32> {
+    let direction = mapping.path_border.xyz;
+    let across = vec3(direction.z, 0.0, -direction.x);
+    var sky_open = 0.36;
+    var billow_relief = 0.55;
+    if refine > 0.0 {
+        let up = vec3(0.0, 0.62, 0.0);
+        let left = cloud_sky_depth(point, normalize(up + across), footprint);
+        let right = cloud_sky_depth(point, normalize(up - across), footprint);
+        let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, 0.42, -direction.z)), footprint);
+        let escape = (cloud_sky_open(left) + cloud_sky_open(right) + cloud_sky_open(lee)) / 3.0;
+        let side_min = min(left.x, right.x);
+        let near_avg = (left.x + right.x + lee.x) / 3.0;
+        let slope = (sigma - mix(near_avg, side_min, 0.35)) / max(sigma, 0.10 * cloud.physical.x);
+        let shoulder = smoothstep(-0.35, 0.72, slope);
+        sky_open = mix(sky_open, escape, refine);
+        billow_relief = mix(billow_relief, shoulder, refine);
+    }
+    let hemispheric = cloud_ambient[0].rgb;
+    let luminance = vec3(0.2126, 0.7152, 0.0722);
+    let low_sky = 0.11 * horizon.rgb;
+    let cap = 1.35 * dot(luminance, hemispheric);
+    let side = low_sky * min(1.0, cap / max(dot(luminance, low_sky), 1e-8));
+    let sun_open = exp(-0.20 * sky_depths.x);
+    let high_tint = min(0.55 * high_sky_light.rgb, 1.15 * hemispheric);
+    let upper = mix(hemispheric, max(hemispheric, high_tint), 0.65 * high_sky_light.w);
+    let sky = (0.38 + 0.56 * sky_open * mix(0.76, 1.18, billow_relief)) * upper
+        + sun_open * mix(0.18 * hemispheric, side, horizon.w);
+    let lower = cloud_ambient[1].rgb * (0.34 / (1.0 + 0.55 * sky_depths.y)) * mix(0.80, 1.10, billow_relief);
+    return vec4(sky + lower, billow_relief);
+}
+
 // Six balanced offsets in the plane across the Sun ray.
 const SUN_FOOTPRINT = array(
     vec2(1.0,0.0), vec2(-0.5,0.8660254), vec2(-0.5,-0.8660254),
