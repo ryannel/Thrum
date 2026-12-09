@@ -557,9 +557,9 @@ at all. The GPU is left out of the authoritative path on purpose, for the reason
 |---|---|---|
 | **The nav build** | `GAME-SDK` | Nav agents, tiles from a fixed level's pieces, points of interest, the per-tick allowance, the nav state with its generations |
 | **The queries** | `GAME-SDK`, `NPC` | Mechanism 5, each with its work limit and its counts of work done |
-| **Nav links** | `GAME-SDK`, `NPC`, from WP4 | Mechanism 6: the declaration, the link a corner carries, and closing and opening |
-| **Routes** | `GAME-SDK`, and `NPC` through the corner the host copies, from WP7 | Mechanism 11: a goal, the route pass with its allowance, and the next step |
-| **Nav areas, the query filter and nav gates** | `GAME-SDK`, from WP7 | Mechanisms 12 and 13: area boxes and layer areas, the filter every search takes, and a gate's declaration and state |
+| **Nav links** | `GAME-SDK`, `NPC`, from WP4 | Mechanism 6: the declaration, a link a rule adds, the link a corner carries, closing and opening, and the nav links near a point |
+| **Routes** | `GAME-SDK`, and `NPC` through the corner the host copies, from WP7 | Mechanism 11: a goal, the route pass with its allowance, and the next step. The Link step comes with nav links, in WP4 |
+| **Nav areas, the query filter and nav gates** | `GAME-SDK`, from WP7 | Mechanisms 12 and 13: area boxes and layer areas, the filter every search takes, and a gate's declaration and state. What a filter says of nav link kinds comes with nav links, in WP4 |
 | **The nav tile product** | a game's cook step and its cooked store, from WP3 | Mechanism 8: the byte form of a tile, the identity it is stored under, the nav cook and the tile store a host connects |
 | **The navigation overlay** | `GAME-SDK`, tools | Mechanism 7: the overlay geometry from `thrum-nav`, and the pass that draws it from `thrum-nav-overlay` |
 | **The conformance command** | builders, reviewers | `scripts/nav_conformance.py`, which reproduces the retained vectors on a target, as SIM-3D's does |
@@ -644,6 +644,19 @@ WP4 adds to the same selection, each drawn where it is solid or declared:
 - a nav link from the platform's top to the ground on another side, taken one way, of a kind it treats as a drop.
 
 The walker's rule carries it along each link in its own way. How that move looks is not this module's to judge.
+
+WP7 is built before WP4 and adds to the same selection, each drawn where it is solid or declared:
+
+- an area box, the marsh, over a stretch of the valley floor that lies on the straight way between two places
+  the walkers go between, with a longer way round it on plain ground;
+- a fence of solid pieces across the valley floor with one gap in it and a longer way round its end;
+- a nav gate across the gap, with a leaf that stops a body: a solid piece on a layer the walkers' nav agent does
+  not walk on, which the walker's rule moves when it opens the nav gate.
+
+Two walkers of one nav agent each hold a route, and differ by query filter alone. The keeper's filter makes the
+marsh cost more than the way round it and may open nav gates. The stray's takes the marsh at a cost of one and
+may not open nav gates. So on one mesh the keeper skirts the marsh and passes the nav gate, and the stray wades
+the marsh and walks round the fence. The fallen-log gate of WP2 stays a piece of the level, which changes tiles.
 
 ## Risks
 
