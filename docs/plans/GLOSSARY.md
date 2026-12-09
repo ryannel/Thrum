@@ -638,6 +638,16 @@ own, and is a pure function of its place, its nav agent and the collision that r
 
 Proposed: the planner chose the name.
 
+### Nav link
+
+A way between two places that the navigation mesh does not join and a character crosses by a move of its game's
+own, such as a jump, a drop or a ladder. A scene declares it, with a kind the game chooses. Always "nav link",
+never a bare "link", which is also a network connection. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#6-nav-links).
+
+- **Source** — Unreal's nav link and Godot's navigation link; Recast calls it an off-mesh connection.
+
+Proposed: the planner chose the name.
+
 ### Local avoidance
 
 Adjusting the velocity a character wants so that it does not run into the characters near it this tick. It is

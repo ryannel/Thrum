@@ -14,6 +14,10 @@ before WP1.
 - Assumption: WP2's valley gets its obstacles from a navigation selection in the proving ground: solid bank boulders, a stand of solid posts standing in for tree trunks, a fallen-log gate and the deep river closed to walkers. Real trees become obstacles only when a module makes them solid, which no plan does yet.
 - Assumption: Recast's method is ported into the rules profile under its zlib licence, with a provenance record. No navigation crate is taken as a dependency.
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in SIM-3D.
+- Assumption: a nav link is declared by the scene and never found by the engine, and a rule may close and open one as it does a gate.
+- Assumption: navigation in a streamed world follows the regions that are loaded and never asks for one. A walker at the edge of the loaded world may wait a tick or more for its tile when the next region arrives, and WP5 records how long.
+- Assumption: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered, and the navigation overlay is not drawn over a 2D game until a 2D game asks.
+- Assumption: WP3 to WP6 were given items before WP1, WP2 and the SDK's three small games (GAME-SDK WP35) were built, at the lead's task of 9 December 2026. WP3 waits for GAME-SDK WP35, so a planner can still change them from what those find. WP6 waits for a 2D game that asks.
 
 ## WP1 A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end
 
@@ -36,8 +40,29 @@ the path.
 
 ## WP3 A shipped level loads its navigation tiles from the cooked store and builds none on first visit
 
+WP2 leaves the tile store seam with a store held in memory, which WP2.3 runs warm and cold. Keep that seam and
+put the cooked store behind it. `ProductKind` in `crates/thrum-asset/src/profile.rs` gets the nav tile kind at
+the next free manifest code, as FAUNA WP1 added its three, and ANIMATION adds kinds of its own, so take the code
+that is free when you land. `thrum-cook`'s cooker scans source files, and the nav cook does not: it is handed an
+assembled level and uses the cooker's store writer. Change nothing else in CONTENT-LOOP's loader, residency or
+publication. The proving ground's cook step and its fetched store in Chrome are where WP3.7 and WP3.8 run.
+
 ## WP4 A walker takes a jump, a drop and a ladder that the scene declared
+
+[The design](DESIGN.md#the-valley-in-the-proving-ground) names what the navigation selection gains. The link trek
+is a second trace: the reference trek's trace and retained digests stay byte for byte as WP2 left them. The
+walker's rule, not `thrum-nav`, moves the body along a link.
 
 ## WP5 Navigation follows terrain as it streams in ahead of a fast traveller and closes before it streams out
 
+CONTENT-LOOP WP10 owns region activation, the route and its cooked regions. Use the admission tick and the
+closing tick as it delivers them, and change nothing of its code. WP5.1 and the region trek feed those two events
+from a stand-in, and WP5.5 alone runs on the real route. If WP10 gives no tick for a region's entry closing as
+world state, end `BLOCKED` naming that, and a planner settles the interface.
+
 ## WP6 A 2D tile level answers the same path questions
+
+`crates/thrum-sim2d/src/fixed.rs` identifies shapes by their position in the list its caller built it from, and
+its `visit` gives those positions for a box. Read the level through those two and change nothing in SIM-2D.
+`examples/crowd-2d` is the pattern for a 2D rule package. WP6.7 removes the record commands only after every
+record of this module has been made.

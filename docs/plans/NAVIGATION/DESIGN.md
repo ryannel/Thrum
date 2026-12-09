@@ -25,12 +25,16 @@ answers "is there a way from here to there".
 
 **Commissioned.** The mechanisms below, in three places:
 
-- `thrum-nav`, a new crate registered as a rule package, depending on `thrum-core` and `thrum-sim3d` alone. It
-  holds the nav build, the nav state, the queries and the overlay's geometry (mechanisms 1 to 7).
+- `thrum-nav`, a new crate registered as a rule package, depending on `thrum-core` and `thrum-sim3d` alone until
+  WP6 adds `thrum-sim2d` for 2D levels. It holds the nav build, the nav state, the queries, the nav links, the
+  tile's byte form and identity, and the overlay's geometry (mechanisms 1 to 10).
 - `thrum-nav-overlay`, a new crate that is not a rule package, depending on `thrum-nav` and `thrum-render`. It
   holds the one GPU pass that draws the navigation overlay (mechanism 7). WP2 builds it.
 - A read-only reading of the fixed level inside `crates/thrum-sim3d`, which
   [track 10's seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-10) allows WP1 to add (mechanism 2).
+- The nav tile product, a new product kind in `crates/thrum-asset`, and the nav cook that writes it, in
+  `crates/thrum-cook`, which the same seam ruling gives to this module's own work package. WP3 builds both
+  (mechanism 8).
 
 **Not built**, each a limit on what a builder may add:
 
@@ -43,6 +47,12 @@ answers "is there a way from here to there".
   volumetric air mesh is not planned.
 - **No GPU in the authoritative path.** Two devices' GPUs do not round alike, so mesh building and queries stay on
   the CPU in the profile's numbers. The GPU draws the navigation overlay.
+- **No link the engine finds for itself.** A nav link is declared by the scene. Finding where a character could
+  jump needs to know what its jump can do, which is the game's.
+- **No 2D level with gravity.** A 2D level is navigated in its plane, as a top-down game's is. A side-on level,
+  where a character falls and jumps, is not covered.
+- **No request for a region.** In a streamed world navigation follows the collision that is active. It never asks
+  for a region to be loaded or kept.
 - **No dependency on a navigation crate.** A rule package is held to the profile, and the Rust ports lack tiles.
   Recast's method may be read and ported under its zlib licence, recorded in `docs/provenance/NAVIGATION.md`.
 
@@ -54,6 +64,10 @@ answers "is there a way from here to there".
 4. Close or remove a gate and have every later answer respect it.
 5. Do all of that in a level too large to build at once, and in a match where every machine must agree.
 6. See the mesh and a path drawn over the level, on the Mac and in Chrome, to find out why a character went wrong.
+7. Ship a level whose first visit builds no tile, from one cook for every device.
+8. Declare a jump, a drop or a ladder and have paths take it, with the walker told so its game can play the move.
+9. Do all of that where terrain streams in and out round a fast traveller.
+10. Ask the same questions of a 2D level walked in its plane.
 
 ## Mechanisms
 
@@ -154,9 +168,9 @@ usable, and work executed decides only where the time goes.
 
 A tile's bytes can also come from a store, under the same identity. A stored tile saves the work. It does not
 change the tick the tile becomes usable or one bit of it, so a machine with a warm store and a machine without
-agree. WP3 makes that store a cooked product under
-[C05](../../design/CONTRACTS.md#c05-assets-streaming-and-retirement--f4-with-w2-v1-and-p7), so a shipped level
-pays for no build on first visit.
+agree. The nav build is handed its store by the host, as the **tile store**: something that returns the bytes
+held under an identity, or nothing. WP2 builds that seam with a store held in memory. WP3 puts the game's cooked
+store behind it ([mechanism 8](#8-the-cooked-tile-store)), so a shipped level pays for no build on first visit.
 
 A tile that leaves every radius by more than a margin is dropped from the nav state. Its bytes may stay in the
 cache and the store.
@@ -198,37 +212,140 @@ once, and each has a limit on the work it may do.
 - **Boundary edges near a point.** The mesh's outer edges within a radius, which NPC gives to local avoidance so a
   crowd does not push its members off walkable ground.
 
-### 6. Links, 2D levels and streamed worlds
+### 6. Nav links
 
-Named now so that nothing built earlier closes them off. Each is a later work package.
+A **nav link** is a way between two places that the mesh does not join and that a character crosses by a move of
+its game's own: a jump over a gap, a drop from a ledge, a ladder. A scene declares each with its level: two ends,
+a kind, whether it is taken one way or both, a cost, and the nav agents that may take it. The kind is a number
+the game chooses, which the engine carries and never reads. The cost is a distance in the units of a path's
+length, and it is the straight distance between the ends unless the scene gives another.
 
-- **Links.** A scene declares a jump, a drop or a ladder between two points. It joins two polygons with an edge
-  that has a kind, and a walker that reaches one is told so its game can play the move.
-- **2D levels.** A tile level is already a grid, so a 2D game gets the same queries over a grid graph, with no
-  voxels. It waits for a 2D game that asks.
-- **Streamed worlds.** Where [CONTENT-LOOP WP10](../CONTENT-LOOP/DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10)
-  streams terrain, a tile can be built only where collision is active, and a tile is closed before the collision
-  under it retires.
+- **Attaching.** Each end is put on the nearest point of the nav agent's mesh, by mechanism 5's rule. A link is
+  usable while it is open, both its ends attach and the tiles they attach to are usable. Otherwise no path takes
+  it. Links are kept apart from a tile's bytes and are attached as tiles are joined, in queue order. So a tile
+  stays a pure function of collision, adding a link changes no tile's identity in the store, and a link becomes
+  usable on the same tick on every machine. An end with no nearest point leaves the link unattached, and the
+  overlay geometry says which end.
+- **Searching.** A usable link is an edge between the polygons its ends lie in, at its cost, in the direction
+  declared. The path search, reachable, path length and the coarse graph of mechanism 5 all count it. A straight
+  walk never crosses one.
+- **Following.** In a path's corners a link is two corners in a row, its near end and its far end. Next corner
+  says when the corner ahead is a link's far end and gives the link's kind, and the game makes the move. Nothing
+  here moves the body. A character part of the way along a link may be off the mesh, so its game finishes the
+  move it began and asks again from the far end.
+- **Closing.** A rule may close and open a link, as it does a gate. Whether each link is open, and a generation
+  that rises with each change, are in the nav state, so they are in every tick's world digest and a rewind
+  restores them. A held path remembers the generation of each link it takes and reports stale once one changes.
 
 ### 7. Seeing it
 
-The **navigation overlay** draws the polygons, the portals, the tile grid with each tile's state, and any path
-asked for, over the level in the running game, on the Mac and in Chrome. An agent debugging a stuck character
+The **navigation overlay** draws the polygons, the portals, the tile grid with each tile's state, the nav links
+with their direction and state from WP4, and any path asked for, over the level in the running game, on the Mac and in Chrome. An agent debugging a stuck character
 captures it with T2. It reads the mesh and changes nothing.
 
 It is made in two crates, because a rule package may not depend on the renderer or use the GPU's numbers, the game
 SDK may not reach into the proving ground, and the SDK built without drawing may not pull the renderer in.
 
-- `thrum-nav` gives the **overlay geometry**: the polygons, portals, tile squares with their states and a path's
-  corners, as plain lists in the profile's numbers. A headless test or tool can read it with no GPU.
+- `thrum-nav` gives the **overlay geometry**: the polygons, portals, tile squares with their states, nav links
+  and a path's corners, as plain lists in the profile's numbers. A headless test or tool can read it with no GPU.
 - `thrum-nav-overlay` turns that geometry into one pass drawn after the opaque scene, through `thrum-render`'s
   scene contributions, as the water and cloud crates sit beside their models. It is the only renderer of the
   overlay. The proving ground uses it in WP2, and the game SDK takes the same crate behind its rendered feature
   in GAME-SDK WP35, so `thrum` built without drawing depends on `thrum-nav` alone.
 
+### 8. The cooked tile store
+
+Mechanism 3 lets a tile's bytes come from a store. WP3 makes that store the game's cooked store under
+[C05](../../design/CONTRACTS.md#c05-assets-streaming-and-retirement--f4-with-w2-v1-and-p7), which keeps cooking
+apart from loading and has a product hash its actual inputs.
+
+- **Tile identity.** A digest of everything the tile is a function of: its place on the grid, every number of the
+  nav agent with its layers and cell size, each primitive the visitor gives for the padded bounds, in the
+  visitor's order and with the pieces only navigation sees among them, and the builder's version. It is worked
+  out from the level without building the tile, and it is the same bits on every device.
+- **The nav tile product.** A new product kind in `thrum-asset`: the tile's bytes, named by the tile's identity,
+  in one portable form. A tile is the same bytes on every device, so one cook serves the Mac, Chrome and the
+  iPhone.
+- **The nav cook.** An authoring step in `thrum-cook` takes a fixed level and its nav agents, builds each tile
+  with `thrum-nav` and writes the products into the cooked store beside the game's others. A level is assembled
+  in code, so the game's own cook step hands the cook the assembled level, and the cook reads no source file. A
+  tile whose identity the store already holds is not built again, so a cook after an edit builds only the tiles
+  the edit reaches. A cook may be handed a level in more than one state, such as a gate open and closed, and the
+  store then holds the tiles of both.
+- **Reading.** `thrum-nav` depends on neither `thrum-asset` nor `thrum-cook`. The game connects the cooked store
+  to the nav build's tile store, as it connects residency's handles. The nav build asks for a tile's bytes when
+  the tile is queued, and for every tile of a small level when its scene is entered, and it uses what has arrived
+  by the first query of the tick on which the tile is usable. What has not arrived is built, as a tile missing
+  from the cache is.
+- **Refusing.** Bytes from a store are input from outside. Decoding checks every length and index before it is
+  used, and refuses bytes that are cut short, that come from another builder's version, that carry another tile's
+  identity, or whose polygons or portals point outside the tile. A refused tile is built instead and the refusal
+  is counted. No bytes a store returns can change an answer that a correct build would give, stop a tick or
+  panic.
+- **No switch.** A nav tile product is not a reader of a publication under
+  [CONTENT-LOOP's rule](../CONTENT-LOOP/DESIGN.md#one-publication-one-switch-wp1-wp2). A tile is looked up by
+  identity and an identity's bytes never change, so a store that publishes a new generation while the game runs
+  changes no answer. A level edited while it runs has new identities for the tiles the edit reaches, and they
+  are built, or come from the store once the cook has run again.
+
+The nav build counts, for each nav agent, the tiles it took from the store, the tiles it built and the tiles it
+refused. The counts are not world state and are in no digest.
+
+### 9. Streamed worlds
+
+Where [CONTENT-LOOP WP10](../CONTENT-LOOP/DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10) streams a level
+in regions, the fixed level holds the collision of the active regions only. Under C05 that module's region
+activation admits a region's collision at a tick boundary and records the tick on the game timeline, and on the
+way out it closes entry to a region before the region's collision retires. Navigation follows those events.
+
+- **A tile is a function of the active collision.** Mechanism 2 holds as written, where "the collision pieces
+  that reach its padded bounds" are those active on that tick. A tile at the edge of the active world ends a
+  body's radius short of the edge, as it does at any drop.
+- **Admission is a change to the level.** On the tick a region is admitted, each tile whose padded bounds the
+  region's pieces reach gets a new generation and goes to the front of the queue, by mechanism 4. Admission is
+  world state, so this happens on the same tick on every machine, and a rewind across an admission restores the
+  nav state with the rest.
+- **Closing comes first.** From the tick a region's entry closes, its pieces count as gone for navigation, though
+  they still hold up any body that stands on them. The tiles that reach them change as in mechanism 4. So held
+  paths across them report stale, no new path enters, and no usable tile ever lies over collision that is
+  retiring or has retired.
+- **Nothing is pinned.** C05 lets a navigation traversal pin a region's products. This module holds no pin,
+  because a path is advice. The floor under a body is pinned by its swept support, which is CONTENT-LOOP's and
+  SIM-3D's.
+
+One statement covers all four, and WP5 tests it: on every tick, each usable tile equals a fresh build from the
+collision that is active and not closing on that tick.
+
+The cost is mechanism 4's wait. A tile that stood at the edge is absent for at least one tick when the region
+beside it is admitted. Regions are admitted ahead of the movers that need them, so edge tiles are normally ahead
+of walkers too. WP5 records the wait on WP10's route at both of its speeds, with the cooked store and without.
+
+### 10. 2D levels
+
+A 2D level walked in its plane gets the same nav state, queries, nav links, tile store and overlay geometry. Only
+the start of a tile's build differs, because there is one layer and no height.
+
+- **The nav agent** is a radius alone.
+- **The build.** SIM-2D's fixed collision is a list of boxes, circles and capsules with an index over their
+  bounds. The 2D build takes the shapes that reach a tile's padded bounds through that index, in its order, from
+  the same list the level's collision was built from, and marks the cells they cover on a flat grid whose cell is
+  the same fixed fraction of the radius as in 3D. Steps 3 to 5 of mechanism 2 then run as they are. SIM-2D does
+  not change.
+- **Agreement with SIM-2D.** Each leg of a returned path, swept through SIM-2D's fixed collision as a circle of
+  the nav agent's radius less one cell, touches nothing.
+- **Nearest point** looks no further than the body's width, twice the radius, from the position asked.
+- **A level that changes.** SIM-2D's fixed collision is replaced whole when a gate changes. The host names the
+  shapes that changed, and the tiles whose padded bounds their bounds reach get a new generation, as in
+  mechanism 4.
+
+The overlay geometry of a 2D level lies in the level's plane. Drawing it over a 2D game waits for the 2D game
+that asks, with the SDK's work package that gives that game navigation.
+
 ## Range
 
 - **Levels.** From one room to the forest valley, inside SIM-3D's query domain of 32,768 units from the origin.
+- **2D levels.** Any level SIM-2D's fixed collision holds, walked in its plane.
+- **Nav links.** As many as a scene declares. A link costs the search one more edge, so no count is set.
 - **Nav agents.** Radius from a rabbit's to a large animal's. The smallest radius sets the cell size and so the
   cost, which WP1 measures.
 - **Population.** V1's representative scene has 1,000 to 2,000 movers. NPC decides how often each asks. This
@@ -251,7 +368,8 @@ at all. The GPU is left out of the authoritative path on purpose, for the reason
 |---|---|---|
 | **The nav build** | `GAME-SDK` | Nav agents, tiles from a fixed level's pieces, points of interest, the per-tick allowance, the nav state with its generations |
 | **The queries** | `GAME-SDK`, `NPC` | Mechanism 5, each with its work limit and its counts of work done |
-| **The nav tile product** | `CONTENT-LOOP`, from WP3 | The byte form of a tile and the identity it is stored under |
+| **Nav links** | `GAME-SDK`, `NPC`, from WP4 | Mechanism 6: the declaration, the link a corner carries, and closing and opening |
+| **The nav tile product** | a game's cook step and its cooked store, from WP3 | Mechanism 8: the byte form of a tile, the identity it is stored under, the nav cook and the tile store a host connects |
 | **The navigation overlay** | `GAME-SDK`, tools | Mechanism 7: the overlay geometry from `thrum-nav`, and the pass that draws it from `thrum-nav-overlay` |
 | **The conformance command** | builders, reviewers | `scripts/nav_conformance.py`, which reproduces the retained vectors on a target, as SIM-3D's does |
 
@@ -260,7 +378,10 @@ versions.
 
 **Used.** SIM-3D's fixed level, its pieces and their rebuild, the ground height and the kinematic move, as they
 are, plus the read-only visitor and piece bounds that WP1 adds under track 10's seam ruling. `thrum-render`'s
-scene contributions, as they are, from `thrum-nav-overlay` alone. The rules profile as SIM-2D left it. No
+scene contributions, as they are, from `thrum-nav-overlay` alone. The rules profile as SIM-2D left it. From WP3,
+`thrum-asset`'s store and `thrum-cook`'s store writer, with one product kind added. From WP5, CONTENT-LOOP WP10's
+region activation as it delivers it: the tick a region's collision is admitted and the tick its entry closes,
+each as world state with the region's pieces. From WP6, SIM-2D's fixed collision and its sweeps, as they are. No
 contract's text changes: C03 already says navigation results carry generations and are refused when stale, and
 C05 already governs a cooked product.
 
@@ -268,7 +389,9 @@ C05 already governs a cooked product.
 `Level3d::path`, `next_corner` and `path_length` are the queries, and an incomplete or stale answer needs a name in
 the SDK that this design does not choose. The SDK's work package for it is named in
 [track 10](../ARCHITECTURE.md#track-10-game-ai). That work package takes `thrum-nav` always and
-`thrum-nav-overlay` behind the SDK's rendered feature.
+`thrum-nav-overlay` behind the SDK's rendered feature. The words a scene declares a nav link with, the way a rule
+is told the corner ahead is a link, how a game's cook step reaches the nav cook, and the 2D level's queries are
+the SDK's to name as well, each when a game asks.
 
 ## The valley in the proving ground
 
@@ -287,6 +410,16 @@ The selection may add read-only accessors to the valley for its heightfield piec
 depth. What `ForestValley::collision()` returns does not change, so no other selection of the proving ground sees
 a difference, and WP2 does not wait for VEGETATION.
 
+WP4 adds to the same selection, each drawn where it is solid or declared:
+
+- a solid platform on the valley floor, taller than the nav agent's step height, whose top is walkable and joined
+  to nothing;
+- a nav link over the river where it is closed to walkers, taken both ways, of a kind the walker treats as a jump;
+- a nav link from the ground to the platform's top, taken both ways, of a kind the walker treats as a ladder;
+- a nav link from the platform's top to the ground on another side, taken one way, of a kind it treats as a drop.
+
+The walker's rule carries it along each link in its own way. How that move looks is not this module's to judge.
+
 ## Risks
 
 - **The mesh and the move disagree at an edge.** Then a character stalls on a path the mesh offered. Mechanism 1's
@@ -295,5 +428,13 @@ a difference, and WP2 does not wait for VEGETATION.
   point of interest. WP2 measures it on the valley, and the store removes it for shipped levels.
 - **Admitted cost predicts time badly.** Then a tick that admits a cheap-looking tile runs long. WP2's cost record
   sets admitted cost beside cells rasterised and time for each kind of tile, so a poor fit shows there.
+- **A store that is quietly never used.** If a tile's identity differed between the cook and a device, every tile
+  would be built and nothing would look wrong. WP3 counts tiles taken from a Mac-cooked store on each device.
+- **Edge tiles blink as regions arrive.** A walker on a tile at the edge of the active world loses it for a tick
+  or more when the next region is admitted. WP5's record shows how often and for how long. If walkers stall,
+  the next step is to stage the replacement tiles inside the region's activation so collision and tiles commit on
+  one tick, which C05 allows and which is planned with CONTENT-LOOP's planner.
+- **WP10 delivers no closing tick.** Mechanism 9 needs the tick a region's entry closes as world state. If WP10 as
+  built gives none, WP5's builder stops and a planner settles the interface with CONTENT-LOOP.
 - **Voxel steps show in paths.** Corners hug cell-sized notches. The funnel hides most of it, and WP2's inspection
   looks for it.
