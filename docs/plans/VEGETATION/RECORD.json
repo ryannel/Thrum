@@ -138,7 +138,71 @@
     },
     "WP2": {
       "definitions": "ae5ba257c10ff778150543b8958c9e196df0653bdc33d9b762cfa10d7fd24b63",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "dc284181c4a50452d8c10f36e01f3d18109fa60f",
+          "review": ".orchestrate/evidence/VEGETATION/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "fail",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "fail"
+          },
+          "findings": [
+            {
+              "name": "Ridge skyline lacks the layered distant canopy on Mac Metal",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Ridge skyline lacks the layered distant canopy on hardware Chrome",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "Basin crown and pool float above the terrain on Mac Metal",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Basin crown and pool float above the terrain on hardware Chrome",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "Sun casters are selected by camera visibility",
+              "item": "WP2.3",
+              "repeat": false
+            },
+            {
+              "name": "Chrome timing arms measure loading frames and hide a collapse",
+              "item": "WP2.7",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL. The bank-to-ridge stand does not read as Horizon Forbidden West's layered forest and mountain silhouettes. The \"ridge\" view is one row of near crowns against an empty sky, with the terrain's flat edge visible. The basin mirror is proved with a crown floating 14 m above the ground over a pool slab 10 m above the terrain. Sun casters are selected by camera visibility, so off-screen trees lose their shadows (WP2.3). The WP2.7 Chrome medians are taken mostly from frames before the foliage loaded, which hides a 52.7 ms steady grazing-ridge frame that breaches the checker's own collapse limit. WP2.4, WP2.5 and WP2.6 pass.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 159109,
+            "cached": 7611319,
+            "output": 32556,
+            "cost_usd": 3.445712,
+            "turns": 2
+          },
+          "at": "2026-12-09T21:36:14Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
