@@ -79,6 +79,7 @@ COMPARATOR = 2
 # SHOWCASE M9 lookout rim and 6.32 h sunrise, root f34397a1: worst valley 0.027, 0.050, 0.125 -> the 1.0 floor.
 # The source root the thresholds were calibrated on. Another root needs a reviewed recalibration, so a parity
 # regression that arrives with a content change is not absorbed.
+THRESHOLDS = [1.0, 1.0, 1.0]
 CONTROL_RATIO = 10.0
 
 # The moving proof route (seam 8). The route file is the only source of its keys, phase and checkpoints.
@@ -619,57 +620,14 @@ def require_drawn_exit_publication(observed, route, label):
         raise Failure(f'{label}: drawn publication {observed}, expected {expected}')
 
 
-def metal_exit_oracle(run, recipe, env, route, command):
-    """Run complete fresh worlds in order, retaining one lossless Direct stream per recipe."""
-    origin = route['origin_tick']
-    ticks = list(range(origin, origin + route['keys'][-1]['tick'] + 1))
-    expected_recipe = {'portable': 'Ok(Portable)', 'apple-tile': 'Ok(AppleTile)'}[recipe]
-    output = run / recipe
-    output.mkdir()
-    arms = {}
-    with tempfile.TemporaryDirectory(prefix='reference-', dir=output) as scratch:
-        reference = Path(scratch) / 'direct.rgba'
-        for name in ('Direct', 'Frustum', 'Occlusion', 'DirectControl'):
-            arm = output / name
-            log_path = output / f'{name}.log'
-            arm_env = dict(env, THRUM_CULLING_EXIT_ARM=name, THRUM_CULLING_EXIT_REFERENCE=str(reference),
-                           THRUM_CULLING_OUTPUT=str(arm))
-            started = time.monotonic()
-            with log_path.open('w') as log:
-                if bounded(command, log, 1200, env=arm_env, cwd=REPO):
-                    raise Failure(f'{recipe} {name} oracle failed: {log_path}')
-            rows = [json.loads(line) for line in (arm / 'rows.jsonl').read_text().splitlines()]
-            header, result = rows[0], rows[-1]
-            if header['recipe'] != expected_recipe:
-                raise Failure(f'{recipe} {name}: the Metal oracle ran {header["recipe"]}')
-            samples = rows[1:-1]
-            if (result.get('equal') is not True or result.get('frames') != len(ticks)
-                    or result.get('compared') != (0 if name == 'Direct' else len(ticks))
-                    or [row['tick'] for row in samples] != ticks
-                    or any(row['mode'] != name for row in samples)):
-                raise Failure(f'{recipe} {name}: incomplete submitted route')
-            require_drawn_exit_publication(result.get('drawn'), route, f'{recipe} {name}')
-            if result.get('publication_frames') != len(ticks):
-                raise Failure(f'{recipe} {name}: incomplete draw-residency coverage')
-            arms[name] = {'header': header, **result, 'elapsed_seconds': time.monotonic() - started}
-            if name in ('Frustum', 'Occlusion'):
-                if any((row['counts'] or {}).get('active') != 10_000 for row in samples):
-                    raise Failure(f'{recipe} {name}: incomplete exit population')
-                caster_passes = sum('synthetic Sun caster cull' in (row['pass_gpu_ns'] or {}) for row in samples)
-                if caster_passes != len(ticks) or not any(result['hidden_ticks']):
-                    raise Failure(f'{recipe} {name}: missing Sun-caster sample or no hidden work')
-                arms[name]['sun_caster_cull_samples'] = caster_passes
-    return {'compared': len(ticks), 'equal': True, 'differing_ticks': 0, 'arms': arms}
-
-
 def culling(args):
-    """Run the existing mode oracles with the selected moving route and cooked scene."""
-    scene = 'exit' if args.exit else 'valley'
-    route_path = EXIT_FLYTHROUGH if args.exit else MOVING_ROUTE
+    """Run the proving-ground mode oracles with the valley moving route."""
+    scene = 'valley'
+    route_path = MOVING_ROUTE
     route_file = json.loads(route_path.read_text())
     expected_frames = route_file['keys'][-1]['tick'] + 1
     expected_bytes = math.prod(route_file['render_extent']) * 4
-    run = new_run(f'culling-{args.target}-{"exit" if args.exit else "meshes" if args.meshes else "cubes"}')
+    run = new_run(f'culling-{args.target}-{"meshes" if args.meshes else "cubes"}')
     report = {'command': 'culling', 'target': args.target, 'meshes': args.meshes,
               'scene': scene, 'commit': git('rev-parse', 'HEAD'), 'route_sha256': sha256(route_path),
               'route_publication': {'cooked_root': route_file['cooked_root'],
@@ -680,7 +638,7 @@ def culling(args):
         if not args.no_build:
             build(run, web=args.target == 'chrome-webgpu')
         report['builds'] = identities(web=args.target == 'chrome-webgpu', built=not args.no_build)
-        source = copy_source(run, exit_assets=EXIT_SOURCE) if args.exit else SOURCE
+        source = SOURCE
         if args.target == 'mac-metal':
             with open(run / 'cook.log', 'w') as log:
                 if bounded([str(COOK), 'cook', str(source), str(run / 'store')], log, 120):
@@ -709,10 +667,6 @@ def culling(args):
                            THRUM_CAPTURE_ROUTE=str(route_path), THRUM_CULLING_OUTPUT=str(output),
                            THRUM_VALLEY_MESHES='on' if args.meshes else 'off', THRUM_RECIPE=recipe,
                            THRUM_CULLING_SOURCE='sdr')
-                if args.exit:
-                    report['recipes'][recipe] = metal_exit_oracle(run, recipe, env, route_file, command)
-                    write_json(run / 'run.json', report)
-                    continue
                 with open(run / f'{recipe}.log', 'w') as log:
                     if bounded(command, log, 1200, env=env, cwd=REPO):
                         raise Failure(f'{recipe} oracle failed: {run / f"{recipe}.log"}')
@@ -741,30 +695,17 @@ def culling(args):
                     raise Failure(f'Chrome {mode} did not resolve to {resolved}')
                 report['modes'][mode] = {'resolved': resolved, 'header': record['header'],
                                          'actual_wasm_sha256': actual['actualWasmSha256'], 'checkpoints': []}
-                if args.exit:
-                    report['modes'][mode]['slot_wait_ms'] = {'limit': record['slot_wait_limit_ms'],
-                                                            'max': record['slot_wait_max_ms']}
-                    report['modes'][mode]['exit'] = record['exit']
-                    if (record['exit']['row_generation'] != route_file['cooked_generation']
-                            or (mode != 'direct' and record['exit']['active'] != 10_000)
-                            or record['exit']['mover'] == record['checkpoints'][0]['mover']):
-                        raise Failure(f'Chrome {mode} did not draw the populated exit with moving entities')
                 for index, checkpoint in enumerate(route_file['checkpoints']):
                     name = checkpoint['name']
                     captured = record['checkpoints'][index]
                     oracle = direct_record['checkpoints'][index]
-                    if args.exit:
-                        require_drawn_exit_publication(captured.get('drawn'), route_file,
-                                                       f'Chrome {mode} at {name}')
-                        if index == 0:
-                            report['modes'][mode]['drawn'] = captured['drawn']
                     if not captured.get('sha256') or captured['bytes'] != expected_bytes or captured['sha256'] != oracle.get('sha256'):
                         raise Failure(f'Chrome {mode} submitted bytes differ from Direct at {name}')
                     image = read_png(output / 'moving-route-checkpoints' / f'{name}.png')
                     direct = read_png(run / 'direct/moving-route-checkpoints' / f'{name}.png')
                     if image != direct:
                         raise Failure(f'Chrome {mode} differs from Direct at {name}')
-                    report['modes'][mode]['checkpoints'].append(captured if args.exit else name)
+                    report['modes'][mode]['checkpoints'].append(name)
                 report['modes'][mode]['equal'] = True
         report['passed'] = True
     except Exception as error:

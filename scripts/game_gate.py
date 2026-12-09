@@ -110,10 +110,16 @@ def run(args, engine=ROOT):
             else:
                 # Keep final artifacts and intermediates inside this engine's tmp/game-gate.
                 # Clean checkouts reuse a revision-and-snapshot-keyed target cache so multi-command
-                # gate suites do not recompile every dependency from scratch on each invocation.
+                # gate suites do not recompile every dependency from scratch on each invocation,
+                # pruning stale keys so caches do not accumulate across engine commits.
                 if not record["engine_dirty"]:
+                    cache_root = scratch / "cache"
                     cache_key = f"{record['engine_revision'][:12]}-{record['source_snapshot_sha256'][:12]}"
-                    target_path = scratch / "cache" / cache_key
+                    target_path = cache_root / cache_key
+                    if cache_root.is_dir():
+                        for entry in cache_root.iterdir():
+                            if entry.name != cache_key:
+                                shutil.rmtree(entry, ignore_errors=True)
                     target_path.mkdir(parents=True, exist_ok=True)
                     target = str(target_path)
                 else:
@@ -123,14 +129,13 @@ def run(args, engine=ROOT):
                            THRUM_GAME_REVISION=record["game_revision"],
                            THRUM_ENGINE_REVISION=record["engine_revision"])
                 cargo = ["rustup", "run", "stable", "cargo"]
-                run_dev_build = args.command == "test" or not (game / "scripts/game.py").is_file()
-                if run_dev_build:
-                    build = subprocess.run([*cargo, "build", "--offline", "--manifest-path", str(game / "Cargo.toml")], cwd=game, env=env)
-                    record["build_exit_code"] = build.returncode
-                else:
-                    build = None
-                    record["build_exit_code"] = 0
-                if build is not None and build.returncode:
+                # Verify compilation against this engine checkout before running any command:
+                # `test` and games without scripts/game.py build binaries; game.py commands check
+                # first so compile failures still exit 6 with a truthful build_exit_code.
+                subcmd = "build" if (args.command == "test" or not (game / "scripts/game.py").is_file()) else "check"
+                build = subprocess.run([*cargo, subcmd, "--offline", "--manifest-path", str(game / "Cargo.toml")], cwd=game, env=env)
+                record["build_exit_code"] = build.returncode
+                if build.returncode:
                     code = 6
                 else:
                     command = ([*cargo, "test", "--offline", *args.arguments] if args.command == "test"

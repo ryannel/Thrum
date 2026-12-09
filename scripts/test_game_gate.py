@@ -135,6 +135,8 @@ dependencies = ["engine"]
         self.assertEqual(before, self.snapshot())
         self.write(override / "sample/src/lib.rs", "invalid Rust!")
         self.gate("test", options=("--allow-dirty",), code=6)
+        self.gate("echo", options=("--allow-dirty",), code=6)
+        self.assertNotEqual(json.loads(self.record.read_text())["build_exit_code"], 0)
 
     def test_boundary_uses_shared_reach_and_test_edge_rules(self):
         for dependency in ('demo={path="../../thrum/examples/demo"}',

@@ -105,3 +105,9 @@
   removed `_FROZEN_EXIT_ROWS` and restored proving-ground commands in `scripts/run_v1_showcase.py`, and forwarded
   `THRUM_GAME_REVISION`/`THRUM_ENGINE_REVISION` in `scripts/game_gate.py`. Re-verified WP4.1–WP4.7;
   [WP4 evidence](../../../.orchestrate/evidence/GAME-SPLIT/WP4/README.md).
+- 2026-12-09 WP4 review-2 fixes: ported the real 4-arm `Direct` exit culling equivalence oracle (`exit_culling_gpu.rs`,
+  `web/route.html` capture-only, `check_v1_browser.mjs` `moving-route`) to `/Users/ryannel/Workspace/thrum-games`
+  (`59c1727`, verified `culling --exit` on `mac-metal` and `chrome-webgpu`), restored `THRESHOLDS` and removed dead
+  `args.exit` branches in `scripts/run_v1_showcase.py`, restored `cargo check` (exit 6 on compile failure) + cache
+  pruning in `scripts/game_gate.py` with guard test in `scripts/test_game_gate.py`, and added non-Git digest fallback
+  in `showcase_motion.py`. [WP4 evidence](../../../.orchestrate/evidence/GAME-SPLIT/WP4/README.md).
