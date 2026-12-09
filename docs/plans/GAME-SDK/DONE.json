@@ -1673,8 +1673,8 @@
           "lock": "simulator",
           "inspect": "First, of the whole: would the drawn touch stick and buttons on the iPhone screen pass in a shipped mobile action game such as Brawl Stars or Sky: Children of the Light (judging function and layout only on the simulator)? 1. Does the stick appear centered where the thumb landed, show thumb deflection within its ring, and disappear once the thumb lifts? 2. Across portrait and both landscape rotations, do the stick, buttons and HUD keep clear of the status bar, dynamic island/notch and home indicator safe areas? 3. Does the tools page beside the simulator list the running app's entities and reflect its dev edit in the next simulator capture?",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP7/WP7.2-review-fixes.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md"
         },

@@ -1661,3 +1661,10 @@
   rendering, `thrum run --ios` + `SdkMobile` host with UIKit safe areas, portrait/landscape rotation, scene-restart
   relaunch, and loopback tools page (`WP7.2`), and Chrome touch viewport controls (`WP7.3`).
   [WP7 evidence](../../../.orchestrate/evidence/GAME-SDK/WP7/WP7-evidence.md)
+- 2026-12-09 Review 1 fixes for `WP7`. Verified on `ios-sim`: iOS now commits each submitted picture through the
+  same `Source::commit_submission` as Mac and web, so a pausing modal pauses play and resumes from its own
+  button, and `ui_text` reads back; `thrum run --ios` prints the app's `T0311` fallback line, which the app
+  writes to a file the tool reads; `WP7.2`'s check asserts the restart, fallback and tools-edit readbacks instead
+  of recording literals. A second finger on the stick's half no longer turns the heading (new `WP7.1` test).
+  Inferred, not observed on the simulator: burst lifetimes and camera damping, set by the same commit call.
+  [Fixes and evidence](../../../.orchestrate/evidence/GAME-SDK/WP7/WP7.2-review-fixes.md)
