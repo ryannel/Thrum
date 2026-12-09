@@ -1,7 +1,23 @@
-//! Cooked foliage inputs. Meshes and paired UV0 masks are published together.
+//! Cooked foliage inputs. Meshes, paired UV0 masks and octahedral crown atlases are published
+//! together through the existing cook, draw and texture lease paths.
+
+mod atlas;
+mod lod;
+mod placement;
+
+pub use atlas::{CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle};
+pub use lod::{
+    CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageDetailBand, FoliageViewDraws,
+    FoliageWind, projected_height_px, select_detail,
+};
+pub use placement::{
+    DerivedPlant, DerivedStand, ExclusionBand, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS,
+    PlantKind, PlantingSample, SeededStandConfig, derive_placements, plant_phase,
+    wind_displacement_bound,
+};
 
 /// A stable planting with its origin at the root, in world metres.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FoliageInstance {
     /// Stable identity used for the wind phase, independent of placement order.
     pub id: u64,
@@ -36,19 +52,33 @@ impl FoliageInstance {
     }
 }
 
-/// Foliage work actually submitted in the main view and Sun depth.
-#[derive(Clone, Copy, Debug, Default)]
+/// Foliage work actually submitted in the main view, secondary views and Sun depth.
+#[derive(Clone, Debug, Default)]
 pub struct FoliageDraws {
-    /// Instanced draw calls submitted to the main opaque pass.
+    /// Instanced geometry/cutout draw calls submitted to the main opaque pass.
     pub forward: usize,
-    /// Of the main-view calls, the ones using alpha-tested cutouts.
+    /// Of the main-view geometry calls, the ones using alpha-tested cutouts.
     pub cutout: usize,
-    /// Plants in those visible cells (some plants may be clipped by the GPU).
+    /// Plants in those visible geometry cells (some plants may be clipped by the GPU).
     pub instances: u64,
-    /// Indexed triangles submitted by those calls, before clipping.
+    /// Indexed triangles submitted by those geometry calls, before clipping.
     pub triangles: u64,
-    /// Instanced draw calls summed over all rendered Sun depth passes.
+    /// Instanced draw calls summed over all rendered Sun depth passes (geometry + impostor).
     pub sun: usize,
+    /// Visible spatial cells in the main view (geometry + impostor).
+    pub cells_visible: usize,
+    /// Octahedral impostor instanced draw calls submitted to the main opaque pass.
+    pub impostor_draws: usize,
+    /// Far crown impostor instances submitted to the main opaque pass.
+    pub impostor_instances: u64,
+    /// Octahedral impostor draw calls summed over rendered Sun depth passes.
+    pub impostor_sun: usize,
+    /// Instances drawn in both reduced geometry and impostor inside the transition overlap band.
+    pub transition_overlap: u64,
+    /// Resident GPU texture bytes for leased crown impostor atlases (counted once per atlas).
+    pub resident_atlas_bytes: u64,
+    /// Per-slot foliage draws submitted to active secondary views (such as water mirrors).
+    pub secondary_views: Vec<FoliageViewDraws>,
 }
 
 /// Rasterized sample counts from a diagnostic forward replay without depth rejection.

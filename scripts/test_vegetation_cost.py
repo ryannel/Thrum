@@ -130,5 +130,98 @@ class StandReservation(unittest.TestCase):
                                    target='mac-metal')
 
 
+class RidgeChecker(unittest.TestCase):
+    def _valid_record(self):
+        root = cost.pinned_family_publications()['mac-metal']
+        rev = 'a' * 40
+        bin_hash = 'b' * 64
+
+        def arm(enabled, workload):
+            base = timing_arm() | {
+                'adapter': 'Apple M3 Max Metal',
+                'viewport': [1280, 720],
+                'source_revision': rev,
+                'binary_sha256': bin_hash,
+                'cooked_root': root,
+                'capture_enabled': False,
+                'load_1m': [2.5, 2.7],
+                'submitted_mirrors': (
+                    [{'slot': 0, 'level': 2.0, 'extent': [640, 360]}, None]
+                    if workload == 'reflected-basin' else None
+                ),
+            }
+            if not enabled:
+                base['draws'] = None
+                base['coverage'] = None
+                return base
+            base['draws'] = {
+                'cells_visible': 4,
+                'instances': 18 if workload != 'reflected-basin' else 0,
+                'forward': 6 if workload != 'reflected-basin' else 0,
+                'impostor_draws': 2 if workload in ('crossover', 'grazing-ridge') else 0,
+                'impostor_instances': 20 if workload in ('crossover', 'grazing-ridge') else 0,
+                'caster': 4,
+                'transition_overlap': 5 if workload == 'crossover' else 0,
+                'resident_atlas_bytes': 12_500_000,
+                'secondary_views': (
+                    [{'slot': 0, 'cells': 1, 'instances': 1, 'geometry_draws': 0, 'impostor_draws': 1, 'transition_overlap': 0}]
+                    if workload == 'reflected-basin' else []
+                ),
+            }
+            base['coverage'] = {
+                'extent': [1280, 720],
+                'unique_pixels': 80_000 if workload != 'reflected-basin' else 0,
+                'shaded_fragments': 120_000 if workload != 'reflected-basin' else 0,
+                'raster_fragments': 160_000 if workload != 'reflected-basin' else 0,
+            }
+            return base
+
+        return {
+            'viewport': [1280, 720],
+            'revision': rev,
+            'targets': {
+                target: {
+                    'adapter': 'Apple M3 Max Metal',
+                    'cooked_root': root,
+                    'binary_sha256': bin_hash,
+                    'workloads': {
+                        w: {'enabled': arm(True, w), 'off': arm(False, w)}
+                        for w in cost.RIDGE_WORKLOADS
+                    },
+                }
+                for target in cost.TARGETS
+            },
+        }
+
+    def test_accepts_valid_ridge_and_rejects_missing_mirror_zero_reflected_or_collapse(self):
+        valid = self._valid_record()
+        cost.validate_ridge(valid)
+
+        # Missing measurement
+        missing = copy.deepcopy(valid)
+        del missing['targets']['mac-metal']['workloads']['crossover']['enabled']['draws']['transition_overlap']
+        with self.assertRaisesRegex(ValueError, 'transition_overlap'):
+            cost.validate_ridge(missing)
+
+        # Missing basin mirror in off run
+        no_mirror_off = copy.deepcopy(valid)
+        no_mirror_off['targets']['chrome-webgpu']['workloads']['reflected-basin']['off']['submitted_mirrors'] = [None, None]
+        with self.assertRaisesRegex(ValueError, 'no submitted mirror slot'):
+            cost.validate_ridge(no_mirror_off)
+
+        # Zero reflected foliage draws in enabled basin run
+        zero_refl = copy.deepcopy(valid)
+        zero_refl['targets']['mac-metal']['workloads']['reflected-basin']['enabled']['draws']['secondary_views'] = []
+        with self.assertRaisesRegex(ValueError, 'zero reflected foliage draws'):
+            cost.validate_ridge(zero_refl)
+
+        # Performance collapse
+        collapsed = copy.deepcopy(valid)
+        for sample in collapsed['targets']['mac-metal']['workloads']['grazing-ridge']['enabled']['samples']:
+            sample['frame_ns'] = 90_000_000
+        with self.assertRaisesRegex(ValueError, 'collapsed'):
+            cost.validate_ridge(collapsed)
+
+
 if __name__ == '__main__':
     unittest.main()

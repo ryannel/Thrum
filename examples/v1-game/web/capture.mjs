@@ -706,6 +706,7 @@ async function captureCloudView(view, extent) {
     record.foliage = query.get('foliage');
     record.wind = query.get('wind');
     if (view.orbit_time !== undefined) game.vegetation_orbit(view.orbit_time);
+    if (view.ridge_walk_time !== undefined) game.vegetation_ridge_walk(view.ridge_walk_time);
     if (control === 'off') game.enable_haze_timings();
   } else game.set_cloud_capture_eye(...view.eye);
   const edits = JSON.parse(game.apply_parameters(JSON.stringify(view.params), 0));
@@ -822,7 +823,7 @@ async function captureCloudView(view, extent) {
     let discreteEditDone = false;
     let oppositeBearing = false;
     const motion = view.motion;
-    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit'].includes(motion.kind)) {
+    if (motion && !['pan', 'walk', 'ridge_turn', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep', 'frozen', 'wind', 'vegetation_orbit', 'vegetation_ridge_walk', 'vegetation_overlook_edit'].includes(motion.kind)) {
       fail('unknown cloud motion');
     }
     if (motion?.kind === 'ridge_turn' &&
@@ -848,6 +849,15 @@ async function captureCloudView(view, extent) {
         cloudEdit = { yaw };
       } else if (motion?.kind === 'vegetation_orbit') {
         game.vegetation_orbit(seconds);
+      } else if (motion?.kind === 'vegetation_ridge_walk') {
+        game.vegetation_ridge_walk(seconds);
+      } else if (motion?.kind === 'vegetation_overlook_edit') {
+        if (seconds < 2.5) {
+          game.set_vegetation_wind(9.5, 2.5);
+        } else {
+          game.set_vegetation_wind(-9.5, -2.5);
+        }
+        game.set_time_of_day((seconds < 5.0 ? 17.28 : 7.36) / 24.0);
       } else if (motion?.kind === 'walk') {
         const eye = [originalEye[0] + 40 * phase(seconds, 1, 5), originalEye[1], originalEye[2]];
         game.move_cloud_capture_eye(...eye, false);

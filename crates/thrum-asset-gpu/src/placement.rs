@@ -67,6 +67,7 @@ pub struct MeshPlacement {
     /// Whether this placement casts direct-light shadows.
     pub casts_shadows: bool,
     pub(crate) foliage: Option<crate::FoliageBatch>,
+    pub(crate) foliage_detail: Option<crate::FoliageDetailBand>,
     /// The first turn that named no rotation, kept for [`crate::CookedAssets::new`] to refuse by
     /// name; the transform is left as it was before that turn.
     refused_turn: Option<([f32; 3], f32)>,
@@ -87,6 +88,7 @@ impl MeshPlacement {
             rest_on_ground: false,
             casts_shadows: true,
             foliage: None,
+            foliage_detail: None,
             refused_turn: None,
         }
     }
@@ -195,6 +197,13 @@ impl MeshPlacement {
     #[must_use]
     pub fn foliage(mut self, batch: crate::FoliageBatch) -> Self {
         self.foliage = Some(batch);
+        self
+    }
+
+    /// Restrict this foliage placement to a projected-size detail band with hysteresis.
+    #[must_use]
+    pub fn foliage_detail(mut self, band: crate::FoliageDetailBand) -> Self {
+        self.foliage_detail = Some(band);
         self
     }
 

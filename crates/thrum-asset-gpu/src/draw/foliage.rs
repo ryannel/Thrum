@@ -1,21 +1,28 @@
 //! Portable indexed instancing for rooted plants. Static streams are written once per publication;
-//! each recording stages one small wind sample per material batch.
+//! each recording stages one small wind sample per material batch and per-view active instances.
+
+use std::cell::{Cell, RefCell};
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2, Vec3};
+use glam::Mat4;
 use thrum_render::{
     binding,
     contribution::{
         ContributionFrame, EffectTime, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
-        ShadowBounds,
+        SecondaryViewFrame, ShadowBounds,
     },
 };
 use wgpu::util::DeviceExt;
 
 use super::{Pipelines as CookedPipelines, caster_depth, cooked_vertex_source};
+use crate::foliage::{
+    FoliageDetailBand, FoliageInstance, FoliageViewDraws, plant_phase, projected_height_px,
+    wind_displacement_bound,
+};
 use crate::{MeshPlacement, load::GpuMesh};
 
 mod coverage;
+pub(super) mod impostor;
 
 const WIND: &str = include_str!("foliage/wind.wgsl");
 const FORWARD: &str = include_str!("foliage/forward.wgsl");
@@ -28,6 +35,7 @@ const STRIDE: u64 = size_of::<Instance>() as u64;
 struct Instance {
     model: [[f32; 4]; 4],
     phase: f32,
+    history_flag: f32,
 }
 
 #[repr(C)]
@@ -38,9 +46,9 @@ struct Sample {
 }
 
 #[derive(Clone, Copy)]
-struct History {
-    clock: EffectTime,
-    value: [f32; 3],
+pub(super) struct History {
+    pub(super) clock: EffectTime,
+    pub(super) value: [f32; 3],
 }
 
 impl History {
@@ -48,7 +56,7 @@ impl History {
         clippy::cast_precision_loss,
         reason = "bounded wind clock does not store unbounded time"
     )]
-    fn new(clock: EffectTime, wind: [f32; 2]) -> Self {
+    pub(super) fn new(clock: EffectTime, wind: [f32; 2]) -> Self {
         // Wave rates in WGSL are rational multiples of 0.01 radians/sec. Only wrap at a
         // common period for all three waves (including 2.8 * 1.65 = 4.62).
         let period = std::f64::consts::TAU * 100.0;
@@ -65,17 +73,19 @@ impl History {
         }
     }
 
-    fn same_timeline(self, other: Self) -> bool {
+    pub(super) fn same_timeline(self, other: Self) -> bool {
         self.clock.epoch == other.clock.epoch && self.clock.timeline == other.clock.timeline
     }
 }
 
 pub(super) struct Pipelines {
     coverage: Option<coverage::Probe>,
-    pub(super) sun_draws: std::cell::Cell<usize>,
+    pub(super) sun_draws: Cell<usize>,
     forward: wgpu::RenderPipeline,
     cutout: wgpu::RenderPipeline,
+    secondary: Vec<[wgpu::RenderPipeline; 2]>,
     shadow: Option<[wgpu::RenderPipeline; 2]>,
+    secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 2]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
 }
@@ -85,18 +95,29 @@ pub(super) struct Batch {
     forward: wgpu::BindGroup,
     shadow: wgpu::BindGroup,
     instances: wgpu::Buffer,
+    secondary_instances: Vec<wgpu::Buffer>,
     vertices: [wgpu::Buffer; 2],
     indices: wgpu::Buffer,
     index_count: u32,
-    instance_count: u32,
+    total_instances: u32,
+    main_active_count: Cell<u32>,
+    secondary_active_counts: Vec<Cell<u32>>,
+    plants: Vec<FoliageInstance>,
+    plant_boxes: Vec<Option<ShadowBounds>>,
+    rest_bounds: Option<ShadowBounds>,
+    active_bounds: Cell<Option<ShadowBounds>>,
+    detail: Option<FoliageDetailBand>,
     sample: wgpu::Buffer,
-    bounds: Option<ShadowBounds>,
     casts_shadows: bool,
     cutout: bool,
     wind: [f32; 2],
-    visible: std::cell::Cell<bool>,
-    pending: std::cell::Cell<Option<History>>,
-    retained: std::cell::Cell<Option<History>>,
+    visible: Cell<bool>,
+    pending: Cell<Option<History>>,
+    retained: Cell<Option<History>>,
+    main_retained_active: RefCell<Vec<bool>>,
+    main_pending_active: RefCell<Vec<bool>>,
+    secondary_retained_active: RefCell<Vec<Vec<bool>>>,
+    secondary_pending_active: RefCell<Vec<Vec<bool>>>,
 }
 
 pub(super) fn lease_indices(config: &crate::CookedConfig) -> Vec<Option<usize>> {
@@ -108,6 +129,31 @@ pub(super) fn lease_indices(config: &crate::CookedConfig) -> Vec<Option<usize>> 
             config.leased.iter().position(|lease| {
                 lease.name == foliage.wind_mask && lease.dimension == wgpu::TextureDimension::D2
             })
+        })
+        .collect()
+}
+
+pub(super) fn impostor_lease_indices(config: &crate::CookedConfig) -> Vec<(usize, usize)> {
+    config
+        .crown_impostors
+        .iter()
+        .map(|batch| {
+            let colour = config
+                .leased
+                .iter()
+                .position(|lease| {
+                    lease.name == batch.colour_atlas
+                        && lease.dimension == wgpu::TextureDimension::D2
+                })
+                .expect("validated crown impostor colour atlas lease");
+            let data = config
+                .leased
+                .iter()
+                .position(|lease| {
+                    lease.name == batch.data_atlas && lease.dimension == wgpu::TextureDimension::D2
+                })
+                .expect("validated crown impostor data atlas lease");
+            (colour, data)
         })
         .collect()
 }
@@ -138,7 +184,14 @@ fn material_layout_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
 const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const ATTRIBUTES: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![1 => Snorm16x2, 2 => Float32x2];
-const INSTANCE: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32];
+const INSTANCE: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+    3 => Float32x4,
+    4 => Float32x4,
+    5 => Float32x4,
+    6 => Float32x4,
+    7 => Float32,
+    8 => Float32
+];
 fn vertices() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
     [
         Some(wgpu::VertexBufferLayout {
@@ -235,16 +288,87 @@ impl Pipelines {
                 cache: None,
             })
         };
+
+        let secondary = surface
+            .secondary_surfaces
+            .iter()
+            .zip(&target.secondary)
+            .map(|(view, sec_target)| {
+                let sec_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("foliage secondary"),
+                    bind_group_layouts: &[
+                        Some(view.view_layout),
+                        Some(view.light_layout),
+                        Some(&forward_group),
+                    ],
+                    immediate_size: 0,
+                });
+                let sec_cooked = cooked_vertex_source(view.shader_source);
+                let sec_source = format!("{}\n{sec_cooked}\n{WIND}\n{FORWARD}", view.shader_source);
+                let sec_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("foliage secondary"),
+                    source: wgpu::ShaderSource::Wgsl(sec_source.into()),
+                });
+                [0.0, ALPHA_CUTOFF].map(|alpha_cutoff| {
+                    device.render(&wgpu::RenderPipelineDescriptor {
+                        label: Some(if alpha_cutoff > 0.0 {
+                            "foliage secondary cutouts"
+                        } else {
+                            "foliage secondary geometry"
+                        }),
+                        layout: Some(&sec_layout),
+                        vertex: wgpu::VertexState {
+                            module: &sec_module,
+                            entry_point: Some("plant_vertex"),
+                            compilation_options: wgpu::PipelineCompilationOptions::default(),
+                            buffers: &vertices(),
+                        },
+                        primitive: wgpu::PrimitiveState {
+                            cull_mode: None,
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(sec_target.depth()),
+                        multisample: wgpu::MultisampleState::default(),
+                        fragment: Some(wgpu::FragmentState {
+                            module: &sec_module,
+                            entry_point: Some(view.fragment_entry),
+                            compilation_options: wgpu::PipelineCompilationOptions {
+                                constants: &[
+                                    ("scene_two_sided_material", 1.0),
+                                    ("scene_alpha_cutoff", alpha_cutoff),
+                                ],
+                                ..Default::default()
+                            },
+                            targets: &sec_target.color_formats,
+                        }),
+                        multiview_mask: None,
+                        cache: None,
+                    })
+                })
+            })
+            .collect();
+
+        let secondary_shadow = surface
+            .secondary_surfaces
+            .iter()
+            .map(|view| {
+                view.shadow
+                    .map(|shadow| Self::caster(device, shadow, &shadow_group))
+            })
+            .collect();
+
         Self {
             coverage: observe_coverage
                 .then(|| coverage::Probe::new(surface, &source))
                 .flatten(),
-            sun_draws: std::cell::Cell::new(0),
+            sun_draws: Cell::new(0),
             forward: forward_pipeline("foliage geometry", 0.0),
             cutout: forward_pipeline("foliage cutouts", ALPHA_CUTOFF),
+            secondary,
             shadow: surface
                 .shadow
                 .map(|shadow| Self::caster(device, shadow, &shadow_group)),
+            secondary_shadow,
             forward_group: forward_group.into_raw(),
             shadow_group: shadow_group.into_raw(),
         }
@@ -351,25 +475,38 @@ impl Pipelines {
             layout: &self.shadow_group,
             entries: &entries,
         });
-        let mut bounds: Option<ShadowBounds> = None;
-        let pad = Vec3::splat(0.07 * Vec2::from_array(foliage.wind).length() + 0.001);
+        let mut rest_bounds: Option<ShadowBounds> = None;
+        let mut plant_boxes = Vec::with_capacity(foliage.instances.len());
         let instances: Vec<_> = foliage
             .instances
             .iter()
             .map(|plant| {
                 let model = plant.placement().transform;
-                if let Some((min, max)) = mesh.caster_box
-                    && let Some(plant_bounds) =
-                        super::world_caster_bounds(Mat4::from_cols_array_2d(&model), min, max)
-                            .and_then(|bounds| bounds.expanded(pad.to_array()))
-                {
-                    bounds =
-                        Some(bounds.map_or(plant_bounds, |current| current.union(plant_bounds)));
+                let plant_bounds = mesh.caster_box.and_then(|(min, max)| {
+                    super::world_caster_bounds(Mat4::from_cols_array_2d(&model), min, max)
+                });
+                if let Some(b) = plant_bounds {
+                    rest_bounds = Some(rest_bounds.map_or(b, |current| current.union(b)));
                 }
+                plant_boxes.push(plant_bounds);
                 Instance {
                     model,
-                    phase: phase(plant.id),
+                    phase: plant_phase(plant.id),
+                    history_flag: 1.0,
                 }
+            })
+            .collect();
+        let pad = wind_displacement_bound(foliage.wind);
+        let initial_bounds = rest_bounds.and_then(|b| b.expanded([pad, 0.0, pad]));
+        let total = u32::try_from(instances.len()).expect("validated vegetation instance count");
+        let sec_len = self.secondary.len();
+        let secondary_instances = (0..sec_len)
+            .map(|_| {
+                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("secondary foliage placements"),
+                    contents: bytemuck::cast_slice(&instances),
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                })
             })
             .collect();
         Batch {
@@ -382,26 +519,43 @@ impl Pipelines {
             instances: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("stable rooted foliage placements"),
                 contents: bytemuck::cast_slice(&instances),
-                usage: wgpu::BufferUsages::VERTEX,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             }),
+            secondary_instances,
             vertices: [mesh.positions.clone(), mesh.attributes.clone()],
             indices: mesh.indices.clone(),
             index_count: mesh.index_count,
-            instance_count: u32::try_from(instances.len())
-                .expect("validated vegetation instance count"),
+            total_instances: total,
+            main_active_count: Cell::new(total),
+            secondary_active_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
+            plants: foliage.instances.clone(),
+            plant_boxes,
+            rest_bounds,
+            active_bounds: Cell::new(initial_bounds),
+            detail: placement.foliage_detail,
             sample: buffer,
-            bounds,
             casts_shadows: placement.casts_shadows,
             cutout: foliage.cutout,
             wind: foliage.wind,
-            visible: std::cell::Cell::new(false),
-            pending: std::cell::Cell::new(None),
-            retained: std::cell::Cell::new(None),
+            visible: Cell::new(false),
+            pending: Cell::new(None),
+            retained: Cell::new(None),
+            main_retained_active: RefCell::new(vec![false; foliage.instances.len()]),
+            main_pending_active: RefCell::new(vec![false; foliage.instances.len()]),
+            secondary_retained_active: RefCell::new(vec![
+                vec![false; foliage.instances.len()];
+                sec_len
+            ]),
+            secondary_pending_active: RefCell::new(vec![
+                vec![false; foliage.instances.len()];
+                sec_len
+            ]),
         }
     }
 
     pub(super) fn draw(&self, batch: &Batch, pass: &mut wgpu::RenderPass<'_>) {
-        if !batch.visible.get() {
+        let count = batch.main_active_count.get();
+        if !batch.visible.get() || count == 0 {
             return;
         }
         pass.set_pipeline(if batch.cutout {
@@ -410,7 +564,28 @@ impl Pipelines {
             &self.forward
         });
         pass.set_bind_group(2, &batch.forward, &[]);
-        batch.draw(pass);
+        batch.draw_main(pass, count);
+    }
+
+    pub(super) fn draw_secondary(
+        &self,
+        batch: &Batch,
+        pass: &mut wgpu::RenderPass<'_>,
+        index: usize,
+    ) {
+        let Some(pipelines) = self.secondary.get(index) else {
+            return;
+        };
+        let count = batch
+            .secondary_active_counts
+            .get(index)
+            .map_or(0, Cell::get);
+        if count == 0 {
+            return;
+        }
+        pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
+        pass.set_bind_group(2, &batch.forward, &[]);
+        batch.draw_secondary(pass, index, count);
     }
 
     pub(super) fn stage_coverage(
@@ -430,12 +605,16 @@ impl Pipelines {
     }
 
     pub(super) fn draw_coverage(&self, batch: &Batch, pass: &mut wgpu::RenderPass<'_>) {
+        let count = batch.main_active_count.get();
         if let Some(probe) = self.coverage.as_ref().filter(|probe| probe.raster.get())
-            && let Some(group) = batch.coverage.as_ref().filter(|_| batch.visible())
+            && let Some(group) = batch
+                .coverage
+                .as_ref()
+                .filter(|_| batch.visible() && count > 0)
         {
             pass.set_pipeline(&probe.pipeline);
             pass.set_bind_group(2, group, &[]);
-            batch.draw(pass);
+            batch.draw_main(pass, count);
         }
     }
 
@@ -443,43 +622,89 @@ impl Pipelines {
         let Some(pipelines) = self.shadow.as_ref().filter(|_| batch.casts_shadows) else {
             return false;
         };
+        let count = if batch.detail.is_some() {
+            batch.main_active_count.get()
+        } else {
+            batch.total_instances
+        };
+        if count == 0 {
+            return false;
+        }
         pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
         pass.set_bind_group(2, &batch.shadow, &[]);
-        batch.draw(pass);
+        batch.draw_main(pass, count);
+        self.sun_draws.set(self.sun_draws.get() + 1);
+        true
+    }
+
+    pub(super) fn secondary_shadow(
+        &self,
+        batch: &Batch,
+        pass: &mut wgpu::RenderPass<'_>,
+        index: usize,
+        cascade: SecondaryShadowCascade,
+    ) -> bool {
+        if !batch.casts_shadows || !batch.in_caster_view(Some(cascade)) {
+            return false;
+        }
+        let Some(pipelines) = self
+            .secondary_shadow
+            .get(index)
+            .and_then(Option::as_ref)
+        else {
+            return false;
+        };
+        let count = if batch.detail.is_some() {
+            batch
+                .secondary_active_counts
+                .get(index)
+                .map_or(0, Cell::get)
+        } else {
+            batch.total_instances
+        };
+        if count == 0 {
+            return false;
+        }
+        pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
+        pass.set_bind_group(2, &batch.shadow, &[]);
+        batch.draw_secondary(pass, index, count);
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "rounding a hashed unit phase is intentional"
-)]
-fn phase(id: u64) -> f32 {
-    let mixed = (id ^ (id >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    (mixed >> 40) as f32 * (std::f32::consts::TAU / 16_777_216.0)
-}
-
 impl Batch {
     pub(super) fn in_caster_view(&self, view: Option<SecondaryShadowCascade>) -> bool {
-        view.zip(self.bounds)
+        view.zip(self.active_bounds.get())
             .is_none_or(|(view, bounds)| view.overlaps(bounds))
     }
 
     pub(super) fn caster_bounds(&self) -> Option<ShadowBounds> {
-        self.bounds.filter(|_| self.casts_shadows)
+        self.active_bounds.get().filter(|_| self.casts_shadows)
     }
 
-    pub(super) fn stage(&self, queue: &wgpu::Queue, frame: &ContributionFrame) {
-        let visible = self
-            .bounds
-            .is_none_or(|bounds| bounds.overlaps_clip(frame.view_proj));
-        let current = History::new(frame.time, self.wind);
+    pub(super) fn stage(
+        &self,
+        queue: &wgpu::Queue,
+        frame: &ContributionFrame,
+        live_wind: Option<[f32; 2]>,
+        bypass_culling: bool,
+    ) {
+        let wind = live_wind.unwrap_or(self.wind);
+        let pad = wind_displacement_bound(wind);
+        let expanded_bounds = self
+            .rest_bounds
+            .and_then(|bounds| bounds.expanded([pad, 0.0, pad]));
+        self.active_bounds.set(expanded_bounds);
+
+        let cell_visible = bypass_culling
+            || expanded_bounds.is_none_or(|bounds| bounds.overlaps_clip(frame.view_proj));
+
+        let current = History::new(frame.time, wind);
         let previous = self
             .retained
             .get()
-            .filter(|past| visible && !frame.history_reset && current.same_timeline(*past));
+            .filter(|past| cell_visible && !frame.history_reset && current.same_timeline(*past));
         let encode = |[x, z, time]: [f32; 3], flag: bool| [x, z, time, f32::from(u8::from(flag))];
         queue.write_buffer(
             &self.sample,
@@ -489,20 +714,181 @@ impl Batch {
                 previous: previous.map_or([0.0; 4], |past| encode(past.value, true)),
             }),
         );
-        self.visible.set(visible);
-        self.pending.set(visible.then_some(current));
+
+        let active_count = if let Some(band) = self.detail {
+            let viewport_h = frame.render_extent[1].max(1) as f32;
+            let retained = self.main_retained_active.borrow();
+            let mut pending = self.main_pending_active.borrow_mut();
+            pending.fill(false);
+            let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
+            if cell_visible {
+                for (i, plant) in self.plants.iter().enumerate() {
+                    let p_box = self.plant_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
+                    if !bypass_culling
+                        && p_box.is_some_and(|b| !b.overlaps_clip(frame.view_proj))
+                    {
+                        continue;
+                    }
+                    let pivot = [
+                        plant.root[0],
+                        plant.root[1] + band.crown_pivot_y_m * plant.scale,
+                        plant.root[2],
+                    ];
+                    let proj_px = projected_height_px(
+                        frame.view_proj,
+                        viewport_h,
+                        pivot,
+                        band.crown_height_m,
+                        plant.scale,
+                    );
+                    if !band.admits(proj_px, retained[i]) {
+                        continue;
+                    }
+                    pending[i] = true;
+                    staging.push(Instance {
+                        model: plant.placement().transform,
+                        phase: plant_phase(plant.id),
+                        history_flag: if retained[i] && previous.is_some() {
+                            1.0
+                        } else {
+                            0.0
+                        },
+                    });
+                }
+            }
+            if !staging.is_empty() {
+                queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&staging));
+            }
+            u32::try_from(staging.len()).unwrap_or(0)
+        } else if cell_visible {
+            self.total_instances
+        } else {
+            0
+        };
+
+        self.main_active_count.set(active_count);
+        self.visible.set(cell_visible && active_count > 0);
+        self.pending
+            .set((cell_visible && active_count > 0).then_some(current));
+    }
+
+    pub(super) fn stage_secondary(
+        &self,
+        queue: &wgpu::Queue,
+        views: &[SecondaryViewFrame],
+        live_wind: Option<[f32; 2]>,
+        bypass_culling: bool,
+    ) {
+        let wind = live_wind.unwrap_or(self.wind);
+        let pad = wind_displacement_bound(wind);
+        let expanded_bounds = self
+            .rest_bounds
+            .and_then(|bounds| bounds.expanded([pad, 0.0, pad]));
+
+        for count in &self.secondary_active_counts {
+            count.set(0);
+        }
+
+        let retained_all = self.secondary_retained_active.borrow();
+        let mut pending_all = self.secondary_pending_active.borrow_mut();
+
+        for view in views {
+            let slot = view.index;
+            if slot >= self.secondary_instances.len() {
+                continue;
+            }
+            let vp = view.record.view_proj;
+            let cell_visible =
+                bypass_culling || expanded_bounds.is_none_or(|bounds| bounds.overlaps_clip(vp));
+            pending_all[slot].fill(false);
+            if !cell_visible {
+                continue;
+            }
+            if let Some(band) = self.detail {
+                let viewport_h = view.record.extent[1].max(1.0);
+                let mut staging = Vec::with_capacity(self.plants.len());
+                for (i, plant) in self.plants.iter().enumerate() {
+                    let p_box = self.plant_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
+                    if !bypass_culling && p_box.is_some_and(|b| !b.overlaps_clip(vp)) {
+                        continue;
+                    }
+                    let pivot = [
+                        plant.root[0],
+                        plant.root[1] + band.crown_pivot_y_m * plant.scale,
+                        plant.root[2],
+                    ];
+                    let proj_px = projected_height_px(
+                        vp,
+                        viewport_h,
+                        pivot,
+                        band.crown_height_m,
+                        plant.scale,
+                    );
+                    if !band.admits(proj_px, retained_all[slot][i]) {
+                        continue;
+                    }
+                    pending_all[slot][i] = true;
+                    staging.push(Instance {
+                        model: plant.placement().transform,
+                        phase: plant_phase(plant.id),
+                        history_flag: 0.0,
+                    });
+                }
+                if !staging.is_empty() {
+                    queue.write_buffer(
+                        &self.secondary_instances[slot],
+                        0,
+                        bytemuck::cast_slice(&staging),
+                    );
+                }
+                self.secondary_active_counts[slot].set(u32::try_from(staging.len()).unwrap_or(0));
+            } else {
+                self.secondary_active_counts[slot].set(self.total_instances);
+            }
+        }
     }
 
     pub(super) fn submitted(&self) {
         self.retained.set(self.pending.take());
+        let mut retained = self.main_retained_active.borrow_mut();
+        let pending = self.main_pending_active.borrow();
+        retained.copy_from_slice(&pending);
+
+        let mut sec_retained = self.secondary_retained_active.borrow_mut();
+        let sec_pending = self.secondary_pending_active.borrow();
+        for (dst, src) in sec_retained.iter_mut().zip(sec_pending.iter()) {
+            dst.copy_from_slice(src);
+        }
     }
 
     pub(super) fn count(&self, draws: &mut crate::FoliageDraws) {
-        if self.visible() {
+        let count = self.main_active_count.get();
+        if self.visible() && count > 0 {
+            draws.cells_visible += 1;
             draws.forward += 1;
             draws.cutout += usize::from(self.cutout);
-            draws.instances += u64::from(self.instance_count);
-            draws.triangles += u64::from(self.index_count / 3) * u64::from(self.instance_count);
+            draws.instances += u64::from(count);
+            draws.triangles += u64::from(self.index_count / 3) * u64::from(count);
+        }
+        for (slot, sec_count) in self.secondary_active_counts.iter().enumerate() {
+            let n = u64::from(sec_count.get());
+            if n == 0 {
+                continue;
+            }
+            let entry = if let Some(existing) =
+                draws.secondary_views.iter_mut().find(|v| v.slot == slot)
+            {
+                existing
+            } else {
+                draws.secondary_views.push(FoliageViewDraws {
+                    slot,
+                    ..Default::default()
+                });
+                draws.secondary_views.last_mut().expect("pushed entry")
+            };
+            entry.cells += 1;
+            entry.instances += n;
+            entry.geometry_draws += 1;
         }
     }
 
@@ -510,12 +896,20 @@ impl Batch {
         self.visible.get()
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main(&self, pass: &mut wgpu::RenderPass<'_>, count: u32) {
         pass.set_vertex_buffer(0, self.vertices[0].slice(..));
         pass.set_vertex_buffer(1, self.vertices[1].slice(..));
         pass.set_vertex_buffer(2, self.instances.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..self.index_count, 0, 0..self.instance_count);
+        pass.draw_indexed(0..self.index_count, 0, 0..count);
+    }
+
+    fn draw_secondary(&self, pass: &mut wgpu::RenderPass<'_>, index: usize, count: u32) {
+        pass.set_vertex_buffer(0, self.vertices[0].slice(..));
+        pass.set_vertex_buffer(1, self.vertices[1].slice(..));
+        pass.set_vertex_buffer(2, self.secondary_instances[index].slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..self.index_count, 0, 0..count);
     }
 }
 
@@ -550,9 +944,9 @@ mod tests {
     #[test]
     fn independently_seeded_roots_retain_distinct_phases() {
         let ids = [12, 39, 4087, u64::MAX];
-        let phases = ids.map(phase);
+        let phases = ids.map(plant_phase);
         for (index, id) in ids.into_iter().enumerate() {
-            assert_eq!(phases[index].to_bits(), phase(id).to_bits());
+            assert_eq!(phases[index].to_bits(), plant_phase(id).to_bits());
             assert!((0.0..std::f32::consts::TAU).contains(&phases[index]));
             assert!(
                 phases[..index]

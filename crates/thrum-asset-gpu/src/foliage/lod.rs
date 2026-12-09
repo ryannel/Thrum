@@ -1,0 +1,297 @@
+//! Multi-detail selection with hysteresis, bounded overlap, dynamic wind and impostor batches.
+
+use std::sync::{Arc, Mutex};
+
+use glam::{Mat4, Vec3, Vec4};
+
+use super::atlas::CrownViewTable;
+use super::placement::MAX_WIND_SPEED_MPS;
+use crate::FoliageInstance;
+
+/// Shared committed horizontal wind vector (in world m/s, clamped to 12 m/s).
+///
+/// Updated from `ENVIRONMENT`'s committed tick so geometry, impostors, shadows and reflections
+/// all evaluate the exact same current wind sample.
+#[derive(Clone, Debug)]
+pub struct FoliageWind(Arc<Mutex<[f32; 2]>>);
+
+impl FoliageWind {
+    /// Create a new wind handle with an initial committed horizontal wind vector.
+    #[must_use]
+    pub fn new(wind: [f32; 2]) -> Self {
+        Self(Arc::new(Mutex::new(clamp_wind(wind))))
+    }
+
+    /// Update the committed horizontal wind vector in world m/s.
+    pub fn set(&self, wind: [f32; 2]) {
+        if let Ok(mut guard) = self.0.lock() {
+            *guard = clamp_wind(wind);
+        }
+    }
+
+    /// Read the current committed horizontal wind vector in world m/s.
+    #[must_use]
+    pub fn get(&self) -> [f32; 2] {
+        self.0.lock().map(|guard| *guard).unwrap_or([0.0, 0.0])
+    }
+}
+
+fn clamp_wind([x, z]: [f32; 2]) -> [f32; 2] {
+    if !x.is_finite() || !z.is_finite() {
+        return [0.0, 0.0];
+    }
+    let speed = x.hypot(z);
+    if speed > MAX_WIND_SPEED_MPS && speed > 0.0 {
+        let s = MAX_WIND_SPEED_MPS / speed;
+        [x * s, z * s]
+    } else {
+        [x, z]
+    }
+}
+
+/// Detail level selected for a crown instance in one requested view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CrownDetail {
+    /// Full-detail geometry (close spruce / shoulder fir walking mesh).
+    Full,
+    /// Reduced-detail geometry (mid-distance branch mesh).
+    Reduced,
+    /// Bounded overlap band where both reduced geometry and impostor are submitted.
+    Transition,
+    /// Relightable octahedral impostor only (far canopy / skyline).
+    Impostor,
+}
+
+/// Projected-height thresholds (in viewport pixels) with hysteresis and bounded overlap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DetailThresholds {
+    /// Projected height (px) above which full geometry is selected.
+    pub full_px: f32,
+    /// Projected height (px) below which reduced geometry transitions into impostor.
+    pub transition_high_px: f32,
+    /// Projected height (px) below which reduced geometry drops out leaving impostor only.
+    pub transition_low_px: f32,
+    /// Hysteresis half-band (px) preventing oscillation across boundaries.
+    pub hysteresis_px: f32,
+}
+
+impl Default for DetailThresholds {
+    fn default() -> Self {
+        Self {
+            full_px: 135.0,
+            transition_high_px: 64.0,
+            transition_low_px: 44.0,
+            hysteresis_px: 5.0,
+        }
+    }
+}
+
+/// Projected-size band controlling when a geometry [`crate::FoliageBatch`] submits an instance.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FoliageDetailBand {
+    /// Minimum projected crown height (px) for this representation.
+    pub min_proj_px: f32,
+    /// Maximum projected crown height (px) for this representation (`f32::INFINITY` for Full).
+    pub max_proj_px: f32,
+    /// Hysteresis margin (px) when keeping an already-active instance.
+    pub hysteresis_px: f32,
+    /// Reference crown height in metres at uniform scale 1.0.
+    pub crown_height_m: f32,
+    /// Local Y offset of the crown pivot in metres at scale 1.0.
+    pub crown_pivot_y_m: f32,
+}
+
+impl FoliageDetailBand {
+    /// Full-detail band derived from [`DetailThresholds`].
+    #[must_use]
+    pub fn full(thresholds: DetailThresholds, crown_height_m: f32, crown_pivot_y_m: f32) -> Self {
+        Self {
+            min_proj_px: thresholds.full_px,
+            max_proj_px: f32::INFINITY,
+            hysteresis_px: thresholds.hysteresis_px,
+            crown_height_m,
+            crown_pivot_y_m,
+        }
+    }
+
+    /// Reduced-detail band derived from [`DetailThresholds`] (active down to `transition_low_px`).
+    #[must_use]
+    pub fn reduced(
+        thresholds: DetailThresholds,
+        crown_height_m: f32,
+        crown_pivot_y_m: f32,
+    ) -> Self {
+        Self {
+            min_proj_px: thresholds.transition_low_px,
+            max_proj_px: thresholds.full_px,
+            hysteresis_px: thresholds.hysteresis_px,
+            crown_height_m,
+            crown_pivot_y_m,
+        }
+    }
+
+    /// True if an instance with `proj_px` should be active, applying hysteresis when `was_active`.
+    #[must_use]
+    pub fn admits(self, proj_px: f32, was_active: bool) -> bool {
+        let lo = if was_active {
+            (self.min_proj_px - self.hysteresis_px).max(0.0)
+        } else {
+            self.min_proj_px
+        };
+        let hi = if was_active && self.max_proj_px.is_finite() {
+            self.max_proj_px + self.hysteresis_px
+        } else {
+            self.max_proj_px
+        };
+        proj_px >= lo && proj_px < hi
+    }
+}
+
+/// Compute projected screen-space height in pixels of a crown for any perspective view matrix
+/// (including reflected mirror cameras).
+#[must_use]
+pub fn projected_height_px(
+    view_proj: [[f32; 4]; 4],
+    viewport_height_px: f32,
+    world_pivot: [f32; 3],
+    crown_height_m: f32,
+    scale: f32,
+) -> f32 {
+    let vp = Mat4::from_cols_array_2d(&view_proj);
+    let clip = vp * Vec4::new(world_pivot[0], world_pivot[1], world_pivot[2], 1.0);
+    let w = clip.w;
+    if !w.is_finite() || w <= 0.05 {
+        return f32::INFINITY;
+    }
+    // Row 1 of P * V has spatial norm cot(fov / 2) for any rigid perspective or reflected view.
+    let row1 = vp.row(1);
+    let proj_y = Vec3::new(row1.x, row1.y, row1.z).length();
+    (crown_height_m * scale / w) * 0.5 * viewport_height_px * proj_y
+}
+
+/// Select the crown detail level for one instance in one view, with hysteresis from `previous`.
+#[must_use]
+pub fn select_detail(
+    proj_px: f32,
+    thresholds: DetailThresholds,
+    previous: Option<CrownDetail>,
+) -> CrownDetail {
+    let h = thresholds.hysteresis_px;
+    match previous {
+        Some(CrownDetail::Full) => {
+            if proj_px >= thresholds.full_px - h {
+                return CrownDetail::Full;
+            }
+        }
+        Some(CrownDetail::Impostor) => {
+            if proj_px < thresholds.transition_low_px + h {
+                return CrownDetail::Impostor;
+            }
+        }
+        Some(CrownDetail::Transition) => {
+            if proj_px >= thresholds.transition_low_px - h
+                && proj_px < thresholds.transition_high_px + h
+            {
+                return CrownDetail::Transition;
+            }
+        }
+        Some(CrownDetail::Reduced) => {
+            if proj_px >= thresholds.transition_high_px - h && proj_px < thresholds.full_px + h {
+                return CrownDetail::Reduced;
+            }
+        }
+        None => {}
+    }
+
+    if proj_px >= thresholds.full_px {
+        CrownDetail::Full
+    } else if proj_px >= thresholds.transition_high_px {
+        CrownDetail::Reduced
+    } else if proj_px >= thresholds.transition_low_px {
+        CrownDetail::Transition
+    } else {
+        CrownDetail::Impostor
+    }
+}
+
+/// One spatial cell of far-crown octahedral impostors sharing one species atlas pair.
+#[derive(Clone, Debug)]
+pub struct CrownImpostorBatch {
+    /// Species identifier (e.g. `"close-spruce"` or `"shoulder-fir"`).
+    pub species: String,
+    /// Manifest name of the sRGB unlit colour + linear coverage atlas texture.
+    pub colour_atlas: String,
+    /// Manifest name of the linear object-space normal + normalized depth atlas texture.
+    pub data_atlas: String,
+    /// Parsed octahedral view table (`crown-views.json`).
+    pub view_table: Arc<CrownViewTable>,
+    /// Rooted tree instances in this spatial cell.
+    pub instances: Vec<FoliageInstance>,
+    /// Maximum projected crown height (px) at which this impostor is submitted (top of transition).
+    pub max_proj_px: f32,
+    /// Hysteresis margin (px) when retaining an active impostor.
+    pub hysteresis_px: f32,
+    /// Bounded transition band `(low_px, high_px)` where reduced geometry also draws.
+    pub transition_band_px: (f32, f32),
+    /// Linear base colour tint multiplied with the atlas albedo.
+    pub colour_factor: [f32; 4],
+    /// Material roughness matching the geometry crown.
+    pub roughness: f32,
+    /// Fallback wind if no shared [`FoliageWind`] is configured.
+    pub wind: [f32; 2],
+    /// Whether far impostors cast into Sun cascades.
+    pub casts_shadows: bool,
+}
+
+/// Foliage workload submitted into one secondary view slot (such as a water basin mirror).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FoliageViewDraws {
+    /// Secondary view slot index (`0` or `1`).
+    pub slot: usize,
+    /// Visible spatial cells in this view.
+    pub cells: usize,
+    /// Visible foliage instances in this view (geometry + impostor).
+    pub instances: u64,
+    /// Geometry/cutout instanced draw calls submitted to this view.
+    pub geometry_draws: usize,
+    /// Octahedral impostor instanced draw calls submitted to this view.
+    pub impostor_draws: usize,
+    /// Instances drawn in both geometry and impostor inside the transition overlap band.
+    pub transition_overlap: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detail_selection_uses_hysteresis_and_bounded_overlap() {
+        let t = DetailThresholds::default();
+        assert_eq!(select_detail(200.0, t, None), CrownDetail::Full);
+        assert_eq!(select_detail(90.0, t, None), CrownDetail::Reduced);
+        assert_eq!(select_detail(52.0, t, None), CrownDetail::Transition);
+        assert_eq!(select_detail(25.0, t, None), CrownDetail::Impostor);
+
+        // Hysteresis holds Full slightly below full_px.
+        assert_eq!(
+            select_detail(t.full_px - 2.0, t, Some(CrownDetail::Full)),
+            CrownDetail::Full
+        );
+        // Hysteresis holds Impostor slightly above transition_low_px.
+        assert_eq!(
+            select_detail(t.transition_low_px + 2.0, t, Some(CrownDetail::Impostor)),
+            CrownDetail::Impostor
+        );
+    }
+
+    #[test]
+    fn projected_height_matches_perspective_formula() {
+        let fov = 60_f32.to_radians();
+        let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(fov, 16.0 / 9.0, 0.1);
+        let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 5.0, 20.0), Vec3::new(0.0, 5.0, 0.0), Vec3::Y);
+        let vp = (proj * view).to_cols_array_2d();
+        let px = projected_height_px(vp, 720.0, [0.0, 5.0, 0.0], 10.0, 1.0);
+        let expected = (10.0 / 20.0) * 0.5 * 720.0 / (fov * 0.5).tan();
+        assert!((px - expected).abs() < 1e-2, "px={px} expected={expected}");
+    }
+}

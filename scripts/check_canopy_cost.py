@@ -11,8 +11,12 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = 'examples/v1-game/assets'
 PIN = f'{ASSETS}/forest-crowns-source/walking-crown-v2-pins.json'
+FAMILY_PIN = f'{ASSETS}/forest-family-source/family-pins.json'
 PLANTINGS = f'{ASSETS}/vegetation/plantings.json'
 EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json')
+RIDGE_EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP2/ridge.json')
+RIDGE_WORKLOADS = ('inside-stand', 'crossover', 'grazing-ridge', 'reflected-basin')
+BASIN_LEVEL_M = 2.0
 # The walking fixture records the full ten-cascade Sun graph, with three extra
 # outline samples on each of the first three cascades and both height passes.
 # Keep this inventory independent of the measurements it validates.
@@ -214,12 +218,131 @@ def validate(record, folder):
         print(json.dumps({'target': target, 'selected': row['selected'], 'stand': summary}))
 
 
+def pinned_family_publications():
+    pins = json.loads((ROOT / FAMILY_PIN).read_bytes())
+    if set(pins['targets']) != set(TARGETS):
+        raise ValueError('missing accepted WP2 plant family pins for both targets')
+    roots = {target: pins['targets'][target]['root'] for target in TARGETS}
+    if not all(digest(root, 64) for root in roots.values()):
+        raise ValueError('invalid WP2 plant family root digest')
+    return roots
+
+
+def _mirror_slot_at_basin(run, label):
+    mirrors = run.get('submitted_mirrors')
+    if not isinstance(mirrors, list):
+        raise ValueError(f'{label} is missing submitted_mirrors')
+    for entry in mirrors:
+        if (isinstance(entry, dict)
+                and isinstance(entry.get('slot'), int)
+                and isinstance(entry.get('level'), (int, float))
+                and math.isclose(entry['level'], BASIN_LEVEL_M, abs_tol=1e-3)):
+            return entry['slot']
+    raise ValueError(f'{label} has no submitted mirror slot at basin level {BASIN_LEVEL_M} m')
+
+
+def validate_ridge(record):
+    if record.get('viewport') != [1280, 720] or set(record.get('targets', {})) != set(TARGETS):
+        raise ValueError('ridge record must cover 1280x720 on both mac-metal and chrome-webgpu')
+    if not digest(record.get('revision'), 40):
+        raise ValueError('missing 40-hex source revision')
+    family_pins = pinned_family_publications()
+    for target, row in record['targets'].items():
+        hardware(row['adapter'], target)
+        if row.get('cooked_root') != family_pins[target]:
+            raise ValueError(f'{target} did not render the pinned WP2 plant family')
+        if not digest(row.get('binary_sha256'), 64):
+            raise ValueError(f'{target} missing binary/wasm digest')
+        workloads = row.get('workloads')
+        if not isinstance(workloads, dict) or set(workloads) != set(RIDGE_WORKLOADS):
+            raise ValueError(f'{target} must record all four ridge workloads: {RIDGE_WORKLOADS}')
+        summary = {}
+        for name in RIDGE_WORKLOADS:
+            pair = workloads[name]
+            if not isinstance(pair, dict) or set(pair) != {'enabled', 'off'}:
+                raise ValueError(f'{target}/{name} must pair enabled and off runs')
+            arm_summary = {}
+            for arm_name in ('enabled', 'off'):
+                arm = pair[arm_name]
+                hardware(arm['adapter'], target)
+                if (arm.get('viewport') != record['viewport']
+                        or arm.get('source_revision') != record['revision']
+                        or arm.get('binary_sha256') != row['binary_sha256']
+                        or arm.get('cooked_root') != row['cooked_root']
+                        or arm.get('capture_enabled') is not False
+                        or not isinstance(arm.get('load_1m'), list)
+                        or len(arm['load_1m']) != 2
+                        or any(not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0
+                               for v in arm['load_1m'])):
+                    raise ValueError(f'{target}/{name}/{arm_name} is missing matched capture-off metadata or host load')
+                arm_summary[arm_name] = receipt(arm, target)
+                arm_summary[arm_name]['load_1m'] = arm['load_1m']
+                if arm_name == 'off':
+                    draws = arm.get('draws')
+                    if draws is not None and (draws.get('forward', 0) > 0 or draws.get('impostor_draws', 0) > 0):
+                        raise ValueError(f'{target}/{name}/off submitted foliage draws')
+                    continue
+                draws = arm.get('draws')
+                if not isinstance(draws, dict):
+                    raise ValueError(f'{target}/{name}/enabled is missing draws')
+                for key in ('cells_visible', 'instances', 'forward', 'impostor_draws',
+                            'impostor_instances', 'caster', 'transition_overlap',
+                            'resident_atlas_bytes'):
+                    val = draws.get(key)
+                    if not isinstance(val, int) or val < 0:
+                        raise ValueError(f'{target}/{name}/enabled missing count {key}')
+                if draws['resident_atlas_bytes'] <= 0:
+                    raise ValueError(f'{target}/{name}/enabled must report resident_atlas_bytes > 0')
+                if not isinstance(draws.get('secondary_views'), list):
+                    raise ValueError(f'{target}/{name}/enabled missing secondary_views list')
+                cov = arm.get('coverage')
+                if not isinstance(cov, dict) or cov.get('extent') != record['viewport']:
+                    raise ValueError(f'{target}/{name}/enabled missing coverage observation')
+                unique_px = cov.get('unique_pixels', -1)
+                shaded = cov.get('shaded_fragments', -1)
+                raster = cov.get('raster_fragments', -1)
+                if not (0 <= unique_px <= shaded <= raster):
+                    raise ValueError(f'{target}/{name}/enabled invalid coverage counters')
+                if name == 'inside-stand' and (draws['forward'] <= 0 or draws['instances'] <= 0 or unique_px <= 0):
+                    raise ValueError(f'{target}/inside-stand must draw near foliage with positive coverage')
+                if name == 'crossover' and (draws['transition_overlap'] <= 0 or draws['impostor_draws'] <= 0):
+                    raise ValueError(f'{target}/crossover must record transition_overlap and impostor draws')
+                if name == 'grazing-ridge' and (draws['impostor_draws'] <= 0 or draws['impostor_instances'] <= 0):
+                    raise ValueError(f'{target}/grazing-ridge must record far impostor crowns')
+                arm_summary[arm_name]['draws'] = draws
+                arm_summary[arm_name]['masked_overdraw'] = (
+                    (raster - shaded) / unique_px if unique_px > 0 else 0.0
+                )
+            if name == 'reflected-basin':
+                slot_en = _mirror_slot_at_basin(pair['enabled'], f'{target}/reflected-basin/enabled')
+                slot_off = _mirror_slot_at_basin(pair['off'], f'{target}/reflected-basin/off')
+                sec = pair['enabled']['draws']['secondary_views']
+                matched = [v for v in sec if v.get('slot') == slot_en]
+                if not matched or (matched[0].get('geometry_draws', 0) + matched[0].get('impostor_draws', 0)) <= 0 or matched[0].get('instances', 0) <= 0:
+                    raise ValueError(f'{target}/reflected-basin/enabled recorded zero reflected foliage draws in mirror slot {slot_en}')
+                arm_summary['mirror_slots'] = {'enabled': slot_en, 'off': slot_off}
+            en_ms = arm_summary['enabled']['whole_ms']
+            off_ms = arm_summary['off']['whole_ms']
+            arm_summary['foliage_forward_delta_ms'] = arm_summary['enabled']['opaque_ms'] - arm_summary['off']['opaque_ms']
+            arm_summary['foliage_shadow_delta_ms'] = arm_summary['enabled']['shadow_ms'] - arm_summary['off']['shadow_ms']
+            # Shared-load tripwire against performance collapse.
+            if en_ms > max(1000 / 20, off_ms * 6.0):
+                raise ValueError(f'{target}/{name} collapsed ({en_ms:.2f} ms enabled vs {off_ms:.2f} ms off)')
+            summary[name] = arm_summary
+        print(json.dumps({'target': target, 'ridge': summary}))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=['stand'])
-    parser.add_argument('--record', type=Path, default=EVIDENCE)
+    parser.add_argument('case', choices=['stand', 'ridge'])
+    parser.add_argument('--record', type=Path, default=None)
     args = parser.parse_args()
+    record_path = args.record or (EVIDENCE if args.case == 'stand' else RIDGE_EVIDENCE)
     try:
-        validate(json.loads(args.record.read_text()), args.record.parent)
+        data = json.loads(record_path.read_text())
+        if args.case == 'stand':
+            validate(data, record_path.parent)
+        else:
+            validate_ridge(data)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
-        parser.exit(1, f'stand comparison refused: {error}\n')
+        parser.exit(1, f'{args.case} comparison refused: {error}\n')

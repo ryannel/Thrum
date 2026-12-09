@@ -9,7 +9,7 @@
     output.position = view.view_proj * world;
     output.current_clip = view.unjittered_view_proj * world;
     output.world_position = world.xyz;
-    if plant_sample.previous.w > 0.0 {
+    if plant_sample.previous.w > 0.0 && input.history_flag > 0.5 {
         let previous = vec4(plant_position(input, model, weight, plant_sample.previous), 1.0);
         output.history_valid = 1u;
         output.clip_delta = view.previous_view_proj * previous - output.current_clip;

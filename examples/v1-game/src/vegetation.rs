@@ -1,4 +1,6 @@
-//! The WP1 walking-height proving ground, shared by the V1 native and browser hosts.
+//! The WP1 walking-height and WP2 bank-to-ridge proving grounds, shared by the V1 native and browser hosts.
+
+pub(crate) mod ridge;
 
 use thrum_asset::Profile;
 use thrum_asset_gpu::{
@@ -296,23 +298,74 @@ pub(crate) fn orbit(seconds: f64) -> ([f32; 3], f32, f32) {
 }
 
 #[cfg(feature = "proving")]
-pub(crate) fn report(
+pub(crate) fn report_with_extras(
     stats: &thrum_asset_gpu::CookedStats,
     eye: Option<[f32; 3]>,
     orientation: [f32; 2],
+    water: Option<&std::sync::Arc<std::sync::Mutex<thrum_water::WaterReport>>>,
+    wind: Option<&thrum_asset_gpu::FoliageWind>,
 ) -> serde_json::Value {
+    let submitted_mirrors = water.and_then(|report| {
+        let guard = report.lock().ok()?;
+        let mirrors = guard.submitted_mirrors?;
+        Some(
+            mirrors
+                .iter()
+                .enumerate()
+                .map(|(slot, entry)| {
+                    entry.map(|draw| {
+                        serde_json::json!({
+                            "slot": slot,
+                            "level": draw.level,
+                            "extent": draw.extent,
+                        })
+                    })
+                })
+                .collect::<Vec<_>>(),
+        )
+    });
     serde_json::json!({
         "drawn": stats.drawn,
         "plantings_blake3": thrum_asset::ContentHash::of(PLANTINGS.as_bytes()).to_hex(),
-        "crown_representation": stats.foliage_draws.and_then(|draws| {
-            (draws.forward > 0).then_some(if draws.cutout > 0 { "cutout" } else { "geometry" })
+        "crown_representation": stats.foliage_draws.as_ref().and_then(|draws| {
+            if draws.forward > 0 || draws.impostor_draws > 0 {
+                Some(if draws.impostor_draws > 0 && draws.forward == 0 {
+                    "impostor"
+                } else if draws.cutout > 0 {
+                    "cutout"
+                } else {
+                    "geometry"
+                })
+            } else {
+                None
+            }
         }),
         "camera": {"eye": eye, "orientation": orientation},
         "cooked_root": stats.drawn_manifest_hash.map(|hash| hash.to_string()),
         "draw_path": format!("{:?}", stats.draw_path),
         "errors": stats.errors,
-        "draws": stats.foliage_draws.map(|draws| serde_json::json!({
-            "forward": draws.forward, "cutout": draws.cutout, "caster": draws.sun, "instances": draws.instances, "triangles": draws.triangles,
+        "wind": wind.map(thrum_asset_gpu::FoliageWind::get),
+        "submitted_mirrors": submitted_mirrors,
+        "draws": stats.foliage_draws.as_ref().map(|draws| serde_json::json!({
+            "forward": draws.forward,
+            "cutout": draws.cutout,
+            "caster": draws.sun,
+            "instances": draws.instances,
+            "triangles": draws.triangles,
+            "cells_visible": draws.cells_visible,
+            "impostor_draws": draws.impostor_draws,
+            "impostor_instances": draws.impostor_instances,
+            "impostor_sun": draws.impostor_sun,
+            "transition_overlap": draws.transition_overlap,
+            "resident_atlas_bytes": draws.resident_atlas_bytes,
+            "secondary_views": draws.secondary_views.iter().map(|v| serde_json::json!({
+                "slot": v.slot,
+                "cells": v.cells,
+                "instances": v.instances,
+                "geometry_draws": v.geometry_draws,
+                "impostor_draws": v.impostor_draws,
+                "transition_overlap": v.transition_overlap,
+            })).collect::<Vec<_>>(),
         })),
         "coverage": stats.foliage_coverage.map(|coverage| serde_json::json!({
             "extent": coverage.extent, "unique_pixels": coverage.covered_pixels,

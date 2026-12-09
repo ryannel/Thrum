@@ -16,6 +16,7 @@ struct PlantVertex {
     @location(5) model2: vec4<f32>,
     @location(6) model3: vec4<f32>,
     @location(7) phase: f32,
+    @location(8) history_flag: f32,
 }
 
 fn plant_weight(uv: vec2<f32>) -> vec2<f32> {

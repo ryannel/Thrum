@@ -26,6 +26,8 @@ pub(super) enum Take {
     Walk,
     VegetationOrbit,
     VegetationHold,
+    VegetationRidgeWalk,
+    VegetationOverlookEdit,
     Lapse,
     Lifecycle,
     Frozen,
@@ -154,6 +156,27 @@ impl Take {
                 driver.host_mut().set_camera_pitch(pitch)?;
                 driver.host_mut().set_camera_yaw(yaw)?;
                 Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
+            }
+            Self::VegetationRidgeWalk => {
+                let (eye, pitch, yaw) = crate::vegetation::ridge::ridge_walk(elapsed);
+                crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+                driver.host_mut().set_camera_pitch(pitch)?;
+                driver.host_mut().set_camera_yaw(yaw)?;
+                Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
+            }
+            Self::VegetationOverlookEdit => {
+                // Reverse committed wind at t = 2.5 s, then shift sunset (17.28) to morning (7.36) at t = 5.0 s.
+                let wind = if elapsed < 2.5 {
+                    [9.5_f32, 2.5_f32]
+                } else {
+                    [-9.5_f32, -2.5_f32]
+                };
+                if let Some(handle) = &driver.host().source().vegetation_wind {
+                    handle.set(wind);
+                }
+                let solar = if elapsed < 5.0 { 17.28_f32 } else { 7.36_f32 };
+                driver.host_mut().set_time_of_day(solar / 24.0)?;
+                Ok(Some(json!({"wind": wind, "solar_hours": solar})))
             }
             Self::Walk => {
                 let next = [eye[0] + 40.0 * phase(1.0, 5.0) as f32, eye[1], eye[2]];

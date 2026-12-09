@@ -31,6 +31,10 @@ pub(crate) struct Pipelines {
     measure_skin: bool,
     foliage: Option<foliage::Pipelines>,
     foliage_leases: Vec<Option<usize>>,
+    impostor: Option<foliage::impostor::ImpostorPipelines>,
+    impostor_leases: Vec<(usize, usize)>,
+    foliage_wind: Option<crate::FoliageWind>,
+    foliage_culling_bypassed: bool,
     wetness: Option<thrum_render::wetness::PreparedWetness>,
     stage_layout: Option<crate::mesh_stages::Layout>,
     stage_cull: bool,
@@ -54,6 +58,8 @@ pub(crate) struct Bound {
     meshes: Vec<BoundMesh>,
     lods: Vec<crate::MeshLod>,
     foliage: Vec<foliage::Batch>,
+    impostors: Vec<foliage::impostor::BoundImpostorBatch>,
+    resident_atlas_bytes: u64,
     pub(crate) shadow_bounds: Option<ShadowBounds>,
     volume: Option<(wgpu::BindGroup, wgpu::Buffer)>,
     /// Meshlets the last cull kept (one `u32`), copied out for [`crate::CookedStats`] and
@@ -134,7 +140,7 @@ impl Bound {
     }
 
     pub(crate) fn has_meshes(&self) -> bool {
-        !self.meshes.is_empty() || !self.foliage.is_empty()
+        !self.meshes.is_empty() || !self.foliage.is_empty() || !self.impostors.is_empty()
     }
 
     #[cfg(feature = "draw-probe")]
@@ -217,6 +223,9 @@ impl Bound {
 
     pub(crate) fn commit_foliage(&self) {
         for batch in &self.foliage {
+            batch.submitted();
+        }
+        for batch in &self.impostors {
             batch.submitted();
         }
     }
@@ -528,6 +537,9 @@ impl Pipelines {
             .iter()
             .any(Option::is_some)
             .then(|| foliage::Pipelines::new(surface, target, config.replays_foliage_coverage()));
+        let impostor_leases = foliage::impostor_lease_indices(config);
+        let impostor = (!impostor_leases.is_empty())
+            .then(|| foliage::impostor::ImpostorPipelines::new(surface, target));
         Self {
             #[cfg(feature = "draw-probe")]
             probe: None,
@@ -540,6 +552,10 @@ impl Pipelines {
             measure_skin: config.isolate_skin_draw,
             foliage,
             foliage_leases,
+            impostor,
+            impostor_leases,
+            foliage_wind: config.foliage_wind.clone(),
+            foliage_culling_bypassed: config.foliage_culling_bypassed,
             wetness: surface.wetness.cloned(),
             stage_layout: target.stages.clone(),
             stage_cull: config.mesh_stage_cull,
@@ -833,11 +849,58 @@ impl Pipelines {
             .as_ref()
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
+        let mut impostors = Vec::new();
+        let mut resident_atlas_bytes = 0_u64;
+        if let Some(impostor_pipelines) = &self.impostor {
+            let mut counted_leases = std::collections::BTreeSet::new();
+            for (batch_cfg, &(colour_lease, data_lease)) in config
+                .crown_impostors
+                .iter()
+                .zip(&self.impostor_leases)
+            {
+                if counted_leases.insert(colour_lease) {
+                    resident_atlas_bytes += set.leased[colour_lease].3.bytes;
+                }
+                if counted_leases.insert(data_lease) {
+                    resident_atlas_bytes += set.leased[data_lease].3.bytes;
+                }
+                let material_buffer = self.buffer(
+                    "crown impostor material",
+                    size_of::<crate::records::Material>() as u64,
+                    wgpu::BufferUsages::STORAGE,
+                );
+                let record = neutral_material_record(&CookedMaterial {
+                    base_colour: batch_cfg.colour_factor,
+                    roughness: batch_cfg.roughness,
+                    metalness: 0.0,
+                });
+                self.queue
+                    .write_buffer(&material_buffer, 0, bytemuck::bytes_of(&record));
+                let material = self.material_entries(
+                    &material_buffer,
+                    &self.defaults[1],
+                    &self.defaults[0],
+                );
+                let bound_impostor = impostor_pipelines.bind(
+                    self,
+                    batch_cfg,
+                    &set.leased[colour_lease].3.view,
+                    &set.leased[data_lease].3.view,
+                    &material,
+                );
+                if let Some(bounds) = bound_impostor.caster_bounds() {
+                    shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
+                }
+                impostors.push(bound_impostor);
+            }
+        }
         Bound {
             skins: self.bind_skins(set, skinned),
             meshes,
             lods: bound_lods(lods, &slots),
             foliage,
+            impostors,
+            resident_atlas_bytes,
             shadow_bounds,
             volume,
             visible,
@@ -1046,8 +1109,13 @@ impl Pipelines {
         frame: &ContributionFrame,
         encoder: &mut wgpu::CommandEncoder,
     ) {
+        let live_wind = self.foliage_wind.as_ref().map(crate::FoliageWind::get);
+        let bypass = self.foliage_culling_bypassed;
         for batch in &bound.foliage {
-            batch.stage(&self.queue, frame);
+            batch.stage(&self.queue, frame, live_wind, bypass);
+        }
+        for batch in &bound.impostors {
+            batch.stage(&self.queue, frame, live_wind, bypass);
         }
         if let Some(pipelines) = &self.foliage {
             pipelines.stage_coverage(
@@ -1056,21 +1124,52 @@ impl Pipelines {
                 bound.foliage.iter().any(foliage::Batch::visible),
             );
         }
+        if let Some(impostor) = &self.impostor {
+            impostor.sun_draws.set(0);
+        }
+    }
+
+    pub(crate) fn stage_secondary_foliage(
+        &self,
+        bound: &Bound,
+        views: &[thrum_render::contribution::SecondaryViewFrame],
+    ) {
+        let live_wind = self.foliage_wind.as_ref().map(crate::FoliageWind::get);
+        let bypass = self.foliage_culling_bypassed;
+        for batch in &bound.foliage {
+            batch.stage_secondary(&self.queue, views, live_wind, bypass);
+        }
+        for batch in &bound.impostors {
+            batch.stage_secondary(&self.queue, views, live_wind, bypass);
+        }
     }
 
     pub(crate) fn foliage_observation(
         &self,
         bound: &Bound,
     ) -> Option<(crate::FoliageDraws, Option<crate::FoliageCoverage>)> {
-        let pipelines = self.foliage.as_ref()?;
+        if self.foliage.is_none() && self.impostor.is_none() {
+            return None;
+        }
+        let geom_sun = self.foliage.as_ref().map_or(0, |p| p.sun_draws.get());
+        let imp_sun = self.impostor.as_ref().map_or(0, |p| p.sun_draws.get());
         let mut draws = crate::FoliageDraws {
-            sun: pipelines.sun_draws.get(),
+            sun: geom_sun + imp_sun,
+            impostor_sun: imp_sun,
+            resident_atlas_bytes: bound.resident_atlas_bytes,
             ..Default::default()
         };
         for batch in &bound.foliage {
             batch.count(&mut draws);
         }
-        Some((draws, pipelines.coverage_observation()))
+        for batch in &bound.impostors {
+            batch.count(&mut draws);
+        }
+        let coverage = self
+            .foliage
+            .as_ref()
+            .and_then(foliage::Pipelines::coverage_observation);
+        Some((draws, coverage))
     }
 
     pub(crate) fn history(&self, bound: &Bound, frame: &ContributionFrame) -> (bool, u64) {
@@ -1210,7 +1309,26 @@ impl Pipelines {
                     .foliage
                     .iter()
                     .filter(|batch| {
-                        batch.in_caster_view(plant_view) && pipeline.shadow(batch, pass)
+                        (self.foliage_culling_bypassed || batch.in_caster_view(plant_view))
+                            && pipeline.shadow(batch, pass)
+                    })
+                    .count()
+            })
+            + self.impostor.as_ref().map_or(0, |pipeline| {
+                bound
+                    .impostors
+                    .iter()
+                    .filter(|batch| {
+                        pipeline.draw_shadow(
+                            batch,
+                            pass,
+                            None,
+                            if self.foliage_culling_bypassed {
+                                None
+                            } else {
+                                plant_view
+                            },
+                        )
                     })
                     .count()
             })
@@ -1284,6 +1402,11 @@ impl Pipelines {
             }
             for batch in &bound.foliage {
                 pipeline.draw_coverage(batch, pass);
+            }
+        }
+        if let Some(impostor) = &self.impostor {
+            for batch in &bound.impostors {
+                impostor.draw(batch, pass);
             }
         }
     }

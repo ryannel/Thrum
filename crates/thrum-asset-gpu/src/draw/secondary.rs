@@ -149,6 +149,16 @@ impl Pipelines {
                 mesh.draw(pass, mesh.secondary.get(index));
             }
         }
+        if let Some(foliage) = &self.foliage {
+            for batch in &bound.foliage {
+                foliage.draw_secondary(batch, pass, index);
+            }
+        }
+        if let Some(impostor) = &self.impostor {
+            for batch in &bound.impostors {
+                impostor.draw_secondary(batch, pass, index);
+            }
+        }
     }
 
     pub(crate) fn draw_view_shadow(
@@ -165,6 +175,16 @@ impl Pipelines {
             None,
             Some(cascade),
         );
+        if let Some(foliage) = &self.foliage {
+            for batch in &bound.foliage {
+                foliage.secondary_shadow(batch, pass, index, cascade);
+            }
+        }
+        if let Some(impostor) = &self.impostor {
+            for batch in &bound.impostors {
+                impostor.draw_shadow(batch, pass, Some(index), Some(cascade));
+            }
+        }
     }
 }
 

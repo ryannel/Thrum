@@ -1245,13 +1245,27 @@ impl BrowserGame {
                 "content preview needs the ordinary valley forward pass",
             ));
         }
+        let mut wp2_water: Option<(thrum_water::Water, std::sync::Arc<std::sync::Mutex<thrum_water::WaterReport>>)> = None;
+        let mut wp2_wind: Option<thrum_asset_gpu::FoliageWind> = None;
         #[cfg(feature = "proving")]
         let (camera, assets) = if let Some(path) = &vegetation_path {
-            crate::vegetation::prepare(
-                source,
-                path,
-                vegetation_wind.as_deref().unwrap_or("crosswind"),
-            )
+            if crate::vegetation::ridge::is_wp2_mode(path) {
+                let prepared = crate::vegetation::ridge::prepare(
+                    source,
+                    path,
+                    vegetation_wind.as_deref().unwrap_or("crosswind"),
+                )
+                .map_err(js_error)?;
+                wp2_water = prepared.water;
+                wp2_wind = Some(prepared.wind);
+                Ok((prepared.camera, prepared.assets))
+            } else {
+                crate::vegetation::prepare(
+                    source,
+                    path,
+                    vegetation_wind.as_deref().unwrap_or("crosswind"),
+                )
+            }
         } else if self.page.shell.host().source().has_rain() {
             crate::rain::prepare_rain_cooked_valley(source, thrum_asset_gpu::CookedDrawPath::Auto)
                 .map_err(|error| error.to_string())
@@ -1267,11 +1281,23 @@ impl BrowserGame {
         .map_err(js_error)?;
         #[cfg(not(feature = "proving"))]
         let (camera, assets) = if let Some(path) = &vegetation_path {
-            crate::vegetation::prepare(
-                source,
-                path,
-                vegetation_wind.as_deref().unwrap_or("crosswind"),
-            )
+            if crate::vegetation::ridge::is_wp2_mode(path) {
+                let prepared = crate::vegetation::ridge::prepare(
+                    source,
+                    path,
+                    vegetation_wind.as_deref().unwrap_or("crosswind"),
+                )
+                .map_err(js_error)?;
+                wp2_water = prepared.water;
+                wp2_wind = Some(prepared.wind);
+                Ok((prepared.camera, prepared.assets))
+            } else {
+                crate::vegetation::prepare(
+                    source,
+                    path,
+                    vegetation_wind.as_deref().unwrap_or("crosswind"),
+                )
+            }
         } else if self.page.shell.host().source().has_rain() {
             crate::rain::prepare_rain_cooked_valley(source, thrum_asset_gpu::CookedDrawPath::Auto)
                 .map_err(|error| error.to_string())
@@ -1302,6 +1328,7 @@ impl BrowserGame {
         let material = assets.material();
         #[cfg(feature = "proving")]
         let mut observation = None;
+        let mut wp2_water_report = None;
         #[cfg(feature = "proving")]
         let contribution: Box<dyn thrum_render::contribution::SceneContribution> = if preview {
             let rows = self
@@ -1324,11 +1351,28 @@ impl BrowserGame {
                 Box::new(assets),
                 Box::new(effect.with_slab(refraction)),
             ]))
+        } else if let Some((water, report)) = wp2_water {
+            wp2_water_report = Some(report);
+            Box::new(thrum_render::contribution::SceneContributions::new(vec![
+                Box::new(assets),
+                Box::new(water),
+            ]))
         } else {
             Box::new(assets)
         };
         #[cfg(not(feature = "proving"))]
-        let contribution: Box<dyn thrum_render::contribution::SceneContribution> = Box::new(assets);
+        let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
+            if let Some((water, report)) = wp2_water {
+                wp2_water_report = Some(report);
+                Box::new(thrum_render::contribution::SceneContributions::new(vec![
+                    Box::new(assets),
+                    Box::new(water),
+                ]))
+            } else {
+                Box::new(assets)
+            };
+        self.page.shell.host_mut().source_mut().vegetation_water = wp2_water_report;
+        self.page.shell.host_mut().source_mut().vegetation_wind = wp2_wind;
         let contribution = crate::clouds::with_shade(
             contribution,
             game::cloud_input(&self.page.shell),
@@ -1501,15 +1545,14 @@ impl BrowserGame {
     pub fn vegetation_report(&self) -> Option<String> {
         let stats = self.cooked.as_ref()?.lock().ok()?;
         let shell = &self.page.shell;
+        let source = shell.host().source();
         Some(
-            crate::vegetation::report(
+            crate::vegetation::report_with_extras(
                 &stats,
-                shell
-                    .host()
-                    .source()
-                    .authored_camera()
-                    .map(crate::SceneCamera::eye),
+                source.authored_camera().map(crate::SceneCamera::eye),
                 game::camera_orientation(shell),
+                source.vegetation_water.as_ref(),
+                source.vegetation_wind.as_ref(),
             )
             .to_string(),
         )
@@ -1570,6 +1613,26 @@ impl BrowserGame {
         game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
         self.set_camera_pitch(pitch)?;
         self.set_camera_yaw(yaw)
+    }
+
+    /// Sample the WP2 bank-to-ridge walk with the regular camera.
+    ///
+    /// # Errors
+    /// Refuses a missing authored camera or a conflicting route.
+    #[cfg(feature = "proving")]
+    pub fn vegetation_ridge_walk(&mut self, seconds: f64) -> Result<(), JsValue> {
+        let (eye, pitch, yaw) = crate::vegetation::ridge::ridge_walk(seconds);
+        game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
+        self.set_camera_pitch(pitch)?;
+        self.set_camera_yaw(yaw)
+    }
+
+    /// Update the live committed vegetation wind vector in world m/s.
+    #[cfg(feature = "proving")]
+    pub fn set_vegetation_wind(&mut self, x: f32, z: f32) {
+        if let Some(handle) = &self.page.shell.host().source().vegetation_wind {
+            handle.set([x, z]);
+        }
     }
 
     /// Set the authored camera position for a cloud capture.

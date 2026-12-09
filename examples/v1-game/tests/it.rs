@@ -26,3 +26,4 @@ mod sprite_scene_3d_control;
 mod surface_gpu;
 mod temporal_volume_gpu;
 mod terrain_bank;
+mod vegetation_canopy;

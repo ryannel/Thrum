@@ -793,6 +793,13 @@ fn prepare_parameters(
         host.set_camera_pitch(pitch)?;
         host.set_camera_yaw(yaw)?;
     }
+    if matches!(&cloud_take, Some(cloud_take::Take::VegetationRidgeWalk)) {
+        let (eye, pitch, yaw) = crate::vegetation::ridge::ridge_walk(0.0);
+        let host = driver.host_mut();
+        crate::host::set_haze_eye(host, eye, true)?;
+        host.set_camera_pitch(pitch)?;
+        host.set_camera_yaw(yaw)?;
+    }
     let day_take = matches!(&cloud_take, Some(cloud_take::Take::Day));
     let settle_ground =
         crate::content::launch_value("THRUM_CAPTURE_SETTLE_GROUND").as_deref() == Ok("1");
@@ -1668,10 +1675,12 @@ fn write_runtime_report(
     if let Some(stats) = &driver.game().0.vegetation_content
         && let Ok(stats) = stats.lock()
     {
-        result["vegetation"] = crate::vegetation::report(
+        result["vegetation"] = crate::vegetation::report_with_extras(
             &stats,
             driver.host().scene_camera().map(crate::SceneCamera::eye),
             driver.host().camera_orientation(),
+            driver.host().source().vegetation_water.as_ref(),
+            driver.host().source().vegetation_wind.as_ref(),
         );
     }
     if setup.clouds != crate::CloudSelection::Off {

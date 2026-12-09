@@ -733,6 +733,30 @@ fn attach_selected(
         host.source_mut().forest = Some(forest);
         return Ok(Some(stats));
     }
+    if scene.as_deref() == Ok("vegetation") {
+        let path = launch_value("THRUM_VEGETATION_PATH").unwrap_or_else(|_| "cutout".into());
+        let wind = launch_value("THRUM_VEGETATION_WIND").unwrap_or_else(|_| "crosswind".into());
+        if crate::vegetation::ridge::is_wp2_mode(&path) {
+            let prepared =
+                crate::vegetation::ridge::prepare(std::path::PathBuf::from(store).into(), &path, &wind)?;
+            let assets = configure(prepared.assets)?;
+            let stats = assets.stats();
+            host.source_mut().vegetation_wind = Some(prepared.wind);
+            let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
+                if let Some((water, report)) = prepared.water {
+                    host.source_mut().vegetation_water = Some(report);
+                    Box::new(thrum_render::contribution::SceneContributions::new(vec![
+                        Box::new(assets),
+                        Box::new(water),
+                    ]))
+                } else {
+                    Box::new(assets)
+                };
+            host.set_game_contribution(contribution)?;
+            host.set_scene_camera(prepared.camera)?;
+            return Ok(Some(stats));
+        }
+    }
     let (camera, assets) = match scene.as_deref() {
         Ok("vegetation") => {
             let path = launch_value("THRUM_VEGETATION_PATH").unwrap_or_else(|_| "cutout".into());

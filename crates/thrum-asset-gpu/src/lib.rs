@@ -82,7 +82,14 @@ pub use material::{
     ReloadTiming,
 };
 mod foliage;
-pub use foliage::{FoliageBatch, FoliageCoverage, FoliageDraws, FoliageInstance};
+pub use foliage::{
+    CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError, DerivedPlant,
+    DerivedStand, DetailThresholds, ExclusionBand, FoliageBatch, FoliageCoverage,
+    FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageViewDraws, FoliageWind,
+    MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind, PlantingSample,
+    SeededStandConfig, derive_placements, plant_phase, projected_height_px, select_detail,
+    select_octahedral_triangle, wind_displacement_bound,
+};
 pub use placement::{MeshPlacement, PlacementError, PlacementFault};
 pub use staging::{COPY_UNIT, STAGING_CHUNKS};
 
@@ -288,6 +295,12 @@ pub struct CookedConfig {
     /// Additional sampled products, resident under the same publication and upload budget.
     pub leased: Vec<LeaseRequest>,
     foliage_coverage: FoliageCoverageReplay,
+    /// Shared committed wind source for all foliage geometry and impostor batches.
+    pub foliage_wind: Option<FoliageWind>,
+    /// Diagnostic toggle that bypasses foliage frustum and caster culling for boundary witnesses.
+    pub foliage_culling_bypassed: bool,
+    /// Far-crown octahedral impostor batches, sharing leased colour/data atlases across views.
+    pub crown_impostors: Vec<CrownImpostorBatch>,
     sheet_leases: std::collections::BTreeSet<String>,
     font_leases: std::collections::BTreeSet<String>,
     font_scale: FontScale,
@@ -344,6 +357,9 @@ impl CookedConfig {
             retired_loaders: None,
             leased: Vec::new(),
             foliage_coverage: FoliageCoverageReplay::Disabled,
+            foliage_wind: None,
+            foliage_culling_bypassed: false,
+            crown_impostors: Vec::new(),
             sheet_leases: std::collections::BTreeSet::new(),
             font_leases: std::collections::BTreeSet::new(),
             font_scale: FontScale::default(),
@@ -939,6 +955,36 @@ impl CookedAssets {
                 }
             }
         }
+        for (impostor_index, batch) in config.crown_impostors.iter().enumerate() {
+            let [x, z] = batch.wind;
+            if batch.colour_atlas.is_empty()
+                || batch.data_atlas.is_empty()
+                || batch.instances.is_empty()
+                || batch.instances.len() > 65_536
+                || !x.hypot(z).is_finite()
+                || x.hypot(z) > MAX_WIND_SPEED_MPS
+                || batch
+                    .instances
+                    .iter()
+                    .any(|plant| plant.placement().check(impostor_index).is_err())
+            {
+                return Err(PlacementError {
+                    index: config.meshes.len() + impostor_index,
+                    mesh: batch.species.clone(),
+                    fault: PlacementFault::InvalidFoliage,
+                });
+            }
+            for atlas_name in [&batch.colour_atlas, &batch.data_atlas] {
+                if !config.leased.iter().any(|request| {
+                    request.name == *atlas_name && request.dimension == wgpu::TextureDimension::D2
+                }) {
+                    config.leased.push(LeaseRequest {
+                        name: atlas_name.clone(),
+                        dimension: wgpu::TextureDimension::D2,
+                    });
+                }
+            }
+        }
         for (index, placement) in config.skinned.iter().enumerate() {
             placement.geometry.check(config.meshes.len() + index)?;
         }
@@ -1478,7 +1524,9 @@ impl SceneContribution for CookedAssets {
     }
 
     fn secondary_views_enabled(&self) -> bool {
-        !self.config.meshes.is_empty() || !self.config.skinned.is_empty()
+        !self.config.meshes.is_empty()
+            || !self.config.skinned.is_empty()
+            || !self.config.crown_impostors.is_empty()
     }
 
     fn encode_secondary_upload(
@@ -1491,6 +1539,9 @@ impl SceneContribution for CookedAssets {
             live.secondary_views.extend_from_slice(views);
             if let Some(pipelines) = &live.pipelines {
                 pipelines.stage_views(views);
+                if let Some(bound) = live.drawn() {
+                    pipelines.stage_secondary_foliage(bound, views);
+                }
             }
             live.sample_skins(frame);
         }
@@ -1528,6 +1579,7 @@ impl SceneContribution for CookedAssets {
     fn draw_stages(&self) -> Vec<thrum_render::contribution::SceneDrawStage> {
         if self.config.meshes.is_empty()
             && self.config.skinned.is_empty()
+            && self.config.crown_impostors.is_empty()
             && self.config.volume.is_none()
             && self.config.rows.is_none()
         {
@@ -1978,8 +2030,13 @@ impl SceneContribution for CookedAssets {
             stats.mesh_stage_draws = stages;
             stats.indexed_indirect_draws = indirect;
             stats.indexed_direct_draws = direct;
-            stats.foliage_draws = foliage.map(|(draws, _)| draws);
-            stats.foliage_coverage = foliage.and_then(|(_, coverage)| coverage);
+            if let Some((draws, coverage)) = foliage {
+                stats.foliage_draws = Some(draws);
+                stats.foliage_coverage = coverage;
+            } else {
+                stats.foliage_draws = None;
+                stats.foliage_coverage = None;
+            }
             stats.meshlet_compute_cull = compute;
             #[cfg(feature = "draw-probe")]
             stats
