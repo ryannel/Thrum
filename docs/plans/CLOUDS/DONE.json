@@ -2342,7 +2342,7 @@
     {
       "id": "WP39",
       "name": "Sunlight picks out crowns, rims and sheltered cores over the valley",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no.",
       "items": [
         {
@@ -2352,7 +2352,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP39/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP39-review.md"
         },
         {
@@ -2362,7 +2362,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP39/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP39-review.md"
         },
         {
@@ -2371,40 +2371,13 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP39/WP39.3.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP39-review.md",
           "ask": "On one exposed shoulder and its neighbouring recess, compare fixed-exposure current cloud light, cloud after aerial composition, and final display. Does the difference follow the Sun and path through the same density? Inspect the shadow-only receiver and the view/ground handover for single attenuation and ordered transport. Record the direct-light lookup and update cost alongside the whole view on both targets."
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Metal low-Sun and sunset banks show a 360-degree uniform rim halo and two-tone cel-shaded bands",
-          "item": "WP39.1",
-          "repeat": false
-        },
-        {
-          "name": "Metal civil twilight loses internal cloud depth and turns distant horizon banks into glowing cyan-cream cutouts",
-          "item": "WP39.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome low-Sun and sunset banks show a 360-degree uniform rim halo and two-tone cel-shaded bands",
-          "item": "WP39.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome civil twilight loses internal cloud depth and turns distant horizon banks into glowing cyan-cream cutouts",
-          "item": "WP39.2",
-          "repeat": false
-        },
-        {
-          "name": "WP39.3 probes legacy Puffs instead of valley_plume, omits Chrome GPU pass timings, and leaves an unattenuated ambient floor",
-          "item": "WP39.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP29",

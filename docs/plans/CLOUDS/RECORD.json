@@ -3927,7 +3927,7 @@
         {
           "verdict": "fail",
           "commit": "35ac378ad865b42e2c1ba5f81c515b3dde04ea1e",
-          "review": ".orchestrate/evidence/CLOUDS/WP39-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP39-review-1.md",
           "items": {
             "WP39.1": "fail",
             "WP39.2": "fail",
@@ -3974,6 +3974,30 @@
             "turns": 1
           },
           "at": "2026-12-09T15:57:26Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "326bf741f8c9f020605aff9312f9140ebc931162",
+          "review": ".orchestrate/evidence/CLOUDS/WP39-review.md",
+          "items": {
+            "WP39.1": "pass",
+            "WP39.2": "pass",
+            "WP39.3": "pass"
+          },
+          "summary": "`WP39` **passes** on Mac Metal (`WP39.1`), Portable Chrome WebGPU (`WP39.2`), and the shared optical-path inspection (`WP39.3`). Built and replayed independently from clean checkout `326bf741f8c9` (builder commit `4805637ac053`, `form_digest = f86872c3dbe1085858ff06bbeab10bddd6eb78452a83dcd8e93d7672ffd6d5d9`) across 18 unmarked `1920\u00d71080` T2 `realtime` takes (10 Mac Metal + 8 Portable Chrome WebGPU, all `overload_events = 0` and `timestamp_clamps = 0`), the valley sky reads at player size as a plausible shipped high-end game cloudscape from noon through `10\u00b0`, sunset, and civil twilight, with warm sunward shoulders grading into cool sheltered recesses, thin Sun-facing rims free of 360\u00b0 halos or cel-shaded contours, deep 3D twilight billow volume, and warm receding distant horizon banks. All five Must Fix findings from review 1 are verified resolved, the production `valley_plume` GPU stage probe confirms consistent Sun optical-depth ordering across pre-air, post-air, and final display stages (`2.39\u00d7 / 2.08\u00d7` at `10\u00b0`; `1.98\u00d7 / 1.83\u00d7` at `1\u00b0` sunset), and two-target GPU pass timings are on record.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 30683024,
+            "output": 112144,
+            "turns": 1
+          },
+          "at": "2026-12-09T17:58:49Z"
         }
       ],
       "authorised": {
@@ -4002,6 +4026,13 @@
           "output": 540786,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "326bf741f8c9f020605aff9312f9140ebc931162",
+        "review": ".orchestrate/evidence/CLOUDS/WP39-review.md",
+        "checked": "ec69446f071ebba2c557391ee0ec053ae211f5b4",
+        "at": "2026-12-09T17:58:49Z"
       }
     },
     "WP40": {
