@@ -4,25 +4,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
-    "commit": "8a9df466c6036001921783b832b1d2926f44f267",
-    "hash": "3169c4a751f33c93de63f0c2cae0b4b4cf25bbb017ad4c4cd494426f2bdabe4b",
+    "commit": "60c31e73cb9b22be51d22eea33f627a5990c8ac6",
+    "hash": "500273c9544425ed6bcdf162d5131a628e36a53300377e4671c4304d30a6ee30",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 9186897,
-      "output": 82986,
+      "input": 53070,
+      "cached": 524980,
+      "output": 10969,
+      "cost_usd": 0.748848,
       "turns": 1
     },
-    "at": "2026-12-08T04:15:46Z",
-    "items_owed": [
-      "WP8"
-    ]
+    "at": "2026-12-09T20:07:21Z"
   },
   "work_packages": {
     "WP0": {
@@ -951,6 +951,29 @@
       "at": "2026-12-05T13:03:08Z",
       "items_owed": [
         "WP7"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-8.md",
+      "commit": "8a9df466c6036001921783b832b1d2926f44f267",
+      "hash": "3169c4a751f33c93de63f0c2cae0b4b4cf25bbb017ad4c4cd494426f2bdabe4b",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 9186897,
+        "output": 82986,
+        "turns": 1
+      },
+      "at": "2026-12-08T04:15:46Z",
+      "items_owed": [
+        "WP8"
       ]
     }
   ],
