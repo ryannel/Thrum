@@ -370,6 +370,10 @@ fn neutral_material_record(material: &CookedMaterial) -> crate::records::Materia
 
 impl Pipelines {
     /// Pipelines for the scene surface and its cooked contribution.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one-time generation pipeline assembly across mesh, skin, foliage and impostor layouts"
+    )]
     pub(crate) fn new(
         surface: &SceneSurface<'_>,
         target: &mut Target,
@@ -849,46 +853,8 @@ impl Pipelines {
             .as_ref()
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
-        let mut impostors = Vec::new();
-        let mut resident_atlas_bytes = 0_u64;
-        if let Some(impostor_pipelines) = &self.impostor {
-            let mut counted_leases = std::collections::BTreeSet::new();
-            for (batch_cfg, &(colour_lease, data_lease)) in
-                config.crown_impostors.iter().zip(&self.impostor_leases)
-            {
-                if counted_leases.insert(colour_lease) {
-                    resident_atlas_bytes += set.leased[colour_lease].3.bytes;
-                }
-                if counted_leases.insert(data_lease) {
-                    resident_atlas_bytes += set.leased[data_lease].3.bytes;
-                }
-                let material_buffer = self.buffer(
-                    "crown impostor material",
-                    size_of::<crate::records::Material>() as u64,
-                    wgpu::BufferUsages::STORAGE,
-                );
-                let record = neutral_material_record(&CookedMaterial {
-                    base_colour: batch_cfg.colour_factor,
-                    roughness: batch_cfg.roughness,
-                    metalness: 0.0,
-                });
-                self.queue
-                    .write_buffer(&material_buffer, 0, bytemuck::bytes_of(&record));
-                let material =
-                    self.material_entries(&material_buffer, &self.defaults[1], &self.defaults[0]);
-                let bound_impostor = impostor_pipelines.bind(
-                    self,
-                    batch_cfg,
-                    &set.leased[colour_lease].3.view,
-                    &set.leased[data_lease].3.view,
-                    &material,
-                );
-                if let Some(bounds) = bound_impostor.caster_bounds() {
-                    shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
-                }
-                impostors.push(bound_impostor);
-            }
-        }
+        let (impostors, resident_atlas_bytes) =
+            self.bind_impostors(set, config, &mut shadow_bounds);
         Bound {
             skins: self.bind_skins(set, skinned),
             meshes,
@@ -903,6 +869,56 @@ impl Pipelines {
             draw_counts,
             indirect_meshlets,
         }
+    }
+
+    fn bind_impostors(
+        &self,
+        set: &ResidentSet,
+        config: &crate::CookedConfig,
+        shadow_bounds: &mut Option<ShadowBounds>,
+    ) -> (Vec<foliage::impostor::BoundImpostorBatch>, u64) {
+        let mut impostors = Vec::new();
+        let mut resident_atlas_bytes = 0_u64;
+        let Some(impostor_pipelines) = &self.impostor else {
+            return (impostors, resident_atlas_bytes);
+        };
+        let mut counted_leases = std::collections::BTreeSet::new();
+        for (batch_cfg, &(colour_lease, data_lease)) in
+            config.crown_impostors.iter().zip(&self.impostor_leases)
+        {
+            if counted_leases.insert(colour_lease) {
+                resident_atlas_bytes += set.leased[colour_lease].3.bytes;
+            }
+            if counted_leases.insert(data_lease) {
+                resident_atlas_bytes += set.leased[data_lease].3.bytes;
+            }
+            let material_buffer = self.buffer(
+                "crown impostor material",
+                size_of::<crate::records::Material>() as u64,
+                wgpu::BufferUsages::STORAGE,
+            );
+            let record = neutral_material_record(&CookedMaterial {
+                base_colour: batch_cfg.colour_factor,
+                roughness: batch_cfg.roughness,
+                metalness: 0.0,
+            });
+            self.queue
+                .write_buffer(&material_buffer, 0, bytemuck::bytes_of(&record));
+            let material =
+                self.material_entries(&material_buffer, &self.defaults[1], &self.defaults[0]);
+            let bound_impostor = impostor_pipelines.bind(
+                self,
+                batch_cfg,
+                &set.leased[colour_lease].3.view,
+                &set.leased[data_lease].3.view,
+                &material,
+            );
+            if let Some(bounds) = bound_impostor.caster_bounds() {
+                *shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
+            }
+            impostors.push(bound_impostor);
+        }
+        (impostors, resident_atlas_bytes)
     }
 
     fn bind_skins(

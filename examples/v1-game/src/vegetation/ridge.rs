@@ -551,7 +551,6 @@ fn populate_forest_stand(
 fn camera_for_mode(mode: &str) -> Result<SceneCamera, String> {
     let make = |eye: [f32; 3], target: [f32; 3], fov_deg: f32| {
         SceneCamera::perspective(eye, target, fov_deg.to_radians(), 0.15, 260.0)
-            .map_err(|e| e.to_string())
     };
     match mode {
         "inside-stand" | "inside-stand-off" => {

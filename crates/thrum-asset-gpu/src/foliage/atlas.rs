@@ -248,7 +248,7 @@ mod tests {
                 up,
                 extent_m: [5.0, 10.0],
                 depth_m: [-3.0, 3.0],
-                tile: [(i as u32) * 64, 0, 64, 64],
+                tile: [u32::try_from(i).expect("6 faces") * 64, 0, 64, 64],
             })
             .collect();
         let triangles = vec![

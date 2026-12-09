@@ -149,7 +149,8 @@ fn wp2_4_skipped_acquisition_reprojects_to_retained_a_and_invalidates_impostor_e
     let retained_time = pending_time.take(); // submitted()
 
     // Frame B skipped acquisition (staged then discarded, submitted() NOT called):
-    let _discarded = Some(t_b);
+    let skipped_b = Some(t_b);
+    assert_ne!(skipped_b, retained_time);
     assert_eq!(retained_time, Some(t_a));
 
     // Frame C uses retained A as history:

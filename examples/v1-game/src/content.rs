@@ -666,6 +666,10 @@ fn selected_interface(enabled: bool) -> Result<(Option<u8>, Option<u32>), String
     ))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "central scene selector dispatching proving-ground modes"
+)]
 fn attach_selected(
     host: &mut Host,
     path: thrum_asset_gpu::CookedDrawPath,

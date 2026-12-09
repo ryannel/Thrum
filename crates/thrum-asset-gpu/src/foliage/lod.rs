@@ -32,7 +32,7 @@ impl FoliageWind {
     /// Read the current committed horizontal wind vector in world m/s.
     #[must_use]
     pub fn get(&self) -> [f32; 2] {
-        self.0.lock().map(|guard| *guard).unwrap_or([0.0, 0.0])
+        self.0.lock().map_or([0.0, 0.0], |guard| *guard)
     }
 }
 
@@ -41,7 +41,7 @@ fn clamp_wind([x, z]: [f32; 2]) -> [f32; 2] {
         return [0.0, 0.0];
     }
     let speed = x.hypot(z);
-    if speed > MAX_WIND_SPEED_MPS && speed > 0.0 {
+    if speed > MAX_WIND_SPEED_MPS {
         let s = MAX_WIND_SPEED_MPS / speed;
         [x * s, z * s]
     } else {
@@ -63,6 +63,10 @@ pub enum CrownDetail {
 }
 
 /// Projected-height thresholds (in viewport pixels) with hysteresis and bounded overlap.
+#[expect(
+    clippy::struct_field_names,
+    reason = "explicit _px units distinguish screen-space thresholds from metre extents"
+)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DetailThresholds {
     /// Projected height (px) above which full geometry is selected.
@@ -178,29 +182,22 @@ pub fn select_detail(
 ) -> CrownDetail {
     let h = thresholds.hysteresis_px;
     match previous {
-        Some(CrownDetail::Full) => {
-            if proj_px >= thresholds.full_px - h {
-                return CrownDetail::Full;
-            }
+        Some(CrownDetail::Full) if proj_px >= thresholds.full_px - h => return CrownDetail::Full,
+        Some(CrownDetail::Impostor) if proj_px < thresholds.transition_low_px + h => {
+            return CrownDetail::Impostor;
         }
-        Some(CrownDetail::Impostor) => {
-            if proj_px < thresholds.transition_low_px + h {
-                return CrownDetail::Impostor;
-            }
-        }
-        Some(CrownDetail::Transition) => {
+        Some(CrownDetail::Transition)
             if proj_px >= thresholds.transition_low_px - h
-                && proj_px < thresholds.transition_high_px + h
-            {
-                return CrownDetail::Transition;
-            }
+                && proj_px < thresholds.transition_high_px + h =>
+        {
+            return CrownDetail::Transition;
         }
-        Some(CrownDetail::Reduced) => {
-            if proj_px >= thresholds.transition_high_px - h && proj_px < thresholds.full_px + h {
-                return CrownDetail::Reduced;
-            }
+        Some(CrownDetail::Reduced)
+            if proj_px >= thresholds.transition_high_px - h && proj_px < thresholds.full_px + h =>
+        {
+            return CrownDetail::Reduced;
         }
-        None => {}
+        _ => {}
     }
 
     if proj_px >= thresholds.full_px {
