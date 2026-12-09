@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-24 of 46 modules done · 21 in progress · 1 to come
+25 of 46 modules done · 20 in progress · 1 to come
 
 ### Needs you now
 
@@ -342,7 +342,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Banks, clearings and wisps keep their shape as the player turns and walks (CLOUDS WP38): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP38-review.md)
 - From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14): Ready for Review · [plan](RIVERS/PLAN.md)
 - The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there (GAME-SPLIT WP4): In Progress · [plan](GAME-SPLIT/PLAN.md)
-- A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3): Ready for Review · [plan](MESH-SHADING/PLAN.md)
 - A game's tools work in a match, and set its network conditions (GAME-SDK WP31): In Progress · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Watch rain cross the ground and leave it wet (ENVIRONMENT WP2): In Progress · [plan](ENVIRONMENT/PLAN.md) · [latest review](../../.orchestrate/evidence/ENVIRONMENT/WP2-review.md)
@@ -350,6 +349,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3), 9 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP3-review.md)
 - The valley GPU tail has a measured repair target at 67% output (V1-FRAME-COST WP9), 8 Dec · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP9-review.md)
 - A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7), 8 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 - Repeat failures reach their owners with evidence and the queue cost is measured (GATE-TIME WP33), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP33-review.md)
@@ -471,7 +471,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 | Done 24 Nov |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | WP4 of 5 · In Progress |
 | 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, and props are grounded by ray-traced ambient occlusion; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close | WP6 of 7 · Blocked: Needs Access |
-| 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close | WP3 of 3 · Ready for Review |
+| 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close | Done 9 Dec |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP5 of 33 · Parked |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
