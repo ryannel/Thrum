@@ -688,7 +688,7 @@
     {
       "id": "WP14",
       "name": "From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "WP7.7's accepted look, kept: Sea of Thieves' underwater bar (WATERS WP15) and Red Dead Redemption 2's clear stream water for the surface seen from beneath in a shallow pool. The light it reflects comes only from the sources WATERS' design names.",
       "items": [
         {
@@ -698,16 +698,16 @@
           "ask": "Is `examples/water/tests/lens_review/optical_sources.rs` unchanged from `91835fc77`, with no case of `lens_gpu` removed, ignored or loosened? In `underside_light`, does every term of the reflected light outside the window come from a registered body, the gather or `water_path`'s own light, with no constant bed colour and none scaled by the map's bed depth?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP14/README.md#wp141; .orchestrate/evidence/RIVERS/WP14/WP14-check.log; .orchestrate/evidence/RIVERS/WP14/short-gpu-proof.json"
         },
         {
           "id": "WP14.2",
           "statement": "WP7.7's look holds after the repair. Under the stream's pool behind the sill and the river's lower pool, each between 1.2 m and 1.4 m deep, the surface overhead outside Snell's window is whole: no bright rectangle that follows the viewport, no dark void or side bars around it, and no horizontal bands. Record: T2 `realtime` dive sequences in both pools on Metal.",
           "inspect": "T2 `realtime` sequences on Metal diving in the stream's pool behind the sill and in the river's lower pool, from 0.45 m above the surface to 0.35 m under it, then pitching up to Snell's window and down to the bed, as WP7.7's were taken. Watch each whole sequence at 1\u00d7 before opening a still. 1. Seen as a player sees it, does each dive read as continuous water from air to bed, at Sea of Thieves' underwater bar and Red Dead Redemption 2's clear stream water? 2. Looking up and level from under water, is the surface outside Snell's window one continuous underside, with no bright rectangle or trapezium whose edges follow the viewport? 3. Is it free of a dark void, dark side bars and horizontal scanline bands? 4. As the camera pitches, does what the underside reflects change smoothly, with nothing that appears or vanishes at the edge of the screen? 5. Do the bed and bank still show through the water, and is Snell's window still crisp?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP14/README.md#wp142; .orchestrate/evidence/RIVERS/WP14/dive-captures/stream_pool_dive.mp4; .orchestrate/evidence/RIVERS/WP14/dive-captures/river_pool_dive.mp4; .orchestrate/evidence/RIVERS/WP14/dive-captures/wp7-capture.json",
           "verdict": "",
           "review": ""
         }

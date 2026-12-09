@@ -719,3 +719,14 @@
   The bisect named `ENVIRONMENT` WP2 (`552d98c77`), which failed only on its own `device_recipe` test, since fixed; the raised-bed
   test first fails with WP7's `63045e19b`. Run at `91835fc77`: fails as recorded; with `bed_fallback` zeroed in `underside_light` it
   passes. Planned WP14 to restore `WATERS`' three-source rule and keep WP7.7's look from the gather; `main` stays red on `gpu-tests` until it merges.
+
+- 2026-12-09 WP14 built ([evidence](../../../.orchestrate/evidence/RIVERS/WP14/README.md)). Replaced WP7's constant
+  `bed_fallback` and `bank`-scaled `bed_weight` in `crates/thrum-water/src/underwater.wgsl` (`underside_light`) with
+  `gathered_bed_light`, which estimates the unseen bed's underwater-lit radiance from 6 fixed lower-viewport taps of
+  submerged, non-registered opaque geometry in the existing whole-screen gather, weighted by gather coverage (returning
+  zero when the gather has no submerged opaque geometry). Verified on M3 Max Metal: all 28/28 `water-scene::lens_gpu`
+  cases pass (`examples/water/tests/lens_review/optical_sources.rs` unchanged from `91835fc77`), `./dev gpu-tests --short`
+  passes, `THRUM_MERGE_VERIFY=1 ./dev check` passes, and T2 `realtime` dive sequences in both `stream_pool` and
+  `river_pool` show a continuous underside free of viewport rectangles, dark voids, dark side bars and horizontal bands.
+  Not measured separately: per-pass underwater GPU timing (no new pass, target or view added; 6 uniform-address gather
+  taps in the existing underside fragment shader).
