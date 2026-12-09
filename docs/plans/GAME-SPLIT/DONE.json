@@ -207,7 +207,7 @@
     {
       "id": "WP4",
       "name": "The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there",
-      "status": "ready_for_review",
+      "status": "done",
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -269,7 +269,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         },
         {
@@ -296,25 +296,7 @@
           "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md"
         }
       ],
-      "diagnosed_for_planner_finding": true,
-      "findings": [
-        {
-          "name": "v1-game/scripts/game.py culling --exit runs exit_row instead of the Direct culling equivalence oracle",
-          "item": "WP4.5",
-          "different": "The earlier missing subcommand and bare-check bugs were fixed; culling --exit is now parsed and forwarded, but v1-game/scripts/game.py implements it by calling exit_row instead of comparing Direct, Frustum, Occlusion and DirectControl.",
-          "repeat": false
-        },
-        {
-          "name": "scripts/run_v1_showcase.py moving crashes on undefined THRESHOLDS",
-          "item": "WP4.5",
-          "different": "The moving subcommand was restored to scripts/run_v1_showcase.py, but THRESHOLDS was omitted when copying it back, raising NameError at line 593.",
-          "repeat": false
-        },
-        {
-          "name": "scripts/game_gate.py skips building games that have scripts/game.py and records build_exit_code 0",
-          "repeat": false
-        }
-      ]
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP5",

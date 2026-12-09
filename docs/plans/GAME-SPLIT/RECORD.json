@@ -507,7 +507,7 @@
         {
           "verdict": "fail",
           "commit": "1f427aa0ce1ac4407100265fa1a86702220557bb",
-          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review-2.md",
           "items": {
             "WP4.1": "pass",
             "WP4.2": "pass",
@@ -549,6 +549,37 @@
             "turns": 1
           },
           "at": "2026-12-09T16:34:41Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "c29c51294642816fda4efe1bcc25edb569e2cff2",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass"
+          },
+          "summary": "`GAME-SPLIT` WP4 **passes**: all seven items pass and no Must Fix remains. The builder's fix commit `e74051ac4eed` resolves the three Must Fixes from the previous review. `culling --exit` in the games repository now runs the four-arm `Direct` equivalence oracle, and I ran it through the gate myself on `mac-metal` and `chrome-webgpu`, where both passed. `moving` has `THRESHOLDS` again, and `game_gate.py` once more checks that the game compiles before it runs `scripts/game.py`, exiting 6 when it doesn't.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 99074,
+            "cached": 2688704,
+            "output": 17157,
+            "cost_usd": 1.673209,
+            "turns": 1
+          },
+          "at": "2026-12-09T19:53:28Z"
         }
       ],
       "authorised": {
@@ -577,6 +608,13 @@
           "output": 4552325,
           "turns": 13
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c29c51294642816fda4efe1bcc25edb569e2cff2",
+        "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md",
+        "checked": "e74051ac4eed5ccf58ba04d19e18bddba527ed3a",
+        "at": "2026-12-09T19:53:28Z"
       }
     },
     "WP5": {
