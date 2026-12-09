@@ -1,6 +1,25 @@
 {
   "module": "ANIMATION",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/ANIMATION/design-review.md",
+    "commit": "17a88cedc5034b39abb6dbac65532a08b8e78532",
+    "hash": "3269afe3c0cfc8508e79fcfd31e4f79744923511faa9cec3a106dcb2b915ac42",
+    "by": "review",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
+    "path": "headless",
+    "usage": {
+      "input": 0,
+      "cached": 15533556,
+      "output": 134296,
+      "turns": 1
+    },
+    "at": "2026-12-09T17:51:35Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "6e0a78ec0436e7052376b17656c598f97859d3d190f419e1aa53b504c3fa474e",
