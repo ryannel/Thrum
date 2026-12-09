@@ -509,6 +509,28 @@
         "by": "plan",
         "task": "The design review of GAME-SPLIT at .orchestrate/evidence/GAME-SPLIT/design-review.md asked for changes, with its 1 Must ",
         "at": "2026-12-09T08:11:41Z"
+      },
+      "ready_for_review": {
+        "commit": "bd65b214e87f37b766d53640981e65ab070fd673",
+        "checked": "72e1db133fcd178b229f0f048fa32ea5f247da4a",
+        "at": "2026-12-09T16:17:16Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 783322778,
+          "output": 2578505,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 1173544578,
+          "output": 4043289,
+          "turns": 12
+        }
       }
     },
     "WP5": {
