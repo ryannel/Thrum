@@ -648,15 +648,6 @@
         "checked": "6bb1aa28bd10c9558978de94bd72ca52e15b1378",
         "at": "2026-12-08T07:12:38Z"
       }
-    },
-    "WP8": {
-      "definitions": "05f456dc85ef0e9387653aa8d6496913a21ae5b12d45fbf6ba95be3f8e46807a",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "Owner (9 Dec): \"The display never turns off now. It should unlock when needed but it's not good for it to be on 24/7.\" C",
-        "at": "2026-12-09T20:04:27Z"
-      }
     }
   },
   "tasks": [
@@ -707,11 +698,15 @@
     {
       "task": "Owner (9 Dec): \"The display never turns off now. It should unlock when needed but it's not good for it to be on 24/7.\" Cause, found by the lead: AGENTS.md tells agents to wake the display and hold it awake (caffeinate -d -i / caffeinate -u) for any work that needs the screen, and about 27 scripts under scripts/ do the same (background_launch.py, check_background_windows.py, cloud_cadence_capture.py, exact_images_dispatch.py, game_sdk_proof.py, sdk_outside_game.py and others). pmset logs 100 to 450 caffeinate wakes an hour all day, so the 2-minute display sleep never happens while builders capture.\n\nPlan the fix as a work package placed first in the module that owns unattended Mac windows and capture (PLATFORM-RUNTIME-MAC unless another module owns it more clearly). Done means: (1) it is measured, not assumed, which kinds of run need the built-in panel awake: the built-in panel cadence sittings certainly do; whether temporary virtual-display windows, offscreen engine captures, headless Chrome, and screencapture of a virtual display work while the built-in panel sleeps is to be proved on this Mac; (2) one shared helper decides when to wake and hold the panel, used by every script, and holds it only for the run that needs it; (3) runs that do not need the panel never wake it; (4) AGENTS.md says the same in a short rule, replacing today's \"wake it and hold it awake for that work\"; (5) a check shows a normal builder hour with captures leaves the panel free to sleep between panel sittings. Keep the never-locked guidance: the Mac never locks and agents never ask the owner to unlock.",
       "at": "2026-12-09T20:04:27Z"
+    },
+    {
+      "task": "Owner (9 Dec) said the display-sleep work package is overthinking it. The lead fixed it directly on main in f8f41aedf: AGENTS.md now says let the display sleep and wake it only for built-in panel work or a stalled run, and background_launch.py no longer wakes the display. Remove WP8 (\"The built-in panel sleeps while builders capture...\") from PLATFORM-RUNTIME-MAC entirely: its PLAN, DONE and DESIGN entries. No replacement work package.",
+      "at": "2026-12-09T20:43:01Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T20:04:27Z"
+    "at": "2026-12-09T20:43:01Z"
   },
   "design_history": [
     {
