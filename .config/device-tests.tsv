@@ -2555,8 +2555,6 @@ v1-game::it	sprite_scene_3d_control::v1_game_3d_graphs_match_before_sprite_prepa
 v1-game::it	surface_gpu::surface_pass_letterboxes_and_preserves_sdr_bytes_across_srgb_formats	device	workspace	examples/v1-game/tests/surface_gpu.rs
 v1-game::it	surface_gpu::unavailable_surface_drops_only_views_and_resize_reuses_preparation	device	workspace	examples/v1-game/tests/surface_gpu.rs
 v1-game::it	temporal_volume_gpu::metal_cooked_volume_w3_uses_production_forward_reactive_attachment	device	workspace	examples/v1-game/tests/temporal_volume_gpu.rs
-v1-game::it	terrain_bank::dressed_bend_transect_mist_refresh_and_bounds	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
-v1-game::it	terrain_bank::folded_bank_cell_preserves_dry_centre_and_cross_section	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
 v1-game::mesh_stage_gpu	metal::cull_equal	device	manual:v1-game:draw-probe:mesh_stage_gpu	examples/v1-game/tests/mesh_stage_gpu/metal.rs
 v1-game::mesh_stage_gpu	metal::eligibility	device	manual:v1-game:draw-probe:mesh_stage_gpu	examples/v1-game/tests/mesh_stage_gpu/metal.rs
 v1-game::mesh_stage_gpu	metal::lifecycle	device	manual:v1-game:draw-probe:mesh_stage_gpu	examples/v1-game/tests/mesh_stage_gpu/metal.rs
@@ -2687,8 +2685,8 @@ water-scene::cloud_shade_gpu	cloud_factor_is_linear_in_direct_sun_and_keeps_sky_
 water-scene::cloud_shade_gpu	the_foam_residual_at_half_sun_keeps_its_sky_term	device	workspace	examples/water/tests/cloud_shade_gpu.rs
 water-scene::clouds_ground_gpu	accepted_lake_stage_updates_the_weather_surface_at_a_held_tick	device	workspace	examples/water/tests/clouds_ground_gpu.rs
 water-scene::clouds_ground_gpu	the_advected_water_row_keeps_the_island_shore_in_world_space	device	workspace	examples/water/tests/clouds_ground_gpu.rs
-water-scene::clouds_sea_gpu	capture_selected_water_weather	cpu	workspace	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_sea_gpu	capture_selected_water_weather	device	target:script/cloud_cost.py	examples/water/tests/clouds_sea_gpu.rs
+water-scene::clouds_sea_gpu	capture_selected_water_weather	cpu	workspace	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_sea_gpu	sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport	device	workspace	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_selection_gpu	sea_weather_is_opt_in_and_submitted_after_water	device	workspace	examples/water/tests/clouds_selection_gpu.rs
 water-scene::controls	field_overlay_restores_the_same_submitted_water_when_disabled	device	workspace	examples/water/tests/controls.rs
@@ -2807,11 +2805,11 @@ water-scene::rain_mirror_gpu	the_lower_mirror_keeps_the_posts_foot_and_the_film_
 water-scene::rain_mirror_gpu	wet_yard_submits_distinct_mirror_planes	device	workspace	examples/water/tests/rain_mirror_gpu.rs
 water-scene::rain_selection_gpu	selected_yard_steps_without_changing_the_default_island	device	workspace	examples/water/tests/rain_selection_gpu.rs
 water-scene::rain_shade_gpu	a_wall_shadows_the_direct_sun_at_both_water_heights	device	workspace	examples/water/tests/rain_shade_gpu.rs
+water-scene::river_foam_gpu	chart_loss_makes_and_carries_whitewater_on_the_valley	device	workspace	examples/water/tests/river_foam_gpu.rs
+water-scene::river_foam_gpu	lowering_the_valley_gauge_reduces_foam_below_the_ledge	device	workspace	examples/water/tests/river_foam_gpu.rs
 water-scene::river_caustics_gpu	calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool	device	workspace	examples/water/tests/river_caustics_gpu.rs
 water-scene::river_controls_gpu	river_controls_preserve_pipelines_resources_and_foam	device	workspace	examples/water/tests/river_controls_gpu.rs
 water-scene::river_controls_gpu	river_parameter_file_and_typed_controls_round_trip	cpu	workspace	examples/water/tests/river_controls_gpu.rs
-water-scene::river_foam_gpu	chart_loss_makes_and_carries_whitewater_on_the_valley	device	workspace	examples/water/tests/river_foam_gpu.rs
-water-scene::river_foam_gpu	lowering_the_valley_gauge_reduces_foam_below_the_ledge	device	workspace	examples/water/tests/river_foam_gpu.rs
 water-scene::river_gpu	metal_map_samples_backwater_wetting_and_island_depths	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	sampled_chart_beside_a_hollows_body_draws_both_on_metal	device	workspace	examples/water/tests/river_gpu.rs
 water-scene::river_gpu	submitted_depth_follows_river_interiors_and_all_three_joins_in_swell	device	workspace	examples/water/tests/river_gpu.rs
