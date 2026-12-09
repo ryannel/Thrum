@@ -22,12 +22,12 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "55f9870e11011ebd28eb4fe0de7518ba30699d9e23b669315a881ceec44671cb",
+      "definitions": "733c0e15d9f7cf87b3be0fd2cb9fc4442d3c7073389f784a64477cca80bef228",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner request (9 Dec): decide what Thrum, as a modern and powerful game engine, should provide for game AI, and what sta",
-        "at": "2026-12-09T16:30:08Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+        "at": "2026-12-09T17:27:31Z"
       },
       "ends_stretch": true
     }
@@ -36,10 +36,14 @@
     {
       "task": "Owner request (9 Dec): decide what Thrum, as a modern and powerful game engine, should provide for game AI, and what stays as stand-alone code in the forest valley showcase. Today FAUNA gives reusable skeletal animation plus one seeded scene rule (deer waypoint/drink/cover, a bird crossing the skyline); nothing in the plans covers navigation, decision-making, perception, groups (flocks, herds, crowds) or responsive locomotion animation. SIM-3D only walks a character and stops it at walls; SIM-2D has a 2D crowd.\n\nResearch first, from primary sources: what current shipping engines and studio tech provide in this space, and what the state of the art is now (not what is merely old and common). Cover at least navigation (mesh generation over streamed terrain, pathfinding, local avoidance), decisions (behaviour trees, state trees, utility, planning, smart objects), perception and memory, large-population simulation and level of detail, flocking and herds, and animation that responds to motion (motion matching, procedural IK, learned controllers). Judge each against Thrum's goals in VISION.md: native-first, full use of each device's hardware (hardware-native decision), deterministic committed ticks (C03), the game SDK as the public surface, and proof-of-concept games in their own repos driving requirements (racer, swarm game, forest showcase).\n\nDeliver: (1) a short research record with sources; (2) a clear boundary statement, engine versus game/showcase code, with reasons; (3) the module(s) you propose, with designs and milestones in order, the first user each serves, and FAUNA's boundary revised to sit on them; (4) decisions only the owner can take, listed for the lead. Do not start building or reorder unrelated modules. The owner will approve the design before any build.",
       "at": "2026-12-09T16:30:08Z"
+    },
+    {
+      "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-09T17:27:31Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T16:30:08Z"
+    "at": "2026-12-09T17:27:31Z"
   }
 }
