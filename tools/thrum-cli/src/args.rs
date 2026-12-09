@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web] [--scene <name>] [--record <file>|--replay <file>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -17,6 +17,7 @@ pub(crate) enum Mode {
     #[default]
     Mac,
     Web,
+    Ios,
     Check,
     Shot,
     Offscreen,
@@ -110,11 +111,11 @@ pub(crate) fn parse(
                 game.mode = Mode::Check;
                 target_set = true;
             }
-            "--mac" | "--web" if !target_set && game.mode == Mode::Mac => {
-                game.mode = if option == "--web" {
-                    Mode::Web
-                } else {
-                    Mode::Mac
+            "--mac" | "--web" | "--ios" if !target_set && game.mode == Mode::Mac => {
+                game.mode = match option.as_str() {
+                    "--web" => Mode::Web,
+                    "--ios" => Mode::Ios,
+                    _ => Mode::Mac,
                 };
                 target_set = true;
             }

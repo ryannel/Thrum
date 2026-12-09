@@ -120,7 +120,10 @@ mod tests {
         assert_eq!(built.bounds, Rect::new(vec2(1, 0), vec2(15, 2)));
         assert_eq!(built.solids.len(), 2);
 
-        #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        ))]
         assert_eq!(copy.drawn_layers(&tiles).next().unwrap().1.sheet, "snow");
     }
 

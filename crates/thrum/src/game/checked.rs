@@ -56,7 +56,10 @@ impl Game {
         }
     }
 
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(super) fn start_authored(self, text: &str) -> Result<super::TestGame> {
         let value = self.authored_value(text)?;
         self.start(value, 0, super::DEFAULT_HISTORY)

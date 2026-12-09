@@ -1,11 +1,13 @@
 // platform-only tests: the allocation comparison submits frames on Metal.
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
 mod hosted;
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
 mod hosted_assets;
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(target_os = "macos")]
 mod mac;
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
 mod scene_entry;
 
 #[cfg(target_arch = "wasm32")]
@@ -53,9 +55,11 @@ impl Game {
         self.__require_rules_pass()?;
         #[cfg(target_os = "macos")]
         return mac::launch(self);
+        #[cfg(target_os = "ios")]
+        return ios::launch(self);
         #[cfg(target_arch = "wasm32")]
         return web::launch(self);
-        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
         Err(crate::Error::invalid(
             self.description.name,
             "this build has no game window on the current platform",

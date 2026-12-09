@@ -1,0 +1,439 @@
+use std::{
+    collections::BTreeMap,
+    ffi::OsStr,
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    process::Command,
+    thread,
+    time::Duration,
+};
+
+use crate::{
+    Result,
+    args::GameCommand,
+    catalog,
+    rules::{Cargo, has_kind, probe::messages, text},
+    source, tools_page,
+};
+
+use super::{Edits, Session};
+
+const IOS_MAIN_SWIFT: &str = include_str!("../../support/ios-main.swift");
+const MIN_IOS: &str = "18.0";
+
+pub(crate) fn prerequisites(compiler: &OsStr) -> Result<()> {
+    let target = Command::new(compiler)
+        .args([
+            "--print",
+            "target-libdir",
+            "--target",
+            "aarch64-apple-ios-sim",
+        ])
+        .output()?;
+    let library = String::from_utf8_lossy(&target.stdout);
+    if !target.status.success() || !Path::new(library.trim()).is_dir() {
+        return Err(
+            "missing the aarch64-apple-ios-sim Rust target. Install it with rustup target add aarch64-apple-ios-sim"
+                .into(),
+        );
+    }
+    let sdk = Command::new("xcrun")
+        .args(["--sdk", "iphonesimulator", "--show-sdk-path"])
+        .output()?;
+    if !sdk.status.success() || String::from_utf8_lossy(&sdk.stdout).trim().is_empty() {
+        return Err(
+            "missing Xcode iOS Simulator SDK. Install Xcode and select it with xcode-select".into(),
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn build_app(
+    cargo: &Cargo<'_>,
+    digest: &str,
+    work: &Path,
+    dev: bool,
+) -> Result<(PathBuf, String)> {
+    let target = cargo.game["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
+        .ok_or("the game must declare a library target (src/lib.rs with pub fn game() -> Game) to run on iOS")?;
+    let lib_name = text(target, "name")?.replace('-', "_");
+    let pkg_name = text(cargo.game, "name")?;
+
+    let mut build = cargo.command("build");
+    cargo.assets.apply(&mut build);
+    build
+        .args([
+            "--locked",
+            "-p",
+            pkg_name,
+            "--lib",
+            "--target",
+            "aarch64-apple-ios-sim",
+            "--message-format=json",
+        ])
+        .env("IPHONEOS_DEPLOYMENT_TARGET", MIN_IOS)
+        .env("THRUM_CHECKED_RULES_DIGEST", digest);
+    if dev {
+        let sdk = cargo.game["dependencies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
+            .ok_or("the game must depend on thrum")?;
+        let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
+        build.args(["--features", &format!("{name}/dev")]);
+    }
+    {
+        let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
+            .into_iter()
+            .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+            .map(|path| -> Result<_> {
+                let relative = path
+                    .strip_prefix(cargo.directory)?
+                    .to_str()
+                    .ok_or("non-UTF-8 content path")?
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                Ok((relative, fs::read_to_string(path)?))
+            })
+            .collect::<Result<_>>()?;
+        build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
+    }
+
+    let artifacts = messages(&mut build)?;
+    let artifact = artifacts
+        .iter()
+        .find(|artifact| {
+            artifact["reason"] == "compiler-artifact"
+                && artifact["package_id"] == cargo.game["id"]
+                && (has_kind(&artifact["target"], "lib") || has_kind(&artifact["target"], "rlib"))
+        })
+        .ok_or("Cargo did not emit the game library for aarch64-apple-ios-sim")?;
+    let rlib = artifact["filenames"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .find(|path| Path::new(path).extension().is_some_and(|ext| ext == "rlib"))
+        .map(PathBuf::from)
+        .ok_or("Cargo did not emit an .rlib for the iOS simulator build")?;
+    let deps_dir = rlib
+        .parent()
+        .ok_or("iOS rlib has no parent directory")?
+        .join("deps");
+
+    fs::create_dir_all(work)?;
+    let shim_rs = work.join("ios_shim.rs");
+    fs::write(
+        &shim_rs,
+        format!(
+            "#[unsafe(no_mangle)]\npub extern \"C\" fn thrum_mobile_start() {{\n    if let Err(error) = {lib_name}::game().run() {{\n        eprintln!(\"thrum iOS launch failed: {{error}}\");\n    }}\n}}\n"
+        ),
+    )?;
+    let staticlib = work.join("libthrum_ios_game.a");
+    let mut rustc = Command::new(&cargo.compiler);
+    rustc
+        .args([
+            "--crate-name",
+            "thrum_ios_game",
+            "--crate-type",
+            "staticlib",
+            "--edition",
+            "2024",
+            "--target",
+            "aarch64-apple-ios-sim",
+            "--extern",
+        ])
+        .arg(format!("{lib_name}={}", rlib.display()))
+        .arg("-L")
+        .arg(format!("dependency={}", deps_dir.display()))
+        .arg("-o")
+        .arg(&staticlib)
+        .arg(&shim_rs)
+        .env("IPHONEOS_DEPLOYMENT_TARGET", MIN_IOS);
+    let output = rustc.output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "failed to link iOS simulator static library:\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+
+    let sdk_out = Command::new("xcrun")
+        .args(["--sdk", "iphonesimulator", "--show-sdk-path"])
+        .output()?;
+    let sdk = String::from_utf8_lossy(&sdk_out.stdout).trim().to_owned();
+    if !sdk_out.status.success() || sdk.is_empty() {
+        return Err("could not locate iphonesimulator SDK".into());
+    }
+
+    let sanitized: String = pkg_name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let bundle_id = format!("org.thrum.sdk.{sanitized}");
+    let app = work.join("ThrumGame.app");
+    let cache = work.join("module-cache");
+    fs::create_dir_all(&app)?;
+    fs::create_dir_all(&cache)?;
+
+    let plist = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>{pkg_name}</string>
+    <key>CFBundleExecutable</key><string>ThrumGame</string>
+    <key>CFBundleIdentifier</key><string>{bundle_id}</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>ThrumGame</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <key>MinimumOSVersion</key><string>{MIN_IOS}</string>
+    <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key><false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key><string>Thrum Game</string>
+                    <key>UISceneDelegateClassName</key><string>ThrumSceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
+    <key>UILaunchScreen</key><dict/>
+    <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+</dict>
+</plist>
+"#
+    );
+    fs::write(app.join("Info.plist"), plist)?;
+    let swift_main = work.join("main.swift");
+    fs::write(&swift_main, IOS_MAIN_SWIFT)?;
+
+    let swift_out = Command::new("xcrun")
+        .args([
+            "swiftc",
+            "-target",
+            &format!("arm64-apple-ios{MIN_IOS}-simulator"),
+            "-sdk",
+            &sdk,
+            "-module-cache-path",
+        ])
+        .arg(&cache)
+        .arg(&swift_main)
+        .arg(&staticlib)
+        .args([
+            "-framework",
+            "UIKit",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "CoreGraphics",
+            "-framework",
+            "QuartzCore",
+            "-framework",
+            "Metal",
+            "-lobjc",
+            "-o",
+        ])
+        .arg(app.join("ThrumGame"))
+        .env("SDKROOT", &sdk)
+        .env("CLANG_MODULE_CACHE_PATH", &cache)
+        .env("SWIFT_MODULE_CACHE_PATH", &cache)
+        .output()?;
+    if !swift_out.status.success() {
+        return Err(format!(
+            "swiftc failed to link iOS simulator app:\n{}",
+            String::from_utf8_lossy(&swift_out.stderr)
+        )
+        .into());
+    }
+
+    Ok((app, bundle_id))
+}
+
+fn simulator_device() -> Result<String> {
+    if let Ok(udid) = std::env::var("THRUM_IOS_DEVICE")
+        && !udid.trim().is_empty()
+    {
+        return Ok(udid.trim().to_owned());
+    }
+    let out = Command::new("xcrun")
+        .args(["simctl", "list", "devices", "booted", "-j"])
+        .output()?;
+    if !out.status.success() {
+        return Err("failed to query booted iOS simulators via simctl".into());
+    }
+    let parsed: serde_json::Value = serde_json::from_slice(&out.stdout)?;
+    if let Some(devices) = parsed["devices"].as_object() {
+        for list in devices.values() {
+            if let Some(arr) = list.as_array() {
+                for device in arr {
+                    if device["state"] == "Booted"
+                        && device["name"]
+                            .as_str()
+                            .is_some_and(|n| n.contains("iPhone"))
+                        && let Some(udid) = device["udid"].as_str()
+                    {
+                        return Ok(udid.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    Err("no booted iPhone simulator found. Boot one in Simulator.app or via `xcrun simctl boot <udid>`".into())
+}
+
+fn install_and_launch(
+    udid: &str,
+    app: &Path,
+    bundle_id: &str,
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    entry_out: &Path,
+    entry_in: Option<&Path>,
+    link: Option<&crate::dev_link::Listener>,
+) -> Result<()> {
+    drop(
+        Command::new("xcrun")
+            .args(["simctl", "terminate", udid, bundle_id])
+            .output(),
+    );
+    let install = Command::new("xcrun")
+        .args(["simctl", "install", udid])
+        .arg(app)
+        .output()?;
+    if !install.status.success() {
+        return Err(format!(
+            "simctl install failed: {}",
+            String::from_utf8_lossy(&install.stderr)
+        )
+        .into());
+    }
+
+    let mut launch = Command::new("xcrun");
+    launch.args(["simctl", "launch", udid, bundle_id]);
+    launch.env("SIMCTL_CHILD_THRUM_ENTRY_OUT", entry_out);
+    if let Some(resume) = entry_in {
+        launch.env("SIMCTL_CHILD_THRUM_ENTRY_IN", resume);
+    }
+    if let Some(scene) = &command.scene {
+        launch.env("SIMCTL_CHILD_THRUM_SCENE", scene);
+    }
+    if let Some(link) = link {
+        launch.env("SIMCTL_CHILD_THRUM_DEV_LINK", link.address()?.to_string());
+    }
+    if let Some(store) = std::env::var_os("THRUM_ASSET_STORE") {
+        launch.env("SIMCTL_CHILD_THRUM_ASSET_STORE", store);
+    }
+    for var in ["THRUM_IOS_WITNESS", "THRUM_IOS_TOUCH_SCRIPT"] {
+        if let Some(val) = std::env::var_os(var) {
+            launch.env(format!("SIMCTL_CHILD_{var}"), val);
+        }
+    }
+    let _ = cargo;
+    let status = launch.output()?;
+    if !status.status.success() {
+        // Retry once on freshly booted simulator.
+        let retry = launch.output()?;
+        if !retry.status.success() {
+            return Err(format!(
+                "simctl launch failed: {}",
+                String::from_utf8_lossy(&retry.stderr)
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn run(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    output: &Path,
+    digest: &str,
+    dev: bool,
+    browser: &tools_page::Browser,
+) -> Result<()> {
+    let session = Session::new(output)?;
+    let build_dir = session.0.join("ios-0");
+    let (app, bundle_id) = build_app(cargo, digest, &build_dir, dev)?;
+    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, false)?;
+    let tools = dev
+        .then(|| tools_page::Server::start(cargo.directory, false, browser))
+        .transpose()?;
+    let link = tools.as_ref().and_then(|server| server.link.as_ref());
+    let udid = simulator_device()?;
+    let entry = session.0.join("entry");
+    install_and_launch(&udid, &app, &bundle_id, cargo, command, &entry, None, link)?;
+
+    {
+        let mut out = io::stdout().lock();
+        writeln!(out, "THRUM_IOS_DEVICE={udid}")?;
+        writeln!(out, "THRUM_IOS_BUNDLE={bundle_id}")?;
+        if let Some(tools) = &tools {
+            writeln!(out, "THRUM_TOOLS_URL={}/", tools.address)?;
+        }
+        out.flush()?;
+    }
+
+    let mut edits = Edits::new(cargo)?;
+    let mut generation: u64 = 0;
+    loop {
+        if let Some(edition) = edits.ready(cargo, output, command, &watch)? {
+            match edition {
+                Ok((rebuilt_app, assets)) => {
+                    let resume = session.0.join("resume");
+                    let resume = if fs::copy(&entry, &resume).is_ok() {
+                        Some(resume.as_path())
+                    } else {
+                        None
+                    };
+                    let rebuilt_cargo = Cargo {
+                        assets: &assets,
+                        ..cargo.clone()
+                    };
+                    install_and_launch(
+                        &udid,
+                        &rebuilt_app,
+                        &bundle_id,
+                        &rebuilt_cargo,
+                        command,
+                        &entry,
+                        resume,
+                        link,
+                    )?;
+                    generation += 1;
+                    let mut out = io::stdout().lock();
+                    let _reported = writeln!(out, "THRUM_IOS_RELAUNCH={generation}");
+                    drop(out.flush());
+                }
+                Err(error) => {
+                    let _reported = writeln!(io::stderr().lock(), "{error}");
+                }
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}

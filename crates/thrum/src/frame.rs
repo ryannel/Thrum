@@ -3,6 +3,7 @@ pub(crate) mod input;
 pub(crate) mod look;
 mod pose;
 mod request;
+pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use pose::{Pose2d, Pose3d};
@@ -280,10 +281,14 @@ pub struct FrameCallback {
     screens: Vec<MakeValue>,
     cursor: EventCursor,
     pub(crate) reads_events: bool,
-    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) uses_ui: bool,
     pub(crate) columns: Vec<crate::rule::access::Column>,
     capture: Vec<(Option<InputContext>, bool)>,
+    pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
 }
 
 #[doc(hidden)]
@@ -440,6 +445,17 @@ pub trait FrameArgument {
         if Self::CAPTURE.1 {
             bindings.push(Self::CAPTURE);
         }
+    }
+
+    /// Touch control bindings declared by the parameter's action map.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut bindings = Vec::new();
+    /// <thrum::Frame as FrameArgument>::touch_bindings(&mut bindings);
+    /// assert!(bindings.is_empty());
+    /// ```
+    fn touch_bindings(_bindings: &mut Vec<(Option<InputContext>, &'static [touch::TouchBinding])>) {
     }
 
     /// Columns this argument reads from the published world.
@@ -671,10 +687,14 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
             screens: Vec::new(),
             cursor: EventCursor::default(),
             reads_events: false,
-            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
+            #[cfg(all(
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
             uses_ui: false,
             columns: Vec::new(),
             capture: Vec::new(),
+            touch: Vec::new(),
         }
     }
 }
@@ -691,7 +711,8 @@ macro_rules! functions {
                 let mut columns = Vec::new();
                 let mut screens = Vec::new();
                 let mut capture = Vec::new();
-                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture);)+
+                let mut touch = Vec::new();
+                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch);)+
                 FrameCallback {
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
@@ -701,10 +722,14 @@ macro_rules! functions {
                     screens,
                     cursor: EventCursor::default(),
                     reads_events: false $(|| $p::READS_EVENTS)+,
-                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
+                    #[cfg(all(
+                        feature = "ui",
+                        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+                    ))]
                     uses_ui: false $(|| $p::USES_UI)+,
                     columns,
                     capture,
+                    touch,
                 }
             }
         }
@@ -850,18 +875,30 @@ pub(crate) struct ScreenState {
     #[cfg(feature = "multiplayer")]
     pub(crate) prediction: crate::game::multiplayer::prediction::Presentation,
     pub(crate) pending_pose_cuts: std::collections::HashSet<crate::Entity>,
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) observed: std::time::Duration,
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) pending_camera_cuts: std::collections::HashSet<crate::Entity>,
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) submitted_camera_character: Option<crate::Entity>,
 }
 
 impl ScreenState {
     pub(crate) fn reset_pose_cuts(&mut self) {
         self.pending_pose_cuts.clear();
-        #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        ))]
         self.pending_camera_cuts.clear();
     }
 
@@ -915,6 +952,20 @@ impl ScreenState {
                     .flat_map(|callback| callback.capture.iter().copied()),
             ),
         )
+    }
+
+    pub(crate) fn sync_touch_bindings(
+        &mut self,
+        callbacks: &[FrameCallback],
+        shared: impl Iterator<Item = (Option<InputContext>, &'static [touch::TouchBinding])>,
+    ) {
+        self.input.sync_touch_bindings(
+            shared.chain(
+                callbacks
+                    .iter()
+                    .flat_map(|callback| callback.touch.iter().copied()),
+            ),
+        );
     }
 
     pub(crate) fn draw(

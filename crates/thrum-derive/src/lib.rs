@@ -128,6 +128,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut wire_roles = Vec::new();
     let mut field_bindings = Vec::new();
     let mut dev_bindings = Vec::new();
+    let mut touch_controls = Vec::new();
     let mut mouse_look = false;
     let context = input
         .attrs
@@ -162,6 +163,11 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 let source = quote!(#argument).to_string().replace(' ', "");
                 source.starts_with("Mouse::look") || source == "Pointer::LOOK"
             });
+            for argument in &arguments {
+                if let Some(binding) = touch_binding_tokens(argument) {
+                    touch_controls.push(binding);
+                }
+            }
             dev_bindings.push(quote! {
                 stringify!(#field_name) => {
                     let edit = ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
@@ -282,6 +288,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             const CONTEXT: Option<::thrum::InputContext> = #context;
             const LOCAL: bool = !#shared;
             const MOUSE_LOOK: bool = #mouse_look;
+            const TOUCH_CONTROLS: &'static [::thrum::__derive::TouchBinding] = &[#(#touch_controls),*];
 
             fn sample(&mut self, input: &::thrum::__derive::DeviceInput<'_>) {
                 #(#field_bindings)*
@@ -292,6 +299,42 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             fn default() -> Self { Self { #(#defaults),* } }
         }
     })
+}
+
+fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
+    let syn::Expr::Call(call) = expr else {
+        return None;
+    };
+    let syn::Expr::Path(path) = &*call.func else {
+        return None;
+    };
+    let segments: Vec<_> = path
+        .path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect();
+    if segments.len() != 2 || segments[0] != "Touch" {
+        return None;
+    }
+    match segments[1].as_str() {
+        "stick" => Some(quote!(::thrum::__derive::TouchBinding::Stick)),
+        "stick_x" => Some(quote!(::thrum::__derive::TouchBinding::StickX)),
+        "drag_x" => Some(quote!(::thrum::__derive::TouchBinding::DragX)),
+        "tap" => Some(quote!(::thrum::__derive::TouchBinding::Tap)),
+        "look_x" => Some(quote!(::thrum::__derive::TouchBinding::LookX)),
+        "button" => {
+            let syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(label),
+                ..
+            }) = call.args.first()?
+            else {
+                return None;
+            };
+            Some(quote!(::thrum::__derive::TouchBinding::Button(#label)))
+        }
+        _ => None,
+    }
 }
 
 fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
@@ -839,6 +882,9 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 }
                 fn captures(bindings: &mut Vec<(Option<::thrum::InputContext>, bool)>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::captures(bindings);)*
+                }
+                fn touch_bindings(bindings: &mut Vec<(Option<::thrum::InputContext>, &'static [::thrum::__derive::TouchBinding])>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::touch_bindings(bindings);)*
                 }
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*

@@ -5,7 +5,10 @@ pub(crate) mod browser;
 pub(crate) mod params;
 pub use params::{Restored, Saves, Saving};
 
-#[cfg(all(any(feature = "play", feature = "multiplayer"), target_os = "macos"))]
+#[cfg(all(
+    any(feature = "play", feature = "multiplayer"),
+    any(target_os = "macos", target_os = "ios")
+))]
 use std::io::Read;
 
 use serde::{Deserialize, Serialize};
@@ -182,8 +185,11 @@ pub struct SaveHeader {
 const MAGIC: &[u8; 8] = b"THRUMSV1";
 pub(crate) const HEADER_BYTES: usize = 8 + 4 + 16 + 8;
 #[cfg(any(
-    all(feature = "play", any(target_os = "macos", target_arch = "wasm32")),
-    all(feature = "multiplayer", target_os = "macos")
+    all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ),
+    all(feature = "multiplayer", any(target_os = "macos", target_os = "ios"))
 ))]
 const MAX_PAYLOAD: usize = 64 * 1024 * 1024;
 
@@ -420,7 +426,10 @@ pub(crate) enum Backend {
     #[default]
     Memory,
     Replay,
-    #[cfg(all(any(feature = "play", feature = "multiplayer"), target_os = "macos"))]
+    #[cfg(all(
+        any(feature = "play", feature = "multiplayer"),
+        any(target_os = "macos", target_os = "ios")
+    ))]
     Native(std::path::PathBuf),
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     Browser(browser::Browser),
@@ -433,7 +442,10 @@ impl Backend {
             Self::Memory | Self::Replay => Ok(None),
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
             Self::Browser(browser) => Ok(browser.read(slot)),
-            #[cfg(all(any(feature = "play", feature = "multiplayer"), target_os = "macos"))]
+            #[cfg(all(
+                any(feature = "play", feature = "multiplayer"),
+                any(target_os = "macos", target_os = "ios")
+            ))]
             Self::Native(dir) => {
                 let path = dir.join(format!("{}.save", slot.name()));
                 let error = |why: std::io::Error| {
@@ -469,7 +481,10 @@ impl Backend {
                 browser.enqueue(slot, Some(bytes.clone()));
                 Ok(())
             }
-            #[cfg(all(any(feature = "play", feature = "multiplayer"), target_os = "macos"))]
+            #[cfg(all(
+                any(feature = "play", feature = "multiplayer"),
+                any(target_os = "macos", target_os = "ios")
+            ))]
             Self::Native(dir) => {
                 use std::io::Write;
                 let path = dir.join(format!("{}.save", slot.name()));

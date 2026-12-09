@@ -11,12 +11,36 @@ use thrum_ui::{
 
 use crate::{
     Key, TestGame,
-    frame::ui::{Element, Group, Place},
+    frame::{
+        touch::{ActiveStick, TouchButtonDraw, TouchOverlay},
+        ui::{Element, Group, Place},
+    },
 };
 
 const MODAL: NodeId = 1;
 const ROOT: NodeId = 2;
 const SCRIM: NodeId = 3;
+const TOUCH_SHEET: u32 = 4;
+const TOUCH_STICK_BASE: Image = Image {
+    sheet: TOUCH_SHEET,
+    frame: 0,
+    texels: [128, 128],
+};
+const TOUCH_STICK_KNOB: Image = Image {
+    sheet: TOUCH_SHEET,
+    frame: 1,
+    texels: [128, 128],
+};
+const TOUCH_BUTTON_IDLE: Image = Image {
+    sheet: TOUCH_SHEET,
+    frame: 2,
+    texels: [128, 128],
+};
+const TOUCH_BUTTON_PRESSED: Image = Image {
+    sheet: TOUCH_SHEET,
+    frame: 3,
+    texels: [128, 128],
+};
 const ACCENT: [f32; 4] = [0.20, 0.63, 0.85, 1.0];
 const SURFACE: [f32; 4] = [0.012, 0.024, 0.045, 0.96];
 const INK: [f32; 4] = [0.94, 0.97, 1.0, 1.0];
@@ -35,6 +59,8 @@ enum Identity {
     Group(usize, u8),
     Element(usize, usize),
     Control(u64, u8),
+    TouchStick(u8),
+    TouchButton(usize, u8),
 }
 
 pub(super) struct Display {
@@ -43,6 +69,8 @@ pub(super) struct Display {
     output: Option<OutputMetrics>,
     tree: Option<Tree>,
     description: Vec<Group>,
+    touch_overlay: Option<TouchOverlay>,
+    last_viewport: Option<Viewport>,
     identities: HashMap<Identity, NodeId>,
     draft: Option<Draft>,
     router: Router<KeyCode>,
@@ -112,6 +140,10 @@ impl Display {
                 },
             ));
         }
+        sheets.push(NamedSheet::pixel(
+            "interface touch shapes",
+            touch_shapes_sheet(),
+        ));
         Ok(Self {
             font,
             config: InterfaceConfig {
@@ -122,6 +154,8 @@ impl Display {
             output: None,
             tree: None,
             description: Vec::new(),
+            touch_overlay: None,
+            last_viewport: None,
             draft: None,
             router: Router::default(),
             identities: HashMap::new(),
@@ -147,12 +181,21 @@ impl Display {
         *self.identities.entry(identity).or_insert(next)
     }
 
-    pub(super) fn paint(
-        &mut self,
-        extent: [u32; 2],
-        description: &[Group],
-    ) -> Result<PaintList, TreeError> {
-        let (scale, insets) = self.output.map_or((1, [0.0; 4]), |output| {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "interface viewport points fit f32"
+    )]
+    pub(super) fn touch_metrics(&self, extent: [u32; 2]) -> ([f32; 2], [f32; 4]) {
+        let (scale, insets) = self.scale_and_insets();
+        let viewport = [
+            extent[0] as f32 / scale as f32,
+            extent[1] as f32 / scale as f32,
+        ];
+        (viewport, insets.map(|v| v as f32))
+    }
+
+    fn scale_and_insets(&self) -> (u32, [f64; 4]) {
+        self.output.map_or((1, [0.0; 4]), |output| {
             let scale = if output.density < 1.5 {
                 1
             } else if output.density < 2.5 {
@@ -166,13 +209,30 @@ impl Display {
                     .insets
                     .map(|value| value * output.density / f64::from(scale)),
             )
-        });
+        })
+    }
+
+    pub(super) fn paint(
+        &mut self,
+        extent: [u32; 2],
+        description: &[Group],
+        touch: Option<TouchOverlay>,
+    ) -> Result<PaintList, TreeError> {
+        let (scale, insets) = self.scale_and_insets();
         let mut keys = HashMap::new();
-        let same = same_structure(&self.description, description);
+        let same = same_structure(&self.description, description) && self.touch_overlay == touch;
         let modal = description.iter().any(|group| group.place == Place::Modal);
         let new_tree = if self.tree.is_none() || !same {
             let mut root = Node::new(ROOT, NodeKind::Overlay);
             root.size = full();
+            if let Some(overlay) = &touch {
+                if let Some(stick) = overlay.stick {
+                    self.push_touch_stick(&mut root, stick, insets);
+                }
+                for (index, button) in overlay.buttons.iter().enumerate() {
+                    self.push_touch_button(&mut root, index, button, insets);
+                }
+            }
             if modal {
                 let mut overlay = Node::new(MODAL, NodeKind::Scope(Scope::default()));
                 overlay.size = full();
@@ -249,11 +309,13 @@ impl Display {
         if self.description != description {
             self.description = description.to_vec();
         }
+        self.touch_overlay = touch;
         let viewport = Viewport {
             extent,
             insets,
             scale,
         };
+        self.last_viewport = Some(viewport);
         let tree = self.tree.as_mut().expect("prepared tree");
         let lists_before = tree.stats().lists;
         let paint = tree.frame(
@@ -477,6 +539,32 @@ impl Display {
             "error": self.error,
             "focused": focused,
             "activation": self.activation,
+            "viewport": self.last_viewport.map(|vp| {
+                let safe = vp.safe();
+                serde_json::json!({
+                    "extent": vp.extent,
+                    "insets": vp.insets,
+                    "scale": vp.scale,
+                    "safe_origin": safe.origin,
+                    "safe_size": safe.size,
+                })
+            }),
+            "touch": self.touch_overlay.as_ref().map(|overlay| {
+                serde_json::json!({
+                    "stick": overlay.stick.map(|s| serde_json::json!({
+                        "center": s.center,
+                        "knob": s.knob,
+                        "radius": s.radius,
+                        "vector": s.vector,
+                    })),
+                    "buttons": overlay.buttons.iter().map(|b| serde_json::json!({
+                        "label": b.label,
+                        "center": b.center,
+                        "radius": b.radius,
+                        "pressed": b.pressed,
+                    })).collect::<Vec<_>>(),
+                })
+            }),
             "layout": keys.iter().map(|(node, key, at)| {
                 serde_json::json!({"node": node, "key": key.to_string(), "origin": at.origin, "size": at.size})
             }).collect::<Vec<_>>(),
@@ -489,6 +577,87 @@ impl Display {
         clippy::cast_possible_truncation,
         reason = "window pixels fit the SDK's f32 pointer precision"
     )]
+    fn push_touch_stick(&mut self, root: &mut Node, stick: ActiveStick, insets: [f64; 4]) {
+        let r = f64::from(stick.radius);
+        let d = r * 2.0;
+        let base_x = f64::from(stick.center[0]) - insets[0] - r;
+        let base_y = f64::from(stick.center[1]) - insets[1] - r;
+
+        let mut base = Node::new(
+            self.id(Identity::TouchStick(0)),
+            NodeKind::Image(TOUCH_STICK_BASE),
+        );
+        base.anchor = [Anchor::Point(base_x), Anchor::Point(base_y)];
+        base.size = [Size::fixed(d), Size::fixed(d)];
+        root.children.push(base);
+
+        let kr = r * 0.44;
+        let kd = kr * 2.0;
+        let knob_x = f64::from(stick.center[0] + stick.knob[0]) - insets[0] - kr;
+        let knob_y = f64::from(stick.center[1] + stick.knob[1]) - insets[1] - kr;
+
+        let mut knob = Node::new(
+            self.id(Identity::TouchStick(1)),
+            NodeKind::Image(TOUCH_STICK_KNOB),
+        );
+        knob.anchor = [Anchor::Point(knob_x), Anchor::Point(knob_y)];
+        knob.size = [Size::fixed(kd), Size::fixed(kd)];
+        root.children.push(knob);
+    }
+
+    fn push_touch_button(
+        &mut self,
+        root: &mut Node,
+        index: usize,
+        button: &TouchButtonDraw,
+        insets: [f64; 4],
+    ) {
+        let r = f64::from(button.radius);
+        let d = r * 2.0;
+        let x = f64::from(button.center[0]) - insets[0] - r;
+        let y = f64::from(button.center[1]) - insets[1] - r;
+
+        let mut container = Node::new(self.id(Identity::TouchButton(index, 0)), NodeKind::Overlay);
+        container.anchor = [Anchor::Point(x), Anchor::Point(y)];
+        container.size = [Size::fixed(d), Size::fixed(d)];
+
+        let mut disc = Node::new(
+            self.id(Identity::TouchButton(index, 1)),
+            NodeKind::Image(if button.pressed {
+                TOUCH_BUTTON_PRESSED
+            } else {
+                TOUCH_BUTTON_IDLE
+            }),
+        );
+        disc.size = full();
+        container.children.push(disc);
+
+        let mut label = Node::new(
+            self.id(Identity::TouchButton(index, 2)),
+            NodeKind::Text(Text {
+                value: button.label.to_owned(),
+                font: 0,
+                options: TextOptions {
+                    points: 15.0,
+                    scale: 1,
+                    extent: [0, 0],
+                    alignment: Alignment::Centre,
+                    wrap: false,
+                    elision: Elision::End,
+                    tabular_digits: false,
+                    outlined: false,
+                },
+                tint: INK,
+                outline: [0.0; 4],
+            }),
+        );
+        label.anchor = [Anchor::Centre, Anchor::Centre];
+        label.size = [Size::fixed((d - 10.0).max(20.0)), Size::fixed(TEXT_HEIGHT)];
+        container.children.push(label);
+
+        root.children.push(container);
+    }
+
     pub(super) fn route(&mut self, event: Event<KeyCode>, now: Duration, game: &mut TestGame) {
         let raw_key = match &event {
             Event::Press {
@@ -625,6 +794,10 @@ fn same_structure(before: &[Group], after: &[Group]) -> bool {
         })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "interface touch coordinates fit f32"
+)]
 fn forward_pointer(event: &Event<KeyCode>, game: &mut TestGame) {
     match event {
         Event::Press {
@@ -641,6 +814,107 @@ fn forward_pointer(event: &Event<KeyCode>, game: &mut TestGame) {
                     .key(key, matches!(event, Event::Press { .. }));
             }
         }
+        Event::Press {
+            contact: Contact::Touch(id),
+            position: Some(pos),
+            ..
+        } => {
+            game.sync_touch_bindings();
+            game.screen
+                .input
+                .touch_down(*id, [pos[0] as f32, pos[1] as f32]);
+        }
+        Event::Move(Contact::Touch(id), pos) => {
+            game.screen
+                .input
+                .touch_move(*id, [pos[0] as f32, pos[1] as f32]);
+        }
+        Event::Release(Contact::Touch(id), _) => {
+            game.screen.input.touch_up(*id);
+        }
+        Event::Cancel(Contact::Touch(id)) => {
+            game.screen.input.touch_cancel(*id);
+        }
         _ => {}
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    reason = "512x128 procedural anti-aliased touch stick and button atlas"
+)]
+fn touch_shapes_sheet() -> EmbeddedSheet {
+    const CELL: u32 = 128;
+    const FRAMES: u32 = 4;
+    const WIDTH: u32 = CELL * FRAMES;
+    const HEIGHT: u32 = CELL;
+    let mut rgba = vec![0_u8; (WIDTH * HEIGHT * 4) as usize];
+    let center = (CELL as f32 - 1.0) * 0.5;
+    let outer_r = 59.0_f32;
+    let ring_w = 5.5_f32;
+
+    let blend_disc_ring = |fill: [f32; 4], ring: [f32; 4], dist: f32| -> [u8; 4] {
+        let outer = ((outer_r - dist + 0.75) / 1.5).clamp(0.0, 1.0);
+        let inner = ((dist - (outer_r - ring_w) + 0.75) / 1.5).clamp(0.0, 1.0);
+        let ring_a = (outer * inner * ring[3]).clamp(0.0, 1.0);
+        let fill_a = (outer * fill[3]).clamp(0.0, 1.0);
+        let out_a = ring_a + fill_a * (1.0 - ring_a);
+        if out_a <= 1e-4 {
+            return [0, 0, 0, 0];
+        }
+        let mut out = [0_u8; 4];
+        for c in 0..3 {
+            let premul = ring[c] * ring_a + fill[c] * fill_a * (1.0 - ring_a);
+            out[c] = ((premul / out_a).clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+        out[3] = (out_a * 255.0).round() as u8;
+        out
+    };
+
+    let palettes = [
+        // 0: stick base (translucent dark disc + crisp bright rim)
+        ([0.05, 0.10, 0.17, 0.45], [0.85, 0.94, 1.0, 0.82]),
+        // 1: stick knob (vibrant cyan disc + bright white rim)
+        ([0.28, 0.76, 0.96, 0.92], [0.98, 0.99, 1.0, 0.94]),
+        // 2: touch button idle (dark translucent disc + cyan rim)
+        ([0.04, 0.08, 0.15, 0.68], [0.35, 0.76, 0.96, 0.90]),
+        // 3: touch button pressed (bright cyan disc + white rim)
+        ([0.20, 0.60, 0.84, 0.90], [0.98, 0.99, 1.0, 1.0]),
+    ];
+
+    for y in 0..HEIGHT {
+        for x in 0..CELL {
+            let dist = (x as f32 - center).hypot(y as f32 - center);
+            for (frame, &(fill, ring)) in palettes.iter().enumerate() {
+                let px = blend_disc_ring(fill, ring, dist);
+                let idx = ((y * WIDTH + (frame as u32 * CELL + x)) * 4) as usize;
+                rgba[idx..idx + 4].copy_from_slice(&px);
+            }
+        }
+    }
+    EmbeddedSheet {
+        extent: [WIDTH, HEIGHT],
+        rgba: Arc::from(rgba),
+        frames: Arc::from([
+            SpriteRect {
+                origin: [0, 0],
+                size: [CELL, CELL],
+            },
+            SpriteRect {
+                origin: [CELL, 0],
+                size: [CELL, CELL],
+            },
+            SpriteRect {
+                origin: [CELL * 2, 0],
+                size: [CELL, CELL],
+            },
+            SpriteRect {
+                origin: [CELL * 3, 0],
+                size: [CELL, CELL],
+            },
+        ]),
+        texels_per_unit: 1.0,
     }
 }

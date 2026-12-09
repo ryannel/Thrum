@@ -54,7 +54,10 @@ pub(crate) struct Recipe {
 impl Recipe {
     #[cfg(any(
         all(test, feature = "multiplayer"),
-        all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+        all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )
     ))]
     pub(crate) fn drawn_layers<'a>(
         &'a self,
@@ -72,7 +75,10 @@ impl Recipe {
 
 #[cfg(any(
     all(test, feature = "multiplayer"),
-    all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+    all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    )
 ))]
 pub(crate) struct DrawnLayer<'a> {
     pub(crate) map: u128,
@@ -82,7 +88,10 @@ pub(crate) struct DrawnLayer<'a> {
 
 #[cfg(any(
     all(test, feature = "multiplayer"),
-    all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+    all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    )
 ))]
 impl DrawnLayer<'_> {
     pub(crate) fn visit(
@@ -145,7 +154,10 @@ impl Recipe {
         self.pieces.len()
     }
 
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) fn describe_pieces(&self) -> Vec<String> {
         self.pieces
             .iter()

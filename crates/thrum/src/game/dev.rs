@@ -156,7 +156,10 @@ impl TestGame {
         true
     }
 
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(super) fn publish_dev_picture(&mut self, id: u64, result: Result<Value>) {
         if let Some(link) = &mut self.dev_link
             && link.picture == Some(id)
@@ -179,7 +182,10 @@ impl TestGame {
         }
     }
 
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(super) fn publish_dev_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
         let Some(link) = &mut self.dev_link else {
             return;

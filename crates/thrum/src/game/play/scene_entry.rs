@@ -1,6 +1,6 @@
 use super::super::{TestGame, restart::Restart};
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 type SendEntry = Box<dyn FnMut(&str) + Send>;
 #[cfg(target_arch = "wasm32")]
 type SendEntry = Box<dyn FnMut(&str)>;
@@ -28,12 +28,12 @@ impl Report {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(super) fn read(path: &std::ffi::OsStr) -> Option<Restart> {
     Restart::read(&std::fs::read_to_string(path).ok()?)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(super) fn write(path: &std::path::Path, value: &str) {
     let temporary = path.with_extension("writing");
     let result = std::fs::write(&temporary, value).and_then(|()| std::fs::rename(temporary, path));
@@ -46,7 +46,7 @@ pub(super) fn write(path: &std::path::Path, value: &str) {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInput) {
     use super::hosted::DeviceEvent;
     let path = folder.join("input.request");
@@ -95,7 +95,7 @@ pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInpu
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(super) fn witness_path(
     folder: &std::path::Path,
     request: &str,

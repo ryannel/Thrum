@@ -67,3 +67,4 @@ mod save_kept;
 mod save_level;
 mod save_profile;
 mod save_restore;
+mod touch_controls;

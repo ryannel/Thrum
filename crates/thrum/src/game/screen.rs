@@ -24,6 +24,29 @@ impl TestGame {
             self.screen.input.context(context);
             self.input_scene = Some(entry);
         }
+        self.sync_touch_bindings();
+    }
+
+    pub(super) fn sync_touch_bindings(&mut self) {
+        let scene = self.authority.state.scene;
+        self.screen.sync_touch_bindings(
+            &self.frames[scene],
+            self.authority.state.input.touch_bindings(),
+        );
+    }
+
+    #[cfg(feature = "ui")]
+    pub(super) fn has_touch_bindings(&self) -> bool {
+        self.authority
+            .state
+            .input
+            .touch_bindings()
+            .any(|(_, list)| !list.is_empty())
+            || self
+                .frames
+                .iter()
+                .flatten()
+                .any(|frame| !frame.touch.is_empty())
     }
 
     /// Get the first player's screen in this test.
@@ -79,6 +102,7 @@ impl TestGame {
             screen.value::<crate::InputContext>().unwrap_or_default()
         };
         screen.input.context(context);
+        self.sync_touch_bindings();
     }
 
     pub(super) fn draw(&mut self, dt: f32) -> Result {
@@ -272,6 +296,101 @@ impl TestScreen<'_> {
     /// ```
     pub fn key(&mut self, key: Key, pressed: bool) {
         self.0.screen_key(key, pressed);
+    }
+
+    /// Set the virtual touch viewport size and safe-area insets `[left, top, right, bottom]` in points.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_viewport([393.0, 852.0], [0.0, 59.0, 0.0, 34.0]);
+    /// ```
+    pub fn touch_viewport(&mut self, size: [f32; 2], insets: [f32; 4]) {
+        self.0.sync_touch_bindings();
+        self.0.screen.input.touch.set_viewport(size, insets);
+    }
+
+    /// Begin a touch contact at `(x, y)` in screen points.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_down(1, 100.0, 500.0);
+    /// ```
+    pub fn touch_down(&mut self, id: u64, x: f32, y: f32) {
+        self.0.sync_touch_bindings();
+        self.0.screen.input.touch_down(id, [x, y]);
+    }
+
+    /// Move an active touch contact to `(x, y)` in screen points.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_down(1, 100.0, 500.0);
+    /// game.screen().touch_move(1, 140.0, 500.0);
+    /// ```
+    pub fn touch_move(&mut self, id: u64, x: f32, y: f32) {
+        self.0.screen.input.touch_move(id, [x, y]);
+    }
+
+    /// End an active touch contact at `(x, y)` in screen points.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_down(1, 100.0, 500.0);
+    /// game.screen().touch_up(1, 100.0, 500.0);
+    /// ```
+    pub fn touch_up(&mut self, id: u64, x: f32, y: f32) {
+        let _ = (x, y);
+        self.0.screen.input.touch_up(id);
+    }
+
+    /// Cancel an active touch contact.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_down(1, 100.0, 500.0);
+    /// game.screen().touch_cancel(1);
+    /// ```
+    pub fn touch_cancel(&mut self, id: u64) {
+        self.0.screen.input.touch_cancel(id);
+    }
+
+    /// Read the active virtual stick's center in screen points, or `None` when hidden.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.screen().touch_stick_position(), None);
+    /// ```
+    pub fn touch_stick_position(&self) -> Option<[f32; 2]> {
+        self.0.screen.input.touch.stick.map(|stick| stick.center)
+    }
+
+    /// Read the virtual stick's outer radius in screen points.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.screen().touch_stick_radius() > 0.0);
+    /// ```
+    pub fn touch_stick_radius(&self) -> f32 {
+        self.0.screen.input.touch.stick_radius()
+    }
+
+    /// Read the center of a drawn touch button in screen points.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.screen().touch_button_center("Jump"), None);
+    /// ```
+    pub fn touch_button_center(&mut self, label: &str) -> Option<[f32; 2]> {
+        self.0.sync_touch_bindings();
+        self.0.screen.input.touch.button_center(label)
     }
 
     /// Sample relative pointer motion.

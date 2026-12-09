@@ -311,7 +311,10 @@ pub(crate) struct Dressing {
 #[derive(Clone, Copy)]
 pub(crate) struct Burst {
     #[cfg_attr(
-        not(all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))),
+        not(all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )),
         expect(dead_code, reason = "only the play host records effect identities")
     )]
     pub(crate) effect: EffectAsset,

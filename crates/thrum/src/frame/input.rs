@@ -159,6 +159,7 @@ pub enum PointerCapture {
 
 pub(crate) struct ScreenInput {
     keys: [KeyState; Key::COUNT],
+    pub(crate) touch: super::touch::TouchState,
     pub(crate) physical: bool,
     context: InputContext,
     epoch: u64,
@@ -172,6 +173,7 @@ impl Default for ScreenInput {
     fn default() -> Self {
         Self {
             keys: [KeyState::default(); Key::COUNT],
+            touch: super::touch::TouchState::default(),
             physical: false,
             context: InputContext::PLAY,
             epoch: 0,
@@ -214,6 +216,7 @@ impl ScreenInput {
                 key.shared_frames = 0;
                 key.ticks = 0;
             }
+            self.touch.context_changed();
         }
     }
 
@@ -240,12 +243,43 @@ impl ScreenInput {
             key.shared_frames = 0;
             key.released = false;
         }
+        self.touch.finish_frame();
     }
 
     pub(crate) fn finish_tick(&mut self) {
         for key in &mut self.keys {
             key.ticks = 0;
         }
+        self.touch.finish_tick();
+    }
+
+    pub(crate) fn sync_touch_bindings<'a>(
+        &mut self,
+        bindings: impl Iterator<Item = (Option<InputContext>, &'a [super::touch::TouchBinding])>,
+    ) {
+        self.touch.sync_bindings(self.context, bindings);
+    }
+
+    pub(crate) fn touch_down(&mut self, id: u64, pos: [f32; 2]) {
+        self.physical = true;
+        let accepts = self.accepts_play_presses();
+        self.touch.down(id, pos, self.epoch, accepts);
+    }
+
+    pub(crate) fn touch_move(&mut self, id: u64, pos: [f32; 2]) {
+        self.physical = true;
+        if let Some(delta_deg) = self.touch.moved(id, pos) {
+            self.heading = self.heading + Angle::degrees(num_or_zero(delta_deg));
+        }
+    }
+
+    pub(crate) fn touch_up(&mut self, id: u64) {
+        self.physical = true;
+        self.touch.up(id);
+    }
+
+    pub(crate) fn touch_cancel(&mut self, id: u64) {
+        self.touch.up(id);
     }
 
     pub(crate) fn needs_capture(&self, maps: impl Iterator<Item = CaptureBinding>) -> bool {
@@ -271,6 +305,7 @@ impl ScreenInput {
 
     pub(crate) fn release_all(&mut self) {
         self.keys.fill(KeyState::default());
+        self.touch.release_all();
     }
 
     pub(crate) fn movement(&mut self, delta: [f32; 2]) {
@@ -359,6 +394,62 @@ impl<'a> DeviceInput<'a> {
     fn axis(&self, negative: &str, positive: &str) -> Num {
         Num::from(self.held(positive) - self.held(negative))
     }
+
+    fn touch_button_state(&self, state: super::touch::TouchButtonState) -> KeyState {
+        if !self.active() {
+            return KeyState::default();
+        }
+        let mut key = KeyState {
+            held: state.held,
+            epoch: state.epoch,
+            shared: state.shared,
+            frames: if !self.local {
+                state.shared_frames
+            } else if self.context.is_some() {
+                state.context_frames
+            } else {
+                state.frames
+            },
+            context_frames: state.context_frames,
+            shared_frames: state.shared_frames,
+            ticks: state.ticks,
+            released: state.released,
+        };
+        if (self.context.is_some() && key.epoch != self.screen.epoch)
+            || (!self.local && !key.shared)
+        {
+            key.held = false;
+            key.released = false;
+        }
+        key
+    }
+
+    fn touch_button(&self, label: &str) -> KeyState {
+        self.screen
+            .touch
+            .button(label)
+            .map_or_else(KeyState::default, |state| self.touch_button_state(state))
+    }
+
+    fn touch_tap(&self) -> KeyState {
+        self.touch_button_state(self.screen.touch.tap)
+    }
+
+    fn touch_stick(&self) -> crate::Vec2 {
+        if !self.active() {
+            return crate::Vec2::ZERO;
+        }
+        self.screen.touch.stick.map_or(crate::Vec2::ZERO, |stick| {
+            crate::vec2(num_or_zero(stick.vector[0]), num_or_zero(stick.vector[1]))
+        })
+    }
+
+    fn touch_drag_x(&self) -> Num {
+        if !self.active() {
+            return Num::ZERO;
+        }
+        num_or_zero(self.screen.touch.drag_x)
+    }
 }
 
 /// An action map a screen can fill from its devices.
@@ -392,6 +483,15 @@ pub trait ScreenActions: Default + Send + 'static {
     /// fn capture<A: thrum::__derive::ScreenActions>() -> bool { A::MOUSE_LOOK }
     /// ```
     const MOUSE_LOOK: bool;
+
+    /// Touch controls declared on this action map.
+    ///
+    /// ```
+    /// fn touch<A: thrum::__derive::ScreenActions>() -> &'static [thrum::__derive::TouchBinding] {
+    ///     A::TOUCH_CONTROLS
+    /// }
+    /// ```
+    const TOUCH_CONTROLS: &'static [super::touch::TouchBinding] = &[];
 
     /// Apply the sampled device bindings to the map.
     ///
@@ -441,13 +541,19 @@ impl BoundField for Button {
         let mut held = false;
         let mut released = false;
         for binding in bindings {
-            let name = match *binding {
-                "Mouse :: LEFT" | "Mouse::LEFT" => "MouseLeft",
-                "Mouse :: RIGHT" | "Mouse::RIGHT" => "MouseRight",
-                "Mouse :: MIDDLE" | "Mouse::MIDDLE" => "MouseMiddle",
-                key => key.rsplit_once("::").map_or("", |(_, key)| key.trim()),
+            let state = if let Some(label) = super::touch::parse_button_label(binding) {
+                input.touch_button(label)
+            } else if super::touch::is_touch_call(binding, "tap") {
+                input.touch_tap()
+            } else {
+                let name = match *binding {
+                    "Mouse :: LEFT" | "Mouse::LEFT" => "MouseLeft",
+                    "Mouse :: RIGHT" | "Mouse::RIGHT" => "MouseRight",
+                    "Mouse :: MIDDLE" | "Mouse::MIDDLE" => "MouseMiddle",
+                    key => key.rsplit_once("::").map_or("", |(_, key)| key.trim()),
+                };
+                input.key(name)
             };
-            let state = input.key(name);
             count += if input.at_tick {
                 state.ticks
             } else {
@@ -472,6 +578,14 @@ impl BoundField for Axis {
     fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
         let mut value = Num::ZERO;
         for binding in bindings {
+            if super::touch::is_touch_call(binding, "stick_x") {
+                value += input.touch_stick().x;
+                continue;
+            }
+            if super::touch::is_touch_call(binding, "drag_x") {
+                value += input.touch_drag_x();
+                continue;
+            }
             let pair = match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
                 Some("A_D") => ["A", "D"],
                 Some("LEFT_RIGHT") => ["Left", "Right"],
@@ -489,6 +603,10 @@ impl BoundField for Stick {
     fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
         let mut value = crate::Vec2::ZERO;
         for binding in bindings {
+            if super::touch::is_touch_call(binding, "stick") {
+                value += input.touch_stick();
+                continue;
+            }
             let axes = match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
                 Some("WASD") => ["A", "D", "S", "W"],
                 Some("ARROWS") => ["Left", "Right", "Down", "Up"],
@@ -532,6 +650,14 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
     type Item<'a> = MyInput<'a, A>;
 
     const CAPTURE: CaptureBinding = (A::CONTEXT, A::MOUSE_LOOK);
+
+    fn touch_bindings(
+        bindings: &mut Vec<(Option<InputContext>, &'static [super::touch::TouchBinding])>,
+    ) {
+        if !A::TOUCH_CONTROLS.is_empty() {
+            bindings.push((A::CONTEXT, A::TOUCH_CONTROLS));
+        }
+    }
 
     fn item<'a>(
         scratch: &'a mut Self::Scratch,

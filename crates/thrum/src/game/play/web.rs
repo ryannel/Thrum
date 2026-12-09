@@ -59,7 +59,7 @@ pub(super) fn launch(game: Game) -> Result {
             let live = match_join.is_some();
             #[cfg(not(feature = "multiplayer"))]
             let live = false;
-            let game = if live {
+            let mut game = if live {
                 game.test().map_err(js)?
             } else if let Some(replay) = replay {
                 let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
@@ -75,6 +75,9 @@ pub(super) fn launch(game: Game) -> Result {
             } else {
                 game.test().map_err(js)?
             };
+            if is_touch_viewport(&window) {
+                game.screen.input.touch.visible = true;
+            }
             assets.verify(&game).map_err(js)?;
             #[cfg(feature = "dev")]
             let (game, tools_url) = {
@@ -150,6 +153,38 @@ fn js(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
 }
 
+fn is_touch_viewport(window: &web_sys::Window) -> bool {
+    Reflect::get(window, &"thrumTouchDevice".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<js_sys::Function>().ok())
+        .and_then(|func| func.call0(&JsValue::UNDEFINED).ok())
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+#[cfg(feature = "ui")]
+fn read_safe_area(window: &web_sys::Window) -> [f64; 4] {
+    let Ok(func) = Reflect::get(window, &"thrumSafeArea".into())
+        .and_then(|value| value.dyn_into::<js_sys::Function>())
+    else {
+        return [0.0; 4];
+    };
+    let Ok(result) = func.call0(&JsValue::UNDEFINED) else {
+        return [0.0; 4];
+    };
+    let array = js_sys::Array::from(&result);
+    let mut insets = [0.0; 4];
+    for (i, slot) in insets.iter_mut().enumerate() {
+        if let Some(v) = array.get(u32::try_from(i).unwrap_or(0)).as_f64()
+            && v.is_finite()
+            && v > 0.0
+        {
+            *slot = v;
+        }
+    }
+    insets
+}
+
 fn set(object: &JsValue, key: &str, value: &JsValue) {
     drop(Reflect::set(object, &JsValue::from_str(key), value));
 }
@@ -213,7 +248,7 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         #[cfg(feature = "ui")]
         if let Some(window) = web_sys::window() {
             game.shell
-                .set_interface_output(window.device_pixel_ratio(), [0.0; 4]);
+                .set_interface_output(window.device_pixel_ratio(), read_safe_area(&window));
         }
         PageRuntime::frame(&mut *game, now)?;
         Ok(game.shell.presented() != before)

@@ -1,0 +1,285 @@
+use std::{
+    path::PathBuf,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+use thrum_app::{
+    GameError, Gpu, KeyCode, OutputMetrics,
+    ios::{MobileGame, MobileHost, MobileOptions, MobilePrepared, SceneRequest},
+};
+use thrum_render::runtime::FrameWorld as _;
+
+use super::{
+    Game,
+    hosted::{DeviceEvent, Hosted, SharedInput, Source, World},
+};
+use crate::{Error, Result};
+
+struct SdkMobile {
+    hosted: Mutex<Option<Hosted>>,
+    witness_path: Option<PathBuf>,
+    script_path: Option<PathBuf>,
+    started: Instant,
+}
+
+struct SdkPresentation {
+    pending_capture: Option<PathBuf>,
+    capture_session: u64,
+}
+
+impl MobileGame for SdkMobile {
+    type World = World;
+    type Scene = Source;
+    type Presentation = SdkPresentation;
+    type Controls = ();
+    type Input = SharedInput;
+    type Readback = ();
+
+    async fn prepare(
+        &self,
+        gpu: Gpu<'_>,
+        _origin: Instant,
+        _wake: fn(),
+        _request: Option<SceneRequest>,
+        _qualification: bool,
+    ) -> std::result::Result<MobilePrepared<Self>, GameError> {
+        let mut hosted = self
+            .hosted
+            .lock()
+            .expect("iOS hosted game")
+            .take()
+            .ok_or_else(|| GameError::Rejected("iOS game was already prepared".into()))?;
+        let input = hosted.input();
+        let host = hosted.prepare_ios(gpu).await?;
+        Ok(MobilePrepared {
+            host,
+            scene: SdkPresentation {
+                pending_capture: None,
+                capture_session: 0,
+            },
+            controls: (),
+            input,
+            output_metrics: true,
+        })
+    }
+
+    #[cfg(feature = "ui")]
+    fn output(host: &mut MobileHost<Self>, output: OutputMetrics) {
+        host.continuous_source_mut().set_interface_output(output);
+    }
+
+    fn frame(
+        host: &mut MobileHost<Self>,
+        scene: &mut Self::Presentation,
+        _command: u64,
+        now: Duration,
+    ) -> std::result::Result<(), GameError> {
+        if let Some(path) = std::env::var_os("THRUM_IOS_TOUCH_SCRIPT") {
+            apply_scripted_touches(PathBuf::from(path), host, scene);
+        }
+        let _advanced = host.world_mut().advance(now).map_err(GameError::Frame)?;
+        if scene.pending_capture.is_some() {
+            let _polled = host.poll_completed();
+            if let Ok(Some(image)) = host.try_submitted_image()
+                && let Some(target) = scene.pending_capture.take()
+            {
+                let saved = image::save_buffer(
+                    &target,
+                    &image.rgba,
+                    image.extent[0],
+                    image.extent[1],
+                    image::ColorType::Rgba8,
+                );
+                drop(saved);
+                let meta = serde_json::json!({
+                    "tick": image.sample.tick,
+                    "presentation_alpha": image.sample.presentation_alpha,
+                    "submission_order": image.sample.submission_order,
+                    "extent": image.extent,
+                });
+                let meta_path = target.with_extension("json");
+                drop(std::fs::write(
+                    meta_path,
+                    serde_json::to_string_pretty(&meta).unwrap_or_default(),
+                ));
+                host.recycle_submitted_image(image);
+                host.disable_submitted_capture();
+            }
+        }
+        if let Some(path) = std::env::var_os("THRUM_IOS_WITNESS") {
+            let report = host.world().witness();
+            if let Ok(json) = serde_json::to_string_pretty(&report) {
+                let target = PathBuf::from(path);
+                let tmp = target.with_extension("writing");
+                if std::fs::write(&tmp, json).is_ok() {
+                    drop(std::fs::rename(tmp, target));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn inline_world(
+        world: &mut Self::World,
+    ) -> Option<
+        &mut dyn thrum_app::InlineWorld<
+            Page = <Self::World as thrum_render::runtime::FrameWorld>::Page,
+        >,
+    > {
+        Some(world)
+    }
+
+    fn readback(host: &mut MobileHost<Self>) -> Option<Self::Readback> {
+        #[cfg(feature = "ui")]
+        host.continuous_source_mut()
+            .interface_submitted(Duration::ZERO);
+        None
+    }
+
+    #[cfg(feature = "ui")]
+    fn wants_input(_input: &Self::Input) -> bool {
+        true
+    }
+
+    #[cfg(feature = "ui")]
+    fn event(input: &mut Self::Input, event: thrum_ui::Event<KeyCode>, _now: Duration) {
+        input
+            .lock()
+            .expect("iOS interface input")
+            .push(DeviceEvent::Interface(event));
+    }
+}
+
+fn apply_scripted_touches(
+    path: PathBuf,
+    host: &mut MobileHost<SdkMobile>,
+    scene: &mut SdkPresentation,
+) {
+    let Ok(data) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    if std::fs::remove_file(&path).is_err() {
+        return;
+    }
+    #[cfg(feature = "ui")]
+    {
+        use thrum_ui::{Contact, Event};
+        for line in data.lines() {
+            let parts: Vec<_> = line.split_whitespace().collect();
+            if let ["capture", out_path] = parts.as_slice() {
+                scene.capture_session += 1;
+                if host
+                    .enable_submitted_capture_with_limits(
+                        scene.capture_session,
+                        thrum_render::runtime::CaptureLimits {
+                            staging_slots: 2,
+                            cpu_buffers: 4,
+                            byte_allowance: 128 * 1024 * 1024,
+                        },
+                    )
+                    .is_ok()
+                {
+                    scene.pending_capture = Some(PathBuf::from(out_path));
+                }
+                continue;
+            }
+            let event = match parts.as_slice() {
+                ["down", id, x, y] => {
+                    let (Ok(id), Ok(x), Ok(y)) = (id.parse(), x.parse(), y.parse()) else {
+                        continue;
+                    };
+                    Event::Press {
+                        contact: Contact::Touch(id),
+                        position: Some([x, y]),
+                        intent: None,
+                    }
+                }
+                ["move", id, x, y] => {
+                    let (Ok(id), Ok(x), Ok(y)) = (id.parse(), x.parse(), y.parse()) else {
+                        continue;
+                    };
+                    Event::Move(Contact::Touch(id), [x, y])
+                }
+                ["up", id, x, y] => {
+                    let (Ok(id), Ok(x), Ok(y)) = (id.parse(), x.parse(), y.parse()) else {
+                        continue;
+                    };
+                    Event::Release(Contact::Touch(id), Some([x, y]))
+                }
+                ["cancel", id] => {
+                    let Ok(id) = id.parse() else { continue };
+                    Event::Cancel(Contact::Touch(id))
+                }
+                _ => continue,
+            };
+            host.world_mut().push_event(DeviceEvent::Interface(event));
+        }
+    }
+    #[cfg(not(feature = "ui"))]
+    let _ = host;
+}
+
+pub(super) fn launch(mut game: Game) -> Result {
+    let module = game.description.rules_module.expect("checked digest");
+    let assets = super::super::assets::Assets::load(module)?;
+    let package = module.package();
+    let backend = std::env::home_dir()
+        .map(|home| home.join("Documents/Thrum").join(package))
+        .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
+    game.description.save_setup.backend = backend;
+
+    let scene = std::env::var("THRUM_SCENE").ok();
+    let entry_out = std::env::var_os("THRUM_ENTRY_OUT").map(PathBuf::from);
+    let entry_in = std::env::var_os("THRUM_ENTRY_IN").map(PathBuf::from);
+    let mut game = if entry_out.is_some() {
+        let resume = entry_in
+            .as_ref()
+            .and_then(|path| super::scene_entry::read(path.as_os_str()));
+        game.start_for_tool(scene.as_deref(), resume)?
+    } else if let Some(scene) = scene {
+        game.start_authored(&scene)?
+    } else {
+        game.test()?
+    };
+    assets.verify(&game)?;
+    game.screen.input.touch.visible = true;
+
+    #[cfg(feature = "dev")]
+    if let Ok(address) = std::env::var("THRUM_DEV_LINK") {
+        let addr: std::net::SocketAddr = address
+            .parse()
+            .map_err(|error| Error::invalid("THRUM_DEV_LINK", format!("{error}")))?;
+        game.__dev_connect(addr)?;
+    }
+
+    if let Some(warning) = game.restart_warning.as_deref() {
+        use std::io::Write as _;
+        let _reported = writeln!(std::io::stderr().lock(), "{warning}");
+    }
+    let cooked = assets.store.clone().map(Into::into);
+
+    let mut hosted = Hosted::new(game, assets, cooked)?;
+    if let Some(output) = entry_out {
+        hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
+            super::scene_entry::write(&output, record);
+        })));
+    }
+
+    let mobile = SdkMobile {
+        hosted: Mutex::new(Some(hosted)),
+        witness_path: std::env::var_os("THRUM_IOS_WITNESS").map(PathBuf::from),
+        script_path: std::env::var_os("THRUM_IOS_TOUCH_SCRIPT").map(PathBuf::from),
+        started: Instant::now(),
+    };
+    let _ = (&mobile.witness_path, &mobile.script_path, mobile.started);
+    thrum_app::ios::run(
+        mobile,
+        MobileOptions {
+            title: "Thrum",
+            render_thread: "thrum-sdk-ios",
+            witness: None,
+        },
+    )
+    .map_err(|error| Error::invalid("iOS launch", error.to_string()))
+}

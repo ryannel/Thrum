@@ -1,16 +1,27 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Thrum</title>
 <style>
+:root {
+  --thrum-safe-top: env(safe-area-inset-top, 0px);
+  --thrum-safe-right: env(safe-area-inset-right, 0px);
+  --thrum-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --thrum-safe-left: env(safe-area-inset-left, 0px);
+}
 html, body { margin: 0; width: 100%; height: 100%; background: #080c16; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#safe-area-probe {
+  position: fixed; inset: 0; pointer-events: none; visibility: hidden;
+  padding: var(--thrum-safe-top) var(--thrum-safe-right) var(--thrum-safe-bottom) var(--thrum-safe-left);
+}
 output { color: white; position: absolute; top: 1rem; left: 1rem; }
 #game-settings { position: absolute; right: .6rem; bottom: .6rem; padding: .3rem .6rem; background: #101417e8; color: #e9eee9; font: 13px system-ui; max-height: 65vh; overflow: auto; }
 #game-settings output { position: static; color: inherit; }
 #game-settings summary { cursor: pointer; }
 </style>
+<div id="safe-area-probe" aria-hidden="true"></div>
 <canvas id="game" __THRUM_SCENE__ __THRUM_DEV_PAUSED__ aria-label="Game"></canvas><output id="error"></output>
 <details id="game-settings" hidden><summary>Game settings</summary><div id="game-controls"></div></details>
 <script type="module">
@@ -58,6 +69,22 @@ if (window.thrumToolsUrl) {
     exchangeDev();
 }
 const canvas = document.querySelector("#game");
+const safeAreaProbe = document.querySelector("#safe-area-probe");
+window.thrumTouchDevice = () =>
+    (navigator.maxTouchPoints ?? 0) > 0 || (window.matchMedia?.("(pointer: coarse)")?.matches ?? false);
+window.thrumSafeArea = () => {
+    if (Array.isArray(window.thrumSafeAreaOverride) && window.thrumSafeAreaOverride.length === 4) {
+        return window.thrumSafeAreaOverride.map((v) => Math.max(0, Number(v) || 0));
+    }
+    const style = safeAreaProbe ? getComputedStyle(safeAreaProbe) : null;
+    if (!style) return [0, 0, 0, 0];
+    return [
+        parseFloat(style.paddingLeft) || 0,
+        parseFloat(style.paddingTop) || 0,
+        parseFloat(style.paddingRight) || 0,
+        parseFloat(style.paddingBottom) || 0,
+    ];
+};
 const joinTicket = new URLSearchParams(location.search).get("join");
 if (joinTicket !== null && !canvas.hasAttribute("data-join")) canvas.dataset.join = joinTicket;
 const fail = (error) => { document.querySelector("#error").textContent = String(error); };
@@ -155,7 +182,9 @@ for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup
     canvas.addEventListener(type, (event) => {
         if (event.pointerType !== "touch" || !window.thrum?.touch) return;
         event.preventDefault();
-        if (phase === 0) canvas.setPointerCapture(event.pointerId);
+        if (phase === 0) {
+            try { canvas.setPointerCapture(event.pointerId); } catch {}
+        }
         const box = canvas.getBoundingClientRect();
         window.thrum.touch(phase, event.pointerId,
             (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio);

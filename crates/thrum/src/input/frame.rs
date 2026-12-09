@@ -224,6 +224,10 @@ pub(crate) struct Map {
     schema: u128,
     allocate: fn() -> Box<dyn MapValues>,
     capture: (Option<InputContext>, bool),
+    touch: (
+        Option<InputContext>,
+        &'static [crate::frame::touch::TouchBinding],
+    ),
 }
 
 impl Map {
@@ -237,6 +241,7 @@ impl Map {
             bytes: A::ACTION_BYTES,
             allocate: || Box::new(Values::<A>::default()),
             capture: (A::CONTEXT, A::MOUSE_LOOK),
+            touch: (A::CONTEXT, A::TOUCH_CONTROLS),
         }
     }
 }
@@ -317,6 +322,17 @@ impl Maps {
 
     pub(crate) fn capture_bindings(&self) -> impl Iterator<Item = (Option<InputContext>, bool)> {
         self.maps.iter().map(|(map, _)| map.capture)
+    }
+
+    pub(crate) fn touch_bindings(
+        &self,
+    ) -> impl Iterator<
+        Item = (
+            Option<InputContext>,
+            &'static [crate::frame::touch::TouchBinding],
+        ),
+    > {
+        self.maps.iter().map(|(map, _)| map.touch)
     }
 
     pub(crate) fn poll_devices(&mut self, player: Player, input: &ScreenInput) {

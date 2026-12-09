@@ -8,7 +8,10 @@ use crate::{
 };
 
 impl TestGame {
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(super) fn has_settings(&self) -> bool {
         !self.local_settings.is_empty() || !self.shared_settings.is_empty()
     }

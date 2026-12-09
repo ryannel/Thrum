@@ -1,4 +1,5 @@
 mod changes;
+pub(crate) mod ios;
 pub(crate) mod web;
 
 use std::{
@@ -49,6 +50,9 @@ pub(crate) fn run(
         let wasm = build(cargo, digest, Mode::Web, dev)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
         return web::serve(cargo, command, output, &wasm, &watch, dev);
+    }
+    if command.mode == Mode::Ios {
+        return ios::run(cargo, command, output, digest, dev, browser);
     }
     let executable = build(cargo, digest, command.mode, dev)?;
     if command.bind.is_some()
@@ -393,12 +397,23 @@ fn reload(
                 .into(),
         );
     }
-    let executable = build(
-        &rebuilt,
-        &digest,
-        command.mode,
-        development(&rebuilt, command),
-    )?;
+    let executable = if command.mode == Mode::Ios {
+        let rebuild_dir = output.join(format!("ios-rebuild-{}", std::process::id()));
+        ios::build_app(
+            &rebuilt,
+            &digest,
+            &rebuild_dir,
+            development(&rebuilt, command),
+        )?
+        .0
+    } else {
+        build(
+            &rebuilt,
+            &digest,
+            command.mode,
+            development(&rebuilt, command),
+        )?
+    };
     Ok((executable, assets))
 }
 

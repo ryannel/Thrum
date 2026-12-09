@@ -41,7 +41,7 @@ ron = "0.12.2"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.154"
 
-[target.'cfg(any(target_os = "macos", target_arch = "wasm32"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))'.dependencies]
 thrum-app = { version = "=0.1.0", path = "../thrum-app", optional = true, default-features = false, features = ["browser-capture"] }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset", optional = true }
 thrum-asset-gpu = { version = "=0.1.0", path = "../thrum-asset-gpu", optional = true }
@@ -52,7 +52,7 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["std"], opti
 
 image = { version = "0.25.10", default-features = false, features = ["png"], optional = true }
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 pollster = { version = "1.0.1", optional = true }
 thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, features = ["native"], optional = true }
 

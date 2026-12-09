@@ -17,7 +17,10 @@ pub(crate) mod image;
 
 pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     fn describe(&self) -> String;
     #[cfg(feature = "dev")]
     fn read_fields(&self) -> crate::dev::FieldValue;
@@ -47,7 +50,10 @@ impl<T: Data> Value for T {
     fn id(&self) -> TypeId {
         TypeId::of::<T>()
     }
-    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     fn describe(&self) -> String {
         format!("{self:?}")
     }

@@ -157,6 +157,9 @@ fn prepared_game<T>(
     if command.mode == Mode::Web {
         launch::web::prerequisites(&compiler, source::wasm_bindgen_version(&metadata, game)?)?;
     }
+    if command.mode == Mode::Ios {
+        launch::ios::prerequisites(&compiler)?;
+    }
     let output = Path::new(rules::text(&metadata, "target_directory")?)
         .join("sdk")
         .join(rules::text(game, "name")?);

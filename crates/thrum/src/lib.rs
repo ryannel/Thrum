@@ -280,6 +280,7 @@ pub mod __derive {
     };
     pub use crate::entity::{Changes, family::FamilyRows};
     pub use crate::frame::input::{BoundField, DeviceInput, ScreenActions};
+    pub use crate::frame::touch::TouchBinding;
     pub use crate::frame::{
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameTime,
         MakeValue,

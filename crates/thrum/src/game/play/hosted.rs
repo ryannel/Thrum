@@ -36,7 +36,7 @@ use crate::{
     frame::{camera::Target, look::Shape},
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
@@ -179,7 +179,8 @@ impl Hosted {
         }
         Ok(Self {
             #[cfg(feature = "ui")]
-            has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui),
+            has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui)
+                || game.has_touch_bindings(),
             #[cfg(feature = "dev")]
             tools_key: game
                 .dev_link
@@ -290,6 +291,14 @@ impl Hosted {
             .program
             .rate()
     }
+    #[cfg(target_os = "ios")]
+    pub(super) async fn prepare_ios(
+        &mut self,
+        gpu: Gpu<'_>,
+    ) -> Result<FrameHost<World, Source>, GameError> {
+        Ok(self.prepare_scene(gpu, |source| source).await?.host)
+    }
+
     async fn prepare_scene<V: SceneSource<Arc<PublicationPage>>>(
         &mut self,
         gpu: Gpu<'_>,
@@ -636,7 +645,7 @@ impl Game for Hosted {
         }
     }
 
-    #[cfg(feature = "dev")]
+    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     fn picture_request(&self) -> Option<u64> {
         self.dev_frames
             .as_ref()?
@@ -646,7 +655,7 @@ impl Game for Hosted {
             .request
     }
 
-    #[cfg(feature = "dev")]
+    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     fn observe_picture(
         &mut self,
         id: u64,
@@ -987,6 +996,11 @@ impl World {
         };
         link.browser_receive(input);
         link.browser_send()
+    }
+
+    #[cfg(target_os = "ios")]
+    pub(super) fn push_event(&self, event: DeviceEvent) {
+        self.input.lock().expect("iOS platform input").push(event);
     }
 
     pub(super) fn witness(&self) -> serde_json::Value {
@@ -1477,6 +1491,22 @@ struct Picture {
     followed_character: Option<Entity>,
 }
 
+impl Source {
+    #[cfg(all(feature = "ui", target_os = "ios"))]
+    pub(super) fn set_interface_output(&self, output: thrum_app::OutputMetrics) {
+        if let Some(interface) = &self.interface {
+            interface.lock().expect("SDK interface").output(output);
+        }
+    }
+
+    #[cfg(all(feature = "ui", target_os = "ios"))]
+    pub(super) fn interface_submitted(&self, now: Duration) {
+        if let Some(interface) = &self.interface {
+            interface.lock().expect("SDK interface").submitted(now);
+        }
+    }
+}
+
 impl SceneSource<Arc<PublicationPage>> for Source {
     #[cfg(feature = "ui")]
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
@@ -1492,10 +1522,23 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     )]
     fn paint_list(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
         let interface = self.interface.as_ref()?;
-        let game = self.game.lock().expect("SDK world");
-        let draft = game.screen.interface.borrow();
+        let mut game = self.game.lock().expect("SDK world");
         let mut interface = interface.lock().expect("SDK interface");
-        match interface.paint(extent, &draft.draft) {
+        let (viewport_pts, insets_pts) = interface.touch_metrics(extent);
+        game.screen
+            .input
+            .touch
+            .set_viewport(viewport_pts, insets_pts);
+        game.sync_touch_bindings();
+        let draft = game.screen.interface.borrow();
+        let modal = draft
+            .draft
+            .iter()
+            .any(|group| group.place == crate::frame::ui::Place::Modal);
+        let touch = (!modal)
+            .then(|| game.screen.input.touch.overlay())
+            .flatten();
+        match interface.paint(extent, &draft.draft, touch) {
             Ok(paint) => {
                 interface.error = None;
                 Some(paint)
