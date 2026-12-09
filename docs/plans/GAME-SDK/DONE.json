@@ -1616,8 +1616,8 @@
           "statement": "In a rehearsed dev TestMatch, a dev edit and a shared setting sent over a guest's link are refused with the reason, while both sent over the host's link are admitted at a tick on every machine and held by the match's recording, which replays to the same committed digests. A local setting set over one peer's link changes that peer's screen in its next picture, persists in that machine's storage, agrees with that peer's panel, steps no tick, changes no digest, is absent from the match's recording and leaves every other peer's value unchanged. In a match started with start_match_with_no_window(), a shared setting sent over the lowest seat's link is admitted at one tick on every machine and held by the recording as that seat's panel edit is, while a shared setting sent over another seat's link and any dev edit are refused with the reason. Guard: merge-tier CPU match authority rehearsals.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_authority::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.1.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md"
         },
@@ -1638,8 +1638,8 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the tools page's Network and Settings views beside a live match pass as an inspector in the class of Godot 4's network profiler and Chrome DevTools? 1. Is the Network section absent when the tools page is attached to a solo game and visible beside the live match? 2. Are the delay, jitter and loss controls and the live round-trip, loss, ticks-ahead and correction figures legible without overlap, and do the figures rise correspondingly after the delay is applied? 3. Does the Settings section identify shared versus local ownership clearly on both host and guest attachments, refusing authoritative edits on the guest with a clear reason?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md"
         }

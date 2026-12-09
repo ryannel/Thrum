@@ -1648,3 +1648,9 @@
   kept MCP `host`/`join` launches unpaused with `"ticket"` surfaced and exempted `mcp-attach-*` from `Broker`'s
   3 s lease (`WP31.2`), and reset `ConditionedLink` loss counters on `recondition` without double-counting native packets.
   [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
+- 2026-12-09 Fixed round-2 `WP31` review Must Fixes on `a1193a2bf`: ignored unauthoritative shared-setting drags on
+  in-game panels (`Hosted::apply` via `panel_edit_from_screen`) without failing the guest frame while keeping dev-link
+  and `TestScreen` refusals, capped `screen_orders` to `MAX_ACTIONS` so >8 host setting bursts stage across ticks
+  (`WP31.1`, 6/6), suppressed pipelined `network` errors on match exit in `tools.js`, and drove authoritative host
+  speed updates under delay in `WP31.3` with strict `corrections >` (`0 -> 2`, RTT `0.0 -> 180.1 ms`, equal digests).
+  [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
