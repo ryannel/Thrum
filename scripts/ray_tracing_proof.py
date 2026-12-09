@@ -300,9 +300,17 @@ def ensure_exit_store(store):
     if (store / "HEAD").exists():
         return
     store.parent.mkdir(parents=True, exist_ok=True)
+    source = store.parent / "exit-source"
+    if source.exists():
+        shutil.rmtree(source)
+    shutil.copytree(ROOT / "examples/v1-game/assets/showcase", source)
+    exit_dir = ROOT / "examples/v1-game/assets/exit"
+    for item in exit_dir.iterdir():
+        if item.is_file() and (item.name.startswith("terrain.") or item.name.startswith("exit-")):
+            shutil.copyfile(item, source / item.name)
     subprocess.run(
         ["cargo", "run", "--locked", "--offline", "--release", "-p", "thrum-cook", "--",
-         "cook", "examples/v1-game/assets/exit", str(store)],
+         "cook", str(source), str(store), "--final"],
         cwd=ROOT,
         check=True,
     )

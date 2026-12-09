@@ -616,8 +616,8 @@
           "check": "python3 scripts/ray_tracing_cost.py check",
           "ask": "Did every run of the pair resolve to the Apple tile recipe, to one cooked draw path and to screen-space ambient occlusion, the two arms differing in the Sun's shadow method alone, with the traced arm launched by the record's launch line? Does the timed-pass span hold the structure build and the pass that consumes the frame's output? Is each sentence the record draws from the pair no stronger than its spread allows, and does none call the span the whole frame's GPU time?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md",
           "verdict": "",
           "review": ""
         },
@@ -638,8 +638,8 @@
           "statement": "Launched as the record's launch line gives it, with the opt-in selection and nothing else, the valley on the final build shows the Sun's shadows as WP3 and WP4 passed them. At the noon and low-Sun stops no lit surface shows acne, no shadow gaps or leaks where a prop meets the ground, and an edge is sharp at a prop's base and wider under a balloon, by the lists of WP3.2 and WP4.2. At rest no penumbra shows grain, by WP4.3's list. Along the route a balloon's shadow stays under it and its soft edge leaves no trail, by WP4.4's list for the balloon. The record states the result for each list under the settings the capture's report gives, and says that in this configuration lamps cast no shadow and ambient occlusion is the screen-space method's, not traced.",
           "inspect": "From the same capture session as WP6.4, frames captured with the opt-in selection as the record's launch line gives it: no recipe named and no other ray selection. The capture's own report is beside them and reads the Apple tile recipe, `ray-query` enabled, `Traced` with the penumbra, lamp shadows off and ambient occlusion by the screen-space method; frames under any other report are not judged. `fixed` stills at the route's noon and low-Sun stops, whole and as native-size crops of a contact point, a grazing slope, a prop's base and a balloon's shadow edge. Consecutive `realtime` frames at rest at one stop, as native-size crops of the widest penumbra. The numbered `realtime` frames WP4.4 asks for around a moving balloon's shadow.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md#wp63--opt-in-as-launched-wp63-opt-in",
           "verdict": "",
           "review": ""
         },
@@ -648,8 +648,8 @@
           "statement": "On the final build with every effect on together, the opt-in selection with lamp shadows and traced ambient occlusion added through their own selections, the populated valley passes the lists of WP3.2, WP3.5, WP4.2 to WP4.6, WP5.3, WP5.4 and WP5.5, and the effects agree: a surface in a traced shadow is not also lit by the Sun through the history, and occlusion does not darken a shadow's edge twice. Traced occlusion takes the screen-space method's place: the capture's report names traced as the occlusion method, and the frame's passes hold no screen-space occlusion pass. The record states the result for each list under the settings the capture's report gives, apart from WP6.3's, and gives none of it as the opt-in's.",
           "inspect": "One capture pass on the final build, shared with WP6.3, with the capture's own report of the resolved recipe, of every ray request and of the occlusion method, and the names of the frame's passes, beside the frames: `fixed` stills at the route's stops at noon, at a low Sun, at dusk and at night, and `realtime` sequences of the route with the numbered frames WP4.4 and WP5.5 ask for, judged by those items' lists. The report names traced as the occlusion method, and the frame's pass names hold none of the screen-space occlusion passes that WP6.3's session records. How dark a contact is beside WP6.3's frames is not judged.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md#wp64--every-effect-together-wp64-every-effect",
           "verdict": "",
           "review": ""
         },
@@ -674,8 +674,8 @@
           "ask": "Does each quality value declare the history it invalidates, and does setting it invalidate that history and no other?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/WP6.6-knobs.log",
           "verdict": "",
           "review": ""
         },
@@ -684,8 +684,8 @@
           "statement": "A creator can turn each effect on in a scene from the public documentation: the launch's list and what required and preferred mean, the scene's requests, how a host prefers the Apple tile recipe and what a named recipe does, what each request resolves to where rays cannot run, that nothing is on unless asked, what each costs on this Mac by the record, and its limits.",
           "ask": "Could an agent that has read only the public documentation launch a scene with traced Sun shadows and ambient occlusion on this Mac without naming a recipe, and say what the same launch does with the portable recipe named, on a Mac that cannot trace, and what the same scene does in Chrome?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/RAY-TRACING.md",
           "verdict": "",
           "review": ""
         },
@@ -694,8 +694,8 @@
           "statement": "The maturity ledger has rows for the structure, traced shadows, soft shadows and ambient occlusion, with implementation, correctness, visuals and device kept apart. It records the traced path as run on this Mac, not performance-qualified and not a default, and claims nothing for a recipe or a target that was not run.",
           "ask": "Does each row match what WP1 to WP6 ran, with the physical iPhone recorded as owed?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "docs/design/maturity.json",
           "verdict": "",
           "review": ""
         }

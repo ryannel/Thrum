@@ -327,19 +327,28 @@ OPT_IN_LAUNCH_LINE = "THRUM_SCENE=exit THRUM_ASSET_STORE=<exit-store> THRUM_RAY_
 
 
 def machine_report():
-    host = command("system_profiler", "SPHardwareDataType", "SPDisplaysDataType")
+    host = command("system_profiler", "SPHardwareDataType")
     lines = [
         line.strip()
         for line in host.splitlines()
-        if line.strip().startswith(("Chip:", "Chipset Model:", "Memory:", "Total Number of Cores:"))
+        if line.strip().startswith(("Chip:", "Memory:", "Total Number of Cores:"))
     ]
+    agx = command("ioreg", "-rc", "AGXAccelerator")
+    gpu_cores = None
+    for line in agx.splitlines():
+        if '"gpu-core-count"' in line and "=" in line:
+            gpu_cores = int(line.split("=", 1)[1].strip())
+            break
+    if gpu_cores is not None:
+        lines.append(f"GPU Cores: {gpu_cores}")
     return {
         "os_version": command("sw_vers", "-productVersion"),
+        "gpu_core_count": gpu_cores,
         "hardware": lines,
     }
 
 
-def _run_route_observer(binary, store, route_file, out_dir, extent, extra_env):
+def _run_route_observer(binary, store, route_file, params_file, out_dir, extent, extra_env, resume=False):
     strip_keys = (
         "THRUM_RECIPE", "THRUM_HARDWARE", "THRUM_RAY_TRACED_SHADOWS",
         "THRUM_SUN_SHADOW_METHOD", "THRUM_SUN_PENUMBRA", "THRUM_LAMP_SHADOWS",
@@ -347,23 +356,49 @@ def _run_route_observer(binary, store, route_file, out_dir, extent, extra_env):
     )
     env = {k: v for k, v in os.environ.items() if k not in strip_keys}
     env.update(
-        THRUM_SCENE="exit",
-        THRUM_ASSET_STORE=str(store.resolve()),
-        THRUM_CAPTURE_RUNTIME=str(out_dir.resolve()),
-        THRUM_CAPTURE_CASE="exit-route",
-        THRUM_CAPTURE_OBSERVER="1",
         THRUM_CAPTURE_PASS_TIMINGS="on",
-        THRUM_CAPTURE_EXTENT=f"{extent[0]}x{extent[1]}",
-        THRUM_CAPTURE_RUNTIME_ROUTE=str(route_file.resolve()),
         **extra_env,
     )
-    if out_dir.exists():
-        import shutil
-        shutil.rmtree(out_dir)
-    before = list(os.getloadavg())
-    subprocess.run([str(binary.resolve())], cwd=ROOT, env=env, check=True)
-    after = list(os.getloadavg())
-    runtime = json.loads((out_dir / "runtime.json").read_text())
+    rt_path = out_dir / "runtime.json"
+    load_path = out_dir / "load.json"
+    reused = False
+    if resume and rt_path.exists():
+        try:
+            existing = json.loads(rt_path.read_text())
+            if existing.get("complete") and existing.get("gpu"):
+                reused = True
+        except Exception:
+            reused = False
+    if reused:
+        if load_path.exists():
+            ld = json.loads(load_path.read_text())
+            before, after = ld["before"], ld["after"]
+        else:
+            before = after = list(os.getloadavg())
+    else:
+        if out_dir.exists():
+            import shutil
+            shutil.rmtree(out_dir)
+        before = list(os.getloadavg())
+        subprocess.run(
+            [
+                "python3", "scripts/capture_v1_runtime.py",
+                "--binary", str(binary.resolve()),
+                "--store", str(store.resolve()),
+                "--output", str(out_dir.resolve()),
+                "--params", str(params_file.resolve()),
+                "--scene", "exit",
+                "--case", "exit-route",
+                "--mode", "realtime",
+                "--observer-only",
+                "--extent", str(extent[0]), str(extent[1]),
+                "--route", str(route_file.resolve()),
+            ],
+            cwd=ROOT, env=env, check=True,
+        )
+        after = list(os.getloadavg())
+        load_path.write_text(json.dumps({"before": before, "after": after}) + "\n")
+    runtime = json.loads(rt_path.read_text())
     gpu_rows = [
         row for row in runtime.get("gpu", [])
         if row.get("timed_pass_span_ns") is not None and row.get("gpu_pass_ns")
@@ -378,10 +413,18 @@ def _run_route_observer(binary, store, route_file, out_dir, extent, extra_env):
         ]
         for row in gpu_rows
     ]
-    pass_names = sorted({name for row in gpu_rows for name in row["gpu_pass_ns"]})
+    pass_names = sorted({
+        name for row in gpu_rows
+        for name in row["gpu_pass_ns"]
+    })
     passes_median_ns = {
-        name: round(median(row["gpu_pass_ns"][name] for row in gpu_rows if name in row["gpu_pass_ns"]), 1)
+        name: round(median(
+            row["gpu_pass_ns"][name]
+            for row in gpu_rows
+            if row["gpu_pass_ns"].get(name) is not None
+        ), 1)
         for name in pass_names
+        if any(row["gpu_pass_ns"].get(name) is not None for row in gpu_rows)
     }
     last_shadow = gpu_rows[-1]["shadow_selection"]
     last_ao = gpu_rows[-1]["ambient_occlusion"]
@@ -448,7 +491,7 @@ def _summarize_pair(runs_for_extent):
     return out
 
 
-def opt_in(output, binary, store):
+def opt_in(output, binary, store, resume=False):
     from run_v1_showcase import store_root
 
     binary = binary or (ROOT / "target/release/v1-game")
@@ -457,8 +500,19 @@ def opt_in(output, binary, store):
     scratch.mkdir(parents=True, exist_ok=True)
     route = json.loads((ROOT / "examples/v1-game/routes/exit-flythrough.json").read_text())
     route["cooked_root"] = store_root(store)
-    route_file = scratch / "exit-flythrough.route.json"
-    route_file.write_text(json.dumps(route, indent=2) + "\n")
+    route_files = {}
+    for extent in ((1280, 720), (1920, 1080)):
+        r = dict(route, render_extent=list(extent))
+        rf = scratch / f"exit-flythrough-{extent[0]}x{extent[1]}.route.json"
+        rf.write_text(json.dumps(r, indent=2) + "\n")
+        route_files[extent] = rf
+    params_file = scratch / "exit-flythrough.params.json"
+    params_file.write_text(json.dumps({
+        "world.paused": True,
+        "sky.solar_time": route["start"]["solar_hours"],
+        "camera.yaw": route["keys"][0]["yaw_degrees"],
+        "camera.pitch": route["keys"][0]["pitch_degrees"],
+    }) + "\n")
 
     pair_spec = [
         ("720p-maps-1", (1280, 720), {"THRUM_RECIPE": "apple-tile"}),
@@ -482,14 +536,14 @@ def opt_in(output, binary, store):
     ]
     pair_runs = []
     for name, extent, env in pair_spec:
-        row = _run_route_observer(binary, store, route_file, scratch / name, extent, env)
+        row = _run_route_observer(binary, store, route_files[extent], params_file, scratch / name, extent, env, resume=resume)
         row["name"] = name
         pair_runs.append(row)
         print(f"{name}: span={row['median_timed_pass_span_ns']/1e6:.3f} ms, cpu={row['median_frame_cpu_ns']/1e6:.3f} ms", flush=True)
 
     extra_runs = []
     for name, extent, env in extra_spec:
-        row = _run_route_observer(binary, store, route_file, scratch / name, extent, env)
+        row = _run_route_observer(binary, store, route_files[extent], params_file, scratch / name, extent, env, resume=resume)
         row["name"] = name
         extra_runs.append(row)
         print(f"{name}: span={row['median_timed_pass_span_ns']/1e6:.3f} ms, cpu={row['median_frame_cpu_ns']/1e6:.3f} ms", flush=True)
@@ -583,7 +637,8 @@ def validate_opt_in_record(record):
             assert run["sun_penumbra"], f"traced pair arm must enable penumbra: {run['name']}"
             assert "THRUM_RECIPE" not in run["launch_env"], f"traced arm must name no recipe: {run['name']}"
             assert run["launch_env"].get("THRUM_RAY_TRACED_SHADOWS") == "on"
-            assert "ray structure build" in run["passes_median_ns"], f"missing structure build pass: {run['name']}"
+            assert "ray structure build" in run["pass_names"], f"missing structure build pass: {run['name']}"
+            assert "V1 surface present" in run["passes_median_ns"], f"missing surface consumer pass: {run['name']}"
         else:
             assert run["sun_shadow_method"] == "Maps"
             assert run["launch_env"].get("THRUM_RECIPE") == "apple-tile"
@@ -626,9 +681,10 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--store", type=Path)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     if args.profile == "opt-in":
-        opt_in(args.output, args.binary, args.store)
+        opt_in(args.output, args.binary, args.store, resume=args.resume)
     elif args.profile == "check":
         check_record(args.output)
     else:

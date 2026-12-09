@@ -147,8 +147,43 @@ rather than multiplying it.
 
 ## Measured cost on this Mac
 
-*Populated from this Mac's retained opt-in record (`tests/fixtures/ray-tracing/opt-in-record.json`)
-once the final-build paired timing completes.*
+Recorded on commit `e2df3ab888` (Apple M3 Max, 14 CPU cores, 30 GPU cores, 36 GB unified memory,
+macOS 26.6.2, registry digest `113d537547c2d3ff`) in
+[`tests/fixtures/ray-tracing/opt-in-record.json`](../tests/fixtures/ray-tracing/opt-in-record.json),
+capture-off on the exit flythrough route under shared machine load.
+
+All eight paired runs resolved `Recipe::AppleTile`, `Indirect` cooked draw path, and screen-space
+ambient occlusion (`1.0 m`), differing only in the Sun shadow method (`Maps` via
+`THRUM_RECIPE=apple-tile` vs `Traced` with penumbra via the opt-in launch line with no recipe
+named). The GPU figure is the **timed-pass span** (first timed pass through `V1 surface present`,
+including `ray structure build` and inter-pass time, and not whole-frame GPU time); queued
+`Queue::write_buffer` uploads (view, instance, light, cluster, caster heights, cascade views under
+`Maps`, and soft/ambient uniforms under `Traced`) precede the first pass and lie outside the span,
+while their CPU cost is inside frame CPU time. Note that `THRUM_RAY_TRACED_SHADOWS=on` also moves a
+launch with no recipe named from `Portable` to `AppleTile`, which this fixed-recipe pair does not
+measure.
+
+| Extent | Method | Timed-pass span medians (ms) | Span delta vs within-method spread | Frame CPU medians (ms) | CPU delta vs within-method spread |
+|---|---|---|---|---|---|
+| 1280×720 | `Maps` (Apple tile) | 6.508 / 8.250 | — | 1.772 / 4.653 | — |
+| 1280×720 | `Traced` + penumbra (opt-in) | 11.530 / 12.096 | +4.434 ms (+60.1%) vs 1.742 ms spread | 3.772 / 7.873 | +2.610 ms within 4.101 ms spread (runs could not tell the two methods apart) |
+| 1920×1080 | `Maps` (Apple tile) | 8.595 / 7.971 | — | 4.783 / 4.706 | — |
+| 1920×1080 | `Traced` + penumbra (opt-in) | 17.142 / 16.964 | +8.770 ms (+105.9%) vs 0.624 ms spread | 7.837 / 3.599 | +0.973 ms within 4.238 ms spread (runs could not tell the two methods apart) |
+
+Additional 1280×720 rows on the same route (Apple tile, capture-off under shared load):
+
+| Configuration | Ambient occlusion | Lamp shadows | Timed-pass span median (ms) | Frame CPU median (ms) |
+|---|---|---|---|---|
+| `Traced` hard edges (`THRUM_SUN_PENUMBRA=off`) | Screen-space | Off | 6.210 | 3.594 |
+| `Traced` + penumbra + lamp shadows | Screen-space | On | 12.917 | 3.818 |
+| `Traced` + penumbra + traced AO (`traced:1`) | Traced (replaces screen-space) | Off | 19.568 | 5.851 |
+| Every effect together (`traced:1` + lamps) | Traced (replaces screen-space) | On | 23.396 | 8.045 |
+
+Both paired timed-pass span deltas (+60.1% at 720p, +105.9% at 1080p) exceed the 25% tripwire;
+pass breakdowns in the retained record show that the added `ray structure build` and soft Sun
+visibility passes (`trace`, `neighbourhood`, `accumulation`, `filter`) outweigh the removed near/far
+Sun shadow cascade passes. Hard-edged `Traced` (`6.210 ms`) sits below the `Maps` pair medians
+(`6.508–8.250 ms`), confirming the soft-penumbra passes account for the bulk of the added span.
 
 ## Limits
 

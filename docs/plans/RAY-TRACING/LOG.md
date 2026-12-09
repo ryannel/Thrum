@@ -267,3 +267,14 @@
   contact can be much darker when traced, from an occluder outside the frame or a lamp's shadow. The capture's
   report and the frame's pass names prove the replacement, and WP5's lists judge the contact.
   [The design](DESIGN.md#selection-fallback-and-the-opt-in) says the same. No Done work package changed.
+- 2026-12-09 WP6 checkpoint on `e2df3ab888`. Verified WP6.6 (`ray_quality_knobs_gpu` on Metal: all 7 ray knobs,
+  selective history invalidation, zero play allocations), WP6.1 (`tests/fixtures/ray-tracing/opt-in-record.json`,
+  8 paired + 4 extra capture-off runs on Apple M3 Max 30-core GPU, passing `scripts/ray_tracing_cost.py check`),
+  WP6.3 and WP6.4 (shared T2 capture session, native-size crops, rest diffs, and verified replacement of all 5
+  screen-space occlusion passes), WP6.7 (`docs/RAY-TRACING.md`), and WP6.8 (`docs/design/maturity.json`).
+  WP6.5 (attended built-in-panel presented-interval sitting) and WP6.2 (`scripts/ray_tracing_proof.py launch`,
+  whose AppKit/CoreGraphics `virtual-display` helper stalled in `CGSDisplayInitialize`/`CGSScoreboard` while the
+  session's display was unavailable) remain open and require the unlocked/awake Mac display sitting.
+  [WP6.1 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md) ·
+  [WP6.3 & WP6.4 captures](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md) ·
+  [WP6.6 log](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.6-knobs.log).
