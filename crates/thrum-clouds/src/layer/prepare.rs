@@ -179,7 +179,8 @@ impl Layer {
             ),
             binding::uniform(8, wgpu::ShaderStages::COMPUTE, 96),
         ];
-        trace_entries.extend(crate::WeatherVolume::read_layout(20, 21));
+        let use_textures = weather.volume.use_textures();
+        trace_entries.extend(crate::WeatherVolume::read_layout(20, 21, 22, use_textures));
         if ground.is_some() {
             trace_entries.extend(GroundField::layout(FIRST));
             trace_entries.extend(LightTable::layout());
@@ -232,7 +233,7 @@ impl Layer {
                 resource: wgpu::BindingResource::Sampler(&sun.shape_noise.sampler),
             },
         ]);
-        entries.extend(weather.volume.read_entries(20, 21));
+        entries.extend(weather.volume.read_entries(20, 21, 22));
         if let Some((field, phases, band, _)) = ground {
             entries.extend(field.entries(FIRST));
             entries.extend(phases.entries(band));
@@ -256,7 +257,7 @@ impl Layer {
         });
         let local_volumes = weather.volume.local_volumes();
         let source = crate::weather_volume::key_shader(
-            trace_shader(&environment, shapes.is_some(), stops),
+            trace_shader(&environment, shapes.is_some(), stops, use_textures),
             local_volumes,
         );
         let overlay = surface.sky_overlay_target().map(|target| {
@@ -268,9 +269,15 @@ impl Layer {
                 shapes,
                 ground.is_some(),
                 local_volumes,
+                use_textures,
             )
         });
-        let trace = trace_pipeline(device, &source, &pipeline_layout);
+        let (trace, trace_sparse) = trace_pipelines(
+            device,
+            &source,
+            &pipeline_layout,
+            stops == Stops::SparseSky,
+        );
         let (field_layout, field_group) = field_bindings(
             device,
             weather,
@@ -327,6 +334,7 @@ impl Layer {
                 textures,
                 detail_noise,
                 trace,
+                trace_sparse,
                 compose,
                 field_pipeline,
                 field_overlay: crate::FieldOverlay::Off,
@@ -348,23 +356,29 @@ impl Layer {
     }
 }
 
-fn trace_pipeline(
+fn trace_pipelines(
     device: &thrum_render::runtime::DeviceSite,
     source: &str,
     pipeline_layout: &wgpu::PipelineLayout,
-) -> wgpu::ComputePipeline {
+    sparse_stops: bool,
+) -> (wgpu::ComputePipeline, Option<[wgpu::ComputePipeline; 2]>) {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(TRACE),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
-    device.compute(&wgpu::ComputePipelineDescriptor {
-        label: Some(TRACE),
-        layout: Some(pipeline_layout),
-        module: &shader,
-        entry_point: Some("trace"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        cache: None,
-    })
+    let make = |label, entry| {
+        device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some(label),
+            layout: Some(pipeline_layout),
+            module: &shader,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        })
+    };
+    let trace = make(TRACE, "trace");
+    let sparse = sparse_stops.then(|| [make("cloud trace sky", "trace_sky"), make("cloud trace surface", "trace_surface")]);
+    (trace, sparse)
 }
 
 const TRACE_SHADER: &str = concat!(
@@ -388,6 +402,7 @@ pub(super) fn trace_shader(
     environment: &thrum_render::atmosphere::EnvironmentProducts,
     shapes: bool,
     stops: Stops,
+    use_textures: bool,
 ) -> String {
     let source = layer_shader(
         environment,
@@ -395,6 +410,7 @@ pub(super) fn trace_shader(
         shapes,
         stops == Stops::PerPixel,
         false,
+        use_textures,
     );
     let surface = stops != Stops::Centre;
     format!("{source}\nconst SURFACE_STOPS: bool = {surface};")
@@ -406,13 +422,14 @@ fn layer_shader(
     shapes: bool,
     ground: bool,
     coarse: bool,
+    use_textures: bool,
 ) -> String {
     let placed = placed_source(3, shapes, !coarse, coarse || ground);
     format!(
         "{}\n{}\n{transport}\n{}\n{}\n{}\n{}\n{}\n{}\n{placed}\n{}",
         environment.shader_source,
         include_str!("params.wgsl"),
-        density_and_light_source(2),
+        density_and_light_source(2, use_textures),
         include_str!("light.wgsl"),
         super::SCATTERING,
         include_str!("transport.wgsl"),
@@ -474,8 +491,9 @@ pub(super) fn overlay_source(
     environment: &thrum_render::atmosphere::EnvironmentProducts,
     shapes: bool,
     ground: bool,
+    use_textures: bool,
 ) -> String {
-    layer_shader(environment, OVERLAY_SHADER, shapes, ground, true)
+    layer_shader(environment, OVERLAY_SHADER, shapes, ground, true, use_textures)
 }
 
 fn field_bindings(
@@ -731,16 +749,17 @@ fn field_pipeline(
     })
 }
 
-pub(crate) fn density_and_light_source(group: u32) -> String {
+pub(crate) fn density_and_light_source(group: u32, use_textures: bool) -> String {
     format!(
         "@group({group}) @binding(1) var columns: texture_2d_array<f32>;
          @group({group}) @binding(2) var optical: texture_2d_array<f32>;
          @group({group}) @binding(9) var<storage, read> cloud_phase: array<f32>;
          @group({group}) @binding(10) var<storage, read> cloud_ambient: array<vec4<f32>>;
-         @group({group}) @binding(20) var<storage, read> weather_profiles: array<u32>;
-         @group({group}) @binding(21) var<storage, read> weather_volume: WeatherVolumeView;
-         {}\n{}\n{}\n{}\n{}",
+         {}
+         {}\n{}\n{}\n{}\n{}\n{}",
+        crate::weather_volume::read_bindings(group, 20, 21, 22, use_textures),
         crate::weather_volume::READ_SHADER,
+        crate::weather_volume::read_impl(use_textures),
         include_str!("../weather_volume/density.wgsl"),
         include_str!("../weather_volume/threshold.wgsl"),
         include_str!("column.wgsl"),

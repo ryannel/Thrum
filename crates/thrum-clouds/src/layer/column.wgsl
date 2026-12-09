@@ -1,4 +1,15 @@
 fn cloud_column(point: vec3<f32>, footprint: f32, detail: f32, full: bool) -> vec4<f32> {
+    if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, cloud.bank_noise.w) {
+        let volume_point = point + vec3(cloud.volume.x, 0.0, cloud.volume.y);
+        let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
+            cloud.puff_noise, cloud.volume.z, footprint, false, false);
+        var far = 0.0;
+        if heap.y < 1.0 {
+            far = weather_far_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
+                cloud.puff_noise, cloud.volume.z, footprint, false, false);
+        }
+        return vec4(heap.x + far * (1.0 - heap.y), 0.0, 0.0, 0.0);
+    }
     let uv = cloud_shape_uv(point);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
@@ -12,4 +23,27 @@ fn cloud_column(point: vec3<f32>, footprint: f32, detail: f32, full: bool) -> ve
 
 fn cloud_coarse_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     return cloud_column(point, footprint, cloud.density_profile.x, false);
+}
+
+fn cloud_light_column(point: vec3<f32>, footprint: f32) -> f32 {
+    if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, cloud.bank_noise.w) {
+        let volume_point = point + vec3(cloud.volume.x, 0.0, cloud.volume.y);
+        let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
+            cloud.puff_noise, cloud.volume.z, footprint, true, true);
+        var far = 0.0;
+        if heap.y < 1.0 {
+            far = weather_far_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
+                cloud.puff_noise, cloud.volume.z, footprint, true, true);
+        }
+        return heap.x + far * (1.0 - heap.y);
+    }
+    let uv = cloud_shape_uv(point);
+    var thresholds = vec2(0.0);
+    if WEATHER_SHARED_KEYS {
+        thresholds = plume_coarse_thresholds(point, shape_noise, noise_sampler, cloud.puff_noise, cloud.volume.z, footprint);
+    } else {
+        thresholds.x = weather_threshold(point, shape_noise, noise_sampler, cloud.puff_noise, cloud.volume.z, cloud.density_profile.x, false);
+    }
+    return procedural_density(point, footprint, cloud.weather, shape_noise, noise_sampler,
+        uv, cloud.bank_noise, cloud.physical.y, cloud.density_profile.x, cloud.volume.xy, thresholds).x;
 }

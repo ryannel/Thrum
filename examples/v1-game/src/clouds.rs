@@ -205,13 +205,22 @@ impl CloudSelection {
             if authored.is_none() {
                 config.weather.size = 128;
                 config.weather.texels = WEATHER_TEXELS.to_vec();
+                config.weather.maximum_age = 4.0;
             }
             config.sun.size = 96;
             // Keep lobe-scale nodes along grazing Sun rays even in the
-            // far window. The three windows share the same bounded row updates.
-            for (level, (texel, slices)) in config.sun.levels.iter_mut().zip(SUN_WINDOWS) {
+            // far window. Wind drift updates every frame via mapping; row
+            // refreshes track slow cloud evolution (1800 s period).
+            for ((level, (texel, slices)), age) in config
+                .sun
+                .levels
+                .iter_mut()
+                .zip(SUN_WINDOWS)
+                .zip([1.5, 3.0, 6.0])
+            {
                 level.texel = texel;
                 level.slices = slices;
+                level.maximum_age = age;
             }
         }
         if self == Self::Ground(GroundWeather::ForestMist) {

@@ -42,6 +42,34 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     }
     let all_sky = sparse_stops && all(depths == vec4(0.0));
     if all_sky && cloud.temporal.w == 0u && any(texel % stride != offset) { return; }
+    trace_texel(texel, depths, all_sky);
+}
+
+@compute @workgroup_size(8,8)
+fn trace_sky(@builtin(global_invocation_id) id:vec3<u32>) {
+    let size=cloud.active_extent;
+    let stride=cloud.temporal.z;
+    let phase_index = cloud.temporal.y % (stride * stride);
+    let offset = vec2(phase_index % stride, phase_index / stride);
+    let texel = id.xy * stride + offset;
+    if any(texel >= size) { return; }
+    let depths = cloud_block_depths(scene_depth, texel);
+    if any(depths > vec4(0.0)) { return; }
+    trace_texel(texel, depths, true);
+}
+
+@compute @workgroup_size(8,8)
+fn trace_surface(@builtin(global_invocation_id) id:vec3<u32>) {
+    let size=cloud.active_extent;
+    if any(id.xy >= size) { return; }
+    let depths = cloud_block_depths(scene_depth, id.xy);
+    if all(depths == vec4(0.0)) { return; }
+    trace_texel(id.xy, depths, false);
+}
+
+fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
+    let size=cloud.active_extent;
+    let sparse_stops = cloud.sparse_stops != 0u;
     let per_pixel = SURFACE_STOPS && !all_sky;
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
@@ -53,7 +81,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let air_camera=camera-vec3(cloud.drift.x,0.0,cloud.drift.y);
     var total=CloudTransport(vec3(0.0),1.0,0.0);
     var part=CloudTransport(vec3(0.0),1.0,0.0);
-    var part_weighted=0.0;var part_mass=0.0;var part_air=vec3(1.0);
+    var part_weighted=0.0;var part_mass=0.0;var part_air=vec3(1.0);var part_air_at=-1e9;
     var weighted=0.0;var opacity=0.0;
     var begin=0.0;var end=cloud.heights.w;
     if abs(ray.y)>1e-7 {
@@ -75,6 +103,20 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     var next_stop = end;
     var stored = array<bool, 4>(false, false, false, false);
     var stops: array<CloudStop, 4>;
+    if begin >= end && sparse_stops {
+        if all_sky {
+            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
+            textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
+        } else if all(depths > vec4(0.0)) {
+            textureStore(front, vec2<i32>(texel), 0, vec4(0.0));
+        } else {
+            for (var slot = 0u; slot < 4u; slot++) {
+                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 1.0));
+                textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 0.0));
+            }
+        }
+        return;
+    }
     if per_pixel {
         for (var slot = 0u; slot < 4u; slot++) {
             let pixel = min(texel * 2u + cloud_stop_offset(slot), cloud.render_extent - 1u);
@@ -97,6 +139,8 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         if all_sky {
             textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
             textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
+        } else if all(depths > vec4(0.0)) {
+            textureStore(front, vec2<i32>(texel), 0, vec4(0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
                 let stop = select(distances[slot] * 0.001, 0.0, sky[slot]);
@@ -115,7 +159,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     // Within its filtered footprint use the full transmission range of RGBA16F.
     let solar_margin = cloud.sun_angular_radius + 4.0 / f32(size.y);
     let covers_disc = dot(ray, atmosphere.sun_lux.xyz) >= cos(solar_margin);
-    let transmission_floor = select(0.001, 1e-8, covers_disc);
+    let transmission_floor = select(0.02, 1e-6, covers_disc);
     let sun_base=sun_irradiance(vec3(camera.x,cloud.heights.x,camera.z));
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
     let ground_plume_path = WEATHER_SHARED_KEYS && per_pixel && !sparse_stops
@@ -154,7 +198,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     var occupied_until = 0.0;
     // Bound the extra reads independently of the coarse traversal budget.
     // Once exhausted, complete the ray at its original rate.
-    const extra_cap = 72u;
+    const extra_cap = 6u;
     var extra = 0u;
     var remaining = 0u;
     var fine_end = 0.0;
@@ -185,7 +229,8 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         samples+=1u;
         var step=min(end-distance,max(cloud.heights.z,distance*0.003));
         if sparse && occupied_until > distance {
-            step = min(occupied_until - distance, min(step, max(42.0, distance * 0.0018)));
+            let far_step = max(64.0, distance * 0.015 + max(0.0, distance - 18000.0) * 0.030);
+            step = min(occupied_until - distance, min(end - distance, far_step));
         }
         if in_ground {
             // Increasing the upper plume stride must not change the
@@ -207,22 +252,17 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         let adaptive = refine && in_cloud && !in_ground && occupied_until > distance;
         var probe = vec4(0.0);
         var reuse_probe = false;
-        if remaining == 0u && adaptive && extra + 2u <= extra_cap && step >= 30.0 {
-            // Search with a single sample in empty support. Return to the
-            // start of this unintegrated interval on entry or when a change
-            // in optical thickness warrants finer sampling. In smooth
-            // interiors reuse the probe, including its material footprint.
+        if remaining == 0u && adaptive && extra < extra_cap && previous_density == 0.0 && distance < 22000.0 && step >= 36.0 {
+            // Refine only the first silhouette entry into a cloud bank.
             let probe_at = distance + step * jitter;
             let footprint = max(probe_at * pixel_angle, 0.5 * step);
             probe = cloud_full_column(air_camera + ray * probe_at, footprint);
             reuse_probe = true;
-            let enters = probe.x > 0.0 && previous_density == 0.0;
-            let gradient = abs(probe.x - previous_density) * step;
-            if enters || gradient > 0.045 {
+            if probe.x > 0.0 {
                 fine_end = distance + step;
-                fine_width = step / 3.0;
-                remaining = 3u;
-                extra += 2u;
+                fine_width = step * 0.5;
+                remaining = 2u;
+                extra += 1u;
                 reuse_probe = false;
             }
         }
@@ -250,7 +290,10 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                 * share;
         }
         if in_cloud && detail > 0.0 {
-            let placed=cloud_placed(point,footprint);
+            var placed = vec4(0.0);
+            if cloud.density_profile.y != 0.0 {
+                placed = cloud_placed(point, footprint);
+            }
             let material_footprint = select(footprint, max(footprint, 0.5 * step), WEATHER_SHARED_KEYS);
             var column = probe;
             if !reuse_probe {
@@ -377,15 +420,23 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         }
         if sigma>0.0 {
             let segment=cloud_beer(sigma,radiance,step);
-            let air=environment_aerial(world,uv).transmission;
             // A part spans at most 0.25 of the lent air's optical depth.
-            // Empty gaps require no composition; a distant occupied sample
-            // starts a new part before it can be mixed with the nearer one.
-            if part_mass>0.0 && any(-log(max(air,vec3(1e-20))/max(part_air,vec3(1e-20)))>=vec3(0.25)) {
-                total=cloud_then(total,cloud_air_part(part,part_weighted,part_mass,camera,ray,uv));
-                part=CloudTransport(vec3(0.0),1.0,0.0);part_weighted=0.0;part_mass=0.0;
+            // Check aerial transmission on part entry and every 2 km along the ray.
+            if part_mass == 0.0 || at - part_air_at >= 2000.0 {
+                let air = environment_aerial(world, uv).transmission;
+                if part_mass > 0.0 && any(-log(max(air, vec3(1e-20)) / max(part_air, vec3(1e-20))) >= vec3(0.25)) {
+                    total = cloud_then(total, cloud_air_part(part, part_weighted, part_mass, camera, ray, uv));
+                    part = CloudTransport(vec3(0.0), 1.0, 0.0);
+                    part_weighted = 0.0;
+                    part_mass = 0.0;
+                }
+                if part_mass == 0.0 {
+                    part_air = air;
+                    part_air_at = at;
+                } else {
+                    part_air_at = at;
+                }
             }
-            if part_mass==0.0 {part_air=air;}
             if per_pixel && next_stop < distance + step {
                 next_stop = cloud.heights.w;
                 let state = CloudTracePart(total, part, weighted, opacity, part_weighted, part_mass);

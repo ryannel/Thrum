@@ -27,6 +27,21 @@ impl OverlayInput {
             && self.camera[1].to_bits() == other.camera[1].to_bits()
     }
 
+    fn steady_matches(self, other: Self) -> bool {
+        if self.tick != other.tick {
+            return false;
+        }
+        let cam_d2 = (0..3)
+            .map(|i| (self.camera[i] - other.camera[i]).powi(2))
+            .sum::<f32>();
+        if cam_d2 > 4.0 {
+            return false;
+        }
+        let a = glam::Vec3::from_array(self.sun.toward_sun);
+        let b = glam::Vec3::from_array(other.sun.toward_sun);
+        a.distance_squared(b) <= (0.5_f32.to_radians()).powi(2)
+    }
+
     fn solar_step(self, next: Self) -> bool {
         let direction = glam::Vec3::from_array(self.sun.toward_sun);
         let next_direction = glam::Vec3::from_array(next.sun.toward_sun);
@@ -58,6 +73,7 @@ impl Overlay {
         shapes: Option<&crate::shapes::Shapes>,
         ground: bool,
         local_volumes: bool,
+        use_textures: bool,
     ) -> Self {
         let device = surface.device;
         let visibility = wgpu::ShaderStages::COMPUTE;
@@ -109,7 +125,12 @@ impl Overlay {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(
                 crate::weather_volume::key_shader(
-                    super::prepare::overlay_source(environment, shapes.is_some(), ground),
+                    super::prepare::overlay_source(
+                        environment,
+                        shapes.is_some(),
+                        ground,
+                        use_textures,
+                    ),
                     local_volumes,
                 )
                 .into(),
@@ -207,12 +228,20 @@ impl Overlay {
         reset: bool,
     ) {
         let input = OverlayInput {
-            tick: frame.time.tick,
+            tick: if frame.time.capture {
+                frame.time.tick
+            } else {
+                frame.time.tick / 120
+            },
             camera: frame.camera,
             epoch: environment.epoch,
             sun: environment.true_sun,
         };
-        let changed = self.committed != Some(input);
+        let changed = if frame.time.capture {
+            self.committed != Some(input)
+        } else {
+            self.committed.is_none_or(|old| !old.steady_matches(input))
+        };
         let remaining = if changed || reset {
             self.slices
         } else {

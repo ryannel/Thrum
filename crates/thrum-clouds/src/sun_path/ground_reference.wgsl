@@ -6,20 +6,19 @@
 @group(0) @binding(3) var expected: texture_storage_2d<r32float, write>;
 @group(0) @binding(4) var<storage, read> current_rows: array<u32>;
 @group(0) @binding(9) var shape: texture_3d<f32>;
-@group(0) @binding(10) var shape_sampler: sampler;
+@group(0) @binding(10) var noise_sampler: sampler;
 
-@group(0) @binding(11) var<storage, read> weather_profiles: array<u32>;
-@group(0) @binding(12) var<storage, read> weather_volume: WeatherVolumeView;
+// weather_volume bindings are prepended by ground_reference.rs.
 
 fn extinction_at(point: vec3<f32>) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {
-        thresholds = plume_thresholds(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.w);
+        thresholds = plume_thresholds(point, shape, noise_sampler, p.puff_noise, p.volume.z, p.erosion.w);
     } else {
-        thresholds.x = weather_threshold(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
+        thresholds.x = weather_threshold(point, shape, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
     }
-    return procedural_density(point, p.erosion.w, p.weather, shape, shape_sampler,
+    return procedural_density(point, p.erosion.w, p.weather, shape, noise_sampler,
         uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, thresholds).x;
 }
 

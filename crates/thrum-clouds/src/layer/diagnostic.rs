@@ -37,7 +37,8 @@ impl Probe {
                         super::prepare::trace_shader(
                             &layer.environment,
                             false,
-                            super::Stops::Centre
+                            super::Stops::Centre,
+                            device.limits().max_sampled_textures_per_shader_stage >= 18,
                         ),
                         include_str!("diagnostic.wgsl")
                     ),

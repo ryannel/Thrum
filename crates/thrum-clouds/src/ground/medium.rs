@@ -63,7 +63,12 @@ impl Medium {
             )
         }));
         if let Some(params) = &sky_params {
-            layout.extend(crate::WeatherVolume::read_layout(20, 21));
+            layout.extend(crate::WeatherVolume::read_layout(
+                20,
+                21,
+                22,
+                weather.volume.use_textures(),
+            ));
             layout.extend([
                 binding::uniform(0, stages, params.size()),
                 binding::storage(9, stages, true, lighting.phase.size()),
@@ -131,7 +136,7 @@ impl Medium {
             })
             .collect::<Vec<_>>();
         if let Some(params) = &sky_params {
-            entries.extend(weather.volume.read_entries(20, 21));
+            entries.extend(weather.volume.read_entries(20, 21, 22));
             entries.extend([
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -165,7 +170,8 @@ impl Medium {
                  @group(1) @binding(11) var shape_noise: texture_3d<f32>;\n{}\n{}\n{}\n{}\n{placed}",
                 include_str!("../layer/params.wgsl"),
                 crate::weather_volume::key_shader(
-                    layer::prepare::density_and_light_source(1), weather.volume.local_volumes(),
+                    layer::prepare::density_and_light_source(1, weather.volume.use_textures()),
+                    weather.volume.local_volumes(),
                 ),
                 include_str!("../erosion.wgsl"),
                 include_str!("../layer/billow.wgsl"),

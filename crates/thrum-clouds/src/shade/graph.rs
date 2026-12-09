@@ -453,13 +453,36 @@ pub(super) fn insert_weather_volume(
             initialized: false,
         },
     ));
-    let mut accesses = vec![EffectAccess {
-        resource: product,
-        range: 0..profiles.size(),
-        kind: A::StorageWrite,
-        view: None,
-        history: None,
-    }];
+    let profiles_tex_res = graph.resources.len();
+    graph.resources.push((
+        D::of_texture(volume.profiles_tex()),
+        S::Persistent {
+            owner: 121,
+            epoch,
+            initialized: false,
+        },
+    ));
+    let far_profiles_res = graph.resources.len();
+    graph.resources.push((
+        D::of_texture(volume.far_profiles_tex()),
+        S::Imported { initialized: true },
+    ));
+    let mut accesses = vec![
+        EffectAccess {
+            resource: product,
+            range: 0..profiles.size(),
+            kind: A::StorageWrite,
+            view: None,
+            history: None,
+        },
+        EffectAccess {
+            resource: profiles_tex_res,
+            range: 0..u64::from(volume.profiles_tex().depth_or_array_layers()),
+            kind: A::StorageWrite,
+            view: None,
+            history: None,
+        },
+    ];
     for buffer in volume.fill_buffers() {
         let resource = graph.resources.len();
         graph.resources.push((
@@ -486,22 +509,48 @@ pub(super) fn insert_weather_volume(
         },
         S::Imported { initialized: true },
     ));
-    let readers = [
-        EffectAccess {
-            resource: product,
-            range: 0..profiles.size(),
-            kind: A::StorageRead,
-            view: None,
-            history: None,
-        },
-        EffectAccess {
-            resource: view,
-            range: 0..data.size(),
-            kind: A::StorageRead,
-            view: None,
-            history: None,
-        },
-    ];
+    let readers = if volume.use_textures() {
+        vec![
+            EffectAccess {
+                resource: profiles_tex_res,
+                range: 0..u64::from(volume.profiles_tex().depth_or_array_layers()),
+                kind: A::SampledRead,
+                view: None,
+                history: None,
+            },
+            EffectAccess {
+                resource: view,
+                range: 0..data.size(),
+                kind: A::StorageRead,
+                view: None,
+                history: None,
+            },
+            EffectAccess {
+                resource: far_profiles_res,
+                range: 0..u64::from(volume.far_profiles_tex().depth_or_array_layers()),
+                kind: A::SampledRead,
+                view: None,
+                history: None,
+            },
+        ]
+    } else {
+        vec![
+            EffectAccess {
+                resource: product,
+                range: 0..profiles.size(),
+                kind: A::StorageRead,
+                view: None,
+                history: None,
+            },
+            EffectAccess {
+                resource: view,
+                range: 0..data.size(),
+                kind: A::StorageRead,
+                view: None,
+                history: None,
+            },
+        ]
+    };
     let read_optical_atlas = |accesses: &mut Vec<EffectAccess>| {
         for access in accesses
             .iter_mut()

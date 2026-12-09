@@ -47,7 +47,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
         let angles = cloud_light_angles(-ray);
         var distance = begin;
         var occupied_until = 0.0;
-        for (var i = 0u; i < 192u && distance < end && transmission > 0.0001; i++) {
+        for (var i = 0u; i < 64u && distance < end && transmission > 0.02; i++) {
             let in_cloud = distance >= cloud_interval.x && distance < cloud_interval.y;
             let in_fog = distance >= fog_interval.x && distance < fog_interval.y;
             if !in_cloud && !in_fog {
@@ -62,7 +62,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                 occupied_until = min(end, distance + span.y - span.x);
                 if span.y == span.x || distance >= end { continue; }
             }
-            var step = min(end - distance, max(32.0, distance * 0.022));
+            var step = min(end - distance, max(120.0, distance * 0.06));
             if occupied_until > distance { step = min(step, occupied_until - distance); }
             if in_fog {
                 step = min(step, min(fog_interval.y - distance, max(2.0, distance * 0.05)));

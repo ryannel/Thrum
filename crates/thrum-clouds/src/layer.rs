@@ -153,6 +153,7 @@ pub(crate) struct Layer {
     textures: [wgpu::Texture; 2],
     detail_noise: Noise,
     trace: wgpu::ComputePipeline,
+    trace_sparse: Option<[wgpu::ComputePipeline; 2]>,
     compose: wgpu::RenderPipeline,
     field_pipeline: wgpu::RenderPipeline,
     field_overlay: crate::FieldOverlay,
@@ -590,13 +591,24 @@ impl Layer {
                 .encode(pass, self.active_extent(), frame.exposure_side);
             return;
         }
-        pass.set_pipeline(&self.trace);
         pass.set_bind_group(0, self.environment.group(frame.exposure_side), &[]);
         pass.set_bind_group(2, &self.trace_group, &[]);
         if let Some(shapes) = shapes {
             pass.set_bind_group(3, &shapes.group, &[]);
         }
         let [width, height] = self.active_extent();
+        if self.stops == Stops::SparseSky
+            && self.trace_stride > 1
+            && let Some([sky, surface]) = &self.trace_sparse
+        {
+            pass.set_pipeline(sky);
+            let sky_dispatch = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+            pass.dispatch_workgroups(sky_dispatch[0], sky_dispatch[1], 1);
+            pass.set_pipeline(surface);
+            pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+            return;
+        }
+        pass.set_pipeline(&self.trace);
         let dispatch = [width, height].map(|side| {
             side.div_ceil(
                 8 * if self.stops == Stops::SparseSky {

@@ -538,7 +538,28 @@ impl WeatherMap {
             rows.resize(self.profile.size as usize, stamp);
             // A rotating contiguous strip with at least ceil(dt/age * rows)
             // rows guarantees a weather-time bound independently of frame rate.
-            let (start, count) = update_rows(rows, stamp, elapsed, maximum_age, reset);
+            let (start, count) = if self.volume.local_volumes()
+                && kind.deck <= 0.0
+                && maximum_age >= 1.0
+                && !reset
+            {
+                let size = self.profile.size;
+                let newest = rows.iter().map(|row| row.time).fold(0.0, f64::max);
+                let since = (stamp.time - newest).max(0.0);
+                let due = rows
+                    .iter()
+                    .filter(|row| stamp.time - row.time >= maximum_age)
+                    .count();
+                if due == 0 && since + 1e-9 < maximum_age * 0.25 {
+                    (0, 0)
+                } else {
+                    let due = u32::try_from(due).unwrap_or(size);
+                    let batch = rows_to_update(since, maximum_age, size).max(due);
+                    write_oldest_rows(rows, stamp, batch)
+                }
+            } else {
+                update_rows(rows, stamp, elapsed, maximum_age, reset)
+            };
             self.pending.ranges[level] = (start, count);
             if count == 0 {
                 continue;

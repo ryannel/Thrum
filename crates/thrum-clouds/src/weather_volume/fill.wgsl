@@ -19,6 +19,7 @@ struct Fill {
 @group(0) @binding(0) var<storage, read> fills: array<Fill>;
 @group(0) @binding(1) var<storage, read> geometry: array<vec4<u32>>;
 @group(0) @binding(2) var<storage, read_write> profiles: array<u32>;
+@group(0) @binding(3) var profiles_tex: texture_storage_3d<rgba8unorm, write>;
 
 fn wrap(value: vec2<i32>, extent: i32) -> vec2<i32> {
     return (value % extent + extent) % extent;
@@ -80,13 +81,17 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let column = (fill.metres.xy + vec2<f32>(world - fill.window.xy) + 0.5) * fill.metres.w;
     let block = id.z % blocks;
     let lowest = fill.metres.z + (f32(block * 4u) + 0.5) * fill.metres.w;
-    let bytes = vec4<u32>(round(heap(column, lowest, fill) * 255.0));
+    let sample = heap(column, lowest, fill);
+    let bytes = vec4<u32>(round(sample * 255.0));
     let packed = bytes.x | (bytes.y << 8u) | (bytes.z << 16u) | (bytes.w << 24u);
     let point = fill.atlas.xy + id.xy;
     let layer = fill.part.z + block;
     let index = point.x + fill.atlas_extent.x * (point.y + fill.atlas_extent.y * layer);
     profiles[index] = packed;
+    let tex_val = vec4<f32>(bytes) * (1.0 / 255.0);
+    textureStore(profiles_tex, vec3<i32>(i32(point.x), i32(point.y), i32(layer)), tex_val);
     if fill.atlas_extent.z != 0u {
         profiles[index + fill.atlas_extent.x * fill.atlas_extent.y * blocks] = packed;
+        textureStore(profiles_tex, vec3<i32>(i32(point.x), i32(point.y), i32(layer + blocks)), tex_val);
     }
 }

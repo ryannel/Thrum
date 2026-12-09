@@ -19,6 +19,37 @@ pub(crate) const READ_SHADER: &str = concat!(
     "\n",
     include_str!("weather_volume/plume_life.wgsl")
 );
+const READ_TEXTURES: &str = include_str!("weather_volume/read_textures.wgsl");
+const READ_BUFFERS: &str = include_str!("weather_volume/read_buffers.wgsl");
+
+pub(crate) fn read_impl(use_textures: bool) -> &'static str {
+    if use_textures {
+        READ_TEXTURES
+    } else {
+        READ_BUFFERS
+    }
+}
+
+pub(crate) fn read_bindings(
+    group: u32,
+    profiles: u32,
+    data: u32,
+    far_profiles: u32,
+    use_textures: bool,
+) -> String {
+    if use_textures {
+        format!(
+            "@group({group}) @binding({profiles}) var weather_profiles_tex: texture_3d<f32>;\n\
+             @group({group}) @binding({data}) var<storage, read> weather_volume: WeatherVolumeView;\n\
+             @group({group}) @binding({far_profiles}) var far_profiles_tex: texture_3d<f32>;\n"
+        )
+    } else {
+        format!(
+            "@group({group}) @binding({profiles}) var<storage, read> weather_profiles: array<u32>;\n\
+             @group({group}) @binding({data}) var<storage, read> weather_volume: WeatherVolumeView;\n"
+        )
+    }
+}
 const MAX_LEVELS: usize = 4;
 const VIEW_HEADER_WORDS: usize = 1 + 2 * MAX_LEVELS;
 const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
@@ -26,9 +57,10 @@ const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
 pub(crate) fn key_shader(mut source: String, local_volumes: bool) -> String {
     use std::fmt::Write as _;
     let side = thrum_cloud_model::HEAPED_PLUME_SIDE;
+    let profile_count = thrum_cloud_model::HEAPED_PLUME_PROFILES.len() / (side * side * side);
     writeln!(
         source,
-        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\nconst PLUME_SIDE: u32 = {side}u;"
+        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\nconst PLUME_SIDE: u32 = {side}u;\nconst PLUME_PROFILE_COUNT: u32 = {profile_count}u;"
     )
     .expect("write to a string");
     source.push_str(&crate::noise::heaped_constants());
@@ -122,6 +154,12 @@ pub struct WeatherVolume {
     schedule: Schedule,
     pipeline: wgpu::ComputePipeline,
     profiles: wgpu::Buffer,
+    profiles_tex: wgpu::Texture,
+    profiles_view: wgpu::TextureView,
+    far_profiles_tex: wgpu::Texture,
+    far_profiles_view: wgpu::TextureView,
+    far_profiles_uploaded: bool,
+    use_textures: bool,
     packed_extent: [u32; 3],
     view_data: wgpu::Buffer,
     pub(crate) anchor: [f64; 2],
@@ -151,7 +189,8 @@ impl WeatherVolume {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        reason = "checked voxel blocks"
+        clippy::too_many_lines,
+        reason = "checked voxel blocks and volume texture initialization"
     )]
     pub(crate) fn new_with_heaped_form(
         device: &DeviceSite,
@@ -230,6 +269,48 @@ impl WeatherVolume {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
+        let profiles_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("cloud weather volume texture"),
+            size: wgpu::Extent3d {
+                width: packed_extent[0],
+                height: packed_extent[1],
+                depth_or_array_layers: packed_extent[2],
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D3,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let profiles_view = profiles_tex.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D3),
+            ..Default::default()
+        });
+        let side = u32::try_from(thrum_cloud_model::HEAPED_PLUME_SIDE).expect("plume side");
+        let profile_count = u32::try_from(
+            thrum_cloud_model::HEAPED_PLUME_PROFILES.len()
+                / thrum_cloud_model::HEAPED_PLUME_SIDE.pow(3),
+        )
+        .expect("plume profile count");
+        let far_profiles_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("cloud far plume profiles"),
+            size: wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: side * profile_count,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D3,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let far_profiles_view = far_profiles_tex.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D3),
+            ..Default::default()
+        });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(
@@ -277,6 +358,10 @@ impl WeatherVolume {
                         binding: 2,
                         resource: profiles.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&profiles_view),
+                    },
                 ],
             });
             levels.push(Level {
@@ -323,6 +408,12 @@ impl WeatherVolume {
             schedule: Schedule::new(key_interval, part_count, local_volumes),
             pipeline,
             profiles,
+            profiles_tex,
+            profiles_view,
+            far_profiles_tex,
+            far_profiles_view,
+            far_profiles_uploaded: false,
+            use_textures: limits.max_sampled_textures_per_shader_stage >= 18,
             packed_extent,
             view_data,
             anchor: [0.0; 2],
@@ -363,6 +454,31 @@ impl WeatherVolume {
     ) -> Result<(), Error> {
         self.prepared = false;
         self.last_far_upload_bytes = 0;
+        if !self.far_profiles_uploaded {
+            let side = thrum_cloud_model::HEAPED_PLUME_SIDE as u32;
+            let profile_count = (thrum_cloud_model::HEAPED_PLUME_PROFILES.len()
+                / thrum_cloud_model::HEAPED_PLUME_SIDE.pow(3)) as u32;
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.far_profiles_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                thrum_cloud_model::HEAPED_PLUME_PROFILES,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(side),
+                    rows_per_image: Some(side),
+                },
+                wgpu::Extent3d {
+                    width: side,
+                    height: side,
+                    depth_or_array_layers: side * profile_count,
+                },
+            );
+            self.far_profiles_uploaded = true;
+        }
         let stamp = RowStamp {
             tick: time.tick,
             time: state.time(),
@@ -656,25 +772,82 @@ impl WeatherVolume {
         self.schedule.submitted();
     }
 
-    pub(crate) fn read_layout(profiles: u32, data: u32) -> [wgpu::BindGroupLayoutEntry; 2] {
-        let compute = wgpu::ShaderStages::COMPUTE;
-        [
-            thrum_render::binding::storage(profiles, compute, true, 0),
-            thrum_render::binding::storage(data, compute, true, 0),
-        ]
+    pub(crate) fn use_textures(&self) -> bool {
+        self.use_textures
     }
 
-    pub(crate) fn read_entries(&self, profiles: u32, data: u32) -> [wgpu::BindGroupEntry<'_>; 2] {
-        [
-            wgpu::BindGroupEntry {
-                binding: profiles,
-                resource: self.profiles.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: data,
-                resource: self.view_data.as_entire_binding(),
-            },
-        ]
+    pub(crate) fn read_layout(
+        profiles: u32,
+        data: u32,
+        far_profiles: u32,
+        use_textures: bool,
+    ) -> Vec<wgpu::BindGroupLayoutEntry> {
+        let compute = wgpu::ShaderStages::COMPUTE;
+        if use_textures {
+            vec![
+                thrum_render::binding::texture(
+                    profiles,
+                    compute,
+                    wgpu::TextureSampleType::Float { filterable: true },
+                    wgpu::TextureViewDimension::D3,
+                ),
+                thrum_render::binding::storage(data, compute, true, 0),
+                thrum_render::binding::texture(
+                    far_profiles,
+                    compute,
+                    wgpu::TextureSampleType::Float { filterable: true },
+                    wgpu::TextureViewDimension::D3,
+                ),
+            ]
+        } else {
+            vec![
+                thrum_render::binding::storage(profiles, compute, true, 0),
+                thrum_render::binding::storage(data, compute, true, 0),
+            ]
+        }
+    }
+
+    pub(crate) fn read_entries(
+        &self,
+        profiles: u32,
+        data: u32,
+        far_profiles: u32,
+    ) -> Vec<wgpu::BindGroupEntry<'_>> {
+        if self.use_textures {
+            vec![
+                wgpu::BindGroupEntry {
+                    binding: profiles,
+                    resource: wgpu::BindingResource::TextureView(&self.profiles_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: data,
+                    resource: self.view_data.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: far_profiles,
+                    resource: wgpu::BindingResource::TextureView(&self.far_profiles_view),
+                },
+            ]
+        } else {
+            vec![
+                wgpu::BindGroupEntry {
+                    binding: profiles,
+                    resource: self.profiles.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: data,
+                    resource: self.view_data.as_entire_binding(),
+                },
+            ]
+        }
+    }
+
+    pub(crate) fn profiles_tex(&self) -> &wgpu::Texture {
+        &self.profiles_tex
+    }
+
+    pub(crate) fn far_profiles_tex(&self) -> &wgpu::Texture {
+        &self.far_profiles_tex
     }
 
     pub(crate) fn fill_buffers(&self) -> impl Iterator<Item = &wgpu::Buffer> {

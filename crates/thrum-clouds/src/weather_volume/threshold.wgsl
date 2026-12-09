@@ -53,3 +53,17 @@ fn plume_thresholds(
     return vec2(plume_threshold(point, shape, noise, phase, strength, footprint),
         PLUME_THRESHOLD_MEAN * strength);
 }
+
+// Lightweight coarse-only threshold for secondary light probes: one shape fetch,
+// keeping the fine octave at its 0.5 mean.
+fn plume_coarse_thresholds(
+    point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
+    phase: vec4<f32>, strength: f32, footprint: f32,
+) -> vec2<f32> {
+    if strength == 0.0 { return vec2(0.0); }
+    let coarse = 1.0 - textureSampleLevel(shape, noise,
+        point * (HEAPED_COARSE_SCALE / HEAPED_PERIOD) + vec3(phase.x, 0.0, phase.y),
+        erosion_mip(footprint, HEAPED_TEXEL / HEAPED_COARSE_SCALE)).r;
+    let edge = 0.49 * coarse + 0.215;
+    return vec2(strength * clamp(edge, 0.0, 1.0), PLUME_THRESHOLD_MEAN * strength);
+}

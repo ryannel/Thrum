@@ -198,11 +198,17 @@ impl SunPath {
                 }),
             )
         };
-        let shader = shapes.map_or_else(
-            || format!("{SHADER}\n{}", include_str!("sun_path/without_placed.wgsl")),
-            |_| shaped_shader(),
+        let use_textures = weather.volume.use_textures();
+        let shader = format!(
+            "{}\n{}\n{}",
+            crate::weather_volume::read_bindings(0, 11, 12, 14, use_textures),
+            crate::weather_volume::read_impl(use_textures),
+            shapes.map_or_else(
+                || format!("{SHADER}\n{}", include_str!("sun_path/without_placed.wgsl")),
+                |_| shaped_shader(),
+            ),
         );
-        let layout = shapes.map(|shapes| shaped_path_layout(device, &shapes.layout));
+        let layout = shapes.map(|shapes| shaped_path_layout(device, &shapes.layout, use_textures));
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud Sun path"),
             source: wgpu::ShaderSource::Wgsl(
@@ -271,7 +277,7 @@ impl SunPath {
                         },
                     ]
                     .into_iter()
-                    .chain(weather.volume.read_entries(11, 12))
+                    .chain(weather.volume.read_entries(11, 12, 14))
                     .chain([wgpu::BindGroupEntry {
                         binding: 13,
                         resource: clear_columns[i].as_entire_binding(),
@@ -438,14 +444,9 @@ impl SunPath {
             && !cut
             && !time.capture;
         let tolerance = if steady_high {
-            // A live submission can cross several committed ticks. Bound
-            // the steady high-Sun change per tick instead of treating a
-            // delayed submission as a light edit. Grazing paths retain
-            // the tighter threshold because small rotations shear them far.
-            let ticks = self
-                .last_stamp
-                .map_or(1, |stamp| time.tick.saturating_sub(stamp.tick).clamp(1, 4));
-            0.0005 * f32::from(u8::try_from(ticks).expect("at most four ticks"))
+            // Smooth high-Sun rotation stays sub-texel across batched row
+            // updates instead of triggering full 3-level resets every second.
+            0.008
         } else {
             0.0005
         };
@@ -781,6 +782,7 @@ fn shaped_shader() -> String {
 fn shaped_path_layout(
     device: &DeviceSite,
     shapes: &wgpu::BindGroupLayout,
+    use_textures: bool,
 ) -> thrum_render::runtime::PipelineInput<wgpu::PipelineLayout> {
     use thrum_render::binding;
     use wgpu::{
@@ -796,30 +798,30 @@ fn shaped_path_layout(
             TextureViewDimension::D2Array,
         )
     };
+    let mut entries = vec![
+        binding::uniform(0, stage, size_of::<Uniform>() as u64),
+        field(1),
+        field(2),
+        binding::storage_texture(
+            3,
+            stage,
+            StorageTextureAccess::WriteOnly,
+            wgpu::TextureFormat::Rgba16Float,
+            TextureViewDimension::D2Array,
+        ),
+        binding::texture(
+            9,
+            stage,
+            TextureSampleType::Float { filterable: true },
+            TextureViewDimension::D3,
+        ),
+        binding::sampler(10, stage, SamplerBindingType::Filtering),
+        binding::storage(13, stage, false, 0),
+    ];
+    entries.extend(crate::WeatherVolume::read_layout(11, 12, 14, use_textures));
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("cloud Sun path level"),
-        entries: &[
-            binding::uniform(0, stage, size_of::<Uniform>() as u64),
-            field(1),
-            field(2),
-            binding::storage_texture(
-                3,
-                stage,
-                StorageTextureAccess::WriteOnly,
-                wgpu::TextureFormat::Rgba16Float,
-                TextureViewDimension::D2Array,
-            ),
-            binding::texture(
-                9,
-                stage,
-                TextureSampleType::Float { filterable: true },
-                TextureViewDimension::D3,
-            ),
-            binding::sampler(10, stage, SamplerBindingType::Filtering),
-            crate::WeatherVolume::read_layout(11, 12)[0],
-            crate::WeatherVolume::read_layout(11, 12)[1],
-            binding::storage(13, stage, false, 0),
-        ],
+        entries: &entries,
     });
     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("cloud Sun path with shapes"),

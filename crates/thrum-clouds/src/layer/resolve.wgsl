@@ -129,7 +129,15 @@ fn ground_sky_reactive(texel: vec2<u32>, transmittance: f32, front: f32) -> f32 
 // all-sky blocks carry temporal history, with age encoded below zero.
 fn resolve_sparse_sky(texel: vec2<u32>) {
     let at = vec2<i32>(texel);
-    if any(cloud_block_depths(scene_depth, texel) > vec4(0.0)) {
+    let depths = cloud_block_depths(scene_depth, texel);
+    if any(depths > vec4(0.0)) {
+        if all(depths > vec4(0.0)) {
+            let m0 = textureLoad(fresh_front, at, 0, 0);
+            if m0.y == 0.0 && m0.w == 0.0 {
+                textureStore(next_front, at, 0, vec4(0.0));
+                return;
+            }
+        }
         for (var slot = 0; slot < 4; slot++) {
             let value = textureLoad(fresh, at, slot, 0);
             let metadata = textureLoad(fresh_front, at, slot, 0);

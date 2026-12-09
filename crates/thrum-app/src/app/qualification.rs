@@ -917,11 +917,13 @@ pub(super) fn write_cadence_samples(
 ) -> io::Result<()> {
     let mut frames = BufWriter::new(File::create(output.join("cadence-frames.tsv"))?);
     let mut passes = BufWriter::new(File::create(output.join("cadence-passes.tsv"))?);
+    let mut gpu = BufWriter::new(File::create(output.join("cadence-gpu.tsv"))?);
     writeln!(
         frames,
         "submission_id\ttick\tdisplay_phase\tpresented\ttiming_requested\ttiming_fault"
     )?;
     writeln!(passes, "submission_id\tpass\tnanoseconds")?;
+    writeln!(gpu, "submission_id\tgpu_span_ns")?;
     for sample in samples {
         writeln!(
             frames,
@@ -934,6 +936,9 @@ pub(super) fn write_cadence_samples(
             sample.timing_fault,
         )?;
         if let Some(timings) = &sample.gpu_pass_ns {
+            if let Some(span_ns) = timings.timed_pass_span_nanoseconds() {
+                writeln!(gpu, "{}\t{:.0}", sample.submission_order, span_ns)?;
+            }
             for pass in timings.passes() {
                 writeln!(
                     passes,
@@ -944,6 +949,7 @@ pub(super) fn write_cadence_samples(
         }
     }
     frames.flush()?;
+    gpu.flush()?;
     passes.flush()
 }
 

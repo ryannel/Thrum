@@ -14,11 +14,17 @@ pub(crate) struct GroundReference {
 impl GroundReference {
     pub(crate) fn new(raw: &wgpu::Device, sun: &SunPath, weather: &WeatherMap) -> Self {
         let device = DeviceSite::untracked(raw.clone());
+        let use_textures = weather.volume.use_textures();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud ground reference"),
             source: wgpu::ShaderSource::Wgsl(
                 crate::weather_volume::key_shader(
-                    super::GROUND_REFERENCE_SHADER.to_owned(),
+                    format!(
+                        "{}\n{}\n{}",
+                        crate::weather_volume::read_bindings(0, 11, 12, 14, use_textures),
+                        crate::weather_volume::read_impl(use_textures),
+                        super::GROUND_REFERENCE_SHADER
+                    ),
                     weather.volume.local_volumes(),
                 )
                 .into(),
@@ -104,7 +110,7 @@ impl GroundReference {
                         },
                     ]
                     .into_iter()
-                    .chain(volume.read_entries(11, 12))
+                    .chain(volume.read_entries(11, 12, 14))
                     .collect::<Vec<_>>(),
                 }),
             );
