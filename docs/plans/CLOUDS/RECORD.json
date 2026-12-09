@@ -3923,7 +3923,59 @@
     },
     "WP39": {
       "definitions": "1c52be4ad11c054e303ee4a604aba37b93cdfba0302b5e9e9ee1827772856472",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "35ac378ad865b42e2c1ba5f81c515b3dde04ea1e",
+          "review": ".orchestrate/evidence/CLOUDS/WP39-review.md",
+          "items": {
+            "WP39.1": "fail",
+            "WP39.2": "fail",
+            "WP39.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Metal low-Sun and sunset banks show a 360-degree uniform rim halo and two-tone cel-shaded bands",
+              "item": "WP39.1",
+              "repeat": false
+            },
+            {
+              "name": "Metal civil twilight loses internal cloud depth and turns distant horizon banks into glowing cyan-cream cutouts",
+              "item": "WP39.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome low-Sun and sunset banks show a 360-degree uniform rim halo and two-tone cel-shaded bands",
+              "item": "WP39.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome civil twilight loses internal cloud depth and turns distant horizon banks into glowing cyan-cream cutouts",
+              "item": "WP39.2",
+              "repeat": false
+            },
+            {
+              "name": "WP39.3 probes legacy Puffs instead of valley_plume, omits Chrome GPU pass timings, and leaves an unattenuated ambient floor",
+              "item": "WP39.3",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP39` **fails** across `WP39.1` (`mac-metal`), `WP39.2` (`chrome-webgpu`), and `WP39.3` (`mac-metal`). At `1920\u00d71080` player size on both Mac Metal and Portable Chrome WebGPU, the new `valley_plume` low-Sun and sunset lighting (`crates/thrum-clouds/src/layer/trace.wgsl`, `trace_library.wgsl`) fails the shipped-game whole-look bar: at `10\u00b0` Sun and through sunset descent, cloud banks wrap their entire 360\u00b0 perimeter in a uniform bright halo / flat salmon-pink rind (`60\u2013120 px` wide, including vertical top spires and away-facing shelves) that steps abruptly across a hard cel-shaded contour into a flat slate-grey inner puddle, while in civil twilight (`-5.5\u00b0` to `-6\u00b0`) near bodies collapse into flat charcoal cutouts and distant horizon banks (`> 32\u201348 km`) glow brighter cyan-cream than the twilight sky behind them. `WP39.3` also fails because its shoulder-versus-recess stage comparison probed the legacy `Puffs` `Stops::Centre` fixture (`lighting_stage_snapshots`) rather than `valley_plume`, `cloud_valley_low_ambient` injects an optical-depth-independent `0.38..0.58 * upper` ambient floor across deep and distant clouds, and `WP39.3.md` omitted GPU pass timings for direct-light lookup and updates on Chrome WebGPU.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 31320749,
+            "output": 138859,
+            "turns": 1
+          },
+          "at": "2026-12-09T15:57:26Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner, 5 Dec 2026, looking at the running scene: \"Clouds still look horrible and they seem to bob up and down during the",
