@@ -4511,6 +4511,33 @@
             "turns": 1
           },
           "at": "2026-12-09T18:28:03Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1325bf392a0959dd155c22abb57e419af08cda3e",
+          "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass"
+          },
+          "summary": "`WP7` passes on `1325bf392a09` (builder commit `111af82b2a55`). All four Must Fixes from review 1 are repaired, and I checked each one on the running product. On the iPhone simulator, `thrum run --ios` now pauses play under a pausing modal, reads back the HUD text, the tools-page edit and the constant after a restart, and prints exactly one `T0311:` line when the scene can't be returned to. A second finger on the stick's half no longer turns the heading. I re-ran all three item checks from my own copies, ran a background/foreground edge run, and found only Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 107323,
+            "cached": 2106684,
+            "output": 14411,
+            "cost_usd": 1.567933,
+            "turns": 1
+          },
+          "at": "2026-12-09T22:41:01Z"
         }
       ],
       "authorised": {
@@ -4552,7 +4579,7 @@
         {
           "verdict": "pass",
           "commit": "1325bf392a0959dd155c22abb57e419af08cda3e",
-          "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP7-review-2.md",
           "not_counted": "the current design needs approval; this package review cannot accept work under it",
           "host": "claude",
           "model": "claude-opus-5-5",
@@ -4571,7 +4598,14 @@
           },
           "at": "2026-12-09T22:05:03Z"
         }
-      ]
+      ],
+      "done": {
+        "by": "review",
+        "commit": "1325bf392a0959dd155c22abb57e419af08cda3e",
+        "review": ".orchestrate/evidence/GAME-SDK/WP7-review.md",
+        "checked": "111af82b2a55b9d9234c4b31337a00d0d1f9bee5",
+        "at": "2026-12-09T22:41:01Z"
+      }
     },
     "WP15": {
       "definitions": "f242925ffdb7fed693075f6d0df3651f661361ff9e4289406ca370ba67670b98",
