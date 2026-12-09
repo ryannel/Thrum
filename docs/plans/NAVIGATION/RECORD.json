@@ -1,10 +1,10 @@
 {
   "module": "NAVIGATION",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/NAVIGATION/design-review.md",
-    "commit": "7b4cbc1ef78f6cef66164c894f88eedc40d06c64",
-    "hash": "8407237d72cba55d469596749c6fcba37991ec380982d27e55b4e8951b9205ac",
+    "commit": "78d736f9a44eedfd09e372e0906b1de05a379847",
+    "hash": "958eacd0db7651df753cddc5acd7f37cad8b79faeae92afd5f62bf8873c2a4fc",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,17 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 6013326,
-      "output": 49773,
+      "cached": 8453899,
+      "output": 115624,
       "turns": 1
     },
-    "at": "2026-12-09T17:21:17Z",
-    "items_owed": [
-      "WP3",
-      "WP4",
-      "WP5",
-      "WP6"
-    ]
+    "at": "2026-12-09T18:00:28Z"
   },
   "work_packages": {
     "WP1": {
@@ -122,6 +116,32 @@
         "turns": 1
       },
       "at": "2026-12-09T16:47:21Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/NAVIGATION/design-review-2.md",
+      "commit": "7b4cbc1ef78f6cef66164c894f88eedc40d06c64",
+      "hash": "8407237d72cba55d469596749c6fcba37991ec380982d27e55b4e8951b9205ac",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 6013326,
+        "output": 49773,
+        "turns": 1
+      },
+      "at": "2026-12-09T17:21:17Z",
+      "items_owed": [
+        "WP3",
+        "WP4",
+        "WP5",
+        "WP6"
+      ]
     }
   ]
 }
