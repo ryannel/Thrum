@@ -22,49 +22,48 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "6e0a78ec0436e7052376b17656c598f97859d3d190f419e1aa53b504c3fa474e",
+      "definitions": "c1f69ae9f4e3124368ef0f86dd134b40175f4638f83cd197463928fe8e956be4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner request (9 Dec): decide what Thrum, as a modern and powerful game engine, should provide for game AI, and what sta",
-        "at": "2026-12-09T16:30:08Z"
-      },
-      "ends_stretch": true
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
+        "at": "2026-12-09T18:11:04Z"
+      }
     },
     "WP2": {
-      "definitions": "066280bec7707b41053c944684fdf9747582c82751459584737e888fbf780728",
+      "definitions": "499b54f6698689d78fa07590b3c49b7d9f5d65b0f6ac88fe1b68c92e8ec548f7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module ANIMATION, up to WP6: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-09T16:44:21Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
+        "at": "2026-12-09T18:11:04Z"
       }
     },
     "WP3": {
-      "definitions": "b6810654737d7a5687ce5c762d6260c3aae2ff0866fc6cdaacd13c06b12cd9b9",
+      "definitions": "9e46eacc1b65611b1dda4f79a9c83a6775b9097a0af9f13cfb9b8ff77207a8d6",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module ANIMATION, up to WP6: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-09T16:44:21Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
+        "at": "2026-12-09T18:11:04Z"
       }
     },
     "WP4": {
-      "definitions": "7b61c9aee95fa840c2c81b5990c53e37c9936caf553cf302c6be4b8e6ccdff38",
+      "definitions": "7a5a0f04132558274f9e00317e3d400130ec4956a7880341542ab5e09968e64a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module ANIMATION, up to WP6: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-09T16:44:21Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
+        "at": "2026-12-09T18:11:04Z"
       }
     },
     "WP5": {
-      "definitions": "9f939dc7a70b7ebb2c0633a507b955e961b924bda1835aee87c3904d2fcb9028",
+      "definitions": "5ec86e310a20862c49494a9abec1efd82c5530f34c3146a12064716b5b0dea4c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module ANIMATION, up to WP6: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-09T16:44:21Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
+        "at": "2026-12-09T18:11:04Z"
       }
     },
     "WP6": {
@@ -78,12 +77,12 @@
       "ends_stretch": true
     },
     "WP7": {
-      "definitions": "91fbceb5fef1dd61974b2ea1d1bd6def0735ad4945ef0c6168ec6be45086910f",
+      "definitions": "f1fc332aaa8a35580b1025546d66fbcf8e75168fb98a2ef94d36d5c84b822d20",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module ANIMATION, up to WP7: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-09T16:55:05Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
+        "at": "2026-12-09T18:11:04Z"
       },
       "ends_stretch": true
     }
@@ -100,10 +99,14 @@
     {
       "task": "Plan the next work packages of module ANIMATION, up to WP7: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-09T16:55:05Z"
+    },
+    {
+      "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fix findings.",
+      "at": "2026-12-09T18:11:04Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T16:55:05Z"
+    "at": "2026-12-09T18:11:04Z"
   }
 }
