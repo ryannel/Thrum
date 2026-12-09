@@ -1608,7 +1608,7 @@
     {
       "id": "WP31",
       "name": "A game's tools work in a match, and set its network conditions",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Godot 4's debugger and network profiler and Chrome DevTools' network conditioning bar: a developer sees each setting's owner across machines, tunes delay, jitter and loss on one peer's link without breaking determinism, and reads round trip, loss, ticks run ahead and corrections live beside the match.",
       "items": [
         {
