@@ -601,3 +601,95 @@ Defined in [FAUNA](FAUNA/DESIGN.md#from-cooked-clip-to-draw).
 - **Source** — the established rendering term for the set of matrices used for palette skinning.
 
 Proposed: the builder uses “joint palette” to distinguish draw transforms from the authored hierarchy.
+
+### Non-player character (NPC)
+
+An entity whose intent a game's rules write: an animal, an enemy, a townsperson. Use this, never "agent", which in
+Thrum's documents means an AI coding agent. A bot is different: it is a player's seat whose input a rule writes.
+The engine's part is in [NPC](NPC/DESIGN.md).
+
+- **Source** — the field's standard term.
+
+Proposed: the planner chose the name for the module and its crate, `thrum-npc`.
+
+### Navigation mesh
+
+The polygons that cover everywhere one nav agent can stand in a level, joined where it can walk from one to the
+next. Paths are found over it. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#mechanisms).
+[Recast Navigation](https://github.com/recastnavigation/recastnavigation).
+
+Proposed: the planner chose the established term.
+
+### Nav agent
+
+The body a navigation mesh is built for: radius, height, step height and steepest slope, the same numbers its
+kinematic move is given. Always "nav agent", never a bare "agent". The game SDK writes it `Nav::agent(..)`.
+
+- **Source** — Recast's "agent", qualified to keep it apart from AI coding agents.
+
+Proposed: the planner chose the qualified form.
+
+### Nav tile
+
+One square of the grid a level's navigation mesh is cut into. A tile is built, stored, streamed and rebuilt on its
+own, and is a pure function of its place, its nav agent and the collision that reaches it.
+
+- **Source** — Recast and Detour's tiled mesh.
+
+Proposed: the planner chose the name.
+
+### Local avoidance
+
+Adjusting the velocity a character wants so that it does not run into the characters near it this tick. It is
+separate from finding a path. NPC uses [reciprocal avoidance](NPC/DESIGN.md#3-local-avoidance).
+[ORCA](https://gamma.cs.unc.edu/ORCA/).
+
+Proposed: the planner chose the established term.
+
+### Smart object
+
+An entity with slots that characters find by tag, claim, use and release, one character to a slot. Defined in
+[NPC](NPC/DESIGN.md#4-smart-objects).
+[Unreal's Smart Objects](https://dev.epicgames.com/documentation/en-us/unreal-engine/smart-objects-in-unreal-engine---overview).
+
+Proposed: the planner chose the established term.
+
+### Percept
+
+One thing a character has sensed: who or what, where and when it was last sensed, by which sense and how strongly.
+A character's percepts are its memory. They age and are forgotten. Defined in
+[NPC](NPC/DESIGN.md#8-senses-and-memory).
+
+- **Source** — the term used in agent research; Unreal calls it a stimulus.
+
+Proposed: the planner chose the name.
+
+### Point of interest
+
+An entity a game marks as where simulation effort should be spent, normally each player's character. Distance to
+the nearest one decides how much a non-player character thinks and where nav tiles are built. It is world state. A
+camera is never one.
+
+- **Source** — coined for NPC and NAVIGATION; Unreal's navigation invoker is the nearest term.
+
+Proposed: the planner chose the name.
+
+### Locomotion set
+
+A cooked product naming one skeleton's gaits, with each gait's stride, foot contacts and phase, from which the
+engine poses a body from the motion it achieved. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#2-the-locomotion-set).
+
+- **Source** — coined for ANIMATION.
+
+Proposed: the planner chose the name.
+
+### Pose texture
+
+A texture holding a clip's joint matrices, one row for each sampled moment, so the GPU can animate a far instance
+from its clip and phase with no work on the CPU. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#4-cost-that-follows-the-view).
+
+- **Source** — the technique known as animation textures or vertex animation textures.
+
+Proposed: the planner chose the name.

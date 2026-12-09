@@ -1,0 +1,4 @@
+# ANIMATION log
+
+- 2026-12-09 Owner's request, as the lead gave it: "decide what Thrum, as a modern and powerful game engine, should provide for game AI, and what stays as stand-alone code in the forest valley showcase." And: "The owner will approve the design before any build."
+- 2026-12-09 Planned as row 50 and [track 10](../ARCHITECTURE.md#track-10-game-ai) of the module list, from [the research record](../../design/research/GAME-AI-2026-12-09.md). WP1 has items and is parked for the owner's approval. Chose phase-aligned gait blending advanced by achieved distance, inertialised transitions, an analytic ground layer, and pose textures for far instances. Motion matching and learned controllers keep a place and wait for motion data. WP1 depends on FAUNA WP2 so two builders do not work in the same sampling code.

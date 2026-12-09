@@ -1654,3 +1654,4 @@
   (`WP31.1`, 6/6), suppressed pipelined `network` errors on match exit in `tools.js`, and drove authoritative host
   speed updates under delay in `WP31.3` with strict `corrections >` (`0 -> 2`, RTT `0.0 -> 180.1 ms`, equal digests).
   [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
+- 2026-12-09 [Track 10](../ARCHITECTURE.md#track-10-game-ai), game AI, names WP35 as a heading in the plan: the SDK's words for navigation, non-player characters and motion-driven animation, with three small games written on them. No item, no design text and no building work package changed. Its items and the design's new section wait for the owner's approval of track 10.

@@ -1,0 +1,359 @@
+{
+  "module": "NAVIGATION",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "SIM-3D:WP5"
+      ],
+      "quality_bar": "Correctness, not a look: the mesh agrees with SIM-3D's kinematic move on the design's named ground, and every device gives the same bits.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "For the SDK's example nav agent (radius 0.5, height 1.8) and one of half that radius, the mesh built from a fixed level holds the design's named ground: a slope just under the limit is walkable and one just over is not; a step just under the step height is joined and one just over is not; a gap wider than the body is open and a narrower one is closed; a ceiling higher than the body leaves the ground walkable and a lower one does not; and a ledge is walkable to within one cell of its drop. On each walkable case a mover with the nav agent's settings, carried corner to corner along the returned path by SIM-3D's kinematic move, arrives. A piece only navigation sees removes the ground under it. Guard: the named-ground tests in `./dev check`.",
+          "check": "rg -q 'mod walkable;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^walkable::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "A level cut into at least nine nav tiles gives the same bytes for each tile whatever order the tiles are built in and however many workers build them. Polygons meet along every shared tile edge with no gap and no overlap, a tile built alone equals the same tile built with its neighbours, and a path crosses four tiles through their portals. A second nav agent of a different radius gets its own mesh from the same level. Guard: the tile tests in `./dev check`.",
+          "check": "rg -q 'mod tiles;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^tiles::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "The queries answer as the design says on a level of open ground, a wall with one doorway, a boulder and a closed room. Nearest point returns a point on the mesh within the nav agent's height and none beyond it. A path starts and ends at the nearest points, each pair of consecutive corners is a straight walk on the mesh, and the same question gives the same corners on every run. Reachable agrees with a flood fill of the polygon graph for every pair of a fixed list of points, the closed room among them. A search stopped by its work limit returns a way that is marked incomplete and ends nearer the goal than it started. Next corner, length and boundary edges near a point agree with the path and the mesh they are asked of. Guard: the query tests in `./dev check`.",
+          "check": "rg -q 'mod queries;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^queries::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "Closing a gate piece gives each tile its bounds reach a new generation and no other tile. While a changed tile waits it answers as absent, a path held across it reports stale at its next corner, and no new path crosses it. Once rebuilt, paths go round the closed gate. Opening the gate brings the way through back. The count of tiles rebuilt equals the count the gate's bounds reach. Guard: the change tests in `./dev check`.",
+          "check": "rg -q 'mod change;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^change::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "The cell size as a fraction of the nav agent's radius is chosen from a comparison of at least three fractions on the named ground of WP1.1, for both nav agents: for each fraction, which named cases the mesh gets right, the cells rasterised for one tile and the time one tile took, with the build and the machine's load. The record states the fraction chosen and why. The command fails on a missing row and never on a time. Record: the cell comparison, in the module's evidence folder.",
+          "check": "python3 scripts/nav_conformance.py cells --check .orchestrate/evidence/NAVIGATION/WP1/cells.json",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.6",
+          "statement": "`thrum-nav` is registered as a rule package, so the profile's check holds it and its tests to the profile's lints with none suppressed, on native, Wasm and simulator builds in development and release: six passing rows that name `thrum-nav`. It depends on `thrum-core` and `thrum-sim3d` alone and writes no transform. Guard: the profile's check, in `./dev check`.",
+          "check": "python3 scripts/sim2d_profile.py check --output tmp/nav/profile-check.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/nav/profile-check.json'))['rows'] if r['package'] == 'thrum-nav']; assert len(rows) == 6 and all(r['result'] == 'pass' for r in rows), rows\"",
+          "ask": "Trace one tile's build and one path search through `thrum-nav`. Is every number the profile's, is every loop over tiles, spans, regions and polygons in a fixed order, and does any result depend on time, on a hash map's order or on which worker finished first? Does anything in the crate write an entity's transform?",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "scripts/sim2d_profile.py",
+            "clippy.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.7",
+          "statement": "On the Mac, development and release builds reproduce every retained vector of the tile, query and change families bit for bit: each tile's digest and each query's answer on the levels of WP1.1 to WP1.4. The test has no path that regenerates the retained file. Guard: the retained vectors in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p nav-run --test it -E 'test(/^vectors::/)' --no-tests=fail && python3 scripts/nav_conformance.py vectors --target mac-metal",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/",
+            "scripts/nav_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.8",
+          "statement": "As Wasm in Chrome, every retained vector of WP1.7 is reproduced bit for bit. The conformance command takes Chrome's lock itself around its browser run, so the item names none. Record: the Chrome arm of the three-target run.",
+          "check": "python3 scripts/nav_conformance.py vectors --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/",
+            "scripts/nav_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.9",
+          "statement": "In the iPhone simulator, every retained vector of WP1.7 is reproduced bit for bit. Function only: no speed is claimed. The conformance command takes the simulator for its turn itself, so the item names no lock. Record: the simulator arm of the three-target run.",
+          "check": "python3 scripts/nav_conformance.py vectors --target ios-sim",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/",
+            "scripts/nav_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "TERRAIN:WP2"
+      ],
+      "quality_bar": "The mesh view reads as clearly as Unreal Engine's navigation mesh view over a landscape: polygons that hug obstacles and stop at slopes. The walk reads as a guided animal crossing country in Red Dead Redemption 2: a direct, unbroken line with no stall or zigzag.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "On the Mac, the navigation look shows the mesh, the tile grid and the walker's path over the proving ground's valley, and the walker follows the path from the ridge to the riverbank and round a gate that closes on its way.",
+          "inspect": "Run the proving ground's valley with the navigation look on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks and leave a hole round each boulder and trunk about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "In hardware Chrome, the navigation look shows the mesh, the tile grid and the walker's path over the proving ground's valley, and the walker follows the path from the ridge to the riverbank and round a gate that closes on its way.",
+          "inspect": "Run the proving ground's valley in hardware Chrome with the navigation look on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks and leave a hole round each boulder and trunk about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "With tiles built on demand round a moving point of interest, the tick on which each tile becomes usable and every tile's digest are the same in four runs: a cold store, a warm store, one worker and many workers. No tick rasterises more cells than its allowance. A tile that leaves every radius by more than the margin is dropped and is rebuilt to the same bytes on return. A small level builds every tile before its first tick. Guard: the interest tests in `./dev check`, on a level of a few tiles.",
+          "check": "rg -q 'mod interest;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^interest::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "On a level with a lake between start and goal, the search that uses the coarse graph of tile components visits fewer polygons than the same search without it, and both return complete paths whose consecutive corners are straight walks on the mesh. A goal beyond the built tiles returns an incomplete path that ends at the built frontier nearest the goal. Guard: the long-path tests in `./dev check`.",
+          "check": "rg -q 'mod long_path;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^long_path::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "On the Mac the valley's navigation cost is on record from two separate release runs, with the build and the machine's load: cells rasterised and time for a tile over open ground, over forest and over the riverbank; the per-tick allowance chosen and the ticks a walker at walking and at running speed waits for tiles, if any; and 2,000 path questions asked in one tick at short, middle and valley-long range, each with polygons visited. The command fails on a missing row or count and never on a time. Record: the Mac cost record.",
+          "check": "python3 scripts/nav_conformance.py costs --check .orchestrate/evidence/NAVIGATION/WP2/costs.json",
+          "ask": "Does the record show where a tile's time goes, and does any row grow faster than its count of cells or polygons would explain?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.6",
+          "statement": "The reference trek is a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace: walkers of two nav agents cross a small level of a heightfield, a mesh and boxes with tiles built on demand, a gate closes and opens, and the trace rewinds by up to 8 ticks and replays with corrected inputs. On the Mac, development and release builds reproduce the retained world digest of every tick, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero: a tile built on demand, a stale path replaced, an incomplete path extended, a rewind whose replay changed a digest. Guard: the trek's retained digests in `./dev check`, within the merge tier's ten seconds.",
+          "check": "cargo nextest run --locked --offline -p nav-run --test it -E 'test(/^trek::/)' --no-tests=fail && python3 scripts/nav_conformance.py trek --target mac-metal",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/",
+            "scripts/nav_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            "examples/trek-3d/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.7",
+          "statement": "As Wasm in Chrome, every retained trek digest is reproduced bit for bit. Record: the Chrome arm of the three-target run.",
+          "check": "python3 scripts/nav_conformance.py trek --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/",
+            "scripts/nav_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            "examples/trek-3d/"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.8",
+          "statement": "In the iPhone simulator, every retained trek digest is reproduced bit for bit. Function only: no speed is claimed. The conformance command takes the simulator for its turn itself, so the item names no lock. Record: the simulator arm of the three-target run.",
+          "check": "python3 scripts/nav_conformance.py trek --target ios-sim",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/",
+            "scripts/nav_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            "examples/trek-3d/"
+          ],
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

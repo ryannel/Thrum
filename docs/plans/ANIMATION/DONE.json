@@ -1,0 +1,104 @@
+{
+  "module": "ANIMATION",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "FAUNA:WP2"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer changing pace and turning: planted feet, weight carried through each change of speed, and a body that leads its turns.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "Two fixture animals in the clearing stand, walk, quicken to a faster gait, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
+          "inspect": "Run the clearing on the Mac with the pace take: two fixture animals on a flat floor that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed and while the speed is changing? 3. Does the change between the two travelling gaits pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground? 5. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 6. Are the two animals out of step with each other throughout?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "Two fixture animals in the clearing stand, walk, quicken to a faster gait, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the pace take: two fixture animals on a flat floor that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed and while the speed is changing? 3. Does the change between the two travelling gaits pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground? 5. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 6. Are the two animals out of step with each other throughout?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "From a locomotion set of an idle and two travelling gaits, with no device: phase advances by achieved distance over the blended stride; two gaits blended at any weight have each named foot down over the same phase; over a stance at steady speed and over a stance during a speed change, the planted foot's drift in the world stays within the tolerance the test states; a tick with no achieved distance advances no phase; the gait does not change back and forth at a speed held on the boundary; a held pause returns the same pose on repeated samples and resumes from it; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the locomotion tests in `./dev check`.",
+          "check": "rg -q 'mod locomotion;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^locomotion::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "The cooker turns a set of in-place loops on one skeleton into a locomotion set, and for each gait records the stride and each named foot's contact part of the cycle, which for the clearing's fixture agree with its generator's authored footfalls within the tolerance the test states. It refuses a set whose clips do not share the skeleton's binding, a gait with a foot that never lands and a travelling root, each by name, and a refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod locomotion_set;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^locomotion_set::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "A change of gait, a stop and the start of a turn on the spot are inertialised: at the change the shown pose and its rate of change are continuous within the tolerance the test states, the difference has decayed to nothing by the transition's end, and one locomotion pose is evaluated for each animal on every frame of the transition. Guard: the transition tests in `./dev check`.",
+          "check": "rg -q 'mod transition;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^transition::/)' --no-tests=fail",
+          "ask": "Trace a gait change and a stop from the published motion to the joint palette. During the transition, is only the new pose evaluated, with the recorded difference decayed on top of it? Does anything in the path write or offset the entity's committed transform?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.6",
+          "statement": "Paired near and far runs of the two fixture animals through the pace take record build, device and backend, viewport, concurrent load, joint counts, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time, beside the same figures for FAUNA WP1's single-clip walk. A missing measurement or a performance collapse fails. Record: shared-machine locomotion cost on the Mac.",
+          "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP1",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

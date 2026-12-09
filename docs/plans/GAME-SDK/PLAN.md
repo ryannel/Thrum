@@ -111,6 +111,14 @@ Expose 3D space and terrain types unconditionally over `thrum-sim3d` (including 
 
 Cook terrain mesh and `thrum-sim3d` heights from one source (seam ruling 9); hold live solid-shape edits until restart while promoting textures live.
 
+## WP35 A game's characters find a way, move as a herd or a crowd, notice the player and walk with planted feet, in three small games written on the SDK
+
+Named on 9 December 2026 with [track 10](../ARCHITECTURE.md#track-10-game-ai), and given items only after the owner
+approves that track's design and releases the extension map's entries it uses. It gives a game NAVIGATION, NPC and
+ANIMATION through `thrum`, and writes three small games against the new words (a herd that grazes and bolts, a
+guard that patrols, sees and chases, a crowd through a doorway) so that what is awkward comes back to a planner
+before those modules' later work packages get items. It needs NAVIGATION WP2, NPC WP2 and ANIMATION WP2.
+
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
 
 Use `thrum-matches`'s HTTP protocol and `GAME-UI`'s browser clipboard route (seam ruling 14) as built.
