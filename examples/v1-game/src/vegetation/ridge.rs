@@ -402,9 +402,9 @@ fn populate_forest_stand(
     );
 
     let thresholds = DetailThresholds {
-        full_px: 220.0,
-        transition_high_px: 140.0,
-        transition_low_px: 105.0,
+        full_px: 210.0,
+        transition_high_px: 165.0,
+        transition_low_px: 125.0,
         hysteresis_px: 6.0,
     };
 
@@ -466,20 +466,22 @@ fn populate_forest_stand(
                         })
                         .foliage_detail(reduced_band),
                 );
-                draws.push(
-                    MeshPlacement::new(
-                        format!("meshes/{crown}-reduced"),
-                        format!("textures/{crown}-geometry"),
-                    )
-                    .material(mat(colour, 0.84))
-                    .foliage(FoliageBatch {
-                        wind_mask: format!("textures/{crown}-geometry-wind"),
-                        wind: initial_wind,
-                        cutout: false,
-                        instances: instances.clone(),
-                    })
-                    .foliage_detail(reduced_band),
-                );
+                let mut reduced_needles = MeshPlacement::new(
+                    format!("meshes/{crown}-reduced"),
+                    format!("textures/{crown}-geometry"),
+                )
+                .material(mat(colour, 0.84))
+                .foliage(FoliageBatch {
+                    wind_mask: format!("textures/{crown}-geometry-wind"),
+                    wind: initial_wind,
+                    cutout: false,
+                    instances: instances.clone(),
+                })
+                .foliage_detail(reduced_band);
+                // Wood trunks, full cutouts and impostor casters cover Sun depth without
+                // rasterizing 299k-triangle needle meshes across all ten Sun cascades.
+                reduced_needles.casts_shadows = false;
+                draws.push(reduced_needles);
 
                 // Far detail: relightable octahedral impostor (active <= transition_high_px).
                 impostors.push(CrownImpostorBatch {

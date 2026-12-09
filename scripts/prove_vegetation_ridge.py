@@ -294,13 +294,13 @@ def _extract_timing_arm(path, target, identity):
         extent = runtime['extent']
     else:
         samples = [
-            {'submission': s['submission'], 'frame_ns': s['frame_ns'], 'passes_ns': dict(s['passes_ns'])}
-            for s in runtime['gpu_samples'] if s.get('frame_ns') and s.get('passes_ns')
+            {'submission': s['submission'], 'frame_ns': s['frame_gpu_ns'], 'passes_ns': dict(s['pass_gpu_ns'])}
+            for s in runtime['cost']['frames'] if s.get('frame_gpu_ns') and s.get('pass_gpu_ns')
         ]
-        load = manifest['host_load']
-        load_1m = [load['before'][0], load['after'][0]]
-        adapter = manifest['gpu']
-        extent = manifest['extent']
+        load_1m = [manifest[f'load_{k}'][0] for k in ('before', 'after')]
+        adapter = {'devices': manifest['gpu']['gpu']['devices'],
+                   'renderer': manifest['gpu']['gpu']['auxAttributes']['glRenderer']}
+        extent = runtime['cloud_view']['extent']
     return {
         'source_revision': identity['revision'],
         'binary_sha256': identity['binary_sha256'],
