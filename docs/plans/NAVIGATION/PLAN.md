@@ -17,7 +17,11 @@ before WP1.
 - Assumption: a nav link is declared by the scene and never found by the engine, and a rule may close and open one as it does a gate.
 - Assumption: navigation in a streamed world follows the regions that are loaded and never asks for one. A walker at the edge of the loaded world may wait a tick or more for its tile when the next region arrives, and WP5 records how long.
 - Assumption: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered, and the navigation overlay is not drawn over a 2D game until a 2D game asks.
-- Assumption: WP3 to WP6 were given items before WP1, WP2 and the SDK's three small games (GAME-SDK WP35) were built, at the lead's task of 9 December 2026. WP3 waits for GAME-SDK WP35, so a planner can still change them from what those find. WP6 waits for a 2D game that asks.
+- Assumption: WP3 to WP6 keep the items they were given before WP1 and WP2 were built. The six dogfood games of 9 December 2026 changed none of them, and WP3 no longer waits for GAME-SDK WP35. WP6 waits for a 2D game that asks.
+- Assumption: the engine follows a path for a character, as a route. A game may still ask for a path and follow it by hand.
+- Assumption: walkers of one body share one mesh and differ by query filter. A second nav agent is for a different body.
+- Assumption: a door that opens and shuts is a nav gate, which rebuilds no tile. A piece of the level that changes still makes the tiles near it answer as absent until they are rebuilt, and a route waits that out.
+- Assumption: WP7 is new from the dogfood games and gets items after the owner approves the design.
 
 ## WP1 A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end
 
@@ -41,6 +45,8 @@ The overlay's pass goes in the new crate `thrum-nav-overlay`, not in the proving
 The walker is a reference rule package beside `examples/walk-3d`, moved by SIM-3D's kinematic move. NPC and
 ANIMATION are not needed: a plain capsule or the clearing's fixture animal on its walk loop is enough to judge
 the path.
+
+## WP7 A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it
 
 ## WP3 A shipped level loads its navigation tiles from the cooked store and builds none on first visit
 

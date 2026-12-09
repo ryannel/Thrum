@@ -111,15 +111,21 @@ Expose 3D space and terrain types unconditionally over `thrum-sim3d` (including 
 
 Cook terrain mesh and `thrum-sim3d` heights from one source (seam ruling 9); hold live solid-shape edits until restart while promoting textures live.
 
-## WP35 A game's characters find a way, move as a herd or a crowd, notice the player and walk with planted feet, in three small games written on the SDK
+## WP35 A game's characters find a way by routes, move as a herd or a crowd and walk with planted feet, in three small games written on the SDK
 
-Named on 9 December 2026 with [track 10](../ARCHITECTURE.md#track-10-game-ai), and given items only after the owner
-approves that track's design and releases the extension map's entries it uses. It gives a game NAVIGATION, NPC and
-ANIMATION through `thrum`, and writes three small games against the new words (a herd that grazes and bolts, a
-guard that patrols, sees and chases, a crowd through a doorway) so that what is awkward comes back to a planner
-before those modules' later work packages get items. It needs NAVIGATION WP2, NPC WP2 and ANIMATION WP2. The
-navigation overlay is drawn by NAVIGATION's `thrum-nav-overlay`, taken behind the SDK's rendered feature, so
-`thrum` built without drawing depends on `thrum-nav` alone.
+Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). It builds the chosen names
+of the design's [navigation](DESIGN.md#navigation-and-path-queries),
+[non-player characters](DESIGN.md#non-player-characters) and [skeletal animation](DESIGN.md#skeletal-animation)
+entries that the kernels then support, as [the work packages table](DESIGN.md#the-work-packages) lists, and
+compiles three small games on them. It needs NAVIGATION WP7, NPC WP2 and ANIMATION WP2.
+
+## WP36 A game's characters take turns at spots, choose with a record of why, notice and remember the player, sleep far from the players and do what they chose, in three small games written on the SDK
+
+## WP37 A wall, a door or a tree that a rule spawns blocks the way as part of the level, and stops when it is despawned
+
+## WP38 AI rivals drive craft by the players' own control function in any number, a late joiner takes one over, and craft that move together are resolved together
+
+## WP39 A restored save brings back who was chasing whom, with what each character had chosen, sensed and claimed
 
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
 

@@ -612,6 +612,39 @@ The engine's part is in [NPC](NPC/DESIGN.md).
 
 Proposed: the planner chose the name for the module and its crate, `thrum-npc`.
 
+### Driven character
+
+An entity that holds an action map a rule writes and that the players' own control function moves, such as a
+racer's AI rival. It takes no seat, so a game has as many as it spawns. Not a bot, which is a player's seat whose
+input a rule writes. Defined in
+[the game SDK](GAME-SDK/DESIGN.md#driven-characters-and-moves-resolved-together).
+
+- **Source** — coined for the game SDK; Unreal's AI-controlled pawn is the nearest term.
+
+Proposed: the planner chose the name, from the racer's dogfood report.
+
+### Solid entity
+
+An entity whose collider is part of the level's fixed collision while the entity stands, such as a wall a player
+built, a door or a tree that can be felled. The entity is the authority and the level's piece follows it.
+Defined in [the game SDK](GAME-SDK/DESIGN.md#solid-entities).
+
+- **Source** — coined for the game SDK; Godot's navigation obstacle and Unity's carving obstacle are the nearest
+  terms.
+
+Proposed: the planner chose the name, from the colony game's dogfood report.
+
+### Group
+
+What a scene declares for NPC's neighbour pass: which bodies are its members, how many neighbours each gathers
+and within what radius. Fixed for the scene. A herd, a band or a squad that forms and breaks while the game runs
+is not a group: it is an entity of the game's own. Defined in
+[NPC](NPC/DESIGN.md#1-one-neighbour-pass-shared).
+
+- **Source** — coined for NPC; Detour's crowd is the nearest term.
+
+Proposed: the planner chose this meaning, to keep the scene's declaration apart from a game's herd.
+
 ### Navigation mesh
 
 The polygons that cover everywhere one nav agent can stand in a level, joined where it can walk from one to the
@@ -658,6 +691,49 @@ never a bare "link", which is also a network connection. Defined in [NAVIGATION]
 
 Proposed: the planner chose the name.
 
+### Route
+
+A character's standing wish to reach a place, which the engine follows for it: the engine holds the path, asks
+again when it goes stale or runs out, and says each tick where to walk next. The game sets the goal and reads
+the next step. Never a Dormant character's authored points, which are its itinerary. Defined in
+[NAVIGATION](NAVIGATION/DESIGN.md#11-routes).
+
+- **Source** — coined for NAVIGATION; Unreal's path following component and Godot's navigation agent do the same
+  work.
+
+Proposed: the planner chose the name, which four of the six dogfood games guessed.
+
+### Nav area
+
+A small number on the navigation mesh's polygons that says what kind of ground it is, such as a road, a garden
+or a marsh, so that a query filter can make it cost more or refuse it. Always "nav area". Defined in
+[NAVIGATION](NAVIGATION/DESIGN.md#12-nav-areas-and-the-query-filter).
+
+- **Source** — Recast's area and Unreal's nav area.
+
+Proposed: the planner chose the established term, qualified.
+
+### Query filter
+
+The data a path query or a route is given that says what its asker may cross and at what cost: each nav area,
+each kind of nav link, and shut nav gates. One navigation mesh serves many filters. Defined in
+[NAVIGATION](NAVIGATION/DESIGN.md#12-nav-areas-and-the-query-filter).
+
+- **Source** — Detour's query filter.
+
+Proposed: the planner chose the established term.
+
+### Nav gate
+
+A doorway in the navigation mesh that is open or shut as nav state, so that a door swinging rebuilds no nav
+tile. A query filter says who may plan a way through a shut or locked one. Always "nav gate", never a bare
+"gate", which is any piece of the level a rule closes. Defined in
+[NAVIGATION](NAVIGATION/DESIGN.md#13-nav-gates).
+
+- **Source** — coined for NAVIGATION; Detour's polygon flags and Unreal's smart links are the nearest terms.
+
+Proposed: the planner chose the name, from the stealth game's dogfood report.
+
 ### Local avoidance
 
 Adjusting the velocity a character wants so that it does not run into the characters near it this tick. It is
@@ -668,11 +744,20 @@ Proposed: the planner chose the established term.
 
 ### Smart object
 
-An entity with slots that characters find by tag, claim, use and release, one character to a slot. Defined in
-[NPC](NPC/DESIGN.md#4-smart-objects).
+A set of spots with one owner, an entity or a piece of the level, that characters find by tag, claim, use and
+release, one character to a spot. Defined in [NPC](NPC/DESIGN.md#4-smart-objects).
 [Unreal's Smart Objects](https://dev.epicgames.com/documentation/en-us/unreal-engine/smart-objects-in-unreal-engine---overview).
 
 Proposed: the planner chose the established term.
+
+### Spot
+
+One place on a smart object that one character at a time holds: a place and facing relative to its owner, with
+tags that say what it is for. Never "slot", which in the game SDK is a save slot.
+
+- **Source** — coined for NPC; Unreal's Smart Objects call it a slot.
+
+Proposed: the planner chose "spot" over "slot", as all six dogfood games did.
 
 ### Percept
 
@@ -704,6 +789,17 @@ camera is never one.
 
 Proposed: the planner chose the name.
 
+### Itinerary
+
+The points, speed and waits a game gives a character so that the engine can work out where it is while it is
+Dormant, by arithmetic and without stepping it. Not a route, which the engine follows over the navigation mesh
+for a character that is awake. Defined in [NPC](NPC/DESIGN.md#6-simulation-level-of-detail).
+
+- **Source** — coined for NPC, from the colony game's dogfood report; Assassin's Creed Origins' virtual
+  characters move the same way.
+
+Proposed: the planner chose the name, to keep "route" for NAVIGATION's.
+
 ### Edge source
 
 What the host connects so that local avoidance can read the fixed edges near a point: NAVIGATION's boundary-edge
@@ -718,8 +814,9 @@ Proposed: the planner chose the name.
 
 ### Ground source
 
-What the host connects so that a flow field knows which cells can be walked: SIM-2D's fixed collision in a 2D
-level, NAVIGATION's nearest point or SIM-3D's ground in a 3D one. Defined in
+What the host connects so that a flow field has its nodes, the edges between them and each node's cost: a grid
+over SIM-2D's fixed collision in a 2D level, and NAVIGATION's mesh sampled on a grid in a 3D one, a node for
+each floor. Defined in
 [NPC](NPC/DESIGN.md#what-the-host-connects).
 
 - **Source** — coined for NPC, beside the edge source.
@@ -728,8 +825,8 @@ Proposed: the planner chose the name.
 
 ### Flow field
 
-A grid of cells that holds, for each cell, the cost of the cheapest way to the nearest of a few shared goals and
-the direction to take. Every character with those goals reads it and none searches for a path. Defined in
+A set of nodes, each a grid cell on one walkable floor, that holds for each node the cost of the cheapest way
+to the nearest of a few shared goals and the direction to take. Every character with those goals reads it and none searches for a path. Defined in
 [NPC](NPC/DESIGN.md#7-flow-fields).
 
 - **Source** — the field's established term, as in Photon Quantum's navigation.
@@ -761,6 +858,26 @@ engine poses a body from the motion it achieved. Defined in
 [ANIMATION](ANIMATION/DESIGN.md#2-the-locomotion-set).
 
 - **Source** — coined for ANIMATION.
+
+Proposed: the planner chose the name.
+
+### Activity
+
+What a character is doing other than travelling, chosen by the game and written by a rule as world state: drink,
+sit, hammer, sleep. The rig says which clip an activity plays. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#8-activities-stances-and-the-pose-stack).
+
+- **Source** — coined for ANIMATION, whose first design already used the word.
+
+Proposed: the planner chose the name.
+
+### Stance
+
+Which of a rig's locomotion sets a character moves by: upright, crouched, stalking. Chosen by the game and
+written by a rule as world state. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#8-activities-stances-and-the-pose-stack).
+
+- **Source** — the field's term for a character's posture while it moves.
 
 Proposed: the planner chose the name.
 

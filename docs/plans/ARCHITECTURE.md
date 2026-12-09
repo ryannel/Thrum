@@ -48,8 +48,8 @@
 | 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
-| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; GAME-SDK WP35 for WP3; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package |
-| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 for WP3's herd in the valley; GAME-SDK WP35 for WP4; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package |
+| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package |
+| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
@@ -3646,6 +3646,17 @@ powerful game engine, should provide for game AI, and what stays as stand-alone 
 showcase." And: "The owner will approve the design before any build." So every work package in this track is
 parked, and nothing in it is a dependency of a work package that is building.
 
+**Dogfooded on 9 December 2026.** The owner then asked, as the lead gave it, to dogfood this plan across several
+kinds of game "so the SDK base design is solid and expands cleanly, without planning every feature". Six agents
+each wrote a whole game against the four designs: a wildlife game, a stealth game, a 2D colony game, an online
+racer, a co-op horde game and a town-life game (reports in the main checkout under `tmp/sdk-dogfood-ai/`). All
+six found the boundary below right, with confidence 6 to 7 out of 10, and each named one change to the base.
+The four designs were revised from them the same day. Each design has a section, "What the six games changed"
+([NAVIGATION](NAVIGATION/DESIGN.md#what-the-six-games-changed), [NPC](NPC/DESIGN.md#what-the-six-games-changed),
+[ANIMATION](ANIMATION/DESIGN.md#what-the-six-games-changed), and
+[the SDK's](GAME-SDK/DESIGN.md#what-the-game-ai-round-found)), that names the report finding each change
+answers and the place each later feature plugs in. The track stays parked for the owner's approval.
+
 The research, from engine documentation and studio talks read on the day, is in
 [the game AI record](../design/research/GAME-AI-2026-12-09.md). Its six conclusions are the reasons below.
 
@@ -3672,14 +3683,19 @@ it is what makes one game's characters different from another's, the game writes
 | The engine provides | Module | Why it is the engine's |
 |---|---|---|
 | A navigation mesh for each nav agent, built from the level's collision in tiles, and path queries over it | NAVIGATION | It must agree with SIM-3D's collision and kinematic move, follow streaming, and give the same bits on every device. Every shipping engine provides it, all by one method |
+| A route: the path a character holds, followed for it, with searches rationed across the tick | NAVIGATION | All six dogfood games wrote the same two hundred lines, and every shipping engine owns them. The ration must be the same on every machine |
+| Ground that costs more, ways only some may take, and doors that open without a rebuild: nav areas, the query filter and nav gates | NAVIGATION | One mesh then serves every kind of walker. Without them a game declares a second mesh for a permission |
 | Steering, flocking and local avoidance over a shared neighbour search | NPC | Small in idea, dominant in cost. The value is all cores and determinism, which a game cannot easily add from outside |
-| Smart objects: slots that one character at a time claims, uses and releases | NPC | The reservation must resolve the same way on every machine |
+| Smart objects: spots that one character at a time claims, uses and releases | NPC | The reservation must resolve the same way on every machine |
 | Senses on a ray budget, and percepts that age: the memory | NPC | Games rebuild the same cone, ray and forgetting logic, and the ray budget is where they go wrong |
 | Scored choice, a think cadence and a record of why | NPC | Scaffolding that makes a game's own decisions staggered, level-of-detail aware and inspectable by a developer or an agent |
-| Simulation level of detail decided from world state | NPC | It has to be invisible to the game's decision code and identical on every machine |
+| Simulation level of detail decided from world state, and the place of a character that is dormant | NPC, with the game SDK writing the place | It has to be invisible to the game's code and identical on every machine. A dormant character's place has one owner, so no game keeps a second account of where its sleepers are |
 | Flow fields for crowds with shared goals | NPC | The technique for thousands, tied to the nav mesh and the tick |
 | Gait that follows achieved motion, feet that meet the ground, look-at | ANIMATION | It reads what physics committed under C03 and feeds C07's motion vectors. Written once, it serves every skeleton |
 | Thousands of animated instances from baked pose textures, and skinning chosen for the device | ANIMATION | This is where the hardware-native decision applies: the GPU animates the far crowd alone |
+| What a character is doing shown on its body: an activity's clip and a stance's gaits, chosen on the rig | ANIMATION | A rule writes the activity as world state and no frame function scans a crowd for it |
+| A wall, a door or a tree that is one entity and also part of the level's collision | GAME-SDK | Navigation, moves, rays and saves must all see one thing. A game that keeps a piece and an entity in step by hand gets it wrong after a restore |
+| AI rivals that drive by the players' own control function, in any number | GAME-SDK | A rival can then do only what a stick can, and takes no seat |
 
 | A game or the showcase writes | Why it stays out of the engine |
 |---|---|
@@ -3714,8 +3730,10 @@ has. [The research](../design/research/GAME-AI-2026-12-09.md#decisions) records 
   time, so its results arrive on the same tick on every machine. No camera reaches the simulation. No contract's
   text changes.
 - **The game SDK is the public surface.** A game reaches all three modules through `thrum`, at the extension
-  points the SDK's design already has. The names are the SDK's to choose, in one work package that writes three
-  small games against them before the modules' later work packages are given items.
+  points the SDK's design already has. The names were chosen from the six dogfood games and are in the SDK's
+  entries for [navigation](GAME-SDK/DESIGN.md#navigation-and-path-queries),
+  [non-player characters](GAME-SDK/DESIGN.md#non-player-characters) and
+  [skeletal animation](GAME-SDK/DESIGN.md#skeletal-animation).
 - **Games drive requirements.** Each milestone names the first game that uses it. Milestones with no game asking
   are named and wait.
 
@@ -3754,29 +3772,48 @@ planner who gives WP3 its items rewrites it then.
 | 2 | NAVIGATION WP2 | The mesh over the valley and a walker crossing it | The proving ground's valley |
 | 2 | NPC WP2 | Characters passing and squeezing through a gap | Headless proof |
 | 2 | ANIMATION WP2 | Hooves on slopes and banks, a head that follows | The clearing |
-| 3 | GAME-SDK WP35 | Three small games written on the new SDK words | The SDK, then every game |
+| 3 | NAVIGATION WP7 | A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it | The proving ground's valley |
 | 3 | NPC WP3 | A herd crossing the valley and a flock over the trees | The proving ground's valley |
+| 3 | GAME-SDK WP35 | Three small games written and compiled on the SDK's words for routes, herds, crowds and planted feet | The SDK, then every game |
 | 4 | NPC WP4 and WP5 | Animals taking turns at the bank, and noticing a walker | The forest |
+| 4 | ANIMATION WP8 | An animal drinks, lies down and gets up, and a character crouches | The clearing, then the forest |
 | 4 | FAUNA WP3 | The forest's wildlife on the engine's modules | The forest valley showcase |
 | 5 | ANIMATION WP3 and WP4, NPC WP6 | Thousands alive and animated across a level | The next game with a population |
-| Later | NPC WP8, after SIM-3D WP6 | Rival craft that hold a line and pass | The racer |
+| 5 | GAME-SDK WP36 | Three small games on the SDK's words for spots, choices, senses and sleeping characters | The SDK, then every game |
+| Later | NPC WP8, after SIM-3D WP6, then GAME-SDK WP38 | Rival craft that hold a line and pass, driven by the players' own control function | The racer |
+| Later | GAME-SDK WP37 and WP39 | Walls and doors that are entities and block the way; a save that keeps who was chasing whom | The first game that builds, or saves a world with characters in it |
 | Later | NAVIGATION WP3 to WP5 | Cooked tiles, links, streamed worlds | The first game that ships a level, climbs or streams |
 | On request | NAVIGATION WP6, NPC WP7 | 2D paths and flow fields | A 2D game with a crowd, as the swarm game was |
 | On request | NPC WP9, ANIMATION WP5 | Ambient swarms, birds that bank | The forest or a later scene |
 | After GAME-SDK WP35 | ANIMATION WP7 | A game hears each footfall once, from marks a clip carries | A game with footstep sound |
 | Waits for data | ANIMATION WP6 | Motion matching | A game that brings captured motion |
 
-Step 3's SDK work package is the dogfood this track needs early: an interface people write against can be
-consistent and still awkward, so three programs of the kind games will write (a herd that grazes and bolts, a
-guard that patrols, sees and chases, a crowd through a doorway) are written against the kernels before the later
-work packages get items, and what they find comes back to a planner. Its heading is in
-[the SDK's plan](GAME-SDK/PLAN.md). Its items and the SDK design's new section wait for the owner's approval and
-for the SDK's building work package to finish, because editing a building module's design sends it back to review.
+An interface people write against can be consistent and still awkward, so this track was to learn that early
+from three small programs in GAME-SDK WP35. The six dogfood games of 9 December did that job sooner and across
+more kinds of game, on paper, and the names are chosen. So no work package of NAVIGATION or NPC waits for the
+SDK any longer. GAME-SDK WP35 and WP36 still write three small games each, now as the proof that the chosen
+words compile and read well on the built kernels: a herd that crosses a valley, a guard on a round through a
+door and a crowd through a doorway in WP35, and a herd that drinks in turn and bolts, a guard that sees, hears,
+chases and gives up, and townspeople who sleep far from the player in WP36. GAME-SDK WP35 to WP39 are headings
+in [the SDK's plan](GAME-SDK/PLAN.md) and get items after the owner's approval.
 
 ### Seam rulings for track 10
 
 - **Intent, not motion.** NAVIGATION and NPC never write a transform. A game's movement rule gives intent to
-  SIM-3D's kinematic move. This is C03 as written.
+  SIM-3D's kinematic move. This is C03 as written. The SDK's standard movement rule is such a rule, offered to a
+  game that wants no more than to walk by intent.
+- **The path has one holder.** A route and its held path are NAVIGATION's, in the nav state. NPC walks to the
+  corner the route gives, which the host copies onto the entity, so `thrum-npc` still never depends on
+  `thrum-nav`. No game rule holds or follows a path unless it chooses to ask the queries itself.
+- **A dormant character's place has one writer.** NPC works out where a Dormant character's itinerary puts it.
+  The game SDK, as the host, writes that place to the transform, suspends the character's route and puts a
+  waking character on the navigation mesh. A Dormant character is out of SIM-3D's collider index, so no
+  resolved pose is overwritten, and C03 holds.
+- **The engine's passes are rules in the written order.** A scene places `nav::routes` and NPC's passes among
+  its own rules. They are rules of the SDK's own, admitted by name to the SDK's checked routes.
+- **A solid entity is one thing.** The entity is the authority, and the game SDK adds and removes its piece of
+  the fixed level with it. SIM-3D's and SIM-2D's contacts already name the piece struck, and the SDK maps it to
+  the entity. Neither module changes.
 - **One collision, one truth.** The nav mesh is built from SIM-3D's fixed level and nothing else, with the same
   step and slope numbers as the kinematic move. SIM-3D's fixed level gives contacts and never geometry, so
   NAVIGATION WP1 may add two read-only things to `crates/thrum-sim3d`: a visitor on the fixed level that gives
@@ -3802,8 +3839,10 @@ for the SDK's building work package to finish, because editing a building module
 | Interface | Provider | Consumers |
 |---|---|---|
 | Nav build, queries, boundary edges, the navigation overlay | NAVIGATION | GAME-SDK, NPC, FAUNA |
-| Groups, steering, avoidance, smart objects, scored choice, tiers, senses and percepts | NPC | GAME-SDK, FAUNA, the racer through the SDK |
-| Locomotion set, motion-driven pose, view tiers and pose textures, marks | ANIMATION | GAME-SDK, FAUNA, FOREST-ASSETS for what a delivered animal must include |
+| Routes with their next step, nav areas, the query filter, nav gates | NAVIGATION | GAME-SDK, and NPC through the corner and the ground source the host connects |
+| Groups, steering, avoidance, smart objects, scored choice, tiers with itineraries and the place of the dormant, senses and percepts, flow fields | NPC | GAME-SDK, FAUNA, the racer through the SDK |
+| Locomotion set, motion-driven pose, activities and stances, view tiers and pose textures, marks | ANIMATION | GAME-SDK, FAUNA, FOREST-ASSETS for what a delivered animal must include |
+| `Route`, `Next`, `NavFilter`, `Choice`, `Options`, `Why`, `Spots`, `Percepts`, `Steer`, `Intent`, `Interest`, the `Dormant` filter, `Activity`, `Stance`, solid entities and driven characters | GAME-SDK | Every game |
 | Fixed level, ground height, kinematic move, collider indexes, rules profile | SIM-3D and SIM-2D, unchanged but for the read-only visitor and piece bounds NAVIGATION WP1 adds | NAVIGATION, NPC |
 | Cooked skeleton, skin, clip and skinned draw | FAUNA WP1, then ANIMATION | ANIMATION, FAUNA |
 
@@ -4004,6 +4043,21 @@ For [track 10](#track-10-game-ai):
     an AI coding agent; and nav agent, nav tile, smart object, percept, point of interest, locomotion set and
     pose texture, all proposed in [the glossary](GLOSSARY.md).
 62. **The vision and scope document** does not carry the request of 9 December. Adding it is the owner's page.
+63. **The revised base, to approve with decision 54.** The six dogfood games changed the four designs on
+    9 December: the engine follows paths (routes), one mesh serves many walkers (nav areas, the query filter,
+    nav gates), a dormant character's place has one owner and a game can make a character dormant, a flow field
+    has costs and floors and keeps answering while it settles, an option is scored for each target and a game
+    can hold a choice, and the SDK's names for all of it are chosen. Approving the track approves these.
+64. **AI rivals are driven characters, and a world keeps four seats.** The racer's report asked for a game to
+    set its own seat count so twelve craft fit. The plan instead lets a rule drive any number of characters by
+    the players' own control function, which changes no invariant of the SDK's core and costs the network
+    nothing. The owner can ask for more seats instead.
+65. **Three additions to the SDK that are not game AI alone**: solid entities, driven characters with moves
+    resolved together, and saves that keep entity references and the engine's AI state. Each is a new entry on
+    the SDK's extension map with a work package named for it (GAME-SDK WP37 to WP39), released with this track
+    unless the owner holds one back.
+66. **The new names**: route, nav area, query filter, nav gate, spot (in place of slot), itinerary, group,
+    driven character, solid entity, activity and stance, all proposed in [the glossary](GLOSSARY.md).
 
 For [track 3](#track-3-2d-and-online-play):
 
@@ -4662,3 +4716,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-09 Track 10's seam rulings changed after NAVIGATION's design review: NAVIGATION WP1 may add a read-only primitive visitor and a piece's bounds and layer to `crates/thrum-sim3d`, and the navigation overlay is drawn by a second NAVIGATION crate, `thrum-nav-overlay`, which GAME-SDK WP35 takes behind its rendered feature. "The navigation look" is now "the navigation overlay". No building work package or item changed.
 - 2026-12-09 NAVIGATION WP3 to WP6 were given items at the lead's task, ahead of [track 10](#track-10-game-ai)'s order, which gives the later work packages items after GAME-SDK WP35's three small games. To keep that order in effect, NAVIGATION WP3 depends on GAME-SDK WP35, so what those games find still reaches a planner before any of the four is built. WP5 depends on CONTENT-LOOP WP10. No interface or seam ruling changed.
 - 2026-12-09 NPC WP2 to WP9 were given items at the lead's task, ahead of [track 10](#track-10-game-ai)'s order, which gives the later work packages items after GAME-SDK WP35's three small games. To keep that order in effect, NPC WP4 depends on GAME-SDK WP35, so what those games find still reaches a planner before WP4 to WP9 are built. WP3 depends on NAVIGATION WP2 and WP8 on SIM-3D WP6. `thrum-npc` does not depend on `thrum-nav`: a host connects NAVIGATION's corners and boundary edges to it, so NAVIGATION's interface is unchanged. The ambient swarm's GPU part is a second NPC crate, `thrum-npc-ambient`. No other module's work package, item or design changed.
+- 2026-12-09 [Track 10](#track-10-game-ai) revised from six dogfood games, at the owner's request as the lead gave it: dogfood the game AI plan across several kinds of game "so the SDK base design is solid and expands cleanly, without planning every feature". NAVIGATION gains routes, nav areas, the query filter and nav gates (a new WP7, after WP2). NPC renames slots to spots and changes smart objects, scored choice, tiers, senses and flow fields. ANIMATION gains activities, stances and a written pose stack (a new WP8). The game SDK's names for all of it are chosen in its design, with solid entities, driven characters and saves that keep AI state as new entries (WP35 to WP39, headings only). NAVIGATION WP3 and NPC WP4 no longer wait for GAME-SDK WP35, because the six games did what its three small programs were to do, and NPC WP3 now waits for NAVIGATION WP7. Owner decisions 63 to 66 list what is new to approve. Every work package of the track stays parked.

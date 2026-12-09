@@ -12,6 +12,8 @@ before WP1. Each visible work package ends in the running scene on native Mac an
 - Assumption: motion matching and learned animation wait for a game that brings dense captured motion. Buying or capturing that motion is the owner's decision.
 - Assumption: from this module's first work package, the skeletal cook, products and skinned draw that FAUNA WP1 delivered are this module's to extend. FAUNA keeps the forest's wildlife.
 - Assumption: a game chooses what a character plays in Rust through the SDK. The engine ships no animation graph editor or state-machine asset.
+- Assumption: what a character is doing is world state a rule writes (an activity and a stance), and the rig says which clip or locomotion set that plays. A clip over the gait, such as a swing while walking, has a place in the pose stack and no work package.
+- Assumption: WP8 is new from the dogfood games of 9 December 2026 and gets items after the owner approves the design.
 
 ## WP1 A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome
 
@@ -35,6 +37,8 @@ and normal query of their own. WP1 left the lock and the leg solve, and this wor
 ground. What is left of the leg solver and hoof anchors that FAUNA's clearing and bank scene wrote for one animal
 goes here, so the scene code under `examples/clearing/src/` ends with none. The generator's own offline leg helper,
 which authors the fixture's keyframes, stays.
+
+## WP8 An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing
 
 ## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
 
@@ -76,7 +80,7 @@ so the place is exact. The planner who reopens it checks them against the motion
 
 ## WP7 A game hears each footfall once, from marks a clip carries
 
-It starts after GAME-SDK WP35, which chooses the SDK's words for a frame function that reads marks and gives a
+It starts after GAME-SDK WP35, which builds the SDK's words for a frame function that reads marks and gives a
 game a rig and a locomotion set through `thrum`. This work package adds the reading under those words in
 `crates/thrum` (the package `thrum-engine`), on the delivery the SDK's frame events already have (`crates/thrum/tests/frame_events.rs` shows
 it), and changes none of WP35's words: if a word is missing or cannot carry what

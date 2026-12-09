@@ -262,6 +262,49 @@ not solid, what a contact's surface is), [gamepads](#gamepads) (a trigger, and w
 [predicted projectiles](#predicted-projectiles-and-contact) (a flight ended at a contact) and
 [lobby choices for every player](#smaller-entries) (the panel's signature).
 
+### What the game AI round found
+
+On 9 December six agents each wrote a whole game against this design and the three game AI designs,
+[NAVIGATION](../NAVIGATION/DESIGN.md), [NPC](../NPC/DESIGN.md) and [ANIMATION](../ANIMATION/DESIGN.md), none of
+which is built: a wildlife photography game, an online co-op stealth game, a 2D colony game with raids, an online
+racer with AI rivals, an online co-op horde game and a town-life game (reports and source in the main checkout
+under `tmp/sdk-dogfood-ai/`). The owner's words for the round: "we don't need to plan every feature, but we need
+to have the right base design and know how to expand it cleanly to fill in the features we know we will need
+later." **All six found the boundary between engine and game right**, with confidence 7, 7, 7, 6, 6 and 7 out of
+10, and each named the one change that would raise it most. Every game guessed its own names for the same
+dozen things, which is what this round was for: the names are now chosen, in the three entries
+[navigation](#navigation-and-path-queries), [non-player characters](#non-player-characters) and
+[skeletal animation](#skeletal-animation), and GAME-SDK WP35 no longer chooses them.
+
+A finding is written as the game and the number of the friction in its report's section 3: W wildlife,
+S stealth, C colony, R racer, H horde, T town. The three engine designs each carry the same kind of table for
+their own mechanisms.
+
+| What a game could not write, or wrote two hundred lines for | What settles it | Where | Findings |
+|---|---|---|---|
+| Path following: hold a path, read its corner, ask again when stale, ration searches, step over a link | `Route`, a component the game sets and reads, with `Next`. The engine holds the path | [Navigation](#navigation-and-path-queries) | W1, S2, C3, H3, T3.8, R9 |
+| A door needed three pieces, a climber a second mesh, and a flower bed could not cost more | `NavFilter`, `NavArea`, `level.add_gate` | [Navigation](#navigation-and-path-queries) | S1, C6, H2, T3.8 |
+| `Slot` meant a save slot and a place to sit | A smart object has spots: `Spot`, `SpotTag`, `Spots` | [Non-player characters](#non-player-characters) | W4, S10, C9, R9, H11, T3.3 |
+| Every rule that read a place had to remember the dormant, and a game could not make a character dormant itself | The `Dormant` filter, as `Disabled`; `Asleep` and `KeepAwake`; `Itinerary`; `npcs.wake` and `dormant_within` | [Non-player characters](#non-player-characters) | W6, S6, C7, H4, T3.2 |
+| Where the engine's passes run in the tick, and whether the checked routes admit them | They are rules of the SDK's own that a scene places in its written order | [Non-player characters](#non-player-characters) | T3.1, C8, W9, R9 |
+| An option could not be scored for each target, held by the game or called done, and "think now" died with the tick | `options.score(o).about(e)`, `Choice::hold`, `Choice::done`, an event's `#[about]` field | [Non-player characters](#non-player-characters) | S3, T3.4, W7, C5, R9, H11 |
+| A claim answered a tick late, and a spot was not offered to its own holder | `spots.claim` answers at once in a rule | [Non-player characters](#non-player-characters) | C4, T3.3, S3, R9 |
+| Scent, a grudge and a shouted position needed a second memory; a bark and a twig were one noise | `PerceptsMut::note`, `NoiseKind`, `Visibility`, `percept.in_view` | [Non-player characters](#non-player-characters) | W5, S4, S5, T3.6, R9 |
+| A flow field restarted on every change and walls only blocked | `FlowField::over(AGENT).through(LAYER, cost)`, and a field that keeps answering while it settles | [Non-player characters](#non-player-characters) | C2, H1 |
+| Three markers for "where the players are" | One `Interest` component and one `scene.interest(..)` line, with the radii checked | [Non-player characters](#non-player-characters) | W2, H8, S, C7 |
+| Why a character did something was for tools only | `Why<O>`, a frame parameter and a test call | [Non-player characters](#non-player-characters) | C5, R, H, T3.10, W |
+| The skeletal entry still played a clip with a speed and a blend by hand, and an activity had no home | `Model::rig(..).locomotion(..).activity(..)`, and `Activity`, `Stance` and `LookAt` written by rules | [Skeletal animation](#skeletal-animation) | W8, S7, T3.5, H5, R9 |
+| A wall was a level piece and an entity, kept in step by hand | A collider that is `.solid()` | [Solid entities](#solid-entities) | C1, H's barricades, S1 |
+| Twelve craft and four seats; a control function moves one character, and craft must be resolved together | `Driven<A>`, `.also_drives`, `.moved_together(..)` | [Driven characters](#driven-characters-and-moves-resolved-together) | R1, R2, R5 |
+| A restored save held entity references that pointed at nothing, and none of the engine's AI state | `respawn` remaps kept `Entity` values, and `AiState` is a thing a `Kept` lists | [Smaller entries](#smaller-entries) | W3, S, C, T3.9 |
+| One guard's glance depended on the guards before it in the loop | `Random::for_entity` in any rule | [Smaller entries](#smaller-entries) | S10, T, C |
+| The nav agent and the kinematic move were written twice | `Move3d::as_agent(AGENT)` | [Navigation](#navigation-and-path-queries) | H6 |
+
+**Not game AI, and left to this module's own planning.** The racer's remote craft drawn a round trip late (R3),
+a rule's write declared predictable (R8) and a scene resource made from the scene's value (R7); the horde's
+[hits judged as the shooter saw them](#hits-judged-as-the-shooter-saw-them), already an entry; the colony's game
+speed (C12); and the content, test and 3D-box gaps each report lists under its smaller points.
+
 ## Purpose and scope
 
 Thrum's engine modules are built and proved, and each has its own public API: a frame host, a world lane, a
@@ -3142,24 +3185,38 @@ fn rails_hit(crafts: Query<(Entity, &Player), With<Craft>>, space: Space3d, mut 
 
 ### Skeletal animation
 
-*Out of the first release (O4, O8, question 8), and the first engine module planned after it. Extension
-points 3 and 7.*
+*After the first release (O4, O8, question 8), when the owner approves
+[track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP35 and WP36 on
+[ANIMATION](../ANIMATION/DESIGN.md). Extension points 3, 7 and 1.*
 
-A pose is presentation. `Model` gains a rig, and `Shown<Model>` plays clips as `Shown<Sprite>` does. No rule
-reads a bone: a rule that depends on a moment of an animation owns that moment as a `Timer`, as today. A part
-may ride a bone, which changes where it is drawn and not where rules find it.
+A pose is presentation, and it follows the motion the world committed. `Model` gains a rig, and the rig is given
+its locomotion sets and its activities as content. After that a game gives no speed, clip or blend by hand: the
+gait follows the distance the body achieved, feet meet the ground, and a far character is posed by the GPU. What
+a character is doing is world state a rule writes, `Activity`, `Stance` and `LookAt`, so every screen shows the
+same thing and a rule or a test reads it back. No rule reads a bone: a rule that depends on a moment of an
+animation owns that moment as a `Timer`, as today. A part may ride a bone, which changes where it is drawn and
+not where rules find it. A frame function reads the marks a clip passed, each once.
 
 ```rust
-.prefab(PILGRIM, (Pilgrim, Model::new(art::meshes::PILGRIM).rig(art::rigs::PILGRIM)))
+.prefab(HIND, (Hind, Activity::none(), LookAt::nothing(),
+    Model::new(art::meshes::HIND).rig(art::rigs::DEER)
+        .locomotion(art::gaits::DEER)                         // the default stance
+        .stance(ALERT, art::gaits::DEER_ALERT)                // another locomotion set over the same speeds
+        .activity(DRINK, art::deer::DRINK.looped())           // what an Activity plays, as content
+        .activity(STARTLE, art::deer::STARTLE.once())))
 
-fn animate(pilgrims: Query<(Entity, &Body), With<Pilgrim>>, mut shown: Shown<Model>, mut audio: Audio) {
-    for (entity, body) in &pilgrims {                                                 // every player's pilgrim
-        let speed = body.velocity.f32().length();
-        let clip = if speed > 0.1 { art::pilgrim::WALK } else { art::pilgrim::IDLE };
-        let playing = shown.of(entity).play(clip).blend(0.15).speed(speed / 1.4);     // feet that do not slide
-        for step in playing.marks(art::pilgrim::FOOTSTEP) { audio.play(art::sounds::STEP).at(step.at); }
+fn deer_drink(mut deer: Query<(&Choice<Doing>, &mut Activity, &mut LookAt, &Percepts), With<Hind>>) {   // a rule
+    for (choice, mut activity, mut look, percepts) in &mut deer {
+        *activity = if choice.is(Doing::Drink) { Activity::doing(DRINK) } else { Activity::none() };
+        *look = LookAt::point(percepts.strongest().map(|p| p.at));
     }
 }
+fn footfalls(deer: Query<Entity, With<Hind>>, shown: Shown<Model>, mut audio: Audio) {                  // a frame function
+    for hind in &deer {
+        for step in shown.of(hind).marks(art::deer::FOOTFALL) { audio.play(art::sounds::HOOF).at(step.at); }
+    }
+}
+// Support::held(), written by a rule, for a body that neither stands nor flies: a bird on a perch, a climber on a ladder
 ```
 
 ### Text fields, lists and more controls
@@ -3292,26 +3349,214 @@ fn sprint_pulls_back(mut camera: Screen<Camera3d>, me: Me, gaits: Query<&Gait>) 
 
 ### Navigation and path queries
 
-*After the first release, first among what follows 3D space. Extension points 5 and 1.*
+*After the first release, first among what follows 3D space, when the owner approves
+[track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP35 on [NAVIGATION](../NAVIGATION/DESIGN.md).
+Extension points 5 and 1.*
 
-A scene says who must find a way, and the SDK bakes the answer from the level's recipe and keeps it by the
-recipe's identity, as it keeps built collision. So it is the same on every machine, follows a gate a rule
-closed or [took away](#7-space-and-the-level), and is asked through the level, read-only, by a rule, a
-condition and a test. Each end of a path is put on the nearest ground an agent can stand on, within the
-agent's own height, so a hovering craft and a hero in mid-jump ask from where they are. `path_length(a, b)`
-gives a rule how far the way is, and a scene may name more than one agent.
+A scene says who must find a way, and the SDK builds the answer from the level's collision and keeps it in step
+with the level. So it is the same on every machine, follows a piece a rule added or
+[took away](#7-space-and-the-level), and is asked through the level, read-only, by a rule, a condition and a
+test. Each end of a path is put on the nearest ground a nav agent can stand on, within the agent's own height,
+so a hovering craft and a hero in mid-jump ask from where they are.
+
+- **A nav agent is a typed constant**, as a `Layer` is, and every question names one. A scene may declare
+  several, one for each body. `Move3d::as_agent(AGENT)` gives a kinematic move the agent's own slope and step,
+  so the two are written once.
+- **A character that walks somewhere has a `Route`.** A rule inserts `Route::to(goal).on(AGENT)` and reads
+  `route.next()`. The engine holds the path, asks again when the goal moves or the path goes stale or runs out,
+  and serves searches a few each tick in a fixed order. A component never holds a path. `nav::routes` is the
+  rule of the SDK's own that does it, placed in the scene's written order like any rule.
+- **`Next` says what to do now**: `Corner { at, last }`, `Link { kind, from, to }` for a jump, a drop or a
+  ladder the game's own rule plays, `Gate { gate }` for a shut door ahead that this character may open,
+  `Arrived`, `Searching`, and `NoWay { nearest }`. The corner is also what
+  [steering](#non-player-characters) walks to, with no line of the game's.
+- **Who may go where is a `NavFilter`**, plain data on a route or a question: a cost or a refusal for each
+  `NavArea`, for each `LinkKind`, and the keys held for locked gates. A creeper that climbs, a guard who opens
+  doors and a townsperson who keeps off the flower beds are three filters on one agent's mesh.
+- **A level adds what navigation needs**, each a `LevelPiece` a rule can take away: a nav link, an area box,
+  a gate, and a box that only navigation sees.
 
 ```rust
-scene.navigation(Nav::agent(0.5, 1.8).max_slope(Angle::degrees(30.0)).on((TERRAIN, SOLID)));
+pub const WALKER: NavAgent = NavAgent::new("walker");     pub const LADDER: LinkKind = LinkKind::new("ladder");
+pub const GARDEN: NavArea = NavArea::new("garden");
 
-fn wardens_move(mut wardens: Query<(&mut Transform3d, &Mind), With<Warden>>, ground: Level3d, tick: Tick) {
-    for (mut at, mind) in &mut wardens {
-        let Some(corner) = ground.next_corner(at.position, mind.goal()) else { continue };   // None: no way
-        at.position += (corner - at.position).normalized_or_zero() * 3.0 * tick.dt();
+scene.navigation(Nav::agent(WALKER, 0.5, 1.8).max_slope(Angle::degrees(30.0)).step_up(0.3).on((TERRAIN, SOLID)));
+//   .whole_level() is the default;  .around_interest(120.0) builds tiles round the scene's points of interest
+// In 2D:  Nav::agent_2d(WALKER, 0.4).blocked_by(WALLS)
+
+// LevelMut3d:  add_link(NavLink::between(a, b).kind(LADDER).both_ways().cost(c)),  add_area(center, size, GARDEN),
+//              add_gate(NavGate::across(center, size).locked(CELLAR_KEY)) -> NavGateId,  add_nav_box(center, size);
+//              open_gate(gate),  shut_gate(gate),  open_link(piece),  close_link(piece)
+// Level3d:     nav(AGENT) -> Nav:  nearest_point(p),  path(a, b),  path_length(a, b),  reachable(a, b),
+//              straight_walk(a, b),  random_point_near(p, r, &mut random),  links_near(p, r);  each takes .with(&filter)
+// Route:       Route::to(goal).on(AGENT) [.with(filter)] [.arrive_within(d)];  next() -> Next,  goal(),  on_link()
+// NavFilter:   NavFilter::new().cost(GARDEN, 12.0).refuse(MARSH).refuse_link(LADDER).opens_gates(2.0).key(CELLAR_KEY)
+
+fn wardens_go(mut wardens: Query<(&Route, &mut Climb), With<Warden>>, mut level: LevelMut3d) {
+    for (route, mut climb) in &mut wardens {
+        match route.next() {
+            Next::Link { kind: LADDER, from, to } => climb.start(from, to),    // the game's own move up the ladder
+            Next::Gate { gate } => { level.open_gate(gate); }                  // and the door's leaf, the game's too
+            _ => {}                                                            // corners are walked by steering
+        }
     }
 }
-assert!(game.level3d().path(trailhead, summit).is_some());     // a test: the summit can still be reached
+assert!(game.level3d().nav(WALKER).path(trailhead, summit).is_complete());     // a test: the summit can be reached
+// On a screen:  Screen<NavOverlay> { mesh, gates, route_of: Some(entity) }
 ```
+
+### Non-player characters
+
+*After the first release, when the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP35
+(groups, steering, avoidance) and WP36 (the rest) on [NPC](../NPC/DESIGN.md). Extension points 5, 1 and 2.*
+
+The engine does what is the same in every game and costly in the hot loop: who is near whom, steering,
+avoidance, who holds a spot, how often each character thinks, what it senses and remembers, and how much of all
+that a character far from every player gets. The game writes who its characters are: their options and what
+each is worth, their needs, and what they do in each state, as ordinary rules. **Every engine pass produces an
+intent and none moves a body**: one movement rule of the game's, or the SDK's `npc::walk`, is the only writer of
+a character's place.
+
+- **The engine's passes are rules a scene places in its written order**, as `physics::step` is to be:
+  `npc::tiers`, `npc::sense`, `npc::think(f)`, `nav::routes`, `npc::steer`, `npc::avoid` and `npc::walk`. They
+  are rules of the SDK's own, so the checked routes admit them by name, and what a line did is what the next
+  line sees: a goal the game's rule set above `npc::steer` is steered to in the same tick.
+- **A group is declared once and a character joins it by a component**, `Member::of(HERD)`. The group says who
+  a member's neighbours are. A herd, a band or a squad that forms and breaks is an entity of the game's own that
+  members name in a component of the game's.
+- **A character says what it wants and reads what it should do.** `Steer` is the want: stop, seek, flee,
+  arrive, wander, follow its route, follow a flow field. `Steering` holds the limits and weights. `Intent` is
+  the answer, a wanted velocity and facing, which the engine alone writes.
+- **A smart object has spots.** `SmartObject` on an entity, or `level.add_spots(..)` for the thousands a level
+  owns. A rule finds and claims through `Spots`, and a claim in a rule is answered at once.
+- **A choice is the game's own enum**, in `Choice<O>` on the character. A think function scores the options,
+  with the shape of a control function: the character's own components, any read-only parameter, and
+  `&mut Options<O>`. An option may be scored once for each target. The game may hold a choice, and say it is
+  done. `Why<O>` shows the scores, in a frame function and in a test.
+- **Senses are data, and percepts are the memory**: a `Senses` component, and `Percepts` the engine writes and
+  a rule may add to.
+- **Where effort goes is one line.** `Interest` marks an entity as a point of interest, and
+  `scene.interest(..)` gives the radii of the tiers. A Dormant character is left out of a `Query` as a disabled
+  one is, unless the query asks with `Dormant` or `WithDormant`, so no rule of the game's branches on a tier.
+
+```rust
+pub const HERD: Group = Group::new("herd");    pub const DRINK: SpotTag = SpotTag::new("drink");
+pub const BARK: NoiseKind = NoiseKind::new("bark");    pub const SCENT: SenseKind = SenseKind::new("scent");
+#[derive(Data)] pub enum Doing { Graze, Drink, Flee }
+#[derive(Event)] pub struct Startled { #[about] pub who: Entity }
+
+scene.group(Group::ground(HERD).neighbours(8, 6.0).also_near(WALKERS).avoids(Avoid::reciprocal()).edges(Edges::of_nav()));
+scene.interest(Interest::tiers(Tiers::new().full(40.0).reduced(90.0).far(200.0)).navigation(250.0));
+scene.senses(Senses::rays_per_tick(64));
+scene.rules((thirst_grows, npc::tiers, npc::sense,
+             npc::think(choose).every(seconds(0.5)).commit(0.15, seconds(2.0)).now_on::<Startled>(),
+             deer_act, nav::routes, npc::steer, npc::avoid, npc::walk));
+
+.prefab(HIND, (Hind, Member::of(HERD), Steering::walker(1.6).run(9.0).together(1.0).apart(1.5), Steer::stop(),
+               Senses::new().sight(Sight::cone(60.0, Angle::degrees(110.0)).eye(1.2).sees(WALKERS).blocked_by((TERRAIN, SOLID)))
+                            .hearing(Hearing::of(BARK).thinks_now()).proximity(4.0).remember(6, seconds(20))))
+
+fn choose(needs: &Needs, percepts: &Percepts, at: &Transform3d, options: &mut Options<Doing>, spots: Spots, since: Since) {
+    options.score(Doing::Graze).by("hunger", needs.hunger_after(since), Curve::rising(0.2, 0.9));
+    if let Some(spot) = spots.find(at.position, DRINK).within(120.0).first() {
+        options.score(Doing::Drink).at(spots.place(spot).position)
+               .by("thirst", needs.thirst_after(since), Curve::rising(0.3, 1.0))
+               .by("near", at.position.distance(spots.place(spot).position), Curve::falling(0.0, 120.0));
+    }
+    for threat in percepts.on(WALKERS) {                                   // one candidate for each thing feared
+        options.score(Doing::Flee).about(threat.who()).by("close", threat.distance(at.position), Curve::falling(5.0, 60.0));
+    }
+}
+fn deer_act(mut deer: Query<(Entity, &mut Choice<Doing>, &mut Steer, &Transform3d), With<Hind>>, mut spots: SpotsMut,
+            mut entities: Entities) {
+    for (me, mut choice, mut steer, at) in &mut deer {
+        match choice.get() {
+            Doing::Drink => match spots.claim_nearest(me, at.position, DRINK, 120.0) {       // answered in this tick
+                Some(spot) => { entities.insert(me, Route::to(spots.place(spot).position).on(WALKER)); *steer = Steer::follow_route(); }
+                None => choice.done(),                                                       // none free: think again
+            },
+            Doing::Flee => *steer = Steer::flee(choice.target_point()),
+            Doing::Graze => *steer = Steer::wander(at.position, 12.0),
+        }
+    }
+}
+// Choice<O>:   get(), is(o), target() -> Option<Entity>, target_point(), since(), previous(), changed(),
+//              hold(o), hold_about(o, e), release(), done()
+// Options<O>:  score(o) [.about(e) | .at(p)] .by(name, value, curve) .weight(w);   only(o)
+// Curve:       linear(), rising(a, b), falling(a, b), bell(mid, width), step(at), each .floor(x)
+// Steer:       stop(), seek(p), flee(p), arrive(p).facing(a), pursue(e), evade(e), wander(around, within),
+//              follow_route(), follow_field(FIELD), each .with(herd) for a leader or a herd entity to keep with
+// Intent:      velocity, facing: written by the engine, read by the game's movement rule or by npc::walk
+// SmartObject: SmartObject::new().spot(Spot::at(x, y, z).facing(a).tag(DRINK));   level.add_spots(..) -> LevelPiece
+// Spots:       find(at, TAG) [.within(r)] [.on(owner)] [.beyond(d)] [.filter(|owner| ..)] -> first(), iter();
+//              place(spot), holder(spot), held_by(e)
+// SpotsMut:    everything Spots has, and claim(me, spot) -> bool, claim_nearest(me, at, TAG, r) -> Option<SpotRef>,
+//              release(me), close(owner), open(owner);  request(me, spot) inside par_each;  Events<SpotLost>
+// Percepts:    iter(), on(layers), of(e), strongest();  a Percept has about(), who(), at, tick, sense, strength, in_view
+// PerceptsMut: note(listener, Percept::of(e).by(SCENT).at(p).strength(s)): lands when the rule finishes
+// Noises:      make(Noise::at(p).radius(r).kind(BARK).by(e));    Visibility(Num) on what is seen
+// Tier:        read-only.  KeepAwake(Tier::Reduced),  Asleep::until(tick) | Asleep::until_woken(),
+//              Itinerary::through(points).speed(v).wait_at(i, seconds(30)).looping();   Events<Woke>
+// Npcs:        wake(e),  dormant_within(p, r)
+// FlowFields:  scene.flow_field(FlowField::new(TO_HEARTH).over(RAIDER).through(WALLS, 20.0).goals(hearths));
+//              fields.read(TO_HEARTH, me) -> Option<FieldStep { direction, cost, ahead }>
+// On a screen: fn overhead(why: Why<Doing>, ..) { why.of(e).lines() };   in a test: game.why::<Doing>(e), game.tier(e)
+```
+
+What must hold: every pass is deterministic, in the profile's numbers and digested, and runs ahead for no
+player, as a crowd does. A think function is told the time since it last ran, in `Since`, and a need written as
+a line in time (`needs.thirst_after(since)`) is the same in every tier: the guide teaches that pattern. An event
+with an `#[about]` field marks that entity to think at its next pass, wherever in the written order the event
+was sent. Variable-length AI data, a path, a list of percepts, an itinerary, is held by the engine and reached
+through a component, so [R2](#r2-what-world-state-holds) keeps its rule that a component is plain data.
+
+### Driven characters and moves resolved together
+
+*After the first release, for the racer, when the owner approves
+[track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP38, which needs SIM-3D's guided move. Extension
+points 5 and 1.*
+
+A world keeps its four seats, and a seat is a person's or a stand-in's. An AI rival is not a seat. It is a
+**driven character**: an entity that holds an action map in `Driven<A>`, which a rule writes, and that the
+players' own control function moves at the same line, after the players' characters, in entity order. So a
+rival can do only what a stick can, a grid has as many craft as the game spawns, and a rival costs the network
+nothing, because every machine works out its input from the same world. It is confirmed state and no machine
+runs it ahead.
+
+- **A person takes over a driven character** with `possess`, which already gives a player an entity that is
+  nobody's character. A scene's spawn function may answer with `Spawn::take(entity)`, so a friend who joins
+  mid-race takes the craft in third place and not a fresh one on the grid.
+- **A move resolved together.** Where characters must be moved as one resolution, as craft on a course are, the
+  control line says `.moved_together(..)`. The control function then returns a request and writes no pose, and
+  the line resolves every request, the players' and the driven characters', in one step. A machine running its
+  own character ahead resolves it against the others where they were last confirmed.
+
+```rust
+scene.players().spawn(grid_place).control(fly).also_drives::<Rival>()
+     .moved_together(Guided::on_course().against(CRAFT));
+fn rivals_drive(mut rivals: Query<(&Choice<Tactic>, &mut Driven<Fly>), With<Rival>>, road: RivalsOnCourse) { .. }
+```
+
+### Solid entities
+
+*After the first release, when the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP37.
+Extension points 5 and 1.*
+
+A wall a player builds, a door, a barricade and a tree that can be felled are each one thing with health, a
+look and an owner, and each must also stop a body, a ray and a path. A collider that is `.solid()` joins the
+level's fixed collision on its layer while its entity stands: the SDK adds the piece when the entity is spawned
+or enabled and takes it away when it is despawned or disabled. The entity is the one authority and the piece
+follows it.
+
+```rust
+.prefab(PALISADE, (Structure { health: 120 }, Collider2d::rect(1.0, 1.0).on(WALLS).solid(), Sprite::new(art::PALISADE)))
+for hit in moved.contacts() { if let Some(wall) = hit.entity { .. } }       // a move that meets it says which entity
+```
+
+What must hold: colliders still detect and never push, because it is the level's piece that blocks. `Hit::entity`
+is `Some` for a solid entity's piece. Navigation and a flow field follow it as they follow any change to the
+level. A save that keeps the entity brings its piece back with it, so nothing is rebuilt by hand after a
+restore. A solid entity that moves has its piece taken out and put back, so `.solid()` is for things that stand.
 
 ### 3D level building and texturing
 
@@ -3352,6 +3597,8 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Data packs** | The year-one commitment (D4) | 5, 7 | `Game::new("Swarm").packs("packs")`, and in a rule `entities.spawn(kind.base.with(Health(kind.health)).at_point(p))` | A pack adds records without a recompile, and declares no prefab name: every name is still made in a `prefabs!` block. A new kind of enemy is a record that names a declared prefab as its base with the values that differ, which the game's rule applies as it spawns. The IDs and prefabs a pack names are checked as it is loaded, and the packs are part of the rule-set identity. New mechanics stay Rust |
 | **Water, clouds and weather** | When `WATERS` and `CLOUDS` are built | 5, 1 | `scene.water(Water::sea())`, and in a rule `level.water_height(x, z, tick)` | What one screen shows of it is `Screen<T>`. Where play depends on it, a rule asks the level |
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
+| **A save that keeps who was chasing whom** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP39 | 7, 1 | `Kept<(Hind, Transform3d, InHerd, AiState)>`, and nothing more at `entities.respawn(save)` | `respawn` gives every kept entity a new `Entity`. An `Entity` held in a kept component, a resource of the save or the engine's AI state is changed to the new one where the save keeps the entity it named, and to none where it does not. `AiState` is what the engine holds for a character: its choice, percepts, claims, route goal, tier, think number and place on its itinerary. A claim on a spot whose owner the save does not keep is dropped, so no restored guard holds a bell rope nobody can release |
+| **A random draw for one entity in any rule** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP36 | 1 | `random.for_entity(guard).chance(0.2)` | Keyed by the entity as well as the function and the tick, as it already is inside `par_each`. So one guard's glance does not depend on the guards before it in the loop, and adding a townsperson changes nobody else's morning |
 
 ## What the first outside game asked for
 
@@ -5864,6 +6111,18 @@ each capture by its own two ticks and fraction.
 | WP19 | The owner's sitting: the owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong | Its own WP15, WP17 and WP18 |
 | WP9 | The showcase on the SDK, in the games repository | `GAME-SPLIT:WP4`, which follows the V1 exit |
 | WP10 | The old creator route removed | Its own WP9 |
+
+**9 December 2026, game AI.** Five more are named, WP35 to WP39, from
+[what the game AI round found](#what-the-game-ai-round-found). Each is a heading in [the plan](PLAN.md) with no
+items, and gets items only after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai).
+
+| Work package | Builds | Needs |
+|---|---|---|
+| WP35 | [Navigation](#navigation-and-path-queries) with routes, filters, areas and gates; groups, steering and avoidance of [non-player characters](#non-player-characters); a rig with its locomotion set from [skeletal animation](#skeletal-animation); and three small games written and compiled on those words | `NAVIGATION:WP7`, `NPC:WP2`, `ANIMATION:WP2` |
+| WP36 | The rest of [non-player characters](#non-player-characters): spots, scored choice with `Why`, senses and percepts, tiers with the `Dormant` filter, flow fields where NPC has built them; activities and stances; `Random::for_entity` in any rule; and three small games on those words | Its own WP35. `NPC:WP6`, `ANIMATION:WP8` |
+| WP37 | [Solid entities](#solid-entities) | Its own WP16 |
+| WP38 | [Driven characters and moves resolved together](#driven-characters-and-moves-resolved-together) | Its own WP14. `SIM-3D:WP6`, `NPC:WP8` |
+| WP39 | A save that keeps who was chasing whom, from [the smaller entries](#smaller-entries) | Its own WP36 |
 
 Each work package's surface arrives with its reference documentation and its rows of
 [the mistakes table](#12-mistakes-that-explain-themselves), because WP1's guard holds every later one to them.

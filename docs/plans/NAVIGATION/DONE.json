@@ -445,9 +445,6 @@
       "name": "A shipped level loads its navigation tiles from the cooked store and builds none on first visit",
       "status": "parked",
       "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
-      "depends_on": [
-        "GAME-SDK:WP35"
-      ],
       "quality_bar": "Correctness, not a look: a store changes no tick and no bit of any answer, and one cook on the Mac serves the Mac, Chrome and the iPhone simulator.",
       "items": [
         {

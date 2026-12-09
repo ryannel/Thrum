@@ -13,6 +13,13 @@ The research is in [the game AI record](../../design/research/GAME-AI-2026-12-09
 [track 10 of the module list](../ARCHITECTURE.md#track-10-game-ai) holds the boundary between engine and game.
 **The owner approves this design before any builder starts.** Every work package is parked until then.
 
+The owner's second request of 9 December 2026, as the lead gave it: dogfood the game AI plan across several kinds
+of game "so the SDK base design is solid and expands cleanly, without planning every feature". Six agents each
+wrote a whole game against this design, NAVIGATION, ANIMATION and the game SDK: a wildlife game, a stealth game,
+a 2D colony game, an online racer, a co-op horde game and a town-life game. All six kept the boundary and the
+kernels. [What the six games changed](#what-the-six-games-changed) lists what this design took from them and
+the report finding each change answers.
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, which gives a game these kernels as rule parameters. FAUNA's herd and flock in the
@@ -41,7 +48,8 @@ engine has no type for a species, a need or a tactic.
 - **No behaviour-tree runtime, no visual editor, no script language.** Thrum's surface is Rust written by
   developers and coding agents. Engines ship trees as an editor for people who do not write code.
 - **No planner.** Goal-oriented and task-network planning suit games with long action chains. A game that needs
-  one writes it on these kernels, and it comes here only when a second game asks.
+  one writes it on these kernels and hands each character its step by holding its choice (mechanism 5), and it
+  comes here only when a second game asks.
 - **No learned policies and no language-model characters.** The first needs training infrastructure no proof of
   concept has. The second is not deterministic and costs money to run.
 - **No movement.** Every kernel produces an intent: a wanted velocity and facing. The game's movement rule passes
@@ -89,23 +97,35 @@ order: squared distance, then the order the group named the layers in, then slot
 layer the group did not name is in no list. The counts of work are summed over the layers. For each layer it names,
 the game gives each body's radius and committed velocity, which avoidance needs.
 
-Every kernel reads the world as committed at the start of the tick and writes only the intent of the entity it is
-working on. So members can be processed in any order on any number of cores and the result is the same bits.
+**A group** is what a scene declares for this pass: which bodies are its members, how many neighbours each
+gathers and within what radius. It is fixed for the scene. A herd, a band or a squad that forms and breaks while
+the game runs is not a group. It is an entity of the game's own that its members name, and what they share, such
+as a goal or an alarm, is that entity's components.
+
+**Where a kernel runs.** Each kernel is a pass the host places in the tick's written order, as a game places a
+rule. A pass reads what stands when it runs. For the member it is working on, that includes what the game's
+rules above it wrote this tick, such as its goal. Of every other body it reads the place and velocity the
+neighbour pass gathered. It writes only the output of the entity it is working on, which no kernel of the same
+pass reads. So members can be processed in any order on any number of cores and the result is the same bits.
 
 ### 2. Steering
 
-The engine provides Reynolds' steering terms over the neighbour list and the level: seek, flee, arrive, wander,
-follow a path's next corner, keep apart, match heading, keep together, follow a leader, and stay inside a region or
-an altitude band. A game combines them with weights and gives speed, acceleration and turn-rate limits. The result
+The engine provides Reynolds' steering terms over the neighbour list and the level: seek, flee, pursue and evade
+a moving body, arrive at a place with a facing, wander, follow a path's next corner, follow a flow field, keep
+apart, match heading, keep together, follow a leader, and stay inside a region or an altitude band. A term is a
+function of one member, its neighbour list and the level that returns a wanted velocity, so a term added later
+changes no other. A game combines them with weights and gives speed, acceleration and turn-rate limits. The result
 is a wanted velocity. Wander draws from the profile's keyed random function, so it replays.
 
 Two compositions are named because the first games need them:
 
 - **A herd** is ground characters with the flock terms, a shared goal reached through
-  [NAVIGATION](../NAVIGATION/DESIGN.md)'s path corners, and local avoidance as the final word. A group may carry
-  shared state its members read, such as a goal or an alarm, as Horizon's herds do. The corner a member walks to
-  is data on the entity. The game's rule writes it from NAVIGATION's next corner for the path that member holds,
-  and asks for a path again when the goal moves or the path reports stale or incomplete.
+  [NAVIGATION](../NAVIGATION/DESIGN.md)'s path corners, and local avoidance as the final word. The herd's
+  shared state, such as a goal or an alarm, is on the game's own herd entity, as Horizon's herds carry theirs.
+  The corner a member walks to is data on the entity. The host copies it there from the member's
+  [route](../NAVIGATION/DESIGN.md#11-routes), which holds the path, asks again when the goal moves or the path
+  goes stale or runs out, and says when the way ahead is a nav link or a gate. No game rule follows a path by
+  hand.
 - **A flock** is flyers with the flock terms in three dimensions, an altitude band measured from the ground height
   and from an authored canopy height, and a look-ahead ray on a budget so the flock lifts over a ridge.
 
@@ -127,15 +147,18 @@ An edge source says which of two kinds its edges are, because the two keep a bod
   of each and adds no radius, so a centre may reach the edge. A path's corners lie on these edges, and a member
   can walk to each one and through any passage the mesh found open. A plain list can hold boundary edges too.
 
-A source holds one kind. Boundary edges are right for a body of the radius their mesh was built for, so a group
-that reads NAVIGATION's edges has that radius. The listed edges of the headless reference scenes and of WP2's
+A source holds one kind. Boundary edges are right for a body of the radius their mesh was built for. So a group
+may be connected to more than one source, one for each nav agent its members walk as, and a member reads the
+edges of its own nav agent: a brute and a creeper, or a wagon and a settler, share a group and each keeps to its
+own mesh. A group connected to one source has members of that one radius. The listed edges of the headless reference scenes and of WP2's
 density record are wall edges.
 
 Avoidance is solved in a plane: the level's plane in 2D, and the horizontal plane for ground characters in a 3D
 level, whose height the kinematic move settles. Flyers do not use it, and keep apart by the steering term. A
 neighbour that runs no avoidance of its own is given no share, and the member takes the whole responsibility for
 it: a player's walker, a body on another layer that the game says does not avoid, and a character that is standing
-still or using a slot.
+still, using a spot or crossing a nav link. A character crossing a nav link is moved by its game and runs no
+steering until its route says it has landed.
 
 **Why this and not another.** Each character's answer depends only on last tick's neighbours, so it runs on every
 core and is deterministic by construction. It needs only the profile's add, multiply, divide and square root. It is
@@ -148,34 +171,67 @@ records where that density lies, on one doorway with opposing groups of growing 
 
 ### 4. Smart objects
 
-A **smart object** is an entity with one or more slots: a place and facing relative to it, and tags that say what
-it is for. A character asks for the nearest free slot with a tag within a radius, claims it, walks to it, uses it
-and releases it. The nearest is by squared distance, then by the object's entity order, then by the slot's place
-on its object, and a claimed slot is not offered. Claims made in one tick are settled in entity order, so on every machine the same character gets
-the seat and the others are refused that tick. When the object despawns or is disabled, its claims end and each
-holder gets an event. When a holder despawns, its claim ends and the slot is free.
+A **smart object** is a set of **spots** with one owner. A spot is a place and facing relative to its owner, and
+tags that say what it is for. The owner is an entity, such as a stove, a kill or a hero ringed by eight melee
+places, or a piece of the level, for a valley's hundreds of drinking places and the thousands of perches on trees
+that are placements and never entities. A spot leaves with its owner.
 
-The reservation is the engine's part. What using a slot means (drink for a while, then lift the head) is the
+- **Finding.** A character asks for the nearest spot with a tag within a radius of a point. It may narrow the
+  question to one owner ("my own anvil", "this tavern"), give a least distance ("a fishing place at least 150 m
+  from here") and leave out owners by a test of the game's own. The nearest is by squared distance, then by the
+  owner's order, entities in entity order before level pieces in piece order, then by the spot's place on its
+  owner. A spot another character holds is not offered. A spot the asker itself holds is offered as free, so an
+  option to keep using what it holds does not collapse the tick after it begins.
+- **Claiming.** Any entity may claim a spot, a player's character too. A claim made by a rule that runs
+  serially is answered at once, in the order the calls are made: rules run in the written order and a query
+  visits in entity order, so the same character gets the seat on every machine and it knows in the same tick.
+  A claim made inside a parallel pass is a request, and the requests of one pass are settled in entity order
+  when the pass ends, with an event for each one refused. A spot never has two holders.
+- **Ending.** A holder releases its spot. When the owner despawns, is disabled or has its spots closed, its
+  claims end and each holder gets an event. When a holder despawns, its claim ends and the spot is free. A rule
+  may close an owner's spots and open them again, as a stall shuts for the night, without disabling the owner.
+- **Claims are world state**, digested and restored by a rewind, and a tier changes none: a Dormant holder keeps
+  its spot until its game releases it.
+
+The reservation is the engine's part. What using a spot means (drink for a while, then lift the head) is the
 game's rule.
 
 ### 5. Choosing
 
-A character's current choice is plain data on the entity: which option, and since when. The engine adds four
-things around the game's own code:
+A character's current choice is plain data on the entity: which option, which target if the option has one,
+since when, the option before it and whether it changed this tick. The engine adds these around the game's
+own code:
 
-- **A scored choice.** The game lists options, each with considerations: a number from the world (thirst, distance
-  to water, light, alarm) passed through a response curve. An option's score is the product. The highest wins,
-  with a bonus for the current option and a minimum stay, so a character commits. Ties go to the earlier option.
-- **A think cadence.** Options are scored every so many ticks, staggered across characters by each one's place in
-  entity order among the characters, and not by its raw entity index, so the work is even whatever other entities
-  lie between them, and at once when an event the game names arrives. Between thinks the current option's rules run.
-- **Level of detail.** The cadence stretches with mechanism 6's tier. The game's scoring code is the same in every
-  tier and is told how long it has been since it last ran.
-- **A record.** The last scores of each character are kept where the dev link and the tools page can show them, so
-  a developer or an agent can ask why the deer went to the river. For each option it holds the score and, for each
-  consideration, the number read and what the curve made of it, then the option that won and the reason: highest
-  score, kept by the bonus, held by the minimum stay, or an event. `thrum-npc` gives it as plain data and as lines
-  of text. It is not world state and is in no digest. Showing it on the tools page is the SDK's.
+- **A scored choice.** The game lists options, each with considerations: a number from the world (thirst,
+  distance to water, light, alarm) passed through a response curve. An option may be scored once for each of
+  several targets the game lists, such as each friend in sight or each disturbance heard, and each pairing is a
+  candidate of its own, so "investigate that pebble" is weighed against "creep toward that thief" inside the
+  scorer and in the record. A candidate's score is the product of its considerations, each first compensated
+  for their number: with n considerations a value v counts as v + (1 − v) × (1 − 1/n) × v, as in Dave Mark's
+  infinite axis utility system, so an option described by ten considerations is not beaten by one described by
+  two at equal values. A consideration of zero still gives zero. The highest wins, with a bonus for the current
+  candidate and a minimum stay, so a character commits. Ties go to the earlier option, then the earlier target.
+- **Held by the game.** A rule may hold a character to an option and target until it lets go: a player's
+  order, a knock-out, a ridden horse, a role a pack's plan hands out. While held, nothing is scored and the
+  record says the game holds it. This is where a planner plugs in: it is the game's code that calls the hold.
+- **Done.** A rule may say the current option is finished or has failed. That ends its bonus and its minimum
+  stay and marks the character to think now, and the record says so. A finished meal is not held for the rest
+  of its minimum stay.
+- **A think cadence.** Options are scored every so many ticks. Each character is given a **think number** when
+  it joins its group, from a counter in world state, and scores on the ticks that number falls on. So the work
+  is even, and a spawn or a death moves no other character's turn. **Think now** is a mark on the character,
+  which is world state: an event the game names sets it on the entity the event is about, and so do done and a
+  sense that says so. The mark stays until the character's next think pass, which scores it whatever its turn.
+  So it does not matter where in the tick's written order the rule that sent the event stands. Between thinks
+  the current option's rules run.
+- **Level of detail.** The cadence stretches with mechanism 6's tier. The game's scoring code is the same in
+  every tier and is told how long it has been since it last ran.
+- **A record.** The last scores of each character are kept where the dev link, the tools page, a test and a
+  game's own frame function can show them, so a developer, an agent or a player can ask why the deer went to
+  the river. For each candidate it holds the option, the target, the score and, for each consideration, the
+  number read and what the curve made of it, then the candidate that won and the reason: highest score, kept by
+  the bonus, held by the minimum stay, an event, done, or held by the game. `thrum-npc` gives it as plain data
+  and as lines of text. It is not world state and is in no digest. Showing it is the SDK's.
 
 This is the shape Unreal's StateTree settled on (states, selection when something changes, tasks with a lifetime)
 with scored selection in place of a hand-ordered tree, written as a Rust enum and rules gated on it, which the
@@ -184,77 +240,136 @@ SDK already has.
 ### 6. Simulation level of detail
 
 Every character belongs to a tier, decided from its distance to the nearest **point of interest**: an entity the
-game marks, normally each player's character. The tiers are:
+game marks, normally each player's character, and the same marker NAVIGATION builds tiles round. The tiers are:
 
 | Tier | What runs |
 |---|---|
 | **Full** | Every tick: steering, avoidance, senses and choice at their set cadence |
 | **Reduced** | Steering and choice every few ticks, staggered. Fewer neighbours. Senses at a longer interval |
-| **Far** | Follows its path without avoidance. Its wanted velocity is worked out at a long interval and held between, so the game's movement rule still moves it every tick |
-| **Dormant** | Out of the collider index. Advanced along its route or schedule by arithmetic when a point of interest comes near or a rule queries it |
+| **Far** | Follows its path without avoidance, and keeps apart from a short neighbour list so a far crowd does not pile into one line. Its wanted velocity is worked out at a long interval and held between, so the game's movement rule still moves it every tick |
+| **Dormant** | Out of the collider index, and out of the game's queries unless a rule asks for the dormant. No kernel runs for it. Its place follows its itinerary |
 
 The game sets the radii and may leave tiers out, and a character that would be in a tier left out is in the next
-one outward. A Dormant character's route or schedule is data the game gave it. Its place when it wakes is where
-that route puts it after the ticks it slept, at the speed it held, worked out once and not stepped. The pass
-reports how many times each kernel ran in each tier.
+one outward. The pass reports how many times each kernel ran in each tier.
 
-A tier is world state, changes with hysteresis and is the same on
-every machine. The character is the same entity in every tier, as in Assassin's Creed Origins and Kingdom Come:
-Deliverance II, and the game's code does not branch on the tier.
+**Limits the game sets.** Distance is not the only reason. A game may set two limits on a character, and the
+tier is the distance's tier held within them:
+
+- **Kept awake.** The farthest tier the character may fall to, for a chief who must decide when his band routs
+  though no player is near.
+- **Made dormant.** The character is Dormant whatever its distance, until a tick the game names or until a rule
+  wakes it: a townsperson indoors, a sleeper in a den, a traveller off the map.
+
+**A Dormant character's place has one owner.** An **itinerary** is the game's data on the character: points in
+order, a speed, a wait at each, and whether it loops. A character that falls Dormant while it follows a route
+takes the rest of that route as its itinerary, and one with no itinerary stays where it is. At the Dormant
+tier's long interval the tier pass works out where the itinerary puts the character after the ticks that have
+passed, by arithmetic and never by stepping, and the host writes that place to its transform. So a rule that
+asks for a Dormant character reads a place at most one interval old, and no game keeps a second account of where
+its sleepers are. When the character wakes, because a point of interest came near, its limit ended or a rule
+woke it, the host puts its place on the nearest point of the navigation mesh, it joins the collider index for
+the next tick, and an event says it woke.
+
+**Finding the dormant.** Dormant characters are kept in a coarse grid by place, so "the dormant within this
+radius" is a question a rule can ask, as a scream wakes the dens near it, without walking every sleeper.
+
+A tier is world state, changes with hysteresis and is the same on every machine. The character is the same
+entity in every tier, as in Assassin's Creed Origins and Kingdom Come: Deliverance II, and the game's code does
+not branch on the tier: its scoring is told the time passed, and its movement and sensing rules never meet a
+Dormant character, because their queries do not.
 
 How each tier is drawn is a separate matter, decided for each view by [ANIMATION](../ANIMATION/DESIGN.md).
 
 ### 7. Flow fields
 
 Where thousands share a few goals, each character reads its direction from a field instead of searching. A **flow
-field** is a square grid of cells over a 2D level's plane or over the ground of a 3D level. For every cell it holds
-the cost of the cheapest way to the nearest of its goals and the direction of the neighbouring cell that is
-cheapest. Which cells can be walked comes from a **ground source** the host connects: SIM-2D's fixed collision in a
-2D level, NAVIGATION's nearest point or SIM-3D's ground and slope in a 3D one.
+field** holds, for every **node**, the cost of the cheapest way to the nearest of its goals and the neighbouring
+node that is cheapest.
 
-The field is settled outward from its goals in order of cost, ties by cell index, on a per-tick allowance counted
-in cells, as NAVIGATION's tiles are. How many cells it has settled, its goals and its generation are world state,
-in the digest and restored by a rewind. The costs and directions are derived, as SIM-3D's indexes are, and are
-worked out again from that state when they are missing. So a field is ready on the same tick on every machine. A
-character in a cell the field has not reached steers straight at its goal until it does. When the host says cells
-have changed, or a goal moves to another cell, the field starts again with a new generation. Every character with
-the same goals reads the same field, and keep apart or local avoidance still has the final word. This is the
-technique for a swarm, and it waits for a game that asks.
+**Nodes come from the ground source** the host connects, with the edges between them and a cost for each:
+
+- A node is a cell of a square grid on one floor a walker can stand on. In a 2D level a cell has one node. Over
+  a 3D level a column of cells has a node for each such floor, so a quay and the roof above it are two nodes,
+  and a usable nav link is an edge between the nodes at its ends.
+- A node's cost is one for plain ground and more where the ground source says: a nav area at the cost the
+  field's query filter gives it, and a kind of obstacle the field is told may be crossed at a high cost. So a
+  horde makes for the weakest wall, and a sealed colony is not a place with no way in.
+- A field is built for one nav agent's ground, so a wide body reads a field of its own.
+
+A read gives a character the direction, the cost left to the goal and what kind of node is ahead, so a raider
+knows its next step is a wall to break.
+
+**Settling.** The field is settled outward from its goals in order of cost, ties by node index, on a per-tick
+allowance counted in nodes, as NAVIGATION's tiles are. Its goals, how many nodes it has settled and its
+generation are world state, in the digest and restored by a rewind. The costs and directions are derived, as
+SIM-3D's indexes are, and are worked out again from that state when they are missing. So a field is ready on the
+same tick on every machine.
+
+- **Goals that move.** New goals wait for the generation that is settling to finish, and the next generation
+  starts from them. So a field follows moving heroes at the rate it can settle and always finishes. While a
+  generation settles, the one before it stays readable for every node the new one has not reached. The goals of
+  both are world state, so the older one is derived again like the newer.
+- **Ground that changes.** When the host says nodes have changed, the field starts again at once, because the
+  older generation is a function of ground that no longer exists. A character on a node the new generation has
+  not reached keeps the direction it last read, which is world state on the character, and steers straight at
+  its goal only when it has never read one.
+
+Every character with the same goals reads the same field, and keep apart or local avoidance still has the final
+word. This is the technique for a swarm, and it waits for a game that asks.
 
 ### 8. Senses and memory
 
 A character's senses are declared as data:
 
 - **Sight**: a range, a half-angle given as a cosine, and a line-of-sight ray against the level and chosen layers.
-- **Hearing**: a rule emits a noise with a position and a radius, and characters within it hear it.
+- **Hearing**: a rule emits a noise with a position, a radius, a kind of the game's own and the entity that made
+  it, and characters within it hear it. An alarm bark and a snapped twig are two kinds.
 - **Proximity**: anything in the neighbour list within a small radius.
 
-Senses run on the think cadence. Line-of-sight rays are the cost, so each tick has an allowance of rays, served
-round-robin in entity order. Range, cone and layer are tested first and cost no ray. A sense that is not served
-this tick keeps what it knew.
+Sight and proximity run on the think cadence. Line-of-sight rays are the cost, so each tick has an allowance of
+rays, served round-robin in entity order. Range, cone and layer are tested first and cost no ray. A sense that is
+not served this tick keeps what it knew. Hearing costs no ray and does not wait for the cadence: a noise reaches
+every character in its radius in the first sense pass after it is made, found from the noise outward through the
+index, and a character's senses may say that a kind of noise marks it to think now. So a bell turns every head
+together.
+
+**How visible a target is** is the target's own data: a factor the game writes on it, which scales the range it
+is seen at. A photographer crouched in bracken and one on a skyline differ by that number, and a thief in the
+dark beyond the scaled range costs no ray.
 
 What a character knows is a short list of **percepts** on the entity: who or what, where it was last sensed, when,
-by which sense and how strongly. Sensing the same thing again renews its percept. The list has a size the game
+by which sense and how strongly, and whether the last test that was actually made of it still sensed it. That
+last part tells "behind a pillar now" from "the ray went to another guard this tick". Sensing the same thing
+again renews its percept. A rule may also write a percept, with a sense kind of the game's own: scent on the
+wind, a grudge from a ram, a position a shouting guard passes on. It is renewed, aged, forgotten, saved and read
+like any other, so a game with a sense the engine lacks keeps no second memory. A percept of an entity that has
+despawned is forgotten. The list has a size the game
 sets, and when it is full the percept sensed longest ago gives way. A percept ages and is forgotten after a time the game sets. That list is the
 memory. It is world state, so it is saved, digested and replayed. Who counts as friend or foe is a layer mask.
 Awareness meters, light and stealth rules are a game's, built on percepts.
 
 ### 9. Bots and rivals
 
-A racer's rival is a bot: a player seat whose input a rule writes. The same kernels serve it. Following the course
-and avoiding other craft give a wanted velocity, and the game's rule turns that into stick and throttle. The
+A racer's rival is a driven character: an entity whose action map a rule writes and whose craft the players'
+own control function moves, which the SDK gives in any number. A bot is a player's seat whose input a rule
+writes, and it stands in for a person who is away. The same kernels serve both. Following the course and
+avoiding other craft give a wanted velocity, and the game's rule turns that into stick and throttle. The
 racer's work package states avoidance along a course, in distance along it and offset across it, and waits for
 [SIM-3D WP6](../SIM-3D/DESIGN.md#a-guided-move-at-speed-wp6)'s guided move.
 
 **Along a course.** A rival reads its place from the guided move: its distance along the course, its offset across
-it and the corridor's limits there. A **racing line** is the game's data: the offset to hold at each distance
-along the course. The kernel gives a wanted speed and a wanted offset, and the game's rule turns them into the
+it and the corridor's limits there. A **racing line** is the game's data: the offset to hold and the speed to
+hold it at, at each distance along the course. The kernel gives a wanted speed and a wanted offset, and the game's rule turns them into the
 guided move's lateral request and its own throttle. Alone, a rival closes on its line. A rival catching a slower
 craft ahead, within a look-ahead the game sets, moves to the side with more room and passes, and equal room is
 settled by entity order. Where neither side has room it matches the speed of the craft ahead until one does. The
 craft being passed holds its line. Who is ahead is measured along the course through its authored connections, so
 a craft on the other arm of a crossing is not ahead and the lap seam is not a gap. Neighbours come from
-mechanism 1's pass over the craft's layer. Blocking, slipstreaming, difficulty and a rival's temper are the game's.
+mechanism 1's pass over the craft's layer. The kernel works out each craft's view along the course to do this,
+and gives it to the game as an output: for each neighbour its gap along the course, its offset across it, how
+fast the gap is closing and which side it is on, and the room to the left and right. Defending, drafting, the
+standings and a slipstream all read that view. Blocking, slipstreaming, difficulty and a rival's temper are the
+game's.
 
 ### 10. Ambient swarms
 
@@ -302,12 +417,12 @@ results and two devices' GPUs do not round alike. Ambient swarms, which no rule 
 |---|---|
 | **Groups and the neighbour pass** | Mechanism 1, with its order and its counts of work |
 | **Steering and avoidance** | Mechanisms 2 and 3: terms, weights, limits, the wanted velocity |
-| **Smart objects** | Mechanism 4: slots, tags, find, claim, use, release, the invalidation event |
-| **Scored choice** | Mechanism 5: considerations, curves, commitment, cadence and the record of scores |
-| **Tiers** | Mechanism 6: points of interest, radii, the tier of each character |
-| **Senses and percepts** | Mechanism 8 |
-| **Flow fields** | Mechanism 7, from WP7: goals, the ground source, the allowance, the field a character reads |
-| **Rivals on a course** | Mechanism 9, from WP8: the racing line, the wanted speed and offset |
+| **Smart objects** | Mechanism 4: spots, owners, tags, find, claim, release, closing, the event that a claim ended |
+| **Scored choice** | Mechanism 5: considerations, curves, targets, commitment, hold and done, cadence and the record of scores |
+| **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary and the place of the dormant |
+| **Senses and percepts** | Mechanism 8: sight, hearing by kind, proximity, how visible a target is, and percepts a rule writes |
+| **Flow fields** | Mechanism 7, from WP7: goals, the ground source's nodes and costs, the allowance, the field a character reads |
+| **Rivals on a course** | Mechanism 9, from WP8: the racing line, the wanted speed and offset, the view along the course |
 | **Ambient swarms** | Mechanism 10, from WP9, in `thrum-npc-ambient`: a swarm's region, band, count and instance mesh |
 | **The conformance command** | `scripts/npc_conformance.py`, which reproduces the retained digests on a target |
 
@@ -319,21 +434,31 @@ the source of intent and physics the owner of the resolved pose.
 
 **For `GAME-SDK`'s planner.** Each interface is a rule parameter at extension point 1 of
 [the extension map](../GAME-SDK/DESIGN.md#the-extension-map), and smart objects and senses add components. A game
-that uses none of it pays nothing. The names a game writes are the SDK's to choose in the work package
-[track 10](../ARCHITECTURE.md#track-10-game-ai) names, which writes three small programs against them before WP4
-and the later work packages here are built. Those were given items on 9 December 2026 at the lead's task, WP4 waits
-for that work package, and a planner changes them from what the three programs find.
+that uses none of it pays nothing. The names a game writes were settled from the six games and are in
+[the SDK's entry for non-player characters](../GAME-SDK/DESIGN.md#non-player-characters). GAME-SDK WP35 and
+WP36 build them as the kernels land, and no work package here waits for the SDK any longer: the six games did
+what its three small programs were to do. The items of WP3 to WP8 were changed on 9 December 2026 from what the
+six games found.
 
 ## What the host connects
 
 `thrum-npc` reads the navigation mesh through nothing of its own. The host, which is a reference scene, the
-proving ground or the game SDK, connects three things:
+proving ground or the game SDK, connects these:
 
-- **The corner to walk to**, as data on the entity, written by the game's rule from NAVIGATION's next corner
-  (mechanism 2).
+- **The corner to walk to**, as data on the entity, copied by the host from the member's NAVIGATION route
+  (mechanism 2). A reference scene with no mesh writes it from authored points.
 - **The edge source**, which gives avoidance the fixed edges near a point and says whether they are wall edges
   or boundary edges (mechanism 3). NAVIGATION's boundary-edge query is connected as boundary edges.
-- **The ground source**, which tells a flow field which cells can be walked (mechanism 7).
+- **The ground source**, which gives a flow field its nodes, their edges and their costs (mechanism 7): a grid
+  over SIM-2D's fixed collision in a 2D level, and in a 3D one NAVIGATION's mesh sampled on the grid, a node for
+  each floor, with its areas and nav links.
+- **The place of the dormant.** The tier pass gives where each Dormant character's itinerary puts it, and the
+  host writes the transform, suspends the character's route, hands the pass the rest of that route as an
+  itinerary, and puts a waking character on the mesh (mechanism 6). `thrum-npc` writes no transform.
+- **The movement rule.** Every kernel ends at an intent. The game's rule moves the body, and the SDK offers a
+  standard one for a game that wants no more than "walk by intent": the kinematic move near the players and a
+  cheaper move that only holds the body to the ground for the Far tier. It is a rule in the tick's written
+  order, so C03 holds.
 
 So every kernel is tested with a list or a grid in place of the mesh, a 2D level needs no navigation mesh at all,
 and NAVIGATION can change how it stores a mesh without touching this module.
@@ -373,11 +498,69 @@ nothing in the skeletal path, in FAUNA's scene rule or in what `ForestValley::co
   asks for travelling density and for birds out of step, against ABZÛ's schools.
 
 - **Flocks that look mechanical.** Boids read as boids when every member has the same weights and speed. The first
-  visible work package varies them by a keyed random number for each member and is judged against wildlife in a
-  shipped game.
-- **Avoidance jitter at rest.** Reciprocal avoidance can make standing characters shuffle. Characters using a slot
+  visible work package's scene varies them by a keyed random number for each member, in its own rule, because
+  weights are the game's. The result is judged against wildlife in a shipped game.
+- **Avoidance jitter at rest.** Reciprocal avoidance can make standing characters shuffle. Characters using a spot
   or standing still are fixed obstacles to their neighbours.
 - **Scored choice that flaps.** Two options with close scores alternate. The commitment bonus and minimum stay are
   in the mechanism for that, and the record shows it when it happens.
-- **A thin layer nobody uses.** If the SDK's three programs find a game writes its decisions more easily without
-  the scored choice, that part is dropped and the rest stands.
+- **A thin layer nobody uses.** This was the risk the SDK's programs were to test. All six games kept the scored
+  choice and named it among what they would fight to keep, so it stays.
+- **A field that lags its goals.** A field follows moving goals at the rate it can settle. On a level too large
+  for the allowance, far readers act on goals several seconds old. WP7 records the settle time on its scenes,
+  and repairing a field near a goal that moved is a named expansion below.
+- **Dormant places that are wrong at waking.** A place worked out from an itinerary ignores what changed on the
+  way, such as a gate that shut. Waking puts the character on the mesh and its route asks again from there.
+
+## What the six games changed
+
+The reports are in the main checkout under `tmp/sdk-dogfood-ai/<game>/REPORT.md`. A finding is written as the
+game and the number of the friction in its report's section 3: W wildlife, S stealth, C colony, R racer,
+H horde, T town.
+
+| Change | Where | The findings it answers |
+|---|---|---|
+| "Slot" is now "spot": the SDK's `Slot` is a save slot | [4](#4-smart-objects) | W4, S10, C9, R9, H11, T3.3. Six of six |
+| The engine follows the path: a member's corner comes from its NAVIGATION route | [2](#2-steering), [the host](#what-the-host-connects) | W1, S2, C3, H3, T3.8, R9 |
+| A Dormant character is out of the game's queries, its place has one owner and follows an itinerary with waits, and it is put on the mesh at waking | [6](#6-simulation-level-of-detail) | W6, S6, C7, T3.2, H3. The town report named it the change that would raise its confidence most |
+| A game keeps a character awake or makes it dormant for its own reasons, wakes it, and finds the dormant near a point | [6](#6-simulation-level-of-detail) | H4, T3.2, C7 |
+| A Far crowd keeps apart | [6](#6-simulation-level-of-detail) | H3 |
+| A flow field has nodes for each floor with nav links as edges, costs and not only walls, a generation that stays readable while the next settles, and readers that keep their last direction | [7](#7-flow-fields) | C2, H1. The horde report's top friction |
+| A claim in a serial rule is answered at once; a spot the asker holds is offered to it; find narrows to an owner, a least distance and a test; spots close without disabling; a level piece owns spots; any entity claims | [4](#4-smart-objects) | C4, T3.3, S3, R9, H11, W4, S6 |
+| An option is scored for each target, and the choice and the record hold the target | [5](#5-choosing) | S3, T3.4, R9 |
+| The game holds a choice, and says an option is done | [5](#5-choosing) | W7, C5, S3, T3.4, H's siege planner |
+| Scores are compensated for the number of considerations | [5](#5-choosing) | C5 |
+| A think number given at joining; think now is a mark that lasts to the next think; an event names the entity it is about | [5](#5-choosing) | S and H11 on the stagger, T3.1, R9, H11 |
+| Kernels are passes in the written order, and what each reads is said | [1](#1-one-neighbour-pass-shared) | T3.1, C8, W9, R9 |
+| A group is the scene's declaration; a herd, band or squad is the game's entity | [1](#1-one-neighbour-pass-shared) | W9, C9, H's squads |
+| A member reads the boundary edges of its own nav agent | [3](#3-local-avoidance) | H7, C11, T3.8 |
+| A noise has a kind and a maker, and is heard at once; a target has a visibility factor; a percept says whether its last test sensed it; a rule writes percepts | [8](#8-senses-and-memory) | W5, S4, S5, T3.6, R9 |
+| A rival is a driven character; the course kernel gives its view along the course; a racing line holds speed | [9](#9-bots-and-rivals) | R1, R4, R6 |
+| Pursue, evade and a facing on arrive; a body crossing a nav link stands aside | [2](#2-steering), [3](#3-local-avoidance) | W9, T3.5, H11 |
+| The SDK offers a standard movement rule with a cheap far move | [the host](#what-the-host-connects) | H3 |
+| The varied weights of a herd are the game's to vary | [Risks](#risks) | W9 |
+
+**Named expansion points.** Each is a later feature a game asked for, with the place it plugs in. None is
+planned, and none changes a mechanism above.
+
+| Later feature | Where it plugs in | Asked by |
+|---|---|---|
+| A planner | The game's code above the scored choice, handing out steps by holding a choice (mechanism 5) | W, C, H, T, S's squad search |
+| A waiting line at a spot | A spot whose claim joins the back of a line and moves up as the front releases, in the claim table of mechanism 4 | W4, C4, T3.3 |
+| Spots ranked by the way there | The game ranks the candidates a find returns by NAVIGATION's path length | C4 |
+| Spots placed on the mesh | A spot's place put on the nearest point of a nav agent's mesh when it is found | S10 |
+| Combining considerations by the highest | A consideration whose number is the larger of two, written by the game. The score stays a product | W7 |
+| The choice as it was at an earlier tick | A choice is a function of committed state, so the tool scores a recorded tick again. Nothing is kept at run time | S, T3.10 |
+| A record of senses: out of range, outside the cone, blocked, or not served | Beside the record of scores, from the sense pass, outside the digest | S |
+| A record of steering, and of every kernel | The same record, kept only for a character being watched | H, R |
+| More than one sight shape, and hearing that travels the mesh | A second sight entry in a character's senses; a hearing range measured by NAVIGATION's path length | S4, S |
+| A rule of the game's on the think cadence | The cadence and its "time since" given to a rule that scores nothing, for needs that drift | T3.7, W6 |
+| A Dormant herd that moves as one body | A member with no itinerary takes its herd entity's | C7 |
+| A Dormant character that follows a flow field | An itinerary taken from the field's directions when it falls Dormant | C2 |
+| A schedule the engine can skip ahead | The itinerary, advanced by a span of game time for every character at once | T's time skip |
+| A field repaired near a goal that moved, a field for each quarry, and a cost for crowding | Mechanism 7's settling, its goals, and a node cost from the neighbour pass's counts | H1, H10, C |
+| A far mob as one entity carrying a count | Not planned: it breaks "the same entity in every tier". A game spawns from a den instead | H's 10,000 |
+| Take-off, landing and climbing | ANIMATION's expansion points, with a steering term to match | W, S, H5 |
+| A swarm a frame function can scare, and a 2D swarm | A few repeller points a frame function gives the ambient pass; a 2D draw for the same simulation | S, T, C |
+| A cooked racing line | A content step that makes the racing line's data from the course | R6 |
+| Learned rivals | A fourth writer of the same action map, evaluated on the CPU in the profile's numbers. Still not built here | R |
