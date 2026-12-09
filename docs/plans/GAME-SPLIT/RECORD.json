@@ -456,7 +456,7 @@
         {
           "verdict": "fail",
           "commit": "63a5e086b99a59b9d40084bf29ce23797ae5b582",
-          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review-1.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "pass",
@@ -503,6 +503,52 @@
             "turns": 1
           },
           "at": "2026-12-09T07:47:59Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1f427aa0ce1ac4407100265fa1a86702220557bb",
+          "review": ".orchestrate/evidence/GAME-SPLIT/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "fail",
+            "WP4.6": "pass",
+            "WP4.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "v1-game/scripts/game.py culling --exit runs exit_row instead of the Direct culling equivalence oracle",
+              "item": "WP4.5",
+              "different": "The earlier missing subcommand and bare-check bugs were fixed; culling --exit is now parsed and forwarded, but v1-game/scripts/game.py implements it by calling exit_row instead of comparing Direct, Frustum, Occlusion and DirectControl.",
+              "repeat": false
+            },
+            {
+              "name": "scripts/run_v1_showcase.py moving crashes on undefined THRESHOLDS",
+              "item": "WP4.5",
+              "different": "The moving subcommand was restored to scripts/run_v1_showcase.py, but THRESHOLDS was omitted when copying it back, raising NameError at line 593.",
+              "repeat": false
+            },
+            {
+              "name": "scripts/game_gate.py skips building games that have scripts/game.py and records build_exit_code 0",
+              "repeat": false
+            }
+          ],
+          "summary": "`GAME-SPLIT` WP4 **fails** review (`WP4.1`, `WP4.2`, `WP4.3`, `WP4.4`, `WP4.6` and `WP4.7` pass; `WP4.5` fails, plus one Must Fix regression in `scripts/game_gate.py` outside WP4's items). The fix round resolved the earlier `WP4.1` proving-code leaks, the `WP4.3` exit-baseline refresh, `_FROZEN_EXIT_ROWS` in `scripts/run_v1_showcase.py`, and bare `check` against `valley-baseline.json`. However, `WP4.5` still fails because `culling --exit` in `/Users/ryannel/Workspace/thrum-games/v1-game/scripts/game.py` calls `exit_row` instead of running the four-arm `Direct` culling equivalence oracle, and `moving` in `scripts/run_v1_showcase.py` crashes on an undefined `THRESHOLDS` name; in addition, commit `bd65b214e87f` changed `scripts/game_gate.py` to skip compiling any game that has `scripts/game.py`, recording `build_exit_code: 0` and returning exit `0` (or `7`) instead of `6` when the game fails to build against the engine checkout.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 16299974,
+            "output": 99869,
+            "turns": 1
+          },
+          "at": "2026-12-09T16:34:41Z"
         }
       ],
       "authorised": {
