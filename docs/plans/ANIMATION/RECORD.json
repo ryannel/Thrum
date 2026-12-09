@@ -57,6 +57,16 @@
         "at": "2026-12-09T16:44:21Z"
       },
       "ends_stretch": true
+    },
+    "WP7": {
+      "definitions": "91fbceb5fef1dd61974b2ea1d1bd6def0735ad4945ef0c6168ec6be45086910f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module ANIMATION, up to WP7: write their items in its done-when file. Its plan names them",
+        "at": "2026-12-09T16:55:05Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -67,10 +77,14 @@
     {
       "task": "Plan the next work packages of module ANIMATION, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-09T16:44:21Z"
+    },
+    {
+      "task": "Plan the next work packages of module ANIMATION, up to WP7: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-09T16:55:05Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T16:44:21Z"
+    "at": "2026-12-09T16:55:05Z"
   }
 }
