@@ -18,7 +18,10 @@
       "output": 54386,
       "turns": 1
     },
-    "at": "2026-12-08T05:27:14Z"
+    "at": "2026-12-08T05:27:14Z",
+    "items_owed": [
+      "WP14"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1791,6 +1794,15 @@
         "checked": "616694deea4529607628bbec2ba34432afc8aaa3",
         "at": "2026-12-01T00:19:52Z"
       }
+    },
+    "WP14": {
+      "definitions": "1b0a95790cc5561002265ff80a7fd21d8680288eb906c0b53628963e48cdebe4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "[check-failure:727f75ed98c24a0b] The main-branch check gpu-tests fails since commit 552d98c77838 (ENVIRONMENT WP2: Add f",
+        "at": "2026-12-09T04:39:24Z"
+      }
     }
   },
   "tasks": [
@@ -1949,11 +1961,18 @@
     {
       "task": "Lead decision (08 Dec), within the forest valley showcase goal: park the waterfall. RIVERS WP6 stopped unmerged under its bounded stop rule: the post-WP13 candidate 15ddd6fcc and its one repair round 9ec30d6ac were both rejected by clean-context WP6.14 evaluation on Metal and Chrome (handoff .orchestrate/evidence/RIVERS/WP6-handoff.md; work kept on park/rivers-wp6-post-wp13 and build/rivers-d8). The showcase goal (docs/design/NEXT-GOAL-FOREST-SHOWCASE.md) asks for a small river flowing through the scene, not a waterfall. Park WP6 and WP11 with a reopen condition (a fresh approach after the showcase ships, resuming from park/rivers-wp6-post-wp13 and the WP6 handoff). Keep WP7's visitor controls and motion checks, but take the waterfall out of WP7 and anything else that waits on WP6, so the river work and the modules waiting on Rivers can go on. Change nothing else.",
       "at": "2026-12-08T05:16:55Z"
+    },
+    {
+      "task": "[check-failure:727f75ed98c24a0b] The main-branch check gpu-tests fails since commit 552d98c77838 (ENVIRONMENT WP2: Add five-way weather, transactional rain exchange, view-local streaks, and proving captures), which changed ENVIRONMENT's files: its bisect found that commit to be the first that failed twice after a pass. Take that as evidence, not a verdict: `main-check gpu-tests` lists each attempt's failing tests, time and load. Decide what breaks it, and plan the fix before the first unfinished work package in ENVIRONMENT.\nThe check output reported these failing tests:\n- \"FAIL water-scene::lens_gpu lens_review::optical_sources::a_raised_bed_without_opaque_geometry_cannot_colour_the_sky_window\"\n\nA planner limited to ENVIRONMENT stopped. The end of its report:\nh attempts at load 9\u201313 (`[402.5, 1375.0, 3012.0]` flat against `[403.0, 1399.0, 3052.0]` raised, tolerance 1.0), so it is a real regression, not load.\n\n**Cause.** RIVERS WP7 (`63045e19b`, \"shallow TIR\") is the only commit in that range that touches the underwater reflection. In `crates/thrum-water/src/underwater.wgsl`, `underside_light` now seeds the reflected path with a `bed_fallback` colour weighted by `bank`, the map's bed depth, even when no opaque geometry was hit. That is exactly what the test forbids: \"a map height supplied scenery colour\". I did not run the test on either side of that commit; the attribution rests on the bisect range and the diff.\n\n**What the fix must deliver.** A work package in RIVERS, ahead of its unfinished ones, that keeps WP7's smooth shallow total-internal-reflection edge without letting the map's bed height colour the sky window when there is no opaque geometry, so that the raised-bed test passes unchanged. The shader and test sit in `thrum-water` and `examples/water`, which WATERS and RIVERS own, so the planner may need WATERS's agreement on the optics rule.\n\nMain stays broken on `gpu-tests` until that fix merges.\n\nBLOCKED: needs RIVERS's files \u2014 plan a fix for RIVERS WP7's `bed_fallback` in `crates/thrum-water/src/underwater.wgsl` so `water-scene::lens_gpu lens_review::optical_sources::a_raised_bed_without_opaque_geometry_cannot_colour_the_sky_window` passes again; ENVIRONMENT's own regression (`device_recipe`) is already fixed at the tip.",
+      "at": "2026-12-09T04:39:24Z",
+      "work_packages": {
+        "WP14": "1b0a95790cc5561002265ff80a7fd21d8680288eb906c0b53628963e48cdebe4"
+      }
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-08T05:16:55Z"
+    "host": "claude",
+    "at": "2026-12-09T04:39:24Z"
   },
   "design_history": [
     {
