@@ -4360,7 +4360,7 @@
         {
           "verdict": "fail",
           "commit": "a882b2a22b3023dba08e275c8fdb75b445ab03e5",
-          "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP31-review-2.md",
           "items": {
             "WP31.1": "fail",
             "WP31.2": "pass",
@@ -4400,6 +4400,30 @@
             "turns": 1
           },
           "at": "2026-12-09T11:10:32Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "6398d9a753b9ea6879d8cfa025db7e7a7990193a",
+          "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md",
+          "items": {
+            "WP31.1": "pass",
+            "WP31.2": "pass",
+            "WP31.3": "pass"
+          },
+          "summary": "WP31 passes: dev authority across windowed and windowless matches, TRANSPORT's opt-in link conditioner and MCP `network` tool, and the live tools-page `Settings` and `Network` views beside a Mac-Metal host and Chrome-WebGPU guest all meet the design and quality bar. All three Must Fix defects from round 2 (and all four from round 1) are resolved and independently verified under burst action load, live Chrome guest panel drags, lobby transitions, and conditioned network links.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 22380176,
+            "output": 145865,
+            "turns": 1
+          },
+          "at": "2026-12-09T13:07:24Z"
         }
       ],
       "authorised": {
@@ -4428,6 +4452,13 @@
           "output": 1724469,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "6398d9a753b9ea6879d8cfa025db7e7a7990193a",
+        "review": ".orchestrate/evidence/GAME-SDK/WP31-review.md",
+        "checked": "ccc933e6527057aa431da6ad9b9a6223b6819b53",
+        "at": "2026-12-09T13:07:24Z"
       }
     },
     "WP7": {
