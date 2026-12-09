@@ -44,57 +44,57 @@
       }
     },
     "WP3": {
-      "definitions": "f88da614be6253b1a21aabd0de07d3500548b6ca985faeded44f6dad477a4435",
+      "definitions": "25298fb41b601503897668dd0360332a61f402a1dde9c20634680a77baff7983",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
-        "at": "2026-12-09T18:39:00Z"
+        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
+        "at": "2026-12-09T21:47:13Z"
       }
     },
     "WP4": {
-      "definitions": "b86fc5786d6fd058dac5fc75b24bb74d8dbf9b4d7549446ee08752cc287b8d39",
+      "definitions": "77c37c1c1433f4c27fd9d71e9cbc36277be58e862ee068ee8b7be492ec420a5e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
+        "at": "2026-12-09T21:47:13Z"
       }
     },
     "WP5": {
-      "definitions": "8be1a525f520ca4eae3ea55da937196b2c7b81bd4cfcdc015438bdde0ab107c5",
+      "definitions": "9a0610b71579f8bf8e0993483669e09322e4fc2fe484b3fd6ba5ed22da892a30",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
+        "at": "2026-12-09T21:47:13Z"
       }
     },
     "WP6": {
-      "definitions": "dc483f84ecdea02b3f070c95e1e27a621356a9a88b0960fabcd5f54442e5d4d2",
+      "definitions": "b2c975cab9054af5b76bfb6ea3eb83fd23021bd05a0a1e1cf771a918cd4d279b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
+        "at": "2026-12-09T21:47:13Z"
       }
     },
     "WP7": {
-      "definitions": "481c0c74c4c3c48e9d040fba630da89a1d4e563af85ee6588e8637853959fb9f",
+      "definitions": "eec9211e4292e5cf1d8b1e1f7d21f8520ca374410effa24ffed21845c39131dc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
+        "at": "2026-12-09T21:47:13Z"
       }
     },
     "WP8": {
-      "definitions": "d0d61924d1990028a766eb095cd70cc6f922dfa32f4cfcee120f014b3d546167",
+      "definitions": "da230203a4392def11bc577678e6ea21dd251eb982fa912c910e79efa1718313",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NPC, up to WP9: write their items in its done-when file. Its plan names them alrea",
-        "at": "2026-12-09T18:11:08Z"
+        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
+        "at": "2026-12-09T21:47:13Z"
       }
     },
     "WP9": {
@@ -124,11 +124,15 @@
     {
       "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-09T18:39:00Z"
+    },
+    {
+      "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands cleanly, without planning every feature. Six agents (Claude Opus 5.5 high) each wrote a real game against GAME-SDK, NAVIGATION, NPC and ANIMATION designs: tmp/sdk-dogfood-ai/{wildlife-3d,stealth-3d,colony-2d,racer-online,horde-coop-3d,town-life-3d}/ with REPORT.md each, and // SDK:, // SDK guess:, // SDK ext: markers in the code. Read all six reports and weigh the frictions across games (recurring ones first; examples: area costs and query filters with nav gates for doors; flow fields that rebuild per tick on a flat grid; an engine-owned route/path-following component; dormant entities with stale positions and no game-side dormancy reasons; entity colliders joining level collision; world seat limits versus AI rivals; per-player control versus engine-moved vehicles). Revise the GAME-SDK, NAVIGATION, NPC and ANIMATION designs (and ARCHITECTURE track 10 where it changes) so the base shape is right and each later feature has a named clean expansion point; settle the SDK AI surface that GAME-SDK WP35 was to choose. Do not plan every feature. Record which report finding each change answers. The game-AI track stays parked until the owner approves it.",
+      "at": "2026-12-09T21:47:13Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T18:39:00Z"
+    "at": "2026-12-09T21:47:13Z"
   },
   "design_history": [
     {
