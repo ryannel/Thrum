@@ -69,7 +69,7 @@
     {
       "id": "WP2",
       "name": "Follow a small running river through the dressed valley",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "RIVERS:WP5",
         "WATERS:WP9",
@@ -83,8 +83,8 @@
           "target": "mac-metal",
           "inspect": "Walk the dressed bend on native Mac in low grazing light and calm wind. Follow the riffle to the pool and turn towards the soil slope. Inspect T2 fixed views and realtime motion at normal size. 1. Does the bend as a whole read as a riverbank in Red Dead Redemption 2's mountain forests? 2. Do the rock and deadwood meet the soil naturally, with believable texture scale and roughness underfoot? 3. Does the water meet the bank around the bend, with surface detail travelling downstream through bright, rough shallows and slowing into the quieter, reflective pool?",
           "ask": "From the forest-floor material, granite and deadwood actually drawn on native Mac, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.1.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         },
@@ -94,8 +94,8 @@
           "target": "chrome-webgpu",
           "inspect": "Walk the dressed bend on hardware Chrome in low grazing light and calm wind. Follow the riffle to the pool and turn towards the soil slope. Inspect T2 fixed views and realtime motion at normal size. 1. Does the bend as a whole read as a riverbank in Red Dead Redemption 2's mountain forests? 2. Do the rock and deadwood meet the soil naturally, with believable texture scale and roughness underfoot? 3. Does the water meet the bank around the bend, with surface detail travelling downstream through bright, rough shallows and slowing into the quieter, reflective pool?",
           "ask": "From the forest-floor material, granite and deadwood actually drawn on hardware Chrome, do the three resolved product identities and dependency hashes match the accepted FOREST-ASSETS WP1 delivery for this target through the valley's C05 binding?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TERRAIN/WP2/WP2.2.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         },
@@ -141,23 +141,27 @@
           "review": ".orchestrate/evidence/TERRAIN/WP2-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
-        {
-          "name": "Water surface pipeline layout binds 17 fragment sampled textures against WebGPU's 16-texture portable limit, rejecting every frame submission and rendering solid black output on Chrome WebGPU",
-          "item": "WP2.2",
-          "different": "Review 1 rendered the valley and river on Chrome WebGPU before commit 04eb4cfb4 lowered DeviceProfile::Portable to WebGPU's 16-texture stage limit; enabling scene_mirror: true in cc379bc4a adds Mirrors::layout()'s 2 fragment sampled textures (15 -> 17), causing Dawn to reject CreatePipelineLayout(\"water surface\") and every frame's Queue.Submit([[Invalid CommandBuffer]]) so all submitted frames are solid black (RGB 0,0,0)",
-          "repeat": false
-        },
         {
           "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Mac Metal",
           "item": "WP2.1",
           "repeat": true
         },
         {
+          "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Chrome WebGPU",
+          "item": "WP2.2",
+          "repeat": true
+        },
+        {
           "name": "Pool-entry hydraulic jump fills the quiet pool with foam while the riffle lacks whitewater and unoccluded sunset sky cuts off at a rectangular SSR notch on Mac Metal",
           "item": "WP2.1",
+          "repeat": true
+        },
+        {
+          "name": "Pool-entry hydraulic jump fills the quiet pool with foam, unoccluded sunset sky cuts off at a rectangular SSR notch, and black horizontal bars cross the far pool sill on Chrome WebGPU",
+          "item": "WP2.2",
           "repeat": true
         }
       ]

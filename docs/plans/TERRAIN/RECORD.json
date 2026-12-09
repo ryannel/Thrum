@@ -230,7 +230,7 @@
         {
           "verdict": "fail",
           "commit": "41463daf7f169e895cea11faa72719e18399a968",
-          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review-2.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -271,6 +271,55 @@
             "turns": 1
           },
           "at": "2026-12-09T02:14:44Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "fc400aa3c8185fbdd5aafc1fb49650936c6841fd",
+          "review": ".orchestrate/evidence/TERRAIN/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Mac Metal",
+              "item": "WP2.1",
+              "repeat": true
+            },
+            {
+              "name": "Unblended 2 m-cell dressed-bank-floor carpet cuts across the open slope and extends underwater in 90-degree 2 m grid steps with no stony margin on Chrome WebGPU",
+              "item": "WP2.2",
+              "repeat": true
+            },
+            {
+              "name": "Pool-entry hydraulic jump fills the quiet pool with foam while the riffle lacks whitewater and unoccluded sunset sky cuts off at a rectangular SSR notch on Mac Metal",
+              "item": "WP2.1",
+              "repeat": true
+            },
+            {
+              "name": "Pool-entry hydraulic jump fills the quiet pool with foam, unoccluded sunset sky cuts off at a rectangular SSR notch, and black horizontal bars cross the far pool sill on Chrome WebGPU",
+              "item": "WP2.2",
+              "repeat": true
+            }
+          ],
+          "summary": "WP2 fails visual inspection on both native Mac Metal (`WP2.1`) and hardware Chrome WebGPU (`WP2.2`), while passing its `FOREST-ASSETS WP1` product-identity and dependency-hash traces (`WP2.1`/`WP2.2` `ask`), the folded-bank / river-waterline / `CLOUDS` mist / domain-bounds CPU guard and code audit (`WP2.3`), the `VEGETATION` planting-mask and `PUDDLES` drainage-input contract (`WP2.4`), and both targets' capture-off route-cost and preload byte-reconciliation checks (`WP2.5`, `WP2.6`). Setting `underwater: false` in `ForestValley::prepare_river_water` (`02f18e82231a`) reduced the `\"water surface\"` pipeline layout from `17` to `15` fragment sampled textures (`<= 16`), resolving Review 2's solid-black WebGPU validation failure on Chrome, and adding grouped boulders and logs improved the final `slope` view. However, both targets still fail the `dressed-bend` visual bar and checklist: (1) `dressed-bend` begins outside `dressed-bank-floor` (`(-6.8, -28)` vs `x >= -6.0`), filling the lower-left foreground (`0.8\u20134 m`) of `riffle` and `transition` with a blurry `16.7 cm/texel` `2 m \u00d7 2 m` terrain-tile cutout corner and a `~5\u00d7`-darkened perimeter band because `surface.wgsl` returns `bend_base * detail_mod` (`\u2248 0.16` linear) as a multiplicative factor on `stone-*` vs `floor-colour`; and (2) along the river, setting `wind_speed: 1.4` had zero effect on the pool mirror because the river chart `Body` declares `gains: [0.0; 4]`, leaving the jagged stair-stepped milky-grey planar mirror silhouette unchanged, while the `6.85 m` outlet basin mirror cuts off at `row.level = 7.85 m` in a sharp pale-blue shelf across the pool head and a `+13 cm` hydraulic jump at `z = -16 m` (`loss = 154.6 W/m\u00b2`) pours white foam across the upper half of the quiet pool.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 27761325,
+            "output": 107869,
+            "turns": 1
+          },
+          "at": "2026-12-09T09:03:31Z"
         }
       ],
       "authorised": {
