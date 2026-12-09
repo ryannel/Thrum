@@ -346,7 +346,7 @@ purpose = "Proof tooling only: the hostile WebTransport peer's request URL in li
 target_cost = "Already locked through web-transport-quinn; link-proof's native binary only, never a shipping closure"
 
 [external_dependencies.serde]
-requirement = "=1.0.229"
+requirement = "=1.0.228"
 license = "MIT OR Apache-2.0"
 purpose = "Typed showcase scene and sprite-sheet descriptions, SDK content and Cargo target metadata for SDK rule declarations"
 target_cost = "Native scene parsing and the authoring-only cooker; cold SDK content decoding; host-only in thrum-derive"

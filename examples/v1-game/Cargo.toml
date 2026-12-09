@@ -43,7 +43,7 @@ thrum-water-model = { path = "../../crates/thrum-water-model" }
 glam = { version = "=0.33.12", default-features = false, features = ["std"] }
 thrum-fixtures = { path = "../../crates/thrum-fixtures" }
 pollster = "=1.0.1"
-serde = { version = "=1.0.229", features = ["derive", "rc"] }
+serde = { version = "=1.0.228", features = ["derive", "rc"] }
 serde_json = "=1.0.154"
 thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu" }
 thrum-asset = { path = "../../crates/thrum-asset" }
