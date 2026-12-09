@@ -664,6 +664,16 @@ A character's percepts are its memory. They age and are forgotten. Defined in
 
 Proposed: the planner chose the name.
 
+### Navigation overlay
+
+The drawing of a level's navigation mesh, portals, tile grid and paths over the running game, for finding out why
+a character went wrong. It reads the mesh and changes nothing. Never a "look", which is a drawn component on an
+entity. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#7-seeing-it).
+
+- **Source** — Unreal's navigation mesh view; "overlay" is the engine's word for a diagnostic drawing.
+
+Proposed: the planner chose the name.
+
 ### Point of interest
 
 An entity a game marks as where simulation effort should be spent, normally each player's character. Distance to

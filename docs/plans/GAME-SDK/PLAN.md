@@ -117,7 +117,9 @@ Named on 9 December 2026 with [track 10](../ARCHITECTURE.md#track-10-game-ai), a
 approves that track's design and releases the extension map's entries it uses. It gives a game NAVIGATION, NPC and
 ANIMATION through `thrum`, and writes three small games against the new words (a herd that grazes and bolts, a
 guard that patrols, sees and chases, a crowd through a doorway) so that what is awkward comes back to a planner
-before those modules' later work packages get items. It needs NAVIGATION WP2, NPC WP2 and ANIMATION WP2.
+before those modules' later work packages get items. It needs NAVIGATION WP2, NPC WP2 and ANIMATION WP2. The
+navigation overlay is drawn by NAVIGATION's `thrum-nav-overlay`, taken behind the SDK's rendered feature, so
+`thrum` built without drawing depends on `thrum-nav` alone.
 
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
 

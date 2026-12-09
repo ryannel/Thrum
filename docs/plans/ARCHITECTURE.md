@@ -3724,7 +3724,8 @@ has. [The research](../design/research/GAME-AI-2026-12-09.md#decisions) records 
 Each is one kind of state with one owner, in crates of its own, so three builders can work without touching each
 other: NAVIGATION owns the mesh and its queries (`thrum-nav`), NPC owns intent, percepts and claims (`thrum-npc`),
 and ANIMATION owns the pose (`thrum-animation` and the skinned path FAUNA WP1 left). The first two are rule
-packages held to the rules profile. The third is presentation and is not. Within each module the milestones run in
+packages held to the rules profile. The third is presentation and is not. NAVIGATION also owns
+`thrum-nav-overlay`, the small crate outside the profile that draws its overlay. Within each module the milestones run in
 order.
 
 ### FAUNA's boundary, revised
@@ -3777,7 +3778,17 @@ for the SDK's building work package to finish, because editing a building module
 - **Intent, not motion.** NAVIGATION and NPC never write a transform. A game's movement rule gives intent to
   SIM-3D's kinematic move. This is C03 as written.
 - **One collision, one truth.** The nav mesh is built from SIM-3D's fixed level and nothing else, with the same
-  step and slope numbers as the kinematic move. SIM-3D changes nothing for this track.
+  step and slope numbers as the kinematic move. SIM-3D's fixed level gives contacts and never geometry, so
+  NAVIGATION WP1 may add two read-only things to `crates/thrum-sim3d`: a visitor on the fixed level that gives
+  every primitive reaching a box, for chosen layers, in a fixed order, as its placed triangle, terrain cell or
+  box; and a piece's world bounds and layer. Nothing else in SIM-3D changes for this track: no existing function,
+  result or retained vector, and none of SIM-3D's work packages or items.
+- **The navigation overlay has one renderer.** `thrum-nav` is a rule package and may not depend on the renderer,
+  so it gives the overlay's geometry in the profile's numbers. A second crate of NAVIGATION's,
+  `thrum-nav-overlay`, which is not a rule package and depends on `thrum-nav` and `thrum-render`, draws it
+  through scene contributions, as `thrum-water` sits beside `thrum-water-model`. The proving ground uses it in
+  NAVIGATION WP2, and GAME-SDK WP35 takes the same crate behind the SDK's rendered feature, so `thrum` built
+  without drawing depends on `thrum-nav` alone. `thrum-render` changes nothing for it.
 - **One neighbour search.** NPC uses SIM-2D's and SIM-3D's indexes. It adds no index of its own.
 - **Level of detail has two owners.** NPC decides how much a character thinks, from world state. ANIMATION
   decides how much a character is animated, for each view. Neither reads the other's tier.
@@ -3790,10 +3801,10 @@ for the SDK's building work package to finish, because editing a building module
 
 | Interface | Provider | Consumers |
 |---|---|---|
-| Nav build, queries, boundary edges, the navigation look | NAVIGATION | GAME-SDK, NPC, FAUNA |
+| Nav build, queries, boundary edges, the navigation overlay | NAVIGATION | GAME-SDK, NPC, FAUNA |
 | Groups, steering, avoidance, smart objects, scored choice, tiers, senses and percepts | NPC | GAME-SDK, FAUNA, the racer through the SDK |
 | Locomotion set, motion-driven pose, view tiers and pose textures, marks | ANIMATION | GAME-SDK, FAUNA, FOREST-ASSETS for what a delivered animal must include |
-| Fixed level, ground height, kinematic move, collider indexes, rules profile | SIM-3D and SIM-2D, unchanged | NAVIGATION, NPC |
+| Fixed level, ground height, kinematic move, collider indexes, rules profile | SIM-3D and SIM-2D, unchanged but for the read-only visitor and piece bounds NAVIGATION WP1 adds | NAVIGATION, NPC |
 | Cooked skeleton, skin, clip and skinned draw | FAUNA WP1, then ANIMATION | ANIMATION, FAUNA |
 
 
@@ -4648,3 +4659,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-05 Added the forest valley showcase before track 9 and gated the racer packages on SHOWCASE WP17. The four visual modules are released for this goal.
 
 - 2026-12-09 Added [track 10](#track-10-game-ai), game AI, from the owner's request as the lead gave it: "decide what Thrum, as a modern and powerful game engine, should provide for game AI, and what stays as stand-alone code in the forest valley showcase." Three modules, NAVIGATION, NPC and ANIMATION, rows 48 to 50, every work package parked for the owner's approval. FAUNA keeps WP1 and WP2 unchanged and gains a WP3 heading; GAME-SDK gains a WP35 heading. No building work package, item or design file changed. Researched: Unreal 5.9, Unity, Godot 4.7, Photon Quantum, Recast and studio talks, in [the game AI record](../design/research/GAME-AI-2026-12-09.md).
+- 2026-12-09 Track 10's seam rulings changed after NAVIGATION's design review: NAVIGATION WP1 may add a read-only primitive visitor and a piece's bounds and layer to `crates/thrum-sim3d`, and the navigation overlay is drawn by a second NAVIGATION crate, `thrum-nav-overlay`, which GAME-SDK WP35 takes behind its rendered feature. "The navigation look" is now "the navigation overlay". No building work package or item changed.

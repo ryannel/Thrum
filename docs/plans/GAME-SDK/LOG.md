@@ -1655,6 +1655,7 @@
   speed updates under delay in `WP31.3` with strict `corrections >` (`0 -> 2`, RTT `0.0 -> 180.1 ms`, equal digests).
   [WP31.3 summary](../../../.orchestrate/evidence/GAME-SDK/WP31/WP31.3-summary.md)
 - 2026-12-09 [Track 10](../ARCHITECTURE.md#track-10-game-ai), game AI, names WP35 as a heading in the plan: the SDK's words for navigation, non-player characters and motion-driven animation, with three small games written on them. No item, no design text and no building work package changed. Its items and the design's new section wait for the owner's approval of track 10.
+- 2026-12-09 [Track 10's seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-10), after NAVIGATION's design review: the navigation overlay is drawn by NAVIGATION's crate `thrum-nav-overlay`, which WP35 takes behind the SDK's rendered feature, while `thrum` built without drawing depends on `thrum-nav` alone. Only WP35's note in the plan changed. No item, no design text and no building work package changed.
 - 2026-12-09 Built and proved `WP7`: virtual touch bindings (`Touch::stick`, `stick_x`, `drag_x`, `button`, `tap`,
   `look_x`) with safe-area clamping and `TestScreen` scripting (`WP7.1`, 4/4 CPU tests), `thrum-ui` touch overlay
   rendering, `thrum run --ios` + `SdkMobile` host with UIKit safe areas, portrait/landscape rotation, scene-restart

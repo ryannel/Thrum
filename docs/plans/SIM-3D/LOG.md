@@ -185,3 +185,5 @@
   or damage. WP6.2 checks that outcome in both the Mac and Chrome traces.
 
 - 2026-12-05 The [forest goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) puts the racer after forest delivery. Added the SHOWCASE WP17 dependency.
+
+- 2026-12-09 [Track 10's seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-10), after NAVIGATION's design review: NAVIGATION WP1 may add two read-only things to `crates/thrum-sim3d`, a visitor on the fixed level that gives every primitive reaching a box (placed triangle, terrain cell or box, for chosen layers, in a fixed order) and a piece's world bounds and layer. No existing function, result, retained vector, work package or item of SIM-3D changes. NAVIGATION WP1.10 proves it.

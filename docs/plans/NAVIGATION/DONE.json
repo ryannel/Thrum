@@ -13,7 +13,7 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "For the SDK's example nav agent (radius 0.5, height 1.8) and one of half that radius, the mesh built from a fixed level holds the design's named ground: a slope just under the limit is walkable and one just over is not; a step just under the step height is joined and one just over is not; a gap wider than the body is open and a narrower one is closed; a ceiling higher than the body leaves the ground walkable and a lower one does not; and a ledge is walkable to within one cell of its drop. On each walkable case a mover with the nav agent's settings, carried corner to corner along the returned path by SIM-3D's kinematic move, arrives. A piece only navigation sees removes the ground under it. Guard: the named-ground tests in `./dev check`.",
+          "statement": "For the SDK's example nav agent (radius 0.5, height 1.8) and one of half that radius, the mesh built from a fixed level, read through SIM-3D's read-only visitor and from nothing else, holds the design's named ground: a slope just under the limit is walkable and one just over is not; a step just under the step height is joined and one just over is not; a step under a lintel that leaves the body's height above the lower floor lifted by the whole step height is joined, and one under a lintel just lower is not; a gap wider than the body is open and a narrower one is closed; a ceiling higher than the body leaves the ground walkable and a lower one does not; and a ledge is walkable to within one cell of its drop. On each walkable case a mover with the nav agent's settings, carried corner to corner along the returned path by SIM-3D's kinematic move, arrives. A thin wall standing between two cell centres and a vertical wall both close the ground they stand on. A piece only navigation sees removes the ground under it. Guard: the named-ground tests in `./dev check`.",
           "check": "rg -q 'mod walkable;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^walkable::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-nav/",
@@ -51,7 +51,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "The queries answer as the design says on a level of open ground, a wall with one doorway, a boulder and a closed room. Nearest point returns a point on the mesh within the nav agent's height and none beyond it. A path starts and ends at the nearest points, each pair of consecutive corners is a straight walk on the mesh, and the same question gives the same corners on every run. Reachable agrees with a flood fill of the polygon graph for every pair of a fixed list of points, the closed room among them. A search stopped by its work limit returns a way that is marked incomplete and ends nearer the goal than it started. Next corner, length and boundary edges near a point agree with the path and the mesh they are asked of. Guard: the query tests in `./dev check`.",
+          "statement": "The queries answer as the design says on a level of open ground, a wall with one doorway, a boulder, a closed room and a chasm with a ledge on its far side. Nearest point returns the closest point on the mesh that is no further than the nav agent's height above or below the position and no further than that same distance from it across the ground, and none when the mesh has no such point: asked from over the chasm, further than that from either side, it returns none. A path starts and ends at the nearest points, each pair of consecutive corners is a straight walk on the mesh, and the same question gives the same corners on every run. Reachable agrees with a flood fill of the polygon graph for every pair of a fixed list of points, the closed room among them. A search stopped by its work limit returns a way that is marked incomplete and ends nearer the goal than it started. Next corner, length and boundary edges near a point agree with the path and the mesh they are asked of. Guard: the query tests in `./dev check`.",
           "check": "rg -q 'mod queries;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^queries::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-nav/",
@@ -70,7 +70,7 @@
         },
         {
           "id": "WP1.4",
-          "statement": "Closing a gate piece gives each tile its bounds reach a new generation and no other tile. While a changed tile waits it answers as absent, a path held across it reports stale at its next corner, and no new path crosses it. Once rebuilt, paths go round the closed gate. Opening the gate brings the way through back. The count of tiles rebuilt equals the count the gate's bounds reach. Guard: the change tests in `./dev check`.",
+          "statement": "Closing a gate piece gives a new generation to each tile whose padded bounds (the tile widened by the nav agent's radius plus the border) the gate's bounds reach, and to no other tile. It holds for a gate in the middle of a tile, which changes that tile alone, and for a gate one fifth of the radius inside a tile's edge, which changes that tile and the neighbour across the edge. While a changed tile waits it answers as absent, a path held across it reports stale at its next corner, and no new path crosses it. Once the tiles are rebuilt, each equals the same tile built fresh from the level with the gate closed, paths go round the gate, and no corner of a path is nearer the gate than the radius less one cell. Opening the gate brings the way through back. The count of tiles rebuilt equals the count whose padded bounds the gate's bounds reach. Guard: the change tests in `./dev check`.",
           "check": "rg -q 'mod change;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^change::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-nav/",
@@ -193,6 +193,27 @@
           "target": "ios-sim",
           "builder_result": "open",
           "evidence": ""
+        },
+        {
+          "id": "WP1.10",
+          "statement": "SIM-3D's fixed level has a read-only visitor that gives every primitive reaching a box, for chosen layers, as its placed triangle, terrain cell or box, and a piece gives its world bounds and layer. On a level of a turned and scaled mesh, a heightfield and boxes on two layers, the visitor gives each primitive that reaches the box once, gives none that misses it or lies on a layer not chosen, and gives them in the same order on every run; each piece's bounds contain every primitive the visitor gives for it. Every SIM-3D test that existed before passes, and every retained SIM-3D vector is reproduced on the Mac. Guard: the visitor tests in `./dev check`.",
+          "check": "rg -q 'mod fixed_visit;' crates/thrum-sim3d/tests/it.rs && cargo nextest run --locked --offline -p thrum-sim3d --test it --no-tests=fail && python3 scripts/sim3d_conformance.py vectors --target mac-metal",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,
@@ -206,12 +227,12 @@
       "depends_on": [
         "TERRAIN:WP2"
       ],
-      "quality_bar": "The mesh view reads as clearly as Unreal Engine's navigation mesh view over a landscape: polygons that hug obstacles and stop at slopes. The walk reads as a guided animal crossing country in Red Dead Redemption 2: a direct, unbroken line with no stall or zigzag.",
+      "quality_bar": "The navigation overlay reads as clearly as Unreal Engine's navigation mesh view over a landscape: polygons that hug obstacles and stop at slopes. The walk reads as a guided animal crossing country in Red Dead Redemption 2: a direct, unbroken line with no stall or zigzag.",
       "items": [
         {
           "id": "WP2.1",
-          "statement": "On the Mac, the navigation look shows the mesh, the tile grid and the walker's path over the proving ground's valley, and the walker follows the path from the ridge to the riverbank and round a gate that closes on its way.",
-          "inspect": "Run the proving ground's valley with the navigation look on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks and leave a hole round each boulder and trunk about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
+          "statement": "On the Mac, the navigation overlay shows the mesh, the tile grid and the walker's path over the proving ground's navigation selection (the valley with its solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers), and the walker follows the path from the ridge through the stand to the riverbank and round the gate that closes on its way.",
+          "inspect": "Run the proving ground's navigation selection with the navigation overlay on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks, stop at the water's edge where the river is deep, and leave a hole round each bank boulder and each post of the stand about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -220,8 +241,8 @@
         },
         {
           "id": "WP2.2",
-          "statement": "In hardware Chrome, the navigation look shows the mesh, the tile grid and the walker's path over the proving ground's valley, and the walker follows the path from the ridge to the riverbank and round a gate that closes on its way.",
-          "inspect": "Run the proving ground's valley in hardware Chrome with the navigation look on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks and leave a hole round each boulder and trunk about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
+          "statement": "In hardware Chrome, the navigation overlay shows the mesh, the tile grid and the walker's path over the proving ground's navigation selection (the valley with its solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers), and the walker follows the path from the ridge through the stand to the riverbank and round the gate that closes on its way.",
+          "inspect": "Run the proving ground's navigation selection in hardware Chrome with the navigation overlay on and send the walker from the ridge to the riverbank. Inspect T2 fixed views of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks, stop at the water's edge where the river is deep, and leave a hole round each bank boulder and each post of the stand about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -230,7 +251,7 @@
         },
         {
           "id": "WP2.3",
-          "statement": "With tiles built on demand round a moving point of interest, the tick on which each tile becomes usable and every tile's digest are the same in four runs: a cold store, a warm store, one worker and many workers. No tick rasterises more cells than its allowance. A tile that leaves every radius by more than the margin is dropped and is rebuilt to the same bytes on return. A small level builds every tile before its first tick. Guard: the interest tests in `./dev check`, on a level of a few tiles.",
+          "statement": "With tiles built on demand round a moving point of interest, each tile's admitted cost is the same whole number in four runs (a cold store, a warm store, one worker and many workers) and so are the tick on which each tile becomes usable and every tile's digest. In every tick the admitted costs sum to no more than the credit, which grows by the allowance each tick, and a tile that costs more than one tick's allowance becomes usable after the ticks its cost takes to pay. A tile that leaves every radius by more than the margin is dropped and is rebuilt to the same bytes on return. With the tile cache emptied between two ticks, every later answer is unchanged. A small level builds every tile before its first tick. Guard: the interest tests in `./dev check`, on a level of a few tiles.",
           "check": "rg -q 'mod interest;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^interest::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-nav/",
@@ -268,18 +289,15 @@
         },
         {
           "id": "WP2.5",
-          "statement": "On the Mac the valley's navigation cost is on record from two separate release runs, with the build and the machine's load: cells rasterised and time for a tile over open ground, over forest and over the riverbank; the per-tick allowance chosen and the ticks a walker at walking and at running speed waits for tiles, if any; and 2,000 path questions asked in one tick at short, middle and valley-long range, each with polygons visited. The command fails on a missing row or count and never on a time. Record: the Mac cost record.",
+          "statement": "On the Mac the valley's navigation cost is on record from two separate release runs of the navigation selection, with the build and the machine's load: for a tile over open ground, over the stand of posts and over the boulder bank beside the river, its admitted cost, the cells rasterised, the time for each of the five build steps and the whole; the per-tick allowance chosen and the ticks a walker at walking and at running speed waits for tiles, if any; and 2,000 path questions asked in one tick at short, middle and valley-long range, each with polygons visited. The command fails on a missing row or count and never on a time. Record: the Mac cost record.",
           "check": "python3 scripts/nav_conformance.py costs --check .orchestrate/evidence/NAVIGATION/WP2/costs.json",
-          "ask": "Does the record show where a tile's time goes, and does any row grow faster than its count of cells or polygons would explain?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
+          "evidence": ""
         },
         {
           "id": "WP2.6",
-          "statement": "The reference trek is a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace: walkers of two nav agents cross a small level of a heightfield, a mesh and boxes with tiles built on demand, a gate closes and opens, and the trace rewinds by up to 8 ticks and replays with corrected inputs. On the Mac, development and release builds reproduce the retained world digest of every tick, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero: a tile built on demand, a stale path replaced, an incomplete path extended, a rewind whose replay changed a digest. Guard: the trek's retained digests in `./dev check`, within the merge tier's ten seconds.",
+          "statement": "The reference trek is a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace: walkers of two nav agents cross a small level of a heightfield, a mesh and boxes with tiles built on demand round the walkers as points of interest, a gate closes and opens, and the trace rewinds by up to 8 ticks and replays with corrected inputs. The nav state (usable tiles, generations, the queue and its credit) is in every tick's world digest. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected inputs from the start, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero: a tile built on demand; a stale path replaced; an incomplete path extended; a rewind whose replay changed a digest; a rewind across ticks in which the abandoned run made a tile usable that the corrected run did not have usable on that tick; and a rewind across ticks in which the abandoned run gave a tile a generation, by closing the gate, that the corrected run did not. The command fails, naming the tick, when one retained digest is changed. Guard: the trek's retained digests in `./dev check`, within the merge tier's ten seconds.",
           "check": "cargo nextest run --locked --offline -p nav-run --test it -E 'test(/^trek::/)' --no-tests=fail && python3 scripts/nav_conformance.py trek --target mac-metal",
           "reads": [
             "crates/thrum-nav/",
@@ -352,6 +370,35 @@
             "examples/trek-3d/"
           ],
           "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.9",
+          "statement": "`thrum-nav` gives the overlay geometry with no GPU: on the query level of WP1.3 it lists every polygon of the mesh once, every portal once, every tile with its state (usable, queued or absent) and the corners of a path asked for, and it changes nothing in the mesh or the nav state. `thrum-nav-overlay` is registered as a crate that is not a rule package and depends on `thrum-nav` and `thrum-render`; `thrum-nav` is not allowed `thrum-render` or `thrum-nav-overlay`; and the proving ground draws the overlay through `thrum-nav-overlay`. Guard: the overlay geometry tests in `./dev check`.",
+          "check": "rg -q 'mod overlay;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^overlay::/)' --no-tests=fail && python3 -c \"import tomllib; p = tomllib.load(open('.config/architecture.toml', 'rb'))['packages']; o = p['thrum-nav-overlay']; n = p['thrum-nav']; assert not o.get('rule_package') and {'thrum-nav', 'thrum-render'} <= set(o['allowed_workspace_dependencies']), o; assert n.get('rule_package') and not {'thrum-render', 'thrum-nav-overlay'} & set(n['allowed_workspace_dependencies']), n; assert 'thrum-nav-overlay' in p['v1-game']['allowed_workspace_dependencies']\" && rg -q 'thrum-nav-overlay' examples/v1-game/Cargo.toml",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-nav-overlay/",
+            "examples/v1-game/Cargo.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.10",
+          "statement": "The proving ground's navigation selection assembles its fixed level from the valley's heightfield piece, a solid piece at each of the valley's twelve bank boulders, a stand of at least fifty solid posts, the fallen-log gate and a piece only navigation sees over the river where its solved depth is more than the nav agent's step height. In the mesh built from it for the walker's nav agent, no polygon covers the centre of a boulder or a post, none covers a point of the river deeper than the step height, a path from the ridge to the riverbank is complete, and with the gate closed the path is complete and crosses no polygon under the log. What `ForestValley::collision()` returns is the same with the selection on and off. Guard: the navigation selection tests in `./dev check`.",
+          "check": "rg -q 'mod nav_valley;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley::/)' --no-tests=fail",
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
         }
