@@ -1448,10 +1448,13 @@ impl BrowserGame {
     ///
     /// # Errors
     /// Refuses mismatched content, an unknown approach or a scene attachment failure.
+    /// Attach the dressed forest valley, surface fields and solved river to the browser scene.
+    ///
+    /// # Errors
+    /// Refuses an invalid manifest or missing river/surface packet.
     #[expect(
         clippy::needless_pass_by_value,
-        clippy::too_many_arguments,
-        reason = "wasm-bindgen requires owned Option<Vec<u8>> and optional fauna parameters"
+        reason = "wasm-bindgen requires owned Option<Vec<u8>>"
     )]
     pub fn attach_forest_valley(
         &mut self,
@@ -1463,7 +1466,15 @@ impl BrowserGame {
         river: Option<Vec<u8>>,
     ) -> Result<(), JsValue> {
         self.attach_forest_valley_inner(
-            store, manifest, ground, approach, surface, river, None, None, None,
+            store,
+            manifest,
+            ground,
+            approach,
+            surface.as_deref(),
+            river.as_deref(),
+            None,
+            None,
+            None,
         )
     }
 
@@ -1474,7 +1485,7 @@ impl BrowserGame {
     #[expect(
         clippy::needless_pass_by_value,
         clippy::too_many_arguments,
-        reason = "wasm-bindgen requires owned Option<Vec<u8>> and optional fauna parameters"
+        reason = "wasm-bindgen requires owned Option<Vec<u8>> and Option<String>"
     )]
     pub fn attach_forest_valley_with_fauna(
         &mut self,
@@ -1493,10 +1504,10 @@ impl BrowserGame {
             manifest,
             ground,
             approach,
-            surface,
-            river,
+            surface.as_deref(),
+            river.as_deref(),
             Some(fauna_store),
-            fauna_scenario,
+            fauna_scenario.as_deref(),
             fauna_seed,
         )
     }
@@ -1511,20 +1522,15 @@ impl BrowserGame {
         manifest: &str,
         ground: &[u8],
         approach: &str,
-        surface: Option<Vec<u8>>,
-        river: Option<Vec<u8>>,
+        surface: Option<&[u8]>,
+        river: Option<&[u8]>,
         fauna_store: Option<&CookedValley>,
-        fauna_scenario: Option<String>,
+        fauna_scenario: Option<&str>,
         fauna_seed: Option<u64>,
     ) -> Result<(), JsValue> {
         let valley = Arc::new(
-            crate::ForestValley::open_with_extras(
-                manifest,
-                ground,
-                surface.as_deref(),
-                river.as_deref(),
-            )
-            .map_err(js_error)?,
+            crate::ForestValley::open_with_extras(manifest, ground, surface, river)
+                .map_err(js_error)?,
         );
         let camera = valley.camera(approach).map_err(js_error)?;
         let assets = valley
@@ -1542,9 +1548,7 @@ impl BrowserGame {
         }
         if let Some(fauna_remote) = fauna_store {
             let seed = fauna_seed.unwrap_or(20_261_209);
-            let scenario = fauna_scenario
-                .as_deref()
-                .and_then(crate::fauna::FaunaScenario::parse);
+            let scenario = fauna_scenario.and_then(crate::fauna::FaunaScenario::parse);
             let feed = crate::fauna::FaunaFeed::new();
             let fauna_ground = Arc::new(crate::fauna::ValleyFaunaGround::new(
                 Arc::clone(&valley),
