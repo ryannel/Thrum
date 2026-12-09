@@ -688,7 +688,7 @@
     {
       "id": "WP14",
       "name": "From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "WP7.7's accepted look, kept: Sea of Thieves' underwater bar (WATERS WP15) and Red Dead Redemption 2's clear stream water for the surface seen from beneath in a shallow pool. The light it reflects comes only from the sources WATERS' design names.",
       "items": [
         {
