@@ -185,6 +185,8 @@ allowed_workspace_dependencies = []
 [packages.thrum-app]
 manifest = "crates/thrum-app/Cargo.toml"
 # G6 native macOS shell: window, Metal device recipe, display link, render owner, pause,
+# `gamepad` (macOS): the first extended gamepad through GameController and its Core Haptics rumble,
+# linked as system frameworks with no added crate; engine `play` enables it.
 # device recovery, demo-control panel and frames report. G3b browser shell (`web`, wasm32
 # only): WebGPU canvas surface and device, loss gating and replacement, page clock and frame
 # step. Generic over a game's runtime; it names no game types and no content package. Its sky kit draws cooked meshes through
@@ -456,8 +458,8 @@ target_cost = "Target-specific platform glue and transitive closure; macOS surfa
 [external_dependencies.objc2]
 requirement = "=0.6.5"
 license = "MIT OR Apache-2.0"
-purpose = "Narrow macOS AppKit display-link callback and per-view Objective-C bridge in the thrum-app window shell; the thrum-controls panel's target/action class; retained Metal protocol handles in the APPLE-TILE boundary fixture"
-target_cost = "Apple-only; already transitive in the locked Metal closure; callback sends one event without frame work; renderer boundary fixture retains preparation-time pipeline handles"
+purpose = "Narrow macOS AppKit display-link callback and per-view Objective-C bridge in the thrum-app window shell; the `gamepad` feature's GameController reads and Core Haptics rumble; the thrum-controls panel's target/action class; retained Metal protocol handles in the APPLE-TILE boundary fixture"
+target_cost = "Apple-only; already transitive in the locked Metal closure; callback sends one event without frame work; the pad route sends about thirty property reads per frame while a pad is connected; renderer boundary fixture retains preparation-time pipeline handles"
 
 [external_dependencies.objc2-foundation]
 requirement = "=0.3.2"

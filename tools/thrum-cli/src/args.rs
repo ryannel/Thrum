@@ -187,6 +187,13 @@ pub(crate) fn parse(
                     argument(&mut input, &option)?,
                 ]);
             }
+            // A scripted pad for the Mac shell's pad route, and a trace of what it read and played.
+            "--pad-script" | "--pad-trace" if game.mode == Mode::Mac => {
+                game.game_args.extend([
+                    format!("--thrum{}", &flag[1..]),
+                    argument(&mut input, &option)?,
+                ]);
+            }
             "--replay-start" if game.mode == Mode::Mac && game.replay.is_some() => {
                 let tick = argument(&mut input, &option)?;
                 if tick.parse::<u64>().is_err() {

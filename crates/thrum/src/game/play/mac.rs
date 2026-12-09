@@ -188,7 +188,7 @@ pub(super) fn launch(mut game: Game) -> Result {
         })));
     }
     // Every Mac run, windowed or captured, reads the pad through the same route.
-    hosted.use_pad(Box::new(pad::MacPad::open()));
+    hosted.use_pad(Box::new(pad::MacPad::open(&options.pad)));
     #[cfg(feature = "dev")]
     if options.dev_offscreen {
         return dev_session::run(hosted).map_err(|error| Error::invalid(name, error.to_string()));
@@ -288,6 +288,7 @@ struct LaunchOptions {
     capture_plan: Option<std::path::PathBuf>,
     window_witness: Option<(std::path::PathBuf, bool)>,
     realtime: bool,
+    pad: pad::PadProof,
 }
 
 impl LaunchOptions {
@@ -355,6 +356,8 @@ impl LaunchOptions {
                     options.realtime = true;
                 }
                 "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
+                "--thrum-pad-script" => options.pad.script = Some(value.into()),
+                "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
                 "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
                     options.window_witness =
                         Some((value.into(), flag == "--thrum-window-pointer-proof"));

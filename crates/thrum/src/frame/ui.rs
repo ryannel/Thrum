@@ -454,7 +454,9 @@ impl FrameArgument for Ui<'_> {
 /// A prompt just described, which may take a caption.
 ///
 /// ```
-/// fn hint(mut ui: thrum::Ui, view: fn(&mut thrum::Ui) -> thrum::PromptView<'_>) { view(&mut ui).caption("Jump"); }
+/// use thrum::prelude::*;
+/// #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
+/// fn hint(mut ui: Ui) { let view: thrum::PromptView<'_> = ui.prompt(Walk::JUMP); view.caption("Jump"); }
 /// ```
 pub struct PromptView<'a> {
     state: &'a RefCell<Interface>,

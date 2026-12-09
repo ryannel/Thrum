@@ -79,13 +79,41 @@ Proposed: the planner chose the name.
 
 ### Action
 
-A named thing a player can do, such as move or dash: a field of an action map, bound to keys, the pointer and
-touch. Rules read actions for each player and never read a key. A local action is one only the player's own
+A named thing a player can do, such as move or dash: a field of an action map, bound to keys, the pointer,
+touch and the pad. Rules read actions for each player and never read a key. A local action is one only the player's own
 screen reads, such as pause.
 
 - **Source** — the field's term (Godot's input map, Unreal's input actions).
 
 Proposed: the planner chose it for the game SDK.
+
+### Pad
+
+A game controller: two sticks, a D-pad, face buttons named by position (south, east, west, north), shoulders,
+triggers, start and select. An action binds a pad control as `Pad::SOUTH` or `Pad::LEFT_STICK`. A trigger is both
+an axis by its travel and a button held past half travel.
+
+- **Source** — the W3C Gamepad API's standard mapping, and SDL's position-named buttons.
+
+Proposed: the builder chose the name for WP15.
+
+### Binding
+
+The key, pointer, touch or pad source an action field reads. A player may remap a binding, which replaces the
+field's bindings from the same device and is kept on that machine with the player's look sensitivity and inversion.
+
+- **Source** — the common input-map term (Godot, Unity's Input System).
+
+Proposed: the builder chose the name for WP15.
+
+### Prompt
+
+A glyph in the interface that shows how to do an action on the device the player last used: a key's name, or the
+pad button's face glyph.
+
+- **Source** — the common term for controller button prompts in shipped games.
+
+Proposed: the builder chose the name for WP15.
 
 ### Command
 

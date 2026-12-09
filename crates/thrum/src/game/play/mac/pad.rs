@@ -1,9 +1,9 @@
 //! The Mac shell's pad route: the first connected gamepad through GameController, rumble through
 //! its haptics, and for proof a scripted pad and a trace of what the route read and played.
 //!
-//! `THRUM_PAD_SCRIPT` names a JSON file of steps, each `{"frame": N, "connected": true,
+//! `thrum run --mac --pad-script FILE` names a JSON file of steps, each `{"frame": N, "connected": true,
 //! "buttons": ["SOUTH"], "axes": {"RIGHT_STICK_X": 1.0}}`; from a step's frame onward the route
-//! reads that state in place of the device. `THRUM_PAD_TRACE` names a JSON-lines file that records
+//! reads that state in place of the device. `--pad-trace FILE` names a JSON-lines file that records
 //! each change of reading and each rumble pulse with the frame it happened on.
 
 use std::{fs::File, io::Write as _, path::PathBuf};
@@ -30,6 +30,13 @@ struct Script {
     steps: Vec<Step>,
 }
 
+/// A proof run's scripted pad and trace files, from the launch options.
+#[derive(Default)]
+pub(super) struct PadProof {
+    pub(super) script: Option<PathBuf>,
+    pub(super) trace: Option<PathBuf>,
+}
+
 pub(super) struct MacPad {
     device: thrum_app::gamepad::Gamepads,
     script: Vec<(u64, PadReading)>,
@@ -43,10 +50,11 @@ pub(super) struct MacPad {
     reason = "a proof script or trace that cannot be used is reported without stopping play"
 )]
 impl MacPad {
-    pub(super) fn open() -> Self {
-        let script = std::env::var_os("THRUM_PAD_SCRIPT")
-            .map(PathBuf::from)
-            .map(|path| match load(&path) {
+    pub(super) fn open(proof: &PadProof) -> Self {
+        let script = proof
+            .script
+            .as_deref()
+            .map(|path| match load(path) {
                 Ok(script) => script,
                 Err(error) => {
                     eprintln!("thrum: pad script {}: {error}", path.display());
@@ -54,11 +62,9 @@ impl MacPad {
                 }
             })
             .unwrap_or_default();
-        let trace = std::env::var_os("THRUM_PAD_TRACE").and_then(|path| {
-            File::create(&path)
-                .inspect_err(|error| {
-                    eprintln!("thrum: pad trace {}: {error}", path.to_string_lossy());
-                })
+        let trace = proof.trace.as_deref().and_then(|path| {
+            File::create(path)
+                .inspect_err(|error| eprintln!("thrum: pad trace {}: {error}", path.display()))
                 .ok()
         });
         Self {
