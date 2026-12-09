@@ -544,7 +544,32 @@
     },
     "WP6": {
       "definitions": "84c0a2ba5e54fb30c2fc1ab9cf585cb3c1aa4527d68a2f5a16c407657dcd683c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "25c263f94767cb3ce916d4216b6de0c4d01a4903",
+          "review": ".orchestrate/evidence/CREATOR/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass"
+          },
+          "summary": "WP6 passes all three items (`WP6.1`\u2013`WP6.3`) and completes module `CREATOR`. Built from the reviewed checkout (`25c263f94767`, builder commit `77b9773a5a29`) and run against the full `ENVIRONMENT WP2` proving-ground valley store (`e6442faad56eb92c5a2e8700494a56e0bd612962afd09f8645d2964b6f74692b`), both the native macOS AppKit panel beside its Metal window and the hardware-WebGPU Chrome page bind `Weather` (`clear`, `overcast`, `low-mist`, `fog`, `rain`), `Solar time` (`00:00\u201324:00`), `Hold time`, and `Time rate` (`ordinary`, `time-lapse`, `fastest`) to the single `ForestDay` world-tick authority with tick-boundary coalescing and sequence-acknowledged committed readback. Every preset, direct hour edit, same-session `06:00` parameter reload at held sunset, rate change, control close/hide, window resize, and camera move updates the displayed values and rendered canyon weather/lighting cleanly with zero GPU or WebGPU errors.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24535843,
+            "output": 126715,
+            "turns": 1
+          },
+          "at": "2026-12-09T11:13:57Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
@@ -572,6 +597,13 @@
           "output": 133350,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "25c263f94767cb3ce916d4216b6de0c4d01a4903",
+        "review": ".orchestrate/evidence/CREATOR/WP6-review.md",
+        "checked": "f63310aa3b91e03a3b481adc818e03f7a43e8856",
+        "at": "2026-12-09T11:13:57Z"
       }
     }
   },

@@ -279,7 +279,7 @@
     {
       "id": "WP6",
       "name": "Control forest weather, hour and time-lapse from either viewer",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "ENVIRONMENT:WP2"
       ],
@@ -292,8 +292,8 @@
           "inspect": "Observe the running AppKit panel and its scene window together on the built-in display. Use T2 fixed checkpoints for the sky and wet ground and realtime output for the held and advancing sky. 1. As in the starter, can you find the weather, hour and rate controls, read their selected values and still see the scene? 2. Select the five weather presets, then under clear skies set dawn, night and sunset directly. Do the displayed selections and the visible weather and lighting follow those edits? 3. Hold sunset, then press L in the scene window to reload the parameter file containing just the hour setting at 06:00. After the tick commits, do the visible hour control and morning light agree with the committed 06:00 hour while time stays held? 4. Accelerate time and return to ordinary speed. Does the sky advance at the selected rates, and does the viewpoint respond when you close the panel, resize the scene window and move the camera?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CREATOR/WP6/README.md; .orchestrate/evidence/CREATOR/WP6/mac/report.json; .orchestrate/evidence/CREATOR/WP6/mac/forest-log.jsonl",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CREATOR/WP6-review.md"
         },
         {
           "id": "WP6.2",
@@ -302,8 +302,8 @@
           "inspect": "Observe the running hardware-WebGPU page with its DOM controls and canvas in view. Use T2 fixed checkpoints for the sky and wet ground and realtime output for the held and advancing sky. 1. As in the starter, can you find the weather, hour and rate controls, read their selected values and still see the scene? 2. Select the five weather presets, then under clear skies set dawn, night and sunset directly. Do the displayed selections and the visible weather and lighting follow those edits? 3. Hold sunset, then use Reload parameters on the open page to reread the parameter file containing just the hour setting at 06:00. After the tick commits, do the visible hour control and morning light agree with the committed 06:00 hour while time stays held? 4. Accelerate time and return to ordinary speed. Does the sky advance at the selected rates, and does the viewpoint respond when you hide the controls, resize the browser window and move the camera?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CREATOR/WP6/README.md; .orchestrate/evidence/CREATOR/WP6/chrome/report.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CREATOR/WP6-review.md"
         },
         {
           "id": "WP6.3",
@@ -312,8 +312,8 @@
           "ask": "Trace a slider drag, preset selection and hour jump through both hosts. Do they issue the same typed edits without a host-local day clock, duplicate weather advance or stale readback?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CREATOR/WP6/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CREATOR/WP6-review.md"
         }
       ],
       "failed_reviews": 0,
