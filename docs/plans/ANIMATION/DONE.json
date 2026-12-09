@@ -13,8 +13,8 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "Two fixture animals in the clearing stand, walk, quicken to a faster gait, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
-          "inspect": "Run the clearing on the Mac with the pace take: two fixture animals on a flat floor that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed and while the speed is changing? 3. Does the change between the two travelling gaits pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground? 5. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 6. Are the two animals out of step with each other throughout?",
+          "statement": "Two fixture animals in the clearing stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
+          "inspect": "Run the clearing on the Mac with the pace take: two fixture animals on a flat floor that stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot to each side, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed, while the speed is changing, in the arc and in the turn on the spot? 3. Does the change between walk and trot pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground or lifting off it? 5. In the turn on the spot, do the feet step round at the pace the body turns, with none dragged or spun in place? 6. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 7. Are the two animals out of step with each other throughout?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -23,8 +23,8 @@
         },
         {
           "id": "WP1.2",
-          "statement": "Two fixture animals in the clearing stand, walk, quicken to a faster gait, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
-          "inspect": "Run the clearing in hardware Chrome with the pace take: two fixture animals on a flat floor that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed and while the speed is changing? 3. Does the change between the two travelling gaits pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground? 5. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 6. Are the two animals out of step with each other throughout?",
+          "statement": "Two fixture animals in the clearing stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the pace take: two fixture animals on a flat floor that stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot to each side, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed, while the speed is changing, in the arc and in the turn on the spot? 3. Does the change between walk and trot pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground or lifting off it? 5. In the turn on the spot, do the feet step round at the pace the body turns, with none dragged or spun in place? 6. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 7. Are the two animals out of step with each other throughout?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -33,7 +33,7 @@
         },
         {
           "id": "WP1.3",
-          "statement": "From a locomotion set of an idle and two travelling gaits, with no device: phase advances by achieved distance over the blended stride; two gaits blended at any weight have each named foot down over the same phase; over a stance at steady speed and over a stance during a speed change, the planted foot's drift in the world stays within the tolerance the test states; a tick with no achieved distance advances no phase; the gait does not change back and forth at a speed held on the boundary; a held pause returns the same pose on repeated samples and resumes from it; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the locomotion tests in `./dev check`.",
+          "statement": "From a locomotion set of an idle, a walk, a trot and a turn on the spot to each side, with no device: one gait plays for an instance on every tick, and no pose is a blend of two gaits; a travelling gait's phase advances by achieved distance over that gait's stride, at the gait's own speed and at the slowest and fastest speeds of its band; near zero speed a heading change plays the turn to that side, and its phase advances by achieved heading over its turn angle; a tick with no achieved distance and no achieved heading advances neither; the gait does not change back and forth at a speed held on the edge of a band; a change of gait starts the new gait at the cooked matching phase; the idle plays by committed game time; a held pause returns the same pose on repeated samples and resumes from it; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the locomotion tests in `./dev check`.",
           "check": "rg -q 'mod locomotion;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^locomotion::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -51,7 +51,7 @@
         },
         {
           "id": "WP1.4",
-          "statement": "The cooker turns a set of in-place loops on one skeleton into a locomotion set, and for each gait records the stride and each named foot's contact part of the cycle, which for the clearing's fixture agree with its generator's authored footfalls within the tolerance the test states. It refuses a set whose clips do not share the skeleton's binding, a gait with a foot that never lands and a travelling root, each by name, and a refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "statement": "The cooker turns a set of in-place loops on one skeleton into a locomotion set. For each travelling gait it records the stride and each named foot's contact part of the cycle, for each turn on the spot its turn angle and side, and for each pair of travelling gaits the matching phase. For the clearing's fixture the strides, contacts and turn angles agree with its generator's authored values within the tolerance the test states, and the matching phase between its walk and trot agrees with a search of every phase that the test makes for the phase with the most of the same feet down. It refuses, each by name, a set whose clips do not share the skeleton's binding, a gait with a foot that never lands, a travelling root and a turn on the spot that covers no heading. A set with no turn on the spot is admitted. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
           "check": "rg -q 'mod locomotion_set;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^locomotion_set::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -71,9 +71,9 @@
         },
         {
           "id": "WP1.5",
-          "statement": "A change of gait, a stop and the start of a turn on the spot are inertialised: at the change the shown pose and its rate of change are continuous within the tolerance the test states, the difference has decayed to nothing by the transition's end, and one locomotion pose is evaluated for each animal on every frame of the transition. Guard: the transition tests in `./dev check`.",
+          "statement": "A change of gait, a start, a stop and the start of a turn on the spot are inertialised: at the change the shown pose and its rate of change are continuous within the tolerance the test states, the difference has decayed to nothing by the transition's end, and on every frame of the transition one locomotion pose is evaluated for each animal, that of the one gait then playing. Guard: the transition tests in `./dev check`.",
           "check": "rg -q 'mod transition;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^transition::/)' --no-tests=fail",
-          "ask": "Trace a gait change and a stop from the published motion to the joint palette. During the transition, is only the new pose evaluated, with the recorded difference decayed on top of it? Does anything in the path write or offset the entity's committed transform?",
+          "ask": "Trace a change from walk to trot and a stop from the published motion to the joint palette. During the transition, is only the new gait's pose evaluated, with the recorded difference decayed on top of it? Is there any path on which two gaits' poses are blended for one instance? Does anything in the path write or offset the entity's committed transform?",
           "reads": [
             "crates/thrum-animation/",
             "crates/thrum-asset/",
@@ -94,6 +94,47 @@
           "id": "WP1.6",
           "statement": "Paired near and far runs of the two fixture animals through the pace take record build, device and backend, viewport, concurrent load, joint counts, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time, beside the same figures for FAUNA WP1's single-clip walk. A missing measurement or a performance collapse fails. Record: shared-machine locomotion cost on the Mac.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP1",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.7",
+          "statement": "With no device, on a locomotion pose over flat ground: a foot in contact holds the world position and heading it landed with, within the tolerance the test states, through a straight run at steady speed, a change of speed, a change from walk to trot, an arc and a turn on the spot, and releases at the end of contact; a two-bone leg reaches any target within its reach, and a three-segment hind leg reaches it with its authored hock angle kept; a lock whose leg would overreach releases, the leg stops short of straight and every value is finite; with the bend and lean of a turn applied, every planted foot stays at the floor's height; on a straight run at steady speed the layer returns the pose it was given, within the stated tolerance; the entity's committed transform is the same after the layer as before it; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the footing tests in `./dev check`.",
+          "check": "rg -q 'mod footing;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^footing::/)' --no-tests=fail",
+          "ask": "Trace a planted foot through the arc from the published motion to the joint palette. Does the lock read only the achieved motion and the gait's contacts? Does what it remembers advance on published ticks and not once for each drawn frame? Does anything write or offset the entity's committed transform?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.8",
+          "statement": "The cooker admits, for a skeleton, each named foot's leg chain of two or three segments, and the joints that bend into a turn with a share and a limit for each. It refuses, each by name, a chain whose joints are not a parent-to-child run in the skeleton, a leg of one segment or of more than three, a foot named twice, and a share or limit outside the range the product states. A set that names no bending joints is admitted. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod locomotion_rig;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^locomotion_rig::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
@@ -134,9 +175,9 @@
         },
         {
           "id": "WP2.3",
-          "statement": "With no device, on a locomotion pose over ground given by a height and normal query: on flat ground at the clip's own height the layer returns the pose it was given, within the tolerance the test states; on a slope, a step and a bank edge each planted foot's sole lies on the ground and is turned to its normal up to the limit; a two-bone leg reaches any target within its reach, and a three-segment hind leg reaches it with its authored hock angle kept; a target beyond reach lowers the hips until the lowest target is in reach, and past the hips' limit the leg stops short of straight and the foot's lock releases, with every value finite; a quadruped's pitch and roll follow the line between the ground under its fore and hind feet; a foot in contact holds its world position while the body moves on and releases at the end of contact; the entity's committed transform is the same after the layer as before it; when the ground under a foot changes height at a step's edge the foot's correction is continuous from one tick to the next; a held pause returns the same pose on repeated samples; and the same published motion and ground give the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the ground tests in `./dev check`.",
+          "statement": "With no device, on a locomotion pose with planted feet over ground given by a height and normal query: on flat ground at the clip's own height the layer returns the pose it was given, within the tolerance the test states; on a slope, a step and a bank edge each planted foot's sole lies on the ground and is turned to its normal up to the limit, and a foot locked there holds its world position while the body moves on; a target beyond reach lowers the hips until the lowest target is in reach, and past the hips' limit the leg stops short of straight and the foot's lock releases, with every value finite; a quadruped's pitch and roll follow the plane through the ground under its fore, hind, left and right feet, so it pitches on a slope taken head-on and rolls on one taken across; the entity's committed transform is the same after the layer as before it; when the ground under a foot changes height at a step's edge the foot's correction is continuous from one tick to the next; a held pause returns the same pose on repeated samples; and the same published motion and ground give the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the ground tests in `./dev check`.",
           "check": "rg -q 'mod ground;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^ground::/)' --no-tests=fail",
-          "ask": "Trace a planted foot at the step's edge from the ground probe to the joint palette. Does the layer read only the published ground and the achieved motion? Does anything write or offset the entity's committed transform? Does what the layer remembers advance on published ticks and not once for each drawn frame? Is any leg solver or hoof anchor left in `examples/clearing`?",
+          "ask": "Trace a planted foot at the step's edge from the ground probe to the joint palette. Does the layer read only the published ground and the achieved motion? Does anything write or offset the entity's committed transform? Does what the layer remembers advance on published ticks and not once for each drawn frame? Is any leg solver or hoof anchor left in the scene code under `examples/clearing/src/`?",
           "reads": [
             "crates/thrum-animation/",
             "crates/thrum-asset/",
@@ -173,8 +214,8 @@
         },
         {
           "id": "WP2.5",
-          "statement": "The cooker admits, for a skeleton, each named foot's leg chain of two or three segments and a look chain of neck and head joints with a share and a limit for each. It refuses, each by name, a chain whose joints are not a parent-to-child run in the skeleton, a leg of one segment or of more than three, a foot named twice, and a share or limit outside the range the product states. A set with no look chain is admitted. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
-          "check": "rg -q 'mod locomotion_rig;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^locomotion_rig::/)' --no-tests=fail",
+          "statement": "The cooker admits, for a skeleton, a look chain of neck and head joints with a share and a limit for each. It refuses, each by name, a look chain whose joints are not a parent-to-child run in the skeleton and a share or limit outside the range the product states. A set with no look chain is admitted. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod look_chain;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^look_chain::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
             "crates/thrum-asset/",
@@ -236,7 +277,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "With no device, for a set of instances and views: each instance's tier for a view follows its size in that view, and an instance held at a boundary does not change back and forth; an instance takes the richest tier any view asks of it, and one that only a mirror or a shadow view sees takes that view's tier; for a far instance no pose is evaluated and no palette bytes are written, by the counts the path reports, and its instance record holds its clip and phase for this frame and the last; a far instance's phase advances by achieved distance over the stride, and a tick with no achieved distance advances none; for an instance travelling at one gait's own speed on flat ground, the poses either side of a change between any two tiers agree within the tolerance the test states; a mid instance evaluates poses at its reduced rate, and its interpolated pose stays within the stated tolerance of the pose evaluated every frame; and the same published motion gives the same tiers and poses at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the tier tests in `./dev check`.",
+          "statement": "With no device, for a set of instances and views: each instance's tier for a view follows its size in that view, and an instance held at a boundary does not change back and forth; an instance takes the richest tier any view asks of it, and one that only a mirror or a shadow view sees takes that view's tier; for a far instance no pose is evaluated, by the count the path reports; a far instance has the gait and phase the same instance has when held near, at the slowest, own and fastest speeds of a gait's band, across a change of gait and in a turn on the spot, and a tick with no achieved distance and no achieved heading advances neither; for an instance travelling straight on flat ground at each of those three speeds, the poses either side of a change between any two tiers agree within the tolerance the test states; a mid instance evaluates poses at its reduced rate, and its interpolated pose stays within the stated tolerance of the pose evaluated every frame; and the same published motion gives the same tiers and poses at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the tier tests in `./dev check`.",
           "check": "rg -q 'mod tiers;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^tiers::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -274,9 +315,29 @@
         },
         {
           "id": "WP3.5",
-          "statement": "Paired runs of the herd take on the Mac, with tiers on and with every instance held at near, record build, device and backend, viewport, concurrent load, the instances in each tier, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time. A missing measurement, or a performance collapse in the run with tiers on, fails. Record: shared-machine cost of each tier on the Mac.",
+          "statement": "Paired runs of the herd take on the Mac, with tiers on and with every instance held at near, record build, device and backend, viewport, concurrent load, the instances in each tier, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time. The check fails on a missing measurement, on a performance collapse in the run with tiers on, on a far instance with a pose evaluated or palette bytes uploaded, and unless the run with tiers on uploads fewer bytes than the all-near run. Record: shared-machine cost of each tier on the Mac.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP3",
-          "ask": "Do the retained rows show the far instances with no poses evaluated and no palette bytes, and the run with tiers on below the all-near run in animation CPU time and uploaded bytes? Trace one far instance from its published motion to its draw: is anything computed or uploaded for it each frame beyond its instance record?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.6",
+          "statement": "With no device, in the skinned draw of `crates/thrum-asset-gpu`: a far instance's record of transform, gait and phase is laid out as its shader reads it; the far draw resolves from the capability record to indirect where the record has what that needs and to direct where it lacks it or its facts are unknown, and reports which; staging a frame of far instances writes their records and no palette bytes, by the counts the path reports; for each view, the history a far instance is drawn with is its record from the sample that view last submitted, on the frame after a submitted one and on the frame after a view was skipped; and an instance with no kept record in a view, on the view's first sight of it and on a change of tier, is drawn there with correspondence invalid. Guard: the far-instance tests in `./dev check`.",
+          "check": "rg -q 'mod far_instances;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^far_instances::/)' --no-tests=fail",
+          "ask": "Trace one far instance from its published motion to its vertex shader. Is it drawn in `crates/thrum-asset-gpu` from its own record and the pose texture, with the mesh's own joint indices and weights? Is anything computed or uploaded for it each frame beyond that record? Does it use or change CULLING's `InstanceRecord` or any file of the synthetic path in `crates/thrum-render`?",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-asset-gpu/",
+            "crates/thrum-render/"
+          ],
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -296,8 +357,8 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "With skinning once forced on, the clearing's pace take and mirror shot and the herd take look the same as with vertex skinning.",
-          "inspect": "Run the clearing's pace take and mirror shot and the herd take on the Mac, each once with vertex skinning and once with skinning once forced on. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. Do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
+          "statement": "With skinning once forced on, the clearing's pace take and views take and the herd take look the same as with vertex skinning.",
+          "inspect": "Run the clearing's pace take and views take and the herd take on the Mac, each once with vertex skinning and once with skinning once forced on. The views take has several near and mid animals, each seen at once in the main view, reflected in the pool and casting a shadow in both. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. In the views take, do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both runs? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -306,8 +367,8 @@
         },
         {
           "id": "WP4.2",
-          "statement": "With skinning once forced on, the clearing's pace take and mirror shot and the herd take look the same as with vertex skinning.",
-          "inspect": "Run the clearing's pace take and mirror shot and the herd take in hardware Chrome, each once with vertex skinning and once with skinning once forced on. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. Do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
+          "statement": "With skinning once forced on, the clearing's pace take and views take and the herd take look the same as with vertex skinning.",
+          "inspect": "Run the clearing's pace take and views take and the herd take in hardware Chrome, each once with vertex skinning and once with skinning once forced on. The views take has several near and mid animals, each seen at once in the main view, reflected in the pool and casting a shadow in both. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. In the views take, do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both runs? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -363,7 +424,7 @@
         },
         {
           "id": "WP4.5",
-          "statement": "On the Mac and in hardware Chrome, paired rows for vertex skinning and skinning once, on the clearing's mirror shot and on the herd take, from two separate runs, record build, device and backend, viewport, concurrent load, instance, view and joint counts, and the frame's GPU and CPU time. Each device's default follows the design's rule: skinning once only if it wins on the mirror shot in both runs and the herd shows no collapse, and vertex skinning on a device that gave no measurement. Record: the skinning rows for each device.",
+          "statement": "On the Mac and in hardware Chrome, paired rows for vertex skinning and skinning once, on the clearing's views take and on the herd take, from two separate runs, record build, device and backend, viewport, concurrent load, instance, view and joint counts, the draws of each animal in each view, the GPU time of the skinning pass and of the skinned draws over every view, the frame's GPU and CPU time, and the resolution of the timer that gave them. The check fails on a missing measurement and unless each views-take row shows every animal drawn in the main view, in the mirror and in a shadow cascade of each. Each device's default follows the design's rule: skinning once only if its sum of skinning and skinned-draw GPU time on the views take is lower in both runs by more than the timer's resolution and neither take shows a collapse of frame time, and vertex skinning on a device that gave no measurement. Record: the skinning rows for each device.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP4",
           "ask": "Do the two retained run logs for each device support the default the code sets for that device, by the design's rule? Do the rows state which path ran, from the path's own report, so a fallback cannot stand in for skinning once?",
           "target": "mac-metal",
@@ -405,7 +466,7 @@
         },
         {
           "id": "WP5.3",
-          "statement": "With no device, for an unsupported body with a set of a flap loop and a glide: the wingbeat's phase advances by committed game time, at a rate that rises with climb and acceleration and stays within the set's limits; a tick of a held pause advances no phase and repeated samples return the same pose; the bird flaps while it climbs or gains speed and glides while it holds or loses height without gaining speed, and does not change back and forth at a motion held on the boundary; the change between flap and glide is inertialised, with pose and rate of change continuous within the tolerance the test states; the body's roll has the sign of the turn, grows with speed and turn rate up to the set's limit and is zero in straight flight; the body's pitch follows the climb angle; the entity's committed transform is the same after posing as before; the ground layer does nothing while the body is unsupported; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the flight tests in `./dev check`.",
+          "statement": "With no device, for an unsupported body with a set of a flap loop and a glide: the wingbeat's phase advances by committed game time, at a rate that rises with climb and acceleration and stays within the set's limits; a tick of a held pause advances no phase and repeated samples return the same pose; the bird flaps while it climbs or gains speed and glides while it holds or loses height without gaining speed, and does not change back and forth at a motion held on the boundary; the change between flap and glide is inertialised, with pose and rate of change continuous within the tolerance the test states; the body's roll has the sign of the turn, grows with speed and turn rate up to the set's limit and is zero in straight flight; the body's pitch follows the climb angle; the entity's committed transform is the same after posing as before; the ground layer does nothing while the body is unsupported; in the far tier the bird has the flap or glide and the phase it has when held near, and its bank and pitch are in the transform it is drawn with and not in the committed one; and the same published motion gives the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the flight tests in `./dev check`.",
           "check": "rg -q 'mod flight;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^flight::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -423,7 +484,7 @@
         },
         {
           "id": "WP5.4",
-          "statement": "The cooker admits a locomotion set with a flap loop and a glide and asks neither for foot contacts, and admits a set with a flap loop alone, which never glides. It refuses, each by name, a glide with no flap loop, a flying clip that does not share the skeleton's binding and a flying clip with a travelling root. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
+          "statement": "The cooker admits a locomotion set with a flap loop and a glide and asks neither for foot contacts, and admits a set with a flap loop alone, which never glides. It bakes the flying clips into the set's pose texture, each row decoding to the sampled pose within the tolerance the test states. It refuses, each by name, a glide with no flap loop, a flying clip that does not share the skeleton's binding and a flying clip with a travelling root. A refused replacement leaves the last good set in use. Guard: the cook tests in `./dev check`.",
           "check": "rg -q 'mod flight_set;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^flight_set::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -535,7 +596,7 @@
         {
           "id": "WP7.1",
           "statement": "In the clearing's pace take, a short-lived witness is drawn at the place of each footfall mark the two fixture animals' clips report, read from the marks alone, with no footfall timing or foot position kept in the example.",
-          "inspect": "Run the clearing on the Mac with the pace take and the footfall witness on: two fixture animals that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, with a small short-lived witness drawn where each footfall mark is reported. Inspect T2 fixed and realtime sequences at normal size from the side and from above, and close on the feet. 1. Seen whole, does each step of each animal get its own witness as the reference's hooves get their sound and dust: at the hoof, as it lands? 2. Does every landing hoof get exactly one witness, with none doubled and none missing, at the walk, at the faster gait and while the pace is changing between them? 3. Does each witness appear on the frame the hoof touches down or the next, neither visibly early nor visibly late? 4. Is each witness under the hoof that landed, not under the body or another leg? 5. While an animal stands still, does no witness appear?",
+          "inspect": "Run the clearing on the Mac with the pace take and the footfall witness on: two fixture animals that stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot, with a small short-lived witness drawn where each footfall mark is reported. Inspect T2 fixed and realtime sequences at normal size from the side and from above, and close on the feet. 1. Seen whole, does each step of each animal get its own witness as the reference's hooves get their sound and dust: at the hoof, as it lands? 2. Does every landing hoof get exactly one witness, with none doubled and none missing, at the walk, at the trot, across the change between them and in the turn on the spot? 3. Does each witness appear on the frame the hoof touches down or the next, neither visibly early nor visibly late? 4. Is each witness under the hoof that landed, not under the body or another leg? 5. While an animal stands still, does no witness appear?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -545,7 +606,7 @@
         {
           "id": "WP7.2",
           "statement": "In the clearing's pace take, a short-lived witness is drawn at the place of each footfall mark the two fixture animals' clips report, read from the marks alone, with no footfall timing or foot position kept in the example.",
-          "inspect": "Run the clearing in hardware Chrome with the pace take and the footfall witness on: two fixture animals that stand, walk, quicken to the faster gait, slow, turn in an arc, stop and turn on the spot, with a small short-lived witness drawn where each footfall mark is reported. Inspect T2 fixed and realtime sequences at normal size from the side and from above, and close on the feet. 1. Seen whole, does each step of each animal get its own witness as the reference's hooves get their sound and dust: at the hoof, as it lands? 2. Does every landing hoof get exactly one witness, with none doubled and none missing, at the walk, at the faster gait and while the pace is changing between them? 3. Does each witness appear on the frame the hoof touches down or the next, neither visibly early nor visibly late? 4. Is each witness under the hoof that landed, not under the body or another leg? 5. While an animal stands still, does no witness appear?",
+          "inspect": "Run the clearing in hardware Chrome with the pace take and the footfall witness on: two fixture animals that stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot, with a small short-lived witness drawn where each footfall mark is reported. Inspect T2 fixed and realtime sequences at normal size from the side and from above, and close on the feet. 1. Seen whole, does each step of each animal get its own witness as the reference's hooves get their sound and dust: at the hoof, as it lands? 2. Does every landing hoof get exactly one witness, with none doubled and none missing, at the walk, at the trot, across the change between them and in the turn on the spot? 3. Does each witness appear on the frame the hoof touches down or the next, neither visibly early nor visibly late? 4. Is each witness under the hoof that landed, not under the body or another leg? 5. While an animal stands still, does no witness appear?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -554,9 +615,9 @@
         },
         {
           "id": "WP7.3",
-          "statement": "With no device, for an instance whose marks are asked for: over a walk of a counted number of strides at steady speed, and over one that changes gait part-way, each named foot's footfall is reported once for each stride, with a moment inside the tick whose motion reached it and in the order of their moments; a tick with no achieved distance and a tick of a held pause report none; a tick that covers more than one cycle reports each cycle's marks in order; two gaits blended at any weight report one footfall for each foot and take an authored mark from the gait with the larger weight; a clip played by time reports its mark once each loop by committed game time; a mark is read on the first drawn sample at or past its moment and on no later one, so the same published motion drawn at two different cadences gives the same marks with the same moments; a tick published a second time reports no mark already reported for that entity, name and cycle; a report's place is the mark's joint in the shown pose at that moment, and the entity's place for an instance with no pose or a mark with no joint; an instance in the far tier reports the same marks and moments as the same instance held near; and asking for marks leaves the pose and the entity's committed transform as they were. Guard: the mark tests in `./dev check`.",
+          "statement": "With no device, for an instance whose marks are asked for: over a walk of a counted number of strides at steady speed, each named foot's footfall is reported once for each stride, with a moment inside the tick whose motion reached it and in the order of their moments; over a walk that changes to a trot part-way, each landing of each foot is reported once, where at the change a foot the trot has down and the walk had in the air reports its footfall at the moment of the change and a foot down in both reports none; over a turn on the spot of a counted number of cycles, each footfall is reported once for each cycle, by achieved heading; a tick with no achieved distance and no achieved heading and a tick of a held pause report none; a tick that covers more than one cycle reports each cycle's marks in order; an authored mark is reported when the phase of the gait playing passes it; a clip played by time reports its mark once each loop by committed game time; a mark is read on the first drawn sample at or past its moment and on no later one, including a second sample drawn inside the same tick, so the same published motion drawn at two different cadences gives the same marks with the same moments; a tick published a second time reports no mark already reported for that entity, name and cycle; a report's place is the mark's joint in the shown pose at that moment, and the entity's place for an instance with no pose or a mark with no joint; an instance in the far tier reports the same marks and moments as the same instance held near; and asking for marks leaves the pose and the entity's committed transform as they were. Guard: the mark tests in `./dev check`.",
           "check": "rg -q 'mod marks;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^marks::/)' --no-tests=fail",
-          "ask": "Trace a footfall from the published tick to the report a frame function reads. Is the mark found from the clip's position before and after the tick, without evaluating a pose to find it? Does anything that decides whether or when a mark is reported advance once for each drawn frame? Is any work done for an instance nobody asked about?",
+          "ask": "Trace a footfall from the published tick to the report a frame function reads. Is the mark found from the clip's position before and after the tick, without evaluating a pose to find it? Are a mark's passing and its moment decided from published ticks alone, with a drawn frame deciding only which marks already found a reader has yet to read? Is any work done for an instance nobody asked about?",
           "reads": [
             "crates/thrum-animation/",
             "crates/thrum-asset/",
@@ -596,7 +657,7 @@
         {
           "id": "WP7.5",
           "statement": "In a game written on the SDK, with no device, a frame function reads a walking character's footfall marks in the words GAME-SDK WP35 chose: over a walk of a counted number of strides it reads each footfall once, with its moment and place; drawn at two different cadences it reads the same marks; frames drawn during a pause read none, and the walk resumes with none lost or repeated; a dropped picture loses no mark and repeats none; when more marks pass than the frame events' buffer holds, the missed count says how many were lost; and a character with a rig and no marks reads none. Guard: the SDK's mark tests in `./dev check`.",
-          "check": "rg -q 'mod clip_marks;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum --test it -E 'test(/^clip_marks::/)' --no-tests=fail",
+          "check": "rg -q 'mod clip_marks;' crates/thrum/tests/it.rs && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^clip_marks::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
             "crates/thrum-asset/",

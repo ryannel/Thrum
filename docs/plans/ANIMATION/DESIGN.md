@@ -74,28 +74,46 @@ would break the replay property above.
 ### 2. The locomotion set
 
 A **locomotion set** is a cooked product that names one skeleton's gaits: an idle, each travelling gait from slow
-to fast, a turn on the spot, and optional starts and stops. The cooker reads each loop and records what the runtime
-needs, so nobody types it in:
+to fast, and optionally a turn on the spot to each side, starts and stops. The cooker reads each loop and records
+what the runtime needs, so nobody types it in:
 
-- the **stride**: ground covered in one cycle, from the feet's travel while planted;
+- the **stride** of a travelling gait: ground covered in one cycle, from the feet's travel while planted;
+- the turn angle of a turn on the spot: heading covered in one cycle, from the planted feet's sweep round the
+  root, and the side it turns to;
 - the **contacts**: for each named foot, the part of the cycle it is on the ground, found from the foot's height and
   speed and open to an authored override;
-- a **phase** for the cycle that lines the gaits up, so the same foot is down at the same phase in each.
+- the **phase** of each gait's cycle, and for each pair of travelling gaits the matching phase: for a phase of one,
+  the phase of the other at which the most of the same feet are down.
 
-It refuses a set whose clips do not share the skeleton's binding, a gait with a foot that never lands, and a
-travelling root, under the same publication rule FAUNA WP1 uses.
+Gaits do not share a footfall pattern. A walk lands four feet in turn and a trot lands diagonal pairs together, so
+no one offset lines a walk up with a trot, and the cooker does not look for one.
+
+It refuses a set whose clips do not share the skeleton's binding, a gait with a foot that never lands, a
+travelling root, and a turn on the spot that covers no heading, under the same publication rule FAUNA WP1 uses.
 
 At run time:
 
-- **Pace.** The two gaits either side of the current speed are blended at the same phase, so their feet agree, and
-  the blend's stride is the weighted stride. Changing gait has hysteresis.
-- **Stride matching.** Phase advances by the distance the body achieved divided by the blended stride. A foot on
-  the ground therefore stays put at any steady speed, and a blocked step consumes no stride.
-- **Turning.** Turn rate adds a bend through the spine and neck and a lean, scaled by speed. Near zero speed a
-  heading change plays the turn on the spot.
+- **One gait at a time.** On every tick one gait of the set plays for an instance. Two gaits are never blended.
+- **Pace within a gait.** A travelling gait's phase advances by the distance the body achieved divided by that
+  gait's stride. The gait plays faster as the body moves faster, so at every speed a planted foot sweeps back in
+  the clip exactly as far as the body went forward, and a blocked step consumes no stride. Each gait serves the
+  band of speeds round its own. A set may name several loops with one footfall pattern, such as a slow and a fast
+  walk, and each is a gait with its own band.
+- **Changing gait.** The set changes gait at the edge of a band, with hysteresis. The new gait starts at the
+  matching phase, and the change is inertialised.
+- **Turn on the spot.** Near zero speed a heading change plays the turn to that side, and its phase advances by the
+  heading the body achieved divided by the turn angle. A tick with no achieved distance and no achieved heading
+  advances neither. A set with no turn on the spot holds its idle through the heading change.
+- **Turning at speed.** Turn rate adds a bend through the joints the set names for it, the spine and neck, each by
+  a share and within a limit, and a lean of the body scaled by speed. Both are applied below the root and before
+  the leg solve of mechanism 3, so neither moves a planted foot.
+- **Idle** plays by committed game time.
 - **Transitions** are inertialised: on a change, the difference between the old and new pose is recorded and
   decayed over a short time on top of the new pose. Only one pose is evaluated, and feet are never averaged into a
   slide. This is the Gears of War technique, which Unreal also ships.
+- **Planted feet.** Stride matching alone holds a foot on a straight run. In an arc, in a turn on the spot, under a
+  lean and through a change of gait it is the lock and leg solve of mechanism 3 that hold it, and they run on
+  every near pose from WP1.
 
 **Flight.** A set may name flying gaits: a flap loop and a glide, used while the body is unsupported. A wing has
 no ground contact, so stride matching does not apply. Instead:
@@ -111,22 +129,34 @@ The cooker does not ask a flying gait for foot contacts. Taking off and landing 
 and no work package here builds them.
 
 **Why this and not another.** A hand-wired blend tree with cross-fades is the old shape and slides feet in every
-transition. Motion matching is the modern shape for bipeds with capture data, which Thrum lacks. Phase-aligned
-blending advanced by achieved distance needs only the loops an artist or a generator already makes, works for two
-legs, four and wings, and is exact about foot contact by construction.
+transition. Blending two gaits at a shared phase is ruled out for the same reason: a walk and a trot have
+different footfall patterns, so their blend steps twice or lifts a planted foot, and even between two gaits with
+one pattern a changing blend weight slides the planted foot. Motion matching is the modern shape for bipeds with
+capture data, which Thrum lacks. One gait at a time, advanced by achieved distance, changed at a matching phase
+under inertialisation and held by locked feet, needs only the loops an artist or a generator already makes and
+works for two legs, four and wings. It is what Unreal's distance matching and stride warping do.
 
 ### 3. Meeting the ground
 
-After the locomotion pose, a procedural layer adapts it to the ground under each foot:
+After the locomotion pose, a procedural layer keeps planted feet where they landed and fits the pose to the ground.
+It has two parts, built in this order.
+
+**Planted feet, on any ground.** WP1 builds this part, on the clearing's flat floor.
+
+- **Lock.** While a foot is in its contact part of the cycle it holds the world position and heading it landed
+  with, whatever the body does above it. It releases at the end of contact or when the leg would overreach. The
+  root is never moved.
+- **Legs.** Solve each leg analytically as a two-bone chain to its foot's target. A hind leg with a third segment
+  keeps its authored hock angle and solves the other two. On flat ground the target is the locked position at the
+  height the clip gives.
+
+**The ground under them.** WP2 builds this part.
 
 - **Probe.** For each named foot, ask the published ground (terrain height and fixed collision) for the height and
-  normal under where the clip puts the foot.
-- **Legs.** Solve each leg analytically as a two-bone chain to its target and turn the foot or hoof to the ground's
-  normal within a limit. A hind leg with a third segment keeps its authored hock angle and solves the other two.
-- **Body.** Lower the hips so the lowest target is in reach, and pitch and roll a quadruped's body to the line
-  between fore and hind ground.
-- **Lock.** While a foot is in its contact part of the cycle it holds its world position. It releases at the end of
-  contact or when the leg would overreach. The root is never moved.
+  normal under where the clip puts the foot, and move the foot's target to it.
+- **Feet.** Turn the foot or hoof to the ground's normal within a limit.
+- **Body.** Lower the hips so the lowest target is in reach, and pitch and roll a quadruped's body to the plane
+  through the ground under its fore, hind, left and right feet.
 - **Look.** A look target turns a chain of neck and head joints, each by a share and within its limit, with a
   smoothed approach.
 
@@ -139,17 +169,37 @@ How much animation an instance gets is decided for each view, not in the simulat
 
 | Tier | What it costs |
 |---|---|
-| **Near** | Locomotion, ground layer and look, every frame |
-| **Mid** | Locomotion at a reduced rate with interpolation, no ground layer |
-| **Far** | No pose is evaluated and no palette uploaded for the instance: its clip and phase index a **pose texture** baked at cook, and the vertex stage skins from it |
+| **Near** | Locomotion, planted feet, ground layer and look, every frame |
+| **Mid** | Locomotion at a reduced rate with interpolation, no planted feet or ground layer |
+| **Far** | No pose is evaluated and no palette uploaded for the instance: its gait and phase index a **pose texture** baked at cook, and the vertex stage skins from it |
 
-A pose texture holds a clip's joint matrices, one row for each sampled moment. A far instance carries a clip and a
-phase, for this frame and the last so its motion vectors stay truthful under C07, in the instance record every
-moving instance already has. Thousands of them draw as instances through CULLING's GPU-driven path. Its phase
-still advances by achieved distance, which is one division for each instance. A far instance plays the dominant
-gait of its blend. Tiers change at matching clip and phase, so the change does not pop, and the inspection is the
-judge of that. One pose serves every view of an instance, so an instance takes the richest tier any view asks of
+A pose texture holds a set's clips as joint matrices, one row for each sampled moment. A far instance plays the
+same one gait at the same phase as it would near, which mechanism 2 makes possible because no pose is ever a blend
+of two gaits. Its phase still advances by achieved distance or heading, which is one division for each instance.
+So a tier changes at matching gait and phase at any speed and does not pop, and the inspection is the judge of
+that. A far instance drops what the texture cannot hold: the bend and lean of a turn, planted feet, the ground
+layer, the look, and the inertialisation of a gait change. A far bird plays its flap or glide rows by committed
+game time, and its bank and pitch, which are rigid, go into the transform it is drawn with and never into the
+committed one. One pose serves every view of an instance, so an instance takes the richest tier any view asks of
 it, and one seen only in a mirror or a shadow takes the cheapest tier that view needs.
+
+**Where far instances are drawn.** In `crates/thrum-asset-gpu`, beside the skinned draw this module took over
+from FAUNA WP1 (`src/skin/`), as instances of the cooked skinned mesh:
+
+- Each far instance has a small record of this module's own in that crate: its transform, gait and phase. The
+  vertex stage reads the record and the pose texture and skins the mesh's own joint indices and weights.
+- The instances a view can see are chosen on the GPU for that view, and the draw is indirect where the capability
+  record has what that needs and direct elsewhere, as the cooked meshlet and foliage draws in the same crate
+  already select theirs.
+- CULLING's instance path in `crates/thrum-render` is not used and not changed. Its vertices carry no joints, its
+  `InstanceRecord` and history record hold no gait or phase, and its upload refuses a skinned instance. No file of
+  `crates/thrum-render`'s synthetic path changes for a far instance.
+
+**Motion vectors under C07.** For each view, the path keeps every far instance's record from the sample that view
+last submitted, and the vertex stage skins the history position from that kept record. That sample is not always
+the frame before: a view skipped for a frame keeps its older one. An instance with no kept record in a view, as
+when the view first sees it or its tier changed, is drawn there with no correspondence, never with a made-up
+vector.
 
 This is how the City Sample's crowds and ABZÛ's fish are drawn, and it is what makes a herd on the far bank and a
 crowd of two thousand affordable.
@@ -164,11 +214,22 @@ path, promoted on a device only by a measured win, with vertex skinning as the f
 
 The rule for promotion is the one [CULLING](../CULLING/DESIGN.md) used for its default mode: paired rows for both
 paths, taken in two separate runs with the load recorded, on a scene with several views of each animal and on the
-herd. Skinning once becomes a device's default only if it wins on the several-view scene in both runs. The herd,
-whose far instances gain nothing from it, is recorded beside it as a tripwire, and a collapse there keeps vertex
-skinning. A device whose capability record lacks what the compute pass needs, or that has no measurement, keeps
-vertex skinning. Far instances are skinned
-from the pose texture in the vertex stage on either path.
+herd.
+
+- **The several-view scene is the clearing's views take**, which WP4 adds: several near and mid animals, each
+  drawn at once in the main view, in the pool's mirror view and in a shadow cascade of each. FAUNA WP1's mirror
+  shot is not that scene and stays as it is: it draws one animal in the mirror alone with shadows off, as that
+  module's witness of a reflection-only animal.
+- **What a row holds.** The draws of each animal in each view, the GPU time of the skinning pass and of the
+  skinned draws over every view, the frame's GPU and CPU time beside them, and the resolution of the timer that
+  gave them. Chrome's WebGPU timestamps come in steps of 100 µs.
+- **A win** is a lower sum of skinning and skinned-draw GPU time on the views take, in both runs, by more than the
+  timer's resolution. Skinning once becomes a device's default only on a win.
+- **The herd**, whose far instances gain nothing from skinning once, is recorded beside it as a tripwire, and a
+  collapse of frame time on either take keeps vertex skinning.
+
+A device whose capability record lacks what the compute pass needs, or that has no measurement, keeps vertex
+skinning. Far instances are skinned from the pose texture in the vertex stage on either path.
 
 ### 6. The place kept for motion matching and learned controllers
 
@@ -189,10 +250,10 @@ loop from a pose texture, so the skeleton still names an idle and a travelling l
 
 ### 7. Marks
 
-A clip may carry named **marks**, such as a footfall. The SDK's entry lets a frame function read the marks a
-playing clip passed. Each mark is reported once for the committed moment it belongs to, never once per drawn
-frame, as C03 requires of audio events. WP7 builds it, after GAME-SDK WP35 has chosen the SDK's words, because the
-frame function that reads a mark is the SDK's.
+A clip may carry named **clip marks**, such as a footfall, called marks below. The SDK's entry lets a frame
+function read the marks a playing clip passed. Each mark is reported once for the committed moment it belongs to,
+never once per drawn frame, as C03 requires of audio events. WP7 builds it, after GAME-SDK WP35 has chosen the
+SDK's words, because the frame function that reads a mark is the SDK's.
 
 - **Where marks come from.** A clip's source may author a mark: a name, a time in the clip and optionally a
   joint. For each gait of a locomotion set the cooker also derives a footfall mark for each named foot, at the
@@ -200,16 +261,20 @@ frame function that reads a mark is the SDK's.
   mark outside its clip's length, a mark on a joint the skeleton lacks, and an authored mark that takes a derived
   footfall's name.
 - **When a mark is passed.** A mark needs no pose. It is found from where the clip stood before and after each
-  published tick: the phase for a gait, which advances by achieved distance, and committed game time for a clip
-  played by time. Its **moment** is the game time inside that tick at which the clip reached it. So a blocked
-  step and a pause pass no mark, a loop passes its mark once each cycle, and a tick that covers several cycles
-  passes each in order.
-- **Blended gaits.** Gaits are blended at one phase and the same foot is down at the same phase in each, so a
-  derived footfall is one mark of the blend. An authored mark is taken from the gait with the larger weight.
-- **When it is reported.** A frame function reads a mark on the first drawn frame that presents the mark's
-  moment or a later one, and never again. Delivery follows the SDK's frame events as they stand: a dropped
-  picture, a missed count when the buffer overflows, and a tick published again after a correction, which reports
-  no mark already reported for that entity, name and cycle.
+  published tick: the phase for a gait, which advances by achieved distance or, in a turn on the spot, achieved
+  heading, and committed game time for a clip played by time. Its **moment** is the game time inside that tick at
+  which the clip reached it. So a blocked step and a pause pass no mark, a loop passes its mark once each cycle,
+  and a tick that covers several cycles passes each in order.
+- **Across a change of gait.** One gait plays at a time, so a mark is the playing gait's own. The new gait starts
+  at its matching phase, which can fall inside a foot's contact. A foot the new gait has down and the old one had
+  in the air passes its footfall at the moment of the change. A foot down in both passes none, because it has
+  not landed again.
+- **When it is reported.** Whether a mark was passed, and its moment, are decided from published ticks alone. A
+  frame function reads a mark on the first drawn frame that presents the mark's moment or a later one, and never
+  again: a reader's place moves on when it reads, so a second frame drawn inside the same tick reads none of them
+  twice. Delivery follows the SDK's frame events as they stand: a dropped picture, a missed count when the buffer
+  overflows, and a tick published again after a correction, which reports no mark already reported for that
+  entity, name and cycle.
 - **What a report holds.** The entity, the mark's name, its moment and a place. The place is where the shown pose
   puts the mark's joint at that moment, after the ground layer. An instance with no pose, or a mark with no
   joint, gives the entity's place.
@@ -244,19 +309,20 @@ Nothing here is read by a rule, so none of it is bound by the rules profile.
 |---|---|---|
 | **The locomotion set** | `GAME-SDK`, `FAUNA`, `FOREST-ASSETS` | The product of mechanism 2 and what the cooker derives and refuses |
 | **Motion-driven pose** | `GAME-SDK`, `FAUNA` | Mechanisms 1 to 3: the inputs published each tick and the pose they produce |
-| **View tiers and pose textures** | `CULLING`, `SCENE-VIEWS`, the scene renderer | Mechanism 4 |
-| **Marks** | `GAME-SDK`, `AUDIO` through it | Mechanism 7 |
+| **View tiers and pose textures** | `SCENE-VIEWS`, the scene renderer | Mechanism 4 |
+| **Clip marks** | `GAME-SDK`, `AUDIO` through it | Mechanism 7 |
 
 **Used.** FAUNA WP1's cooked skeleton, skin and clip, its binding check and its skinned draw. CONTENT-LOOP's
-publication rule. SIM-3D's ground through the published level. CULLING's indirect draws. C03, C05 and C07 as they
-stand. No contract's text changes.
+publication rule. SIM-3D's ground through the published level. SCENE-VIEWS's mirror and shadow views. The
+draw-path selection `crates/thrum-asset-gpu` already has for its cooked draws. C03, C05 and C07 as they stand. No
+contract's text changes, and nothing of CULLING's is used or changed.
 
 **For `GAME-SDK`'s planner.** The SDK's entry stands as written: a rig on a `Model`, `Shown<Model>` playing clips.
 A locomotion set is one more thing a rig can be given, after which a game gives no speed, clip or blend by hand.
 The SDK's names for it are chosen in the work package [track 10](../ARCHITECTURE.md#track-10-game-ai) names.
 
 **For `FOREST-ASSETS`.** A selected animal needs at least an idle and two travelling gaits as in-place loops on one
-skeleton, and its feet named. Asking for them is a change to that module's delivery, planned with FAUNA WP3.
+skeleton, and its feet named. A turn on the spot to each side is welcome and not required. Asking for them is a change to that module's delivery, planned with FAUNA WP3.
 
 **Tests.** The count of tests that need a GPU can only fall, by [the settings](../../../ORCHESTRATE.md#test-tiers).
 So this module's new proofs are CPU tests, what a device alone can show is judged in the running scene on both
@@ -264,9 +330,12 @@ targets, and a device assertion that is still needed goes into a device case FAU
 
 ## Risks
 
-- **Too few clips to look alive.** Two gaits and an idle, blended well, still repeat. Variation by phase offset,
+- **Too few clips to look alive.** Two gaits and an idle, however well changed between, still repeat. Variation by phase offset,
   small speed differences and the look layer help. The inspection judges against wildlife in a shipped game, and a
   failure here is an asset request, not an engine fault.
+- **One gait stretched over a wide band of speeds.** A walk played much faster than it was made looks hurried
+  before the trot takes over. The bands are tuned by eye in the pace take, and a set can name a second loop of the
+  same pattern to narrow them.
 - **Contacts found wrong at cook.** A foot the cooker thinks is planted while it swings will lock in the air. The
   cooker's findings are shown in the clearing and can be overridden.
 - **The ground layer fights the clip.** Easing that is too slow lags on steps and too fast pops. It is tuned by

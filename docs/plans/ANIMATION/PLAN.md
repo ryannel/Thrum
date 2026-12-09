@@ -17,9 +17,13 @@ before WP1. Each visible work package ends in the running scene on native Mac an
 
 It starts after FAUNA WP2, which works in the same cook and sampling code and whose deer shows what stride matching
 and a held hoof must do. `examples/clearing` has the fixture animal, its generator, its pose driver and
-`check_footing.py`. The fixture needs a faster gait and a turn on the spot, made by its generator. The pose driver's
-travel and leg code is what this work package replaces with the engine's locomotion set, so the clearing ends with
-less code than it started with. The ground layer is WP2, so the clearing's floor stays flat here.
+`check_footing.py`. The fixture needs a trot, a turn on the spot to each side and a spine joint, so the body can
+bend between its fore and hind legs, all made by its generator: today one rigid body joint parents the neck and
+all four legs. This work package builds mechanism 2 and the planted-feet part of mechanism 3, the lock and the leg solve,
+because an arc, a turn on the spot and a lean cannot keep a hoof still without them. The clearing's floor stays
+flat here, and probes, foot tilt, body pitch and roll and the look are WP2. The pose driver's travel code and the
+leg solver and hoof hold its flat floor uses are what this work package replaces, so the clearing ends with less
+code than it started with. What the clearing's bank still needs of them stays until WP2.
 
 ## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches
 
@@ -27,33 +31,42 @@ The clearing already has a bank (`examples/clearing/assets/bank.gltf`) beside it
 slope and a step as well, made by `examples/clearing/generate.py`. The ground comes from SIM-3D's published level
 as it stands: its ground height and normal, and the slope limit and step height of its kinematic move. SIM-3D
 changes nothing for this. `thrum-animation` keeps no GPU dependency, and its ground tests give the layer a height
-and normal query of their own. The leg solver and hoof anchors that FAUNA's clearing and bank scene wrote for one
-animal are what this work package replaces, so the example ends with none.
+and normal query of their own. WP1 left the lock and the leg solve, and this work package gives their targets the
+ground. What is left of the leg solver and hoof anchors that FAUNA's clearing and bank scene wrote for one animal
+goes here, so the scene code under `examples/clearing/src/` ends with none. The generator's own offline leg helper,
+which authors the fixture's keyframes, stays.
 
 ## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
 
-Renamed from "the far ones cost the CPU nothing": a far instance still has its instance record and one division
-for its phase, and what it no longer has is a pose or a palette. The herd take is in the proving ground, in the
-clearing's example or beside it, on ground wide enough to hold 2,000 animals from the camera to the far tier. Its
-animals move by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's
-tier. CULLING owns the indirect draws and SCENE-VIEWS the mirror and shadow views, and both are used as they
-stand: if a far instance cannot be drawn through CULLING's path without changing it, write the proposal in the
-log and end `BLOCKED`. FAUNA WP1 already samples less often at distance, which is where the mid tier starts. The
-count of device cases can only fall, so what a device alone shows here is judged in WP3.1 and WP3.2.
+Renamed from "the far ones cost the CPU nothing": a far instance still has a small record and one division for its
+phase, and what it no longer has is a pose or a palette. The herd take is in the proving ground, in the clearing's
+example or beside it, on ground wide enough to hold 2,000 animals from the camera to the far tier. Its animals move
+by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's tier. Far
+instances are drawn in `crates/thrum-asset-gpu`, beside the skinned draw in `src/skin/`, as
+[the design](DESIGN.md#4-cost-that-follows-the-view) says: the cooked meshlet draw (`src/draw.rs`, `src/cull.wgsl`)
+and the foliage draw (`src/draw/foliage.rs`) show how that crate already chooses instances on the GPU and selects
+indirect or direct. CULLING's instance path in `crates/thrum-render` is not used or changed. SCENE-VIEWS's mirror
+and shadow views are used as they stand: if a far instance cannot be drawn in one without changing SCENE-VIEWS,
+write the proposal in the log and end `BLOCKED`. FAUNA WP1 already samples less often at distance, which is where
+the mid tier starts. The count of device cases can only fall, so what a device alone shows here is judged in WP3.1
+and WP3.2, and WP3.6's tests need no device.
 
 ## WP4 Each device skins the way that measured fastest for it
 
 `DeviceRecipe` and the capability record in `crates/thrum-render/src/capabilities` are how a path is selected,
-and CULLING's WP2 is the pattern for a default that follows two measured runs. WP4.5's rows are taken first,
-because they set each device's default, and WP4.1 and WP4.2 are captured after it. The skinned-motion device case
-is extended in place and renamed so its name holds `skinning_paths`, which WP4.4's check looks for, and its row
-in `.config/device-tests.tsv` follows the rename.
+and CULLING's WP2 is the pattern for a default that follows two measured runs. This work package adds the
+clearing's views take: several near and mid animals, each in the main view, reflected in the pool and casting a
+shadow in both. FAUNA WP1's mirror shot (`Shot::Mirror` in `examples/clearing/src/main.rs`) stays as it is, one
+animal in the mirror alone with shadows off, because that module's inspection uses it. WP4.5's rows are taken
+first, because they set each device's default, and WP4.1 and WP4.2 are captured after it. The skinned-motion
+device case is extended in place and renamed so its name holds `skinning_paths`, which WP4.4's check looks for,
+and its row in `.config/device-tests.tsv` follows the rename.
 
 ## WP5 A bird flaps, glides and banks from the way it is flying
 
 The bird is a winged fixture from the clearing's generator or the bird FAUNA WP2 flies, whichever has a flap loop
 and a glide on one skeleton. Its flight path is a seeded rule in the example. Taking off and landing are not part
-of this.
+of this. WP3's far tier exists by now, so the flying clips are baked into the set's pose texture here.
 
 ## WP6 A character with dense captured motion moves by motion matching
 
@@ -65,7 +78,7 @@ so the place is exact. The planner who reopens it checks them against the motion
 
 It starts after GAME-SDK WP35, which chooses the SDK's words for a frame function that reads marks and gives a
 game a rig and a locomotion set through `thrum`. This work package adds the reading under those words in
-`crates/thrum`, on the delivery the SDK's frame events already have (`crates/thrum/tests/frame_events.rs` shows
+`crates/thrum` (the package `thrum-engine`), on the delivery the SDK's frame events already have (`crates/thrum/tests/frame_events.rs` shows
 it), and changes none of WP35's words: if a word is missing or cannot carry what
 [the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end `BLOCKED`. The
 clearing's generator already authors the fixture's footfalls, which WP1's cook test compares the derived contacts
