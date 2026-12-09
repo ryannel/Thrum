@@ -207,7 +207,7 @@
     {
       "id": "WP4",
       "name": "The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there",
-      "status": "not_started",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -233,8 +233,8 @@
           "check": "python3 scripts/game_gate.py v1-game test",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -257,8 +257,8 @@
           "lock": "gpu",
           "ask": "Are these the commands `SHOWCASE` WP7.7 and WP7.8 pinned, unchanged in what they require? Which file does each edit change, and which folder does the game's watcher watch: would the clause fail if the watcher still pointed at Thrum's frozen copy under `examples/v1-game/assets`?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -278,8 +278,8 @@
           "check": "sh -c 'python3 scripts/repo_check.py && python3 scripts/test_repo_check.py && ! grep -q external_game .config/architecture.toml'",
           "ask": "Does the guard's self-test declare a game package in a scratch registry and see the guard refuse it?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -290,8 +290,8 @@
           "lock": "gpu",
           "ask": "The verifier starts its commands with `THRUM_` variables removed: does `THRUM_GAMES`, and no other, now reach them, so that a command which looked for the games repository in this run would have found none? Does the verifier, either native matrix, the Chrome capture or the web build read any file outside this repository, or call the gate? Is there any route but `THRUM_GAMES` and the gate by which a script in Thrum finds the games repository?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SPLIT/WP4/README.md",
           "verdict": "",
           "review": ""
         }
