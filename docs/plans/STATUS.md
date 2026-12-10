@@ -361,6 +361,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Heaped profile (the planner chose the name, to keep "profile" for one cell's and for the deck's)
 - A name in the glossary waits for your agreement: Weather volume (the planner chose the name, after the weather map)
 - A name in the glossary waits for your agreement: Coarse level (the CLOUDS WP43 builder chose the names, after the design's "coarse levels")
+- A name in the glossary waits for your agreement: Brick (the planner chose the field's names)
 - A name in the glossary waits for your agreement: Shown tick (the planner chose the names)
 - A name in the glossary waits for your agreement: Apron (the planner chose "apron" over "halo", "ghost cells" and "border")
 - A name in the glossary waits for your agreement: Cast width (the planner chose the name)
@@ -436,7 +437,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md)
 - Explore a forest river at sunset (SHOWCASE WP15): In Progress · [plan](SHOWCASE/PLAN.md)
-- Distant cloud banks cost one read a sample and keep their form (CLOUDS WP43): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP43-review.md)
+- CLOUDS's design: Design Ready for Review · [design](CLOUDS/DESIGN.md) · [plan](CLOUDS/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 
 ### Recently done
@@ -547,7 +548,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP11 of 35 · Blocked: Needs Access |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
-| 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP43 of 43 · In Progress |
+| 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | Design Ready for Review |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 15 · Parked |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
