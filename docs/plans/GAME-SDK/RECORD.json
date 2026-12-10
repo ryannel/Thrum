@@ -21,7 +21,10 @@
       "cost_usd": 0.656815,
       "turns": 1
     },
-    "at": "2026-12-10T10:20:43Z"
+    "at": "2026-12-10T10:20:43Z",
+    "items_owed": [
+      "WP42"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4786,6 +4789,15 @@
         "at": "2026-12-08T20:38:29Z"
       },
       "ends_stretch": true
+    },
+    "WP42": {
+      "definitions": "f635296278f48939f209e78932cfccb3edef93800518ab3da787d91a07f79f94",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main-branch check cross-target fails on 1da1c5b9dc98 (last pass 10f91fd6942f): GAME-SDK WP18 added crates/thrum/src/soun",
+        "at": "2026-12-10T11:53:46Z"
+      }
     }
   },
   "tasks": [
@@ -5009,11 +5021,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix findings.\n\nAn earlier turn on this stopped on the host.",
       "at": "2026-12-08T20:38:29Z"
+    },
+    {
+      "task": "Main-branch check cross-target fails on 1da1c5b9dc98 (last pass 10f91fd6942f): GAME-SDK WP18 added crates/thrum/src/sound/output/store.rs, which imports thrum_asset, but that dependency exists only for macos, ios and wasm32 (crates/thrum/Cargo.toml target table), while the module is gated cfg(all(feature = \"play\", not(target_arch = \"wasm32\"))) in sound/output.rs, so Linux and Windows builds fail with E0432/E0433. Log: .git/orchestrate/main-checks/cross-target/logs/20261210-122752-1da1c5b9dc98-58603-039.stderr. Plan the smallest fix that makes bash scripts/check_cross_target.sh pass again, with the store gated to the targets that have thrum_asset and its callers degrading cleanly elsewhere.",
+      "at": "2026-12-10T11:53:46Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-08T20:38:29Z"
+    "host": "claude",
+    "at": "2026-12-10T11:53:46Z"
   },
   "design_history": [
     {
