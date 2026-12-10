@@ -4,7 +4,7 @@ Characters find a way across the level, the same on every device. [Design](DESIG
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design.
+The owner approved the design on 10 December 2026. WP6 stays parked.
 
 ## Open for the user
 

@@ -4,7 +4,7 @@ Bodies move with weight, from the motion the world committed. [Design](DESIGN.md
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design.
+The owner approved the design on 10 December 2026. Every work package is in the build queue.
 
 ## Open for the user
 

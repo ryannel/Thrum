@@ -4,7 +4,7 @@ Non-player characters steer, keep together, sense and choose on the committed ti
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design.
+The owner approved the design on 10 December 2026. WP7 and WP9 stay parked.
 
 ## Open for the user
 
@@ -84,7 +84,7 @@ and where the design says the host writes a Dormant character's place, the scene
 
 ## WP7 A crowd of thousands pours toward shared goals along flow fields, in 2D and in 3D
 
-Parked beyond the owner's approval: it waits for a game with a crowd that shares goals. `examples/crowd-2d` is
+Parked: it waits for a game with a crowd that shares goals. `examples/crowd-2d` is
 SIM-2D's reference and stays as it is. The pour's 2D scene is this module's own. The ground source of each
 test is a grid or a list of nodes and edges of the test's own, so `thrum-nav` is still never a dependency. WP7.6 runs WP2.7's doorway again,
 so read that record first.
@@ -102,6 +102,6 @@ the standard order's data here with their rows and sentences.
 
 ## WP9 Thousands of distant birds, fish or insects that no rule reads swarm on the GPU
 
-Parked beyond the owner's approval: it waits for a scene that asks. EFFECT-GRAPH's `simulate` and `after-opaque`
+Parked: it waits for a scene that asks. EFFECT-GRAPH's `simulate` and `after-opaque`
 stages and its test effect are the pattern, and `thrum-water` beside `thrum-water-model` is the pattern for a
 presentation crate beside its model. The count of device-requiring test cases can only fall, so add none.

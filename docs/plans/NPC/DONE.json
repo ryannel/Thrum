@@ -4,8 +4,7 @@
     {
       "id": "WP1",
       "name": "A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "SIM-3D:WP5"
       ],
@@ -198,8 +197,7 @@
     {
       "id": "WP2",
       "name": "Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness, not a look: no two bodies overlap, none crosses a fixed edge, and every device gives the same bits. How a crowd looks is judged in WP3.",
       "items": [
         {
@@ -408,8 +406,7 @@
     {
       "id": "WP3",
       "name": "Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "NAVIGATION:WP2",
         "NAVIGATION:WP7"
@@ -463,8 +460,7 @@
     {
       "id": "WP4",
       "name": "Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for claims and choices: one holder to a spot on every device, and a record that explains a choice without the code. At the bank the animals take turns as deer drinking at a river do in Red Dead Redemption 2: some drink, the rest wait or graze nearby, and places change hands without a scrum.",
       "items": [
         {
@@ -689,8 +685,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -1016,8 +1011,7 @@
     {
       "id": "WP11",
       "name": "A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for who moves a body and what a routine holds: on every tick one mover writes each body's place, a load is never lost, and nothing an overlay does ends what the character chose, the same on every device. A print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -1248,8 +1242,7 @@
     {
       "id": "WP5",
       "name": "A character sees and hears a walker, remembers where it went and forgets in time",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for senses and memory: what is sensed, when and at what cost in rays is the same on every device. In the valley the herd notices a walker as deer notice the player in Red Dead Redemption 2: the ones that can see it first, the herd bolting together, and calm returning only after a while.",
       "items": [
         {
@@ -1444,8 +1437,7 @@
     {
       "id": "WP12",
       "name": "A guard chases what it knows: round a corner it searches from where it last saw the walker, and a shout sends the watch to that place",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for knowledge: a character goes to where it believes a thing is and never to where the thing truly is unseen, the same on every device. The behaviour is the guard's in Thief and Splinter Cell who loses the player at a corner: he runs to where he last saw them, stops, and searches from there.",
       "items": [
         {
@@ -1609,8 +1601,7 @@
     {
       "id": "WP6",
       "name": "Thousands of characters live across a large level, with effort spent near the players and the cost on record",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness, not a look: a character's tier is world state that every device agrees on, each tier runs what the design's table says and no more, and the game's own code is the same in every tier.",
       "items": [
         {
@@ -1849,7 +1840,7 @@
       "id": "WP7",
       "name": "A crowd of thousands pours toward shared goals along flow fields, in 2D and in 3D",
       "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Then it waits for a game with a crowd that shares goals, as track 10 says: reopen it when one asks.",
+      "park_reason": "It waits for a game with a crowd that shares goals, as track 10 says: reopen it when one asks. The owner approved the game AI design on 10 December 2026, so nothing else holds it.",
       "quality_bar": "Correctness, not a look: a field's costs equal a brute-force search, it becomes ready on the same tick on every device, and one field serves every character with its goals.",
       "items": [
         {
@@ -2057,8 +2048,7 @@
     {
       "id": "WP8",
       "name": "Rival craft hold a line on a course and pass each other without colliding",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "SIM-3D:WP6"
       ],
@@ -2203,7 +2193,7 @@
       "id": "WP9",
       "name": "Thousands of distant birds, fish or insects that no rule reads swarm on the GPU",
       "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Then it waits for a scene that asks for an ambient swarm, as track 10 says: reopen it when one does.",
+      "park_reason": "It waits for a scene that asks for an ambient swarm, as track 10 says: reopen it when one does. The owner approved the game AI design on 10 December 2026, so nothing else holds it.",
       "quality_bar": "The swarm moves as a school does in ABZ\u00db, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
       "items": [
         {

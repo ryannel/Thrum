@@ -4,8 +4,7 @@
     {
       "id": "WP1",
       "name": "A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "FAUNA:WP2"
       ],
@@ -154,8 +153,7 @@
     {
       "id": "WP2",
       "name": "Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "SIM-3D:WP4"
       ],
@@ -261,8 +259,7 @@
     {
       "id": "WP8",
       "name": "An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Red Dead Redemption 2's deer drinking at a river and bedding down: the head lowered and lifted with the body's weight behind it, and legs folding under the animal and unfolding in one motion, on feet that do not move. The Last of Us Part II's Ellie going into and out of a crouch on the move: one continuous change of posture with every foot planted.",
       "items": [
         {
@@ -375,8 +372,7 @@
     {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "CULLING:WP3",
         "SCENE-VIEWS:WP3"
@@ -485,8 +481,7 @@
     {
       "id": "WP4",
       "name": "Each device skins the way that measured fastest for it",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Nothing looks different: Red Dead Redemption 2's deer, as WP1 and WP3 left them, on either skinning path. The gain is the measured one.",
       "items": [
         {
@@ -574,8 +569,7 @@
     {
       "id": "WP5",
       "name": "A bird flaps, glides and banks from the way it is flying",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Red Dead Redemption 2's hawks and eagles: wingbeats that work harder in a climb, a still-winged glide, and a body that rolls into its turn.",
       "items": [
         {
@@ -647,8 +641,7 @@
     {
       "id": "WP9",
       "name": "A two-legged character has a library of captured human motion that cost nothing and may be passed on, with its licence on record",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Using 100STYLE under CC BY 4.0 is a licensing choice the owner confirms with that approval (decision 58).",
+      "status": "not_started",
       "quality_bar": "A clean retarget: each clip of the library, played alone on the two-legged fixture, reads as the captured person moving, as captured motion reads when played back raw: feet that stay where they land, no joint that flips or folds the wrong way, no limb through the body.",
       "items": [
         {
@@ -707,8 +700,7 @@
     {
       "id": "WP6",
       "name": "A two-legged character starts, stops, turns and changes pace as one continuous performance, by motion matching on the free motion library",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "The Last of Us Part II's Ellie on foot, for what motion matching itself gives: starts, stops, turns and changes of pace that flow into one another with planted feet and no visible change of clip. The performance in each clip is the library's and is not judged against the reference's actors.",
       "items": [
         {
@@ -810,8 +802,7 @@
     {
       "id": "WP10",
       "name": "A character waves and throws while it walks, puts a hand on the handle it opens, and an animal lowers its muzzle to the water wherever the bank puts it",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "The Last of Us Part II's Ellie putting a hand to a door or a workbench as she reaches it, and throwing a bottle on the move: the arm acts and the legs carry on, on planted feet. Red Dead Redemption 2's deer drinking at a river: the muzzle meets the water whatever the height of the bank.",
       "items": [
         {
@@ -897,8 +888,7 @@
     {
       "id": "WP7",
       "name": "A game hears each footfall once, from marks a clip carries",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. It then waits for GAME-SDK WP35, which chooses the SDK's words for reading marks.",
+      "status": "not_started",
       "depends_on": [
         "GAME-SDK:WP35"
       ],

@@ -4,8 +4,7 @@
     {
       "id": "WP1",
       "name": "A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "SIM-3D:WP5"
       ],
@@ -240,8 +239,7 @@
     {
       "id": "WP2",
       "name": "See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "TERRAIN:WP2"
       ],
@@ -443,8 +441,7 @@
     {
       "id": "WP7",
       "name": "A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for routes, nav areas, the query filter and nav gates: each answers as the design's mechanisms 11 to 13 say, the same on every device. The walks read as a guided animal crossing country in Red Dead Redemption 2, and at the nav gate as a townsperson there who walks up to a door, opens it and goes through without circling or stalling. The navigation overlay reads as clearly as Unreal Engine's navigation mesh view, where each area class has its own colour and a path's state can be read at a glance.",
       "items": [
         {
@@ -730,8 +727,7 @@
     {
       "id": "WP3",
       "name": "A shipped level loads its navigation tiles from the cooked store and builds none on first visit",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness, not a look: a store changes no tick and no bit of any answer, and one cook on the Mac serves the Mac, Chrome and the iPhone simulator.",
       "items": [
         {
@@ -917,8 +913,7 @@
     {
       "id": "WP4",
       "name": "A walker takes a jump, a drop and a ladder that the scene declared",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "quality_bar": "Correctness for the paths: a nav link is taken only where declared, open and attached, the same on every device. The navigation overlay shows nav links as clearly as Unreal Engine's navigation link view: a line or arc from end to end whose direction and state can be read at a glance.",
       "items": [
         {
@@ -1149,8 +1144,7 @@
     {
       "id": "WP5",
       "name": "Navigation follows terrain as it streams in ahead of a fast traveller and closes before it streams out",
-      "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "status": "not_started",
       "depends_on": [
         "CONTENT-LOOP:WP10"
       ],
@@ -1279,7 +1273,7 @@
       "id": "WP6",
       "name": "A 2D tile level answers the same path questions",
       "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Then it waits for a 2D game that asks for paths, as track 10 says: reopen it when one does.",
+      "park_reason": "It waits for a 2D game that asks for paths, as track 10 says: reopen it when one does. The owner approved the game AI design on 10 December 2026, so nothing else holds it.",
       "quality_bar": "Correctness, not a look: a 2D level walked in its plane gets the same answers from the same queries as a 3D level does, the same on every device.",
       "items": [
         {
