@@ -111,8 +111,8 @@
           "statement": "The selected deer approaches, drinks and leaves the bank, and the bird takes off, flaps and glides in ordinary and accelerated daylight. At the same held daylight hour, rain turns an approaching deer towards cover.",
           "target": "mac-metal",
           "inspect": "Run the bank scene on Mac. Inspect T2 fixed and realtime sequences at normal viewing size. 1. At gameplay distance, do the deer and bird appear to live in the scene as in the wildlife reference? 2. Do hooves stay planted through stance and the muzzle meet the water before the head rises? 3. Does the bird carry through from flap to glide, with legible wingbeats and deer strides during time-lapse? 4. From the same seeded approach at a held daylight hour, does the clear run continue to the bank while the rain run turns back towards cover with continuous footing?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP2/WP2.1.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FAUNA/WP2-review.md"
         },
@@ -121,8 +121,8 @@
           "statement": "The selected deer approaches, drinks and leaves the bank, and the bird takes off, flaps and glides in ordinary and accelerated daylight. At the same held daylight hour, rain turns an approaching deer towards cover.",
           "target": "chrome-webgpu",
           "inspect": "Run the bank scene on hardware Chrome. Inspect T2 fixed and realtime sequences at normal viewing size. 1. At gameplay distance, do the deer and bird appear to live in the scene as in the wildlife reference? 2. Do hooves stay planted through stance and the muzzle meet the water before the head rises? 3. Does the bird carry through from flap to glide, with legible wingbeats and deer strides during time-lapse? 4. From the same seeded approach at a held daylight hour, does the clear run continue to the bank while the rain run turns back towards cover with continuous footing?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP2/WP2.2.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FAUNA/WP2-review.md"
         },
@@ -131,8 +131,8 @@
           "statement": "On a seeded visit, activity, root, contacts and the displayed skeletal pose follow the committed game through a solar hold, rain onset, game pause, resume, hour jump and replay.",
           "target": "mac-metal",
           "ask": "From one seeded daylight approach, compare the clear run with rain edited at the held hour. Does rain select cover on its effective tick? In the clear run, does gait follow achieved ground distance and stance contact through a shortened step? Observe the submitted hoof and wingtip poses as game ticks advance at the held hour, then pause mid-wingbeat. Do repeated draws hold that pose, and does resume continue its phase? Jump from the clear approach to night. Does the deer select cover at the edit with its position and pose continuous into the blend? Replay the edits at a different draw cadence. At matching ticks and presentation fractions, do activity, contacts, root and the submitted joint poses match the first run?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/FAUNA/WP2/WP2.3.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/FAUNA/WP2-review.md"
         },
