@@ -18,7 +18,7 @@ use super::{
     AnalyticBankGround, BIRD_WINGTIP_JOINTS, DEER_CLIP_DRINK, DEER_CLIP_WALK, DEER_DRINK_MUZZLE,
     DEER_HEAD_JOINT, DEER_HOOF_JOINTS, DEER_HOOF_REST_XZ, DEER_JAW_JOINT, DEER_WALK_CYCLE_M,
     DEER_WALK_DURATION_S, DEER_WALK_STANCE_SWEEP_M, DeerActivity, FaunaEdit, FaunaError, FaunaFeed,
-    FaunaGround, FaunaState, ValleyFaunaGround, deer_walk_stance,
+    FaunaGround, FaunaState, ValleyFaunaGround, deer_walk_stance, same_point,
 };
 use crate::{
     ForestValley,
@@ -351,10 +351,6 @@ fn gait_against_clip(
 
 /// Visit at the held hour, drawn through the feed each tick: per-hoof slip while held, hoof
 /// clearance above the ground under it, and the drinking muzzle against the river surface.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one measured visit with its segments"
-)]
 fn visit_footing(
     seed: u64,
     hold_hour: f64,
@@ -411,7 +407,7 @@ fn visit_footing(
                 let same_hold = walking
                     && pd.hoof_contacts[hoof]
                     && d.hoof_contacts[hoof]
-                    && pd.hoof_pins[hoof] == d.hoof_pins[hoof];
+                    && same_point(pd.hoof_pins[hoof], d.hoof_pins[hoof]);
                 if !same_hold {
                     continue;
                 }
@@ -496,7 +492,6 @@ pub fn run(
     run_inner(output, fauna_store_path, forest_binding).map_err(FaunaError::new)
 }
 
-#[expect(clippy::too_many_lines, reason = "the WP2.3 sequence in order")]
 fn run_inner(
     output: &Path,
     fauna_store_path: &Path,

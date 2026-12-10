@@ -226,7 +226,7 @@ fn feed_draws_the_state_committed_at_the_presented_tick() {
         sim.step(&[]).expect("step");
         feed.publish(fauna_of(&mut sim));
     }
-    let time = |tick: u64| thrum_render::contribution::EffectTime {
+    let time = |tick: u64| EffectTime {
         epoch: 1,
         timeline: 0,
         tick,

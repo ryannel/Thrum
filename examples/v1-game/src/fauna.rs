@@ -928,7 +928,8 @@ impl FaunaState {
         let mut out = [None; MAX_LIMB_REACHES];
         for (hoof, slot) in out.iter_mut().enumerate() {
             let (pin, weight) = if p1.pin_weights[hoof] > 0.0 {
-                let from = if p0.pin_weights[hoof] > 0.0 && p0.hoof_pins[hoof] == p1.hoof_pins[hoof]
+                let from = if p0.pin_weights[hoof] > 0.0
+                    && same_point(p0.hoof_pins[hoof], p1.hoof_pins[hoof])
                 {
                     p0.pin_weights[hoof]
                 } else {
@@ -1503,11 +1504,9 @@ fn resolve_hoof_pins(
             .filter(|from| from.clip_index == DEER_CLIP_WALK)
         {
             let from_stance = deer_walk_stance(from.seconds);
-            for hoof in 0..4 {
-                curr.hoof_contacts[hoof] = from_stance[hoof].is_some();
-                if let Some(p) =
-                    prev.filter(|p| p.pin_weights[hoof] > 0.0 && from_stance[hoof].is_some())
-                {
+            for (hoof, stance) in from_stance.iter().enumerate() {
+                curr.hoof_contacts[hoof] = stance.is_some();
+                if let Some(p) = prev.filter(|p| p.pin_weights[hoof] > 0.0 && stance.is_some()) {
                     curr.hoof_pins[hoof] = p.hoof_pins[hoof];
                     curr.pin_weights[hoof] = (1.0 - curr.blend).clamp(0.0, 1.0);
                 }
@@ -1665,14 +1664,14 @@ fn body_on_ground(ground: &dyn FaunaGround, xz: [f32; 2], yaw: f32) -> (f32, f32
         let [x, z] = model_to_world_xz(&endpoint, DEER_HOOF_REST_XZ[hoof]);
         ground.ground_sample(x, z).0
     };
-    let hind = 0.5 * (height(0) + height(1));
-    let fore = 0.5 * (height(2) + height(3));
+    let hind = f32::midpoint(height(0), height(1));
+    let fore = f32::midpoint(height(2), height(3));
     let span = DEER_HOOF_REST_XZ[2][0] - DEER_HOOF_REST_XZ[0][0];
     let pitch = ((fore - hind) / span)
         .atan()
         .clamp(-DEER_MAX_PITCH, DEER_MAX_PITCH);
     // The root sits midway between the fore and hind hooves (`x = 0`).
-    (0.5 * (fore + hind), pitch)
+    (f32::midpoint(fore, hind), pitch)
 }
 
 fn place_body(ground: &dyn FaunaGround, curr: &mut DeerEndpoint) {
@@ -1697,3 +1696,8 @@ pub mod witness;
 
 #[cfg(test)]
 mod tests;
+
+/// Whether two held points are the same committed point, bit for bit.
+pub(crate) fn same_point(a: [f32; 3], b: [f32; 3]) -> bool {
+    a.map(f32::to_bits) == b.map(f32::to_bits)
+}

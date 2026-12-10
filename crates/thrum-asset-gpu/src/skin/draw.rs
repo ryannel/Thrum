@@ -588,7 +588,7 @@ impl Instance {
         self.upload(
             queue,
             &mut poses,
-            key,
+            &key,
             visible.main && !frame.history_reset,
             stats,
         );
@@ -598,7 +598,7 @@ impl Instance {
         &self,
         queue: &wgpu::Queue,
         poses: &mut Poses,
-        key: PoseKey,
+        key: &PoseKey,
         may_continue: bool,
         stats: &mut AnimationStats,
     ) {
@@ -617,6 +617,7 @@ impl Instance {
             queue.write_buffer(&self.storage, 0, bytemuck::bytes_of(&header));
             poses.header = Some(header);
         }
+        let key = *key;
         let old_key = if valid {
             poses.history.key.unwrap_or(key)
         } else {
