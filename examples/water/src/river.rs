@@ -313,10 +313,6 @@ pub fn build_fall(
     build_selection(wind, draw_water, store, true, true)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "assembles the river scene controls and water contribution"
-)]
 fn build_selection(
     wind: Wind,
     draw_water: bool,
@@ -349,8 +345,6 @@ fn build_selection(
             &loaded,
         ));
     }
-    let [low, high] = files[0].gauge_range();
-    let spring_samples = files[0].gauges();
     let fall = falls.then(|| FallViews::new(&files[0], &map)).transpose()?;
     let map = Arc::new(Mutex::new(map));
     let spectrum = thrum_sea_model::Spectrum::build(&forcing)?;
@@ -409,6 +403,103 @@ fn build_selection(
     };
     let query = water.query_mailbox().expect("river queries");
     let report = water.report();
+    let game = selection_game(&map, &files[0], fall, flow)?;
+    let terrain = scenery(map.lock().expect("river map").bed());
+    let material = crate::island::island_material(0.0);
+    let (game, _) =
+        game.with_meshes_and_texture_lease(terrain, Some(("river island", &material)), &[])?;
+    let (game, floats) = crate::floating::install_river_floats(
+        game,
+        Arc::clone(&map),
+        &water,
+        fallback,
+        wind,
+        follow,
+    );
+    let game = if draw_water {
+        game.with_sun_path(water.sun_path_provider())
+            .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
+    } else {
+        game
+    };
+    Ok(Scene {
+        game,
+        report,
+        map,
+        files,
+        query,
+        foam,
+        wake,
+        floats,
+    })
+}
+
+/// The river selection's controls over the smallest world that shows what they do.
+pub struct ControlsWorld {
+    /// The selection's controls and update, drawing only the water.
+    pub game: SkyGame,
+    /// Latest water resource report.
+    pub report: crate::SharedReport,
+    /// The shared map the controls edit.
+    pub map: crate::SharedMap,
+    /// Queries and replies on the submitted water.
+    pub query: thrum_water::query::QueryMailbox,
+    /// Submitted river whitewater and control over chart-loss births.
+    pub foam: (thrum_water::foam::Tap, thrum_water::foam::Input),
+}
+
+/// Build the river selection's controls and update over its solved stream, lake and sea, with
+/// flow bands, foam and body queries, and none of the scenery, floats, caustics or underwater
+/// view the controls leave alone. Its pipelines are a fraction of the full selection's, so a
+/// proof of the controls compiles little on a cold shader cache.
+/// # Errors
+/// Returns invalid terrain, river files, water or controls.
+/// # Panics
+/// Panics if the water map lock is poisoned or its bounded controls fail.
+pub fn build_controls_world(store: Option<&Path>) -> Result<ControlsWorld, Box<dyn Error>> {
+    let mut forcing = crate::channel::forcing(Wind::Calm);
+    forcing.wind_direction = 0.42;
+    let (mut map, files) = map_selection(&forcing, store, false)?;
+    map.set_flow_bands(Some(
+        thrum_water_model::FlowBands::new(thrum_water_model::FlowBandsProfile::default())
+            .map_err(|error| model_error(&error))?,
+    ));
+    let map = Arc::new(Mutex::new(map));
+    let spectrum = thrum_sea_model::Spectrum::build(&forcing)?;
+    let mut profile = crate::profile(&spectrum);
+    profile.query = Some(thrum_water::query::QueryLimits {
+        points: 24,
+        max_age: 8,
+    });
+    let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?;
+    let (z, x) = forcing.wind_direction.sin_cos();
+    let wind = glam::DVec2::new(x, z) * forcing.wind_speed;
+    let input = water.enable_foam(wind.as_vec2().to_array())?;
+    let foam = (water.tap_foam(), input);
+    let query = water.query_mailbox().expect("river queries");
+    let report = water.report();
+    let game = selection_game(&map, &files[0], None, true)?
+        .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
+    Ok(ControlsWorld {
+        game,
+        report,
+        map,
+        query,
+        foam,
+    })
+}
+
+/// The river selection's typed controls and the update that applies their values to the map and
+/// the sky each tick. Every river scene, and the controls proof's small world, runs this path.
+fn selection_game(
+    map: &crate::SharedMap,
+    spring: &RiverFile,
+    fall: Option<FallViews>,
+    flow: bool,
+) -> Result<SkyGame, Box<dyn Error>> {
+    let falls = fall.is_some();
+    let [low, high] = spring.gauge_range();
+    let spring_samples = spring.gauges();
     let mut controls = Controls::new();
     let river_enabled = controls.toggle("river.enabled", "Rivers", true)?;
     let flow_bands = controls.toggle("river.flow_bands", "Flow bands", flow)?;
@@ -449,7 +540,7 @@ fn build_selection(
         .default(165.0)
         .add()?;
     let solar = crate::settings::solar_time(&mut controls)?;
-    let stage_map = Arc::clone(&map);
+    let stage_map = Arc::clone(map);
     let initial = fall.as_ref().map_or(VIEWS[0].1, |fall| fall.cameras[0]);
     let previous = std::cell::Cell::new(None::<(usize, bool)>);
     let epoch = std::cell::Cell::new(0_u64);
@@ -508,34 +599,7 @@ fn build_selection(
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_nanos(16_666_667))?;
-    let terrain = scenery(map.lock().expect("river map").bed());
-    let material = crate::island::island_material(0.0);
-    let (game, _) =
-        game.with_meshes_and_texture_lease(terrain, Some(("river island", &material)), &[])?;
-    let (game, floats) = crate::floating::install_river_floats(
-        game,
-        Arc::clone(&map),
-        &water,
-        fallback,
-        wind,
-        follow,
-    );
-    let game = if draw_water {
-        game.with_sun_path(water.sun_path_provider())
-            .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
-    } else {
-        game
-    };
-    Ok(Scene {
-        game,
-        report,
-        map,
-        files,
-        query,
-        foam,
-        wake,
-        floats,
-    })
+    Ok(game)
 }
 
 fn river_camera(fall: Option<&FallViews>, view: usize, pan: f32, walk: f32) -> Camera {

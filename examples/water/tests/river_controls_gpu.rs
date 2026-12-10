@@ -1,4 +1,8 @@
 //! River typed controls, parameter file round-trip, and live edits without rebuilds or foam resets.
+//!
+//! The live-edit case runs the river selection's own controls over its small world
+//! (`river::build_controls_world`): no cook, scenery, floats, caustics or underwater view, so a
+//! cold Metal shader cache compiles 40 pipelines rather than the full selection's 62.
 #[cfg(target_os = "macos")]
 mod support;
 
@@ -127,185 +131,185 @@ fn gpu_query_points(
     answers.points
 }
 
+/// The controls change no output size, so the smallest frame that runs every pass will do.
+#[cfg(target_os = "macos")]
+const EXTENT: [u32; 2] = [64, 36];
+
 thrum_test_support::macos_gpu_test! {
 fn river_controls_preserve_pipelines_resources_and_foam() {
     use std::time::Duration;
-    use water_scene::{island::Wind, river};
+    use water_scene::river;
 
     let name = "river_controls_preserve_pipelines_resources_and_foam";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };
-    support::island::with_cooked_island(name, || {
-        let store = support::river_store();
-        let scene = river::build(Wind::Calm, true, Some(&store)).expect("river scene");
-        let map = scene.map;
-        let query = scene.query;
-        let (foam_tap, _) = scene.foam.expect("river foam tap");
-        let (riffle_pt, riffle_body, lake_pt, sea_pt) =
-            find_test_points(&map.lock().expect("river map"));
-        let game = scene.game.with_fixed_update_endpoint(|_, _| {});
-        let mut fixture = support::Fixture::from_game(&gpu, [160, 90], game, scene.report);
-        fixture.parameters(r#"{"camera.river":4,"sun.elevation":48}"#);
-        fixture.warm_cooked();
-
-        let mut clock = 0.0;
-        for _ in 0..12 {
-            clock += 1.0 / 30.0;
-            fixture.frame_without_timings(clock);
-        }
-        let before_pipelines = fixture
-            .host
-            .pipeline_creation_count()
-            .expect("creation counters");
-        let before_resources = fixture.report.lock().expect("report").resources.clone();
-        let witness = foam_tap.latest().expect("river foam witness");
-        let foam_total = |fixture: &support::Fixture| -> f64 {
-            let stocks = support::foam_stocks(fixture, &witness);
-            stocks
-                .iter()
-                .map(|cell| f64::from(cell[0] + cell[1] + cell[2]))
-                .sum()
-        };
-        let initial_foam = foam_total(&fixture);
-        assert!(
-            initial_foam > 1.0,
-            "stream foam must accumulate before live control edits: {initial_foam}"
-        );
-
-        // Load the saved parameter file: all typed river controls apply cleanly.
-        fixture.parameters(include_str!("../river.params.json"));
+    let store = support::river_store();
+    let world = river::build_controls_world(Some(&store)).expect("river controls world");
+    let map = world.map;
+    let query = world.query;
+    let (foam_tap, _) = world.foam;
+    let (riffle_pt, riffle_body, lake_pt, sea_pt) =
+        find_test_points(&map.lock().expect("river map"));
+    let game = world.game.with_fixed_update_endpoint(|_, _| {});
+    let mut fixture = support::Fixture::from_game(&gpu, EXTENT, game, world.report);
+    // Six frames build the stream's foam far above the edits' floor.
+    let mut clock = 0.0;
+    for _ in 0..6 {
         clock += 1.0 / 30.0;
         fixture.frame_without_timings(clock);
-        assert!(map.lock().expect("river map").rivers_enabled());
-        assert!(map.lock().expect("river map").flow_bands_enabled());
+    }
+    let before_pipelines = fixture
+        .host
+        .pipeline_creation_count()
+        .expect("creation counters");
+    let before_resources = fixture.report.lock().expect("report").resources.clone();
+    let witness = foam_tap.latest().expect("river foam witness");
+    let foam_total = |fixture: &support::Fixture| -> f64 {
+        let stocks = support::foam_stocks(fixture, &witness);
+        stocks
+            .iter()
+            .map(|cell| f64::from(cell[0] + cell[1] + cell[2]))
+            .sum()
+    };
+    let initial_foam = foam_total(&fixture);
+    assert!(
+        initial_foam > 1.0,
+        "stream foam must accumulate before live control edits: {initial_foam}"
+    );
 
-        // Move the stream's flow and lake's level: nothing rebuilds and foam is not reset.
-        for edit in [
-            r#"{"spring.stage":0.85,"lake.stage":0.85}"#,
-            r#"{"spring.stage":0.25,"lake.stage":0.15}"#,
-            r#"{"spring.stage":0.65,"lake.stage":0.60}"#,
-        ] {
-            fixture.parameters(edit);
-            clock += 1.0 / 30.0;
-            fixture.frame_without_timings(clock);
-            let foam_now = foam_total(&fixture);
-            assert!(
-                foam_now > initial_foam * 0.25,
-                "moving stream flow or lake stage reset foam: {foam_now} vs {initial_foam}"
-            );
-            assert_eq!(
-                fixture.host.pipeline_creation_count(),
-                Some(before_pipelines),
-                "moving stream flow or lake stage rebuilt pipelines"
-            );
-            assert_eq!(
-                fixture.report.lock().expect("report").resources,
-                before_resources,
-                "moving stream flow or lake stage rebuilt resources"
-            );
-        }
+    // Load the saved parameter file: all typed river controls apply cleanly.
+    fixture.parameters(include_str!("../river.params.json"));
+    clock += 1.0 / 30.0;
+    fixture.frame_without_timings(clock);
+    assert!(map.lock().expect("river map").rivers_enabled());
+    assert!(map.lock().expect("river map").flow_bands_enabled());
 
-        // Toggle flow bands off: CPU gains and GPU body queries must both drop flow bands.
-        fixture.parameters(r#"{"river.flow_bands":false}"#);
+    // Move the stream's flow and lake's level: nothing rebuilds and foam is not reset.
+    for edit in [
+        r#"{"spring.stage":0.85,"lake.stage":0.85}"#,
+        r#"{"spring.stage":0.25,"lake.stage":0.15}"#,
+        r#"{"spring.stage":0.65,"lake.stage":0.60}"#,
+    ] {
+        fixture.parameters(edit);
         clock += 1.0 / 30.0;
         fixture.frame_without_timings(clock);
-        let calm_level = {
-            let guard = map.lock().expect("river map");
-            assert!(!guard.flow_bands_enabled());
-            assert_eq!(guard.flow_gains(riffle_body, riffle_pt), [0.0, 0.0]);
-            guard.sample(riffle_pt).expect("riffle still wet").row.level
-        };
-        assert_eq!(
-            fixture.report.lock().expect("report").flow_bands_ran,
-            Some(false)
-        );
-        let answers_no_flow = gpu_query_points(&mut fixture, &query, &[riffle_pt]);
+        let foam_now = foam_total(&fixture);
         assert!(
-            answers_no_flow[0].surface.wet
-                && (answers_no_flow[0].surface.sample.height - calm_level).abs() < 2e-3,
-            "disabling river.flow_bands must suppress flow-band height in GPU body queries: got {} vs calm {}",
-            answers_no_flow[0].surface.sample.height,
-            calm_level
+            foam_now > initial_foam * 0.25,
+            "moving stream flow or lake stage reset foam: {foam_now} vs {initial_foam}"
         );
-
-        fixture.parameters(r#"{"river.flow_bands":true}"#);
-        clock += 1.0 / 30.0;
-        fixture.frame_without_timings(clock);
-        assert!(map.lock().expect("river map").flow_bands_enabled());
-        assert_eq!(
-            fixture.report.lock().expect("report").flow_bands_ran,
-            Some(true)
-        );
-
-        // Toggle river.enabled off: river queries become dry while Lake (1) and Sea (0) stay wet.
-        fixture.parameters(r#"{"river.enabled":false}"#);
-        clock += 1.0 / 30.0;
-        fixture.frame_without_timings(clock);
-        {
-            let guard = map.lock().expect("river map");
-            assert!(!guard.rivers_enabled());
-            assert!(guard.sample(riffle_pt).is_none(), "disabled river must be dry");
-            assert_eq!(
-                guard.sample(lake_pt).map(|s| s.body),
-                Some(1),
-                "Island lake must remain wet when river.enabled is false"
-            );
-            assert_eq!(
-                guard.sample(sea_pt).map(|s| s.body),
-                Some(0),
-                "Sea must remain wet when river.enabled is false"
-            );
-        }
-        let answers_off = gpu_query_points(&mut fixture, &query, &[riffle_pt, lake_pt, sea_pt]);
-        assert!(
-            !answers_off[0].surface.wet,
-            "GPU query on disabled river must be dry"
-        );
-        assert!(
-            answers_off[1].surface.wet,
-            "GPU query on Island lake must stay wet"
-        );
-        assert!(
-            answers_off[2].surface.wet,
-            "GPU query on Sea must stay wet"
-        );
-
-        fixture.parameters(r#"{"river.enabled":true}"#);
-        clock += 1.0 / 30.0;
-        fixture.frame_without_timings(clock);
-        assert!(map.lock().expect("river map").rivers_enabled());
-        assert!(
-            map.lock().expect("river map").sample(riffle_pt).is_some(),
-            "re-enabled river must be wet again"
-        );
-        let answers_on = gpu_query_points(&mut fixture, &query, &[riffle_pt]);
-        assert!(
-            answers_on[0].surface.wet,
-            "GPU query on re-enabled river must be wet"
-        );
-
-        // Solar time moves cleanly from dawn through noon to night.
-        for hour in [6.5_f32, 12.0, 18.5, 0.0] {
-            fixture.parameters(&format!(r#"{{"sky.solar_time":{hour}}}"#));
-            clock += 1.0 / 30.0;
-            fixture
-                .host
-                .advance_without_rendering(Duration::from_secs_f64(clock))
-                .expect("advance solar time");
-        }
-        fixture.frame_without_timings(clock + 1.0 / 30.0);
-
         assert_eq!(
             fixture.host.pipeline_creation_count(),
             Some(before_pipelines),
-            "typed river controls must not rebuild pipelines"
+            "moving stream flow or lake stage rebuilt pipelines"
         );
         assert_eq!(
             fixture.report.lock().expect("report").resources,
             before_resources,
-            "typed river controls must not rebuild water resources"
+            "moving stream flow or lake stage rebuilt resources"
         );
-    });
+    }
+
+    // Toggle flow bands off: CPU gains and GPU body queries must both drop flow bands.
+    fixture.parameters(r#"{"river.flow_bands":false}"#);
+    clock += 1.0 / 30.0;
+    fixture.frame_without_timings(clock);
+    let calm_level = {
+        let guard = map.lock().expect("river map");
+        assert!(!guard.flow_bands_enabled());
+        assert_eq!(guard.flow_gains(riffle_body, riffle_pt), [0.0, 0.0]);
+        guard.sample(riffle_pt).expect("riffle still wet").row.level
+    };
+    assert_eq!(
+        fixture.report.lock().expect("report").flow_bands_ran,
+        Some(false)
+    );
+    let answers_no_flow = gpu_query_points(&mut fixture, &query, &[riffle_pt]);
+    assert!(
+        answers_no_flow[0].surface.wet
+            && (answers_no_flow[0].surface.sample.height - calm_level).abs() < 2e-3,
+        "disabling river.flow_bands must suppress flow-band height in GPU body queries: got {} vs calm {}",
+        answers_no_flow[0].surface.sample.height,
+        calm_level
+    );
+
+    fixture.parameters(r#"{"river.flow_bands":true}"#);
+    clock += 1.0 / 30.0;
+    fixture.frame_without_timings(clock);
+    assert!(map.lock().expect("river map").flow_bands_enabled());
+    assert_eq!(
+        fixture.report.lock().expect("report").flow_bands_ran,
+        Some(true)
+    );
+
+    // Toggle river.enabled off: river queries become dry while Lake (1) and Sea (0) stay wet.
+    fixture.parameters(r#"{"river.enabled":false}"#);
+    clock += 1.0 / 30.0;
+    fixture.frame_without_timings(clock);
+    {
+        let guard = map.lock().expect("river map");
+        assert!(!guard.rivers_enabled());
+        assert!(guard.sample(riffle_pt).is_none(), "disabled river must be dry");
+        assert_eq!(
+            guard.sample(lake_pt).map(|s| s.body),
+            Some(1),
+            "Island lake must remain wet when river.enabled is false"
+        );
+        assert_eq!(
+            guard.sample(sea_pt).map(|s| s.body),
+            Some(0),
+            "Sea must remain wet when river.enabled is false"
+        );
+    }
+    let answers_off = gpu_query_points(&mut fixture, &query, &[riffle_pt, lake_pt, sea_pt]);
+    assert!(
+        !answers_off[0].surface.wet,
+        "GPU query on disabled river must be dry"
+    );
+    assert!(
+        answers_off[1].surface.wet,
+        "GPU query on Island lake must stay wet"
+    );
+    assert!(
+        answers_off[2].surface.wet,
+        "GPU query on Sea must stay wet"
+    );
+
+    fixture.parameters(r#"{"river.enabled":true}"#);
+    clock += 1.0 / 30.0;
+    fixture.frame_without_timings(clock);
+    assert!(map.lock().expect("river map").rivers_enabled());
+    assert!(
+        map.lock().expect("river map").sample(riffle_pt).is_some(),
+        "re-enabled river must be wet again"
+    );
+    let answers_on = gpu_query_points(&mut fixture, &query, &[riffle_pt]);
+    assert!(
+        answers_on[0].surface.wet,
+        "GPU query on re-enabled river must be wet"
+    );
+
+    // Solar time moves cleanly from dawn through noon to night.
+    for hour in [6.5_f32, 12.0, 18.5, 0.0] {
+        fixture.parameters(&format!(r#"{{"sky.solar_time":{hour}}}"#));
+        clock += 1.0 / 30.0;
+        fixture
+            .host
+            .advance_without_rendering(Duration::from_secs_f64(clock))
+            .expect("advance solar time");
+    }
+    fixture.frame_without_timings(clock + 1.0 / 30.0);
+
+    assert_eq!(
+        fixture.host.pipeline_creation_count(),
+        Some(before_pipelines),
+        "typed river controls must not rebuild pipelines"
+    );
+    assert_eq!(
+        fixture.report.lock().expect("report").resources,
+        before_resources,
+        "typed river controls must not rebuild water resources"
+    );
 }
 }
