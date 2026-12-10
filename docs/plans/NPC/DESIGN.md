@@ -134,21 +134,29 @@ it, so no game has to:
 | Order | Pass | Why it stands here |
 |---|---|---|
 | 1 | Tiers | Every later pass skips the Dormant and stretches its interval by the tier |
-| 2 | Senses | Percepts are renewed before anything decides on them |
-| 3 | Think | Scores on this tick's percepts |
-| 4 | Act | Runs the step of the choice made this tick (mechanism 11) |
-| 5 | Routes, which is NAVIGATION's and the host's | Serves the goal a step or a rule set this tick |
-| 6 | Steer | Walks to this tick's corner |
-| 7 | Avoid | Corrects this tick's wanted velocity |
-| 8 | Move, the game's rule or the host's standard one | Moves by the final intent |
+| 2 | Neighbours | Gathers each group's lists after the tiers have cut a Reduced character's list and taken the Dormant out of every list, and before the proximity sense, steering and avoidance read them |
+| 3 | Senses | Percepts are renewed before anything decides on them |
+| 4 | Think | Scores on this tick's percepts |
+| 5 | Act | Runs the step of the choice made this tick (mechanism 11) |
+| 6 | Routes, which is NAVIGATION's and the host's | Serves the goal a step or a rule set this tick |
+| 7 | Steer | Walks to this tick's corner |
+| 8 | Avoid | Corrects this tick's wanted velocity |
+| 9 | Walk, the game's movement rule or the host's standard one | Moves by the final intent |
 
 `thrum-npc` gives this as data: for each pass, the passes it must follow and one sentence saying what goes
 wrong when it does not, such as "avoidance before steering corrects last tick's wanted velocity, so every
-character lags its goal by a tick". A host uses it twice. It places all the passes in this order from one
+character lags its goal by a tick", or "senses before the neighbour pass read last tick's lists, so a character
+senses and steers round bodies where they were". A host uses it twice. It places all the passes in this order from one
 declaration, and it refuses, before the first tick, a list written by hand that breaks the order, with that
-sentence. A pass may be left out, and the same data says what needs each: a group that declares avoidance needs
-the avoid pass, a character with senses the sense pass, a choice the think pass, a routine the act pass. A game
-that means to break the order says so for that pass, and the host then lets it stand.
+sentence. A pass may be left out, and the same data says what needs each: a group needs the neighbour pass, a
+group that declares avoidance the avoid pass, a character with senses the sense pass, a choice the think pass, a
+routine the act pass. So the gather is a pass with a name of its own and is folded into no other: a scene that
+leaves the senses out keeps its neighbour lists. A game that means to break the order says so for that pass, and
+the host then lets it stand.
+
+The flow-field settle (mechanism 7) and the course kernel (mechanism 8) are built on request and are not in
+this order yet. Each joins it, with its row, its sentence and what needs it, in the work package that builds it,
+WP7 and WP8.
 
 ### 2. Steering
 
@@ -453,10 +461,26 @@ it ends, and ends in exactly one of four ways:
 | **Timed out** | Its time limit passed. Any step and any routine may have one |
 | **Interrupted** | Something outside ended it: the character chose again, a rule started another routine on it, or it despawned |
 
-**Whatever a step took, its ending gives back, whichever ending it is.** A begun step ends exactly once. The
-engine's steps release the spot they claimed, drop the route they asked for, and clear the activity, the look
-and the steering they set. A game's own step gets the ending and does the same for what it took. This one
-rule is why a routine is the engine's and not a pattern in a guide.
+**Whatever a step took, its ending gives back, whichever ending it is, but for a spot it reached.** A begun
+step ends exactly once. The engine's steps drop the route they asked for and clear the activity, the look and
+the steering they set. A game's own step gets the ending and does the same for what it took. This one rule is
+why a routine is the engine's and not a pattern in a guide.
+
+**A claimed spot is the one thing that outlives its step, and the routine holds it.** The character drinks at
+the spot in the steps after the one that claimed it, so the claim has to last through them:
+
+- When "claim a spot and go to it" fails, times out or is interrupted, its ending releases the spot, as it
+  gives back everything else.
+- When it succeeds, the claim passes to the routine the step is written in, which is the list that step is
+  in, whether directly, among "the first that can" or alongside. That routine holds the spot until a "leave the
+  spot" step of its own, or until the routine itself ends, as succeeded, failed, timed out or interrupted.
+  Either way the spot is released in that tick. So a bark in the middle of a drink frees the spot, and a
+  routine that forgets its "leave the spot" still frees it at its end.
+- A routine used as a step gives back the spot it holds when it ends, so a spot that later steps of the outer
+  routine use is claimed in the outer routine.
+- A routine holds one spot at a time: a claiming step that succeeds while its routine holds another releases
+  the other. When a claim ends from outside (mechanism 4: the owner despawned, was disabled or had its spots
+  closed) the routine holds nothing from then, and "leave the spot" with nothing held succeeds.
 
 **The engine's steps** are data, with no code of the game's: go to a place, an entity, the choice's target or a
 spot; claim a spot with a tag, go to it and stand on it facing its way; leave the spot held; wait for a time;
@@ -474,9 +498,11 @@ since it last ran, and answers running, succeeded or failed. It may name a secon
 
 - **One after another.** The list itself. The first step that fails or times out ends the routine that way.
 - **A routine as a step**, so a sweep is written once and used inside a search. It may repeat a number of
-  times or until it fails.
+  times or until it fails. Repeating until it fails is a way to stop and not an error: the form ends as
+  succeeded the first time the routine inside fails or times out.
 - **The first that can.** Several steps tried in order until one succeeds: the near spot, else the far one,
-  else wait.
+  else wait. An alternative that times out is passed over as one that fails is, and the next is tried. The
+  form fails when none succeeded, with the last one's reason.
 - **Alongside.** One step runs beside a main step and is ended with it: look at the quarry while going to it.
 
 Nesting is at most four deep, refused when the game is described. There are no conditions that re-test every
@@ -504,10 +530,13 @@ entity it is working on: its steering want, the goal it wants a route to, its ac
 claim requests, which are settled in entity order when the pass ends as mechanism 4 says. The host connects
 what is not this module's: it makes the route in NAVIGATION and gives back arrived, no way or the link
 ahead, and it copies the activity and the look to the components ANIMATION reads. A game's own steps run
-inside the pass on the same terms. So the pass runs on every core and gives the same bits.
+inside the pass on the same terms. So the pass runs on every core and gives the same bits. Routes run after
+act, so a go-to step that asks for a route in one tick reads the host's answer in the next act pass: "no way"
+ends the step a tick after it began, and the record dates the failure to that tick. That lag is the order
+working and not a defect.
 
 **What is world state.** The **cursor**: which routine, which step at each depth, the tick each began, the
-repeats left, what the step holds and the step's own small state. It is digested, restored by a rewind, sent
+repeats left, the spot each routine holds and the step's own small state. It is digested, restored by a rewind, sent
 to a joiner and saved. The routines themselves are part of the description of the game, the same on every
 machine, and are not state. **This is why a routine is a list and not a coroutine.** An `async` function or
 a generator would read better still, but its progress lives in a suspended frame that cannot be digested,
@@ -520,7 +549,8 @@ somewhere follows the rest of that route as its itinerary (mechanism 6). The ste
 again on waking, told the time since.
 
 **The record.** Mechanism 5's record gains what a character is doing: its routine, the step at each depth,
-how long the step has run against its limit, and how the last few steps and routines ended, with the reason.
+how long the step has run against its limit, the spot its routine holds, and how the last few steps and
+routines ended, with the reason.
 "Drink: at the spot, drinking, 3.2 s of 10 s" and "Search: failed at go to, no way" are lines of it. Like
 the scores, it is not world state.
 

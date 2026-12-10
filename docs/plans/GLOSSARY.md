@@ -954,8 +954,9 @@ Proposed: the planner chose the name, and it has not been through a dogfood roun
 ### Step
 
 One part of a routine, with a lifetime: it begins, runs each tick and ends exactly once, as succeeded, failed,
-timed out or interrupted, and its ending gives back what it took. A step is the engine's, such as go to or
-wait, or a function of the game's. Not a tick, and not `physics::step`. Defined in
+timed out or interrupted, and its ending gives back what it took. The one exception is a spot the step claimed
+and reached: its routine holds that until a "leave the spot" step or the routine's own end, however it ends. A
+step is the engine's, such as go to or wait, or a function of the game's. Not a tick, and not `physics::step`. Defined in
 [NPC](NPC/DESIGN.md#11-routines).
 
 - **Source** — Unreal's StateTree calls it a task, which in Thrum's documents means what an agent session is
@@ -966,7 +967,7 @@ Proposed: the planner chose the name.
 ### Standard order
 
 The one order of the engine's NPC passes in which each reads what the one before it wrote this tick: tiers,
-senses, think, act, routes, steer, avoid, move. NPC gives it as data, and the game SDK places the passes from
+neighbours, senses, think, act, routes, steer, avoid, walk. NPC gives it as data, and the game SDK places the passes from
 it and refuses a list that breaks it. Defined in
 [NPC](NPC/DESIGN.md#the-standard-order-of-the-passes).
 

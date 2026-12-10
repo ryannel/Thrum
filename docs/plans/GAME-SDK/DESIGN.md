@@ -443,7 +443,7 @@ planner before WP36 builds them.
 | Gap | What settles it | Where |
 |---|---|---|
 | 1. Multi-step behaviour is hand-rolled: a choice is one flat enum and a match, and a drink or a search sweep is timers and sub-states | `Routine` and `Step`: what a character does about its choice, as steps with a lifetime and four endings, given to an option by `scene.routine(..)`. The cursor is world state and `Why` shows it | [Characters at a glance](#characters-at-a-glance), [non-player characters](#non-player-characters) |
-| 2. Too much plumbing shows: a scene lists seven engine passes in order by hand and a wrong order fails quietly | `npc::standard()` is every pass in the standard order, in one line, with defaults for cadence, commitment, rays, tiers and the group. `npc::minds()` and `npc::bodies()` are its two halves, and the eight passes stay as names. A list written by hand that breaks the order is refused at startup with what would go wrong | [Characters at a glance](#characters-at-a-glance), [mistakes](#12-mistakes-that-explain-themselves) |
+| 2. Too much plumbing shows: a scene lists seven engine passes in order by hand and a wrong order fails quietly | `npc::standard()` is every pass in the standard order, in one line, with defaults for cadence, commitment, rays, tiers and the group. `npc::minds()` and `npc::bodies()` are its two halves, and the nine passes stay as names. A list written by hand that breaks the order is refused at startup with what would go wrong | [Characters at a glance](#characters-at-a-glance), [mistakes](#12-mistakes-that-explain-themselves) |
 | 3. Animation is a generation behind | A rig's motion source is a locomotion set or a motion database, one line of content apart, with a free library for two-legged characters; `Gesture` and `ReachFor` join `Activity`, `Stance` and `LookAt` | [Skeletal animation](#skeletal-animation) |
 | 4. Language-model characters are absent | `Advice`: what a slow source outside the tick says, asked by a rule, answered on one machine, admitted as input at a tick and read once by a rule. The engine ships no model | [Advice from outside the tick](#advice-from-outside-the-tick) |
 | The surface should read as a handful of concepts | Five words carry a character and four more are met when needed, with one example for each of the six game shapes. The three entries below it are the reference a game maker looks things up in | [Characters at a glance](#characters-at-a-glance) |
@@ -2099,7 +2099,7 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Compile | World state holds a `Vec`, a `String`, a reference, a raw float or `usize`; a content record holds a raw float | What to use: `Num`, `Text<N>`, `List<T, N>`, content, or a local setting |
 | Compile | A spawn of a `Prefab<N>` without its `N`; `keep.all` of a `Prefab<N>` into a `Kept` that does not list its `N`, or a `renamed` to such a prefab; `invert_y` on an action that is not an `Aim`; `Sprite::new` given a mesh; a field of an action map with no binding; a first scene with no default | Rust's own type error, with the SDK's note on what is missing |
 | Startup | An engine pass listed before one it must follow, such as `npc::avoid` above `npc::steer`; a pass listed twice | Both passes, what would go wrong in one sentence, and the step: move it, write `npc::standard()`, or mark it `.placed_on_purpose()` |
-| Startup | A scene declares senses, a choice, a routine, a route or a group's avoidance and lists no pass that runs it | The thing, the pass it needs, and to add the pass or write `npc::standard()` |
+| Startup | A scene declares a group, senses, a choice, a routine, a route or a group's avoidance and lists no pass that runs it | The thing, the pass it needs, and to add the pass or write `npc::standard()` |
 | Startup | A prefab whose rig has `.motion(..)` and that has neither `Steer` nor `Intent`; a rule or a control function that writes the `Intent` of a prefab that has `Steer` | The prefab, that motion matching needs to know where the body is told to go, and the line to add; or the function, and that the engine writes that `Intent` |
 | Startup | A routine nested more than four deep; an option given two routines; a routine for an option no think function of the scene scores | The routine, the option, and what to change |
 | Check | A path from the `rules` module to an adviser, or a control function that takes `Advised<T>` | That a model's answer differs between machines, and to ask with `Asks` and read with `Advised` in a rule |
@@ -3445,8 +3445,8 @@ Four more are met only by the game that needs them:
 scene.rules((thirst_grows, npc::standard().think(choose)));
 ```
 
-- **`npc::standard()` is every engine pass in the standard order**: tiers, senses, think, act, routes, steer,
-  avoid, walk. A pass with nothing to do costs nothing: a scene with no `Senses` casts no ray.
+- **`npc::standard()` is every engine pass in the standard order**: tiers, neighbours, senses, think, act,
+  routes, steer, avoid, walk. A pass with nothing to do costs nothing: a scene with no `Senses` casts no ray.
 - **Defaults.** A think function runs every half second with a commitment of 0.15 for two seconds. Senses get
   64 rays a tick. With no `scene.interest(..)` every character is Full. A character with `Steering` and no
   `Member` is in the scene's default group: ground characters, eight neighbours, reciprocal avoidance, and
@@ -3457,9 +3457,11 @@ scene.rules((thirst_grows, npc::standard().think(choose)));
   |---|---|---|
   | One line | `npc::standard().think(choose)` | Most games |
   | Two halves | `npc::minds().think(choose)`, the game's rules, `npc::bodies()` | A rule that must read this tick's choice before anything moves |
-  | Each pass | `npc::tiers, npc::sense, npc::think(choose), npc::act, nav::routes, npc::steer, npc::avoid, npc::walk` with the game's rules between | A game with a movement rule or an order of its own |
+  | Each pass | `npc::tiers, npc::neighbours, npc::sense, npc::think(choose), npc::act, nav::routes, npc::steer, npc::avoid, npc::walk` with the game's rules between | A game with a movement rule or an order of its own |
 
-  `npc::minds()` is tiers, senses, think and act, and `npc::bodies()` is routes, steer, avoid and walk. At
+  `npc::minds()` is tiers, neighbours, senses, think and act, and `npc::bodies()` is routes, steer, avoid and
+  walk. `npc::neighbours` gathers each group's neighbour lists, which the proximity sense, steering and
+  avoidance all read, so it stands after the tiers and before the senses and any scene with a group needs it. At
   every depth the scene still reads top to bottom as one tick. `.think(f)` may be written once for each
   choice enum, and the words after it (`.every(..)`, `.commit(..)`, `.now_on::<E>()`) belong to it.
   `npc::bodies().intent_only()` leaves the walk to a movement rule of the game's.
@@ -3467,13 +3469,16 @@ scene.rules((thirst_grows, npc::standard().think(choose)));
   the standard order, which is [NPC](../NPC/DESIGN.md#the-standard-order-of-the-passes)'s data. `npc::avoid`
   above `npc::steer` is refused with both names, the sentence "avoidance would correct last tick's wanted
   velocity, so every character lags its goal by a tick", and the step: move it, write `npc::standard()`, or
-  mark it `.placed_on_purpose()`. So is a scene that declares senses, a routine, a route or avoidance and
-  lists no pass for it.
+  mark it `.placed_on_purpose()`. So is a scene that declares a group, senses, a routine, a route or avoidance
+  and lists no pass for it.
 
 **A routine is what a character does about its choice.** `scene.routine(option, routine)` gives an option
 its routine. When the option wins, the routine begins. When the routine ends, the option is done and the
 character thinks again. When another option wins first, the running step is interrupted, and whatever it took
-(a spot, a route, an activity) is given back. A step may be the engine's, which is data, or a function of
+(a route, an activity, a spot it was walking to) is given back. A spot that `use_spot` claimed and reached is
+the routine's to hold through the steps after it, the drinking and the lifted head, until `leave_spot()` or
+until the routine ends, and it is given back whichever way the routine ends, an interruption included. A step
+may be the engine's, which is data, or a function of
 the game's. An option with no routine is still a rule gated on `Choice`, as before. What a routine may hold
 and why its progress is plain world state is [NPC's mechanism 11](../NPC/DESIGN.md#11-routines).
 
@@ -3647,9 +3652,9 @@ a character's place.
 
 - **The engine's passes are rules in the scene's written order**, as `physics::step` is to be, and
   `npc::standard()` writes them all in [the standard order](#characters-at-a-glance): `npc::tiers`,
-  `npc::sense`, `npc::think(f)`, `npc::act`, `nav::routes`, `npc::steer`, `npc::avoid` and `npc::walk`. They
-  are rules of the SDK's own, so the checked routes admit them by name, and what a line did is what the next
-  line sees: a goal the game's rule set above `npc::bodies()` is steered to in the same tick. A game may
+  `npc::neighbours`, `npc::sense`, `npc::think(f)`, `npc::act`, `nav::routes`, `npc::steer`, `npc::avoid` and
+  `npc::walk`. They are rules of the SDK's own, so the checked routes admit them by name, and what a line did
+  is what the next line sees: a goal the game's rule set above `npc::bodies()` is steered to in the same tick. A game may
   list them by name, and a list that breaks the order is refused at startup.
 - **A group is declared once and a character joins it by a component**, `Member::of(HERD)`. The group says who
   a member's neighbours are. A herd, a band or a squad that forms and breaks is an entity of the game's own that
@@ -3668,7 +3673,8 @@ a character's place.
 - **A routine is what a character does about its choice**: `scene.routine(option, Routine::new().then(..))`.
   Its steps are the engine's (`Step::go_to`, `use_spot`, `act`, `wait`, and the rest below) or a function of
   the game's, `Step::run(f)`, with the shape of a think function and `&mut StepRun<S>` for its own state. A
-  begun step ends once, and its ending gives back what it took. A rule starts one directly with
+  begun step ends once, and its ending gives back what it took, but for a spot `use_spot` reached, which the
+  routine holds until `leave_spot()` or its own end. A rule starts one directly with
   `routines.start(e, ROUTINE)`, which holds the choice until it ends.
 - **Senses are data, and percepts are the memory**: a `Senses` component, and `Percepts` the engine writes and
   a rule may add to.
@@ -3687,7 +3693,7 @@ scene.interest(Interest::tiers(Tiers::new().full(40.0).reduced(90.0).far(200.0))
 scene.senses(Senses::rays_per_tick(64));
 scene.rules((thirst_grows, npc::standard().think(choose).every(seconds(0.5)).commit(0.15, seconds(2.0)).now_on::<Startled>()));
 // The same, pass by pass, for a game with rules of its own between them:
-//   (thirst_grows, npc::tiers, npc::sense, npc::think(choose).., npc::act, nav::routes, npc::steer, npc::avoid, npc::walk)
+//   (thirst_grows, npc::tiers, npc::neighbours, npc::sense, npc::think(choose).., npc::act, nav::routes, npc::steer, npc::avoid, npc::walk)
 scene.routine(Doing::Drink, Routine::new()
     .then(Step::use_spot(DRINK).within(120.0).give_up_after(seconds(40)))
     .then(Step::act(DRINKING).lasting(seconds(10))).then(Step::leave_spot()));
@@ -6453,7 +6459,7 @@ headings with no items until the owner approves the track.
 
 | Work package | Gains or builds | Needs |
 |---|---|---|
-| WP35 | `npc::bodies()` and the startup check of pass order, for the passes built by then | As above |
+| WP35 | `npc::neighbours`, which its groups need and a scene writes above `npc::bodies()` until WP36 brings `npc::minds()`; `npc::bodies()`; and the startup check of pass order, for the passes built by then | As above |
 | WP36 | `npc::standard()` and `npc::minds()` with their defaults; `Routine`, `Step` and `scene.routine(..)`, with the routine shown in `Why`; the chapter of the book that opens with [characters at a glance](#characters-at-a-glance); and its three small games written with routines and one line of passes | As above. `NPC:WP10` comes before `NPC:WP6` |
 | WP40 | [Advice from outside the tick](#advice-from-outside-the-tick): asks, the adviser on one machine, advice admitted as input and held by a recording, `game.advise` in a test, and one small game whose townsperson is leaned by a scripted adviser, replayed bit for bit with the adviser absent | Its own WP36 and WP5 |
 | WP41 | A motion database as a rig's motion source, `Gesture` and `ReachFor`, and the walker library in the 3D template. The wanted motion ANIMATION reads: `npc::avoid` copies a steered character's `Intent` with its stop ahead, a control function or a rule writes `Intent` for any other, and the startup refusal of a motion-matched prefab with neither. Its proof includes one character on a route and one under a player's control function, each seen to slow before it stops | Its own WP36. `ANIMATION:WP6`, `ANIMATION:WP10` |
