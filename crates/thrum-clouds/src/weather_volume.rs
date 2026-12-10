@@ -445,7 +445,9 @@ impl WeatherVolume {
             // A coarse level's bins and formations are a few MiB even at
             // the horizon; the shared profile bytes lead each buffer.
             let cap = if interleaved.is_some() { 8 } else { 32 };
-            let bytes = limits.max_storage_buffer_binding_size.min(cap * 1024 * 1024);
+            let bytes = limits
+                .max_storage_buffer_binding_size
+                .min(cap * 1024 * 1024);
             let geometry_buffer = buffer("weather volume puff geometry", bytes);
             let job_buffer = buffer(
                 "weather volume fill regions",
