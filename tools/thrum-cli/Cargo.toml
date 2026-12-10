@@ -22,8 +22,12 @@ proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 syn = { version = "2.0.119", features = ["full", "visit"] }
 sha2 = "0.10.9"
 serde_json = "1.0.154"
-thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset" }
+thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset", features = ["audio-products"] }
 thrum-cook = { version = "=0.1.0", path = "../../crates/thrum-cook" }
+
+[dev-dependencies]
+# The sound catalog's tests open a cooked store as a game's startup does.
+thrum-engine = { version = "=0.1.0", path = "../../crates/thrum" }
 
 [lints]
 workspace = true

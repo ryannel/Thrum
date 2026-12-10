@@ -18,6 +18,18 @@ pub(super) struct Assets {
     pub(super) clips: BTreeMap<u128, Clip>,
     pub(super) tiles: BTreeMap<String, BTreeMap<String, Tile>>,
     pub(super) store: Option<PathBuf>,
+    /// The catalog's cooked sounds, by name.
+    pub(crate) sounds: Vec<String>,
+    /// The catalog's tracks, each with the layer names its `Music(..)` file lists.
+    pub(crate) tracks: Vec<(String, Vec<String>)>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Record {
+    Sheet(SheetDescription),
+    Sound { sound: String },
+    Music { music: String, layers: Vec<String> },
 }
 
 #[derive(Clone)]
@@ -66,7 +78,11 @@ impl Assets {
         let Some(raw) = module.assets().or(local.as_deref()) else {
             return Ok(Self::default());
         };
-        let records: Vec<SheetDescription> = serde_json::from_str(raw)
+        Self::read(raw, store)
+    }
+
+    pub(crate) fn read(raw: &str, store: Option<PathBuf>) -> Result<Self> {
+        let records: Vec<Record> = serde_json::from_str(raw)
             .map_err(|error| Error::invalid("asset catalog", error.to_string()))?;
         if records.is_empty() {
             return Ok(Self::default());
@@ -75,7 +91,18 @@ impl Assets {
             store,
             ..Self::default()
         };
-        for description in records {
+        for record in records {
+            let description = match record {
+                Record::Sheet(description) => description,
+                Record::Sound { sound } => {
+                    assets.sounds.push(sound);
+                    continue;
+                }
+                Record::Music { music, layers } => {
+                    assets.tracks.push((music, layers));
+                    continue;
+                }
+            };
             let ordinal = assets.sheets.len();
             let sheet = description.sheet;
             let frame = |name: String| Frame {
@@ -137,6 +164,33 @@ impl Assets {
         if !self.sheets.is_empty() && !available(self.store.as_ref()) {
             return Err(missing_store());
         }
+        self.verify_music()
+    }
+
+    /// A store cooked with other layers than the game was built with would route a layer's
+    /// volume to the wrong recording, so the game does not start.
+    #[cfg(all(feature = "sound", feature = "play", not(target_arch = "wasm32")))]
+    pub(crate) fn verify_music(&self) -> Result {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        for (track, layers) in &self.tracks {
+            if let Some(cooked) = crate::sound::output::store::cooked_layers(store, track)
+                && !crate::sound::output::layers_agree(layers, &cooked)
+            {
+                return Err(other_layers(track, layers, &cooked));
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(not(all(feature = "sound", feature = "play", not(target_arch = "wasm32"))))]
+    #[expect(
+        clippy::unused_self,
+        clippy::unnecessary_wraps,
+        reason = "only a game that plays sound from a store checks its tracks"
+    )]
+    pub(crate) fn verify_music(&self) -> Result {
         Ok(())
     }
 
@@ -175,6 +229,31 @@ fn missing_store() -> Error {
         "cooked asset store",
         "there is no cooked store for this game",
         "Run thrum run to cook the authored assets and write the catalog.",
+    )
+}
+
+/// Refuse a cooked store whose tracks have other layers than this catalog lists, as a game's startup does.
+///
+/// ```
+/// let catalog = r#"[{"music": "music/night", "layers": ["calm", "boss"]}]"#;
+/// assert!(thrum::__verify_cooked_music(catalog, std::path::Path::new("no-store")).is_ok());
+/// ```
+///
+/// # Errors
+/// T0615 names the track, the catalog's list, the store's list and the command that cooks it again.
+#[doc(hidden)]
+pub fn __verify_cooked_music(catalog: &str, store: &std::path::Path) -> Result {
+    Assets::read(catalog, Some(store.to_path_buf()))?.verify_music()
+}
+
+/// T0615: the cooked store's track has other layers than the catalog the game was built with.
+#[cfg(all(feature = "sound", feature = "play", not(target_arch = "wasm32")))]
+pub(crate) fn other_layers(track: &str, catalog: &[String], store: &[String]) -> Error {
+    Error::refused(
+        "T0615",
+        format!("music {track:?}"),
+        format!("the game was built with layers {catalog:?}, but the cooked store has {store:?}"),
+        "Cook the store and rebuild the game together with `thrum run`.",
     )
 }
 

@@ -180,6 +180,13 @@ impl Hosted {
     ) -> crate::Result<Self> {
         game.hosted = true;
         game.authority.events.clear();
+        #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
+        crate::sound::output::attach(
+            game.screen.speaker.get_mut(),
+            &assets.sounds,
+            &assets.tracks,
+            assets.store.as_deref(),
+        );
         let mut controls = game.settings_panel(true)?.controls;
         let settings_count = controls.specs().len();
         if settings_count != 0 {

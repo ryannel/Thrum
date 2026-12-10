@@ -16,6 +16,7 @@ mod match_roster;
 mod match_saves;
 mod match_world;
 mod named_commands;
+mod sound_catalog;
 mod templates;
 mod tools_page;
 mod version_match;

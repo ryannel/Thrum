@@ -21,7 +21,8 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 pinned-metal = ["play", "thrum-app/pinned-metal", "thrum-render/pinned-metal"]
-default = ["play", "ui"]
+default = ["play", "ui", "sound"]
+sound = ["dep:thrum-audio", "thrum-asset?/audio-products"]
 multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getrandom"]
 dev = ["dep:web-time", "thrum-transport?/conditioner"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
@@ -36,6 +37,7 @@ thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-fea
 sha2 = { version = "0.10.9", optional = true }
 getrandom = { version = "0.4.3", optional = true, features = ["wasm_js"] }
 thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
+thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
 smallvec = "1.16.4"
 ron = "0.12.2"
 serde = { version = "1.0.228", features = ["derive"] }

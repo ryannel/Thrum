@@ -98,6 +98,7 @@ pub(crate) struct Definition {
     pub(crate) accepts: Vec<TypeId>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) camera: Option<crate::Camera2d>,
+    pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) context: Option<crate::InputContext>,
 }
@@ -302,6 +303,16 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn camera(&mut self, camera: crate::Camera2d) {
         self.definition.camera = Some(camera);
+    }
+
+    /// Choose the music this scene starts: on entry the screen's `Screen<Music>` says it.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.music(thrum::MusicAsset::new("music/dusk", &[]));
+    /// ```
+    pub fn music(&mut self, track: crate::MusicAsset) {
+        self.definition.music = Some(track);
     }
 
     /// Choose the scene's background colour.

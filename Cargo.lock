@@ -3487,6 +3487,7 @@ dependencies = [
  "syn 2.0.119",
  "thrum-asset",
  "thrum-cook",
+ "thrum-engine",
 ]
 
 [[package]]
@@ -3600,6 +3601,7 @@ dependencies = [
  "thrum-app",
  "thrum-asset",
  "thrum-asset-gpu",
+ "thrum-audio",
  "thrum-build-id",
  "thrum-controls",
  "thrum-core",

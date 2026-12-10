@@ -6,6 +6,7 @@ use crate::frame::ui::{Interface, TestActivation, TestTarget};
 #[derive(Clone, Copy)]
 pub(super) struct SceneView {
     pub(super) camera: crate::Camera2d,
+    pub(super) music: Option<crate::MusicAsset>,
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
 }
@@ -216,6 +217,12 @@ impl TestGame {
                 camera.observe_viewport(viewport);
             }
             screen.set_value(camera);
+            if let Some(track) = view.music {
+                let mut music = screen
+                    .with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
+                music.track = track;
+                screen.set_value(music);
+            }
             self.shown_scene = Some(entry);
         } else if let Some(viewport) = viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
@@ -267,6 +274,19 @@ impl TestGame {
                 &self.authority.program.prefabs,
             ),
         )?;
+        {
+            let screen = &mut self.screen;
+            let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
+            let surroundings = screen.with_value::<crate::Mix, _>(|mix| {
+                crate::sound::surroundings(camera, &mix.cloned().unwrap_or_default())
+            });
+            let music =
+                screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
+            screen
+                .speaker
+                .get_mut()
+                .finish(state, &page, &music, surroundings);
+        }
         let saves = std::mem::take(self.screen.save_requests.get_mut());
         self.save_committed_requests(saves);
         #[cfg(feature = "multiplayer")]
@@ -578,6 +598,127 @@ impl TestScreen<'_> {
             self.key(Key::MouseLeft, true);
             self.key(Key::MouseLeft, false);
         }
+    }
+
+    /// Read the sounds this screen's pictures started since the last read, in the order said.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.screen().sounds().is_empty());
+    /// ```
+    pub fn sounds(&mut self) -> Vec<crate::PlayedSound> {
+        self.0.screen.speaker.get_mut().take_played()
+    }
+
+    /// Read each entity's sound as this screen heard it in its last picture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.screen().sounding().is_empty());
+    /// ```
+    pub fn sounding(&mut self) -> Vec<crate::SoundingEntity> {
+        self.0.screen.speaker.get_mut().sounding()
+    }
+
+    /// Read the music this screen said in its last picture, with each layer's volume.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.screen().music().track, MusicAsset::SILENCE);
+    /// ```
+    pub fn music(&mut self) -> crate::PlayingMusic {
+        self.0.screen.speaker.get_mut().music()
+    }
+
+    /// Give this screen a mix with no device, holding these cooked products by catalog name.
+    /// Products whose name ends in `.music` are tracks; the suffix is not part of the name.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().__mix(Vec::new());
+    /// ```
+    #[doc(hidden)]
+    #[cfg(feature = "sound")]
+    pub fn __mix(&mut self, products: Vec<(String, Vec<u8>)>) {
+        use crate::sound::output::{Given, Mixer, Output, Product};
+        let products = products
+            .into_iter()
+            .map(|(name, bytes)| match name.strip_suffix(".music") {
+                Some(track) => Product {
+                    name: track.to_owned(),
+                    music: true,
+                    bytes: bytes.into(),
+                },
+                None => Product {
+                    name,
+                    music: false,
+                    bytes: bytes.into(),
+                },
+            })
+            .collect();
+        let mixer = Mixer::buffer().expect("a mix with default limits");
+        self.0.screen.speaker.get_mut().output = Some(Output::new(
+            Box::new(mixer),
+            Box::new(Given(products)),
+            Vec::new(),
+        ));
+    }
+
+    /// Give this screen's mix more cooked products, as a saved file would.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().__mix(Vec::new());
+    /// game.screen().__save_products(Vec::new());
+    /// ```
+    #[doc(hidden)]
+    #[cfg(feature = "sound")]
+    pub fn __save_products(&mut self, products: Vec<(String, Vec<u8>)>) {
+        use crate::sound::output::Product;
+        if let Some(output) = &mut self.0.screen.speaker.get_mut().output {
+            output.give(
+                products
+                    .into_iter()
+                    .map(|(name, bytes)| match name.strip_suffix(".music") {
+                        Some(track) => Product {
+                            name: track.to_owned(),
+                            music: true,
+                            bytes: bytes.into(),
+                        },
+                        None => Product {
+                            name,
+                            music: false,
+                            bytes: bytes.into(),
+                        },
+                    })
+                    .collect(),
+            );
+        }
+    }
+
+    /// Pull this many 48 kHz frames from the screen's mix and read its record.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().__mix(Vec::new());
+    /// assert_eq!(game.screen().__listen(480).samples.len(), 480);
+    /// ```
+    #[doc(hidden)]
+    #[cfg(feature = "sound")]
+    pub fn __listen(&mut self, frames: usize) -> crate::sound::output::Heard {
+        let Some(output) = &mut self.0.screen.speaker.get_mut().output else {
+            return crate::sound::output::Heard::default();
+        };
+        let samples = output.pull(frames).unwrap_or_default();
+        let mut heard = output.heard();
+        heard.samples = samples;
+        heard
     }
 
     /// Read the places where a burst is visible in this picture.

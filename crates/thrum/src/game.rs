@@ -28,6 +28,8 @@ use crate::{
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
 
 mod assets;
+#[doc(hidden)]
+pub use assets::__verify_cooked_music;
 mod bindings;
 mod checked;
 #[cfg(feature = "dev")]
@@ -424,6 +426,7 @@ impl Game {
             .iter()
             .map(|scene| screen::SceneView {
                 camera: scene.camera.unwrap_or_default(),
+                music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
             })
@@ -436,6 +439,7 @@ impl Game {
                 Column::of::<crate::Transform2d>(),
                 Column::of::<crate::Shape2d>(),
                 Column::of::<crate::Sprite>(),
+                Column::of::<crate::Sound>(),
             ] {
                 if !columns
                     .iter()
@@ -449,6 +453,16 @@ impl Game {
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
+        // The SDK registers the mix for every game with sound.
+        let mut local_settings = local_settings;
+        let mix = crate::settings::Local::of::<crate::Mix>();
+        if frames
+            .iter()
+            .any(|frames| crate::frame::ScreenState::makes_sound(frames))
+            && !local_settings.iter().any(|local| local.kind == mix.kind)
+        {
+            local_settings.push(mix);
+        }
         let frame_columns: Vec<_> = frames
             .iter()
             .flatten()
@@ -646,6 +660,7 @@ fn register_picture_columns(
     for column in frame_columns.into_iter().chain([
         Column::of::<crate::Shape2d>(),
         Column::of::<crate::Sprite>(),
+        Column::of::<crate::Sound>(),
     ]) {
         if !selected.contains(&column.key) {
             let temporal = column.key == Column::of::<crate::Transform3d>().key;

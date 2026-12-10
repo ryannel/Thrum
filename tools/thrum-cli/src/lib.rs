@@ -18,6 +18,8 @@ mod template;
 mod tools_page;
 
 use args::{Action, GameCommand, Mode};
+#[doc(hidden)]
+pub use catalog::asset_catalog;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 /// Process inputs for the command pipeline.

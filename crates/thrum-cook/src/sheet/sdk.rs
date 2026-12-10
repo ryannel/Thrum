@@ -345,12 +345,15 @@ pub(super) fn prepare<'a>(
 pub(crate) fn catalog(root: &Path) -> Result<(String, bool), Box<dyn std::error::Error>> {
     let mut records = Vec::new();
     let mut directories = vec![root.to_path_buf()];
+    let mut audio = Vec::new();
     while let Some(folder) = directories.pop() {
         for entry in fs::read_dir(folder)? {
             let entry = entry?;
             let path = entry.path();
             if entry.file_type()?.is_dir() {
                 directories.push(path);
+            } else if sound::is_recording(&path) || sound::is_music(&path) {
+                audio.push(path);
             } else if super::is_sdk_description(&path) {
                 let text = fs::read_to_string(&path)?;
                 let sheet = match load(&path, &text) {
@@ -372,5 +375,244 @@ pub(crate) fn catalog(root: &Path) -> Result<(String, bool), Box<dyn std::error:
         }
     }
     records.sort_unstable_by(|a, b| a.sheet.cmp(&b.sheet));
-    Ok((serde_json::to_string(&records)?, true))
+    let sounds = match sound::records(root, audio)? {
+        Ok(sounds) => sounds,
+        Err(error) => return Ok((serde_json::to_string(&error)?, false)),
+    };
+    let mut document = serde_json::to_value(&records)?;
+    if let Some(list) = document.as_array_mut() {
+        list.extend(sounds);
+    }
+    Ok((serde_json::to_string(&document)?, true))
+}
+
+/// A game's sounds and music in the catalog: each recording that no `Music(..)` file claims is a
+/// sound, and each `Music(..)` file is a track with its layers in their order.
+mod sound {
+    use std::{
+        collections::{BTreeMap, BTreeSet},
+        path::{Path, PathBuf},
+    };
+
+    use serde_json::{Value, json};
+
+    use super::{Diagnostic, at, distance};
+
+    pub(super) fn is_recording(path: &Path) -> bool {
+        path.extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("wav") || extension.eq_ignore_ascii_case("ogg")
+            })
+    }
+
+    pub(super) fn is_music(path: &Path) -> bool {
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".music.ron"))
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename = "Music", deny_unknown_fields)]
+    struct Music {
+        #[serde(default, deserialize_with = "present")]
+        loop_from: Option<f64>,
+        #[serde(default, deserialize_with = "present")]
+        layers: Option<Vec<String>>,
+    }
+
+    /// A field written without `Some(..)`, as a game maker writes it.
+    fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+        T: serde::Deserialize<'de>,
+    {
+        T::deserialize(deserializer).map(Some)
+    }
+
+    fn logical(root: &Path, path: &Path) -> Option<String> {
+        Some(
+            path.strip_prefix(root)
+                .ok()?
+                .to_str()?
+                .replace(std::path::MAIN_SEPARATOR, "/"),
+        )
+    }
+
+    fn missing(
+        path: &Path,
+        text: &str,
+        token: &str,
+        message: String,
+        folder: &BTreeSet<String>,
+    ) -> Diagnostic {
+        let nearest = folder
+            .iter()
+            .min_by_key(|name| distance(token, name))
+            .cloned();
+        let mut diagnostic = at(path, text, token, message, nearest);
+        diagnostic.code = "T0616";
+        diagnostic
+    }
+
+    /// The catalog records, or the first mistake found.
+    pub(super) fn records(
+        root: &Path,
+        mut paths: Vec<PathBuf>,
+    ) -> Result<Result<Vec<Value>, Diagnostic>, Box<dyn std::error::Error>> {
+        paths.sort_unstable();
+        // Recordings by folder, as file names.
+        let mut folders = BTreeMap::<PathBuf, BTreeSet<String>>::new();
+        for path in paths.iter().filter(|path| is_recording(path)) {
+            if let (Some(folder), Some(name)) = (
+                path.parent(),
+                path.file_name().and_then(|name| name.to_str()),
+            ) {
+                folders
+                    .entry(folder.to_path_buf())
+                    .or_default()
+                    .insert(name.to_owned());
+            }
+        }
+        let mut claimed = BTreeSet::new();
+        let mut records = Vec::new();
+        for path in paths.iter().filter(|path| is_music(path)) {
+            let text = std::fs::read_to_string(path)?;
+            let music: Music = match ron::from_str(&text) {
+                Ok(music) => music,
+                Err(error) => {
+                    let error: ron::error::SpannedError = error;
+                    return Ok(Err(Diagnostic {
+                        code: "T0610",
+                        file: path.display().to_string(),
+                        line: error.span.start.line,
+                        column: error.span.start.col,
+                        message: error.code.to_string(),
+                        suggested_fix: None,
+                    }));
+                }
+            };
+            let folder = path.parent().unwrap_or(root);
+            let recordings = folders.get(folder).cloned().unwrap_or_default();
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.strip_suffix(".music.ron"))
+                .unwrap_or_default();
+            let track = logical(root, &folder.join(name)).ok_or("non-UTF-8 asset path")?;
+            if music
+                .loop_from
+                .is_some_and(|seconds| !seconds.is_finite() || seconds < 0.0)
+            {
+                let mut diagnostic = at(
+                    path,
+                    &text,
+                    "",
+                    format!("music {track:?} must loop from a time at or after its start"),
+                    None,
+                );
+                diagnostic.code = "T0611";
+                return Ok(Err(diagnostic));
+            }
+            let mut layers = Vec::new();
+            if let Some(list) = &music.layers {
+                if !(1..=4).contains(&list.len()) {
+                    let mut diagnostic = at(
+                        path,
+                        &text,
+                        "",
+                        format!(
+                            "music {track:?} names {} layers; a track has one to four",
+                            list.len()
+                        ),
+                        None,
+                    );
+                    diagnostic.code = "T0611";
+                    return Ok(Err(diagnostic));
+                }
+                for layer in list {
+                    if !recordings.contains(layer) {
+                        return Ok(Err(missing(
+                            path,
+                            &text,
+                            layer,
+                            format!("music {track:?} names missing layer recording {layer:?}"),
+                            &recordings,
+                        )));
+                    }
+                    let stem = Path::new(layer)
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .unwrap_or_default()
+                        .to_owned();
+                    if layers.contains(&stem) {
+                        let mut diagnostic = at(
+                            path,
+                            &text,
+                            layer,
+                            format!("music {track:?} names layer {stem:?} twice"),
+                            None,
+                        );
+                        diagnostic.code = "T0611";
+                        return Ok(Err(diagnostic));
+                    }
+                    claimed.insert(folder.join(layer));
+                    layers.push(stem);
+                }
+            } else {
+                let recording = recordings.iter().find(|recording| {
+                    Path::new(recording)
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        == Some(name)
+                });
+                let Some(recording) = recording else {
+                    let wanted = format!("{name}.ogg");
+                    let nearest = recordings
+                        .iter()
+                        .min_by_key(|candidate| distance(&wanted, candidate))
+                        .cloned();
+                    return Ok(Err(Diagnostic {
+                        code: "T0616",
+                        file: path.display().to_string(),
+                        line: 1,
+                        column: 1,
+                        message: format!(
+                            "music {track:?} has no recording named {name}.wav or {name}.ogg beside it"
+                        ),
+                        suggested_fix: nearest,
+                    }));
+                };
+                claimed.insert(folder.join(recording));
+            }
+            records.push(json!({
+                "music": track,
+                "layers": layers,
+                "loop_from": music.loop_from.unwrap_or(0.0),
+            }));
+        }
+        let mut sounds = BTreeMap::<String, PathBuf>::new();
+        for path in paths
+            .iter()
+            .filter(|path| is_recording(path) && !claimed.contains(*path))
+        {
+            let name = logical(root, &path.with_extension("")).ok_or("non-UTF-8 asset path")?;
+            if let Some(other) = sounds.insert(name.clone(), path.clone()) {
+                return Ok(Err(Diagnostic {
+                    code: "T0611",
+                    file: path.display().to_string(),
+                    line: 1,
+                    column: 1,
+                    message: format!(
+                        "sound {name:?} has two recordings, {} and {}",
+                        other.display(),
+                        path.display()
+                    ),
+                    suggested_fix: None,
+                }));
+            }
+        }
+        records.extend(sounds.into_keys().map(|name| json!({ "sound": name })));
+        Ok(Ok(records))
+    }
 }

@@ -87,6 +87,7 @@ assets!(
     TileAsset, "One tile of a cooked tile sheet.";
     TilesAsset, "The name of a cooked tile sheet.";
     EffectAsset, "One screen effect.";
+    SoundAsset, "One cooked sound.";
 );
 
 impl From<TilesAsset> for String {
@@ -362,8 +363,20 @@ impl Looks {
 /// ```
 pub struct Shown<'a, L> {
     looks: &'a RefCell<Looks>,
+    pub(crate) sounds: &'a RefCell<crate::sound::Speaker>,
     time: f32,
     kind: PhantomData<L>,
+}
+
+impl<'a, L> Shown<'a, L> {
+    pub(crate) fn new(context: &'a FrameContext<'_>) -> Self {
+        Shown {
+            looks: context.looks,
+            sounds: context.speaker,
+            time: context.frame.seconds(),
+            kind: PhantomData,
+        }
+    }
 }
 
 impl Shown<'_, Sprite> {
@@ -392,11 +405,7 @@ impl FrameArgument for Shown<'_, Sprite> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> crate::Result<Self::Item<'a>> {
-        Ok(Shown {
-            looks: context.looks,
-            time: context.frame.seconds(),
-            kind: PhantomData,
-        })
+        Ok(Shown::new(context))
     }
 }
 

@@ -241,6 +241,18 @@ impl Panel {
             .and_then(|id| SettingValue::from_control(self.controls.value(id)))
     }
 
+    /// Whether a control belongs to this screen alone, as the tools page shows it.
+    ///
+    /// ```
+    /// use thrum::__derive::Panel;
+    /// assert!(Panel::default().__local("missing").is_none());
+    /// ```
+    #[doc(hidden)]
+    pub fn __local(&self, key: &str) -> Option<bool> {
+        self.owner(key)
+            .map(|owner| matches!(owner, Owner::Local(_)))
+    }
+
     /// The caption of a declared control.
     ///
     /// ```

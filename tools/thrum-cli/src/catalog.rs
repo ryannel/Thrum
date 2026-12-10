@@ -26,7 +26,10 @@ pub(crate) struct Assets {
     cook_at_start: bool,
     legacy_store: Option<PathBuf>,
     inventory: String,
+    /// Every catalog product: sheets, sounds and music.
     sheets: Vec<String>,
+    /// Each track's layer names, as the catalog lists them.
+    tracks: Vec<(String, Vec<String>)>,
 }
 
 pub(crate) fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
@@ -98,7 +101,14 @@ impl Assets {
         let has_sheets = files(&root)?.iter().any(|path| {
             path.file_name()
                 .and_then(OsStr::to_str)
-                .is_some_and(|name| name.ends_with(".sheet.ron"))
+                .is_some_and(|name| {
+                    name.ends_with(".sheet.ron")
+                        || name.ends_with(".music.ron")
+                        || Path::new(name).extension().is_some_and(|extension| {
+                            extension.eq_ignore_ascii_case("wav")
+                                || extension.eq_ignore_ascii_case("ogg")
+                        })
+                })
         });
         if !has_sheets
             && previous
@@ -112,6 +122,7 @@ impl Assets {
                 legacy_store: None,
                 inventory: "[]".into(),
                 sheets: Vec::new(),
+                tracks: Vec::new(),
             });
         }
         let inventory = if has_sheets {
@@ -145,7 +156,26 @@ impl Assets {
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|record| record["sheet"].as_str().map(str::to_owned))
+            .filter_map(|record| {
+                ["sheet", "sound", "music"]
+                    .into_iter()
+                    .find_map(|kind| record[kind].as_str())
+                    .map(str::to_owned)
+            })
+            .collect();
+        let tracks = inventory
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|record| {
+                let layers = record["layers"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>();
+                Some((record["music"].as_str()?.to_owned(), layers))
+            })
             .collect();
         let inventory = serde_json::to_string(&inventory)?;
         fs::write(output.join("catalog.json"), &inventory)?;
@@ -157,6 +187,7 @@ impl Assets {
             legacy_store: has_sheets.then_some(store),
             inventory,
             sheets,
+            tracks,
         })
     }
 
@@ -187,10 +218,33 @@ impl Assets {
         }
         let manifest = store.load_manifest(&head)?;
         *seen = Some(head);
-        Ok(self
+        if !self
             .sheets
             .iter()
-            .all(|sheet| manifest.resolve(sheet, &[Profile::Portable]).is_some()))
+            .all(|sheet| manifest.resolve(sheet, &[Profile::Portable]).is_some())
+        {
+            return Ok(false);
+        }
+        // A rebuilt game is never handed a track whose layers are not its catalog's.
+        for (track, layers) in &self.tracks {
+            let Some(entry) = manifest.resolve(track, &[Profile::Portable]) else {
+                return Ok(false);
+            };
+            let bytes = store.map(&entry.product)?;
+            let Ok(music) = thrum_asset::audio::MusicProduct::open(&bytes) else {
+                return Ok(false);
+            };
+            let cooked: Vec<&str> = music
+                .layout()
+                .layer_names(&bytes)
+                .into_iter()
+                .flatten()
+                .collect();
+            if !layers_agree(layers, &cooked) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn open_cooker(&self) -> crate::Result<Cooker> {
@@ -313,6 +367,25 @@ impl Drop for AssetWatch {
     }
 }
 
+/// A catalog's layer list against a cooked track's: a track with no list has one unnamed layer.
+pub(crate) fn layers_agree(catalog: &[String], cooked: &[&str]) -> bool {
+    if catalog.is_empty() {
+        cooked == [""]
+    } else {
+        catalog
+            .iter()
+            .map(String::as_str)
+            .eq(cooked.iter().copied())
+    }
+}
+
+/// The generated catalog for an asset folder, or the formatted finding that refuses it.
+#[doc(hidden)]
+pub fn asset_catalog(root: &Path) -> Result<String, String> {
+    let inventory = inventory(root, false).map_err(|error| error.to_string())?;
+    rust_catalog(&inventory).map_err(|error| error.to_string())
+}
+
 pub(crate) fn write_initial(game: &Path) -> crate::Result<()> {
     let catalog = inventory(&game.join("assets"), false)?;
     fs::write(game.join("src/art.rs"), rust_catalog(&catalog)?)?;
@@ -370,6 +443,44 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
         .as_array()
         .ok_or("asset inventory is not an array")?
     {
+        if let Some(sound) = record["sound"].as_str() {
+            let (parent, name) = scope(&mut root, sound)?;
+            insert(
+                &mut parent.constants,
+                name,
+                "SoundAsset",
+                format!("{sound:?}"),
+            )?;
+            continue;
+        }
+        if let Some(music) = record["music"].as_str() {
+            let layers: Vec<&str> = record["layers"]
+                .as_array()
+                .ok_or("music is missing its layers")?
+                .iter()
+                .map(|layer| layer.as_str().ok_or("a layer is not named"))
+                .collect::<Result<_, _>>()?;
+            let (parent, name) = scope(&mut root, music)?;
+            insert(
+                &mut parent.constants,
+                name,
+                "MusicAsset",
+                format!("{music:?}, &{layers:?}"),
+            )?;
+            if !layers.is_empty() {
+                let module = parent.modules.entry(identifier(name)).or_default();
+                module.name = name;
+                for (index, layer) in layers.iter().enumerate() {
+                    insert(
+                        &mut module.constants,
+                        layer,
+                        "MusicLayer",
+                        format!("{music:?}, {index}"),
+                    )?;
+                }
+            }
+            continue;
+        }
         let sheet = record["sheet"]
             .as_str()
             .ok_or("sheet is missing its name")?;
@@ -380,7 +491,12 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
             scope.name = name;
             scope
         });
-        insert(&mut parent.constants, name, "TilesAsset", sheet.to_owned())?;
+        insert(
+            &mut parent.constants,
+            name,
+            "TilesAsset",
+            format!("{sheet:?}"),
+        )?;
         for (category, kind) in [
             ("frames", "SpriteAsset"),
             ("clips", "ClipAsset"),
@@ -392,11 +508,21 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
             if let Some(frames) = items.as_array() {
                 for item in frames {
                     let item = item.as_str().ok_or("asset is missing its name")?;
-                    insert(&mut scope.constants, item, kind, format!("{sheet}/{item}"))?;
+                    insert(
+                        &mut scope.constants,
+                        item,
+                        kind,
+                        format!("{:?}", format!("{sheet}/{item}")),
+                    )?;
                 }
             } else if let Some(named) = items.as_object() {
                 for item in named.keys() {
-                    insert(&mut scope.constants, item, kind, format!("{sheet}/{item}"))?;
+                    insert(
+                        &mut scope.constants,
+                        item,
+                        kind,
+                        format!("{:?}", format!("{sheet}/{item}")),
+                    )?;
                 }
             } else {
                 return Err(format!("invalid {category} for {sheet}").into());
@@ -406,6 +532,20 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
     let mut output = format!("{GENERATED}\n\n");
     render(&root, "", &mut output)?;
     Ok(output)
+}
+
+fn scope<'m, 'a>(
+    root: &'m mut Module<'a>,
+    asset: &'a str,
+) -> crate::Result<(&'m mut Module<'a>, &'a str)> {
+    let mut words = asset.rsplit('/');
+    let name = words.next().ok_or("asset has no name")?;
+    let parent = words.rev().fold(root, |parent, name| {
+        let scope = parent.modules.entry(identifier(name)).or_default();
+        scope.name = name;
+        scope
+    });
+    Ok((parent, name))
 }
 
 fn insert(
@@ -423,11 +563,21 @@ fn insert(
 
 fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::Result {
     use std::fmt::Write as _;
-    for (key, (kind, asset)) in &module.constants {
-        writeln!(output, "{indent}/// {asset}.")?;
+    for (key, (kind, arguments)) in &module.constants {
+        let asset = arguments
+            .split(", ")
+            .next()
+            .unwrap_or(arguments)
+            .trim_matches('"');
+        if *kind == "MusicLayer" {
+            let place = arguments.rsplit(", ").next().unwrap_or_default();
+            writeln!(output, "{indent}/// Layer {place} of {asset}.")?;
+        } else {
+            writeln!(output, "{indent}/// {asset}.")?;
+        }
         writeln!(
             output,
-            "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{kind}::new({asset:?});"
+            "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{kind}::new({arguments});"
         )?;
     }
     for (key, module) in &module.modules {

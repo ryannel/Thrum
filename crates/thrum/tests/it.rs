@@ -25,6 +25,8 @@ mod screen_commands;
 mod screen_input;
 mod settings_panel;
 mod solo_pause;
+#[cfg(feature = "sound")]
+mod sound_mix;
 mod space;
 mod sweeps;
 mod test_screen;

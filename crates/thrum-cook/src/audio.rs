@@ -42,14 +42,53 @@ fn requested_layers<'de, D: serde::Deserializer<'de>>(
     serde::Deserialize::deserialize(deserializer).map(Some)
 }
 
+/// A game's `Music(..)` file, `<stem>.music.ron`: the SDK's spelling of a music description.
+#[derive(serde::Deserialize)]
+#[serde(rename = "Music", deny_unknown_fields)]
+struct GameMusic {
+    #[serde(default, deserialize_with = "present")]
+    loop_from: Option<f64>,
+    #[serde(default, deserialize_with = "requested_layers")]
+    layers: Option<Vec<PathBuf>>,
+}
+
+/// A field written without `Some(..)`, as a game maker writes it.
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<f64>, D::Error> {
+    serde::Deserialize::deserialize(deserializer).map(Some)
+}
+
+/// The two spellings of a music description beside its recordings.
+pub(crate) const MUSIC_DESCRIPTIONS: [&str; 2] = ["music.json", "music.ron"];
+
 pub(crate) fn is_music_description(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| name.ends_with(".music.json"))
+        .is_some_and(|name| {
+            MUSIC_DESCRIPTIONS
+                .iter()
+                .any(|suffix| name.ends_with(&format!(".{suffix}")))
+        })
+}
+
+fn is_game_music(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".music.ron"))
 }
 
 impl MusicSettings {
     pub(crate) fn read(path: &Path, bytes: &[u8]) -> Result<Self, CookError> {
+        if is_game_music(path) {
+            let text =
+                std::str::from_utf8(bytes).map_err(|error| refusal(path, &error.to_string()))?;
+            // A game's track loops from its start unless the file says otherwise.
+            let music: GameMusic =
+                ron::from_str(text).map_err(|error| refusal(path, &error.to_string()))?;
+            return Ok(Self {
+                loop_seconds: Some(music.loop_from.unwrap_or(0.0)),
+                layers: music.layers,
+            });
+        }
         serde_json::from_slice(bytes).map_err(|error| refusal(path, &error.to_string()))
     }
 

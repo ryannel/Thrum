@@ -718,12 +718,14 @@ impl Cooker {
                     inputs.push((input.clone(), *input_hash));
                 }
             }
-            if kind == ProductKind::Sound {
-                let sidecar = path.with_extension("music.json");
-                if let Some(hash) = files.get(&sidecar) {
-                    kind = ProductKind::Music;
-                    inputs.push((sidecar, *hash));
-                }
+            if kind == ProductKind::Sound
+                && let Some((sidecar, hash)) = audio::MUSIC_DESCRIPTIONS
+                    .iter()
+                    .map(|suffix| path.with_extension(suffix))
+                    .find_map(|sidecar| files.get(&sidecar).map(|hash| (sidecar, hash)))
+            {
+                kind = ProductKind::Music;
+                inputs.push((sidecar, *hash));
             }
             if kind == ProductKind::Mesh {
                 match self.mesh_buffers(path, hash) {

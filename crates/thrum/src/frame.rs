@@ -352,6 +352,7 @@ pub struct FrameContext<'a> {
     pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
     input: &'a input::ScreenInput,
     looks: &'a RefCell<look::Looks>,
+    pub(crate) speaker: &'a RefCell<crate::sound::Speaker>,
 }
 
 #[derive(Default)]
@@ -854,6 +855,7 @@ pub(crate) struct ScreenState {
     values: Values,
     pub(crate) input: input::ScreenInput,
     pub(crate) looks: RefCell<look::Looks>,
+    pub(crate) speaker: RefCell<crate::sound::Speaker>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
     pub(crate) player: Option<crate::Player>,
     pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
@@ -937,6 +939,29 @@ impl ScreenState {
         slot.downcast_ref::<T>().cloned()
     }
 
+    pub(crate) fn with_value<T: Send + 'static, R>(&self, read: impl FnOnce(Option<&T>) -> R) -> R {
+        let slot = self
+            .values
+            .get(&std::any::TypeId::of::<T>())
+            .map(RefCell::borrow);
+        read(slot.as_ref().and_then(|slot| slot.downcast_ref::<T>()))
+    }
+
+    /// Whether a frame function of this screen takes a sound parameter.
+    pub(crate) fn makes_sound(callbacks: &[FrameCallback]) -> bool {
+        let kinds = [
+            std::any::TypeId::of::<crate::sound::UsesSound>(),
+            std::any::TypeId::of::<crate::Music>(),
+            std::any::TypeId::of::<crate::Mix>(),
+        ];
+        callbacks.iter().any(|callback| {
+            callback
+                .screens
+                .iter()
+                .any(|(kind, _)| kinds.contains(kind))
+        })
+    }
+
     pub(crate) fn value<T: Copy + Send + 'static>(&self) -> Option<T> {
         let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
         slot.downcast_ref::<T>().copied()
@@ -988,6 +1013,7 @@ impl ScreenState {
         let endpoint = (page.id(), page.timeline());
         self.last_page = Some(endpoint);
         self.looks.get_mut().begin(frame.seconds());
+        self.speaker.get_mut().begin();
         self.interface.get_mut().begin();
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
@@ -1026,6 +1052,7 @@ impl ScreenState {
                 replies: &self.replies,
                 input: &self.input,
                 looks: &self.looks,
+                speaker: &self.speaker,
             };
             (callback.call)(&context, &mut callback.cursor)?;
             callback.cursor.last_tick = Some(tick);
