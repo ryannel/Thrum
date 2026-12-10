@@ -104,7 +104,7 @@ ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 
 
 ## WP18 Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome
 
-The hourly `gpu-tests` check on the main branch fails until this merges. Follow [the receiver's choice](DESIGN.md#the-receiver-chooses-whether-it-reads-the-ground-band-wp18). Declare the WP18.2 test in `water-scene` and add it to the main tier, not the merge check.
+The hourly `gpu-tests` check on the main branch fails until this merges. Follow [the receiver's choice](DESIGN.md#the-receiver-chooses-whether-it-reads-the-ground-band-wp18). Declare the WP18.2 test in `water-scene` and add it to the main tier, not the merge check. WP18.2's river is the one the forest declares, without standing film; the engine fix and the test are merged at `9c5e4276c` and the check passed there.
 
 ## WP15 Explore a forest river at sunset
 

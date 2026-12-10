@@ -1161,8 +1161,12 @@ The device's limits don't decide the omission; the one receiver that cannot fit 
 - `SceneSurface::environment_products_with_cloud` binds the Ground band whenever the cloud field has one, on
   every device profile, as it did before `24f97675e`.
 - A receiver whose own bindings, counted with the band's against the device's limits, exceed a per-stage limit
-  asks for the same products without the band. Today that is only the mapped water surface with its mirror,
-  caustics, foam and standing film. A water that fits with the band reads it.
+  asks for the same products without the band. Today that is only the river the forest declares: the mapped
+  water surface with its mirror, caustics and foam. A water that fits with the band reads it.
+- Standing film is outside WP18. The forest never declares it, and with foam it puts the wet-ground texture in
+  the water's own field group, which makes 17 sampled textures against the limit of 16 even without the band
+  (18 with it, so it never fitted portable limits under Ground weather). Freeing a water sampled texture for it
+  is `WATERS`' concern, recorded in [the log](LOG.md).
 - The water report says whether the surface reads the Ground band, so the omission is never silent.
 - The chart records stay lent as storage under Ground weather, as `24f97675e` left them.
 

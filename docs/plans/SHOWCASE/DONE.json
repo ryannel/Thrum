@@ -777,7 +777,7 @@
         },
         {
           "id": "WP18.2",
-          "statement": "On a Metal device opened with the Portable profile, under Ground weather with a Ground band, a mapped river with its mirror, caustics, foam and standing film creates every water pipeline and draws a frame with no validation error, and its water report says the surface does not read the Ground band. On the same device and weather, a water whose bindings fit with the band reads it, and its report says so.",
+          "statement": "On a Metal device opened with the Portable profile, under Ground weather with a Ground band, the river the forest declares, mapped with its mirror, caustics and foam, creates every water pipeline and draws a frame with no validation error, and its water report says the surface does not read the Ground band. On the same device and weather, a water whose bindings fit with the band reads it, and its report says so.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p water-scene -E 'test(water_fits_the_portable_binding_budget_under_ground_weather)' --no-tests=fail",
           "lock": "gpu",
           "target": "stand_in:chrome-webgpu",

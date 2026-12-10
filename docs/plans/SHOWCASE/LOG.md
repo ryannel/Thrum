@@ -514,3 +514,10 @@
   with standing film and foam together the surface needs 17 sampled textures even without the band, and the forest
   has no standing film. [Evidence](../../../.orchestrate/evidence/SHOWCASE/WP18/README.md),
   [handoff](../../../.orchestrate/evidence/SHOWCASE/WP18-handoff.md).
+- 2026-12-10 Planner, WP18 unblocked. WP18.2 named standing film, which the forest never declares and which never
+  fitted portable limits under Ground weather: with foam it needs 17 sampled textures without the band, 18 with
+  it, against 16. WP18.2 now names the river the forest declares (mapped, mirror, caustics and foam); its check
+  is unchanged and passed on `9c5e4276c`.
+- 2026-12-10 Concern for `WATERS`, not WP18's: free a sampled texture in the mapped water surface's pipelines so
+  a river with foam and standing film fits portable limits under Ground weather. Nothing in the forest needs it
+  today. It is the same binding budget as the proposal above, which needs one more freed for the band.
