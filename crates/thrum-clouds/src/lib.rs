@@ -13,13 +13,14 @@ mod weather_volume;
 pub use ground::{GroundConfig, GroundField, GroundProducts};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]
-pub use shade::{CloudSubmission, VolumeSubmission};
+pub use shade::{CloudSubmission, HeapedRecord, VolumeSubmission};
 pub use shade::{Shade, ShadeConfig, WeatherInput, WeatherPublisher, WeatherVolumeReadback};
 pub use shapes::{ShapesConfig, ShapesReport};
 pub use sun_path::{SunLevel, SunPath, SunProfile};
 pub use weather::{RowStamp, WeatherMap, WeatherProfile, far_form};
 pub use weather_volume::{
-    HeapedReader, WeatherVolume, WeatherVolumeKeys, WeatherVolumeProfile, WeatherVolumeVoxel,
+    CoarseLevel, CoarseRecord, HeapedReader, WeatherVolume, WeatherVolumeKeys,
+    WeatherVolumeProfile, WeatherVolumeVoxel,
 };
 
 /// Stable identity of the heaped form used by the weather map and volume.

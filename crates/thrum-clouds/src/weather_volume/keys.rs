@@ -47,6 +47,14 @@ impl Keys {
         (self.pair.contains(&slot) || staged).then_some(self.stamps[slot])
     }
 
+    /// Every stamp held in a slot: the published pair and the staged key.
+    pub(super) fn held(self) -> [Option<RowStamp>; KEY_COUNT] {
+        std::array::from_fn(|slot| {
+            (self.pair.contains(&slot) || self.staging.is_some_and(|key| key.slot == slot))
+                .then_some(self.stamps[slot])
+        })
+    }
+
     fn stage(&mut self, stamp: RowStamp) {
         let slot = (0..KEY_COUNT)
             .find(|slot| !self.pair.contains(slot))

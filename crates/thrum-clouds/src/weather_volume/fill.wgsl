@@ -13,8 +13,7 @@ struct Fill {
     metres: vec4<f32>,
     // Condensation base, fade length, bin width and vertical voxel spacing.
     puff: vec4<f32>,
-    // Atlas width and height, whether reset writes both keys, and whether
-    // this is a coarse level's per-key staging, which only the buffer holds.
+    // Atlas width and height, and whether reset writes both keys.
     atlas_extent: vec4<u32>,
 };
 @group(0) @binding(0) var<storage, read> fills: array<Fill>;
@@ -28,8 +27,6 @@ fn wrap(value: vec2<i32>, extent: i32) -> vec2<i32> {
 
 fn heap(column: vec2<f32>, lowest: f32, fill: Fill) -> vec4<f32> {
     let heights = lowest + vec4(0.0, 1.0, 2.0, 3.0) * fill.puff.w;
-    let coarse = fill.atlas_extent.w != 0u;
-    let voxel = vec2(fill.metres.w, fill.puff.w);
     let site = vec2<u32>(floor(column / fill.puff.z));
     let range = geometry[fill.grid.z + site.x + site.y * fill.grid.w];
     var profile = vec4<f32>(0.0);
@@ -40,14 +37,8 @@ fn heap(column: vec2<f32>, lowest: f32, fill: Fill) -> vec4<f32> {
             let source = plume_column(column, index);
             if source.strength == 0.0 || source.bounds.x + source.bounds.y <= heights.x ||
                 source.bounds.x > heights.w { continue; }
-            var sampled: vec4<f32>;
-            if coarse {
-                sampled = vec4(plume_filtered(source, heights.x, voxel), plume_filtered(source, heights.y, voxel),
-                    plume_filtered(source, heights.z, voxel), plume_filtered(source, heights.w, voxel));
-            } else {
-                sampled = vec4(plume_at(source, heights.x), plume_at(source, heights.y),
-                    plume_at(source, heights.z), plume_at(source, heights.w));
-            }
+            let sampled = vec4(plume_at(source, heights.x), plume_at(source, heights.y),
+                plume_at(source, heights.z), plume_at(source, heights.w));
             profile = max(profile, source.strength * min(base, sampled));
         }
         return profile;
@@ -100,7 +91,6 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     if fill.atlas_extent.z != 0u {
         profiles[index + fill.atlas_extent.x * fill.atlas_extent.y * blocks] = packed;
     }
-    if fill.atlas_extent.w != 0u { return; }
     let tex_val = vec4<f32>(bytes) * (1.0 / 255.0);
     textureStore(profiles_tex, vec3<i32>(i32(point.x), i32(point.y), i32(layer)), tex_val);
     if fill.atlas_extent.z != 0u {
@@ -108,27 +98,71 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// Interleave a coarse level's staged keys, one voxel to a texel, so a reader
-// takes every key in one filtered read. Each job is one part with its apron:
-// the staging region holds blocks per key, and window.x is the first
-// interleaved layer of the level.
-@compute @workgroup_size(8, 8)
-fn pack_volume(@builtin(global_invocation_id) id: vec3<u32>) {
-    let blocks = fills[0].part.w;
-    let job = fills[id.z / blocks];
-    if any(id.xy >= job.atlas.zw) { return; }
-    let block = id.z % blocks;
-    let point = job.atlas.xy + id.xy;
-    let plane = job.atlas_extent.x * job.atlas_extent.y;
-    let column = point.x + job.atlas_extent.x * point.y;
-    let a = profiles[column + plane * (job.part.z + block)];
-    let b = profiles[column + plane * (job.part.z + blocks + block)];
-    let c = profiles[column + plane * (job.part.z + 2u * blocks + block)];
-    for (var lane = 0u; lane < 4u; lane++) {
-        let shift = 8u * lane;
-        let packed = ((a >> shift) & 255u) | (((b >> shift) & 255u) << 8u) | (((c >> shift) & 255u) << 16u);
-        let layer = u32(job.window.x) + block * 4u + lane;
-        profiles[column + plane * layer] = packed;
-        textureStore(profiles_tex, vec3<i32>(i32(point.x), i32(point.y), i32(layer)), unpack4x8unorm(packed));
+// A sparse coarse level's fill inputs: the formation region's origin in
+// nodes and the window in bricks; voxel sizes, bottom and condensation fade;
+// for each key slot its formation offset, bin stride, bin width and
+// condensation base; and the pool's first layer, row length and atlas size.
+struct CoarseFill {
+    origin: vec4<i32>,
+    metres: vec4<f32>,
+    sources: array<vec4<u32>, 3>,
+    pool: vec4<u32>,
+};
+@group(0) @binding(4) var<storage, read> coarse_fills: array<CoarseFill>;
+// The first word holds the job count. Each job is a slot, the level with its
+// key mask and brick height, and the brick's world column.
+@group(0) @binding(5) var<storage, read> bricks: array<vec4<u32>>;
+
+const BRICK_NODES: u32 = 9u;
+
+fn coarse_heap(column: vec2<f32>, height: f32, fill: CoarseFill, key: u32) -> f32 {
+    let source = fill.sources[key];
+    let site = vec2<u32>(floor(column / bitcast<f32>(source.z)));
+    let range = geometry[source.x + site.x + site.y * source.y];
+    let base = clamp((height - bitcast<f32>(source.w)) / fill.metres.w, 0.0, 1.0);
+    let voxel = fill.metres.xy;
+    var value = 0.0;
+    for (var lane = 0u; lane < range.y; lane++) {
+        let index = geometry[range.x + lane / 4u][lane % 4u];
+        let plume = plume_column(column, index);
+        if plume.strength == 0.0 || height <= plume.bounds.x || height >= plume.bounds.x + plume.bounds.y {
+            continue;
+        }
+        value = max(value, plume.strength * min(base, plume_filtered(plume, height, voxel)));
     }
+    return value;
+}
+
+// Each workgroup fills part of one brick's nodes at the keys its job names,
+// keeping the other keys of each node word.
+@compute @workgroup_size(64)
+fn fill_bricks(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
+    let node = group.x * 64u + lane;
+    let job_index = group.y + group.z * 65535u;
+    if node >= BRICK_NODES * BRICK_NODES * BRICK_NODES || job_index >= bricks[0].x { return; }
+    let job = bricks[job_index + 1u];
+    let level = job.y & 15u;
+    let mask = (job.y >> 4u) & 7u;
+    let layer = job.y >> 8u;
+    let fill = coarse_fills[level];
+    let at = vec3(node % BRICK_NODES, node / (BRICK_NODES * BRICK_NODES), (node / BRICK_NODES) % BRICK_NODES);
+    let world = vec2(bitcast<i32>(job.z), bitcast<i32>(job.w)) * 8 + vec2<i32>(at.xz);
+    let column = vec2<f32>(world - fill.origin.xy) * fill.metres.x;
+    let height = fill.metres.z + f32(layer * 8u + at.y) * fill.metres.y;
+    let slot = job.x;
+    let columns = fill.pool.y;
+    let texel = vec3(
+        (slot % columns) * BRICK_NODES + at.x,
+        ((slot / columns) % columns) * BRICK_NODES + at.z,
+        fill.pool.x + (slot / (columns * columns)) * BRICK_NODES + at.y,
+    );
+    let index = texel.x + fill.pool.z * (texel.y + fill.pool.w * texel.z);
+    var word = profiles[index];
+    for (var key = 0u; key < 3u; key++) {
+        if (mask & (1u << key)) == 0u { continue; }
+        let byte = u32(round(clamp(coarse_heap(column, height, fill, key), 0.0, 1.0) * 255.0));
+        word = (word & ~(255u << (8u * key))) | (byte << (8u * key));
+    }
+    profiles[index] = word;
+    textureStore(profiles_tex, vec3<i32>(texel), unpack4x8unorm(word));
 }

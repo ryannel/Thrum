@@ -53,6 +53,7 @@ fn between_centres_draws_clear_and_cloudy_columns_by_the_filter_weights() {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("weather");
@@ -354,6 +355,7 @@ fn heaped_column_preserves_the_overhang_inside_and_the_optical_depth_past_the_vo
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("weather");
@@ -506,6 +508,7 @@ fn heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear() {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
         sun: SunProfile {
             size: 4,
@@ -640,6 +643,7 @@ fn anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key() {
             parts: [2, 1],
             key_interval: 4,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
         sun: SunProfile {
             size: 4,
@@ -921,6 +925,7 @@ fn heaped_column_blends_densities_across_a_ramp_to_a_shallower_deck() {
             parts: [2, 1],
             key_interval: 8,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("weather profiles");
@@ -1116,6 +1121,7 @@ fn heaped_column_keeps_the_gap_between_a_shallow_deck_and_a_puff() {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("weather map and weather volume");

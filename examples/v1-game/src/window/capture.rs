@@ -1692,6 +1692,7 @@ fn write_runtime_report(
             "time_scale": setup.cloud_weather.time_scale,
             "wind": setup.cloud_weather.wind,
             "resource_bytes": driver.host().cloud_resource_bytes(),
+            "heaped": driver.host().cloud_cost_input().and_then(crate::clouds::heaped_report),
             "placed": driver.host().cloud_placed_input()
                 .and_then(crate::clouds::qualification::placed_capture_report),
         });

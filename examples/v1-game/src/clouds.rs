@@ -202,7 +202,10 @@ impl CloudSelection {
             config.volume.size = 192;
             // Distant banks read coarse levels out to the horizon, finer in
             // height than across because the valley sees them edge-on.
-            config.volume.coarse = COARSE_VOXELS.to_vec();
+            config.volume.coarse = COARSE_LEVELS
+                .map(|(voxel, side)| thrum_clouds::CoarseLevel { voxel, side })
+                .to_vec();
+            config.volume.coarse_slots = COARSE_SLOTS;
             // Authored weather windows can bound the number of hashed placement
             // blocks, so apply the local-volume defaults only to the default sky.
             if authored.is_none() {
@@ -333,14 +336,51 @@ impl CloudSelection {
 
 pub(crate) const HEAPED_FORM: thrum_cloud_model::HeapedForm = thrum_cloud_model::HeapedForm::Plumes;
 const WEATHER_TEXELS: [f64; 4] = [160.0, 480.0, 1200.0, 3200.0];
-const COARSE_VOXELS: [[f64; 2]; 4] = [
-    [200.0, 80.0],
-    [500.0, 125.0],
-    [1250.0, 250.0],
-    [3000.0, 500.0],
+// Sparse coarse levels from the fine levels' reach to the horizon. Each
+// doubles the last level's voxel and reach; the voxel stays near the larger of
+// a bank's baked profile cell and the sample's footprint.
+const COARSE_LEVELS: [([f64; 2], u32); 5] = [
+    ([100.0, 50.0], 60),
+    ([200.0, 100.0], 60),
+    ([400.0, 200.0], 60),
+    ([800.0, 400.0], 60),
+    ([1600.0, 800.0], 38),
 ];
+const COARSE_SLOTS: u32 = 32_768;
 const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 96), (300.0, 112), (1200.0, 112)];
 pub(crate) const WORLD_LIGHT_AIR_SHADOW: bool = true;
+
+/// Distant heaped density reader, fill and sparse residency for a run record.
+#[cfg(feature = "proving")]
+pub(crate) fn heaped_report(input: &thrum_clouds::WeatherInput) -> Option<serde_json::Value> {
+    let record = input.heaped_record()?;
+    let frames = record.sparse_frames + record.walk_frames;
+    #[expect(clippy::cast_precision_loss, reason = "record means")]
+    let mean = |sum: u64| {
+        if frames == 0 {
+            0.0
+        } else {
+            sum as f64 / frames as f64
+        }
+    };
+    Some(serde_json::json!({
+        "reader": if record.walks { "formation walk" } else { "coarse levels" },
+        "sparse_frames": record.sparse_frames,
+        "walk_frames": record.walk_frames,
+        "fill_words_mean": mean(record.fill_words),
+        "fill_words_peak": record.fill_words_peak,
+        "bricks_filled_mean": mean(record.bricks_filled),
+        "bricks_filled_peak": record.bricks_filled_peak,
+        "missing_peak": record.missing_peak,
+        "coarse": record.coarse.map(|coarse| serde_json::json!({
+            "resident": coarse.resident,
+            "missing": coarse.missing,
+            "slots": coarse.slots,
+            "filled": coarse.filled,
+            "pool_bytes": coarse.pool_bytes,
+        })),
+    }))
+}
 
 pub(crate) fn form_digest() -> &'static str {
     static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -354,7 +394,14 @@ pub(crate) fn form_digest() -> &'static str {
             .iter()
             .map(|v| v.to_bits())
             .chain(config.volume.voxels.into_iter().map(f64::to_bits))
-            .chain(config.volume.coarse.into_iter().flatten().map(f64::to_bits))
+            .chain(config.volume.coarse.into_iter().flat_map(|level| {
+                [
+                    level.voxel[0].to_bits(),
+                    level.voxel[1].to_bits(),
+                    u64::from(level.side),
+                ]
+            }))
+            .chain([u64::from(config.volume.coarse_slots)])
             .chain(config.sun.levels.into_iter().flat_map(|level| {
                 [
                     level.texel.to_bits(),

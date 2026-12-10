@@ -17,23 +17,23 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
     return mix(mix(corners.x, corners.y, f.x), mix(corners.z, corners.w, f.x), f.y);
 }
 
-// Every key of a coarse level's voxel shares one word, and its heights are
-// consecutive layers. One trilinear read of eight words returns all keys.
-fn weather_keys(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) -> vec4<f32> {
+// The portable recipe reads the same brick nodes with eight word loads.
+fn weather_brick(slot: u32, local: vec3<f32>, first: u32, columns: u32) -> vec4<f32> {
     let width = weather_volume.grid.x + 2u * weather_volume.grid.y;
     let depth = weather_volume.grid.x + 2u * weather_volume.grid.z;
-    let sample_y = clamp(y, 0.0, f32(height - 1u));
-    let lo = u32(floor(sample_y));
-    let hi = min(lo + 1u, height - 1u);
+    let origin = vec3((slot % columns) * 9u, ((slot / columns) % columns) * 9u,
+        first + (slot / (columns * columns)) * 9u);
+    let lo = min(vec3<u32>(local), vec3(7u));
+    let f = local - vec3<f32>(lo);
     var corners: array<vec4<f32>, 4>;
     for (var corner = 0u; corner < 4u; corner++) {
-        let point = vec2<u32>(atlas + vec2<i32>(i32(corner & 1u), i32(corner >> 1u)));
-        let column = point.x + width * point.y;
-        let low = unpack4x8unorm(weather_profiles[column + width * depth * (first + lo)]);
-        let high = unpack4x8unorm(weather_profiles[column + width * depth * (first + hi)]);
-        corners[corner] = mix(low, high, fract(sample_y));
+        let x = origin.x + lo.x + (corner & 1u);
+        let z = origin.y + lo.z + (corner >> 1u);
+        let low = unpack4x8unorm(weather_profiles[x + width * (z + depth * (origin.z + lo.y))]);
+        let high = unpack4x8unorm(weather_profiles[x + width * (z + depth * (origin.z + lo.y + 1u))]);
+        corners[corner] = mix(low, high, f.y);
     }
-    return mix(mix(corners[0], corners[1], f.x), mix(corners[2], corners[3], f.x), f.y);
+    return mix(mix(corners[0], corners[1], f.x), mix(corners[2], corners[3], f.x), f.z);
 }
 
 fn far_cloud_byte(profile: u32, offset: u32) -> f32 {

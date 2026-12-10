@@ -269,6 +269,7 @@ impl WeatherMap {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         };
         Self::new_with_volume(device, seed, model, types, profile, volume)
     }

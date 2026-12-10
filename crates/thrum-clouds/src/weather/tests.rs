@@ -222,6 +222,7 @@ fn check_plume_columns() {
             parts: [1, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
         (HeapedForm::Plumes, super::ColumnOpticalDepth::Complete),
     )
@@ -435,6 +436,7 @@ fn metal_column_retention(check_discard: bool) {
                 parts: [1, 1],
                 key_interval: 2,
                 coarse: Vec::new(),
+                coarse_slots: 0,
             },
             (HeapedForm::Plumes, ColumnOpticalDepth::DeckOnly),
         )

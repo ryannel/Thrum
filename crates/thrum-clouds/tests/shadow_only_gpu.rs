@@ -44,6 +44,7 @@ fn shade_config() -> ShadeConfig {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
         weather: WeatherProfile {
             size: 32,

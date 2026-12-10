@@ -497,6 +497,7 @@ thrum-clouds	layer::tests::sun::cumulative_depth_stays_monotone_without_ringing_
 thrum-clouds	layer::tests::weather_lapse_rejects_stale_refresh_phases	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	noise::tests::heaped_material_is_invariant_to_sampling_origin_on_metal	device	workspace	crates/thrum-clouds/src/noise/tests.rs
 thrum-clouds	shade::tests::lighting_stage_snapshots	device	ignored:workspace	crates/thrum-clouds/src/shade/tests.rs
+thrum-clouds	shade::tests::reader_knob_selects_the_formation_walk_in_the_submitted_view	device	workspace	crates/thrum-clouds/src/shade/tests.rs
 thrum-clouds	shapes::tests::march_heights_enclose_scaled_hash_selected_columns	cpu	workspace	crates/thrum-clouds/src/shapes/tests.rs
 thrum-clouds	sun_path::tests::batched_rows_respect_age_across_uneven_submissions_and_a_shorter_bound	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
 thrum-clouds	sun_path::tests::sun_shader_and_uniform_layout_validate	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
@@ -507,6 +508,10 @@ thrum-clouds	weather::tests::row_cadence_bounds_weather_time_through_variable_ra
 thrum-clouds	weather::tests::shader_validates_and_uniform_offsets_match_rust	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather::tests::weather_stores_only_changed_column_payloads	device	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather_volume::far::tests::occupied_profile_bricks_include_interpolation_at_both_sides_of_a_face	cpu	workspace	crates/thrum-clouds/src/weather_volume/far/tests.rs
+thrum-clouds	weather_volume::sparse::tests::every_nonzero_profile_texel_lies_in_a_resident_brick	cpu	workspace	crates/thrum-clouds/src/weather_volume/sparse/tests.rs
+thrum-clouds	weather_volume::sparse::tests::occupancy_cells_cover_the_profile_at_every_grid	cpu	workspace	crates/thrum-clouds/src/weather_volume/sparse/tests.rs
+thrum-clouds	weather_volume::sparse::tests::sparse_levels_hold_what_the_formation_walk_draws_on_both_recipes	device	workspace	crates/thrum-clouds/src/weather_volume/sparse/tests.rs
+thrum-clouds	weather_volume::sparse::tests::valley_residency	cpu	ignored:workspace	crates/thrum-clouds/src/weather_volume/sparse/tests.rs
 thrum-clouds::capabilities_gpu	metal_creates_and_runs_only_declared_cloud_capabilities	device	feature:thrum-clouds:thrum-render/creation-counters, workspace	crates/thrum-clouds/tests/capabilities_gpu.rs
 thrum-clouds::capabilities_gpu	metal_creates_and_runs_only_declared_placed_cloud_capabilities	device	feature:thrum-clouds:thrum-render/creation-counters, workspace	crates/thrum-clouds/tests/capabilities_gpu.rs
 thrum-clouds::capabilities_gpu	metal_placed_volume_changes_ground_shade	device	feature:thrum-clouds:thrum-render/creation-counters, workspace	crates/thrum-clouds/tests/capabilities_gpu.rs

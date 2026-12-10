@@ -3,16 +3,19 @@
 struct WeatherVolumeLevel {
     // Window origin in metres, voxel spacing and bottom altitude.
     metres: vec4<f32>,
-    // Window origin wrapped to the part grid, first key layer, blocks per key.
+    // A fine level: window origin wrapped to the part grid, first key layer,
+    // blocks per key. A sparse coarse level: first page-table entry, bricks
+    // a side, bricks in height and the pool's first layer.
     atlas: vec4<u32>,
-    // Vertical voxel spacing, whether a texel holds every key (a coarse
-    // level), height count and first interleaved layer.
+    // Vertical voxel spacing and whether this is a sparse coarse level. A
+    // fine level then has its height count; a coarse level its blend band in
+    // voxels and the slots along a pool row.
     shape: vec4<f32>,
 }
 struct WeatherVolumeView {
     // Level size, part columns, part rows and number of levels.
     grid: vec4<u32>,
-    levels: array<WeatherVolumeLevel, 6>,
+    levels: array<WeatherVolumeLevel, 8>,
     // Older weight complement, older and newer extinction, packed physical slots.
     keys: vec4<f32>,
     // Grid side, the two key offsets into far_words, and whether readers walk
@@ -25,7 +28,7 @@ struct WeatherVolumeView {
     far_words: array<vec4<u32>>,
 }
 
-// weather_key, weather_keys and far_cloud_mip are supplied by read_textures.wgsl
+// weather_key, weather_brick and far_cloud_mip are supplied by read_textures.wgsl
 // (hardware 3D textures when max_sampled_textures_per_shader_stage >= 18) or
 // read_buffers.wgsl (portable 16-texture WebGPU fallback).
 
@@ -35,14 +38,9 @@ fn weather_formation_walk() -> bool {
     return weather_volume.far_index.w != 0u;
 }
 
-// The older and newer keys at a level's sample. A coarse level returns both
-// from one filtered read; a fine level reads only the keys asked for.
+// The older and newer keys at a fine level's sample.
 fn weather_level_pair(level: WeatherVolumeLevel, atlas: vec2<i32>, y: f32, f: vec2<f32>,
                       slots: u32, need: vec2<bool>) -> vec2<f32> {
-    if level.shape.y > 0.5 {
-        let v = weather_keys(atlas, u32(level.shape.w), u32(level.shape.z), y - 0.5, f);
-        return vec2(v[slots % 3u], v[slots / 3u]);
-    }
     let blocks = level.atlas.w;
     var pair = vec2(0.0);
     if need.x {
@@ -54,6 +52,48 @@ fn weather_level_pair(level: WeatherVolumeLevel, atlas: vec2<i32>, y: f32, f: ve
     return pair;
 }
 
+const WEATHER_BRICK: f32 = 8.0;
+const WEATHER_MISSING: u32 = 0xffffffffu;
+
+struct WeatherCoarse {
+    // Every key slot at the sample, read once.
+    keys: vec4<f32>,
+    // The level's share where it holds the sample; zero outside its window
+    // or where its brick found no slot.
+    weight: f32,
+}
+
+fn weather_page(entry: u32) -> u32 {
+    return weather_volume.far_words[entry / 4u][entry % 4u];
+}
+
+// One page-table entry, then, in a resident brick, one filtered read of
+// every key. An empty entry is clear air.
+fn weather_coarse(level: WeatherVolumeLevel, point: vec3<f32>) -> WeatherCoarse {
+    var result = WeatherCoarse(vec4(0.0), 0.0);
+    let side = level.atlas.y;
+    let layers = level.atlas.z;
+    let p = (point.xz - level.metres.xy) / level.metres.z;
+    let extent = f32(side) * WEATHER_BRICK;
+    let edge = min(min(p.x, p.y), extent - max(p.x, p.y));
+    if edge <= 0.0 { return result; }
+    let s = clamp(edge / level.shape.z, 0.0, 1.0);
+    result.weight = s * s * (3.0 - 2.0 * s);
+    let y = (point.y - level.metres.w) / level.shape.x;
+    if y < 0.0 || y >= f32(layers) * WEATHER_BRICK { return result; }
+    let node = vec3(p.x, y, p.y);
+    let brick = min(vec3<u32>(node / WEATHER_BRICK), vec3(side - 1u, layers - 1u, side - 1u));
+    let entry = weather_page(level.atlas.x + brick.x + side * (brick.z + side * brick.y));
+    if entry == 0u { return result; }
+    if entry == WEATHER_MISSING {
+        result.weight = 0.0;
+        return result;
+    }
+    let local = clamp(node - vec3<f32>(brick) * WEATHER_BRICK, vec3(0.0), vec3(WEATHER_BRICK));
+    result.keys = weather_brick(entry - 1u, local, level.atlas.w, u32(level.shape.w));
+    return result;
+}
+
 // Pad for the filter of the coarsest level that contributes at a point, so
 // the empty-space bounds keep the whole reconstructed margin.
 fn weather_apron(point: vec3<f32>) -> f32 {
@@ -62,10 +102,18 @@ fn weather_apron(point: vec3<f32>) -> f32 {
     let size = f32(weather_volume.grid.x);
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
+        if level.shape.y > 0.5 {
+            // A sparse level's trilinear read spreads a formation by one voxel.
+            let p = (point.xz - level.metres.xy) / level.metres.z;
+            let extent = f32(level.atlas.y) * WEATHER_BRICK;
+            if min(min(p.x, p.y), extent - max(p.x, p.y)) <= 0.0 { continue; }
+            apron = max(apron, 2.0 * level.metres.z);
+            if min(min(p.x, p.y), extent - max(p.x, p.y)) >= level.shape.z { break; }
+            continue;
+        }
         let uv = (point.xz - level.metres.xy) / level.metres.z;
         let edge = min(uv, size - uv);
         if min(edge.x, edge.y) <= 0.5 { continue; }
-        if level.shape.y > 0.5 { apron = max(apron, 2.0 * level.metres.z); }
         if (min(edge.x, edge.y) - 0.5) >= max(1.0, 0.15 * size) { break; }
     }
     return apron;
@@ -79,7 +127,26 @@ fn weather_heaped_key(point: vec3<f32>, thresholds: vec2<f32>, single_key: bool)
     var result = vec2<f32>(0.0);
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
-        if level.shape.y > 0.5 && weather_formation_walk() { break; }
+        if level.shape.y > 0.5 {
+            if weather_formation_walk() { break; }
+            let coarse = weather_coarse(level, point);
+            let weight = coarse.weight * (1.0 - result.y);
+            if weight <= 0.0 { continue; }
+            let material = weather_volume.keys;
+            let slots = u32(material.w);
+            let pair = vec2(coarse.keys[slots % 3u], coarse.keys[slots / 3u]);
+            if single_key {
+                let use_new = material.x > 0.5;
+                let ext = select(material.y, material.z, use_new);
+                result.x += weight * ext * weather_filtered_firm(select(pair.x, pair.y, use_new), thresholds);
+            } else {
+                result.x += weight * mix(material.y * weather_filtered_firm(pair.x, thresholds),
+                                         material.z * weather_filtered_firm(pair.y, thresholds), material.x);
+            }
+            result.y += weight;
+            if result.y >= 1.0 { break; }
+            continue;
+        }
         let uv = (point.xz - level.metres.xy) / level.metres.z;
         let edge = min(uv, f32(size) - uv);
         let s = clamp((min(edge.x, edge.y) - 0.5) / max(1.0, 0.15 * f32(size)), 0.0, 1.0);
@@ -149,7 +216,34 @@ fn weather_heaped_lazy(
     var thresholds = vec2<f32>(0.0);
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
-        if level.shape.y > 0.5 && weather_formation_walk() { break; }
+        if level.shape.y > 0.5 {
+            if weather_formation_walk() { break; }
+            let coarse = weather_coarse(level, volume_point);
+            let weight = coarse.weight * (1.0 - result.y);
+            if weight <= 0.0 { continue; }
+            let material = weather_volume.keys;
+            let slots = u32(material.w);
+            let pair = vec2(coarse.keys[slots % 3u], coarse.keys[slots / 3u]);
+            let use_new = material.x > 0.5;
+            var need = vec2((material.x < 1.0), (material.x > 0.0));
+            if single_key { need = vec2(!use_new, use_new); }
+            if any(select(vec2(0.0), pair, need) > vec2(0.0)) {
+                if !have_thresholds {
+                    thresholds = weather_lazy_thresholds(point, shape, noise, phase, strength, footprint, coarse_only);
+                    have_thresholds = true;
+                }
+                if single_key {
+                    let ext = select(material.y, material.z, use_new);
+                    result.x += weight * ext * weather_filtered_firm(select(pair.x, pair.y, use_new), thresholds);
+                } else {
+                    result.x += weight * mix(material.y * weather_filtered_firm(pair.x, thresholds),
+                                             material.z * weather_filtered_firm(pair.y, thresholds), material.x);
+                }
+            }
+            result.y += weight;
+            if result.y >= 1.0 { break; }
+            continue;
+        }
         let uv = (volume_point.xz - level.metres.xy) / level.metres.z;
         let edge = min(uv, f32(size) - uv);
         let s = clamp((min(edge.x, edge.y) - 0.5) / max(1.0, 0.15 * f32(size)), 0.0, 1.0);

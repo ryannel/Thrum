@@ -114,6 +114,7 @@ pub(crate) fn append(
                         } else {
                             append_plume(
                                 words,
+                                0,
                                 &mut bins,
                                 sides,
                                 [metres[0], height_origin, metres[1]],
@@ -229,6 +230,7 @@ fn append_sphere(
 )]
 fn append_plume(
     words: &mut Vec<Word>,
+    base: usize,
     bins: &mut [Vec<u32>],
     sides: [u32; 2],
     origin: [f64; 3],
@@ -248,7 +250,7 @@ fn append_plume(
     if (0..2).any(|i| lo[i] > last[i] || hi[i] < 0.0) {
         return;
     }
-    let index = words.len() as u32;
+    let index = (base + words.len()) as u32;
     let whole = position.map(f64::floor);
     let float = |x: f64| (x as f32).to_bits();
     words.extend([
@@ -277,4 +279,58 @@ fn append_plume(
             bins[(z * sides[0] + x) as usize].push(index);
         }
     }
+}
+
+/// Bins and formations of a plume list for a region whose words start at
+/// `base` in the shared buffer. Bin ranges and formation indices are absolute.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "bounded bin indices within the admitted partition"
+)]
+pub(crate) fn append_plume_list(
+    base: usize,
+    capacity: usize,
+    plumes: &[HeapedPlume],
+    region: &Region,
+) -> Result<(Vec<Word>, Geometry), Error> {
+    let sides = region
+        .size
+        .map(|extent| (f64::from(extent) * region.spacing / region.bin_width).ceil() as u32);
+    let count = sides[0] as usize * sides[1] as usize;
+    let mut words = vec![[0; 4]; count];
+    let mut bins = vec![Vec::new(); count];
+    let origin = [region.origin[0], region.height_origin, region.origin[1]];
+    for plume in plumes {
+        append_plume(
+            &mut words,
+            base,
+            &mut bins,
+            sides,
+            origin,
+            region.bin_width,
+            region.apron,
+            *plume,
+        );
+    }
+    for (index, bin) in bins.into_iter().enumerate() {
+        let start = base + words.len();
+        for chunk in bin.chunks(4) {
+            let mut indices = [0; 4];
+            indices[..chunk.len()].copy_from_slice(chunk);
+            words.push(indices);
+        }
+        words[index] = [start as u32, bin.len() as u32, 0, 0];
+    }
+    if words.len() > capacity {
+        return Err(Error::DeviceLimit("weather coarse formations"));
+    }
+    Ok((
+        words,
+        Geometry {
+            offset: base as u32,
+            stride: sides[0],
+            bin_width: region.bin_width as f32,
+        },
+    ))
 }

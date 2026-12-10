@@ -60,6 +60,7 @@ fn heaped_column_erodes_the_weather_volume_profile_at_the_core_overlap_and_fade(
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("volume");

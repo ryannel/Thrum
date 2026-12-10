@@ -1807,7 +1807,9 @@ impl BrowserGame {
     /// Resolved cloud layer and form identity for a submitted capture.
     #[cfg(feature = "proving")]
     pub fn cloud_capture_settings(&self) -> Option<String> {
-        let layer = game::cloud_input(&self.page.shell)?.sky_products()?;
+        let input = game::cloud_input(&self.page.shell)?;
+        let layer = input.sky_products()?;
+        let heaped = crate::clouds::heaped_report(input);
         let form =
             (layer.local_volumes && layer.submitted_frames > 0).then(crate::clouds::form_digest);
         Some(
@@ -1818,6 +1820,7 @@ impl BrowserGame {
                 "cloud_trace_stride": layer.trace_stride,
                 "cloud_refresh_stride": layer.refresh_stride,
                 "world_light": game::cloud_selection(&self.page.shell).world_light(),
+                "heaped": heaped,
             })
             .to_string(),
         )

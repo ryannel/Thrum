@@ -104,8 +104,32 @@ pub struct WeatherVolumeReadback {
     pub keys: Option<(u64, crate::WeatherVolumeKeys)>,
 }
 
+/// What distant heaped density cost and read across the submitted frames.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HeapedRecord {
+    /// Whether the latest submitted frame walked the formation index.
+    pub walks: bool,
+    /// Submitted frames that read the sparse coarse levels.
+    pub sparse_frames: u64,
+    /// Submitted frames that walked the formation index.
+    pub walk_frames: u64,
+    /// Weather volume fill words dispatched, summed over submitted frames.
+    pub fill_words: u64,
+    /// The largest fill word count in one frame.
+    pub fill_words_peak: u64,
+    /// Coarse bricks filled, summed over submitted frames.
+    pub bricks_filled: u64,
+    /// The most coarse bricks filled in one frame.
+    pub bricks_filled_peak: u32,
+    /// The most bricks any frame left missing.
+    pub missing_peak: u32,
+    /// Residency of the latest submitted frame, when coarse levels exist.
+    pub coarse: Option<crate::CoarseRecord>,
+}
+
 #[derive(Default)]
 struct Mailbox {
+    heaped: HeapedRecord,
     field_overlay: crate::FieldOverlay,
     ground: Option<(wgpu::Texture, wgpu::Buffer)>,
     condensate: Option<crate::GroundProducts>,
@@ -158,6 +182,10 @@ impl WeatherInput {
     /// Optional readback handles for the latest submitted visible layer.
     pub fn sky_products(&self) -> Option<crate::SkyProducts> {
         self.0.lock().ok()?.sky.clone()
+    }
+    /// Distant heaped density reader, fill and residency over submitted frames.
+    pub fn heaped_record(&self) -> Option<HeapedRecord> {
+        self.0.lock().ok().map(|mailbox| mailbox.heaped)
     }
     /// Placement and lease outcomes observed by the latest submitted frame.
     pub fn shapes_report(&self) -> Option<ShapesReport> {
@@ -766,6 +794,27 @@ impl SceneContribution for Shade {
         if self.valid_recording
             && let Some(gpu) = &mut self.gpu
         {
+            if let Ok(mut input) = self.input.0.lock() {
+                let volume = &gpu.weather.volume;
+                let walks = volume.walks_formations();
+                let words = volume.fill_work().0;
+                let coarse = volume.coarse_record();
+                let record = &mut input.heaped;
+                record.walks = walks;
+                if walks {
+                    record.walk_frames += 1;
+                } else {
+                    record.sparse_frames += 1;
+                }
+                record.fill_words += words;
+                record.fill_words_peak = record.fill_words_peak.max(words);
+                if let Some(coarse) = coarse {
+                    record.bricks_filled += u64::from(coarse.filled);
+                    record.bricks_filled_peak = record.bricks_filled_peak.max(coarse.filled);
+                    record.missing_peak = record.missing_peak.max(coarse.missing);
+                }
+                record.coarse = coarse;
+            }
             if let Ok(mut input) = self.input.0.lock()
                 && input.cost_work.is_some()
             {

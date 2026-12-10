@@ -4,11 +4,17 @@ use super::*;
 use std::{path::Path, time::Duration};
 use thrum_render::contribution::EffectTime;
 
+/// Whether each submitted recording walked formations, and its view word.
+type ReaderRecords = Arc<Mutex<Vec<(bool, u32)>>>;
+
 struct Observed {
     probe: Option<crate::layer::diagnostic::Probe>,
     shade: Shade,
     output: Arc<Mutex<Option<Vec<wgpu::Texture>>>>,
     buffers: Arc<Mutex<Option<Vec<wgpu::Buffer>>>>,
+    /// When present, selects the formation walk through the quality knob at
+    /// preparation and records what each submitted recording read.
+    reader: Option<ReaderRecords>,
 }
 
 impl SceneContribution for Observed {
@@ -17,6 +23,12 @@ impl SceneContribution for Observed {
     }
     fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
         self.shade.rebuild(surface)?;
+        if self.reader.is_some() {
+            self.shade
+                .set_quality_knob(quality::READER, 1)
+                .expect("reader knob");
+            self.shade.commit_quality_knobs();
+        }
         let gpu = self.shade.gpu.as_mut().expect("prepared clouds");
         let sky = gpu.sky.as_mut().expect("visible clouds");
         let probe = crate::layer::diagnostic::Probe::new(sky, surface.device);
@@ -68,6 +80,19 @@ impl SceneContribution for Observed {
         self.shade.draw_after_opaque(index, pass, frame);
     }
     fn submitted(&mut self, history: bool) {
+        if let Some(reader) = &self.reader {
+            let volume = &self
+                .shade
+                .gpu
+                .as_ref()
+                .expect("prepared clouds")
+                .weather
+                .volume;
+            reader
+                .lock()
+                .expect("reader")
+                .push((volume.walks_formations(), volume.reader_word()));
+        }
         self.shade.submitted(history);
     }
 }
@@ -107,6 +132,7 @@ fn config() -> ShadeConfig {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
         weather: WeatherProfile {
             size: 256,
@@ -218,6 +244,7 @@ fn lighting_stage_snapshots() {
                 shade,
                 output: Arc::clone(&textures),
                 buffers: Arc::clone(&buffers),
+                reader: None,
             };
             pollster::block_on(fixture::run(
                 &device,
@@ -396,6 +423,7 @@ fn valley_plume_stage_comparison() {
                 shade,
                 output: Arc::clone(&textures),
                 buffers: Arc::clone(&buffers),
+                reader: None,
             };
             pollster::block_on(fixture::run(
                 &device,
@@ -474,4 +502,82 @@ fn valley_plume_stage_comparison() {
             "{label}: exposed shoulder must be brighter than sheltered recess at the same altitude"
         );
     }
+}
+
+/// WP43: the heaped density reader knob reaches the view the shaders read on
+/// every commit, even though it invalidates nothing.
+#[test]
+fn reader_knob_selects_the_formation_walk_in_the_submitted_view() {
+    let Some(thrum_test_support::Opened {
+        gpu, device, queue, ..
+    }) = thrum_test_support::open(
+        "cloud heaped reader knob",
+        None,
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    )
+    else {
+        return;
+    };
+    let caps = thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    let state = State::new(
+        thrum_cloud_model::Parameters {
+            coverage: 0.45,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        5.0,
+        0,
+    )
+    .expect("static weather");
+    let mut c = config();
+    c.volume.coarse = vec![crate::CoarseLevel {
+        voxel: [200.0, 100.0],
+        side: 4,
+    }];
+    c.volume.coarse_slots = 16;
+    let shade = Shade::new(c)
+        .expect("shade")
+        .with_heaped_form(HeapedForm::Plumes)
+        .with_sky(crate::SkyProfile {
+            extent: [258, 258],
+            step: 42.0,
+            light_samples: 0,
+            refresh_stride: 1,
+        })
+        .expect("sky");
+    assert_eq!(
+        shade
+            .quality_knobs()
+            .iter()
+            .find(|knob| knob.name == quality::READER)
+            .map(|knob| knob.value),
+        Some(0),
+        "coarse levels declare the reader knob, sparse by default"
+    );
+    shade.input().publish(Arc::new(state)).expect("weather");
+    let reader = Arc::new(Mutex::new(Vec::new()));
+    let observed = Observed {
+        probe: None,
+        shade,
+        output: Arc::new(Mutex::new(None)),
+        buffers: Arc::new(Mutex::new(None)),
+        reader: Some(Arc::clone(&reader)),
+    };
+    pollster::block_on(fixture::run(
+        &device,
+        &caps,
+        &queue,
+        Box::new(observed),
+        [0.0, 1200.0, 0.0],
+        [0.0, 1800.0, -3000.0],
+        [0.0, 0.5, 0.866],
+    ));
+    let records = reader.lock().expect("reader").clone();
+    assert!(!records.is_empty(), "a submitted recording");
+    assert!(
+        records.iter().all(|&(walks, word)| walks && word == 1),
+        "the walk selection reaches the submitted view: {records:?}"
+    );
 }

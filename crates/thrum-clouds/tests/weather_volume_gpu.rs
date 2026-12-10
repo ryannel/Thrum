@@ -130,6 +130,7 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
             parts: [2, 1],
             key_interval: 4,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("volume");
@@ -289,6 +290,7 @@ fn weather_volume_reader_uses_the_keepers_apron_before_blending_keys() {
             parts: [2, 1],
             key_interval: 2,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("volume");
@@ -490,6 +492,7 @@ fn heaped_column_keeps_the_other_parts_new_key_out_of_the_face_filter() {
             parts: [2, 1],
             key_interval: 8,
             coarse: Vec::new(),
+            coarse_slots: 0,
         },
     )
     .expect("two parts");
@@ -614,6 +617,7 @@ fn weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device() {
                 parts: [2, 1],
                 key_interval: 4,
                 coarse: Vec::new(),
+                coarse_slots: 0,
             },
         )
         .expect("two-part weather volume")
