@@ -585,31 +585,14 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "d4eda37f012c007a49524a4a1e2a94907a3df3ae",
-        "checked": "d4eda37f012c007a49524a4a1e2a94907a3df3ae",
-        "at": "2026-12-07T08:09:24Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
+        "commit": "42f1a81df194d2cf8a8dde38eb7007dcefc5af7e",
+        "checked": "42f1a81df194d2cf8a8dde38eb7007dcefc5af7e",
+        "at": "2026-12-10T19:41:27Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
         "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.173.0-alpha.4.1",
-        "path": "headless",
-        "usage": {
-          "input": 336340,
-          "cached": 97272960,
-          "output": 78350,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 1335406,
-          "cached": 240539264,
-          "output": 281525,
-          "turns": 9,
-          "incomplete_turns": 2
-        }
+        "observed": {},
+        "cli": "2.1.319 (Claude Code)"
       }
     },
     "WP7": {

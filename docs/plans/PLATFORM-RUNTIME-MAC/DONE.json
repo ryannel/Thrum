@@ -260,7 +260,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "An unattended native window run needs no owner setup or free area on the built-in panel. Its real Metal windows draw on a temporary extended display without interrupting the owner's work. When the run ends, its display disappears. Physical refresh and smoothness evidence comes from the built-in panel.",
       "items": [
         {
