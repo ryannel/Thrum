@@ -155,8 +155,13 @@ fn shader_validates_and_uniform_offsets_match_rust() {
 }
 
 thrum_test_support::macos_gpu_test! {
-    fn plume_columns_match_the_model_at_each_submitted_texel() {
+    /// One device case for the weather map's submitted columns: plume columns
+    /// match the model at each texel, only changed column payloads are stored,
+    /// and a discarded recentre leaves the submitted columns unchanged.
+    fn weather_columns_match_the_model_store_changes_only_and_survive_discarded_recentres() {
         check_plume_columns();
+        metal_column_retention(false);
+        metal_column_retention(true);
     }
 }
 
@@ -330,18 +335,6 @@ fn check_plume_columns() {
         }
         assert!(counts.into_iter().all(|count| count > 0));
         writeln!(std::io::stderr().lock(), "Metal tick {tick}: counts {counts:?}, max error [top, coverage, optical depth] {errors:?}").expect("readback record");
-    }
-}
-
-thrum_test_support::macos_gpu_test! {
-    fn discarded_recenter_does_not_change_submitted_weather_columns() {
-        metal_column_retention(true);
-    }
-}
-
-thrum_test_support::macos_gpu_test! {
-    fn weather_stores_only_changed_column_payloads() {
-        metal_column_retention(false);
     }
 }
 

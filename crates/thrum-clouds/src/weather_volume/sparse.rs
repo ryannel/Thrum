@@ -38,8 +38,10 @@ pub struct CoarseLevel {
 }
 
 /// Residency and fill counts of the sparse coarse levels.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CoarseRecord {
+    /// The coarse levels the volume was built with, finest first.
+    pub levels: [Option<CoarseLevel>; super::MAX_LEVELS],
     /// Bricks with a slot in the pool.
     pub resident: u32,
     /// Bricks a formation reaches that found no slot; readers take the next
@@ -51,6 +53,10 @@ pub struct CoarseRecord {
     pub filled: u32,
     /// Bytes of the pool, in the profile buffer and, where read, the texture.
     pub pool_bytes: u64,
+    /// The largest storage buffer the weather volume binds.
+    pub largest_binding: u64,
+    /// The device's storage buffer binding limit the volume was built against.
+    pub binding_limit: u64,
 }
 
 #[repr(C)]
@@ -804,12 +810,19 @@ impl Sparse {
             .filter(|&&entry| entry != EMPTY && entry != MISSING)
             .count() as u32;
         let bytes = u64::from(self.pool.slots) * u64::from(NODE_COUNT) * 4;
+        let mut levels = [None; super::MAX_LEVELS];
+        for (slot, level) in levels.iter_mut().zip(&self.levels) {
+            *slot = Some(*level);
+        }
         CoarseRecord {
+            levels,
             resident,
             missing,
             slots: self.pool.slots,
             filled: u32::try_from(self.jobs.len()).unwrap_or(u32::MAX),
             pool_bytes: bytes * if textures { 2 } else { 1 },
+            largest_binding: 0,
+            binding_limit: 0,
         }
     }
 

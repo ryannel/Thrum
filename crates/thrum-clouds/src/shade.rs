@@ -796,7 +796,8 @@ impl SceneContribution for Shade {
         {
             if let Ok(mut input) = self.input.0.lock() {
                 let volume = &gpu.weather.volume;
-                let walks = volume.walks_formations();
+                // The reader the shaders were handed, not the selection alone.
+                let walks = volume.reader_word() == 1;
                 let words = volume.fill_work().0;
                 let coarse = volume.coarse_record();
                 let record = &mut input.heaped;

@@ -378,6 +378,12 @@ pub(crate) fn heaped_report(input: &thrum_clouds::WeatherInput) -> Option<serde_
             "slots": coarse.slots,
             "filled": coarse.filled,
             "pool_bytes": coarse.pool_bytes,
+            "levels": coarse.levels.iter().flatten().map(|level| serde_json::json!({
+                "voxel_m": level.voxel,
+                "side": level.side,
+            })).collect::<Vec<_>>(),
+            "largest_storage_binding": coarse.largest_binding,
+            "storage_binding_limit": coarse.binding_limit,
         })),
     }))
 }

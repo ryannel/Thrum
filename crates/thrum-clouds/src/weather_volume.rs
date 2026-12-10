@@ -184,6 +184,7 @@ pub struct WeatherVolume {
     pipeline: wgpu::ComputePipeline,
     sparse: Option<sparse::Sparse>,
     reader: HeapedReader,
+    binding_limit: u64,
     tick: u64,
     profiles: wgpu::Buffer,
     profiles_tex: wgpu::Texture,
@@ -479,6 +480,7 @@ impl WeatherVolume {
             pipeline,
             sparse,
             reader: HeapedReader::default(),
+            binding_limit: limits.max_storage_buffer_binding_size,
             tick: 0,
             profiles,
             profiles_tex,
@@ -798,8 +800,8 @@ impl WeatherVolume {
             }
     }
 
-    /// The reader selection the last uploaded view hands the shaders.
-    #[cfg(test)]
+    /// The reader selection the last uploaded view hands the shaders: 1 walks
+    /// the formation index, 0 reads the coarse levels.
     pub(crate) fn reader_word(&self) -> u32 {
         self.view_words[VIEW_HEADER_WORDS + 1][3]
     }
@@ -1007,9 +1009,17 @@ impl WeatherVolume {
 
     /// Residency, slots, fills and pool bytes of the sparse coarse levels.
     pub fn coarse_record(&self) -> Option<CoarseRecord> {
-        self.sparse
-            .as_ref()
-            .map(|sparse| sparse.record(self.use_textures))
+        let largest_binding = [&self.profiles, &self.view_data]
+            .into_iter()
+            .chain(self.fill_buffers())
+            .map(wgpu::Buffer::size)
+            .max()
+            .unwrap_or(0);
+        self.sparse.as_ref().map(|sparse| CoarseRecord {
+            largest_binding,
+            binding_limit: self.binding_limit,
+            ..sparse.record(self.use_textures)
+        })
     }
 
     pub(crate) fn resource_bytes(&self) -> [(String, u64); 3] {

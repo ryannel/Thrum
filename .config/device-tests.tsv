@@ -502,11 +502,9 @@ thrum-clouds	shapes::tests::march_heights_enclose_scaled_hash_selected_columns	c
 thrum-clouds	sun_path::tests::batched_rows_respect_age_across_uneven_submissions_and_a_shorter_bound	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
 thrum-clouds	sun_path::tests::sun_shader_and_uniform_layout_validate	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
 thrum-clouds	weather::tests::coherent_global_ramp_does_not_leave_half_second_old_rows	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
-thrum-clouds	weather::tests::discarded_recenter_does_not_change_submitted_weather_columns	device	workspace	crates/thrum-clouds/src/weather/tests.rs
-thrum-clouds	weather::tests::plume_columns_match_the_model_at_each_submitted_texel	device	workspace	crates/thrum-clouds/src/weather/tests.rs
+thrum-clouds	weather::tests::weather_columns_match_the_model_store_changes_only_and_survive_discarded_recentres	device	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather::tests::row_cadence_bounds_weather_time_through_variable_rates_and_hitches	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather::tests::shader_validates_and_uniform_offsets_match_rust	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
-thrum-clouds	weather::tests::weather_stores_only_changed_column_payloads	device	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather_volume::far::tests::occupied_profile_bricks_include_interpolation_at_both_sides_of_a_face	cpu	workspace	crates/thrum-clouds/src/weather_volume/far/tests.rs
 thrum-clouds	weather_volume::sparse::tests::every_nonzero_profile_texel_lies_in_a_resident_brick	cpu	workspace	crates/thrum-clouds/src/weather_volume/sparse/tests.rs
 thrum-clouds	weather_volume::sparse::tests::occupancy_cells_cover_the_profile_at_every_grid	cpu	workspace	crates/thrum-clouds/src/weather_volume/sparse/tests.rs
