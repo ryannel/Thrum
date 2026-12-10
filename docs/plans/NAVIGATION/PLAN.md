@@ -79,7 +79,7 @@ visitor really does give the tile's primitives in another order, or the test pas
 ## WP4 A walker takes a jump, a drop and a ladder that the scene declared
 
 [The design](DESIGN.md#the-valley-in-the-proving-ground) names what the navigation selection gains. The link trek
-is a second trace: the reference trek's trace and retained digests stay byte for byte as WP2 left them. The
+is a second trace: the reference trek's trace and retained digests stay byte for byte as WP7 left them. The
 walker's rule, not `thrum-nav`, moves the body along a link. WP4.9 adds the Link step and the link kinds to
 WP7's routes and query filter, and the link trek's walkers may still follow a path by hand.
 

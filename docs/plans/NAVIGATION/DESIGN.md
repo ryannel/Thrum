@@ -424,7 +424,9 @@ the start of a tile's build differs, because there is one layer and no height.
 
 Routes, nav areas, the query filter and nav gates (mechanisms 11 to 13) hold in a 2D level as they stand. An
 area box and a gate's box are rectangles in the plane, a 2D nav agent may map a layer of fixed collision that
-does not block it to an area, and a route's next step has the same six answers.
+does not block it to an area, and a route's next step has the same six answers. The ground under a shape on a
+mapped layer has that area, as the ground on a mapped layer has in 3D, and the nearest point says its ground's
+nav area and nav gate as mechanism 5's does.
 
 The overlay geometry of a 2D level lies in the level's plane. Drawing it over a 2D game waits for the 2D game
 that asks, with the SDK's work package that gives that game navigation.
@@ -527,6 +529,8 @@ A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
 - **Declaring.** A scene, or a rule, adds a gate to the level as a box across a passage, with a kind of the
   game's and a lock number, where 0 means no lock. The ground inside the box becomes polygons of the gate's
   own, so its box is in the tile input and a tile's bytes change only when a gate is added, moved or removed.
+  Those polygons keep the nav area their ground has without the gate, so a doorway on a road still costs as
+  road, and the nearest point there gives both the gate and that area.
 - **State.** A gate is open or shut. A rule sets it, and whether each gate is open, with a generation that
   rises on each change, is in the nav state beside the links', digested and restored by a rewind. A held path
   and a route remember the generation of each gate they cross. A change makes them stale only when the gate as
