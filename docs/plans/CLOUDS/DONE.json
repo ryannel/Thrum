@@ -2380,6 +2380,36 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP45",
+      "name": "The proving ground's cloud and frame-graph device tests pass on main again",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The accepted WP39 sky at `17b48cdf8` is the reference. The repair restores what its device tests assert and brings no look or cost change of its own.",
+      "items": [
+        {
+          "id": "WP45.1",
+          "statement": "On Metal the proving ground's seven device tests that have failed on main since `1d593233c` pass: `clouds_sky_contract::reactive_mask_distinguishes_held_reset_and_changing_clouds`, `low_deck_keeps_placed_extinction_in_the_trace_and_overlay` and the five frozen 3D graph tests of `sprite_scene_3d_control`. The two cloud test files and the five graph baselines are as they were at `17b48cdf8`.",
+          "check": "git diff --exit-code 17b48cdf8 -- examples/v1-game/tests/placed/clouds_sky_contract.rs examples/v1-game/tests/placed/clouds_directed_gpu.rs examples/v1-game/tests/support/scene-3d-starting.txt examples/v1-game/tests/support/interface-absent-portable-sdr.txt examples/v1-game/tests/support/interface-absent-portable-float.txt examples/v1-game/tests/support/interface-absent-apple-tile-sdr.txt examples/v1-game/tests/support/interface-absent-apple-tile-float.txt && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p v1-game -E 'test(=clouds_sky_contract::reactive_mask_distinguishes_held_reset_and_changing_clouds) | test(=low_deck_keeps_placed_extinction_in_the_trace_and_overlay) | test(/^sprite_scene_3d_control::/)' --no-tests=fail",
+          "ask": "Do the sky overlay and the Ground sky again show the placed extinction and the held opaque interior the two cloud tests assert, in the shaders and settings a game runs rather than through a setting only the tests reach? If `sprite_scene_3d_control.rs` or its helpers changed, does the change leave out of the frozen comparison only the resources the weather volume added to the frame graph after the baselines were taken, as the file already leaves out the earlier additions?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP45.2",
+          "statement": "Every device test of `thrum-clouds` and `v1-game` passes on Metal in one run.",
+          "check": "./dev gpu-tests -p thrum-clouds -p v1-game",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP43",
       "name": "Distant cloud banks cost one read a sample and keep their form",
       "status": "not_started",

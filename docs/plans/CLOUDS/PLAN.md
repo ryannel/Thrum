@@ -9,7 +9,6 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Open for the human
 
-- Assumption: WP37–39 use the cooked valley while SHOWCASE builds the forest sightline.
 - Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17.7 uses the [gameplay qualification protocol](DESIGN.md#gameplay-cost-wp177).
 - Assumption: sunset uses ordinary valley framing, fair or overcast weather and a matching cloud-off control.
 - Assumption: the fair sky qualifies on the 8.33 ms frame and displayed cadence at 67%. The 1.00 ms cloud cost is a design target recorded as a tripwire, as the project settings ask of speed, and no longer stops a qualification by itself.
@@ -123,9 +122,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP39-review.md)
 
+## WP45 The proving ground's cloud and frame-graph device tests pass on main again
+
+The seven tests passed at `17b48cdf8` and fail from `1d593233c`; the log's 2026-12-11 entry has the cause. Take `10a48f581` from WP43's branch `build/clouds-ba218dcb` rather than writing its restore again, leave the coarse levels to WP43, and work in your own worktree.
+
 ## WP43 Distant cloud banks cost one read a sample and keep their form
 
-Resume in the worktree of `build/clouds-50b37caa`. Commit its uncommitted repairs first and keep them: the march, lighting and overlay back at the accepted `17b48cdf8` quality (`trace_library.wgsl`, `trace.wgsl`, `overlay.wgsl`), the Sun path's base thresholds (`sun_path.wgsl`), and the reader knob fix (`shade.rs`, `shade/quality.rs`). The dense coarse levels, their fill, pack and readers are on main, and become the sparse levels. The take recipe is that worktree's `tmp/clouds-wp43/ab.sh`. Every coarse-against-walk pair and cost recorded before the knob fix is void, so retake them. The Metal `Device(Lost)` from 18:35 on 10 December was a desktop session crash, not the code. Keep debug switches out of WGSL files the Sun path includes. [Handoff](../../../.orchestrate/evidence/CLOUDS/WP43-handoff.md) · [Review](../../../.orchestrate/evidence/CLOUDS/WP43-review.md) · [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+Resume in the worktree of `build/clouds-50b37caa`. Commit its uncommitted repairs first and keep them: the march, lighting and overlay back at the accepted `17b48cdf8` quality (`trace_library.wgsl`, `trace.wgsl`, `overlay.wgsl`), the Sun path's base thresholds (`sun_path.wgsl`), and the reader knob fix (`shade.rs`, `shade/quality.rs`). The dense coarse levels, their fill, pack and readers are on main, and become the sparse levels. The take recipe is that worktree's `tmp/clouds-wp43/ab.sh`. Every coarse-against-walk pair and cost recorded before the knob fix is void, so retake them. Keep debug switches out of WGSL files the Sun path includes. [Handoff](../../../.orchestrate/evidence/CLOUDS/WP43-handoff.md) · [Review](../../../.orchestrate/evidence/CLOUDS/WP43-review.md) · [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
 ## WP44 Land in view and the clouds’ updates cost the frame only when something changed
 
