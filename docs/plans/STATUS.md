@@ -303,7 +303,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - NAVIGATION assumes: WP7's valley is judged on the Mac alone, as WP4's is, with two walkers, a marsh and a fence with a nav gate in its gap. ([plan](NAVIGATION/PLAN.md))
 - NPC assumes: a game writes its characters' decisions in Rust, with no editor, behaviour asset, planner or script language. A routine nests in four forms, four deep, and its progress is world state. ([plan](NPC/PLAN.md))
 - NPC assumes: a body has one mover: the engine's walk, the game or a control function. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it. ([plan](NPC/PLAN.md))
-- NPC assumes: a candidate about a percept is a known target that can be lost. One about an entity reads the true place. ([plan](NPC/PLAN.md))
+- NPC assumes: a candidate about a percept is a known target, one candidate while the percept is listed. A place is reached, a thing can be lost, and a forgotten percept ends its routine as lost. One about an entity reads the true place. ([plan](NPC/PLAN.md))
 - NPC assumes: a character has at most one overlay, which looks, gestures, reaches, calls and waits. Its step outranks the main routine's, which outranks a rule's. ([plan](NPC/PLAN.md))
 - NPC assumes: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character. ([plan](NPC/PLAN.md))
 - NPC assumes: a rival passes only when its game asks. ([plan](NPC/PLAN.md))
