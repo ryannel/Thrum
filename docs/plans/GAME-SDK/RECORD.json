@@ -4680,7 +4680,44 @@
     },
     "WP18": {
       "definitions": "916f028a1951df332b9eb515c56fcd5b0404230325fc2a3396baee718aaeb89c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "322d2db67ffaba27ae3340ab0a85be5a4b8aea38",
+          "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md",
+          "items": {
+            "WP18.1": "pass",
+            "WP18.2": "pass",
+            "WP18.3": "fail",
+            "WP18.4": "pass",
+            "WP18.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "live-check-flaky-measurements",
+              "item": "WP18.3",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL. The sound itself works: on the Mac, in Chrome and on the iPhone simulator I heard placed and entity sounds, the Mix edit, hot-reloaded recordings and the two-to-three-layer insert behave as the items say, through each shell's live output tap. But WP18.3's named check failed twice in three of my runs, both times on a correct product. Its single Goertzel bin over a 2.5 s window lets separate hit onsets cancel by phase. Its absolute 250 ms frame-gap tripwire fires on frame gaps that were already there before any sound loaded, on a loaded machine. A proof that fails on correct work doesn't test what the item says.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 133299,
+            "cached": 5134170,
+            "output": 29626,
+            "cost_usd": 2.685298,
+            "turns": 1
+          },
+          "at": "2026-12-10T16:13:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
