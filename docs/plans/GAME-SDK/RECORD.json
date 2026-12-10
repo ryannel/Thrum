@@ -4724,14 +4724,31 @@
         "at": "2026-12-08T20:38:29Z"
       },
       "ready_for_review": {
-        "commit": "442ab6a6c1a99dd642d49aaea9ba6a438a870a0e",
-        "checked": "442ab6a6c1a99dd642d49aaea9ba6a438a870a0e",
-        "at": "2026-12-10T15:25:20Z",
+        "commit": "7a359bde247d7e312ff1219b482341a386e139db",
+        "checked": "7a359bde247d7e312ff1219b482341a386e139db",
+        "at": "2026-12-10T18:57:20Z",
         "host": "claude",
         "model": "claude-opus-5-5",
         "effort": "medium",
-        "observed": {},
-        "cli": "2.1.319 (Claude Code)"
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 9359,
+          "cached": 1454483,
+          "output": 3178,
+          "cost_usd": 4.451347,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 9359,
+          "cached": 1454483,
+          "output": 3178,
+          "cost_usd": 4.451347,
+          "turns": 3
+        }
       }
     },
     "WP14": {
