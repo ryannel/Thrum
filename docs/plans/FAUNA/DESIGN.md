@@ -1,29 +1,201 @@
-# Animals at the river and above the trees
+# FAUNA: the forest's wildlife
 
-FAUNA provides a reusable skeletal-animation path and composes it with authored animal behaviour in the scene. The engine's types describe skeletons, poses, clips, blends and skinned draws. Species, activity schedules, perches, bank access points and individual seeds belong to the content and scene.
+A deer herd comes down from cover to the river, takes turns at the bank, grazes, beds down in rain and at night
+and bolts from a visitor who walks into view. A small flock of hawks circles above the river and roosts on the
+bank. FAUNA owns what is the forest's own: which animals there are, what they do through the day, how the herd
+and the flock are made up, and where the drinking spots, perches and cover are. Everything those choices call on
+is an engine module's.
+
+## The request
+
+The owner's forest goal of 5 December 2026 asks for "a little river flowing through the scene with animals moving
+around". The owner's request of 9 December 2026, as the lead gave it: "decide what Thrum, as a modern and powerful
+game engine, should provide for game AI, and what stays as stand-alone code in the forest valley showcase."
+[Track 10 of the module list](../ARCHITECTURE.md#track-10-game-ai) answers it, and this design is FAUNA's side
+of that boundary. **WP3 is parked until the owner approves track 10's design.**
+
+## What exists
+
+- **WP1** delivered the skeletal path: cooked skeletons, skins and clips with a checked binding, in-place
+  locomotion clips, a shared pose for the main view, the mirror and shadows, and motion vectors under C07. From
+  ANIMATION WP1 that path is [ANIMATION](../ANIMATION/DESIGN.md)'s to extend, and nothing in this design changes
+  it.
+- **WP2** put FOREST-ASSETS WP3's deer and hawk on the dressed valley and running river: one deer that walks
+  between a cover waypoint and the bank, drinks and takes cover in rain and darkness, and one hawk that takes off
+  and crosses the skyline. Its code is `examples/v1-game/src/fauna.rs` with `fauna/`: a seeded scene rule, a
+  waypoint walk, a gait advanced by achieved distance, hoof pins applied through `LimbReach`, and `FaunaFeed`,
+  which hands the draw the state committed at the presented tick.
+- **WP4** made the proving ground build for Linux and Windows with the wildlife in it.
+
+WP3 replaces WP2's one deer and one hawk with the herd and the flock below. It keeps what WP2 proved of the
+committed tick, listed under [the day](#the-day-on-the-committed-tick).
 
 ## From cooked clip to draw
 
-Extend C05 cooked products and COOKED-DRAW residency for joint hierarchies, inverse bind transforms, normalized influences, animation tracks and conservative animated bounds. The cooker resolves skin influences and clip tracks to the skeleton's ordered joints. Both products carry the content identity of that binding, including joint identities in palette order, parentage and bind transforms. Runtime draw admission checks both bindings against the selected skeleton and checks each cooked vertex influence against its palette length. Reject broken indices, cycles and invalid weights before the skin becomes drawable. A rejected replacement leaves the last good resident generation drawing under [CONTENT-LOOP’s publication rule](../CONTENT-LOOP/DESIGN.md#one-publication-one-switch-wp1-wp2). Static meshes retain their existing path.
+This is the record of the skeletal path as WP1 delivered it, kept because other designs point here. ANIMATION
+owns it from its WP1, and [its design](../ANIMATION/DESIGN.md) says how it grows.
 
-Admit in-place locomotion clips. Their declared root convention leaves route translation and heading to the world. The cook refuses a travelling root or a conflicting declaration before publication. A planted walk may still have local hip rise, sway and limb motion. FOREST-ASSETS supplies named clips and their root convention for audition through this same path.
+- **Products and binding.** C05 cooked products and COOKED-DRAW residency carry joint hierarchies, inverse bind
+  transforms, normalised influences, animation tracks and conservative animated bounds. A skin and a clip each
+  carry the content identity of their skeleton binding: joint identities in palette order, parentage and bind
+  transforms. Draw admission checks both bindings against the selected skeleton and each vertex influence against
+  the joint palette's length. A refused replacement leaves the last good resident generation drawing, under
+  [CONTENT-LOOP's publication rule](../CONTENT-LOOP/DESIGN.md#one-publication-one-switch-wp1-wp2).
+- **In-place clips.** A locomotion clip's root leaves route travel and heading to the world. The cook refuses a
+  travelling root.
+- **One pose for every view.** An instance is sampled once for the union of the main view, the requested
+  secondary views, the river mirror among them, and the shadow casters they need, and its joint palette is
+  uploaded only when it changed. Culling stays conservative over the supported clips and blends.
+- **Motion under C07.** A view that writes motion projects the same material point at the current sample and at
+  that view's history sample. An instance with no prior deformation reports invalid motion.
+  [C07 render scene, views and temporal data](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4).
 
-Sample local translations and scales and shortest-path joint rotations, then form a model-space palette for portable vertex skinning. Select animals using the union of the main view, requested secondary views (including the river mirror) and their needed shadow casters. An instance visible only in the mirror still gets its pose for that frame. All enabled culling tests must be conservative over the supported clips and blends, including the meshlet sphere and normal cone. Share immutable clips and each instance's current pose across its draws. Reduce sampling at distance and upload only changed palettes needed by this union.
+## Where it runs
 
-Colour and shadow use the same interpolated pose. For a view that writes motion, project the same material point deformed at the current sample and at that view's actual history sample through their respective unjittered transforms. Supply C07 history-pixel minus current-pixel motion and validity to reconstruction. A returning instance without a corresponding prior deformation reports invalid motion. Device replacement rebuilds residency and resets correspondence. [C07 render scene, views and temporal data](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4).
+The proving ground's forest scene, the one WP2's bank scene uses: `examples/v1-game` with `THRUM_SCENE=forest`
+and the wildlife's store, on TERRAIN WP2's dressed valley and running river. That scene has no trees, and making
+trees solid is no part of this module.
 
-WP1 uses a small redistributable articulated animal fixture in a lit proving-ground clearing. A rest pose, a flex, a loop and two phase-offset instances expose bad binds, collapsed limbs, shared mutable poses and incorrect bounds. In a second view of the clearing, disable the flexing fixture’s shadow casting and frame the mirror so the fixture itself is outside the main camera. Its reflected limb must still move through the flex. For motion, keep the camera and root fixed and read reconstruction's input at a bending limb and a stationary part of the body.
+The scene's fixed level for navigation is the valley's heightfield piece, a solid piece at each bank boulder and
+the piece only navigation sees over the river where it is too deep to wade. All three come from the read-only
+accessors NAVIGATION WP2 added to the valley. It takes none of the navigation selection's stand of posts, its
+gate, its marsh or its links. What `ForestValley::collision()` returns does not change.
 
-## Wildlife on the committed tick
+NPC WP3 to WP5 left a wildlife selection in the proving ground with stand-in animals. It stays as those
+modules' proof. The forest scene uses the same connections between the engine's modules that the selection uses,
+shared with it and not written a second time: the route's corner copied onto the entity, NAVIGATION's
+boundary-edge query as avoidance's edge source, and the movement rule that turns intent into SIM-3D's kinematic
+move.
 
-The deer walks between cover and a bank waypoint, pauses, drinks and raises its head. A bird takes off, beats its wings and glides across the skyline. A seeded scene rule chooses intent from committed ENVIRONMENT day phase, light and wet weather. At a held daylight hour a deer approaching the bank in clear weather continues towards water. Darkness sends it towards cover. If rain starts on that approach, its next activity decision on the effective tick directs it back towards cover. Two independent phase offsets avoid synchronized wildlife.
+## Who lives here
 
-The waypoint rule requests movement and physics commits the body transform. Advance walk phase by the achieved ground distance divided by the authored distance per walk cycle. Resolved hoof contacts hold the stance foot through a shortened step and a blocked step consumes no stride. Ground height and bank/water queries place hooves and muzzle. The pose never adds route travel to the committed transform. Authored clearance keeps the route clear of trunks. [C03 authority and interaction ordering](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6).
+| Group | Make-up | Drawn with |
+|---|---|---|
+| **The herd** | Nine deer: one buck, six hinds and two fawns | FOREST-ASSETS WP6's deer rig. The buck is WP3's antlered deer, a hind is the hind skin on the same skeleton, and a fawn is a hind at a smaller scale, whose stride and gait speeds ANIMATION scales with it |
+| **The flock** | Five hawks | FOREST-ASSETS WP6's hawk rig |
 
-Publish activity, clip phases and blend endpoints with the resolved root and contacts. Drawing samples these endpoints at the presentation fraction. At a held solar hour the Sun stays in place while game ticks advance locomotion and wingbeats. Pausing the game holds activity, root and sampled pose across draws. Resume continues from that phase. Accelerating the solar schedule keeps strides and wingbeats at bounded physical rates. An hour jump re-evaluates intent in place, then the animal blends towards the new activity on advancing game ticks. Replay with the same seed and effective-tick edits reproduces the pose at the same tick and presentation fraction. WP2 shows the selected FOREST-ASSETS deer and bird on the real terrain and river.
+Each animal's scale, its thirst and its think number vary by the rules profile's keyed random function, so two
+runs from one seed agree and no two animals are in step.
+
+**Places**, authored in the scene and placed against the valley's landmarks:
+
+- **Three drinking spots** on the bank, each a spot of a smart object owned by a piece of the level, facing the
+  water where a deer can stand with its forehooves at the edge and reach the pool. There are fewer spots than
+  deer, so the herd has to take turns.
+- **Eight perches** on the bank boulders and deadwood, spots of the same kind, one for each hawk and three spare.
+- **Cover**: a region of the valley floor above the bank where the herd rests, out of sight of the bank's open
+  ground.
+- **The meadow**: the open ground between cover and the bank, where the herd grazes and waits.
+- **The circuit**: the region and altitude band above the river that the flock keeps to.
+
+**The visitor** is a body in the world: a walker on the layer the herd's sight names, moved by the scene's input
+commands on the committed tick. A view may ride it. No sense reads a camera, because two screens differ and the
+simulation must not.
+
+## What an animal does, and which mechanism does it
+
+FAUNA writes the left column as plain Rust rules of the scene. The right column is used as its owner delivers
+it. If one cannot do what this design asks of it, the builder writes the proposal in the log and ends `BLOCKED`,
+and does not write a substitute in the scene.
+
+| The forest's choice (FAUNA) | The mechanism that carries it out |
+|---|---|
+| A deer's options: graze, go to drink, drink, wait for a spot, rest in cover, flee. A hawk's: circle, roost. The considerations each is scored on: thirst, daylight, rain, the herd's alarm | [NPC's scored choice](../NPC/DESIGN.md#5-choosing), with its think cadence, commitment and record of why |
+| Where a deer goes for its option: a drinking spot, a place in the meadow, a place in cover | A [NAVIGATION route](../NAVIGATION/DESIGN.md#11-routes) to that place. The scene holds no path and follows none |
+| The herd travels as a loose group and passes boulders and its own members | [NPC's herd](../NPC/DESIGN.md#2-steering): the flock terms, the route's corner, and local avoidance over NAVIGATION's boundary edges |
+| One deer to a drinking spot and one hawk to a perch | [NPC's smart objects](../NPC/DESIGN.md#4-smart-objects): find by tag, claim, release |
+| A deer sees or hears the visitor, the herd's alarm is raised on the herd's own entity, every member flees to cover, and the herd returns once the visitor is forgotten | [NPC's senses and percepts](../NPC/DESIGN.md#8-senses-and-memory): sight with line of sight against the level, a noise of the scene's own kind, percepts that age |
+| How fast a deer travels in each option: a walk to graze and drink, a trot to gather, a gallop to flee | The speed limit FAUNA gives the herd's steering. [ANIMATION's locomotion set](../ANIMATION/DESIGN.md#2-the-locomotion-set) picks the gait from the motion the body achieved |
+| What a standing deer is doing: grazing, drinking, lying down, lying, getting up. What a hawk is doing: perched, taking off, flapping, gliding, landing | An [activity](../ANIMATION/DESIGN.md#8-activities-stances-and-the-pose-stack) the rule writes as world state. The rig maps it to a clip |
+| What a deer watches: the visitor it has a percept of | The look target the rule writes. [ANIMATION's look](../ANIMATION/DESIGN.md#3-meeting-the-ground) turns the neck and head |
+| Hooves on the bank's slope, a lying body on the ground, a muzzle that meets the water | ANIMATION's planted feet and ground layer. The scene pins no hoof, solves no leg and samples no clip |
+| The flock wheels over the river and lifts over rising ground | [NPC's flock](../NPC/DESIGN.md#2-steering) in three dimensions with its altitude band |
+| A hawk's body faces along its flight and banks into its turn | The flock's movement rule, which integrates the intent and writes the body's transform. FAUNA writes that rule, as C03 gives a game its movement |
+| A hawk on its perch | The held support of ANIMATION's mechanism 1, with the perched activity |
+
+**The bird flies on activities.** ANIMATION's flying gaits, which choose flap or glide from the flight itself,
+are its WP5 and are built on request. Until then the hawk's rule writes the flap, glide, take-off and landing
+activities from its own climb and speed, and the rig plays them. If WP5 is built, that rule gives way to it and
+nothing else here changes.
+
+**Drinking.** A deer that holds a drinking spot walks to it by its route and arrives with the spot's facing,
+which NPC's arrive gives. The drink activity starts once it stands. The spot is placed so the drink clip's
+muzzle reaches the pool from there, and ANIMATION's ground layer fits the hooves to the bank. A pose never moves
+a body, so a deer whose muzzle misses the water is a spot placed wrong.
+
+## The day on the committed tick
+
+The considerations read ENVIRONMENT's committed day phase, light and rain, so the wildlife follows the same
+world the sky does. The behaviours, each across the range below:
+
+- **Clear daylight.** The herd grazes in the meadow, and a thirsty deer goes to drink. Deer take the drinking
+  spots in turn, the rest wait or graze, and every deer drinks.
+- **Rain.** Rain that starts marks every animal to think now. A deer that is not in cover chooses cover on that
+  think, and none goes to drink while it rains. The hawks roost.
+- **Darkness.** The herd goes to cover and beds down: lies down, lies, and gets up at dawn. The hawks roost and
+  lift off after dawn.
+- **The visitor.** A deer that senses the visitor raises the herd's alarm. Every member flees to cover at a
+  gallop and the herd comes back only after its percepts of the visitor have aged out.
+- **A held solar hour.** The Sun stays in place while game ticks advance travel, activities and wingbeats.
+- **A pause.** Activity, place and pose hold across draws, and resume continues from the same phase.
+- **Time-lapse.** A faster solar schedule changes what the animals choose and leaves strides and wingbeats at
+  their ordinary pace.
+- **An hour jump.** Each animal thinks again where it stands. Its place is continuous and its pose changes
+  through ANIMATION's transitions.
+- **Replay.** The same seed and the same edits on the same effective ticks give the same world on every tick,
+  at any draw cadence.
+
+All of it is world state: choices, claims, percepts, the alarm, activities, places. Nothing the draw does
+reaches it.
+
+## Range
+
+- **Time of day.** The whole day, at ordinary speed, held and in time-lapse.
+- **Weather.** From clear to ENVIRONMENT's rain, starting and stopping at any tick.
+- **The visitor.** Anywhere a walker can stand on the scene's navigation mesh, approaching hidden behind the
+  bank boulders or in the open, standing still, and leaving.
+- **Distance.** From beside the bank to the far side of the valley. Every animal takes ANIMATION's near or mid
+  tier. The far tier's pose textures are ANIMATION WP3 and are not used or waited for.
+- **Population.** The nine deer and five hawks above, and no more. Crowds are ANIMATION WP3's and NPC WP6's.
+- **Targets.** Native Mac and hardware Chrome for the running scene. The rule's tests need no device.
+
+## Not built
+
+Each is a limit on what a builder may add to the scene:
+
+- **No path, no steering arithmetic, no reservation and no sense written in the scene.** They are NAVIGATION's
+  and NPC's.
+- **No pose driver, leg solver, hoof pin or clip choice in the scene.** They are ANIMATION's. WP3 removes WP2's
+  waypoint walk, its `LimbReach` use and `FaunaFeed`.
+- **No change to the skeletal path**, to NAVIGATION's or NPC's crates, or to SIM-3D.
+- **No predators, no other species and no trees made solid.** None is asked for.
+- **Nothing in the external showcase.** SHOWCASE WP16 shows WP2's deer and hawk
+  ([owner decision 55](../ARCHITECTURE.md#owner-decisions)). Bringing the herd there is that module's later
+  choice, through the game SDK's words.
+
+## Interfaces
+
+**Provided.** Nothing another module builds on. FAUNA is the first user of track 10's three modules.
+
+**Used.**
+
+| From | What |
+|---|---|
+| NAVIGATION WP2 and WP7 | The valley's accessors for its heightfield piece, boulder placements and river depth; the mesh for the deer's nav agent; routes and their next step; boundary edges |
+| NPC WP3 to WP5 | Herd and flock steering with avoidance, the connections the wildlife selection uses, smart objects, scored choice with its record, senses and percepts |
+| ANIMATION WP1, WP2 and WP8 | The rig: locomotion sets, planted feet, the ground layer, the look, activities and the held support, and the skinned draw between published ticks |
+| FOREST-ASSETS WP6 | The deer rig with its walk, trot and gallop, its hind skin and its activity clips, and the hawk rig with its activity clips |
+| ENVIRONMENT WP2 | Committed day phase, light and rain |
+| TERRAIN WP2 | The dressed valley, its landmarks and the running river |
 
 ## Cost and visual reference
 
-Take paired near and far measurements on Mac under the shared GPU lock, first with the two walking fixtures in WP1 and then with the selected deer and bird in WP2. Use the far sampling rate for the distant pair. Keep the animals visible, replay the same action interval at both distances and record build, device/backend, viewport, instance and joint counts, total joints sampled over the interval, animation CPU time, palette bytes uploaded over the interval and skinned draw GPU time. Identify machine load during each run. Keep the paired records and their checker in FAUNA’s evidence folder. A missing measurement or a performance collapse fails the tripwire. SHOWCASE WP17 judges full-forest display cadence.
+One record on the Mac under the shared GPU lock, with the herd and the flock in view, taken while other builders
+work and saying so: the tick time of the wildlife's rules and of the kernels they call, the poses evaluated,
+animation CPU time, palette bytes uploaded and skinned-draw GPU time, beside WP2's record for one deer and one
+hawk. A missing measurement or a collapse fails the tripwire. No figure is a budget. SHOWCASE WP17 judges the
+forest's display cadence.
 
-Judge contact, weight, silhouette and changes of activity in the scene against the animals traversing and flying in Red Dead Redemption 2. [Blender glTF exporter](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html), [Rockstar's wildlife reference](https://www.rockstargames.com/reddeadredemption2/features/wildlife).
+The look is judged in the running scene against Red Dead Redemption 2: a deer herd grazing and drinking at a
+river, startled by the player and bolting together, and hawks soaring over a valley.
+[Rockstar's wildlife reference](https://www.rockstargames.com/reddeadredemption2/features/wildlife).

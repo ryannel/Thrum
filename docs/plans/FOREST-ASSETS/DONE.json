@@ -213,6 +213,48 @@
       ],
       "failed_reviews": 3,
       "failed_reviews_with_repeat": 2
+    },
+    {
+      "id": "WP6",
+      "name": "See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "ANIMATION:WP8"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer and birds, with readable weight, footing and species-specific motion in every gait and activity.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "On the Mac, in the lit animation scene, the buck, a hind and a fawn-sized hind stand, walk, trot, gallop and stop, graze, drink, lie down and get up, and the hawk sits perched, takes off, flaps, glides and lands, each posed by ANIMATION's rig from the cooked delivery with no pose written for the audition.",
+          "inspect": "Run the scene on the Mac and inspect T2 fixed and realtime output at normal viewing size, from the side, backlit and three-quarters on, and close on the feet. 1. Could these animals, moving like this, appear in the shipped scene at this distance? 2. Does the walk land four hooves in turn, the trot land diagonal pairs together and the gallop gather and stretch, each reading as that gait of a deer? 3. Through each gait, each change of gait and the stop, does every hoof on the ground stay where it landed, with no hoof held in the air and none sliding? 4. Does the hind read as the female of the buck's species, with a clean head where the antlers were, and does the fawn-sized hind hold up beside the adults? 5. Grazing and drinking, does the muzzle reach the ground and the water on straight, braced forelegs, and does the head come up in one motion? 6. Lying down, lying and getting up, do the legs fold under the body and unfold in one motion, with no limb through the body or the ground? 7. Does the neck turn the head toward a target to each side without a kink or a skin tear? 8. Perched, does the hawk sit with wings folded against its flanks, and do take-off and landing pass between folded and spread wings without a snap?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "In hardware Chrome, in the lit animation scene, the buck, a hind and a fawn-sized hind stand, walk, trot, gallop and stop, graze, drink, lie down and get up, and the hawk sits perched, takes off, flaps, glides and lands, each posed by ANIMATION's rig from the cooked delivery with no pose written for the audition.",
+          "inspect": "Run the scene in hardware Chrome and inspect T2 fixed and realtime output at normal viewing size, from the side, backlit and three-quarters on, and close on the feet. 1. Could these animals, moving like this, appear in the shipped scene at this distance? 2. Does the walk land four hooves in turn, the trot land diagonal pairs together and the gallop gather and stretch, each reading as that gait of a deer? 3. Through each gait, each change of gait and the stop, does every hoof on the ground stay where it landed, with no hoof held in the air and none sliding? 4. Does the hind read as the female of the buck's species, with a clean head where the antlers were, and does the fawn-sized hind hold up beside the adults? 5. Grazing and drinking, does the muzzle reach the ground and the water on straight, braced forelegs, and does the head come up in one motion? 6. Lying down, lying and getting up, do the legs fold under the body and unfold in one motion, with no limb through the body or the ground? 7. Does the neck turn the head toward a target to each side without a kink or a skin tear? 8. Perched, does the hawk sit with wings folded against its flanks, and do take-off and landing pass between folded and spread wings without a snap?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The delivery is one versioned publication for each target, restored from the repository without a service credential and verified against its pins. ANIMATION's cooker admits from it a deer rig whose default locomotion set holds an idle, a walk, a trot and a gallop, with four named hooves and their leg chains, the joints that bend into a turn and a look chain of neck and head, and whose activities are graze, drink, lie down followed by lying, and get up; a hind skin bound to the same skeleton; and a hawk rig whose activities are perched, take off, flap, glide and land. The earlier WP3 publication still restores to its own pins.",
+          "ask": "Follow each new clip and the hind skin from its editable master through the Blender recipe, the cook and the pins. 1. Does a clean restore of each target need no service credential and reproduce the pinned roots, and does the WP3 publication still restore to its own? 2. Does the cooked deer rig hold exactly the gaits, hooves, chains and activities the statement lists, and the hawk rig its five activities? 3. Is every stride, contact and matching phase the cooker's own finding, with any authored contact override listed with its reason, and does the delivery's descriptor state each gait's stride as the distance covered in one cycle, agreeing with the cooker's? 4. Do the delivery's own verification checks cover the new clips: root convention, loop closure, hoof height in contact, and binding? 5. Are any rights-limited candidates excluded from both deliverable closures, and is the provenance record updated?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

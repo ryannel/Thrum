@@ -19,3 +19,14 @@ Deliver one versioned walking publication per target containing the accepted WP4
 ## WP2 See replacement conifer crowns in the forest light
 
 ## WP3 See a deer and bird move under the valley light
+
+## WP6 See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light
+
+Parked with [track 10](../ARCHITECTURE.md#track-10-game-ai) until the owner approves its design. It extends
+WP3's recipes in `examples/v1-game/assets/forest-fauna-source/`: `build_deer.py`, `build_bird.py`,
+`verify_fauna.py`, `restore.py` and `fauna.json`. ANIMATION WP1, WP2 and WP8 left the cooker for a rig, the
+clearing's pace, ground and activity takes, and the fixture animal whose generator shows how a trot, a lying
+loop and named leg chains are authored for that cooker. WP3's audition patched the clearing with a pose driver
+of its own. This audition has none, so it shows the rig as FAUNA WP3 will get it. FAUNA WP2 and the external
+showcase read WP3's pins, so publish beside them and change neither. FAUNA's log of 10 December notes that
+`fauna.json`'s `walk_stride_m` of 0.46 is the stance sweep, where the distance per cycle is 0.6765 m.

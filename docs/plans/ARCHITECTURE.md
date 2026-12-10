@@ -45,8 +45,8 @@
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 |
-| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition |
+| 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package |
@@ -3583,7 +3583,7 @@ On 5 December the owner put a misty mountain forest at sunset ahead of the racer
 | [ENVIRONMENT](ENVIRONMENT/DESIGN.md) | One authored weather and day state in the world, advanced from F1 once per tick. Contains the existing cloud-model state, phase and rain input. Edits have an effective tick. | CREATOR submits edits and reads back the result. ATMOSPHERE and lighting take the solar phase and haze, CLOUDS reads weather and produces shadow and mist, WATERS and VEGETATION take wind, PUDDLES takes interval rain and resolves its exposure, FAUNA takes activity cues. Each provider owns its response. |
 | [TERRAIN](TERRAIN/DESIGN.md) | Pinned heights, bed, material classes, planting masks, tiled mesh, rock, litter and soil cover | SIM-3D ground contact, CLOUDS surface support, RIVERS survey, PUDDLES drainage, VEGETATION instance placement, FAUNA footing |
 | [VEGETATION](VEGETATION/DESIGN.md) | Stable planted instances, living ground cover, view-selected tree geometry and impostors, wind deformation and matching shadows | Main and reflected scene views, terrain composition and SHOWCASE |
-| [FAUNA](FAUNA/DESIGN.md) | Cooked skins and clips, bounded pose evaluation, and simple tick-driven wildlife activities | Game-authored deer and bird in SHOWCASE |
+| [FAUNA](FAUNA/DESIGN.md) | The forest's wildlife: which animals, what they do through the day, the herd's and flock's make-up, and where the drinking spots, perches and cover are. WP1's cooked skins, clips and skinned draw are ANIMATION's from its WP1 | The deer and hawk SHOWCASE WP16 shows. Nothing another module builds on |
 | [FOREST-ASSETS](FOREST-ASSETS/DESIGN.md) | Reviewed, licensed family deliveries from the existing library, Tripo v3 and headless Blender, pinned by content. The library holds editable masters and bulk assets. | Runtime packages staged through CONTENT-LOOP for TERRAIN, VEGETATION, FAUNA and the external showcase |
 
 C02 governs the committed day and weather phases that presentation reads. C05 governs delivery of the pinned forest assets, C07 view histories, C08 source light, C09 the wind, rain and surface exchange and C12 the device proof. A provider needing a different invariant returns the proposed change, affected producers and consumers and recommendation to the lead for a **decides: human** ruling before dependent work.
@@ -3755,12 +3755,13 @@ SHOWCASE WP15 to WP17 does not wait for this track. What changes is what FAUNA o
   and the scene that shows them. It is the first user of the three modules, not a provider.
 - **ANIMATION takes over the skeletal path**: the cook, the products and the skinned draw that FAUNA WP1 built are
   extended by ANIMATION from its WP1, which starts after FAUNA WP2 so two builders do not meet in the same code.
-- **FAUNA WP3**, named in [its plan](FAUNA/PLAN.md) without items, replaces the waypoint rule's plumbing with the
+- **FAUNA WP3** replaces the waypoint rule's plumbing with the
   engine's: a herd that finds its way, keeps together, takes turns at the bank, notices the viewer and stands on
   the ground it walks. Its scene rule stays, and gets shorter.
 
-FAUNA's design file is not edited now, because that would send a building module back to design review. The
-planner who gives WP3 its items rewrites it then.
+FAUNA's design file was rewritten to this boundary on 10 December 2026, when WP3 got its items. WP3 needs
+NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6, which delivers the gaits, named hooves and
+activity clips ANIMATION's rig needs of the deer and the hawk. All of them are parked with the track.
 
 ### Milestones in order, and the first user of each
 
@@ -3777,7 +3778,8 @@ planner who gives WP3 its items rewrites it then.
 | 3 | GAME-SDK WP35 | Three small games written and compiled on the SDK's words for routes, herds, crowds and planted feet | The SDK, then every game |
 | 4 | NPC WP4 and WP5 | Animals taking turns at the bank, and noticing a walker | The forest |
 | 4 | ANIMATION WP8 | An animal drinks, lies down and gets up, and a character crouches | The clearing, then the forest |
-| 4 | FAUNA WP3 | The forest's wildlife on the engine's modules | The forest valley showcase |
+| 4 | FOREST-ASSETS WP6 | A deer that walks, trots, gallops, grazes and beds down, a hind, and a hawk that perches and lands | FAUNA WP3 |
+| 4 | FAUNA WP3 | The forest's wildlife on the engine's modules | The proving ground's forest scene, then the forest valley showcase when SHOWCASE chooses |
 | 5 | ANIMATION WP3 and WP4, NPC WP6 | Thousands alive and animated across a level | The next game with a population |
 | 5 | GAME-SDK WP36 | Three small games on the SDK's words for spots, choices, senses and sleeping characters | The SDK, then every game |
 | Later | NPC WP8, after SIM-3D WP6, then GAME-SDK WP38 | Rival craft that hold a line and pass, driven by the players' own control function | The racer |
@@ -4717,3 +4719,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-09 NAVIGATION WP3 to WP6 were given items at the lead's task, ahead of [track 10](#track-10-game-ai)'s order, which gives the later work packages items after GAME-SDK WP35's three small games. To keep that order in effect, NAVIGATION WP3 depends on GAME-SDK WP35, so what those games find still reaches a planner before any of the four is built. WP5 depends on CONTENT-LOOP WP10. No interface or seam ruling changed.
 - 2026-12-09 NPC WP2 to WP9 were given items at the lead's task, ahead of [track 10](#track-10-game-ai)'s order, which gives the later work packages items after GAME-SDK WP35's three small games. To keep that order in effect, NPC WP4 depends on GAME-SDK WP35, so what those games find still reaches a planner before WP4 to WP9 are built. WP3 depends on NAVIGATION WP2 and WP8 on SIM-3D WP6. `thrum-npc` does not depend on `thrum-nav`: a host connects NAVIGATION's corners and boundary edges to it, so NAVIGATION's interface is unchanged. The ambient swarm's GPU part is a second NPC crate, `thrum-npc-ambient`. No other module's work package, item or design changed.
 - 2026-12-09 [Track 10](#track-10-game-ai) revised from six dogfood games, at the owner's request as the lead gave it: dogfood the game AI plan across several kinds of game "so the SDK base design is solid and expands cleanly, without planning every feature". NAVIGATION gains routes, nav areas, the query filter and nav gates (a new WP7, after WP2). NPC renames slots to spots and changes smart objects, scored choice, tiers, senses and flow fields. ANIMATION gains activities, stances and a written pose stack (a new WP8). The game SDK's names for all of it are chosen in its design, with solid entities, driven characters and saves that keep AI state as new entries (WP35 to WP39, headings only). NAVIGATION WP3 and NPC WP4 no longer wait for GAME-SDK WP35, because the six games did what its three small programs were to do, and NPC WP3 now waits for NAVIGATION WP7. Owner decisions 63 to 66 list what is new to approve. Every work package of the track stays parked.
+- 2026-12-10 FAUNA WP3 was given items at the lead's task, ahead of the owner's approval of [track 10](#track-10-game-ai), and is parked for it. FAUNA's design is rewritten to the revised boundary. A new FOREST-ASSETS WP6, parked with it, delivers the deer's trot and gallop, named hooves, activity clips and a hind skin, and the hawk's perched and landing clips. Rows 45 and 46, the forest interfaces table and track 10's order follow. FAUNA WP3 depends on NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6, and FOREST-ASSETS WP6 on ANIMATION WP8. No building work package, item or other design changed.

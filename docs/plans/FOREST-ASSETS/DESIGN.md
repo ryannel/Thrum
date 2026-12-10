@@ -4,7 +4,7 @@ Give the running valley a forest floor, replacement conifer crowns, understory a
 
 ## A standing queue
 
-When a builder has no eligible engine work, take the next needed asset family. First deliver the close spruce and distinct mid-distance crown blocking the walking stand (WP4). The standing queue continues with the CC0 bank kit (WP1), the shoulder fir revision for the backlit walk (WP5), the full trail-to-skyline plant family (WP2), then a deer and a suitable bird (WP3). The library already has 42 tree forms, 28 understory forms and authored wind loops. Inspect those as inputs. Its coastal and garden wildlife supplies possible bird source material. The forest mammal is missing. Use material, species, life stage, silhouette and camera distance to select a small coherent set. One accepted tree shown in several real views is worth more than a catalogue of unreviewed variants.
+When a builder has no eligible engine work, take the next needed asset family. First deliver the close spruce and distinct mid-distance crown blocking the walking stand (WP4). The standing queue continues with the CC0 bank kit (WP1), the shoulder fir revision for the backlit walk (WP5), the full trail-to-skyline plant family (WP2), a deer and a suitable bird (WP3), then the gaits and activities a herd and a flock need (WP6), once FAUNA WP3 may build. The library already has 42 tree forms, 28 understory forms and authored wind loops. Inspect those as inputs. Its coastal and garden wildlife supplies possible bird source material. The forest mammal is missing. Use material, species, life stage, silhouette and camera distance to select a small coherent set. One accepted tree shown in several real views is worth more than a catalogue of unreviewed variants.
 
 Deliver the rock and deadwood at authored size in metres, Y up, with the intended ground-contact plane at local y = 0. Record that convention with the pinned kit. Both the proving ground and TERRAIN can seat either prop at unit scale by aligning its contact plane to the bank surface at the placement point. Judge the cleanly staged kit placed this way at walking distance in morning and grazing light.
 
@@ -33,6 +33,33 @@ Stage the selected understory alongside the crowns for a walking-distance inspec
 For a hero prop or animal use Tripo3D's v3 REST generation, retopology, rig-check, matching quadruped or avian rig, and retargeted clips as applicable. Record actual generator, model versions, authorized input, task IDs and credit use. Resume an existing task after a timeout. Download selected stages during the vendor retention window. Pin the result itself because a repeated generation can differ. The owner's key is injected as `TRIPO_API_KEY` in the authoring process environment only. Keep credentials and signed URLs out of commands recorded in logs, files, manifests, evidence and bundles. Work against existing licensed credits and authorized inputs. Request new spend or unresolved redistribution terms from the owner. If access or rights are pending, continue Blender/CC0 work, including a hand-authored animal if needed.
 
 Use `/opt/homebrew/bin/blender --background` with versioned scripts for scale/orientation, mesh cleanup, retopology, UVs, PBR bakes, normals, LODs, weights and clip export. Review feet, muzzle, wings and loop boundaries after retargeting. Author or repair idle, walk, drink and flight where presets fall short. Validate exported glTF and its required extensions against the actual cooker. Resolve unsupported compression in the authoring step. Supply named clips and their root convention. Compare the selected source and cooked silhouette in the engine at intended distances. [Tripo API v3](https://developers.tripo3d.ai/en/docs/introduction), [rig support](https://developers.tripo3d.ai/en/docs/animations-rig), [Blender glTF export](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html).
+
+### Animals for a herd and a flock (WP6)
+
+FAUNA WP3 poses its herd and flock through [ANIMATION](../ANIMATION/DESIGN.md)'s rig, which needs more of an
+animal than WP3 delivered: several gaits as in-place loops on one skeleton, named feet, and a clip for each
+activity. WP6 extends WP3's deer and hawk from their own masters and recipes, with no new species.
+
+- **The deer's locomotion set.** An idle, the walk, a trot and a gallop, each an in-place loop on the deer's
+  skeleton. A turn on the spot to each side is welcome and not required.
+- **The deer's rig.** Four named hooves, each with its leg chain, of two segments in front and three behind; the
+  spine and neck joints that bend into a turn; and a look chain of neck and head. Each is declared as ANIMATION's
+  cooker admits it.
+- **The deer's activities.** Graze, as a loop. Drink, which WP3 delivered. Lie down, played once and followed by
+  lying, a loop. Get up, played once.
+- **A hind.** A second skin on the same skeleton, without antlers, so a herd is not nine bucks. FAUNA draws a
+  fawn as a hind at a smaller scale, so the hind must hold up at that size.
+- **The hawk's activities.** Perched, as a loop with folded wings. Take-off, flap and glide, which WP3
+  delivered. Land, played once, from spread wings to folded.
+
+The cooker finds each gait's stride, contacts and matching phases from the loops. A hoof that the cooker reads as
+planted while it swings will lock in the air, so author contacts cleanly and override one only with the reason
+recorded. The delivery's descriptor states a gait's stride as the distance covered in one cycle, which is what
+the cooker derives. WP3's `walk_stride_m` gave the stance sweep, which is shorter.
+
+Audition the delivery in the lit animation scene with the rig posing the animals from committed motion,
+activities and a look target, and no pose written for the audition. Publish it beside WP3's publication, under
+its own pins. FAUNA WP2 and the external showcase keep using WP3's until they choose to switch.
 
 ## Plant family format
 

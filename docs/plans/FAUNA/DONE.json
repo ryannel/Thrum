@@ -150,6 +150,68 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP3",
+      "name": "A deer herd finds its own way to the river, takes turns at the bank, startles at the viewer and stands on the ground it walks, and a flock circles above",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "depends_on": [
+        "NAVIGATION:WP7",
+        "NPC:WP5",
+        "ANIMATION:WP8",
+        "FOREST-ASSETS:WP6"
+      ],
+      "quality_bar": "Red Dead Redemption 2's deer herds at a river: grazing and drinking in turn, heads up at the player, bolting together and returning when it is quiet, on hooves that stay planted on the bank. Its hawks soaring over a valley: a few birds wheeling on spread wings with an occasional beat. Judged in words against the inspection list.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "On the Mac, in the proving ground's forest scene, a herd of nine deer (a buck, six hinds and two fawns) comes from cover to the river on its own, takes turns at three drinking spots, grazes, bolts to cover from a visitor who walks into view and comes back later, goes to cover in rain and beds down at night, and five hawks circle above the river and roost on perches, with every hoof on the ground it stands on.",
+          "inspect": "Run the proving ground's forest scene on the Mac with the herd and the flock, and capture four takes as T2 fixed and T2 realtime sequences at normal size. The visit: a clear held afternoon, from across the river, from above and close on the bank, from the herd leaving cover until every deer has drunk. The startle: the visitor comes down toward the bank, first hidden behind the bank boulders and then in the open, stands, and leaves, seen from across the river and from the visitor's own eyes, until the herd is back at the bank. The day: time-lapse from that afternoon through rain that starts and stops, dusk, night and dawn, from across the river and close on the cover. The far bank: the visit again from the far side of the valley. Watch the flock in each. 1. Seen whole, as a visitor to the valley would see them, would the herd and the hawks pass as wildlife in the reference? 2. Does the herd travel as a loose group, each deer at its own spacing and pace, round the boulders, with no deer through a boulder, through another deer or in deep water? 3. Does every hoof on the ground stay where it landed and sit on the ground, neither sunk nor floating, on the slope, on the bank and through each change of pace and each turn? 4. Do walk, trot and gallop each read as that gait, do the changes between them pass as one motion, and do the fawns take shorter, quicker steps without sliding? 5. Is there never more than one deer at a drinking spot, do the deer that wait stand back or graze without crowding it, and do places change hands calmly? 6. Does a drinking deer stand with its forehooves at the water's edge, lower its muzzle to the water's surface and lift its head before it leaves? 7. Does the herd stay calm while the visitor is hidden, do the deer that can see the visitor turn their heads to it and react first, and does the whole herd then bolt to cover together at a gallop? 8. Does the herd come back only some time after the visitor has gone, at a walk? 9. When rain starts and when night falls, does each deer turn for cover without a snap, and in cover do the deer lie down, lie on the slope they chose and get up at dawn, each in one motion with no limb through the body or the ground? 10. Are the animals out of step with one another: different stride phases, different activities, no two moving as copies? 11. Do the hawks circle as a loose group that stretches and gathers, each banking into its turn, changing between flapping and gliding with wingbeats that read, and none passing through the ground? 12. In rain and at night, does each hawk land on a perch of its own, sit on it with wings folded, neither floating above it nor sunk into it, and take off again after dawn? 13. In the time-lapse, do strides and wingbeats keep an ordinary pace while the light races, and from the far bank is every animal still animated and on the ground?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "In hardware Chrome, in the proving ground's forest scene, a herd of nine deer (a buck, six hinds and two fawns) comes from cover to the river on its own, takes turns at three drinking spots, grazes, bolts to cover from a visitor who walks into view and comes back later, goes to cover in rain and beds down at night, and five hawks circle above the river and roost on perches, with every hoof on the ground it stands on.",
+          "inspect": "Run the proving ground's forest scene in hardware Chrome with the herd and the flock, and capture four takes as T2 fixed and T2 realtime sequences at normal size. The visit: a clear held afternoon, from across the river, from above and close on the bank, from the herd leaving cover until every deer has drunk. The startle: the visitor comes down toward the bank, first hidden behind the bank boulders and then in the open, stands, and leaves, seen from across the river and from the visitor's own eyes, until the herd is back at the bank. The day: time-lapse from that afternoon through rain that starts and stops, dusk, night and dawn, from across the river and close on the cover. The far bank: the visit again from the far side of the valley. Watch the flock in each. 1. Seen whole, as a visitor to the valley would see them, would the herd and the hawks pass as wildlife in the reference? 2. Does the herd travel as a loose group, each deer at its own spacing and pace, round the boulders, with no deer through a boulder, through another deer or in deep water? 3. Does every hoof on the ground stay where it landed and sit on the ground, neither sunk nor floating, on the slope, on the bank and through each change of pace and each turn? 4. Do walk, trot and gallop each read as that gait, do the changes between them pass as one motion, and do the fawns take shorter, quicker steps without sliding? 5. Is there never more than one deer at a drinking spot, do the deer that wait stand back or graze without crowding it, and do places change hands calmly? 6. Does a drinking deer stand with its forehooves at the water's edge, lower its muzzle to the water's surface and lift its head before it leaves? 7. Does the herd stay calm while the visitor is hidden, do the deer that can see the visitor turn their heads to it and react first, and does the whole herd then bolt to cover together at a gallop? 8. Does the herd come back only some time after the visitor has gone, at a walk? 9. When rain starts and when night falls, does each deer turn for cover without a snap, and in cover do the deer lie down, lie on the slope they chose and get up at dawn, each in one motion with no limb through the body or the ground? 10. Are the animals out of step with one another: different stride phases, different activities, no two moving as copies? 11. Do the hawks circle as a loose group that stretches and gathers, each banking into its turn, changing between flapping and gliding with wingbeats that read, and none passing through the ground? 12. In rain and at night, does each hawk land on a perch of its own, sit on it with wings folded, neither floating above it nor sunk into it, and take off again after dawn? 13. In the time-lapse, do strides and wingbeats keep an ordinary pace while the light races, and from the far bank is every animal still animated and on the ground?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "The wildlife's rules choose as the design's day says, stepped headless from a seed with no device: in clear daylight every deer of a herd with fewer drinking spots than deer drinks, and no spot ever has two holders; with rain edited in at a held daylight hour, every deer not in cover chooses cover on its first think from the effective tick and none chooses to drink while it rains, and every hawk chooses to roost; after an hour jump to night every deer chooses cover and bedding from where it stands, and no body moves further in that tick than its fastest gait allows; a visitor who comes into a deer's sight raises the herd's alarm, every member flees to cover, and the herd grazes again only after its percepts of the visitor are forgotten; a visitor hidden behind a boulder raises none; no deer's committed place is ever inside a boulder, in the river where it is closed to walkers or off the navigation mesh, and no hawk leaves the circuit's region and altitude band except to roost; a paused game changes no wildlife state; a faster solar schedule changes no body's speed limit; and the same seed with the same edits on the same effective ticks gives the same wildlife state on every tick in two runs. Guard: CPU tests in `./dev check`, each on the smallest herd, flock and stretch of bank that shows its behaviour.",
+          "check": "rg -q 'mod fauna_herd;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^fauna_herd::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "The forest scene's wildlife code holds only what the design gives FAUNA: the animals and their make-up, the places, the options with their considerations, the speeds, and the activity, look target and movement rule it writes. It reaches a place by a NAVIGATION route, keeps together and apart by NPC's herd and flock, reserves by smart objects, notices by percepts, and is posed by ANIMATION's rig. WP2's waypoint walk, hoof pins and presented-tick feed are gone from the proving ground. Record: a search of the proving ground for the retired names, beside the reviewer's reading.",
+          "check": "git grep -q 'THRUM_FAUNA_STORE' -- examples/v1-game/src && ! git grep -qE 'LimbReach|FaunaFeed|resolve_hoof_pins' -- examples/v1-game",
+          "ask": "Read the forest scene's wildlife code under `examples/v1-game/src`. 1. Does any of it hold or follow a path, compute a steering or avoidance velocity, keep its own record of who holds a spot, or test sight by its own ray? 2. Does any of it sample a clip, choose a clip or a gait, advance a gait's phase, solve a leg, pin a hoof or write a joint? 3. Is every place an animal goes reached by a route whose corner the shared connection copies onto the entity, and is that connection the one the wildlife selection uses, not a second copy? 4. Are the options, considerations, speeds, places and make-up the only things a new species would have to add? 5. Is the visitor an entity the herd senses on a layer, with no sense or rule reading a camera?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "One run of the forest scene on the Mac with the herd and the flock in view records build, device and backend, viewport, concurrent load, animal and joint counts, the tick time of the wildlife's rules and of the navigation, steering, avoidance, choice and sense passes they call, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time, beside WP2's record for one deer and one hawk. A missing measurement or a performance collapse fails. Record: shared-machine cost of the forest's wildlife on the Mac, taken while other builders work.",
+          "check": "python3 .orchestrate/evidence/FAUNA/animation_cost.py check WP3",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
