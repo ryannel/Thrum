@@ -5,7 +5,7 @@ use thrum_core::profile::Number;
 use thrum_nav::{NavLevel, NavMesh, NavPath, TileBuilder, level_tiles};
 use thrum_sim3d::{FixedLevel, Vector3};
 
-use crate::levels::{gate_box, gate_ground, n, vi, walker};
+use thrum_nav_fixtures::levels::{gate_box, gate_ground, n, vi, walker};
 
 fn mesh_of(level: &FixedLevel) -> NavMesh {
     NavMesh::build_whole(NavLevel::new(level), walker(), &mut TileBuilder::default())

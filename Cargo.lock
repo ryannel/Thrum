@@ -1817,6 +1817,7 @@ dependencies = [
  "serde_json",
  "thrum-core",
  "thrum-nav",
+ "thrum-nav-fixtures",
  "thrum-sim3d",
  "wasm-bindgen",
 ]
@@ -3679,6 +3680,16 @@ name = "thrum-nav"
 version = "0.1.0"
 dependencies = [
  "thrum-core",
+ "thrum-nav-fixtures",
+ "thrum-sim3d",
+]
+
+[[package]]
+name = "thrum-nav-fixtures"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-nav",
  "thrum-sim3d",
 ]
 

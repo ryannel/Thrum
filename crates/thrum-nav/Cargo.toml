@@ -17,3 +17,6 @@ thrum-sim3d = { path = "../thrum-sim3d" }
 [[test]]
 name = "it"
 path = "tests/it.rs"
+
+[dev-dependencies]
+thrum-nav-fixtures = { path = "../thrum-nav-fixtures" }

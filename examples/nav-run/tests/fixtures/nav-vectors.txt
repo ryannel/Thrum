@@ -1,0 +1,1204 @@
+tile/walker/named-slope-under/-1_-1 18b31681899ca49b 18
+tile/walker/named-slope-under/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-slope-under/0_-1 ff2fa8c2fe6fc7ff 64
+tile/walker/named-slope-under/0_0 67760d253287c939 64
+tile/walker/named-slope-under/1_-1 e93a601b4ddf83bc 64
+tile/walker/named-slope-under/1_0 c1f033e96f293432 64
+tile/walker/named-slope-over/-1_-1 18b31681899ca49b 18
+tile/walker/named-slope-over/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-slope-over/0_-1 5fa16cfcaeffed5d b0
+tile/walker/named-slope-over/0_0 e3b16488ae0bc2f1 b0
+tile/walker/named-slope-over/1_-1 e93a601b4ddf83bc 64
+tile/walker/named-slope-over/1_0 c1f033e96f293432 64
+tile/walker/named-step-under/-1_-1 18b31681899ca49b 18
+tile/walker/named-step-under/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-step-under/0_-1 287154bf3c00661f 64
+tile/walker/named-step-under/0_0 74ef5959438429d9 64
+tile/walker/named-step-under/1_-1 0a9942df8b2b00bc 64
+tile/walker/named-step-under/1_0 0e31d3b85e6f6632 64
+tile/walker/named-step-over/-1_-1 18b31681899ca49b 18
+tile/walker/named-step-over/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-step-over/0_-1 41d0efaf9c5a601d b0
+tile/walker/named-step-over/0_0 180d8c285f702d51 b0
+tile/walker/named-step-over/1_-1 eeecb6527285b5bc 64
+tile/walker/named-step-over/1_0 88fbcabe028f2f32 64
+tile/walker/named-lintel-high/-1_-1 18b31681899ca49b 18
+tile/walker/named-lintel-high/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-lintel-high/0_-1 d7a5558d95f3f4cf 64
+tile/walker/named-lintel-high/0_0 467dc4e84e0c9849 64
+tile/walker/named-lintel-high/1_-1 cf7a9d37c3b8e41c 64
+tile/walker/named-lintel-high/1_0 d5d45aff70e48792 64
+tile/walker/named-lintel-low/-1_-1 18b31681899ca49b 18
+tile/walker/named-lintel-low/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-lintel-low/0_-1 e17f941114e47d9d b0
+tile/walker/named-lintel-low/0_0 2cffb98940340d71 b0
+tile/walker/named-lintel-low/1_-1 cf7a9d37c3b8e41c 64
+tile/walker/named-lintel-low/1_0 d5d45aff70e48792 64
+tile/walker/named-gap-wide/-1_-1 18b31681899ca49b 18
+tile/walker/named-gap-wide/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-gap-wide/0_-1 3f4670f544b6a0ac 16c
+tile/walker/named-gap-wide/0_0 3c82715db14982db 16c
+tile/walker/named-gap-wide/1_-1 c3de26c2667944bc 64
+tile/walker/named-gap-wide/1_0 fa7ca191fc335532 64
+tile/walker/named-gap-narrow/-1_-1 18b31681899ca49b 18
+tile/walker/named-gap-narrow/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-gap-narrow/0_-1 546cbfd0be69bc67 100
+tile/walker/named-gap-narrow/0_0 95475bec0ad80529 100
+tile/walker/named-gap-narrow/1_-1 c3de26c2667944bc 64
+tile/walker/named-gap-narrow/1_0 fa7ca191fc335532 64
+tile/walker/named-ceiling-high/-1_-1 18b31681899ca49b 18
+tile/walker/named-ceiling-high/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-ceiling-high/0_-1 f40acad403c9c38d b0
+tile/walker/named-ceiling-high/0_0 12723e24bb19af2d b0
+tile/walker/named-ceiling-high/1_-1 c3de26c2667944bc 64
+tile/walker/named-ceiling-high/1_0 fa7ca191fc335532 64
+tile/walker/named-ceiling-low/-1_-1 18b31681899ca49b 18
+tile/walker/named-ceiling-low/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-ceiling-low/0_-1 b0e545ee2d0cc749 fc
+tile/walker/named-ceiling-low/0_0 dc208d52bde4474f fc
+tile/walker/named-ceiling-low/1_-1 c3de26c2667944bc 64
+tile/walker/named-ceiling-low/1_0 fa7ca191fc335532 64
+tile/walker/named-ledge/-1_-1 18b31681899ca49b 18
+tile/walker/named-ledge/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-ledge/0_-1 318111c99b5c7b83 64
+tile/walker/named-ledge/0_0 b7f0b8de80969749 64
+tile/walker/named-ledge/1_-1 486859fa3b9eb7be 18
+tile/walker/named-ledge/1_0 624137ff231034e2 18
+tile/walker/named-thin-wall/-1_-1 18b31681899ca49b 18
+tile/walker/named-thin-wall/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-thin-wall/0_-1 daf2dee647397cad b0
+tile/walker/named-thin-wall/0_0 7ce56312e2754d81 b0
+tile/walker/named-thin-wall/1_-1 c3de26c2667944bc 64
+tile/walker/named-thin-wall/1_0 fa7ca191fc335532 64
+tile/walker/named-vertical-wall/-1_-1 18b31681899ca49b 18
+tile/walker/named-vertical-wall/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-vertical-wall/0_-1 783e3fbe769ecb2d b0
+tile/walker/named-vertical-wall/0_0 c541b562b7abdf81 b0
+tile/walker/named-vertical-wall/1_-1 c3de26c2667944bc 64
+tile/walker/named-vertical-wall/1_0 fa7ca191fc335532 64
+tile/walker/named-nav-box/-1_-1 18b31681899ca49b 18
+tile/walker/named-nav-box/-1_0 7a6ec42ce0048fbf 18
+tile/walker/named-nav-box/0_-1 ddf4ed062d0a4f9d b0
+tile/walker/named-nav-box/0_0 4fbdc1d7e3c6e311 b0
+tile/walker/named-nav-box/1_-1 c3de26c2667944bc 64
+tile/walker/named-nav-box/1_0 fa7ca191fc335532 64
+tile/walker/trek/0_0 04e8739e842a8969 64
+tile/walker/trek/0_1 0285e71f9b3c792f 16c
+tile/walker/trek/0_2 bfbeddf491b2698f b0
+tile/walker/trek/0_3 2e4c09af36495376 16c
+tile/walker/trek/0_4 864d5c48a15e2fe7 18
+tile/walker/trek/1_0 81e762091b44d3a6 64
+tile/walker/trek/1_1 5e10543d567aa403 bc
+tile/walker/trek/1_2 2e2a5f8191bc8d7b 23c
+tile/walker/trek/1_3 6c0f49a6ab8216d9 64
+tile/walker/trek/1_4 374f46808e4917a6 18
+tile/walker/trek/2_0 f148119c6ca5bcbe 64
+tile/walker/trek/2_1 66d11645bc40a50d 168
+tile/walker/trek/2_2 77029100e005959a 26c
+tile/walker/trek/2_3 868fc0382f7facd2 64
+tile/walker/trek/2_4 e85130b87b33ff65 18
+tile/walker/trek/3_0 a8a632e7a7cb4b50 64
+tile/walker/trek/3_1 f103b168e1bddf15 64
+tile/walker/trek/3_2 c241049b92a0a1dd 64
+tile/walker/trek/3_3 4a19d0a214e22e19 64
+tile/walker/trek/3_4 99531af0681ee724 18
+tile/walker/trek/4_0 ed37a4e78279ae27 18
+tile/walker/trek/4_1 f7f4214727ab7576 18
+tile/walker/trek/4_2 02b09da6ccdd3cc5 18
+tile/walker/trek/4_3 0d6d1a06720f0414 18
+tile/walker/trek/4_4 182996661740cb63 18
+tile/walker/query/0_0 b73ac48f89e50ea3 64
+tile/walker/query/0_1 2dca2ff4c43a6edb 64
+tile/walker/query/0_2 bba71f29a9ff5957 64
+tile/walker/query/0_3 d174c2e625baa310 18
+tile/walker/query/1_0 1dd8bd5289eea9ce 134
+tile/walker/query/1_1 0241fb7dad640e91 23c
+tile/walker/query/1_2 2cdbca4aef017a10 b0
+tile/walker/query/1_3 6cfdb45ec841fc31 18
+tile/walker/query/2_0 30df472bb635206d 51c
+tile/walker/query/2_1 8a1a81be2fb4638c 340
+tile/walker/query/2_2 38af7b14e5c3b450 98
+tile/walker/query/2_3 0886a5d76ac95552 18
+tile/walker/query/3_0 952a1c61068635a5 cc
+tile/walker/query/3_1 4b2c0784fca6a29f 10c
+tile/walker/query/3_2 a0ef705c62fafc7a 10c
+tile/walker/query/3_3 a40f97500d50ae73 18
+tile/walker/query/4_0 0eff4dba584f2d23 b0
+tile/walker/query/4_1 42f8ce4e107d8d5e b0
+tile/walker/query/4_2 2d97ae443f16d295 b0
+tile/walker/query/4_3 0d6d1a06720f0414 18
+tile/walker/query/5_0 bd0d891bea491284 64
+tile/walker/query/5_1 6c1b6625e7e3743c 64
+tile/walker/query/5_2 7e86f0c6269828b0 64
+tile/walker/query/5_3 a8f60b7f14965d35 18
+tile/walker/gate-open/0_0 b73ac48f89e50ea3 64
+tile/walker/gate-open/0_1 2dca2ff4c43a6edb 64
+tile/walker/gate-open/0_2 bba71f29a9ff5957 64
+tile/walker/gate-open/0_3 d174c2e625baa310 18
+tile/walker/gate-open/1_0 1af5932f6a49ea12 b0
+tile/walker/gate-open/1_1 b98ef0c325e4105b 288
+tile/walker/gate-open/1_2 c994266f5f2a62fa 1a0
+tile/walker/gate-open/1_3 6cfdb45ec841fc31 18
+tile/walker/gate-open/2_0 2ac0b89470c5dafd 64
+tile/walker/gate-open/2_1 119f4051781b38c5 cc
+tile/walker/gate-open/2_2 2e6542f0b7aa6bfc 98
+tile/walker/gate-open/2_3 0886a5d76ac95552 18
+tile/walker/gate-open/3_0 ffb6e225f7bdaafe 64
+tile/walker/gate-open/3_1 c0fcffdb03a0b65a 64
+tile/walker/gate-open/3_2 10921ccd65d82bb2 64
+tile/walker/gate-open/3_3 a40f97500d50ae73 18
+tile/walker/gate-open/4_0 ed37a4e78279ae27 18
+tile/walker/gate-open/4_1 f7f4214727ab7576 18
+tile/walker/gate-open/4_2 02b09da6ccdd3cc5 18
+tile/walker/gate-open/4_3 0d6d1a06720f0414 18
+tile/walker/gate-middle/0_0 b73ac48f89e50ea3 64
+tile/walker/gate-middle/0_1 2dca2ff4c43a6edb 64
+tile/walker/gate-middle/0_2 bba71f29a9ff5957 64
+tile/walker/gate-middle/0_3 d174c2e625baa310 18
+tile/walker/gate-middle/1_0 1af5932f6a49ea12 b0
+tile/walker/gate-middle/1_1 c39c7f781672f5ea 168
+tile/walker/gate-middle/1_2 c994266f5f2a62fa 1a0
+tile/walker/gate-middle/1_3 6cfdb45ec841fc31 18
+tile/walker/gate-middle/2_0 2ac0b89470c5dafd 64
+tile/walker/gate-middle/2_1 119f4051781b38c5 cc
+tile/walker/gate-middle/2_2 2e6542f0b7aa6bfc 98
+tile/walker/gate-middle/2_3 0886a5d76ac95552 18
+tile/walker/gate-middle/3_0 ffb6e225f7bdaafe 64
+tile/walker/gate-middle/3_1 c0fcffdb03a0b65a 64
+tile/walker/gate-middle/3_2 10921ccd65d82bb2 64
+tile/walker/gate-middle/3_3 a40f97500d50ae73 18
+tile/walker/gate-middle/4_0 ed37a4e78279ae27 18
+tile/walker/gate-middle/4_1 f7f4214727ab7576 18
+tile/walker/gate-middle/4_2 02b09da6ccdd3cc5 18
+tile/walker/gate-middle/4_3 0d6d1a06720f0414 18
+tile/walker/gate-edge/0_0 b73ac48f89e50ea3 64
+tile/walker/gate-edge/0_1 2dca2ff4c43a6edb 64
+tile/walker/gate-edge/0_2 bba71f29a9ff5957 64
+tile/walker/gate-edge/0_3 d174c2e625baa310 18
+tile/walker/gate-edge/1_0 1af5932f6a49ea12 b0
+tile/walker/gate-edge/1_1 e5c6e7f6d25e4811 23c
+tile/walker/gate-edge/1_2 c994266f5f2a62fa 1a0
+tile/walker/gate-edge/1_3 6cfdb45ec841fc31 18
+tile/walker/gate-edge/2_0 2ac0b89470c5dafd 64
+tile/walker/gate-edge/2_1 88d54b50f62687b9 64
+tile/walker/gate-edge/2_2 2e6542f0b7aa6bfc 98
+tile/walker/gate-edge/2_3 0886a5d76ac95552 18
+tile/walker/gate-edge/3_0 ffb6e225f7bdaafe 64
+tile/walker/gate-edge/3_1 c0fcffdb03a0b65a 64
+tile/walker/gate-edge/3_2 10921ccd65d82bb2 64
+tile/walker/gate-edge/3_3 a40f97500d50ae73 18
+tile/walker/gate-edge/4_0 ed37a4e78279ae27 18
+tile/walker/gate-edge/4_1 f7f4214727ab7576 18
+tile/walker/gate-edge/4_2 02b09da6ccdd3cc5 18
+tile/walker/gate-edge/4_3 0d6d1a06720f0414 18
+tile/small/named-slope-under/-1_-1 258fc6eb25c6447b 64
+tile/small/named-slope-under/-1_0 718c76ce663dcab5 64
+tile/small/named-slope-under/0_-1 e25adcf6039e9009 64
+tile/small/named-slope-under/0_0 8109447009795cdb 64
+tile/small/named-slope-under/1_-1 75513b12ad3e79b4 64
+tile/small/named-slope-under/1_0 292bf074d8e706fe 64
+tile/small/named-slope-under/2_-1 0df9c26c1b8ad9bb 64
+tile/small/named-slope-under/2_0 ee0de2de5d4f0101 64
+tile/small/named-slope-under/3_-1 61628361f9b14e62 64
+tile/small/named-slope-under/3_0 2f827e1223bfec14 64
+tile/small/named-slope-over/-1_-1 258fc6eb25c6447b 64
+tile/small/named-slope-over/-1_0 718c76ce663dcab5 64
+tile/small/named-slope-over/0_-1 77cb61e29bdb1c9d 64
+tile/small/named-slope-over/0_0 46fa81431b2907d3 64
+tile/small/named-slope-over/1_-1 6d8551e5c51c57f2 64
+tile/small/named-slope-over/1_0 5dd4775f93406fc4 64
+tile/small/named-slope-over/2_-1 0df9c26c1b8ad9bb 64
+tile/small/named-slope-over/2_0 ee0de2de5d4f0101 64
+tile/small/named-slope-over/3_-1 61628361f9b14e62 64
+tile/small/named-slope-over/3_0 2f827e1223bfec14 64
+tile/small/named-step-under/-1_-1 258fc6eb25c6447b 64
+tile/small/named-step-under/-1_0 718c76ce663dcab5 64
+tile/small/named-step-under/0_-1 e68ccf070fb15ca9 64
+tile/small/named-step-under/0_0 51584b7465e29bfb 64
+tile/small/named-step-under/1_-1 908306ef9513fda8 64
+tile/small/named-step-under/1_0 7af9853464c77b1a 64
+tile/small/named-step-under/2_-1 38969f1a0fb7f2e3 64
+tile/small/named-step-under/2_0 e6932411e36875f9 64
+tile/small/named-step-under/3_-1 213ef12c8f1a7e3a 64
+tile/small/named-step-under/3_0 c039ff280294c0ec 64
+tile/small/named-step-over/-1_-1 258fc6eb25c6447b 64
+tile/small/named-step-over/-1_0 718c76ce663dcab5 64
+tile/small/named-step-over/0_-1 e68ccf070fb15ca9 64
+tile/small/named-step-over/0_0 51584b7465e29bfb 64
+tile/small/named-step-over/1_-1 d5f19065a20f758a b0
+tile/small/named-step-over/1_0 c351c5e4a6dc3242 b0
+tile/small/named-step-over/2_-1 282ec42f5c0e3143 64
+tile/small/named-step-over/2_0 baff78a23eec0999 64
+tile/small/named-step-over/3_-1 893cfa6e6d2a38da 64
+tile/small/named-step-over/3_0 64ac5522e8c2470c 64
+tile/small/named-lintel-high/-1_-1 258fc6eb25c6447b 64
+tile/small/named-lintel-high/-1_0 718c76ce663dcab5 64
+tile/small/named-lintel-high/0_-1 e68ccf070fb15ca9 64
+tile/small/named-lintel-high/0_0 51584b7465e29bfb 64
+tile/small/named-lintel-high/1_-1 23dc1d7e2d83704e b0
+tile/small/named-lintel-high/1_0 b73d7c7381c4b09a b0
+tile/small/named-lintel-high/2_-1 e0f02e79cbada043 64
+tile/small/named-lintel-high/2_0 19ca58cd1ae0ea99 64
+tile/small/named-lintel-high/3_-1 c2ca68ab78205e1a 64
+tile/small/named-lintel-high/3_0 e3a54cfafa33c04c 64
+tile/small/named-lintel-low/-1_-1 258fc6eb25c6447b 64
+tile/small/named-lintel-low/-1_0 718c76ce663dcab5 64
+tile/small/named-lintel-low/0_-1 e68ccf070fb15ca9 64
+tile/small/named-lintel-low/0_0 51584b7465e29bfb 64
+tile/small/named-lintel-low/1_-1 69d40ae198b20aa6 fc
+tile/small/named-lintel-low/1_0 296b0ebad884d614 fc
+tile/small/named-lintel-low/2_-1 e0f02e79cbada043 64
+tile/small/named-lintel-low/2_0 19ca58cd1ae0ea99 64
+tile/small/named-lintel-low/3_-1 c2ca68ab78205e1a 64
+tile/small/named-lintel-low/3_0 e3a54cfafa33c04c 64
+tile/small/named-gap-wide/-1_-1 258fc6eb25c6447b 64
+tile/small/named-gap-wide/-1_0 718c76ce663dcab5 64
+tile/small/named-gap-wide/0_-1 e68ccf070fb15ca9 64
+tile/small/named-gap-wide/0_0 51584b7465e29bfb 64
+tile/small/named-gap-wide/1_-1 6ea3ed7eae8fe756 16c
+tile/small/named-gap-wide/1_0 8bd559785315a605 16c
+tile/small/named-gap-wide/2_-1 fac9a8c9e0002043 64
+tile/small/named-gap-wide/2_0 6cdf5b19fdda8219 64
+tile/small/named-gap-wide/3_-1 d318d68f2166f75a 64
+tile/small/named-gap-wide/3_0 ba73c755c244848c 64
+tile/small/named-gap-narrow/-1_-1 258fc6eb25c6447b 64
+tile/small/named-gap-narrow/-1_0 718c76ce663dcab5 64
+tile/small/named-gap-narrow/0_-1 e68ccf070fb15ca9 64
+tile/small/named-gap-narrow/0_0 51584b7465e29bfb 64
+tile/small/named-gap-narrow/1_-1 da443e732158964e 100
+tile/small/named-gap-narrow/1_0 3f6209233d53f413 100
+tile/small/named-gap-narrow/2_-1 fac9a8c9e0002043 64
+tile/small/named-gap-narrow/2_0 6cdf5b19fdda8219 64
+tile/small/named-gap-narrow/3_-1 d318d68f2166f75a 64
+tile/small/named-gap-narrow/3_0 ba73c755c244848c 64
+tile/small/named-ceiling-high/-1_-1 258fc6eb25c6447b 64
+tile/small/named-ceiling-high/-1_0 718c76ce663dcab5 64
+tile/small/named-ceiling-high/0_-1 e68ccf070fb15ca9 64
+tile/small/named-ceiling-high/0_0 51584b7465e29bfb 64
+tile/small/named-ceiling-high/1_-1 9f7a3eae0811845e b0
+tile/small/named-ceiling-high/1_0 ccc898ae93734efa b0
+tile/small/named-ceiling-high/2_-1 fac9a8c9e0002043 64
+tile/small/named-ceiling-high/2_0 6cdf5b19fdda8219 64
+tile/small/named-ceiling-high/3_-1 d318d68f2166f75a 64
+tile/small/named-ceiling-high/3_0 ba73c755c244848c 64
+tile/small/named-ceiling-low/-1_-1 258fc6eb25c6447b 64
+tile/small/named-ceiling-low/-1_0 718c76ce663dcab5 64
+tile/small/named-ceiling-low/0_-1 e68ccf070fb15ca9 64
+tile/small/named-ceiling-low/0_0 51584b7465e29bfb 64
+tile/small/named-ceiling-low/1_-1 9a8cf7c0dbac59f6 fc
+tile/small/named-ceiling-low/1_0 c92812051c6ee214 fc
+tile/small/named-ceiling-low/2_-1 fac9a8c9e0002043 64
+tile/small/named-ceiling-low/2_0 6cdf5b19fdda8219 64
+tile/small/named-ceiling-low/3_-1 d318d68f2166f75a 64
+tile/small/named-ceiling-low/3_0 ba73c755c244848c 64
+tile/small/named-ledge/-1_-1 258fc6eb25c6447b 64
+tile/small/named-ledge/-1_0 718c76ce663dcab5 64
+tile/small/named-ledge/0_-1 e68ccf070fb15ca9 64
+tile/small/named-ledge/0_0 51584b7465e29bfb 64
+tile/small/named-ledge/1_-1 e3a88d22188aa81c 64
+tile/small/named-ledge/1_0 cc67799b7da99b92 64
+tile/small/named-ledge/2_-1 2fc1b9d7317fc77d 18
+tile/small/named-ledge/2_0 134322370ffb1ca1 18
+tile/small/named-thin-wall/-1_-1 258fc6eb25c6447b 64
+tile/small/named-thin-wall/-1_0 718c76ce663dcab5 64
+tile/small/named-thin-wall/0_-1 e68ccf070fb15ca9 64
+tile/small/named-thin-wall/0_0 51584b7465e29bfb 64
+tile/small/named-thin-wall/1_-1 6e8f32394ab7677a b0
+tile/small/named-thin-wall/1_0 24ce12fb9dc274d2 b0
+tile/small/named-thin-wall/2_-1 fac9a8c9e0002043 64
+tile/small/named-thin-wall/2_0 6cdf5b19fdda8219 64
+tile/small/named-thin-wall/3_-1 d318d68f2166f75a 64
+tile/small/named-thin-wall/3_0 ba73c755c244848c 64
+tile/small/named-vertical-wall/-1_-1 258fc6eb25c6447b 64
+tile/small/named-vertical-wall/-1_0 718c76ce663dcab5 64
+tile/small/named-vertical-wall/0_-1 e68ccf070fb15ca9 64
+tile/small/named-vertical-wall/0_0 51584b7465e29bfb 64
+tile/small/named-vertical-wall/1_-1 251fbca98f744eda b0
+tile/small/named-vertical-wall/1_0 21fa6219c33cdc32 b0
+tile/small/named-vertical-wall/2_-1 fac9a8c9e0002043 64
+tile/small/named-vertical-wall/2_0 6cdf5b19fdda8219 64
+tile/small/named-vertical-wall/3_-1 d318d68f2166f75a 64
+tile/small/named-vertical-wall/3_0 ba73c755c244848c 64
+tile/small/named-nav-box/-1_-1 258fc6eb25c6447b 64
+tile/small/named-nav-box/-1_0 718c76ce663dcab5 64
+tile/small/named-nav-box/0_-1 e68ccf070fb15ca9 64
+tile/small/named-nav-box/0_0 51584b7465e29bfb 64
+tile/small/named-nav-box/1_-1 cade2dfb25744fca b0
+tile/small/named-nav-box/1_0 6724a101b8013c02 b0
+tile/small/named-nav-box/2_-1 fac9a8c9e0002043 64
+tile/small/named-nav-box/2_0 6cdf5b19fdda8219 64
+tile/small/named-nav-box/3_-1 d318d68f2166f75a 64
+tile/small/named-nav-box/3_0 ba73c755c244848c 64
+tile/small/trek/0_0 b73ac48f89e50ea3 64
+tile/small/trek/0_1 0294c6792ff3b96d 64
+tile/small/trek/0_2 92f931704968bf59 64
+tile/small/trek/0_3 0ad10daae5df0623 64
+tile/small/trek/0_4 2cd6e291e635be66 64
+tile/small/trek/0_5 10b95d4d575af8d3 64
+tile/small/trek/0_6 60f0c740e92b8fb8 64
+tile/small/trek/0_7 7b340e11f04c45a0 64
+tile/small/trek/0_8 5b5b6aca0c9712ab 18
+tile/small/trek/1_0 123a158bb2bc16dc 64
+tile/small/trek/1_1 690a5309f1076af1 64
+tile/small/trek/1_2 e799fb31e267ac6e 11c
+tile/small/trek/1_3 4952a39f6b1d7e2f b0
+tile/small/trek/1_4 0759d903ab4b29d3 b0
+tile/small/trek/1_5 7538372e50c56477 b0
+tile/small/trek/1_6 1f9269c799684ce5 b0
+tile/small/trek/1_7 2c077dd8bc5dccbb 144
+tile/small/trek/1_8 0c5d5501f981fa6a 18
+tile/small/trek/2_0 d6c4bbe3ebf06467 64
+tile/small/trek/2_1 149485964e401113 64
+tile/small/trek/2_2 0695bcc885c538f8 64
+tile/small/trek/2_3 407efb392b992035 64
+tile/small/trek/2_4 3aa87660dc832a32 64
+tile/small/trek/2_5 1c4dc06ea46b9967 64
+tile/small/trek/2_6 cb8c49c3b79ddf4c 64
+tile/small/trek/2_7 d3173fc60410c3b2 64
+tile/small/trek/2_8 bd5f3f39e66ce229 18
+tile/small/trek/3_0 185cdf48c7cd4c51 64
+tile/small/trek/3_1 c69dbd91720a94c7 64
+tile/small/trek/3_2 4f52d84e22c74734 64
+tile/small/trek/3_3 0527a027888af92d f0
+tile/small/trek/3_4 ac749c049d756f2f 354
+tile/small/trek/3_5 a19e0471190268da 64
+tile/small/trek/3_6 b79f6d1607614c23 64
+tile/small/trek/3_7 89901e492cbb36ef 64
+tile/small/trek/3_8 6e612971d357c9e8 18
+tile/small/trek/4_0 58cbef5df45e4e3b 64
+tile/small/trek/4_1 c6eda35be71edbc1 64
+tile/small/trek/4_2 051193c58e4632c0 64
+tile/small/trek/4_3 63927388fddf6a10 258
+tile/small/trek/4_4 f66d248562378101 63c
+tile/small/trek/4_5 49e35cdc7e652b02 11c
+tile/small/trek/4_6 d203305918990702 64
+tile/small/trek/4_7 dad6353d935c66b2 64
+tile/small/trek/4_8 9753c1ea58eb73af 18
+tile/small/trek/5_0 600b236ff447bcd6 64
+tile/small/trek/5_1 50f3e9af0c3f4e24 64
+tile/small/trek/5_2 d32e7a5c0b990ae7 64
+tile/small/trek/5_3 b3fa20c4d948c5c1 64
+tile/small/trek/5_4 4225c66aae20cb18 a4
+tile/small/trek/5_5 4cbd716787acc288 64
+tile/small/trek/5_6 6336c8a660e84dd5 64
+tile/small/trek/5_7 b2c61f16da2cd2e8 64
+tile/small/trek/5_8 4855ac2245d65b6e 18
+tile/small/trek/6_0 e884da53d75d228d 64
+tile/small/trek/6_1 63636dd886cec033 64
+tile/small/trek/6_2 006999b3863c2178 64
+tile/small/trek/6_3 26a2b23676acfbc8 64
+tile/small/trek/6_4 f03b411ceaaf3bfc 64
+tile/small/trek/6_5 8c68319304dc1739 64
+tile/small/trek/6_6 e72cd36be927be31 64
+tile/small/trek/6_7 c25452c75795da59 64
+tile/small/trek/6_8 f957965a32c1432d 18
+tile/small/trek/7_0 914aedea80feda1c 64
+tile/small/trek/7_1 d27ac50ddd1ee1e6 64
+tile/small/trek/7_2 403d8ab3ee77b0d2 64
+tile/small/trek/7_3 3b1c7e68b49620dd 64
+tile/small/trek/7_4 526714fecf9326eb 64
+tile/small/trek/7_5 cfcfbb67810dd33c 64
+tile/small/trek/7_6 899e30654be3f789 64
+tile/small/trek/7_7 df7ea6e3fc1b2fd6 64
+tile/small/trek/7_8 aa5980921fac2aec 18
+tile/small/trek/8_0 292ffc07cece0f2b 18
+tile/small/trek/8_1 33ec786773ffd67a 18
+tile/small/trek/8_2 3ea8f4c719319dc9 18
+tile/small/trek/8_3 49657126be636518 18
+tile/small/trek/8_4 fe3e0a893a06f1ef 18
+tile/small/trek/8_5 08fa86e8df38b93e 18
+tile/small/trek/8_6 13b70348846a808d 18
+tile/small/trek/8_7 1e737fa8299c47dc 18
+tile/small/trek/8_8 7f13df04f85c49a3 18
+tile/small/query/0_0 b73ac48f89e50ea3 64
+tile/small/query/0_1 2dca2ff4c43a6edb 64
+tile/small/query/0_2 66fc7584cd98dfb8 64
+tile/small/query/0_3 bf8581e11cb75fd9 64
+tile/small/query/0_4 0735461fe0a910be 64
+tile/small/query/0_5 aa299bf44ed5afec 64
+tile/small/query/0_6 9bc65507ebc1be85 18
+tile/small/query/1_0 123a158bb2bc16dc 64
+tile/small/query/1_1 633a96f823cf4a94 64
+tile/small/query/1_2 85d222ede6b5f4b3 64
+tile/small/query/1_3 90a2cd4ae476ba92 64
+tile/small/query/1_4 3568460f18bcb839 64
+tile/small/query/1_5 8f65ce6708f54f6f 64
+tile/small/query/1_6 4cc83f3fd8aca644 18
+tile/small/query/2_0 6fb2dd742cffbdcf 64
+tile/small/query/2_1 ab99a84c7043596b 64
+tile/small/query/2_2 3be3d8133e90796b a4
+tile/small/query/2_3 e7943323deb7de09 64
+tile/small/query/2_4 8303e65fffcef56e 64
+tile/small/query/2_5 1c9b2ac29a29bbe0 64
+tile/small/query/2_6 d2d837f930d070c7 18
+tile/small/query/3_0 55eb0b48a1f96d5c 64
+tile/small/query/3_1 624d2ec8cffcc21d f4
+tile/small/query/3_2 79b00b27fb0f3129 d8
+tile/small/query/3_3 f45949895b09c6fa 64
+tile/small/query/3_4 ccdb92fe1074093d 64
+tile/small/query/3_5 90002743e094f73b 64
+tile/small/query/3_6 83da22311dbb5886 18
+tile/small/query/4_0 31b3bb2e810b3272 354
+tile/small/query/4_1 fe786b6e5a0a04a5 518
+tile/small/query/4_2 5acf1b65db64abc6 168
+tile/small/query/4_3 e270d8fb6eebf087 64
+tile/small/query/4_4 508f1259c18d68e4 64
+tile/small/query/4_5 86e00e87711ed55a 64
+tile/small/query/4_6 2da28f2561a45a01 18
+tile/small/query/5_0 30888a2ac3572098 168
+tile/small/query/5_1 961ed36a2d30359d 4c8
+tile/small/query/5_2 70bed9683f9fea85 1e8
+tile/small/query/5_3 bc1222739bec1bc1 98
+tile/small/query/5_4 ef3d39aee4756f59 64
+tile/small/query/5_5 24885667f8552627 98
+tile/small/query/5_6 dea4795d4e8f41c0 18
+tile/small/query/6_0 dbc4bbd8283218ab 64
+tile/small/query/6_1 a0df3735873fa35a f4
+tile/small/query/6_2 538f3544f847f048 64
+tile/small/query/6_3 bb17c270e4db69e0 b0
+tile/small/query/6_4 7f49af4648d04f48 64
+tile/small/query/6_5 91c1f38c00a27dc1 b0
+tile/small/query/6_6 64b47216a6b30c43 18
+tile/small/query/7_0 80dbd81e567f43fa 64
+tile/small/query/7_1 1a9398087e6d3db6 64
+tile/small/query/7_2 7b11148afa3850d9 64
+tile/small/query/7_3 5342a7cfc398093f 10c
+tile/small/query/7_4 0ce14c0a45a3d6b8 b0
+tile/small/query/7_5 7393a37f15b5017b 10c
+tile/small/query/7_6 15b65c4e939df402 18
+tile/small/query/8_0 f14d83663246a1d9 64
+tile/small/query/8_1 0abbe4e66f897b31 64
+tile/small/query/8_2 60f02fd9a64b6e92 64
+tile/small/query/8_3 3de1df80ed2ca5d3 64
+tile/small/query/8_4 473426be26bc9cf4 64
+tile/small/query/8_5 69d3ca8ee2b244ae 64
+tile/small/query/8_6 13b70348846a808d 18
+tile/small/query/9_0 5019d99b76e9de3a 64
+tile/small/query/9_1 42cfba6d74ea10f2 64
+tile/small/query/9_2 364eee7514a701d1 64
+tile/small/query/9_3 7a2428221da737b0 64
+tile/small/query/9_4 73870649fda2e197 64
+tile/small/query/9_5 ce7f1c5b2bc3d715 64
+tile/small/query/9_6 c4b8ed807155684c 18
+tile/small/query/10_0 afc52843a3445557 64
+tile/small/query/10_1 21fe8bc99715bdb3 64
+tile/small/query/10_2 66e680d6e7318dd0 64
+tile/small/query/10_3 823ea1b8c9f24791 64
+tile/small/query/10_4 cdde7114411e20f6 64
+tile/small/query/10_5 589143829bcc2de8 64
+tile/small/query/10_6 4ac8e639c97932cf 18
+tile/small/gate-open/0_0 b73ac48f89e50ea3 64
+tile/small/gate-open/0_1 2dca2ff4c43a6edb 64
+tile/small/gate-open/0_2 66fc7584cd98dfb8 64
+tile/small/gate-open/0_3 bf8581e11cb75fd9 64
+tile/small/gate-open/0_4 0735461fe0a910be 64
+tile/small/gate-open/0_5 aa299bf44ed5afec 64
+tile/small/gate-open/0_6 9bc65507ebc1be85 18
+tile/small/gate-open/1_0 123a158bb2bc16dc 64
+tile/small/gate-open/1_1 633a96f823cf4a94 64
+tile/small/gate-open/1_2 85d222ede6b5f4b3 64
+tile/small/gate-open/1_3 90a2cd4ae476ba92 64
+tile/small/gate-open/1_4 3568460f18bcb839 64
+tile/small/gate-open/1_5 8f65ce6708f54f6f 64
+tile/small/gate-open/1_6 4cc83f3fd8aca644 18
+tile/small/gate-open/2_0 2f8e6284e3909f8f 64
+tile/small/gate-open/2_1 dad7fd6dbd62f02b 64
+tile/small/gate-open/2_2 d932731f96902029 d8
+tile/small/gate-open/2_3 1b53953fb9f439c9 64
+tile/small/gate-open/2_4 5d47502249695fae 64
+tile/small/gate-open/2_5 8eebc0f73d15e14e c0
+tile/small/gate-open/2_6 d2d837f930d070c7 18
+tile/small/gate-open/3_0 7e12eec20430cd54 64
+tile/small/gate-open/3_1 a874c89bc74cf4b0 64
+tile/small/gate-open/3_2 8a0d074d73a7b5b8 168
+tile/small/gate-open/3_3 1326a17c9044cece 64
+tile/small/gate-open/3_4 117f20e8e334e835 64
+tile/small/gate-open/3_5 37ec88355e5c3306 100
+tile/small/gate-open/3_6 83da22311dbb5886 18
+tile/small/gate-open/4_0 fe13cc6f31944b77 64
+tile/small/gate-open/4_1 34ee8b1fb1408e4f 64
+tile/small/gate-open/4_2 afb08d9f48025e6b a4
+tile/small/gate-open/4_3 6cc7c7606405068d 64
+tile/small/gate-open/4_4 5eee806ebb7cb40a 64
+tile/small/gate-open/4_5 ed6ca873675fd55a 98
+tile/small/gate-open/4_6 2da28f2561a45a01 18
+tile/small/gate-open/5_0 cecdf7e882a2e420 64
+tile/small/gate-open/5_1 61fbb3d3367c2e58 64
+tile/small/gate-open/5_2 f8188abc42d6d477 64
+tile/small/gate-open/5_3 d60056afc1e55056 64
+tile/small/gate-open/5_4 24a452b2ed74ddf5 64
+tile/small/gate-open/5_5 017cae40d529942b 64
+tile/small/gate-open/5_6 dea4795d4e8f41c0 18
+tile/small/gate-open/6_0 dbc4bbd8283218ab 64
+tile/small/gate-open/6_1 cbf505ef931b1a67 64
+tile/small/gate-open/6_2 538f3544f847f048 64
+tile/small/gate-open/6_3 b177d9bf6a63f769 64
+tile/small/gate-open/6_4 32a7e6e7d25ccac2 64
+tile/small/gate-open/6_5 4010955e147c9538 64
+tile/small/gate-open/6_6 64b47216a6b30c43 18
+tile/small/gate-open/7_0 45f6426be7e5b942 64
+tile/small/gate-open/7_1 b881cbed5255aa1e 64
+tile/small/gate-open/7_2 cb7f113cd787dbbd 64
+tile/small/gate-open/7_3 e09ea8673689b63c 64
+tile/small/gate-open/7_4 239fc200a5b7a09b 64
+tile/small/gate-open/7_5 b50e97eec66ff50d 64
+tile/small/gate-open/7_6 15b65c4e939df402 18
+tile/small/gate-open/8_0 292ffc07cece0f2b 18
+tile/small/gate-open/8_1 33ec786773ffd67a 18
+tile/small/gate-open/8_2 3ea8f4c719319dc9 18
+tile/small/gate-open/8_3 49657126be636518 18
+tile/small/gate-open/8_4 fe3e0a893a06f1ef 18
+tile/small/gate-open/8_5 08fa86e8df38b93e 18
+tile/small/gate-open/8_6 13b70348846a808d 18
+tile/small/gate-middle/0_0 b73ac48f89e50ea3 64
+tile/small/gate-middle/0_1 2dca2ff4c43a6edb 64
+tile/small/gate-middle/0_2 66fc7584cd98dfb8 64
+tile/small/gate-middle/0_3 bf8581e11cb75fd9 64
+tile/small/gate-middle/0_4 0735461fe0a910be 64
+tile/small/gate-middle/0_5 aa299bf44ed5afec 64
+tile/small/gate-middle/0_6 9bc65507ebc1be85 18
+tile/small/gate-middle/1_0 123a158bb2bc16dc 64
+tile/small/gate-middle/1_1 633a96f823cf4a94 64
+tile/small/gate-middle/1_2 85d222ede6b5f4b3 64
+tile/small/gate-middle/1_3 90a2cd4ae476ba92 64
+tile/small/gate-middle/1_4 3568460f18bcb839 64
+tile/small/gate-middle/1_5 8f65ce6708f54f6f 64
+tile/small/gate-middle/1_6 4cc83f3fd8aca644 18
+tile/small/gate-middle/2_0 2f8e6284e3909f8f 64
+tile/small/gate-middle/2_1 dad7fd6dbd62f02b 64
+tile/small/gate-middle/2_2 5eacca179cef49c8 64
+tile/small/gate-middle/2_3 1b53953fb9f439c9 64
+tile/small/gate-middle/2_4 5d47502249695fae 64
+tile/small/gate-middle/2_5 8eebc0f73d15e14e c0
+tile/small/gate-middle/2_6 d2d837f930d070c7 18
+tile/small/gate-middle/3_0 7e12eec20430cd54 64
+tile/small/gate-middle/3_1 a874c89bc74cf4b0 64
+tile/small/gate-middle/3_2 8319c2127afeed46 d8
+tile/small/gate-middle/3_3 1326a17c9044cece 64
+tile/small/gate-middle/3_4 117f20e8e334e835 64
+tile/small/gate-middle/3_5 37ec88355e5c3306 100
+tile/small/gate-middle/3_6 83da22311dbb5886 18
+tile/small/gate-middle/4_0 fe13cc6f31944b77 64
+tile/small/gate-middle/4_1 34ee8b1fb1408e4f 64
+tile/small/gate-middle/4_2 afb08d9f48025e6b a4
+tile/small/gate-middle/4_3 6cc7c7606405068d 64
+tile/small/gate-middle/4_4 5eee806ebb7cb40a 64
+tile/small/gate-middle/4_5 ed6ca873675fd55a 98
+tile/small/gate-middle/4_6 2da28f2561a45a01 18
+tile/small/gate-middle/5_0 cecdf7e882a2e420 64
+tile/small/gate-middle/5_1 61fbb3d3367c2e58 64
+tile/small/gate-middle/5_2 f8188abc42d6d477 64
+tile/small/gate-middle/5_3 d60056afc1e55056 64
+tile/small/gate-middle/5_4 24a452b2ed74ddf5 64
+tile/small/gate-middle/5_5 017cae40d529942b 64
+tile/small/gate-middle/5_6 dea4795d4e8f41c0 18
+tile/small/gate-middle/6_0 dbc4bbd8283218ab 64
+tile/small/gate-middle/6_1 cbf505ef931b1a67 64
+tile/small/gate-middle/6_2 538f3544f847f048 64
+tile/small/gate-middle/6_3 b177d9bf6a63f769 64
+tile/small/gate-middle/6_4 32a7e6e7d25ccac2 64
+tile/small/gate-middle/6_5 4010955e147c9538 64
+tile/small/gate-middle/6_6 64b47216a6b30c43 18
+tile/small/gate-middle/7_0 45f6426be7e5b942 64
+tile/small/gate-middle/7_1 b881cbed5255aa1e 64
+tile/small/gate-middle/7_2 cb7f113cd787dbbd 64
+tile/small/gate-middle/7_3 e09ea8673689b63c 64
+tile/small/gate-middle/7_4 239fc200a5b7a09b 64
+tile/small/gate-middle/7_5 b50e97eec66ff50d 64
+tile/small/gate-middle/7_6 15b65c4e939df402 18
+tile/small/gate-middle/8_0 292ffc07cece0f2b 18
+tile/small/gate-middle/8_1 33ec786773ffd67a 18
+tile/small/gate-middle/8_2 3ea8f4c719319dc9 18
+tile/small/gate-middle/8_3 49657126be636518 18
+tile/small/gate-middle/8_4 fe3e0a893a06f1ef 18
+tile/small/gate-middle/8_5 08fa86e8df38b93e 18
+tile/small/gate-middle/8_6 13b70348846a808d 18
+tile/small/gate-edge/0_0 b73ac48f89e50ea3 64
+tile/small/gate-edge/0_1 2dca2ff4c43a6edb 64
+tile/small/gate-edge/0_2 66fc7584cd98dfb8 64
+tile/small/gate-edge/0_3 bf8581e11cb75fd9 64
+tile/small/gate-edge/0_4 0735461fe0a910be 64
+tile/small/gate-edge/0_5 aa299bf44ed5afec 64
+tile/small/gate-edge/0_6 9bc65507ebc1be85 18
+tile/small/gate-edge/1_0 123a158bb2bc16dc 64
+tile/small/gate-edge/1_1 633a96f823cf4a94 64
+tile/small/gate-edge/1_2 85d222ede6b5f4b3 64
+tile/small/gate-edge/1_3 90a2cd4ae476ba92 64
+tile/small/gate-edge/1_4 3568460f18bcb839 64
+tile/small/gate-edge/1_5 8f65ce6708f54f6f 64
+tile/small/gate-edge/1_6 4cc83f3fd8aca644 18
+tile/small/gate-edge/2_0 2f8e6284e3909f8f 64
+tile/small/gate-edge/2_1 dad7fd6dbd62f02b 64
+tile/small/gate-edge/2_2 d932731f96902029 d8
+tile/small/gate-edge/2_3 1b53953fb9f439c9 64
+tile/small/gate-edge/2_4 5d47502249695fae 64
+tile/small/gate-edge/2_5 8eebc0f73d15e14e c0
+tile/small/gate-edge/2_6 d2d837f930d070c7 18
+tile/small/gate-edge/3_0 7e12eec20430cd54 64
+tile/small/gate-edge/3_1 a874c89bc74cf4b0 64
+tile/small/gate-edge/3_2 3903d7c44009e8d4 d8
+tile/small/gate-edge/3_3 1326a17c9044cece 64
+tile/small/gate-edge/3_4 117f20e8e334e835 64
+tile/small/gate-edge/3_5 37ec88355e5c3306 100
+tile/small/gate-edge/3_6 83da22311dbb5886 18
+tile/small/gate-edge/4_0 fe13cc6f31944b77 64
+tile/small/gate-edge/4_1 34ee8b1fb1408e4f 64
+tile/small/gate-edge/4_2 d0ed3dcefcc848cc 64
+tile/small/gate-edge/4_3 6cc7c7606405068d 64
+tile/small/gate-edge/4_4 5eee806ebb7cb40a 64
+tile/small/gate-edge/4_5 ed6ca873675fd55a 98
+tile/small/gate-edge/4_6 2da28f2561a45a01 18
+tile/small/gate-edge/5_0 cecdf7e882a2e420 64
+tile/small/gate-edge/5_1 61fbb3d3367c2e58 64
+tile/small/gate-edge/5_2 f8188abc42d6d477 64
+tile/small/gate-edge/5_3 d60056afc1e55056 64
+tile/small/gate-edge/5_4 24a452b2ed74ddf5 64
+tile/small/gate-edge/5_5 017cae40d529942b 64
+tile/small/gate-edge/5_6 dea4795d4e8f41c0 18
+tile/small/gate-edge/6_0 dbc4bbd8283218ab 64
+tile/small/gate-edge/6_1 cbf505ef931b1a67 64
+tile/small/gate-edge/6_2 538f3544f847f048 64
+tile/small/gate-edge/6_3 b177d9bf6a63f769 64
+tile/small/gate-edge/6_4 32a7e6e7d25ccac2 64
+tile/small/gate-edge/6_5 4010955e147c9538 64
+tile/small/gate-edge/6_6 64b47216a6b30c43 18
+tile/small/gate-edge/7_0 45f6426be7e5b942 64
+tile/small/gate-edge/7_1 b881cbed5255aa1e 64
+tile/small/gate-edge/7_2 cb7f113cd787dbbd 64
+tile/small/gate-edge/7_3 e09ea8673689b63c 64
+tile/small/gate-edge/7_4 239fc200a5b7a09b 64
+tile/small/gate-edge/7_5 b50e97eec66ff50d 64
+tile/small/gate-edge/7_6 15b65c4e939df402 18
+tile/small/gate-edge/8_0 292ffc07cece0f2b 18
+tile/small/gate-edge/8_1 33ec786773ffd67a 18
+tile/small/gate-edge/8_2 3ea8f4c719319dc9 18
+tile/small/gate-edge/8_3 49657126be636518 18
+tile/small/gate-edge/8_4 fe3e0a893a06f1ef 18
+tile/small/gate-edge/8_5 08fa86e8df38b93e 18
+tile/small/gate-edge/8_6 13b70348846a808d 18
+query/walker/nearest/west 0 0 0 40400000 3c000000 40400000 0 ffffffffffffffff
+query/walker/nearest/west-far 0 2 0 40a00000 3c000000 41a00000 0 ffffffffffffffff
+query/walker/nearest/east 3 0 1 41f00000 3c000000 40800000 0 ffffffffffffffff
+query/walker/nearest/behind-boulder 2 1 c 41c00000 3c000000 41100000 0 ffffffffffffffff
+query/walker/nearest/room 3 2 0 41d80000 3c000000 41880000 0 ffffffffffffffff
+query/walker/nearest/room-corner 3 2 0 41c90000 3c000000 41a00000 0 ffffffffffffffff
+query/walker/nearest/ledge 4 1 1 42200000 3c000000 41400000 0 ffffffffffffffff
+query/walker/nearest/over-chasm none
+query/walker/nearest/high-above none
+query/walker/nearest/low-above 0 0 0 41000000 3c000000 41000000 0 ffffffffffffffff
+query/walker/nearest/beyond none
+query/walker/nearest/grid-0--2 none
+query/walker/nearest/grid-0-2 0 0 0 3f000000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-0-6 0 0 0 3f000000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-0-10 0 1 0 3f000000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-0-14 0 1 0 3f000000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-0-18 0 2 0 3f000000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-0-22 0 2 0 3f000000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-4--2 none
+query/walker/nearest/grid-4-2 0 0 0 40800000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-4-6 0 0 0 40800000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-4-10 0 1 0 40800000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-4-14 0 1 0 40800000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-4-18 0 2 0 40800000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-4-22 0 2 0 40800000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-8--2 none
+query/walker/nearest/grid-8-2 0 0 0 41000000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-8-6 0 0 0 41000000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-8-10 0 1 0 41000000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-8-14 0 1 0 41000000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-8-18 0 2 0 41000000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-8-22 0 2 0 41000000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-12--2 none
+query/walker/nearest/grid-12-2 1 0 0 41380000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-12-6 1 0 0 41380000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-12-10 1 1 1 41380000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-12-14 1 1 8 41380000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-12-18 1 2 0 41380000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-12-22 1 2 0 41380000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-16--2 none
+query/walker/nearest/grid-16-2 1 0 4 41800000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-16-6 1 0 1 417b3333 3c000000 40c73333 0 ffffffffffffffff
+query/walker/nearest/grid-16-10 1 1 3 41800000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-16-14 1 1 a 41800000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-16-18 1 2 1 41800000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-16-22 1 2 1 41800000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-20--2 none
+query/walker/nearest/grid-20-2 2 0 3 419e31d4 3c000000 3fd91d7e 0 ffffffffffffffff
+query/walker/nearest/grid-20-6 none
+query/walker/nearest/grid-20-10 2 1 a 41a10000 3c000000 41240000 0 ffffffffffffffff
+query/walker/nearest/grid-20-14 2 1 e 41a00000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-20-18 2 2 1 41a00000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-20-22 2 2 1 41a00000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-24--2 none
+query/walker/nearest/grid-24-2 2 0 4 41c00000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-24-6 3 0 1 41c26666 3c000000 40b8cccd 0 ffffffffffffffff
+query/walker/nearest/grid-24-10 2 1 c 41c00000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-24-14 2 1 d 41be147b 3c000000 415ae148 0 ffffffffffffffff
+query/walker/nearest/grid-24-18 2 2 1 41bc0000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-24-22 2 2 0 41c00000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-28--2 none
+query/walker/nearest/grid-28-2 3 0 1 41e00000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-28-6 3 0 1 41e00000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-28-10 3 1 1 41e00000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-28-14 3 1 1 41e00000 3c000000 41580000 0 ffffffffffffffff
+query/walker/nearest/grid-28-18 3 2 0 41e00000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-28-22 3 2 2 41e00000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-32--2 none
+query/walker/nearest/grid-32-2 3 0 1 42000000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-32-6 3 0 1 42000000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-32-10 3 1 0 42000000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-32-14 3 1 0 42000000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-32-18 3 2 1 42000000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-32-22 3 2 1 42000000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/nearest/grid-36--2 none
+query/walker/nearest/grid-36-2 none
+query/walker/nearest/grid-36-6 none
+query/walker/nearest/grid-36-10 none
+query/walker/nearest/grid-36-14 none
+query/walker/nearest/grid-36-18 none
+query/walker/nearest/grid-36-22 none
+query/walker/nearest/grid-40--2 none
+query/walker/nearest/grid-40-2 4 0 1 42200000 3c000000 40000000 0 ffffffffffffffff
+query/walker/nearest/grid-40-6 4 0 1 42200000 3c000000 40c00000 0 ffffffffffffffff
+query/walker/nearest/grid-40-10 4 1 1 42200000 3c000000 41200000 0 ffffffffffffffff
+query/walker/nearest/grid-40-14 4 1 1 42200000 3c000000 41600000 0 ffffffffffffffff
+query/walker/nearest/grid-40-18 4 2 1 42200000 3c000000 41900000 0 ffffffffffffffff
+query/walker/nearest/grid-40-22 4 2 1 42200000 3c000000 41b00000 0 ffffffffffffffff
+query/walker/path/west/west complete 1 1 40400000 3c000000 40400000 40400000 3c000000 40400000 1 1
+query/walker/path/west/west-far complete 3 3 40400000 3c000000 40400000 40a00000 3c000000 41a00000 1 1
+query/walker/path/west/east complete 23 12 40400000 3c000000 40400000 41000000 3c000000 412a0000 41800000 3c000000 412c0000 419d0000 3c000000 412c0000 41f00000 3c000000 40800000 1 0
+query/walker/path/west/behind-boulder complete 16 d 40400000 3c000000 40400000 41000000 3c000000 412a0000 41990000 3c000000 412c0000 419d0000 3c000000 412c0000 41c00000 3c000000 41100000 1 0
+query/walker/path/west/room noway 37 c 40400000 3c000000 40400000 41000000 3c000000 412a0000 41800000 3c000000 41380000 41fa0000 3c000000 41580000 41fd0000 3c000000 415e0000 41fd0000 3c000000 41880000 0 0
+query/walker/path/west/room-corner noway 37 b 40400000 3c000000 40400000 41000000 3c000000 412a0000 414c0000 3c000000 41380000 41bc0000 3c000000 41aa0000 41c00000 3c000000 41ad0000 41c90000 3c000000 41ad0000 0 0
+query/walker/path/west/ledge noway 37 c 40400000 3c000000 40400000 41000000 3c000000 412a0000 42060000 3c000000 41400000 0 0
+query/walker/path/west/over-chasm incomplete 37 c 40400000 3c000000 40400000 41000000 3c000000 412a0000 42060000 3c000000 41400000 0 0
+query/walker/path/west/high-above incomplete 37 3 40400000 3c000000 40400000 41000000 3c000000 41000000 0 0
+query/walker/path/west/low-above complete 1 1 40400000 3c000000 40400000 41000000 3c000000 41000000 1 1
+query/walker/path/west/beyond incomplete 37 1 40400000 3c000000 40400000 3f000000 3c000000 40a00000 0 0
+query/walker/path/west-far/west complete 3 3 40a00000 3c000000 41a00000 40400000 3c000000 40400000 1 1
+query/walker/path/west-far/west-far complete 1 1 40a00000 3c000000 41a00000 40a00000 3c000000 41a00000 1 1
+query/walker/path/west-far/east complete 24 14 40a00000 3c000000 41a00000 41380000 3c000000 413e0000 413e0000 3c000000 41380000 419d0000 3c000000 412c0000 41f00000 3c000000 40800000 1 0
+query/walker/path/west-far/behind-boulder complete 16 f 40a00000 3c000000 41a00000 41380000 3c000000 413e0000 413e0000 3c000000 41380000 41800000 3c000000 412c0000 419d0000 3c000000 412c0000 41c00000 3c000000 41100000 1 0
+query/walker/path/west-far/room noway 37 e 40a00000 3c000000 41a00000 41380000 3c000000 413e0000 413e0000 3c000000 41380000 41800000 3c000000 41380000 41fa0000 3c000000 41580000 41fd0000 3c000000 415e0000 41fd0000 3c000000 41880000 0 0
+query/walker/path/west-far/room-corner noway 37 d 40a00000 3c000000 41a00000 41380000 3c000000 413e0000 413e0000 3c000000 41380000 414c0000 3c000000 41380000 41bc0000 3c000000 41aa0000 41c00000 3c000000 41ad0000 41c90000 3c000000 41ad0000 0 0
+query/walker/path/west-far/ledge noway 37 e 40a00000 3c000000 41a00000 41380000 3c000000 413e0000 413e0000 3c000000 41380000 41800000 3c000000 41380000 42060000 3c000000 41400000 0 0
+query/walker/path/west-far/over-chasm incomplete 37 e 40a00000 3c000000 41a00000 41380000 3c000000 413e0000 413e0000 3c000000 41380000 41800000 3c000000 41380000 42060000 3c000000 41400000 0 0
+query/walker/path/west-far/high-above incomplete 37 3 40a00000 3c000000 41a00000 41000000 3c000000 41000000 0 0
+query/walker/path/west-far/low-above complete a 3 40a00000 3c000000 41a00000 41000000 3c000000 41000000 1 1
+query/walker/path/west-far/beyond incomplete 37 3 40a00000 3c000000 41a00000 3f000000 3c000000 40a00000 0 0
+query/walker/path/east/west complete 2c 15 41f00000 3c000000 40800000 419d0000 3c000000 412c0000 41990000 3c000000 412c0000 413e0000 3c000000 412a0000 41000000 3c000000 41000000 40400000 3c000000 40400000 1 0
+query/walker/path/east/west-far complete 2d 12 41f00000 3c000000 40800000 41c00000 3c000000 41000000 419d0000 3c000000 412c0000 413e0000 3c000000 41380000 41380000 3c000000 413e0000 41000000 3c000000 41800000 40a00000 3c000000 41a00000 1 0
+query/walker/path/east/east complete 1 1 41f00000 3c000000 40800000 41f00000 3c000000 40800000 1 1
+query/walker/path/east/behind-boulder complete 5 5 41f00000 3c000000 40800000 41c00000 3c000000 41100000 1 1
+query/walker/path/east/room noway 37 5 41f00000 3c000000 40800000 42000000 3c000000 41000000 41fd0000 3c000000 41880000 0 0
+query/walker/path/east/room-corner noway 37 9 41f00000 3c000000 40800000 41bc0000 3c000000 415e0000 41bc0000 3c000000 41aa0000 41bf851f 3c000000 41aca3d7 0 0
+query/walker/path/east/ledge noway 37 6 41f00000 3c000000 40800000 42000000 3c000000 41400000 0 0
+query/walker/path/east/over-chasm incomplete 37 6 41f00000 3c000000 40800000 42000000 3c000000 41400000 0 0
+query/walker/path/east/high-above incomplete 37 13 41f00000 3c000000 40800000 419d0000 3c000000 412c0000 41800000 3c000000 412c0000 413e0000 3c000000 412a0000 41000000 3c000000 41000000 0 0
+query/walker/path/east/low-above complete 2f 14 41f00000 3c000000 40800000 419d0000 3c000000 412c0000 41800000 3c000000 412c0000 413e0000 3c000000 412a0000 41000000 3c000000 41000000 1 0
+query/walker/path/east/beyond incomplete 37 14 41f00000 3c000000 40800000 419d0000 3c000000 412c0000 41800000 3c000000 412c0000 413e0000 3c000000 412a0000 3f000000 3c000000 40a00000 0 0
+query/walker/path/behind-boulder/west complete 22 f 41c00000 3c000000 41100000 419d0000 3c000000 412c0000 41990000 3c000000 412c0000 413e0000 3c000000 412a0000 41000000 3c000000 41000000 40400000 3c000000 40400000 1 0
+query/walker/path/behind-boulder/west-far complete 20 e 41c00000 3c000000 41100000 419d0000 3c000000 412c0000 413e0000 3c000000 41380000 41380000 3c000000 413e0000 41000000 3c000000 41800000 40a00000 3c000000 41a00000 1 0
+query/walker/path/behind-boulder/east complete 5 5 41c00000 3c000000 41100000 41c00000 3c000000 412c0000 41f00000 3c000000 40800000 1 1
+query/walker/path/behind-boulder/behind-boulder complete 1 1 41c00000 3c000000 41100000 41c00000 3c000000 41100000 1 1
+query/walker/path/behind-boulder/room noway 37 5 41c00000 3c000000 41100000 41fa0000 3c000000 41580000 41fd0000 3c000000 415e0000 41fd0000 3c000000 41880000 0 0
+query/walker/path/behind-boulder/room-corner noway 37 8 41c00000 3c000000 41100000 41c00000 3c000000 412c0000 41bc0000 3c000000 415e0000 41bc0000 3c000000 41aa0000 41c00000 3c000000 41ad0000 41c90000 3c000000 41ad0000 0 0
+query/walker/path/behind-boulder/ledge noway 37 5 41c00000 3c000000 41100000 42060000 3c000000 41400000 0 0
+query/walker/path/behind-boulder/over-chasm incomplete 37 5 41c00000 3c000000 41100000 42060000 3c000000 41400000 0 0
+query/walker/path/behind-boulder/high-above incomplete 37 d 41c00000 3c000000 41100000 419d0000 3c000000 412c0000 41800000 3c000000 412c0000 413e0000 3c000000 412a0000 41000000 3c000000 41000000 0 0
+query/walker/path/behind-boulder/low-above complete 23 e 41c00000 3c000000 41100000 419d0000 3c000000 412c0000 41800000 3c000000 412c0000 413e0000 3c000000 412a0000 41000000 3c000000 41000000 1 0
+query/walker/path/behind-boulder/beyond incomplete 37 e 41c00000 3c000000 41100000 419d0000 3c000000 412c0000 41800000 3c000000 412c0000 413e0000 3c000000 412a0000 3f000000 3c000000 40a00000 0 0
+query/walker/path/room/west noway 2 1 41d80000 3c000000 41880000 41c90000 3c000000 41800000 0 0
+query/walker/path/room/west-far noway 2 1 41d80000 3c000000 41880000 41c90000 3c000000 41a00000 0 0
+query/walker/path/room/east noway 2 2 41d80000 3c000000 41880000 41f00000 3c000000 41720000 0 0
+query/walker/path/room/behind-boulder noway 2 2 41d80000 3c000000 41880000 41c90000 3c000000 41720000 0 0
+query/walker/path/room/room complete 1 1 41d80000 3c000000 41880000 41d80000 3c000000 41880000 1 1
+query/walker/path/room/room-corner complete 1 1 41d80000 3c000000 41880000 41c90000 3c000000 41a00000 1 1
+query/walker/path/room/ledge noway 2 2 41d80000 3c000000 41880000 41f00000 3c000000 41720000 0 0
+query/walker/path/room/over-chasm incomplete 2 2 41d80000 3c000000 41880000 41f00000 3c000000 41720000 0 0
+query/walker/path/room/high-above incomplete 2 1 41d80000 3c000000 41880000 41c90000 3c000000 41800000 0 0
+query/walker/path/room/low-above noway 2 1 41d80000 3c000000 41880000 41c90000 3c000000 41800000 0 0
+query/walker/path/room/beyond incomplete 2 1 41d80000 3c000000 41880000 41c90000 3c000000 41800000 0 0
+query/walker/path/room-corner/west noway 2 2 41c90000 3c000000 41a00000 41c90000 3c000000 41720000 0 0
+query/walker/path/room-corner/west-far noway 2 1 41c90000 3c000000 41a00000 41c90000 3c000000 41a00000 0 0
+query/walker/path/room-corner/east noway 2 2 41c90000 3c000000 41a00000 41f00000 3c000000 41720000 0 0
+query/walker/path/room-corner/behind-boulder noway 2 2 41c90000 3c000000 41a00000 41c90000 3c000000 41720000 0 0
+query/walker/path/room-corner/room complete 1 1 41c90000 3c000000 41a00000 41d80000 3c000000 41880000 1 1
+query/walker/path/room-corner/room-corner complete 1 1 41c90000 3c000000 41a00000 41c90000 3c000000 41a00000 1 1
+query/walker/path/room-corner/ledge noway 2 2 41c90000 3c000000 41a00000 41f00000 3c000000 41720000 0 0
+query/walker/path/room-corner/over-chasm incomplete 2 2 41c90000 3c000000 41a00000 41f00000 3c000000 41720000 0 0
+query/walker/path/room-corner/high-above incomplete 2 1 41c90000 3c000000 41a00000 41c90000 3c000000 41800000 0 0
+query/walker/path/room-corner/low-above noway 2 1 41c90000 3c000000 41a00000 41c90000 3c000000 41800000 0 0
+query/walker/path/room-corner/beyond incomplete 2 1 41c90000 3c000000 41a00000 41c90000 3c000000 41800000 0 0
+query/walker/path/ledge/west noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 40400000 0 0
+query/walker/path/ledge/west-far noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 41a00000 0 0
+query/walker/path/ledge/east noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 40800000 0 0
+query/walker/path/ledge/behind-boulder noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 41000000 0 0
+query/walker/path/ledge/room noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 41880000 0 0
+query/walker/path/ledge/room-corner noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 41a00000 0 0
+query/walker/path/ledge/ledge complete 1 1 42200000 3c000000 41400000 42200000 3c000000 41400000 1 1
+query/walker/path/ledge/over-chasm incomplete 6 1 42200000 3c000000 41400000 421a0000 3c000000 41400000 0 0
+query/walker/path/ledge/high-above incomplete 6 2 42200000 3c000000 41400000 421a0000 3c000000 41000000 0 0
+query/walker/path/ledge/low-above noway 6 2 42200000 3c000000 41400000 421a0000 3c000000 41000000 0 0
+query/walker/path/ledge/beyond incomplete 6 2 42200000 3c000000 41400000 421a0000 3c000000 40a00000 0 0
+query/walker/path/over-chasm/west none 0 0
+query/walker/path/over-chasm/west-far none 0 0
+query/walker/path/over-chasm/east none 0 0
+query/walker/path/over-chasm/behind-boulder none 0 0
+query/walker/path/over-chasm/room none 0 0
+query/walker/path/over-chasm/room-corner none 0 0
+query/walker/path/over-chasm/ledge none 0 0
+query/walker/path/over-chasm/over-chasm none 0 0
+query/walker/path/over-chasm/high-above none 0 0
+query/walker/path/over-chasm/low-above none 0 0
+query/walker/path/over-chasm/beyond none 0 0
+query/walker/path/high-above/west none 0 0
+query/walker/path/high-above/west-far none 0 0
+query/walker/path/high-above/east none 0 0
+query/walker/path/high-above/behind-boulder none 0 0
+query/walker/path/high-above/room none 0 0
+query/walker/path/high-above/room-corner none 0 0
+query/walker/path/high-above/ledge none 0 0
+query/walker/path/high-above/over-chasm none 0 0
+query/walker/path/high-above/high-above none 0 0
+query/walker/path/high-above/low-above none 0 0
+query/walker/path/high-above/beyond none 0 0
+query/walker/path/low-above/west complete 1 1 41000000 3c000000 41000000 40400000 3c000000 40400000 1 1
+query/walker/path/low-above/west-far complete 3 3 41000000 3c000000 41000000 40a00000 3c000000 41a00000 1 1
+query/walker/path/low-above/east complete 23 12 41000000 3c000000 41000000 41000000 3c000000 412a0000 41800000 3c000000 412c0000 419d0000 3c000000 412c0000 41f00000 3c000000 40800000 1 0
+query/walker/path/low-above/behind-boulder complete 16 d 41000000 3c000000 41000000 41000000 3c000000 412a0000 41990000 3c000000 412c0000 419d0000 3c000000 412c0000 41c00000 3c000000 41100000 1 0
+query/walker/path/low-above/room noway 37 c 41000000 3c000000 41000000 41000000 3c000000 412a0000 41800000 3c000000 41380000 41fa0000 3c000000 41580000 41fd0000 3c000000 415e0000 41fd0000 3c000000 41880000 0 0
+query/walker/path/low-above/room-corner noway 37 b 41000000 3c000000 41000000 41000000 3c000000 412a0000 414c0000 3c000000 41380000 41bc0000 3c000000 41aa0000 41c00000 3c000000 41ad0000 41c90000 3c000000 41ad0000 0 0
+query/walker/path/low-above/ledge noway 37 c 41000000 3c000000 41000000 41000000 3c000000 412a0000 42060000 3c000000 41400000 0 0
+query/walker/path/low-above/over-chasm incomplete 37 c 41000000 3c000000 41000000 41000000 3c000000 412a0000 42060000 3c000000 41400000 0 0
+query/walker/path/low-above/high-above incomplete 37 1 41000000 3c000000 41000000 41000000 3c000000 41000000 0 0
+query/walker/path/low-above/low-above complete 1 1 41000000 3c000000 41000000 41000000 3c000000 41000000 1 1
+query/walker/path/low-above/beyond incomplete 37 2 41000000 3c000000 41000000 3f000000 3c000000 41000000 0 0
+query/walker/path/beyond/west none 0 0
+query/walker/path/beyond/west-far none 0 0
+query/walker/path/beyond/east none 0 0
+query/walker/path/beyond/behind-boulder none 0 0
+query/walker/path/beyond/room none 0 0
+query/walker/path/beyond/room-corner none 0 0
+query/walker/path/beyond/ledge none 0 0
+query/walker/path/beyond/over-chasm none 0 0
+query/walker/path/beyond/high-above none 0 0
+query/walker/path/beyond/low-above none 0 0
+query/walker/path/beyond/beyond none 0 0
+query/walker/limited/1 incomplete 1 2 40400000 3c000000 40400000 41380000 3c000000 40800000
+query/walker/limited/2 incomplete 2 3 40400000 3c000000 40400000 41380000 3c000000 41000000
+query/walker/limited/4 incomplete 4 3 40400000 3c000000 40400000 41380000 3c000000 41000000
+query/walker/limited/8 incomplete 8 6 40400000 3c000000 40400000 41000000 3c000000 412a0000 41990000 3c000000 412c0000
+query/walker/limited/16 incomplete 10 7 40400000 3c000000 40400000 41000000 3c000000 412a0000 41800000 3c000000 41380000 41b4e7a0 3c000000 41528e5e
+query/walker/length 41cba59f
+query/walker/next/0-at 41000000 3c000000 412a0000 0
+query/walker/next/0-half 41000000 3c000000 412a0000 0
+query/walker/next/1-at 41990000 3c000000 412c0000 0
+query/walker/next/1-half 41990000 3c000000 412c0000 0
+query/walker/next/2-at 419d0000 3c000000 412c0000 0
+query/walker/next/2-half 419d0000 3c000000 412c0000 0
+query/walker/next/3-at 41c00000 3c000000 41100000 1
+query/walker/next/3-half 41c00000 3c000000 41100000 1
+query/walker/boundary/west 2 41000000 3c000000 3f000000 3f000000 3c000000 3f000000 3f000000 3c000000 3f000000 3f000000 3c000000 41000000
+query/walker/boundary/west-far 0
+query/walker/boundary/east 0
+query/walker/boundary/behind-boulder e 41c00000 3c000000 40f00000 41bd0000 3c000000 40f40000 41bd0000 3c000000 40f40000 41bb0000 3c000000 41000000 41c60000 3c000000 40dc0000 41c00000 3c000000 40f00000 41c00000 3c000000 40ac0000 41c60000 3c000000 40cc0000 41c60000 3c000000 40cc0000 41c60000 3c000000 40dc0000 41b60000 3c000000 41080000 41b40000 3c000000 41080000 41b40000 3c000000 41080000 41b20000 3c000000 410e0000 41b20000 3c000000 410e0000 41b00000 3c000000 410e0000 41b00000 3c000000 410e0000 41ae0000 3c000000 41140000 41ae0000 3c000000 41140000 41ac0000 3c000000 41140000 41ac0000 3c000000 41140000 41aa0000 3c000000 411a0000 41aa0000 3c000000 411a0000 41a80000 3c000000 411a0000 41bb0000 3c000000 41000000 41b90000 3c000000 41000000 41b90000 3c000000 41000000 41b60000 3c000000 41080000
+query/walker/boundary/room 5 41f00000 3c000000 41720000 41c90000 3c000000 41720000 41c90000 3c000000 41720000 41c90000 3c000000 41800000 41c90000 3c000000 41800000 41c90000 3c000000 41a00000 41c90000 3c000000 41a00000 41f00000 3c000000 41a00000 41f00000 3c000000 41a00000 41f00000 3c000000 41800000
+query/walker/boundary/room-corner 5 41c00000 3c000000 41ad0000 41bc0000 3c000000 41aa0000 41bc0000 3c000000 41aa0000 41bc0000 3c000000 41800000 41c90000 3c000000 41800000 41c90000 3c000000 41a00000 41c90000 3c000000 41a00000 41f00000 3c000000 41a00000 41f90000 3c000000 41ad0000 41c00000 3c000000 41ad0000
+query/walker/boundary/ledge 2 421a0000 3c000000 41000000 421a0000 3c000000 41800000 42260000 3c000000 41800000 42260000 3c000000 41000000
+query/walker/boundary/over-chasm 2 42060000 3c000000 41800000 42060000 3c000000 41000000 421a0000 3c000000 41000000 421a0000 3c000000 41800000
+query/walker/boundary/high-above 0
+query/walker/boundary/low-above 0
+query/walker/boundary/beyond 0
+query/small/nearest/west 0 0 0 40400000 3b800000 40400000 0 ffffffffffffffff
+query/small/nearest/west-far 1 4 0 40a00000 3b800000 41a00000 0 ffffffffffffffff
+query/small/nearest/east 7 0 0 41f00000 3b800000 40800000 0 ffffffffffffffff
+query/small/nearest/behind-boulder 5 2 7 41c00000 3b800000 41100000 0 ffffffffffffffff
+query/small/nearest/room 6 4 0 41d80000 3b800000 41880000 0 ffffffffffffffff
+query/small/nearest/room-corner 6 4 0 41c80000 3b800000 41a00000 0 ffffffffffffffff
+query/small/nearest/ledge 9 2 0 42200000 3b800000 41400000 0 ffffffffffffffff
+query/small/nearest/over-chasm none
+query/small/nearest/high-above none
+query/small/nearest/low-above 1 1 0 41000000 3b800000 41000000 0 ffffffffffffffff
+query/small/nearest/beyond none
+query/small/nearest/grid-0--2 none
+query/small/nearest/grid-0-2 0 0 0 3e800000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-0-6 0 1 0 3e800000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-0-10 0 2 0 3e800000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-0-14 0 3 0 3e800000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-0-18 0 4 0 3e800000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-0-22 0 5 0 3e800000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-4--2 none
+query/small/nearest/grid-4-2 0 0 0 40800000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-4-6 0 1 0 40800000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-4-10 0 2 0 40800000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-4-14 0 3 0 40800000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-4-18 0 4 0 40800000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-4-22 0 5 0 40800000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-8--2 none
+query/small/nearest/grid-8-2 1 0 0 41000000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-8-6 1 1 0 41000000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-8-10 1 2 0 41000000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-8-14 1 3 0 41000000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-8-18 1 4 0 41000000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-8-22 1 5 0 41000000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-12--2 none
+query/small/nearest/grid-12-2 2 0 0 413c0000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-12-6 2 1 0 413c0000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-12-10 2 2 0 413d999a 3b800000 41233333 0 ffffffffffffffff
+query/small/nearest/grid-12-14 2 3 0 413c0000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-12-18 2 4 0 413c0000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-12-22 2 5 0 413c0000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-16--2 none
+query/small/nearest/grid-16-2 3 0 0 41800000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-16-6 3 1 0 417f80e2 3b800000 40c0e1fc 0 ffffffffffffffff
+query/small/nearest/grid-16-10 3 2 1 41800000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-16-14 3 3 0 41800000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-16-18 3 4 0 41800000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-16-22 3 5 0 41800000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-20--2 none
+query/small/nearest/grid-20-2 4 0 9 419f8122 3b800000 3ff6f024 0 ffffffffffffffff
+query/small/nearest/grid-20-6 none
+query/small/nearest/grid-20-10 5 2 7 41a07b22 3b800000 412145f0 0 ffffffffffffffff
+query/small/nearest/grid-20-14 4 3 0 41a00000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-20-18 4 4 0 41a00000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-20-22 4 5 0 41a00000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-24--2 none
+query/small/nearest/grid-24-2 5 0 4 41c00000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-24-6 6 1 0 41c03f8f 3b800000 40bf1e04 0 ffffffffffffffff
+query/small/nearest/grid-24-10 5 2 7 41c00000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-24-14 5 3 0 41bf0a3d 3b800000 415d70a4 0 ffffffffffffffff
+query/small/nearest/grid-24-18 5 4 0 41be0000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-24-22 5 5 0 41c00000 3b7fffff 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-28--2 none
+query/small/nearest/grid-28-2 6 0 0 41e00000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-28-6 6 1 2 41e00000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-28-10 6 2 0 41e00000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-28-14 6 3 0 41e00000 3b800000 415c0000 0 ffffffffffffffff
+query/small/nearest/grid-28-18 6 4 0 41e00000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-28-22 6 5 1 41e00000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-32--2 none
+query/small/nearest/grid-32-2 7 0 0 42000000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-32-6 7 1 0 42000000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-32-10 7 2 0 42000000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-32-14 7 3 0 42000000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-32-18 7 4 1 42000000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-32-22 7 5 1 42000000 3b800000 41b00000 0 ffffffffffffffff
+query/small/nearest/grid-36--2 none
+query/small/nearest/grid-36-2 none
+query/small/nearest/grid-36-6 none
+query/small/nearest/grid-36-10 none
+query/small/nearest/grid-36-14 none
+query/small/nearest/grid-36-18 none
+query/small/nearest/grid-36-22 none
+query/small/nearest/grid-40--2 none
+query/small/nearest/grid-40-2 9 0 0 42200000 3b800000 40000000 0 ffffffffffffffff
+query/small/nearest/grid-40-6 9 1 0 42200000 3b800000 40c00000 0 ffffffffffffffff
+query/small/nearest/grid-40-10 9 2 0 42200000 3b800000 41200000 0 ffffffffffffffff
+query/small/nearest/grid-40-14 9 3 0 42200000 3b800000 41600000 0 ffffffffffffffff
+query/small/nearest/grid-40-18 9 4 0 42200000 3b800000 41900000 0 ffffffffffffffff
+query/small/nearest/grid-40-22 9 5 0 42200000 3b800000 41b00000 0 ffffffffffffffff
+query/small/path/west/west complete 1 1 40400000 3b800000 40400000 40400000 3b800000 40400000 1 1
+query/small/path/west/west-far complete 9 6 40400000 3b800000 40400000 40800000 3b800000 41800000 40a00000 3b800000 41a00000 1 1
+query/small/path/west/east complete 20 13 40400000 3b800000 40400000 41000000 3b800000 40800000 413c0000 3b800000 41220000 41400000 3b800000 41250000 41800000 3b800000 41280000 41a00000 3b800000 41280000 41f00000 3b800000 40800000 1 0
+query/small/path/west/behind-boulder complete 12 d 40400000 3b800000 40400000 41000000 3b800000 40800000 413c0000 3b800000 41220000 41400000 3b800000 41250000 41800000 3b800000 41280000 41a00000 3b800000 41280000 41c00000 3b800000 41100000 1 0
+query/small/path/west/room noway 6b 10 40400000 3b800000 40400000 413c0000 3b800000 41220000 41400000 3b800000 41250000 41a00000 3b800000 41400000 41e00000 3b800000 415c0000 0 0
+query/small/path/west/room-corner noway 6b f 40400000 3b800000 40400000 41be0000 3b800000 41a90000 41c00000 3b800000 41aa8000 41c80000 3b800000 41aa8000 0 0
+query/small/path/west/ledge noway 6b 11 40400000 3b800000 40400000 41000000 3b800000 40800000 413c0000 3b800000 41220000 41400000 3b800000 41250000 41800000 3b800000 41280000 41a00000 3b800000 41280000 42070000 3b800000 41000000 0 0
+query/small/path/west/over-chasm incomplete 6b 11 40400000 3b800000 40400000 41000000 3b800000 40800000 413c0000 3b800000 41220000 41400000 3b800000 41250000 42070000 3b800000 41400000 0 0
+query/small/path/west/high-above incomplete 6b 5 40400000 3b800000 40400000 41000000 3b800000 41000000 0 0
+query/small/path/west/low-above complete 4 3 40400000 3b800000 40400000 41000000 3b800000 41000000 1 1
+query/small/path/west/beyond incomplete 6b 2 40400000 3b800000 40400000 3e800000 3b800000 40a00000 0 0
+query/small/path/west-far/west complete a 6 40a00000 3b800000 41a00000 40800000 3b800000 41000000 40400000 3b800000 40400000 1 1
+query/small/path/west-far/west-far complete 1 1 40a00000 3b800000 41a00000 40a00000 3b800000 41a00000 1 1
+query/small/path/west-far/east complete 1e 11 40a00000 3b800000 41a00000 413c0000 3b800000 41400000 41400000 3b800000 413c0000 41a00000 3b800000 41280000 41f00000 3b800000 40800000 1 0
+query/small/path/west-far/behind-boulder complete 10 b 40a00000 3b800000 41a00000 413c0000 3b800000 41400000 41400000 3b800000 413c0000 41a00000 3b800000 41280000 41c00000 3b800000 41100000 1 0
+query/small/path/west-far/room noway 6b e 40a00000 3b800000 41a00000 413c0000 3b800000 41400000 41400000 3b800000 413c0000 414a0000 3b800000 413c0000 41a00000 3b800000 41400000 41e00000 3b800000 415c0000 0 0
+query/small/path/west-far/room-corner noway 6b d 40a00000 3b800000 41a00000 413c0000 3b800000 41400000 41400000 3b800000 413c0000 414a0000 3b800000 413c0000 41be0000 3b800000 41a90000 41c00000 3b800000 41aa8000 41c80000 3b800000 41aa8000 0 0
+query/small/path/west-far/ledge noway 6b f 40a00000 3b800000 41a00000 413c0000 3b800000 41400000 41400000 3b800000 413c0000 41a00000 3b800000 41280000 42070000 3b800000 41000000 0 0
+query/small/path/west-far/over-chasm incomplete 6b f 40a00000 3b800000 41a00000 413c0000 3b800000 41400000 41400000 3b800000 413c0000 414a0000 3b800000 413c0000 42070000 3b800000 41400000 0 0
+query/small/path/west-far/high-above incomplete 6b 5 40a00000 3b800000 41a00000 41000000 3b800000 41000000 0 0
+query/small/path/west-far/low-above complete a 4 40a00000 3b800000 41a00000 41000000 3b800000 41000000 1 1
+query/small/path/west-far/beyond incomplete 6b 6 40a00000 3b800000 41a00000 3e800000 3b800000 40800000 0 0
+query/small/path/east/west complete 4e 15 41f00000 3b800000 40800000 419c0000 3b800000 41280000 419a8000 3b800000 41280000 41400000 3b800000 41250000 41000000 3b800000 41000000 40400000 3b800000 40400000 1 0
+query/small/path/east/west-far complete 25 12 41f00000 3b800000 40800000 419c0000 3b800000 41280000 41400000 3b800000 413c0000 413c0000 3b800000 41400000 41000000 3b800000 41800000 40a00000 3b800000 41a00000 1 0
+query/small/path/east/east complete 1 1 41f00000 3b800000 40800000 41f00000 3b800000 40800000 1 1
+query/small/path/east/behind-boulder complete 8 7 41f00000 3b800000 40800000 41c00000 3b800000 41000000 41c00000 3b800000 41100000 1 1
+query/small/path/east/room noway 6b 5 41f00000 3b800000 40800000 41e00000 3b800000 41400000 41d80000 3b800000 415c0000 0 0
+query/small/path/east/room-corner noway 6b b 41f00000 3b800000 40800000 41fa8000 3b800000 415f0000 41fa8000 3b800000 41a88000 41f88000 3b800000 41aa8000 41c80000 3b800000 41aa8000 0 0
+query/small/path/east/ledge noway 6b 5 41f00000 3b800000 40800000 41e00000 3b800000 40800000 42000000 3b800000 41000000 42070000 3b800000 41400000 0 0
+query/small/path/east/over-chasm incomplete 6b 5 41f00000 3b800000 40800000 41e00000 3b800000 40800000 42000000 3b800000 41000000 42070000 3b800000 41400000 0 0
+query/small/path/east/high-above incomplete 6b 11 41f00000 3b800000 40800000 419c0000 3b800000 41280000 41800000 3b800000 41280000 41400000 3b800000 41250000 41000000 3b800000 41000000 0 0
+query/small/path/east/low-above complete 4c 12 41f00000 3b800000 40800000 419c0000 3b800000 41280000 41800000 3b800000 41280000 41400000 3b800000 41250000 41000000 3b800000 41000000 1 0
+query/small/path/east/beyond incomplete 6b 14 41f00000 3b800000 40800000 419c0000 3b800000 41280000 41800000 3b800000 41280000 41400000 3b800000 41250000 40800000 3b800000 41000000 3e800000 3b800000 40800000 0 0
+query/small/path/behind-boulder/west complete 26 f 41c00000 3b800000 41100000 419c0000 3b800000 41280000 419a8000 3b800000 41280000 41400000 3b800000 41250000 41000000 3b800000 41000000 40400000 3b800000 40400000 1 0
+query/small/path/behind-boulder/west-far complete 16 b 41c00000 3b800000 41100000 41a00000 3b800000 41280000 41400000 3b800000 413c0000 413c0000 3b800000 41400000 41000000 3b800000 41800000 40a00000 3b800000 41a00000 1 0
+query/small/path/behind-boulder/east complete 7 7 41c00000 3b800000 41100000 41c00000 3b800000 41000000 41f00000 3b800000 40800000 1 1
+query/small/path/behind-boulder/behind-boulder complete 1 1 41c00000 3b800000 41100000 41c00000 3b800000 41100000 1 1
+query/small/path/behind-boulder/room noway 6b 4 41c00000 3b800000 41100000 41e00000 3b800000 415c0000 0 0
+query/small/path/behind-boulder/room-corner noway 6b 7 41c00000 3b800000 41100000 41be0000 3b800000 415f0000 41be0000 3b800000 41a90000 41c00000 3b800000 41aa8000 41c80000 3b800000 41aa8000 0 0
+query/small/path/behind-boulder/ledge noway 6b 5 41c00000 3b800000 41100000 42070000 3b800000 41400000 0 0
+query/small/path/behind-boulder/over-chasm incomplete 6b 5 41c00000 3b800000 41100000 42070000 3b800000 41400000 0 0
+query/small/path/behind-boulder/high-above incomplete 6b b 41c00000 3b800000 41100000 419c0000 3b800000 41280000 41800000 3b800000 41280000 41400000 3b800000 41250000 41000000 3b800000 41000000 0 0
+query/small/path/behind-boulder/low-above complete 1d c 41c00000 3b800000 41100000 419c0000 3b800000 41280000 41800000 3b800000 41280000 41400000 3b800000 41250000 41000000 3b800000 41000000 1 0
+query/small/path/behind-boulder/beyond incomplete 6b e 41c00000 3b800000 41100000 419c0000 3b800000 41280000 41800000 3b800000 41280000 41400000 3b800000 41250000 40800000 3b800000 41000000 3e800000 3b800000 40800000 0 0
+query/small/path/room/west noway 6 2 41d80000 3b800000 41880000 41c68000 3b800000 416d0000 0 0
+query/small/path/room/west-far noway 6 2 41d80000 3b800000 41880000 41c68000 3b800000 41a00000 0 0
+query/small/path/room/east noway 6 3 41d80000 3b800000 41880000 41e00000 3b800000 41800000 41f00000 3b800000 416d0000 0 0
+query/small/path/room/behind-boulder noway 6 2 41d80000 3b800000 41880000 41c68000 3b800000 416d0000 0 0
+query/small/path/room/room complete 1 1 41d80000 3b800000 41880000 41d80000 3b800000 41880000 1 1
+query/small/path/room/room-corner complete 1 1 41d80000 3b800000 41880000 41c80000 3b800000 41a00000 1 1
+query/small/path/room/ledge noway 6 3 41d80000 3b800000 41880000 41f20000 3b800000 416d0000 0 0
+query/small/path/room/over-chasm incomplete 6 3 41d80000 3b800000 41880000 41e00000 3b800000 41800000 41f20000 3b800000 416d0000 0 0
+query/small/path/room/high-above incomplete 6 2 41d80000 3b800000 41880000 41c68000 3b800000 416d0000 0 0
+query/small/path/room/low-above noway 6 2 41d80000 3b800000 41880000 41c68000 3b800000 416d0000 0 0
+query/small/path/room/beyond incomplete 6 2 41d80000 3b800000 41880000 41c68000 3b800000 416d0000 0 0
+query/small/path/room-corner/west noway 6 2 41c80000 3b800000 41a00000 41c68000 3b800000 416d0000 0 0
+query/small/path/room-corner/west-far noway 6 1 41c80000 3b800000 41a00000 41c68000 3b800000 41a00000 0 0
+query/small/path/room-corner/east noway 6 3 41c80000 3b800000 41a00000 41e00000 3b800000 41800000 41f00000 3b800000 416d0000 0 0
+query/small/path/room-corner/behind-boulder noway 6 2 41c80000 3b800000 41a00000 41c68000 3b800000 416d0000 0 0
+query/small/path/room-corner/room complete 1 1 41c80000 3b800000 41a00000 41d80000 3b800000 41880000 1 1
+query/small/path/room-corner/room-corner complete 1 1 41c80000 3b800000 41a00000 41c80000 3b800000 41a00000 1 1
+query/small/path/room-corner/ledge noway 6 3 41c80000 3b800000 41a00000 41f20000 3b800000 416d0000 0 0
+query/small/path/room-corner/over-chasm incomplete 6 3 41c80000 3b800000 41a00000 41f20000 3b800000 416d0000 0 0
+query/small/path/room-corner/high-above incomplete 6 2 41c80000 3b800000 41a00000 41c68000 3b800000 416d0000 0 0
+query/small/path/room-corner/low-above noway 6 2 41c80000 3b800000 41a00000 41c68000 3b800000 416d0000 0 0
+query/small/path/room-corner/beyond incomplete 6 2 41c80000 3b800000 41a00000 41c68000 3b800000 416d0000 0 0
+query/small/path/ledge/west noway c 3 42200000 3b800000 41400000 42190000 3b800000 40400000 0 0
+query/small/path/ledge/west-far noway c 4 42200000 3b800000 41400000 42190000 3b800000 41a00000 0 0
+query/small/path/ledge/east noway c 3 42200000 3b800000 41400000 42190000 3b800000 40800000 0 0
+query/small/path/ledge/behind-boulder noway c 2 42200000 3b800000 41400000 42190000 3b800000 41000000 0 0
+query/small/path/ledge/room noway c 3 42200000 3b800000 41400000 42190000 3b800000 41880000 0 0
+query/small/path/ledge/room-corner noway c 4 42200000 3b800000 41400000 42190000 3b800000 41a00000 0 0
+query/small/path/ledge/ledge complete 1 1 42200000 3b800000 41400000 42200000 3b800000 41400000 1 1
+query/small/path/ledge/over-chasm incomplete c 2 42200000 3b800000 41400000 42190000 3b800000 41400000 0 0
+query/small/path/ledge/high-above incomplete c 2 42200000 3b800000 41400000 42190000 3b800000 41000000 0 0
+query/small/path/ledge/low-above noway c 2 42200000 3b800000 41400000 42190000 3b800000 41000000 0 0
+query/small/path/ledge/beyond incomplete c 3 42200000 3b800000 41400000 42190000 3b800000 40800000 0 0
+query/small/path/over-chasm/west none 0 0
+query/small/path/over-chasm/west-far none 0 0
+query/small/path/over-chasm/east none 0 0
+query/small/path/over-chasm/behind-boulder none 0 0
+query/small/path/over-chasm/room none 0 0
+query/small/path/over-chasm/room-corner none 0 0
+query/small/path/over-chasm/ledge none 0 0
+query/small/path/over-chasm/over-chasm none 0 0
+query/small/path/over-chasm/high-above none 0 0
+query/small/path/over-chasm/low-above none 0 0
+query/small/path/over-chasm/beyond none 0 0
+query/small/path/high-above/west none 0 0
+query/small/path/high-above/west-far none 0 0
+query/small/path/high-above/east none 0 0
+query/small/path/high-above/behind-boulder none 0 0
+query/small/path/high-above/room none 0 0
+query/small/path/high-above/room-corner none 0 0
+query/small/path/high-above/ledge none 0 0
+query/small/path/high-above/over-chasm none 0 0
+query/small/path/high-above/high-above none 0 0
+query/small/path/high-above/low-above none 0 0
+query/small/path/high-above/beyond none 0 0
+query/small/path/low-above/west complete 6 3 41000000 3b800000 41000000 40400000 3b800000 40400000 1 1
+query/small/path/low-above/west-far complete 4 4 41000000 3b800000 41000000 40a00000 3b800000 41a00000 1 1
+query/small/path/low-above/east complete 1d 11 41000000 3b800000 41000000 41400000 3b800000 41250000 41800000 3b800000 41280000 41a00000 3b800000 41280000 41f00000 3b800000 40800000 1 0
+query/small/path/low-above/behind-boulder complete e b 41000000 3b800000 41000000 41400000 3b800000 41250000 41800000 3b800000 41280000 41a00000 3b800000 41280000 41c00000 3b800000 41100000 1 0
+query/small/path/low-above/room noway 6b e 41000000 3b800000 41000000 41400000 3b800000 41250000 41a00000 3b800000 41400000 41e00000 3b800000 415c0000 0 0
+query/small/path/low-above/room-corner noway 6b d 41000000 3b800000 41000000 414a0000 3b800000 413c0000 41be0000 3b800000 41a90000 41c00000 3b800000 41aa8000 41c80000 3b800000 41aa8000 0 0
+query/small/path/low-above/ledge noway 6b f 41000000 3b800000 41000000 41400000 3b800000 41250000 41800000 3b800000 41280000 41a00000 3b800000 41280000 42070000 3b800000 41000000 0 0
+query/small/path/low-above/over-chasm incomplete 6b f 41000000 3b800000 41000000 41400000 3b800000 41250000 42070000 3b800000 41400000 0 0
+query/small/path/low-above/high-above incomplete 6b 1 41000000 3b800000 41000000 41000000 3b800000 41000000 0 0
+query/small/path/low-above/low-above complete 1 1 41000000 3b800000 41000000 41000000 3b800000 41000000 1 1
+query/small/path/low-above/beyond incomplete 6b 3 41000000 3b800000 41000000 3e800000 3b800000 40800000 0 0
+query/small/path/beyond/west none 0 0
+query/small/path/beyond/west-far none 0 0
+query/small/path/beyond/east none 0 0
+query/small/path/beyond/behind-boulder none 0 0
+query/small/path/beyond/room none 0 0
+query/small/path/beyond/room-corner none 0 0
+query/small/path/beyond/ledge none 0 0
+query/small/path/beyond/over-chasm none 0 0
+query/small/path/beyond/high-above none 0 0
+query/small/path/beyond/low-above none 0 0
+query/small/path/beyond/beyond none 0 0
+query/small/limited/1 incomplete 1 2 40400000 3b800000 40400000 41000000 3b800000 40800000
+query/small/limited/2 incomplete 2 3 40400000 3b800000 40400000 413c0000 3b800000 40800000
+query/small/limited/4 incomplete 4 4 40400000 3b800000 40400000 413c0000 3b800000 40800000
+query/small/limited/8 incomplete 8 4 40400000 3b800000 40400000 413c0000 3b800000 40800000
+query/small/limited/16 incomplete 10 b 40400000 3b800000 40400000 41000000 3b800000 40800000 413c0000 3b800000 41220000 41400000 3b800000 41250000 41800000 3b800000 41280000 419c0000 3b800000 41280000
+query/small/length 41c6f528
+query/small/next/0-at 41000000 3b800000 40800000 0
+query/small/next/0-half 41000000 3b800000 40800000 0
+query/small/next/1-at 413c0000 3b800000 41220000 0
+query/small/next/1-half 413c0000 3b800000 41220000 0
+query/small/next/2-at 41400000 3b800000 41250000 0
+query/small/next/2-half 41400000 3b800000 41250000 0
+query/small/next/3-at 41800000 3b800000 41280000 0
+query/small/next/3-half 41800000 3b800000 41280000 0
+query/small/next/4-at 41a00000 3b800000 41280000 0
+query/small/next/4-half 41a00000 3b800000 41280000 0
+query/small/next/5-at 41c00000 3b800000 41100000 1
+query/small/next/5-half 41c00000 3b800000 41100000 1
+query/small/boundary/west 4 40800000 3b800000 3e800000 3e800000 3b800000 3e800000 3e800000 3b800000 3e800000 3e800000 3b800000 40800000 41000000 3b800000 3e800000 40800000 3b800000 3e800000 3e800000 3b800000 40800000 3e800000 3b800000 41000000
+query/small/boundary/west-far 0
+query/small/boundary/east 0
+query/small/boundary/behind-boulder 5 41c00000 3b800000 40e40000 41b68000 3b800000 41000000 41c00000 3b800000 40be0000 41c40000 3b800000 40d00000 41c40000 3b800000 40d60000 41c00000 3b800000 40e40000 41c40000 3b800000 40d00000 41c40000 3b800000 40d60000 41b68000 3b800000 41000000 41a00000 3b800000 41220000
+query/small/boundary/room 4 41e00000 3b800000 416d0000 41c68000 3b800000 416d0000 41c68000 3b800000 416d0000 41c68000 3b800000 41800000 41f20000 3b800000 416d0000 41e00000 3b800000 416d0000 41c68000 3b800000 41800000 41c68000 3b800000 41a00000
+query/small/boundary/room-corner 7 41be0000 3b800000 41a00000 41be0000 3b800000 41800000 41c68000 3b800000 41800000 41c68000 3b800000 41a00000 41c00000 3b800000 41aa8000 41be0000 3b800000 41a90000 41be0000 3b800000 41a90000 41be0000 3b800000 41a00000 41c68000 3b800000 41a00000 41c68000 3b800000 41a20000 41c68000 3b800000 41a20000 41e00000 3b800000 41a20000 41e00000 3b800000 41aa8000 41c00000 3b800000 41aa8000
+query/small/boundary/ledge 4 42190000 3b800000 41000000 42190000 3b800000 41400000 42270000 3b800000 41400000 42270000 3b800000 41000000 42190000 3b800000 41400000 42190000 3b800000 41800000 42270000 3b800000 41800000 42270000 3b800000 41400000
+query/small/boundary/over-chasm 4 42070000 3b800000 41400000 42070000 3b800000 41000000 42190000 3b800000 41000000 42190000 3b800000 41400000 42070000 3b800000 41800000 42070000 3b800000 41400000 42190000 3b800000 41400000 42190000 3b800000 41800000
+query/small/boundary/high-above 0
+query/small/boundary/low-above 0
+query/small/boundary/beyond 0
+change/middle/closed 1 1 1
+change/middle/held 1
+change/middle/waiting complete 12 e 40800000 3c000000 40c00000 41000000 3c000000 41800000 41340000 3c000000 41a20000 413a0000 3c000000 41a50000 41800000 3c000000 41a50000 41840000 3c000000 41a20000 41e00000 3c000000 40c00000
+change/middle/rebuilt/0_0 b73ac48f89e50ea3 64
+change/middle/rebuilt/0_1 2dca2ff4c43a6edb 64
+change/middle/rebuilt/0_2 bba71f29a9ff5957 64
+change/middle/rebuilt/0_3 d174c2e625baa310 18
+change/middle/rebuilt/1_0 1af5932f6a49ea12 b0
+change/middle/rebuilt/1_1 c39c7f781672f5ea 168
+change/middle/rebuilt/1_2 c994266f5f2a62fa 1a0
+change/middle/rebuilt/1_3 6cfdb45ec841fc31 18
+change/middle/rebuilt/2_0 2ac0b89470c5dafd 64
+change/middle/rebuilt/2_1 119f4051781b38c5 cc
+change/middle/rebuilt/2_2 2e6542f0b7aa6bfc 98
+change/middle/rebuilt/2_3 0886a5d76ac95552 18
+change/middle/rebuilt/3_0 ffb6e225f7bdaafe 64
+change/middle/rebuilt/3_1 c0fcffdb03a0b65a 64
+change/middle/rebuilt/3_2 10921ccd65d82bb2 64
+change/middle/rebuilt/3_3 a40f97500d50ae73 18
+change/middle/rebuilt/4_0 ed37a4e78279ae27 18
+change/middle/rebuilt/4_1 f7f4214727ab7576 18
+change/middle/rebuilt/4_2 02b09da6ccdd3cc5 18
+change/middle/rebuilt/4_3 0d6d1a06720f0414 18
+change/middle/round complete 14 c 40800000 3c000000 40c00000 41000000 3c000000 41a50000 41800000 3c000000 41a50000 41840000 3c000000 41a20000 41e00000 3c000000 40c00000
+change/middle/opened complete 15 c 40800000 3c000000 40c00000 413a0000 3c000000 412a0000 41800000 3c000000 412a0000 41e00000 3c000000 40c00000
+change/edge/closed 1 1 1 2 1 1
+change/edge/held 1
+change/edge/waiting complete 11 e 40800000 3c000000 40c00000 41000000 3c000000 41800000 41340000 3c000000 41a20000 413a0000 3c000000 41a50000 41800000 3c000000 41a50000 41c00000 3c000000 41800000 41e00000 3c000000 40c00000
+change/edge/rebuilt/0_0 b73ac48f89e50ea3 64
+change/edge/rebuilt/0_1 2dca2ff4c43a6edb 64
+change/edge/rebuilt/0_2 bba71f29a9ff5957 64
+change/edge/rebuilt/0_3 d174c2e625baa310 18
+change/edge/rebuilt/1_0 1af5932f6a49ea12 b0
+change/edge/rebuilt/1_1 e5c6e7f6d25e4811 23c
+change/edge/rebuilt/1_2 c994266f5f2a62fa 1a0
+change/edge/rebuilt/1_3 6cfdb45ec841fc31 18
+change/edge/rebuilt/2_0 2ac0b89470c5dafd 64
+change/edge/rebuilt/2_1 88d54b50f62687b9 64
+change/edge/rebuilt/2_2 2e6542f0b7aa6bfc 98
+change/edge/rebuilt/2_3 0886a5d76ac95552 18
+change/edge/rebuilt/3_0 ffb6e225f7bdaafe 64
+change/edge/rebuilt/3_1 c0fcffdb03a0b65a 64
+change/edge/rebuilt/3_2 10921ccd65d82bb2 64
+change/edge/rebuilt/3_3 a40f97500d50ae73 18
+change/edge/rebuilt/4_0 ed37a4e78279ae27 18
+change/edge/rebuilt/4_1 f7f4214727ab7576 18
+change/edge/rebuilt/4_2 02b09da6ccdd3cc5 18
+change/edge/rebuilt/4_3 0d6d1a06720f0414 18
+change/edge/round complete 1e 12 40800000 3c000000 40c00000 41460000 3c000000 41380000 414c0000 3c000000 413e0000 41700000 3c000000 41a20000 41760000 3c000000 41a50000 41800000 3c000000 41a50000 41840000 3c000000 41a20000 41e00000 3c000000 40c00000
+change/edge/opened complete 15 c 40800000 3c000000 40c00000 413a0000 3c000000 412a0000 41800000 3c000000 412a0000 41e00000 3c000000 40c00000
+walk/walker/path complete 12 c 40000000 3c000000 40000000 418d0000 3f760000 415a0000 41c00000 3ec00000 41a30000 41e40000 3c000000 41e40000
+walk/walker/carried 1 11e 41e40000 3e5af544 41e40000
+walk/small/path complete 44 13 40000000 3b800000 40000000 418c0000 3f808000 415f0000 41c00000 3eb40000 41a00000 41e40000 3e19999a 41e40000
+walk/small/carried 1 128 41e40000 3e4c2d98 41e40000

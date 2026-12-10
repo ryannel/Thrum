@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use thrum_nav::{NavLevel, NavMesh, NavTile, PolyRef, TILE_CELLS, TileBuilder, level_tiles};
 
-use crate::levels::{agents, small, trek, walker};
+use thrum_nav_fixtures::levels::{agents, small, trek, walker};
 
 fn bytes_in_order(
     level: NavLevel<'_>,
@@ -147,8 +147,8 @@ fn a_path_crosses_four_tiles_through_their_portals() {
     let level = NavLevel::new(&fixed);
     let agent = walker();
     let mesh = NavMesh::build_whole(level, agent, &mut TileBuilder::default());
-    let start = crate::levels::vi(2, 0, 2);
-    let goal = crate::levels::vi(29, 0, 29);
+    let start = thrum_nav_fixtures::levels::vi(2, 0, 2);
+    let goal = thrum_nav_fixtures::levels::vi(29, 0, 29);
     let path = mesh
         .path(start, goal, 100_000)
         .expect("the start is on the mesh");
@@ -176,10 +176,10 @@ fn a_second_nav_agent_gets_its_own_mesh_from_the_same_level() {
     assert_ne!(big.agent().cell_size(), little.agent().cell_size());
     assert!(little.tiles().count() > big.tiles().count());
     // The narrower body reaches closer to the boulder's face.
-    let face = crate::levels::v(
-        crate::levels::ratio(91, 5),
-        crate::levels::ratio(3, 2),
-        crate::levels::ratio(93, 5),
+    let face = thrum_nav_fixtures::levels::v(
+        thrum_nav_fixtures::levels::ratio(91, 5),
+        thrum_nav_fixtures::levels::ratio(3, 2),
+        thrum_nav_fixtures::levels::ratio(93, 5),
     );
     let near = |mesh: &NavMesh| {
         let point = mesh.nearest_point(face);

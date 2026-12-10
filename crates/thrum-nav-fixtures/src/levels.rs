@@ -1,29 +1,34 @@
-//! The design's named ground and the levels of the tile, query and change
-//! tests. `examples/nav-run` reads this file too, so its vectors are made on
-//! these very levels.
+//! The design's named ground and the levels of the tile, query and change tests.
 
 use thrum_core::profile::Number;
 use thrum_nav::{NavAgent, NavBox, NavLevel, NavMesh, TileBuilder};
 use thrum_sim3d::{FixedLevel, MeshPlacement, MeshSource, Piece, PieceBuilder, Vector3};
 
-pub(crate) fn n(value: i32) -> Number {
+/// A whole number.
+pub fn n(value: i32) -> Number {
     Number::from_i32(value)
 }
 
-pub(crate) fn ratio(numerator: i32, denominator: i32) -> Number {
+/// A ratio of whole numbers.
+pub fn ratio(numerator: i32, denominator: i32) -> Number {
     n(numerator) / n(denominator)
 }
 
-pub(crate) fn v(x: Number, y: Number, z: Number) -> Vector3 {
+/// A vector.
+pub fn v(x: Number, y: Number, z: Number) -> Vector3 {
     Vector3::new(x, y, z)
 }
 
-pub(crate) fn vi(x: i32, y: i32, z: i32) -> Vector3 {
+/// A vector of whole numbers.
+pub fn vi(x: i32, y: i32, z: i32) -> Vector3 {
     v(n(x), n(y), n(z))
 }
 
 /// The SDK's example nav agent: radius 0.5, height 1.8, step 0.3, slopes to 30 degrees.
-pub(crate) fn walker() -> NavAgent {
+///
+/// # Panics
+/// Never: the numbers are valid.
+pub fn walker() -> NavAgent {
     NavAgent::new(
         ratio(1, 2),
         ratio(9, 5),
@@ -35,7 +40,7 @@ pub(crate) fn walker() -> NavAgent {
 }
 
 /// The example nav agent with half its radius.
-pub(crate) fn small() -> NavAgent {
+pub fn small() -> NavAgent {
     NavAgent {
         radius: ratio(1, 4),
         ..walker()
@@ -43,11 +48,15 @@ pub(crate) fn small() -> NavAgent {
 }
 
 /// Both nav agents of the named ground.
-pub(crate) fn agents() -> [(&'static str, NavAgent); 2] {
+pub fn agents() -> [(&'static str, NavAgent); 2] {
     [("walker", walker()), ("small", small())]
 }
 
-pub(crate) fn solid(builder: &mut PieceBuilder, min: Vector3, max: Vector3) -> Piece {
+/// A solid box on layer 0 between two corners.
+///
+/// # Panics
+/// Panics on a box the builder refuses.
+pub fn solid(builder: &mut PieceBuilder, min: Vector3, max: Vector3) -> Piece {
     let center = (min + max) / n(2);
     let half = (max - min) / n(2);
     builder
@@ -63,7 +72,11 @@ pub(crate) fn solid(builder: &mut PieceBuilder, min: Vector3, max: Vector3) -> P
         .expect("a valid box")
 }
 
-pub(crate) fn quad(builder: &mut PieceBuilder, corners: [Vector3; 4]) -> Piece {
+/// A two-triangle mesh quad on layer 0.
+///
+/// # Panics
+/// Panics on a quad the builder refuses.
+pub fn quad(builder: &mut PieceBuilder, corners: [Vector3; 4]) -> Piece {
     builder
         .mesh(
             0,
@@ -75,7 +88,7 @@ pub(crate) fn quad(builder: &mut PieceBuilder, corners: [Vector3; 4]) -> Piece {
 
 /// What a named case expects of the mesh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Expect {
+pub enum Expect {
     /// The goal is reachable and a mover gets there.
     Open,
     /// The goal is not reachable.
@@ -86,19 +99,26 @@ pub(crate) enum Expect {
 }
 
 /// One case of the named ground: a lane with one feature across it.
-pub(crate) struct Case {
-    pub(crate) name: &'static str,
-    pub(crate) pieces: Vec<Piece>,
-    pub(crate) nav_boxes: Vec<NavBox>,
-    pub(crate) start: Vector3,
-    pub(crate) goal: Vector3,
-    pub(crate) expect: Expect,
+pub struct Case {
+    /// The case's name.
+    pub name: &'static str,
+    /// The lane and its feature.
+    pub pieces: Vec<Piece>,
+    /// Boxes only navigation sees.
+    pub nav_boxes: Vec<NavBox>,
+    /// Where a walker starts.
+    pub start: Vector3,
+    /// Where it is asked to go.
+    pub goal: Vector3,
+    /// What the mesh must do.
+    pub expect: Expect,
     /// The x of a feature whose own ground must be closed, or of the drop.
-    pub(crate) feature: Option<Number>,
+    pub feature: Option<Number>,
 }
 
 impl Case {
-    pub(crate) fn level(&self) -> FixedLevel {
+    /// The case's fixed level.
+    pub fn level(&self) -> FixedLevel {
         FixedLevel::assemble(&self.pieces)
     }
 }
@@ -154,7 +174,7 @@ fn case(
 }
 
 /// The named ground for one nav agent.
-pub(crate) fn named_ground(agent: &NavAgent) -> Vec<Case> {
+pub fn named_ground(agent: &NavAgent) -> Vec<Case> {
     let mut b = PieceBuilder::default();
     let end = ratio(25, 2);
     let mut cases = Vec::new();
@@ -288,7 +308,7 @@ pub(crate) fn named_ground(agent: &NavAgent) -> Vec<Case> {
 }
 
 /// Build a case's mesh whole.
-pub(crate) fn mesh_of(case: &Case, agent: NavAgent, builder: &mut TileBuilder) -> NavMesh {
+pub fn mesh_of(case: &Case, agent: NavAgent, builder: &mut TileBuilder) -> NavMesh {
     let level = case.level();
     let nav = NavLevel {
         fixed: &level,
@@ -298,7 +318,10 @@ pub(crate) fn mesh_of(case: &Case, agent: NavAgent, builder: &mut TileBuilder) -
 }
 
 /// Farthest x the mesh reaches along the lane's middle third.
-pub(crate) fn mesh_reach_x(mesh: &NavMesh) -> Option<Number> {
+///
+/// # Panics
+/// Panics if a fixture piece or move is refused, which a valid fixture never is.
+pub fn mesh_reach_x(mesh: &NavMesh) -> Option<Number> {
     let mut far: Option<Number> = None;
     for tile in mesh.tiles() {
         for (index, _) in tile.polygons.iter().enumerate() {
@@ -317,7 +340,7 @@ pub(crate) fn mesh_reach_x(mesh: &NavMesh) -> Option<Number> {
 }
 
 /// Whether the mesh holds a case as the design names it, apart from the mover.
-pub(crate) fn judge(case: &Case, mesh: &NavMesh) -> bool {
+pub fn judge(case: &Case, mesh: &NavMesh) -> bool {
     let cs = mesh.agent().cell_size();
     let radius = mesh.agent().radius;
     match case.expect {
@@ -341,7 +364,10 @@ pub(crate) fn judge(case: &Case, mesh: &NavMesh) -> bool {
 
 /// The trek: hills of terrain 32 units square, a turned boulder, a step up
 /// onto a terrace and a wall to go round. Nine or more tiles for each agent.
-pub(crate) fn trek() -> FixedLevel {
+///
+/// # Panics
+/// Panics if a fixture piece or move is refused, which a valid fixture never is.
+pub fn trek() -> FixedLevel {
     let mut b = PieceBuilder::default();
     let side = 33;
     let heights = (0..side * side)
@@ -379,7 +405,10 @@ pub(crate) fn trek() -> FixedLevel {
 
 /// The query level: open ground, a wall with one doorway, a boulder, a
 /// closed room, and a chasm with a ledge on its far side.
-pub(crate) fn query_ground() -> FixedLevel {
+///
+/// # Panics
+/// Panics if a fixture piece or move is refused, which a valid fixture never is.
+pub fn query_ground() -> FixedLevel {
     let mut b = PieceBuilder::default();
     let top = Number::ZERO;
     let ground = solid(&mut b, v(n(0), n(-1), n(0)), v(n(34), top, n(24)));
@@ -416,7 +445,7 @@ pub(crate) fn query_ground() -> FixedLevel {
 }
 
 /// Fixed points asked of the query level.
-pub(crate) fn query_points() -> Vec<(&'static str, Vector3)> {
+pub fn query_points() -> Vec<(&'static str, Vector3)> {
     vec![
         ("west", vi(3, 0, 3)),
         ("west-far", vi(5, 0, 20)),
@@ -435,7 +464,7 @@ pub(crate) fn query_points() -> Vec<(&'static str, Vector3)> {
 /// The gate level: ground 32 by 24, a wall at x 15.5 to 15.9 from z 0 to 20
 /// with a doorway from z 10 to 12 and a way round at its north end, and a
 /// wall at x 11.8 to 12.2 the same way. Gates close either doorway.
-pub(crate) fn gate_ground(gate_middle: bool, gate_edge: bool) -> FixedLevel {
+pub fn gate_ground(gate_middle: bool, gate_edge: bool) -> FixedLevel {
     let mut b = PieceBuilder::default();
     let mut pieces = vec![solid(
         &mut b,
@@ -468,7 +497,7 @@ pub(crate) fn gate_ground(gate_middle: bool, gate_edge: bool) -> FixedLevel {
 
 /// The x extents of the two walls: one in the middle of the walker's tile
 /// from 8 to 16, and one whose face is a fifth of the radius inside 16.
-pub(crate) fn gate_walls() -> [[Number; 2]; 2] {
+pub fn gate_walls() -> [[Number; 2]; 2] {
     [
         [ratio(59, 5), ratio(61, 5)],
         [ratio(155, 10), ratio(159, 10)],
@@ -476,7 +505,7 @@ pub(crate) fn gate_walls() -> [[Number; 2]; 2] {
 }
 
 /// A gate's bounds, filling its wall's doorway.
-pub(crate) fn gate_box(which: usize) -> (Vector3, Vector3) {
+pub fn gate_box(which: usize) -> (Vector3, Vector3) {
     let x = gate_walls()[which];
     (v(x[0], n(-1), n(10)), v(x[1], n(3), n(12)))
 }

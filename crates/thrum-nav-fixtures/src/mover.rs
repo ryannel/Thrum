@@ -8,10 +8,13 @@ use crate::levels::{n, ratio, v};
 
 /// Where a carried mover ended and whether it reached every corner.
 #[derive(Debug)]
-pub(crate) struct Carried {
-    pub(crate) arrived: bool,
-    pub(crate) end: Vector3,
-    pub(crate) ticks: usize,
+pub struct Carried {
+    /// Whether it reached every corner.
+    pub arrived: bool,
+    /// Where its foot ended.
+    pub end: Vector3,
+    /// Ticks walked.
+    pub ticks: usize,
 }
 
 fn body(agent: &NavAgent, foot: Vector3) -> Shape {
@@ -28,7 +31,10 @@ fn body(agent: &NavAgent, foot: Vector3) -> Shape {
 /// Walk at four units a second, thirty ticks a second, to each corner in
 /// turn. A corner is reached within a quarter radius across the ground and a
 /// step up or down; the last within a tenth of the radius.
-pub(crate) fn carry(level: &FixedLevel, agent: &NavAgent, path: &NavPath) -> Carried {
+///
+/// # Panics
+/// Panics if a fixture piece or move is refused, which a valid fixture never is.
+pub fn carry(level: &FixedLevel, agent: &NavAgent, path: &NavPath) -> Carried {
     let settings = agent.move_settings();
     let scene = MoveScene {
         fixed: Some((level, agent.layers)),

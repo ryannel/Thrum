@@ -7,7 +7,7 @@ use thrum_core::profile::Number;
 use thrum_nav::{NavLevel, NavMesh, NextCorner, PathOutcome, PolyRef, TileBuilder};
 use thrum_sim3d::Vector3;
 
-use crate::levels::{agents, n, query_ground, query_points, ratio, v, vi, walker};
+use thrum_nav_fixtures::levels::{agents, n, query_ground, query_points, ratio, v, vi, walker};
 
 fn mesh_for(agent: thrum_nav::NavAgent) -> NavMesh {
     let fixed = query_ground();

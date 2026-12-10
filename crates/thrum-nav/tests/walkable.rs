@@ -2,7 +2,7 @@
 
 use thrum_nav::TileBuilder;
 
-use crate::{
+use thrum_nav_fixtures::{
     levels::{Expect, agents, judge, mesh_of, mesh_reach_x, n, named_ground, v},
     mover::carry,
 };
@@ -56,15 +56,15 @@ fn a_mover_carried_along_each_walkable_path_arrives() {
 
 #[test]
 fn a_walker_follows_a_path_across_hills_round_the_boulder_and_up_the_step() {
-    let fixed = crate::levels::trek();
+    let fixed = thrum_nav_fixtures::levels::trek();
     let level = thrum_nav::NavLevel::new(&fixed);
     for (agent_name, agent) in agents() {
         let mesh = thrum_nav::NavMesh::build_whole(level, agent, &mut TileBuilder::default());
-        let start = crate::levels::vi(2, 0, 2);
+        let start = thrum_nav_fixtures::levels::vi(2, 0, 2);
         let goal = v(
-            crate::levels::ratio(57, 2),
-            crate::levels::ratio(1, 5),
-            crate::levels::ratio(57, 2),
+            thrum_nav_fixtures::levels::ratio(57, 2),
+            thrum_nav_fixtures::levels::ratio(1, 5),
+            thrum_nav_fixtures::levels::ratio(57, 2),
         );
         let path = mesh
             .path(start, goal, 100_000)
@@ -90,7 +90,7 @@ fn a_walker_follows_a_path_across_hills_round_the_boulder_and_up_the_step() {
         );
         assert!(carried.ticks > 0);
         assert!(
-            carried.end.y > crate::levels::ratio(3, 20),
+            carried.end.y > thrum_nav_fixtures::levels::ratio(3, 20),
             "{agent_name}: not up the step {:?}",
             carried.end
         );

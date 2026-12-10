@@ -67,11 +67,16 @@ allowed_workspace_dependencies = ["thrum-core", "thrum-sim2d", "thrum-sim3d", "t
 [packages.thrum-nav]
 manifest = "crates/thrum-nav/Cargo.toml"
 rule_package = true
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav-fixtures"]
+
+[packages.thrum-nav-fixtures]
+manifest = "crates/thrum-nav-fixtures/Cargo.toml"
+rule_package = true
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav"]
 
 [packages.nav-run]
 manifest = "examples/nav-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav"]
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures"]
 
 [packages.sim3d-run]
 manifest = "examples/sim3d-run/Cargo.toml"
