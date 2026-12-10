@@ -742,22 +742,19 @@ fn query_points(foam: bool, draw_water: bool, yard: Option<&rain_yard::Yard>) ->
     }
 }
 
-/// The island lake and the wet yard's hollows under the selected Ground weather, with the
-/// forest river's water declaration: mirror, caustics, foam and standing film.
+/// The island lake under the selected Ground weather with the forest river's water
+/// declaration: mirror, caustics and foam.
 pub(crate) fn build_ground_river_view(
     wind: Wind,
     selection: crate::clouds::Selection,
 ) -> Result<(SkyGame, SharedReport, SharedMap), Box<dyn Error>> {
-    let mut yard = rain_yard::Yard::prepare(thrum_rain_model::Profile::default(), Some(true))?;
-    yard.draw_float = false;
-    yard.draw_rings = false;
     build_island(
         wind,
         true,
         true,
         None,
         IslandOptics::ForestRiver,
-        Some(yard),
+        None,
         Some((selection, false)),
         |_| {},
     )

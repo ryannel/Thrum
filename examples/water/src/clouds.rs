@@ -204,8 +204,8 @@ impl Selection {
     }
 
     /// Build the selected Ground weather over the island with the forest river's water
-    /// declaration: a mapped surface with its scene mirror, caustics, foam and the wet yard's
-    /// standing film. The surface's bindings are the most a water binds beside the Ground band.
+    /// declaration: a mapped surface with its scene mirror, caustics and foam. On WebGPU's
+    /// portable limits its bindings fit only without the Ground band.
     /// # Errors
     /// Propagates invalid scene assets, terrain, weather or controls.
     pub fn build_ground_river(self) -> Result<Scene, Box<dyn Error>> {

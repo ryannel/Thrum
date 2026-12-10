@@ -1,5 +1,5 @@
 //! Under Ground weather on WebGPU's portable limits, the water chooses whether it reads the
-//! Ground band: the mapped surface with its mirror, caustics, foam and standing film omits it
+//! Ground band: the mapped surface with the forest river's mirror, caustics and foam omits it
 //! to fit, and says so; a water whose bindings fit with the band reads it.
 
 #[cfg(target_os = "macos")]
@@ -59,7 +59,7 @@ fn water_fits_the_portable_binding_budget_under_ground_weather() {
         let river = mist.build_ground_river().expect("forest river water under Ground weather");
         let (report, passes) = portable_draw(&gpu, river);
         eprintln!("river passes: {passes:?}");
-        eprintln!("river resources: {:?}", report.resources.iter().map(|(n, _)| n).collect::<Vec<_>>());
+        assert!(report.foam.is_some(), "the river's foam is submitted");
         assert_eq!(report.surface_reads_ground_band, Some(false), "the full water omits the band to fit");
 
         let lake = mist.build(false, true).expect("island lake under Ground weather");
