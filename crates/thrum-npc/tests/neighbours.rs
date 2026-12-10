@@ -13,7 +13,7 @@ fn places(count: u32, seed: u64) -> Vec<V> {
     let place = |i: u32| {
         let coordinate = |axis: u32| {
             let lattice = n(i32::try_from((i / 7u32.pow(axis)) % 7).expect("small") * 2);
-            let jitter = if i % 3 == 0 {
+            let jitter = if i.is_multiple_of(3) {
                 N::ZERO
             } else {
                 random(seed, 0, u128::from(i), axis) * n(3)
@@ -211,7 +211,7 @@ fn two_d_lists_equal_a_brute_force_search_and_leave_the_member_out() {
         .expect("parallel gather");
     let mut neighbours = 0;
     let mut shared = 0;
-    for i in 0..members.len() {
+    for (i, member) in members.iter().enumerate() {
         let want = brute(&words, i, group(), square);
         assert_eq!(
             serial.list(i),
@@ -223,7 +223,7 @@ fn two_d_lists_equal_a_brute_force_search_and_leave_the_member_out() {
             want.as_slice(),
             "member {i} with many workers"
         );
-        assert!(want.iter().all(|entry| entry.slot != members[i].0));
+        assert!(want.iter().all(|entry| entry.slot != member.0));
         shared += usize::from(want.first().is_some_and(|e| e.distance_squared == N::ZERO));
         neighbours += want.len() as u64;
     }

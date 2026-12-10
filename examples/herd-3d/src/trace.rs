@@ -8,10 +8,10 @@ use thrum_sim3d::Vector3 as V;
 
 use crate::{
     level::{n, v},
-    rules::{Command, FLOCK_TERMS, HERD_TERMS, Herd, Observations, setup},
+    rules::{Command, FLOCK_TERMS, HERD_TERMS, Observations, Scene, setup},
 };
 
-/// Herd and flock sizes.
+/// Scene and flock sizes.
 pub const HERD: u32 = crate::rules::HERD;
 /// Flock size.
 pub const FLOCK: u32 = crate::rules::FLOCK;
@@ -116,12 +116,12 @@ pub fn run(straight: bool, parallel: bool) -> TraceResult {
         runtime.set_execution_mode(ExecutionMode::RayonForced);
     }
     let mut history = RuntimeHistory::new(&runtime, &game, WINDOW);
-    let digest = |runtime: &GameRuntime<Herd>, game: &Herd| {
+    let digest = |runtime: &GameRuntime<Scene>, game: &Scene| {
         runtime
             .world_digest(&game.goals, |_, _| {})
             .expect("herd schema")
     };
-    let mut observations = [Observations::default(); TICKS];
+    let mut observations = vec![Observations::default(); TICKS];
     let mut result = TraceResult {
         timeline: [0; TICKS],
         route_corners: 0,

@@ -144,7 +144,7 @@ impl NeighbourPass {
             row.slot = slot;
             row.centre = centre;
         }
-        executor.for_each_mut(&mut self.rows, |row| row.gather_3d(group, index));
+        executor.for_each_query_row(&mut self.rows, |row| row.gather_3d(group, index));
         let mut counts = self.sum()?;
         counts.boxes_examined = Some(self.rows.iter().map(|row| row.boxes_examined as u64).sum());
         counts.pair_tests = Some(self.rows.iter().map(|row| row.pair_tests as u64).sum());
@@ -171,7 +171,7 @@ impl NeighbourPass {
             row.slot = slot;
             row.plane = plane;
         }
-        executor.for_each_mut(&mut self.rows, |row| row.gather_2d(group, index));
+        executor.for_each_query_row(&mut self.rows, |row| row.gather_2d(group, index));
         self.sum()
     }
 

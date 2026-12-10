@@ -11,7 +11,10 @@ use thrum_core::{
 use thrum_npc::{Limits, Mover};
 use thrum_sim3d::Vector3 as V;
 
-struct Probe;
+/// A rule that hands out the executor it was given, after checking it is the one asked for.
+struct Probe {
+    many: bool,
+}
 
 impl Probe {
     fn simulate(
@@ -22,6 +25,9 @@ impl Probe {
         candidate: &mut Option<Executor>,
         _: &mut EditWriter<'_, Option<Executor>>,
     ) -> Result<(), RegisteredWorldError> {
+        if (executor.mode() == ExecutionMode::RayonForced) != self.many {
+            return Err(RegisteredWorldError::InvalidHandle);
+        }
         *candidate = Some(executor);
         Ok(())
     }
@@ -65,10 +71,11 @@ pub(crate) fn executor(many: bool) -> Executor {
     if many {
         runtime.set_execution_mode(ExecutionMode::RayonForced);
     }
+    let mut probe = Probe { many };
     let mut candidate = None;
-    runtime.publish_initial(&mut Probe, &mut candidate);
+    runtime.publish_initial(&mut probe, &mut candidate);
     runtime
-        .step(&mut Probe, &mut candidate)
+        .step(&mut probe, &mut candidate)
         .expect("probe tick");
     let executor = candidate.expect("the rule ran");
     assert_eq!(

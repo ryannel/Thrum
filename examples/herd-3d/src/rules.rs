@@ -214,7 +214,7 @@ struct Permits {
     write: WritePermit<Intent>,
 }
 
-pub(super) struct Herd {
+pub(super) struct Scene {
     herd: Permits,
     flock: Permits,
     walk_intent: ReadPermit<Intent>,
@@ -387,7 +387,7 @@ impl Walker {
     }
 }
 
-impl Herd {
+impl Scene {
     fn permits(&self, kind: Kind) -> &Permits {
         match kind {
             Kind::Herd => &self.herd,
@@ -444,7 +444,7 @@ impl Herd {
         let goals = self.goals;
         let (pass, movers, level) = (&candidate.pass, &candidate.movers, &self.level);
         let first = kind.slots().start;
-        executor.for_each_mut(&mut candidate.jobs, |job| {
+        executor.for_each_query_row(&mut candidate.jobs, |job| {
             let list = pass.list((job.slot - first) as usize);
             job.steer(kind, list, movers, goals, level);
         });
@@ -505,7 +505,7 @@ impl Herd {
             });
         }
         let level = &self.level;
-        executor.for_each_mut(&mut candidate.walkers, |walker| walker.walk(level));
+        executor.for_each_query_row(&mut candidate.walkers, |walker| walker.walk(level));
         candidate.bodies.clear();
         candidate.bodies.extend(
             candidate
@@ -554,7 +554,7 @@ impl Herd {
     }
 }
 
-impl TickGame for Herd {
+impl TickGame for Scene {
     type Error = RegisteredWorldError;
     type Candidate = Candidate;
     type ParallelOutput = ();
@@ -582,7 +582,7 @@ impl TickGame for Herd {
     }
 }
 
-impl HistoryGame for Herd {
+impl HistoryGame for Scene {
     type HistoryState = Goals;
     type HistoryRecord = Command;
     type TickRequest = Command;
@@ -618,7 +618,7 @@ impl HistoryGame for Herd {
     }
 }
 
-pub(super) fn setup(command: Command) -> (GameRuntime<Herd>, Herd, Candidate) {
+pub(super) fn setup(command: Command) -> (GameRuntime<Scene>, Scene, Candidate) {
     let mut registry = ComponentRegistry::default();
     let body = registry
         .register_profile::<Body>(ComponentSchemaId(1))
@@ -653,8 +653,8 @@ pub(super) fn setup(command: Command) -> (GameRuntime<Herd>, Herd, Candidate) {
         usize::try_from(HERD + FLOCK).expect("small capacity"),
         registry,
         vec![
-            steer(HERD_SYSTEM, Herd::herd),
-            steer(FLOCK_SYSTEM, Herd::flock),
+            steer(HERD_SYSTEM, Scene::herd),
+            steer(FLOCK_SYSTEM, Scene::flock),
             RegisteredSystem::new(
                 SystemSpec {
                     id: WALK_SYSTEM,
@@ -662,7 +662,7 @@ pub(super) fn setup(command: Command) -> (GameRuntime<Herd>, Herd, Candidate) {
                     after: vec![HERD_SYSTEM, FLOCK_SYSTEM],
                     accesses: vec![write(body), read(intent)],
                 },
-                Herd::walk,
+                Scene::walk,
             ),
         ],
     )
@@ -673,7 +673,7 @@ pub(super) fn setup(command: Command) -> (GameRuntime<Herd>, Herd, Candidate) {
         intent: runtime.read_permit(id).expect("intent read"),
         write: runtime.write_permit(id).expect("intent write"),
     };
-    let mut game = Herd {
+    let mut game = Scene {
         herd: permits(HERD_SYSTEM),
         flock: permits(FLOCK_SYSTEM),
         walk_intent: runtime.read_permit(WALK_SYSTEM).expect("walk intent"),
