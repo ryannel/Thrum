@@ -1862,7 +1862,34 @@
     },
     "WP15": {
       "definitions": "1bd6b64ebedc75687f84e6b6c194b85f08bc2d0f6a8055fde1b06b8e619fc6de",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "a4031b99adda29bb040d0410957ac1f41d9372ad",
+          "review": ".orchestrate/evidence/RIVERS/WP15-review.md",
+          "items": {
+            "WP15.1": "pass",
+            "WP15.2": "pass"
+          },
+          "summary": "PASS. The live-controls case now runs on `river::build_controls_world`. That world drives the selection's own controls (`selection_game`, which every river scene now shares) over the solved stream, lake and sea. All eight assertion groups are unchanged, and the case passes in 0.8\u20135 s on a GPU shared with other runs. The phase account traces the 60 s timeouts to Metal compiling 62 pipelines from a cold cache. The repair removes the 22 pipelines the controls never touch, so the time is cut rather than hidden. The guard and the retries are unchanged.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 76780,
+            "cached": 1762185,
+            "output": 11532,
+            "cost_usd": 1.197085,
+            "turns": 1
+          },
+          "at": "2026-12-10T06:26:44Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Main check gpu-tests repeatedly flakes on water-scene::river_controls_gpu river_controls_preserve_pipelines_resources_an",
@@ -1894,6 +1921,13 @@
           "cost_usd": 7.138324,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a4031b99adda29bb040d0410957ac1f41d9372ad",
+        "review": ".orchestrate/evidence/RIVERS/WP15-review.md",
+        "checked": "aaa14e14c89f32c639c281c116cc4b4f6c0cb629",
+        "at": "2026-12-10T06:26:44Z"
       }
     }
   },
