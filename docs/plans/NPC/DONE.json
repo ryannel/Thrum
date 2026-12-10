@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP5"
       ],
@@ -27,8 +27,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.1.log",
           "verdict": "",
           "review": ""
         },
@@ -49,8 +49,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.2.log",
           "verdict": "",
           "review": ""
         },
@@ -78,8 +78,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.3.log; .orchestrate/evidence/NPC/WP1/herd-mac-metal.json; .orchestrate/evidence/NPC/WP1/notes.md",
           "verdict": "",
           "review": ""
         },
@@ -103,8 +103,8 @@
             "clippy.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.4.log; .orchestrate/evidence/NPC/WP1/profile-check.json; .orchestrate/evidence/NPC/WP1/notes.md#wp14s-ask-as-the-builder-reads-it",
           "verdict": "",
           "review": ""
         },
@@ -132,8 +132,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.5.log",
           "verdict": "",
           "review": ""
         },
@@ -161,8 +161,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.6.log",
           "verdict": "",
           "review": ""
         },
@@ -185,8 +185,8 @@
             "tests/fixtures/sim-2d/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.7.log; .orchestrate/evidence/NPC/WP1/costs.json",
           "verdict": "",
           "review": ""
         }
