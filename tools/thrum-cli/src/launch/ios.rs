@@ -301,6 +301,11 @@ fn package_ios_app(pkg_name: &str, staticlib: &Path, work: &Path) -> Result<(Pat
             "QuartzCore",
             "-framework",
             "Metal",
+            // The sound output: AUDIO's Apple unit and the app's audio session.
+            "-framework",
+            "AudioToolbox",
+            "-framework",
+            "AVFAudio",
             "-lobjc",
             "-o",
         ])
