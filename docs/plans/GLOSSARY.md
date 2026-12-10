@@ -445,6 +445,18 @@ holds how much cloud is over each point out to the horizon. Defined in
 
 Proposed: the planner chose the name, after the weather map.
 
+### Coarse level
+
+A level of the weather volume beyond the fine ones, reaching the horizon, whose voxel is finer in height
+than across and holds every key of the weather volume, so that one filtered read returns both keys. Its fill
+resamples each formation's filtered profile at the voxel's size. The **formation walk**, which samples the
+formations listed for a point's bin directly, is kept as a diagnostic selection for comparison. Defined in
+[CLOUDS' design](CLOUDS/DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29).
+
+- **Source** — a clipmap's coarser rings, as in *Horizon*'s cloud voxel grids.
+
+Proposed: the CLOUDS WP43 builder chose the names, after the design's "coarse levels".
+
 ### Shown tick
 
 The tick whose weather the weather volume shows. Subtract the presentation delay from the committed
