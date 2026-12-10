@@ -1819,8 +1819,8 @@
           "lock": "chrome",
           "ask": "Do the output taps on Mac and Chrome come from the live target shells' sound outputs rather than the headless buffer path? In the two-to-three-layer live edit, does the trace confirm that the old process never routed BOSS's volume to the wrong recording before rebuild, and that in the rebuilt process constants HUNT (index 1) and BOSS (index 2) drive their respective distinct tone frequencies independently? Are tick and frame intervals recorded across sound loading with no main-thread decode or I/O stall?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/runs/mac-web-{1,2}/{mac,chrome}/report.json: repaired check passes twice on ec1a0d643 (see WP18-evidence.md, after review 1)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md"
         },
@@ -1832,7 +1832,7 @@
           "ask": "Does the simulator output tap come from the live iPhone simulator shell's sound output rather than the headless buffer path, with simulator claims kept strictly to function?",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/live-ios/ios/report.json: live simulator tap and record (see WP18-evidence.md)",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/live-ios/ios/report.json: repaired check passes on ec1a0d643 (see WP18-evidence.md, after review 1)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md"
         },

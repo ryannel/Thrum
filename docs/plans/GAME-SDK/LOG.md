@@ -1705,3 +1705,13 @@
   live Mac, Chrome and simulator sound captures; their code paths are untouched.
   [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP42/)
 - 2026-12-10 Second game AI dogfood round folded into the design, at the lead's task: "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner can approve the game AI base and the parked work can reopen." The owner's instruction, as the lead gave it: "Take what makes the base right and small; reject or defer the rest, with a sentence why. Settle the base-type decisions now, because they are cheap now and breaking later. Keep the common case small: a default character should still be one line." [What the second game AI round found](DESIGN.md#what-the-second-game-ai-round-found) lists the SDK's words for each change, and [the module list](../ARCHITECTURE.md#the-second-dogfood-round) what was left and why. Changed: characters at a glance (an overlay as a fifth word met when needed, a rule beside a pass, the six examples), and the entries for navigation, non-player characters, skeletal animation, advice, driven characters and two smaller entries, with three rows of the mistakes table. WP35, WP36, WP38, WP39 and WP40 gain scope as headings, and WP36 now also needs NPC WP11 and WP12. No item, and no work package with items, changed: WP18 and the rest of the first release are as they were. Not game AI and left for this module's own planning: a crowd that holds a predicted hero, a rule's local value, a formatted text, game speed, a box room for tests and a word for streaming.
+- 2026-12-10 WP18 after review 1 (Must Fix `live-check-flaky-measurements`): the live sound proof's measures, not
+  the product, were wrong. Levels are now read per 0.1 s window, a hit by its loudest window and steady or absent
+  tones by the middle one, so separately started hits cannot cancel and a sound's onset cannot leak into other
+  readings. The sound record now lists, for each picture that received saved products, the gaps either side and
+  the receive time, plus the longest gap that borders no load; the check judges each load against that same-run
+  baseline instead of a fixed 250 ms. Verified: `check.py live-audio-mac-web` passed twice and `live-audio-ios` once
+  on `ec1a0d643` (hits 0.197 on their side everywhere; Mac quiet gaps 263–1142 ms against load gaps 15–292 ms, Chrome
+  and simulator 16–17 ms; receive ≤ 0.6 ms), and an offline demonstration reproduces both failure modes against the
+  old measures. Limit: on a machine already this busy, a load stall shorter than its own quiet gaps is visible only
+  through the receive time. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP18/WP18-evidence.md)
