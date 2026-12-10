@@ -1,10 +1,10 @@
 {
   "module": "NAVIGATION",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/NAVIGATION/design-review.md",
-    "commit": "b1234710f7589df39d47f1cf9e414b94acd95da1",
-    "hash": "dfda49ee3410d98eedf046859a9f3374bf3af55d45b06ed5d514f41b6835858d",
+    "commit": "8fadb38b1ab0d0e60847455a64addb1b2df0c2c2",
+    "hash": "b082f8a204be6e67cf19d3d286cade70a456e34862428fb5b94556820b3f3f9e",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,13 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 40988,
-      "cached": 262653,
-      "output": 4423,
-      "cost_usd": 0.468839,
+      "input": 73851,
+      "cached": 663352,
+      "output": 11370,
+      "cost_usd": 0.950774,
       "turns": 1
     },
-    "at": "2026-12-10T18:33:19Z"
+    "at": "2026-12-10T22:11:17Z"
   },
   "work_packages": {
     "WP1": {
@@ -340,6 +340,29 @@
         "turns": 1
       },
       "at": "2026-12-10T18:28:29Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/NAVIGATION/design-review-11.md",
+      "commit": "b1234710f7589df39d47f1cf9e414b94acd95da1",
+      "hash": "dfda49ee3410d98eedf046859a9f3374bf3af55d45b06ed5d514f41b6835858d",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 40988,
+        "cached": 262653,
+        "output": 4423,
+        "cost_usd": 0.468839,
+        "turns": 1
+      },
+      "at": "2026-12-10T18:33:19Z"
     }
   ]
 }
