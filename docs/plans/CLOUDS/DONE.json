@@ -2382,7 +2382,7 @@
     {
       "id": "WP43",
       "name": "Distant cloud banks cost one read a sample and keep their form",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2393,28 +2393,28 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Yes, at de1a64a87 on Metal. Beyond the fine levels, the sky and land march, local light taps and Sun path read heaped density from four coarse weather-volume levels (200x80 to 3000x500 m) that the fill writes from the same formations, life and keys; one filtered RGBA8 read returns all three key slots and erosion stays at the sample. Formation loops remain only in the fill, the empty-space bounds and the formation-walk diagnostic (quality knob 'cloud heaped density reader'). The portable buffer recipe composes the same read.wgsl; thrum-clouds tests pass, and the Chrome takes share the Metal form digest. .orchestrate/evidence/CLOUDS/WP43/README.md#wp431-production-reads-code-mac-metal-build-above, .orchestrate/evidence/CLOUDS/WP43/clouds-tests.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
         },
         {
           "id": "WP43.2",
           "statement": "On Metal at refresh stride two, distant banks read from the coarse levels keep their form, relief and motion through pans, a walk, time-lapse and low Sun.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the WP39 held low Sun, a one-minute walk along the valley floor and a 60\u00d7 lapse covering two minutes of play. 1. Seen whole, does the sky read as heaped banks with depth, neither softened into smooth masses nor built of blocks? 2. Do banks between about 10 and 60 km keep irregular, eroded margins and clear gaps, with no voxel stairs, box faces or straight-sided banks? 3. In the 40 m noon pan, does the central bank\u2019s recessed lower right shoulder still break the long lower outline and separate the adjacent sunlit lobes? 4. During the walk and the pans, is there no visible line, pop or change of softness where one level hands to the next or as the levels recentre on the camera? 5. In the lapse, do crowns grow and thin continuously, with no step when a weather key changes? 6. At low Sun, do lit shoulders and sheltered recesses stay distinct? Where a bank is in doubt, compare it with the formation-walk diagnostic selection at the same tick and camera. Retain the unmarked takes with form digest and effective settings.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "Pass on Metal at stride 2, de1a64a87: 2 m and 40 m fair noon pans, WP39 descent and twilight, a 60 s walk and a 60x lapse over two consecutive minutes, with the formation-walk diagnostic compared at the same take and tick. Distant banks keep eroded margins and gaps with no stairs; walk sky changes at most 0.18/255 a frame; lapse form has no key step (an auto-exposure swing on cloud shadow also appears under the walk diagnostic). Form digest d70f21cf...775e. .orchestrate/evidence/CLOUDS/WP43/WP43.2.md, .orchestrate/evidence/CLOUDS/WP43/metal/",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
         },
         {
           "id": "WP43.3",
           "statement": "In portable Chrome at refresh stride two, distant banks read from the coarse levels keep their form, relief and motion and match Metal.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the WP39 held low Sun and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps. 1. Seen whole, does the sky read as heaped banks with depth, neither softened into smooth masses nor built of blocks? 2. Do banks between about 10 and 60 km keep irregular, eroded margins and clear gaps, with no voxel stairs, box faces or straight-sided banks? 3. In the 40 m noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 4. In the pans, is there no visible line, pop or change of softness where one level hands to the next? 5. In the lapse, do crowns grow and thin continuously, with no step when a weather key changes? 6. At low Sun, do lit shoulders and sheltered recesses stay distinct? 7. Do the paired banks match the Metal takes in form and light?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": "Pass in portable Chrome WebGPU at stride 2 from de1a64a87 (Wasm ae48ad2c...): 2 m and 40 m fair noon pans, WP39 descent and twilight, and a 60x lapse over two minutes as 19 consecutive 8.5 s segments (longer browser takes lose Chrome's GPU process in this environment). Every take has zero overload events and timestamp clamps and the Metal form digest d70f21cf...775e; banks match Metal in form and light at matched ticks, with eroded distant margins and no handover lines or key steps (exposure swings under cloud shadow appear on both targets and both readers). .orchestrate/evidence/CLOUDS/WP43/WP43.3.md, .orchestrate/evidence/CLOUDS/WP43/chrome/",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
         },
         {
           "id": "WP43.4",
@@ -2423,12 +2423,24 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Recorded in one run per arm pair at de1a64a87 (offscreen capture timings under shared load; the attended cadence route was unavailable): coarse 30.22 ms vs formation walk 31.95 ms whole frame (clouds off 24.96 ms), trace 3.45 vs 3.49 ms; coarse fill mean 0.333 ms/frame, peak 3.52 ms over 26 key cycles; about 77 MiB added. Coarse is cheaper. Rays exceed 0.50 ms; the largest named term is erosion at the heaped sample, about 1.0 of 3.6 ms. .orchestrate/evidence/CLOUDS/WP43/WP43.4.md, .orchestrate/evidence/CLOUDS/WP43/cost/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Valley banks soften into smooth masses, distant banks fade and low-Sun bodies speckle on Metal, regressed from WP39",
+          "item": "WP43.2",
+          "repeat": false
+        },
+        {
+          "name": "Valley banks soften into smooth masses, distant banks fade and low-Sun bodies speckle in portable Chrome, regressed from WP39",
+          "item": "WP43.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP44",

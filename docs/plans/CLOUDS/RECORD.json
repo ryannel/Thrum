@@ -4470,7 +4470,48 @@
     },
     "WP43": {
       "definitions": "0e360bda4187997930271a8085886a14c7637ea98989f09d820ac9f10e16e8b0",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "0f5a191f427aeb6dda2b285d83df86784cd18351",
+          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md",
+          "items": {
+            "WP43.1": "pass",
+            "WP43.2": "fail",
+            "WP43.3": "fail",
+            "WP43.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Valley banks soften into smooth masses, distant banks fade and low-Sun bodies speckle on Metal, regressed from WP39",
+              "item": "WP43.2",
+              "repeat": false
+            },
+            {
+              "name": "Valley banks soften into smooth masses, distant banks fade and low-Sun bodies speckle in portable Chrome, regressed from WP39",
+              "item": "WP43.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP43 **fails**. The coarse levels are built as the design says (WP43.1 passes), match the formation-walk diagnostic and make the frame cheaper (WP43.4 passes). But the merged valley sky has regressed against the accepted WP39 build on both targets. With the same camera, tick and weather, mid-distance and distant banks lose their billowed relief and become smooth pillows or faint smudges, and at low Sun the shaded bodies carry a coarse speckle. WP43.2 and WP43.3 fail on their whole-look lines 1, 2 and 6. The formation-walk diagnostic shows the same loss, so the builder's coarse-versus-walk comparison could not catch it.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 203019,
+            "cached": 13352375,
+            "output": 45458,
+            "cost_usd": 5.202995,
+            "turns": 1
+          },
+          "at": "2026-12-10T15:19:35Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
