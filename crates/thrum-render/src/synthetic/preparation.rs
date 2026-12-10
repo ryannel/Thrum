@@ -329,8 +329,10 @@ impl PreparedSynthetic {
         if matches!(lighting, FrameLighting::Atmosphere(_)) {
             if scene.sky_overlay {
                 light_entries.extend(
-                    crate::atmosphere::overlay::ChartBindings::Uniform
-                        .layout(wgpu::ShaderStages::FRAGMENT),
+                    crate::atmosphere::overlay::ChartBindings::for_ground(
+                        cloud.as_ref().is_some_and(|cloud| cloud.band.is_some()),
+                    )
+                    .layout(wgpu::ShaderStages::FRAGMENT),
                 );
             }
             for (binding, dimension) in [

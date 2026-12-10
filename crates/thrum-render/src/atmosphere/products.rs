@@ -67,6 +67,8 @@ pub(crate) struct ProductSelection<'a> {
     pub(crate) cloud: Option<&'a super::CloudPrepared>,
     pub(crate) reflection: bool,
     pub(crate) surface_sky: bool,
+    /// Bind the cloud's Ground band, when it has one.
+    pub(crate) ground_band: bool,
 }
 
 pub(crate) fn create(
@@ -82,7 +84,11 @@ pub(crate) fn create(
         cloud,
         reflection,
         surface_sky,
+        ground_band,
     } = selection;
+    let band = cloud
+        .and_then(|cloud| cloud.band.as_ref())
+        .filter(|_| ground_band);
     let visibility = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
     let buffer = |binding, bytes| binding::uniform(binding, visibility, bytes);
     let mut entries = vec![
@@ -123,18 +129,16 @@ pub(crate) fn create(
             ),
             buffer(14, cloud.uniform.size()),
         ]);
-        if cloud.band.is_some() {
+        if band.is_some() {
             entries.extend(super::ground_band::GroundBandPrepared::layout(visibility));
         }
     }
     // Bindings 7–9 are the filtered reflection pair and its sampler.
     // The chart records already have storage usage for their GPU writers.
     // Ground readers lend them as storage to fit WebGPU's uniform budget.
-    let charts = if cloud.is_some_and(|cloud| cloud.band.is_some()) {
-        ChartBindings::Storage
-    } else {
-        ChartBindings::Uniform
-    };
+    // Keyed on the field's band, bound or not: the chart records stay storage for every
+    // Ground weather reader, which is what keeps a band-less receiver inside the budget.
+    let charts = ChartBindings::for_ground(cloud.is_some_and(|cloud| cloud.band.is_some()));
     if atmosphere.has_overlay() {
         entries.extend(charts.layout(visibility));
     }
@@ -196,7 +200,7 @@ pub(crate) fn create(
                 resource: cloud.uniform.as_entire_binding(),
             },
         ]);
-        if let Some(band) = &cloud.band {
+        if let Some(band) = band {
             bindings.extend(band.entries());
         }
     }
@@ -235,7 +239,13 @@ pub(crate) fn create(
                 .into_owned()
         };
     if let Some(cloud) = cloud {
-        shader_source.push_str(&cloud.variant().sampling_source_for(0, "atmosphere"));
+        let variant = cloud.variant();
+        let variant = if band.is_some() {
+            variant
+        } else {
+            variant.without_ground()
+        };
+        shader_source.push_str(&variant.sampling_source_for(0, "atmosphere"));
     }
     EnvironmentProducts {
         layout,

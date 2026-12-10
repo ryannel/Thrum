@@ -403,6 +403,15 @@ impl CloudVariant {
         matches!(self, Self::SampledGround | Self::GpuGround)
     }
 
+    /// The same field without its Ground band.
+    pub(crate) fn without_ground(self) -> Self {
+        match self {
+            Self::SampledGround => Self::Sampled,
+            Self::GpuGround => Self::Gpu,
+            other => other,
+        }
+    }
+
     pub(crate) fn sampling_source(self) -> String {
         self.sampling_source_for(1, "aerial_frame")
     }
@@ -906,6 +915,33 @@ mod tests {
         AERIAL_WORKGROUP_EDGE, ATMOSPHERE_EXTENTS, HISTORY_WORKGROUP, LUT_WORKGROUP_EDGE,
         PYRAMID_WORKGROUP_EDGE, RECONSTRUCTION_WORKGROUP_EDGE,
     };
+
+    #[test]
+    fn a_band_less_receiver_keeps_its_field_and_storage_charts() {
+        use super::CloudVariant;
+        use crate::atmosphere::overlay::ChartBindings;
+        // A receiver that drops the Ground band still samples the same plane field.
+        assert!(matches!(
+            CloudVariant::GpuGround.without_ground(),
+            CloudVariant::Gpu
+        ));
+        assert!(matches!(
+            CloudVariant::SampledGround.without_ground(),
+            CloudVariant::Sampled
+        ));
+        assert!(matches!(
+            CloudVariant::Gpu.without_ground(),
+            CloudVariant::Gpu
+        ));
+        // The forward light group under Ground weather declares its charts as storage,
+        // matching the layout `preparation` builds for the same scene.
+        for variant in [CloudVariant::SampledGround, CloudVariant::GpuGround] {
+            let source = ChartBindings::for_ground(variant.ground()).source("", 1);
+            assert!(source.contains("var<storage, read> chart_lighting"));
+        }
+        let source = ChartBindings::for_ground(CloudVariant::Gpu.ground()).source("", 1);
+        assert!(source.contains("var<uniform> chart_lighting"));
+    }
 
     #[test]
     fn sky_view_ray_reads_zenith_row_from_host_extent() {

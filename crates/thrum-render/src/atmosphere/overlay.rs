@@ -277,6 +277,13 @@ pub(crate) enum ChartBindings {
 }
 
 impl ChartBindings {
+    /// Ground weather adds a band texture and mapping to the light group. Its readers
+    /// lend the chart records as storage, whose usage they already carry, so the group
+    /// stays inside WebGPU's portable uniform budget.
+    pub(crate) fn for_ground(ground: bool) -> Self {
+        if ground { Self::Storage } else { Self::Uniform }
+    }
+
     pub(crate) fn layout(self, visibility: wgpu::ShaderStages) -> [wgpu::BindGroupLayoutEntry; 2] {
         let ty = match self {
             Self::Uniform => wgpu::BufferBindingType::Uniform,

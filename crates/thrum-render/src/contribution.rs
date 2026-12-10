@@ -379,18 +379,23 @@ impl SceneSurface<'_> {
     /// `None`. Rebuild the result when this surface is replaced.
     #[must_use]
     pub fn environment_products(&self) -> Option<crate::atmosphere::EnvironmentProducts> {
-        self.environment_products_impl(None, true, false)
+        self.environment_products_impl(None, true, false, false)
     }
 
     /// Borrow the environment for a lit receiver such as the water surface.
     /// Its directional sky lookup includes the active reflection overlay.
     /// When `sun_optical_depth` is true, the shader also provides
     /// `cloud_factor(world_point)`. Apply it to direct sunlight only.
+    /// Under WebGPU's portable budget (16 sampled textures and 12 uniform buffers
+    /// per stage) that factor omits Ground weather's band: a receiver's own
+    /// bindings leave no room for it, and the band's volume still draws over it.
     #[must_use]
     pub fn environment_products_with_cloud(
         &self,
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
-        self.environment_products_impl(self.cloud, true, true)
+        let ground_band = self.limits.max_sampled_textures_per_shader_stage > 16
+            && self.limits.max_uniform_buffers_per_shader_stage > 12;
+        self.environment_products_impl(self.cloud, true, true, ground_band)
     }
 
     /// Sun visibility at a mean water exit from the Sun-path scene's cascades and
@@ -424,7 +429,7 @@ impl SceneSurface<'_> {
     /// may use the other lighting operations and the scene storage scale.
     #[must_use]
     pub fn environment_transport_products(&self) -> Option<crate::atmosphere::EnvironmentProducts> {
-        self.environment_products_impl(None, false, false)
+        self.environment_products_impl(None, false, false, false)
     }
 
     fn environment_products_impl(
@@ -432,6 +437,7 @@ impl SceneSurface<'_> {
         cloud: Option<&crate::atmosphere::CloudPrepared>,
         reflection: bool,
         surface_sky: bool,
+        ground_band: bool,
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
         self.environment.map(|environment| {
             crate::atmosphere::products::create(
@@ -445,6 +451,7 @@ impl SceneSurface<'_> {
                     cloud,
                     reflection,
                     surface_sky,
+                    ground_band,
                 },
             )
         })
