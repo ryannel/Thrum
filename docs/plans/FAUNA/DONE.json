@@ -80,7 +80,7 @@
     {
       "id": "WP4",
       "name": "The proving ground builds for Linux and Windows again with the forest wildlife in it",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "The workspace type-checks on every desktop target, as it did before the wildlife arrived.",
       "items": [
         {
