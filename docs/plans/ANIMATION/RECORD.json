@@ -1,10 +1,10 @@
 {
   "module": "ANIMATION",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/ANIMATION/design-review.md",
-    "commit": "9571c1dc39820324699b6a923ff3f4e1f2083c1c",
-    "hash": "2c3229a6ead6aac906d1458a1ee7e675092ca4b541ddca27340295476a84e793",
+    "commit": "5dc47660392af9ebcc7fbd29945462817bfedfb8",
+    "hash": "f1f6478524fdb7a7ba6f2331c7bc7ecc9f56dba2d07cb9cbe25f4461d55d2e26",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,17 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 68151,
-      "cached": 691123,
-      "output": 10943,
-      "cost_usd": 0.902189,
+      "input": 79394,
+      "cached": 1005028,
+      "output": 13553,
+      "cost_usd": 1.107694,
       "turns": 1
     },
-    "at": "2026-12-09T22:25:14Z",
-    "items_owed": [
-      "WP10",
-      "WP9"
-    ]
+    "at": "2026-12-10T08:08:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -192,6 +188,33 @@
       "at": "2026-12-09T18:21:35Z",
       "items_owed": [
         "WP8"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ANIMATION/design-review-3.md",
+      "commit": "9571c1dc39820324699b6a923ff3f4e1f2083c1c",
+      "hash": "2c3229a6ead6aac906d1458a1ee7e675092ca4b541ddca27340295476a84e793",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 68151,
+        "cached": 691123,
+        "output": 10943,
+        "cost_usd": 0.902189,
+        "turns": 1
+      },
+      "at": "2026-12-09T22:25:14Z",
+      "items_owed": [
+        "WP10",
+        "WP9"
       ]
     }
   ]
