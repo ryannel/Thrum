@@ -20,13 +20,16 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
     return mix(c_lo, c_hi, fract(sample_y));
 }
 
+// The far atlas stacks each mip level's profiles along its depth. Each
+// level keeps a zero border, so trilinear reads stay inside the profile.
 fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {
-    let side = f32(PLUME_SIDE);
-    let total_z = f32(PLUME_SIDE * PLUME_PROFILE_COUNT);
-    let u = (uv.x * (side - 1.0) + 0.5) / side;
-    let v = (uv.z * (side - 1.0) + 0.5) / side;
-    let w = (f32(cell.profile * PLUME_SIDE) + uv.y * (side - 1.0) + 0.5) / total_z;
-    let raw = textureSampleLevel(far_profiles_tex, noise_sampler, vec3(u, v, w), 0.0).r;
+    let atlas = vec3<f32>(textureDimensions(far_profiles_tex));
+    let side = f32(1u + (FAR_INTERVALS >> mip));
+    let bases = array(0u, PLUME_SIDE, PLUME_SIDE + FAR_SIDE1, PLUME_SIDE + FAR_SIDE1 + FAR_SIDE2);
+    let base = f32(bases[mip] * PLUME_PROFILE_COUNT) + f32(cell.profile) * side;
+    let texel = uv * (side - 1.0) + 0.5;
+    let at = vec3(texel.x / atlas.x, texel.z / atlas.y, (base + texel.y) / atlas.z);
+    let raw = textureSampleLevel(far_profiles_tex, noise_sampler, at, 0.0).r;
     if raw <= 0.0 {
         return 0.0;
     }

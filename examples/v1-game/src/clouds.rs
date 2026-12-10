@@ -323,7 +323,7 @@ impl CloudSelection {
                 15.0
             },
             light_samples: if self.local_volumes() { 0 } else { 3 },
-            refresh_stride: if self.local_volumes() { 2 } else { 1 },
+            refresh_stride: if self.local_volumes() { 4 } else { 1 },
         })
     }
 }

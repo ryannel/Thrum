@@ -27,7 +27,7 @@ fn density(point: vec3<f32>, footprint: f32) -> f32 {
     if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, p.bank_noise.w) {
         let thresholds = plume_coarse_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint);
         let volume_point = point + vec3(p.volume.x, 0.0, p.volume.y);
-        let single_key = p.direction.y >= 0.55;
+        let single_key = false;
         let heap = weather_heaped_key(volume_point, thresholds, single_key);
         var far = 0.0;
         if heap.y < 1.0 {

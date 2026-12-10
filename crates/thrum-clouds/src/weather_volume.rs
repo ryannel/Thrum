@@ -287,18 +287,13 @@ impl WeatherVolume {
             dimension: Some(wgpu::TextureViewDimension::D3),
             ..Default::default()
         });
-        let side = u32::try_from(thrum_cloud_model::HEAPED_PLUME_SIDE).expect("plume side");
-        let profile_count = u32::try_from(
-            thrum_cloud_model::HEAPED_PLUME_PROFILES.len()
-                / thrum_cloud_model::HEAPED_PLUME_SIDE.pow(3),
-        )
-        .expect("plume profile count");
+        let far_extent = far::profile_mip_atlas().1;
         let far_profiles_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("cloud far plume profiles"),
             size: wgpu::Extent3d {
-                width: side,
-                height: side,
-                depth_or_array_layers: side * profile_count,
+                width: far_extent[0],
+                height: far_extent[1],
+                depth_or_array_layers: far_extent[2],
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -455,9 +450,7 @@ impl WeatherVolume {
         self.prepared = false;
         self.last_far_upload_bytes = 0;
         if !self.far_profiles_uploaded {
-            let side = thrum_cloud_model::HEAPED_PLUME_SIDE as u32;
-            let profile_count = (thrum_cloud_model::HEAPED_PLUME_PROFILES.len()
-                / thrum_cloud_model::HEAPED_PLUME_SIDE.pow(3)) as u32;
+            let (atlas, extent) = far::profile_mip_atlas();
             queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
                     texture: &self.far_profiles_tex,
@@ -465,16 +458,16 @@ impl WeatherVolume {
                     origin: wgpu::Origin3d::ZERO,
                     aspect: wgpu::TextureAspect::All,
                 },
-                thrum_cloud_model::HEAPED_PLUME_PROFILES,
+                &atlas,
                 wgpu::TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(side),
-                    rows_per_image: Some(side),
+                    bytes_per_row: Some(extent[0]),
+                    rows_per_image: Some(extent[1]),
                 },
                 wgpu::Extent3d {
-                    width: side,
-                    height: side,
-                    depth_or_array_layers: side * profile_count,
+                    width: extent[0],
+                    height: extent[1],
+                    depth_or_array_layers: extent[2],
                 },
             );
             self.far_profiles_uploaded = true;

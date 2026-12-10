@@ -238,10 +238,13 @@ fn far_cloud_profile(range: vec2<u32>, point: vec3<f32>, key: u32, footprint: f3
         let uv = cell.local * cell.scale + vec3(0.5, 0.0, 0.5);
         if uv.x <= 0.0 || uv.x >= 1.0 || uv.z <= 0.0 || uv.z >= 1.0 { continue; }
         let texels = footprint * f32(FAR_INTERVALS) * max(max(cell.scale.x, cell.scale.z), cell.scale.y);
-        let mip = clamp(log2(max(texels, 1.0)), 0.0, 3.0);
-        let level_mip = min(u32(round(mip)), 3u);
+        let mip = clamp(log2(max(texels, 1.0)), 0.0, 2.0);
+        let lo = u32(mip);
         let delay = plume_crown_delay(2.0 * uv.xz - 1.0);
-        let value = far_cloud_mip(cell, uv, level_mip, delay);
+        var value = far_cloud_mip(cell, uv, lo, delay);
+        if fract(mip) > 0.0 {
+            value = mix(value, far_cloud_mip(cell, uv, lo + 1u, delay), fract(mip));
+        }
         highest = max(highest, min(cap, value) * cell.strength);
     }
     return highest;
@@ -252,7 +255,7 @@ fn weather_far_heaped_key(point: vec3<f32>, footprint: f32, thresholds: vec2<f32
     let bin = far_cloud_bin(local.xz);
     if !far_cloud_bin_valid(bin) { return 0.0; }
     let k = weather_volume.keys;
-    if single_key || footprint > 40.0 {
+    if single_key {
         let key = select(0u, 1u, k.x > 0.5);
         let ext = select(k.y, k.z, k.x > 0.5);
         let v = far_cloud_profile(far_cloud_range(bin, key), local, key, footprint);
@@ -277,7 +280,7 @@ fn weather_far_heaped_lazy(
     let bin = far_cloud_bin(local.xz);
     if !far_cloud_bin_valid(bin) { return 0.0; }
     let k = weather_volume.keys;
-    if single_key || footprint > 40.0 {
+    if single_key {
         let key = select(0u, 1u, k.x > 0.5);
         let ext = select(k.y, k.z, k.x > 0.5);
         let v = far_cloud_profile(far_cloud_range(bin, key), local, key, footprint);

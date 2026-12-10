@@ -216,6 +216,40 @@ fn profile_mips() -> &'static ProfileMips {
     })
 }
 
+/// Every profile's filtered mips stacked in one 3D texture for hardware
+/// trilinear reads. Mip `m` of profile `p` occupies x and z rows below its
+/// side and the layers from `MIP_ATLAS_BASES[m] + p * side`. Returns the
+/// bytes and the extent; the unused texels are zero.
+pub(crate) fn profile_mip_atlas() -> (Vec<u8>, [u32; 3]) {
+    let side = HEAPED_PLUME_SIDE;
+    let count = HEAPED_PLUME_PROFILES.len() / side.pow(3);
+    let mips = profile_mips();
+    let bytes: Vec<u8> = mips.words[..mips.occupancy as usize]
+        .iter()
+        .flat_map(|word| word.iter().flat_map(|w| w.to_le_bytes()))
+        .collect();
+    let per_profile: usize = SIDES.iter().map(|s| s.pow(3)).sum();
+    let depth: usize = SIDES.iter().map(|s| s * count).sum();
+    let mut atlas = vec![0u8; side * side * depth];
+    let mut base = 0;
+    for (level, &mip_side) in SIDES.iter().enumerate() {
+        let first: usize = SIDES[..level].iter().map(|s| s.pow(3)).sum();
+        for profile in 0..count {
+            let source = &bytes[profile * per_profile + first..][..mip_side.pow(3)];
+            for y in 0..mip_side {
+                for z in 0..mip_side {
+                    let from = (y * mip_side + z) * mip_side;
+                    let to = ((base + profile * mip_side + y) * side + z) * side;
+                    atlas[to..to + mip_side].copy_from_slice(&source[from..from + mip_side]);
+                }
+            }
+        }
+        base += mip_side * count;
+    }
+    let extent = [side, side, depth].map(|v| u32::try_from(v).expect("atlas extent"));
+    (atlas, extent)
+}
+
 // 4^3 bricks in profile coordinates. Include both trilinear endpoints
 // at each brick boundary. Build after baking the warp, and separately for
 // each filtered mip, whose interpolation can reach beyond a base brick.
