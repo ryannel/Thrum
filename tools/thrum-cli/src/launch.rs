@@ -444,15 +444,18 @@ pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
         .flatten()
         .find(|package| package["name"] == "thrum-audio")
         .ok_or("the game's thrum has no sound mix; build it with the sound feature")?;
-    let scripts = Path::new(text(audio, "manifest_path")?)
+    let manifest = Path::new(text(audio, "manifest_path")?);
+    let scripts = manifest
         .parent()
         .ok_or("thrum-audio has no folder")?
         .join("web");
+    // Cargo takes features only for the workspace's own packages, so the mix is built from AUDIO's
+    // manifest, into the game's target folder.
+    let target = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-sound");
     let mut build = cargo.command("rustc");
+    build.arg("--manifest-path").arg(manifest);
+    build.arg("--target-dir").arg(&target);
     build.args([
-        "--locked",
-        "-p",
-        &format!("thrum-audio@{}", text(audio, "version")?),
         "--lib",
         "--release",
         "--target",
@@ -466,7 +469,7 @@ pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
     let mix = messages(&mut build)?
         .iter()
         .filter(|artifact| {
-            artifact["reason"] == "compiler-artifact" && artifact["package_id"] == audio["id"]
+            artifact["reason"] == "compiler-artifact" && artifact["target"]["name"] == "thrum_audio"
         })
         .flat_map(|artifact| artifact["filenames"].as_array().into_iter().flatten())
         .filter_map(serde_json::Value::as_str)
