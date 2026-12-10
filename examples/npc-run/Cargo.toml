@@ -1,0 +1,41 @@
+[package]
+name = "npc-run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Native, browser and simulator runner for the reference herd and flock"
+autotests = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-core = { path = "../../crates/thrum-core" }
+herd-3d = { path = "../herd-3d" }
+serde_json = "=1.0.154"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+
+[dev-dependencies]
+thrum-npc = { path = "../../crates/thrum-npc" }
+thrum-sim2d = { path = "../../crates/thrum-sim2d" }
+thrum-sim3d = { path = "../../crates/thrum-sim3d" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[[bin]]
+name = "npc-run"
+path = "src/main.rs"
+test = false
+
+[[example]]
+name = "npc-costs"
+path = "examples/npc-costs/main.rs"
+test = false

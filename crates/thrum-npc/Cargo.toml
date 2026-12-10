@@ -1,0 +1,20 @@
+[package]
+name = "thrum-npc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Deterministic neighbour pass and steering kernels for non-player characters"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-core = { path = "../thrum-core" }
+thrum-sim2d = { path = "../thrum-sim2d" }
+thrum-sim3d = { path = "../thrum-sim3d" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"

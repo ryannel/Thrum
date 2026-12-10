@@ -1185,6 +1185,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "herd-3d"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-npc",
+ "thrum-sim3d",
+]
+
+[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1867,6 +1876,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0a437a9308232ce794b1e7fdf540d38ea37efc3c73492640c13b4c8568b8f108"
 dependencies = [
  "bitflags 2.13.2",
+]
+
+[[package]]
+name = "npc-run"
+version = "0.1.0"
+dependencies = [
+ "herd-3d",
+ "serde_json",
+ "thrum-core",
+ "thrum-npc",
+ "thrum-sim2d",
+ "thrum-sim3d",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -3649,6 +3671,15 @@ dependencies = [
  "thrum-build-id",
  "thrum-core",
  "thrum-transport",
+]
+
+[[package]]
+name = "thrum-npc"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-sim2d",
+ "thrum-sim3d",
 ]
 
 [[package]]

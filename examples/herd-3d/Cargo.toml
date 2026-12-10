@@ -1,0 +1,16 @@
+[package]
+name = "herd-3d"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Reference herd and flock stepped by the registered runtime in the portable rules profile"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-core = { path = "../../crates/thrum-core" }
+thrum-sim3d = { path = "../../crates/thrum-sim3d" }
+thrum-npc = { path = "../../crates/thrum-npc" }

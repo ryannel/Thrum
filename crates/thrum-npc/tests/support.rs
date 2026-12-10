@@ -1,0 +1,143 @@
+//! An executor from the registered runtime, and a body that checks its limits every tick.
+
+use thrum_core::{
+    WorldEpoch,
+    profile::Number as N,
+    sim::{
+        ComponentRegistry, EditWriter, ExecutionMode, Executor, GameRuntime, RegisteredSystem,
+        RegisteredWorldError, Stage, SystemId, SystemSpec, TickGame, WorldRead,
+    },
+};
+use thrum_npc::{Limits, Mover};
+use thrum_sim3d::Vector3 as V;
+
+struct Probe;
+
+impl Probe {
+    fn simulate(
+        &self,
+        _: &WorldRead<'_>,
+        executor: Executor,
+        _: u64,
+        candidate: &mut Option<Executor>,
+        _: &mut EditWriter<'_, Option<Executor>>,
+    ) -> Result<(), RegisteredWorldError> {
+        *candidate = Some(executor);
+        Ok(())
+    }
+}
+
+impl TickGame for Probe {
+    type Error = RegisteredWorldError;
+    type Candidate = Option<Executor>;
+    type ParallelOutput = ();
+    fn reset_candidate(&self, _: &mut Option<Executor>) {}
+    fn reset_parallel_output(&self, (): &mut ()) {}
+    fn merge_parallel(
+        &self,
+        _: SystemId,
+        (): &mut (),
+        _: &mut Option<Executor>,
+        _: u64,
+        _: &mut EditWriter<'_, Option<Executor>>,
+    ) {
+    }
+    fn apply(&mut self, _: &WorldRead<'_>, _: u64, _: &Option<Executor>) {}
+}
+
+/// The executor the registered runtime hands a rule: one worker, or every worker forced.
+pub(crate) fn executor(many: bool) -> Executor {
+    let mut runtime = GameRuntime::new_published(
+        WorldEpoch(1),
+        1,
+        ComponentRegistry::default(),
+        vec![RegisteredSystem::new(
+            SystemSpec {
+                id: SystemId(1),
+                stage: Stage::Simulate,
+                after: vec![],
+                accesses: vec![],
+            },
+            Probe::simulate,
+        )],
+    )
+    .expect("probe runtime");
+    if many {
+        runtime.set_execution_mode(ExecutionMode::RayonForced);
+    }
+    let mut candidate = None;
+    runtime.publish_initial(&mut Probe, &mut candidate);
+    runtime
+        .step(&mut Probe, &mut candidate)
+        .expect("probe tick");
+    let executor = candidate.expect("the rule ran");
+    assert_eq!(
+        executor.mode(),
+        if many {
+            ExecutionMode::RayonForced
+        } else {
+            ExecutionMode::Serial
+        }
+    );
+    executor
+}
+
+pub(crate) fn n(value: i32) -> N {
+    N::from_i32(value)
+}
+
+pub(crate) fn v(x: i32, y: i32, z: i32) -> V {
+    V::new(n(x), n(y), n(z))
+}
+
+pub(crate) fn dt() -> N {
+    N::ONE / n(10)
+}
+
+/// A body moved by its limited velocity, which fails the test the tick a limit is broken.
+pub(crate) struct Body {
+    pub mover: Mover,
+    pub limits: Limits,
+}
+
+impl Body {
+    pub(crate) fn new(position: V, velocity: V) -> Self {
+        Self {
+            mover: Mover { position, velocity },
+            limits: Limits::new(n(4), n(8), N::ONE / n(2), dt()).expect("fixture limits"),
+        }
+    }
+
+    /// Move one tick by the limited form of `wanted`, and return the velocity used.
+    pub(crate) fn step(&mut self, wanted: V) -> V {
+        let previous = self.mover.velocity;
+        let velocity = self.limits.apply(previous, wanted);
+        assert!(
+            velocity.length() <= self.limits.speed(),
+            "speed {:?} above {:?}",
+            velocity.length(),
+            self.limits.speed()
+        );
+        assert!(
+            (velocity - previous).length() <= self.limits.change(),
+            "change {:?} above {:?}",
+            (velocity - previous).length(),
+            self.limits.change()
+        );
+        if let Some(cosine) = self.limits.turn_cosine() {
+            let from = previous.length();
+            let to = velocity.length();
+            if from > N::ZERO && to > N::ZERO {
+                let along = previous.dot(velocity) / (from * to);
+                // One part in a hundred thousand allows the rounding of the cosine itself.
+                assert!(
+                    along >= cosine - N::ONE / n(100_000),
+                    "turned to cosine {along:?} below {cosine:?}"
+                );
+            }
+        }
+        self.mover.velocity = velocity;
+        self.mover.position = self.mover.position + velocity * dt();
+        velocity
+    }
+}
