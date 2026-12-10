@@ -286,12 +286,8 @@ fn burst(path: CookedDrawPath) {
 }
 
 #[test]
-fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_direct() {
+fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path() {
     non_finite(CookedDrawPath::Direct);
-}
-
-#[test]
-fn a_hook_that_writes_non_finite_factors_draws_the_placement_material_indirect() {
     non_finite(CookedDrawPath::Indirect);
 }
 

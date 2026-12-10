@@ -65,3 +65,11 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   `check_canopy_cost.py ridge` (Metal medians `7.94–30.96 ms`, Chrome `3.93–23.99 ms`, `26.76 MB` atlases).
   [Visual inspection](../../../.orchestrate/evidence/VEGETATION/WP2/inspection.md) ·
   [Ridge timing record](../../../.orchestrate/evidence/VEGETATION/WP2/ridge.json)
+
+- 2026-12-10 WP2 rebuild after review FAIL: per-cascade Sun casters (geometry casts where the crown spans one view
+  tile of the layer, the paired impostor below) and a stand handoff at the view tile (290/240/200 px). Revision
+  `18aa045f9`: Mac enabled/off medians 29.10/7.15 inside-stand, 49.18/16.99 crossover, 45.58/17.04 grazing,
+  38.14/23.04 basin ms; Chrome 27.72/5.83, 32.41/6.09, 28.84/5.70, 14.75/8.32 ms; checker exits 0. Basin mirror
+  slot 0 at 1.44 m on both targets. [Inspection](../../../.orchestrate/evidence/VEGETATION/WP2/inspection.md) ·
+  [Ridge cost](../../../.orchestrate/evidence/VEGETATION/WP2/wp2-7-ridge-cost.md) ·
+  [Ridge record](../../../.orchestrate/evidence/VEGETATION/WP2/ridge.json)

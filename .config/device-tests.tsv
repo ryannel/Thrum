@@ -158,6 +158,7 @@ thrum-asset	remote::tests::head_statuses_are_classified	cpu	workspace	crates/thr
 thrum-asset	remote::tests::tampered_bytes_are_refused_and_the_resident_generation_stays	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
 thrum-asset	remote::tests::urls_are_built_from_a_checked_origin	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
 thrum-asset-gpu	draw::foliage::impostor::tests::impostor_uniform_layout_matches_wgsl	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
+thrum-asset-gpu	draw::foliage::tests::caster_runs_keep_only_instances_reaching_the_cascade	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
 thrum-asset-gpu	draw::foliage::tests::independently_seeded_roots_retain_distinct_phases	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
 thrum-asset-gpu	foliage::atlas::tests::selects_every_direction_smoothly_across_octahedral_seams	cpu	workspace	crates/thrum-asset-gpu/src/foliage/atlas.rs
 thrum-asset-gpu	foliage::lod::tests::detail_selection_uses_hysteresis_and_bounded_overlap	cpu	workspace	crates/thrum-asset-gpu/src/foliage/lod.rs
@@ -208,8 +209,7 @@ thrum-asset-gpu::it	cooked_view_gpu::foliage_casters::wind_expanded_selection_ke
 thrum-asset-gpu::it	cooked_view_gpu::maps_fallback::first_submission_keeps_the_ordered_members_resident_maps_receiver	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/maps_fallback.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_direct	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_indirect	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
-thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_direct	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
-thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_indirect	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_direct	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_indirect	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_direct	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
@@ -1345,6 +1345,7 @@ thrum-render	binding::tests::each_constructor_gives_the_literal_it_replaces	cpu	
 thrum-render	capabilities::ambient_occlusion_selection::resolves_one_method_at_the_requested_radius	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
 thrum-render	capabilities::hardware::tests::required_and_preferred_missing_features_or_limits	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/hardware.rs
 thrum-render	capabilities::recipe::tests::recipe_requires_known_backend_facts_and_explicit_request	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/recipe.rs
+thrum-render	contribution::cascade_tests::lateral_width_reads_the_narrower_orthographic_axis	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/contribution.rs
 thrum-render	contribution::graph::tests::history_previous_and_next_are_distinct_and_result_orders_its_consumer	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/contribution/graph/tests.rs
 thrum-render	contribution::graph::tests::simulate_draw_rules_require_colour_and_storage_writes_to_agree_on_lifetime	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/contribution/graph/tests.rs
 thrum-render	contribution::graph::tests::simulate_draw_rules_validate_attachment_ranges_and_ownership	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/contribution/graph/tests.rs
