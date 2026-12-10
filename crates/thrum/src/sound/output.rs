@@ -124,6 +124,31 @@ pub(crate) struct Output {
     surroundings: Option<Surroundings>,
     waiting: Vec<Product>,
     pub(crate) findings: Vec<String>,
+    timing: Timing,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+/// How long the game's thread spent between pictures and receiving products, for a proof's tripwire.
+#[cfg(all(feature = "play", target_arch = "wasm32"))]
+use web_time::Instant;
+
+#[derive(Default)]
+struct Timing {
+    #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
+    last: Option<Instant>,
+    /// The gaps between the last five seconds of pictures, in milliseconds.
+    gaps: std::collections::VecDeque<f32>,
+    /// The longest time one picture spent receiving products, in milliseconds.
+    longest_receive: f32,
+}
+
+impl Timing {
+    const KEPT: usize = 300;
+
+    fn longest_gap(&self) -> f32 {
+        self.gaps.iter().copied().fold(0.0, f32::max)
+    }
 }
 
 impl Output {
@@ -147,6 +172,7 @@ impl Output {
             surroundings: None,
             waiting: Vec::new(),
             findings: Vec::new(),
+            timing: Timing::default(),
         }
     }
 
@@ -211,7 +237,21 @@ impl Output {
     }
 
     pub(crate) fn picture(&mut self, said: &Said<'_>) {
+        #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
+        let start = Instant::now();
         self.receive();
+        #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
+        {
+            let timing = &mut self.timing;
+            let received = start.elapsed().as_secs_f32() * 1000.0;
+            timing.longest_receive = timing.longest_receive.max(received);
+            if let Some(last) = timing.last.replace(start) {
+                if timing.gaps.len() == Timing::KEPT {
+                    timing.gaps.pop_front();
+                }
+                timing.gaps.push_back((start - last).as_secs_f32() * 1000.0);
+            }
+        }
         for (event, play) in said.plays {
             let Some(&sound) = self.sounds.get(&play.sound.id) else {
                 continue;
@@ -258,8 +298,7 @@ impl Output {
         let gains = self
             .said_music
             .as_ref()
-            .map(|(_, gains)| gains.clone())
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |(_, gains)| gains.clone());
         let mut sounds: Vec<&String> = self
             .sounds
             .keys()
@@ -271,7 +310,7 @@ impl Output {
                 "{{\"pid\":{},\"started\":{},\"limited\":{},\"voices\":{},\"peak_voices\":{},",
                 "\"voiced_emitters\":{},\"emitters\":{},\"track\":{:?},\"layers\":{:?},\"gains\":{:?},",
                 "\"music_position\":{},\"frames\":{},\"clipped_frames\":{},\"sounds\":{:?},",
-                "\"volumes\":{:?},\"findings\":{:?}}}"
+                "\"volumes\":{:?},\"longest_gap_ms\":{},\"longest_receive_ms\":{},\"findings\":{:?}}}"
             ),
             std::process::id(),
             heard.started,
@@ -287,7 +326,9 @@ impl Output {
             heard.frames,
             heard.clipped_frames,
             sounds,
-            self.surroundings.map(|s| s.volumes).unwrap_or_default(),
+            self.surroundings.map_or([0.0; 3], |s| s.volumes),
+            self.timing.longest_gap(),
+            self.timing.longest_receive,
             self.findings,
         )
     }
@@ -416,6 +457,35 @@ pub(crate) fn attach(
 
 fn bits<const N: usize>(values: &[f32; N]) -> [u32; N] {
     values.map(f32::to_bits)
+}
+
+/// Give a Chrome screen the page's mix and the catalog's products from the served store.
+#[cfg(all(feature = "play", target_arch = "wasm32"))]
+pub(crate) fn attach(
+    speaker: &mut super::Speaker,
+    sounds: &[String],
+    tracks: &[(String, Vec<String>)],
+    cooked: Option<&thrum_asset_gpu::CookedSource>,
+) {
+    if sounds.is_empty() && tracks.is_empty() {
+        return;
+    }
+    let Some(thrum_asset_gpu::CookedSource::Remote(feed)) = cooked else {
+        return;
+    };
+    let Some(mixer) = web::WebMixer::from_page() else {
+        return;
+    };
+    let names = sounds
+        .iter()
+        .map(|sound| (sound.clone(), false))
+        .chain(tracks.iter().map(|(track, _)| (track.clone(), true)))
+        .collect();
+    speaker.output = Some(Output::new(
+        Box::new(mixer),
+        Box::new(web::Feed::new(feed.clone(), names)),
+        tracks.iter().cloned(),
+    ));
 }
 
 /// A catalog's layer list against a cooked track's: a track with no list has one unnamed layer.
@@ -640,7 +710,7 @@ mod mixer {
                 device.set_record(record);
             }
             #[cfg(not(all(feature = "play", any(target_os = "macos", target_os = "ios"))))]
-            let _ = record;
+            drop(record);
         }
 
         fn pull(&mut self, frames: usize) -> Option<Vec<[f32; 2]>> {
@@ -661,3 +731,5 @@ mod mixer {
 pub(crate) mod apple;
 #[cfg(all(feature = "play", not(target_arch = "wasm32")))]
 pub(crate) mod store;
+#[cfg(all(feature = "play", target_arch = "wasm32"))]
+pub(crate) mod web;

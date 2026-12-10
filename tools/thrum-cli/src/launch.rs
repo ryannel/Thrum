@@ -427,6 +427,55 @@ fn development(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
 }
 
+/// The sound mix's module and its page scripts, built from the `thrum-audio` the game resolved.
+pub(super) struct SoundModule {
+    pub(super) mix: PathBuf,
+    pub(super) scripts: PathBuf,
+}
+
+/// Build the mix module a Chrome page loads, when the game's catalog has sound.
+pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
+    if !cargo.assets.has_sound() {
+        return Ok(None);
+    }
+    let audio = cargo.metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|package| package["name"] == "thrum-audio")
+        .ok_or("the game's thrum has no sound mix; build it with the sound feature")?;
+    let scripts = Path::new(text(audio, "manifest_path")?)
+        .parent()
+        .ok_or("thrum-audio has no folder")?
+        .join("web");
+    let mut build = cargo.command("rustc");
+    build.args([
+        "--locked",
+        "-p",
+        &format!("thrum-audio@{}", text(audio, "version")?),
+        "--lib",
+        "--release",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--features",
+        "mix-module",
+        "--crate-type",
+        "cdylib",
+        "--message-format=json",
+    ]);
+    let mix = messages(&mut build)?
+        .iter()
+        .filter(|artifact| {
+            artifact["reason"] == "compiler-artifact" && artifact["package_id"] == audio["id"]
+        })
+        .flat_map(|artifact| artifact["filenames"].as_array().into_iter().flatten())
+        .filter_map(serde_json::Value::as_str)
+        .find(|path| Path::new(path).extension().is_some_and(|ext| ext == "wasm"))
+        .map(PathBuf::from)
+        .ok_or("Cargo did not report the sound mix's module")?;
+    Ok(Some(SoundModule { mix, scripts }))
+}
+
 fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()

@@ -121,7 +121,7 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
         "required-features = [\"play\"]\n"
     };
     let manifest = format!(
-        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[features]\ndefault = [\"play\"]\nplay = [\"{alias}/play\", \"{alias}/ui\"{play}]\n\n[[bin]]\nname = {name:?}\npath = \"src/main.rs\"\n{requires_play}\n[dependencies]\n{alias} = {{ {source}, default-features = false, features = [{runtime:?}] }}\n\n{patches}"
+        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[features]\ndefault = [\"play\"]\nplay = [\"{alias}/play\", \"{alias}/ui\", \"{alias}/sound\"{play}]\n\n[[bin]]\nname = {name:?}\npath = \"src/main.rs\"\n{requires_play}\n[dependencies]\n{alias} = {{ {source}, default-features = false, features = [{runtime:?}] }}\n\n{patches}"
     );
     let entry = format!("fn main() -> thrum::Result {{\n    {crate_name}::game().run()\n}}\n");
     let test = format!(

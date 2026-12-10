@@ -95,6 +95,26 @@ const size = () => {
     if (canvas.height !== height) canvas.height = height;
 };
 size();
+// A game with sound: AUDIO's handle is made before the game starts, and its output opens at the
+// player's first key or click. `?sound-tap=<seconds>` opens it silenced, keeping that much as a tap.
+window.thrumSound = __THRUM_SOUND__;
+if (window.thrumSound) {
+    try {
+        const { AudioHandle } = await import("./sound/audio.mjs");
+        const mix = await fetch("./sound/mix.wasm");
+        window.thrumAudio = await AudioHandle.create(await mix.arrayBuffer());
+        window.thrumSoundTap = Number(new URLSearchParams(location.search).get("sound-tap") || 0);
+        let opening;
+        const openSound = () => {
+            opening ??= window.thrumAudio.open(window.thrumSoundTap > 0
+                ? {mode: "silenced", tapFrames: Math.round(window.thrumSoundTap * 48000), followVisibility: true}
+                : {followVisibility: true})
+                .then((output) => { window.thrumAudioOutput = output; })
+                .catch((error) => { opening = undefined; window.thrumSoundError = String(error); });
+        };
+        for (const name of ["keydown", "pointerdown"]) addEventListener(name, openSound, {capture: true});
+    } catch (error) { window.thrumSoundError = String(error); }
+}
 try {
     const wasm = await init();
     window.thrumExports = Object.keys(wasm);

@@ -125,5 +125,29 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
             Err(error) => return Err(error.into()),
         }
     }
+    // A track's list of layers is part of the catalog: a save that changes it builds and restarts
+    // the game. Any other save of a `Music(..)` file is cooked and heard in the running game.
+    for path in catalog::files(&base.join("assets"))? {
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".music.ron"))
+            && let Ok(text) = fs::read_to_string(&path)
+        {
+            files.insert(path, (None, layers_stamp(&text)));
+        }
+    }
     Ok(files)
+}
+
+fn layers_stamp(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let list = text
+        .find("layers")
+        .and_then(|at| text[at..].find(']').map(|end| &text[at..=at + end]))
+        .unwrap_or_default();
+    let mut hasher = std::hash::DefaultHasher::new();
+    list.split_whitespace()
+        .for_each(|word| word.hash(&mut hasher));
+    hasher.finish()
 }

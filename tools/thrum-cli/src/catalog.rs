@@ -30,6 +30,8 @@ pub(crate) struct Assets {
     sheets: Vec<String>,
     /// Each track's layer names, as the catalog lists them.
     tracks: Vec<(String, Vec<String>)>,
+    /// Whether the catalog has a sound or a track.
+    sound: bool,
 }
 
 pub(crate) fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
@@ -123,6 +125,7 @@ impl Assets {
                 inventory: "[]".into(),
                 sheets: Vec::new(),
                 tracks: Vec::new(),
+                sound: false,
             });
         }
         let inventory = if has_sheets {
@@ -177,6 +180,11 @@ impl Assets {
                 Some((record["music"].as_str()?.to_owned(), layers))
             })
             .collect();
+        let sound = inventory
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|record| record.get("sound").is_some() || record.get("music").is_some());
         let inventory = serde_json::to_string(&inventory)?;
         fs::write(output.join("catalog.json"), &inventory)?;
         let cook_at_start = has_sheets || (store.is_dir() && !check);
@@ -188,6 +196,7 @@ impl Assets {
             inventory,
             sheets,
             tracks,
+            sound,
         })
     }
 
@@ -201,6 +210,11 @@ impl Assets {
 
     pub(crate) fn has_sheets(&self) -> bool {
         !self.sheets.is_empty()
+    }
+
+    /// Whether the catalog has a sound or a track, so a page needs the sound mix's module.
+    pub(crate) fn has_sound(&self) -> bool {
+        self.sound
     }
 
     // Do not hand a rebuilt game a catalog ahead of its cooked products.

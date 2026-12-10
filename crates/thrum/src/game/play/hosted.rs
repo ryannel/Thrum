@@ -187,6 +187,13 @@ impl Hosted {
             &assets.tracks,
             assets.store.as_deref(),
         );
+        #[cfg(all(feature = "sound", target_arch = "wasm32"))]
+        crate::sound::output::attach(
+            game.screen.speaker.get_mut(),
+            &assets.sounds,
+            &assets.tracks,
+            cooked.as_ref(),
+        );
         let mut controls = game.settings_panel(true)?.controls;
         let settings_count = controls.specs().len();
         if settings_count != 0 {

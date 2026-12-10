@@ -56,6 +56,7 @@ struct Edition {
     replay: Option<Arc<[u8]>>,
     resume: Option<String>,
     latest: Option<String>,
+    sound: Option<Arc<super::SoundModule>>,
 }
 
 pub(super) fn serve(
@@ -90,6 +91,7 @@ pub(super) fn serve(
                     let mut edition = server.edition.lock().expect("game server edition");
                     let replay = edition.replay.clone();
                     let resume = edition.latest.take().or_else(|| edition.resume.take());
+                    let sound = edition.sound.clone();
                     if let Some(tools) = &tools {
                         tools.bridge.reset();
                     }
@@ -100,6 +102,7 @@ pub(super) fn serve(
                         replay,
                         resume,
                         latest: None,
+                        sound,
                     };
                     let _removed = fs::remove_dir_all(session.0.join(generation.to_string()));
                     generation = next;
@@ -115,6 +118,7 @@ pub(super) fn serve(
 
 struct GamePage {
     origin: Option<String>,
+    sound: bool,
     tools_url: String,
     scene: String,
     paused: bool,
@@ -125,6 +129,7 @@ impl GamePage {
         let origin = serde_json::to_string(&self.origin.as_deref().filter(|_| has_sheets))?;
         Ok(PAGE
             .replace("__THRUM_ASSET_ORIGIN__", &origin)
+            .replace("__THRUM_SOUND__", if self.sound { "true" } else { "false" })
             .replace("__THRUM_TOOLS_URL__", &self.tools_url)
             .replace("__THRUM_SCENE__", &self.scene)
             .replace(
@@ -168,8 +173,10 @@ fn initial(
             .replace('>', "&gt;");
         write!(scene, " data-join=\"{ticket}\"")?;
     }
+    let sound = super::sound_module(cargo)?.map(Arc::new);
     let page = GamePage {
         origin,
+        sound: sound.is_some(),
         tools_url,
         scene,
         paused,
@@ -196,6 +203,7 @@ fn initial(
         replay,
         resume: None,
         latest: None,
+        sound,
     };
     let server = Server::start(
         initial,
@@ -380,6 +388,25 @@ fn respond(
             "text/javascript",
             fs::read(edition.root.join(&script[1..]))?,
         ),
+        (Some("GET"), "/sound/mix.wasm") if edition.sound.is_some() => (
+            "application/wasm",
+            fs::read(&edition.sound.as_ref().expect("sound").mix)?,
+        ),
+        (Some("GET"), script @ ("/sound/audio.mjs" | "/sound/port.mjs" | "/sound/worklet.mjs"))
+            if edition.sound.is_some() =>
+        {
+            (
+                "text/javascript",
+                fs::read(
+                    edition
+                        .sound
+                        .as_ref()
+                        .expect("sound")
+                        .scripts
+                        .join(&script["/sound/".len()..]),
+                )?,
+            )
+        }
         (Some("GET"), "/game_bg.wasm") => (
             "application/wasm",
             fs::read(edition.root.join("game_bg.wasm"))?,
