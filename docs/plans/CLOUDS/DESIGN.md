@@ -1637,24 +1637,75 @@ stair-stepped in the 30°/s pan at 40 m. The valley's fine weather-volume levels
 rays first enter cloud 8.8–10 km out, so nearly every visible sample takes the formation walk.
 [Measurements, method and takes](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
 
-**Distant density comes from the weather volume (WP43).** Add coarse levels to the
-[weather volume](#the-weather-volume), reaching the horizon. The existing fill evaluates the same
-formations, life and keys into them, in the air frame, on the schedule of the fine levels. Where a level is
-read, its voxel is no coarser than the larger of the baked profile's own cell and the sample's footprint, and
-it is finer in height than across, because a bank's base and crown are seen edge-on from the valley. The
-builder chooses the number of levels, their sizes and their layout against the look and the fill's cost. Fill only
-the parts a formation's support reaches. The view march, the local light taps and the Sun path take heaped
-density at any distance as one filtered read that returns both keys, blend the keys and apply
-footprint-selected erosion at the sample as the fine levels do. No reader walks formations for each sample
-or each ray. The formation index stays as the fill's source, as the source of the conservative
-empty-space bounds where it measures cheaper than an occupancy built from the levels, and as a diagnostic
-selection that draws the earlier path for comparison. The portable recipe reads the same levels. Charge
-the fill, its peaks and its bytes to the cloud account. This is the shipped arrangement: a modelling field
-sampled at constant cost with detail erosion at the sample, as in *Horizon*'s cloud maps and voxel grids
-and in Frostbite. It differs from the dense sky grid rejected in
-[the technique decision](#the-forest-valley-cloudscape): the levels are sparse, camera-centred windows at
-the profile's own scale. CPU queries keep reading the model. The coarse levels resample it, so a
+**What WP43's first build showed.** WP43 at `de1a64a87` added four dense coarse levels of 192 columns a
+side, with voxels of 200 × 80, 500 × 125, 1250 × 250 and 3000 × 500 m. Its review failed the look on both
+targets against the accepted WP39 build `17b48cdf8`: banks softened into pillows, distant banks faded or
+vanished, and shaded bodies speckled at low Sun. The repair found three causes.
+
+- The branch inherited WP29's cuts to the march, the lighting and the detail sample. They are reverted, with
+  the Sun path's base thresholds. WP43 changes where heaped density comes from and nothing in how it is lit.
+- The `cloud heaped density reader` knob never reached the shaders, so it never selected the formation walk.
+  Every coarse-against-walk pair recorded before the fix, of the look or of the cost, compared two coarse
+  reads and proves nothing. The knob now applies on every commit.
+- With both repaired and the real walk, the sky matches the accepted build. Adding the dense coarse levels
+  alone softens it again, on either reader's lighting. A 200 × 80 m voxel at 10–19 km is several times the
+  sample's footprint there, which grows about 3 m for each km of distance, and no finer than the 60–125 m
+  profile cell of a 2–4 km bank. Averaging lowers a thin bank's peak profile under the erosion thresholds,
+  which is how distant banks vanish.
+
+Dense levels cannot meet the voxel rule below. A camera-centred level of N columns a side has a voxel of 2/N
+of its reach: 192 columns give about 10 m for each km against the footprint's 3. One dense level at
+100 × 50 m reaching 19 km is about 110 MiB with its staging, and a dense set to the horizon is several hundred
+MiB, against the 128 MiB a storage binding may hold in portable Chrome.
+[Handoff](../../../.orchestrate/evidence/CLOUDS/WP43-handoff.md) ·
+[Review](../../../.orchestrate/evidence/CLOUDS/WP43-review.md)
+
+**Distant density comes from sparse coarse levels of the weather volume (WP43).** Beyond the fine levels the
+[weather volume](#the-weather-volume) has coarse levels reaching the horizon, and they hold voxels only where
+cloud can be.
+
+- **Bricks.** Each coarse level's world-anchored window is divided into bricks. A brick is resident only
+  where a formation's conservative support, with the filter's apron, reaches it at a published or pending
+  key. The CPU decides residency from the formation index and each baked profile's occupancy, which it
+  already holds. A page table for each level maps a brick to its slot in a brick pool, or marks it empty.
+  A resident brick keeps an apron of its neighbours' voxels, so a filtered read never leaves it.
+- **The read.** A sample reads one page-table entry, unfiltered. An empty entry is clear air and ends the
+  read. In a resident brick one filtered read returns both keys; the reader blends the keys and applies
+  footprint-selected erosion at the sample, as the fine levels do. The view march, the local light taps
+  and the Sun path all read this way at any distance. No reader walks formations for each sample or each
+  ray.
+- **The voxel.** Where a level is read, its voxel is no coarser than the larger of the baked profile's own
+  cell and the sample's footprint, and it is finer in height than across, because a bank's base and crown
+  are seen edge-on from the valley. The rule is the starting size and the look decides: where a bank reads
+  softer or fainter than the formation walk draws it at the same tick and camera, the voxel there is too
+  coarse. The builder chooses the number of levels, their voxels, the brick's size and the pool's size
+  against the look, the fill's cost and the bytes.
+- **The fill.** The existing fill evaluates the same formations, life and keys into resident bricks only,
+  in the air frame, on the schedule of the fine levels, and the one published pair still covers the whole
+  volume. A brick that enters, because the window recentred or a formation's support arrived, is filled at
+  every held key before its page-table entry is published. A brick no support reaches gives up its slot.
+- **Both targets, one set.** Metal and the portable recipe read the same levels at the same voxels. Chrome
+  gets no reduced set. Every buffer the portable recipe binds stays inside its 128 MiB binding limit. The
+  pool holds the fair and the broken valley skies without running out.
+- **When the pool runs out.** Slots go to the nearest bricks first. A brick left without a slot reads the
+  next coarser level there, so a sky heavier than the pool was sized for loses relief at distance and never
+  shows a hole. The frame's record counts those bricks.
+- **What the formation index still does.** It is the fill's source and the source of residency. It gives
+  the conservative empty-space bounds where that measures cheaper than the page tables' occupancy. And it
+  is the formation-walk diagnostic selection, which draws the accepted path for comparison.
+- **The account.** Charge the fill, its peaks, the resident bricks and the bytes on each target to the
+  cloud account.
+
+This is the shipped arrangement: a modelling field sampled at constant cost with detail erosion at the
+sample, as in *Horizon*'s cloud maps and voxel grids and in Frostbite, held in the page table and brick pool
+that sparse voxel grids and virtual textures use. It differs from the dense sky grid rejected in
+[the technique decision](#the-forest-valley-cloudscape): no voxel is kept or filled over empty kilometres.
+CPU queries keep reading the model. The coarse levels resample it, so a
 [WP17.7 probe's](#gameplay-cost-wp177) allowance on a distant shoulder includes that resampling.
+
+Try at most two arrangements of levels, voxels and bricks. If neither holds the fair and broken valley
+skies at a voxel that keeps the walk's relief inside the portable limit, keep the better one playable and
+return its takes, bytes and cost to the planner.
 
 **Land shares the sky's refresh (WP44).** A land or mixed block with valid history refreshes on the same
 rotating phase as the sky and keeps its transport at each surface stop between refreshes. The resolve
@@ -1673,8 +1724,8 @@ and the three Sun-path levels for 1.5, 3 and 6 s. Wind drift still moves every p
 its mapping, so an age bounds only how late cloud evolution reaches the product. Each remains a governor
 knob. WP44 judges them in the cloud shadows crossing the valley floor at 1× and 60×.
 
-**Order.** WP43 resumes from `a30d55a6e` with the stride returned to two. WP44 follows on the same
-branch. WP29 integrates, screens and replays the result, and prepares the binary for WP30–31.
+**Order.** WP43 resumes from its repaired tree on `build/clouds-50b37caa`, at stride two. WP44 follows on
+the same branch. WP29 integrates, screens and replays the result, and prepares the binary for WP30–31.
 
 #### Gameplay cost (WP17.7)
 

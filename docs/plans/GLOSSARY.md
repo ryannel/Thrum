@@ -449,13 +449,25 @@ Proposed: the planner chose the name, after the weather map.
 
 A level of the weather volume beyond the fine ones, reaching the horizon, whose voxel is finer in height
 than across and holds every key of the weather volume, so that one filtered read returns both keys. Its fill
-resamples each formation's filtered profile at the voxel's size. The **formation walk**, which samples the
+resamples each formation's filtered profile at the voxel's size. A coarse level is sparse: it keeps voxels
+only in its resident **bricks**. The **formation walk**, which samples the
 formations listed for a point's bin directly, is kept as a diagnostic selection for comparison. Defined in
 [CLOUDS' design](CLOUDS/DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29).
 
 - **Source** — a clipmap's coarser rings, as in *Horizon*'s cloud voxel grids.
 
 Proposed: the CLOUDS WP43 builder chose the names, after the design's "coarse levels".
+
+### Brick
+
+A block of a coarse level's voxels, with an apron, that is **resident** (held in the **brick pool** and
+filled) only where a formation's support reaches it. Each coarse level's **page table** maps a brick to its
+slot in the pool, or marks it empty. Defined in
+[CLOUDS' design](CLOUDS/DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29).
+
+- **Source** — the bricks and page table of sparse voxel grids and virtual textures.
+
+Proposed: the planner chose the field's names.
 
 ### Shown tick
 

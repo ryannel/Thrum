@@ -125,7 +125,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP43 Distant cloud banks cost one read a sample and keep their form
 
-Resume from `build/clouds-f5beb8d3` at `a30d55a6e`, which is local and unpushed. It holds the far-profile mip atlas and the two-key Sun-path and light reads. Return the valley's `refresh_stride` to 2 first. The in-run switching method, its scripts and the measured terms are in the [WP29 handoff](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md). Keep debug switches out of WGSL files the Sun path includes. [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+Resume in the worktree of `build/clouds-50b37caa`. Commit its uncommitted repairs first and keep them: the march, lighting and overlay back at the accepted `17b48cdf8` quality (`trace_library.wgsl`, `trace.wgsl`, `overlay.wgsl`), the Sun path's base thresholds (`sun_path.wgsl`), and the reader knob fix (`shade.rs`, `shade/quality.rs`). The dense coarse levels, their fill, pack and readers are on main, and become the sparse levels. The take recipe is that worktree's `tmp/clouds-wp43/ab.sh`. Every coarse-against-walk pair and cost recorded before the knob fix is void, so retake them. The Metal `Device(Lost)` from 18:35 on 10 December was a desktop session crash, not the code. Keep debug switches out of WGSL files the Sun path includes. [Handoff](../../../.orchestrate/evidence/CLOUDS/WP43-handoff.md) · [Review](../../../.orchestrate/evidence/CLOUDS/WP43-review.md) · [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
 ## WP44 Land in view and the clouds’ updates cost the frame only when something changed
 
