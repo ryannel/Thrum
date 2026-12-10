@@ -53,48 +53,48 @@
       }
     },
     "WP4": {
-      "definitions": "405f9e856e88d3e796e5d9bb0433a3153998c6f41d69cca2b34394b0f87c26e5",
+      "definitions": "fead554747100edad49e947bb6f86729ae0089c3545e8824c3dfeb8a23c7368d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
-        "at": "2026-12-09T22:16:33Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP5": {
-      "definitions": "b9a1690d42f4e2469dc7633bd13749c1d5797377639c7694acce1e5d5ed9af31",
+      "definitions": "278a923ff58e739cddf34b48771b9fd54ef7cc8b5af12facacc2e3e1ee6d3c94",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP6": {
-      "definitions": "99e7028a64a93a558320d9451cfa2228479dd1239c3e25e99fe5f2e0ba0881c6",
+      "definitions": "ac7b98914f7db8d3d972d11a90867ff8a36d442a6becbbbec80066a4ac2c43b2",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP7": {
-      "definitions": "5016f9e0b9362ea5a4af30b24e1966df13fb6aad64809c2b6e3dc3fc866c5836",
+      "definitions": "aaa548839072b59bac9ef395297538c76abf763cd05af0ba4733d02abc1c79f7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP8": {
-      "definitions": "86488e9ae0551fef5ab6d5dd0a1bc696e139f2b1d3d9e2b98be0ea0cb71b0da8",
+      "definitions": "43e74118c581520277b8ca2094fc895cb106650391203bd94095d7ad96626594",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP9": {
@@ -108,30 +108,30 @@
       "ends_stretch": true
     },
     "WP10": {
-      "definitions": "508bac784ac063176acb2e2ff877d99b301dfa99ba0fff994417a93507f8a1fa",
+      "definitions": "630dcecc5e9e5cdbf5625cc7c6efcf439e2056e96c9f63201d5a3823627ff479",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP11": {
-      "definitions": "2ab2ef1f5a1d28c19366d23c919e7825510c72e61ccbd45da757acfcbb52ae83",
+      "definitions": "38258246b9b2b5b89772f572fb385de9c15f6c10a78c31bd0f03234a6d71a1bc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Address the NPC design review at .orchestrate/evidence/NPC/design-review.md: its Must Fix 1 (a candidate about a percept",
-        "at": "2026-12-10T18:46:09Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     },
     "WP12": {
-      "definitions": "f42980b534bfb35e08771b538c2adc8c3c75da652fa6e38592f66a358c862a2b",
+      "definitions": "84667f9fa5f0a53161a67d68ff0e389098e32d5652bbc6d49c43ce7518184f56",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Address the NPC design review at .orchestrate/evidence/NPC/design-review.md: its Must Fix 1 (a candidate about a percept",
-        "at": "2026-12-10T18:46:09Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     }
   },
@@ -175,11 +175,15 @@
     {
       "task": "Address the NPC design review at .orchestrate/evidence/NPC/design-review.md: its Must Fix 1 (a candidate about a percept of a place has no identity, so its routine restarts at every scoring) and the Suggestions you judge worthwhile. Keep every work package parked; the owner approves the game AI design first.",
       "at": "2026-12-10T18:46:09Z"
+    },
+    {
+      "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has said: fold this round in, then approve the game AI base and unpark its work.\n\nRead the six reports in tmp/sdk-dogfood-ai-3/<game>/REPORT.md (colony-2d, horde-coop-3d, racer-online, stealth-3d, town-life-3d, wildlife-3d), each with its game code beside it. Round two is in tmp/sdk-dogfood-ai-2/. All six scored 7/10, said the boundary is right and would lock the base. Round two's fixes (course wants, percept targets, the overlay lane, exit steps) are what the games praised most. What remains is mostly unwritten contracts at the edges. These recur:\n- how a routine ends: what RoutineEnded carries, the shapes of .on_end and emit_with and what read-only step functions receive, endings on despawn, clearing what a routine was about from memory, and a value a routine's steps share (5 of 6);\n- a door as one solid entity that is also the nav gate, with gate state that can change at run time and is readable (4 of 6; round two's S8, still open);\n- game time: durations in a game clock with a rate, and game speed (1x/2x/3x by stepping more ticks) (3 of 6);\n- a player's character as a full body: steering answers for bots, being held or led by rules or another body, and routines whose steps don't move it (3 of 6).\nSingle-game asks worth judging: the Dormant tier carrying on choices and routines (town); custom senses in the sense pass (wildlife scent); the course group's game inputs: racing line source, pace scale, line bias (racer); a routine claiming one spot while it fetches from another, and partial pick-up (colony); hearing along the mesh (stealth). Seat count (decision 64) is out of scope here.\n\nJudge each finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer the rest, with a sentence why. Keep the common case small: a default character should still be one line. Record what changed and what was rejected where the owner can read it in one sitting. Don't unpark any work package yourself; the lead does that after the design reviews pass.",
+      "at": "2026-12-10T22:08:47Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T18:46:09Z"
+    "at": "2026-12-10T22:08:47Z"
   },
   "design_history": [
     {

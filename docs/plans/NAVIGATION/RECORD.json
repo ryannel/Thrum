@@ -81,12 +81,12 @@
       "ends_stretch": true
     },
     "WP7": {
-      "definitions": "64bff00aae567fa2cd0080bc48d72250dcd43a04ab4f5b2df3fc60f5c790a1cb",
+      "definitions": "adf36ce64fb087ac812613fdaca93b4aede589dd637a131601ee6545907c177a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must ",
-        "at": "2026-12-10T18:32:03Z"
+        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
+        "at": "2026-12-10T22:08:47Z"
       }
     }
   },
@@ -126,11 +126,15 @@
     {
       "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-10T18:32:03Z"
+    },
+    {
+      "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has said: fold this round in, then approve the game AI base and unpark its work.\n\nRead the six reports in tmp/sdk-dogfood-ai-3/<game>/REPORT.md (colony-2d, horde-coop-3d, racer-online, stealth-3d, town-life-3d, wildlife-3d), each with its game code beside it. Round two is in tmp/sdk-dogfood-ai-2/. All six scored 7/10, said the boundary is right and would lock the base. Round two's fixes (course wants, percept targets, the overlay lane, exit steps) are what the games praised most. What remains is mostly unwritten contracts at the edges. These recur:\n- how a routine ends: what RoutineEnded carries, the shapes of .on_end and emit_with and what read-only step functions receive, endings on despawn, clearing what a routine was about from memory, and a value a routine's steps share (5 of 6);\n- a door as one solid entity that is also the nav gate, with gate state that can change at run time and is readable (4 of 6; round two's S8, still open);\n- game time: durations in a game clock with a rate, and game speed (1x/2x/3x by stepping more ticks) (3 of 6);\n- a player's character as a full body: steering answers for bots, being held or led by rules or another body, and routines whose steps don't move it (3 of 6).\nSingle-game asks worth judging: the Dormant tier carrying on choices and routines (town); custom senses in the sense pass (wildlife scent); the course group's game inputs: racing line source, pace scale, line bias (racer); a routine claiming one spot while it fetches from another, and partial pick-up (colony); hearing along the mesh (stealth). Seat count (decision 64) is out of scope here.\n\nJudge each finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer the rest, with a sentence why. Keep the common case small: a default character should still be one line. Record what changed and what was rejected where the owner can read it in one sitting. Don't unpark any work package yourself; the lead does that after the design reviews pass.",
+      "at": "2026-12-10T22:08:47Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T18:32:03Z"
+    "at": "2026-12-10T22:08:47Z"
   },
   "design_history": [
     {
