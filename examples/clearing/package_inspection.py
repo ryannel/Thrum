@@ -49,8 +49,9 @@ def packet(kind, source, output):
         path.write_bytes(gzip.compress(raw, 4, mtime=0))
         records[name].append({**row, "payload": path.name, "elapsed_ms": elapsed,
                               "sha256": hashlib.sha256(raw).hexdigest()})
-    fixed = {f"{shot}-fixed" for shot in ("side", "silhouette", "mirror", "departure", "arrival")}
-    realtime = {f"{shot}-realtime" for shot in ("side", "silhouette", "mirror", "arrival")}
+    # The takes of `TAKES` in src/inspection.rs and of scripts/check_mirror_browser.mjs.
+    fixed = {f"{shot}-fixed" for shot in ("side", "silhouette", "above", "stop", "turn", "mirror")}
+    realtime = {f"{shot}-realtime" for shot in ("side", "silhouette", "above", "mirror")}
     assert set(records) == fixed | realtime and all(len(rows) >= 13 for rows in records.values())
     for name, rows in records.items():
         folder = output / name
@@ -58,8 +59,7 @@ def packet(kind, source, output):
         if name.endswith("-realtime"):
             encode(folder, rows)
         else:
-            checkpoints = range(len(rows)) if name in {"departure-fixed", "arrival-fixed"} else [0, 3, 6, 9, 12, *range(13, len(rows))]
-            for i in checkpoints:
+            for i in range(len(rows)):
                 convert(gzip.decompress((folder / rows[i]["payload"]).read_bytes()), folder / f"{i:03}.png")
     if kind == "metal":
         (output / "adapter.txt").write_text((source / "adapter.txt").read_text())

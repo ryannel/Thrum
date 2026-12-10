@@ -10,6 +10,8 @@ pub(crate) struct Resident {
     pub(crate) vertices: wgpu::Buffer,
     pub(crate) indices: wgpu::Buffer,
     pub(crate) count: u32,
+    /// The locomotion set admitted for the skeleton, for placements posed from committed motion.
+    pub(crate) locomotion: Option<Arc<thrum_animation::Locomotion>>,
 }
 
 struct Stream(Arc<SkinnedProduct>, bool);
@@ -30,6 +32,7 @@ impl Resident {
         device: &wgpu::Device,
         plan: &mut StagingPlan,
         product: SkinnedProduct,
+        locomotion: Option<Arc<thrum_animation::Locomotion>>,
     ) -> Result<Self, &'static str> {
         let product = Arc::new(product);
         let count =
@@ -66,6 +69,7 @@ impl Resident {
             vertices,
             indices,
             count,
+            locomotion,
         })
     }
 }

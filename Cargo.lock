@@ -3484,6 +3484,7 @@ dependencies = [
  "glam",
  "half",
  "pollster",
+ "thrum-animation",
  "thrum-asset",
  "thrum-cook",
  "thrum-core",

@@ -48,17 +48,12 @@ pub(super) fn run(output: &Path) -> Outcome {
             byte_allowance: 32 * 1024 * 1024,
         },
     )?;
-    for (shot, name, start) in [
-        (0, "side", Some(0.0)),
-        (1, "silhouette", Some(0.0)),
-        (2, "mirror", Some(0.0)),
-        (0, "departure", None),
-        (0, "arrival", Some(8.7)),
-    ] {
-        let directory = output.join(format!("{name}-fixed"));
+    for take in TAKES {
+        let directory = output.join(format!("{}-fixed", take.name));
         fs::create_dir(&directory)?;
         let mut ledger = ledger(&directory)?;
-        for (frame, time) in fixed_samples(name).into_iter().enumerate() {
+        let shot = take.shot;
+        for (frame, time) in take.fixed().into_iter().enumerate() {
             parameters(&mut scene, shot, time)?;
             let requested = Instant::now();
             while !scene.step()?.submitted {
@@ -78,14 +73,14 @@ pub(super) fn run(output: &Path) -> Outcome {
             )?;
             scene.recycle(image);
         }
-        if let Some(start) = start {
+        if let Some((start, seconds)) = take.realtime {
             realtime(
                 &mut scene,
                 &device,
                 &stats,
-                &output.join(format!("{name}-realtime")),
+                &output.join(format!("{}-realtime", take.name)),
                 shot,
-                start,
+                (start, seconds),
             )?;
         }
     }
@@ -120,19 +115,82 @@ fn warm(scene: &mut Scene, device: &wgpu::Device, stats: &Mutex<CookedStats>) ->
     Ok(())
 }
 
-fn fixed_samples(shot: &str) -> Vec<f32> {
-    let (start, step) = match shot {
-        "mirror" => (0.0, 0.1),
-        "departure" => (0.65, 0.125),
-        "arrival" => (9.55, 0.15),
-        _ => (2.4, 0.1),
-    };
-    let mut samples: Vec<_> = (0..=12).map(|i| start + i as f32 * step).collect();
-    if matches!(shot, "side" | "silhouette") {
-        samples.extend([0.0, 0.35, 7.3, 10.1]);
-    }
-    samples
+/// One inspection take: a shot, 13 fixed samples from `start` every `step` seconds of the
+/// routes and the moments in `extra`, then optionally a realtime run from a start for a length.
+/// `scripts/check_mirror_browser.mjs` takes the same list in Chrome.
+struct Take {
+    name: &'static str,
+    shot: usize,
+    start: f32,
+    step: f32,
+    extra: &'static [f32],
+    realtime: Option<(f32, f32)>,
 }
+
+impl Take {
+    #[expect(clippy::cast_precision_loss, reason = "13 samples")]
+    fn fixed(&self) -> Vec<f32> {
+        let mut samples: Vec<_> = (0..=12)
+            .map(|i| self.start + i as f32 * self.step)
+            .collect();
+        samples.extend(self.extra);
+        samples
+    }
+}
+
+/// Side: the whole route in realtime, and walk to trot fixed. Silhouette: the first steps from
+/// standing. Above: the arc, then each turn on the spot. Stop: slowing and settling. Mirror:
+/// FAUNA's reflection witness as it was.
+const TAKES: [Take; 6] = [
+    Take {
+        name: "side",
+        shot: 0,
+        start: 5.6,
+        step: 0.1,
+        extra: &[0.8, 2.0, 3.2, 8.6, 11.2, 14.4, 16.8, 20.0, 22.6],
+        realtime: Some((0.5, 22.0)),
+    },
+    Take {
+        name: "silhouette",
+        shot: 1,
+        start: 1.4,
+        step: 0.12,
+        extra: &[4.0, 6.4, 11.0],
+        realtime: Some((1.0, 8.0)),
+    },
+    Take {
+        name: "above",
+        shot: 4,
+        start: 9.8,
+        step: 0.25,
+        extra: &[2.6, 6.2, 16.2, 17.0, 19.4, 20.2],
+        realtime: Some((9.5, 12.5)),
+    },
+    Take {
+        name: "stop",
+        shot: 0,
+        start: 12.4,
+        step: 0.15,
+        extra: &[],
+        realtime: None,
+    },
+    Take {
+        name: "turn",
+        shot: 4,
+        start: 15.6,
+        step: 0.35,
+        extra: &[],
+        realtime: None,
+    },
+    Take {
+        name: "mirror",
+        shot: 2,
+        start: 0.0,
+        step: 0.1,
+        extra: &[],
+        realtime: Some((0.0, 4.1)),
+    },
+];
 
 fn realtime(
     scene: &mut Scene,
@@ -140,7 +198,7 @@ fn realtime(
     stats: &Mutex<CookedStats>,
     directory: &Path,
     shot: usize,
-    start: f32,
+    (start, seconds): (f32, f32),
 ) -> Outcome {
     fs::create_dir(directory)?;
     let mut ledger = ledger(directory)?;
@@ -170,7 +228,7 @@ fn realtime(
         }
         // Preserve the actual elapsed samples. Under contention, keep observing
         // complete loops before invoking the minimum visual coverage guard.
-        if (elapsed >= 4.1 && count >= 18) || elapsed >= 8.2 {
+        if (elapsed >= seconds && count >= 18) || elapsed >= 2.0 * seconds {
             break;
         }
     }
@@ -246,7 +304,7 @@ fn ledger(directory: &Path) -> std::io::Result<BufWriter<File>> {
     let mut ledger = BufWriter::new(File::create(directory.join("frames.csv"))?);
     writeln!(
         ledger,
-        "file,opportunity,scenario_seconds,skipped,submission,tick,alpha,submitted_elapsed_ns,main,secondary,secondary_only,sampled_joints,palette_bytes"
+        "file,opportunity,scenario_seconds,skipped,submission,tick,alpha,submitted_elapsed_ns,main,secondary,secondary_only,sampled_joints,palette_bytes,locomotion_poses,legs_solved"
     )?;
     Ok(ledger)
 }
@@ -264,7 +322,7 @@ fn save(
     fs::write(directory.join(&file), &image.rgba)?;
     writeln!(
         ledger,
-        "{file},{index},{time},{skipped},{},{},{},{},{},{},{},{},{}",
+        "{file},{index},{time},{skipped},{},{},{},{},{},{},{},{},{},{},{}",
         image.sample.submission_order,
         image.sample.tick,
         image.sample.presentation_alpha,
@@ -274,6 +332,8 @@ fn save(
         animation.secondary_only_instances,
         animation.sampled_joints,
         animation.palette_bytes,
+        animation.locomotion_poses,
+        animation.legs_solved,
     )?;
     Ok(())
 }

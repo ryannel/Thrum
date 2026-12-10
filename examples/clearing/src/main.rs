@@ -19,8 +19,15 @@ use thrum_asset_gpu::CookedStats;
 mod inspection;
 
 mod gait;
+mod route;
 
-use gait::{MIRROR_X, gait};
+use gait::{MIRROR_X, mirror};
+use route::{ROUTE_SECONDS, Route, TICK_RATE, tick_at};
+
+/// The cooked locomotion set both fixture animals play.
+const LOCOMOTION: &str = "roe/locomotion";
+/// Seconds a played scenario stands still at the end of the routes before it starts again.
+const REST_SECONDS: f32 = 2.0;
 
 #[cfg_attr(
     target_os = "macos",
@@ -58,61 +65,74 @@ type Built = (SkyGame, Arc<Mutex<CookedStats>>);
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "the shot slider admits only finite integers from 0 to 3"
+    reason = "the shot slider admits only finite integers from 0 to 4"
 )]
 fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     let mut controls = Controls::new();
     let side = controls
         .slider(
             "clearing.shot",
-            "View (side, silhouette, mirror, far)",
-            0.0..=3.0,
+            "View (side, silhouette, mirror, far, above)",
+            0.0..=4.0,
         )
         .default(0.0)
         .step(1.0)
         .add()?;
     let time = controls
-        .slider("clearing.sample", "Fixed sample (-1 plays)", -1.0..=20.0)
+        .slider(
+            "clearing.sample",
+            "Fixed sample (-1 plays)",
+            -1.0..=ROUTE_SECONDS,
+        )
         .default(-1.0)
         .add()?;
     let state = Arc::new(ControlState::default());
     let control = Arc::clone(&state);
-    let game = SkyGame::new(controls, camera(Shot::Side), move |c, sky| {
+    let game = SkyGame::new(controls, fixed_camera(Shot::Far), move |c, sky| {
         let shot = Shot::from_index(c.get(side).round() as u32);
-        sky.camera = camera(shot);
         sky.sun_elevation_degrees = if shot == Shot::Silhouette { 7.0 } else { 41.0 };
         sky.sun_azimuth_degrees = if shot == Shot::Silhouette { 8.0 } else { 145.0 };
         control.time.store(c.get(time).to_bits(), Ordering::Relaxed);
         control.shot.store(shot.index(), Ordering::Relaxed);
     })
     .with_ground(None)
-    .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;
-    let skins = [0, 1]
-        .into_iter()
-        .map(|animal| {
-            let geometry = MeshPlacement::new("roe/skin", "coat").material(CookedMaterial {
-                base_colour: if animal == 0 {
-                    [1.0, 1.0, 1.0, 1.0]
-                } else {
-                    [0.81, 0.78, 0.70, 1.0]
-                },
-                roughness: 0.82,
-                metalness: 0.0,
-            });
+    .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
+    let routes = [Route::new(0), Route::new(1)];
+    let mut skins: Vec<SkinnedPlacement> = routes
+        .iter()
+        .enumerate()
+        .map(|(animal, route)| {
             let state = Arc::clone(&state);
-            SkinnedPlacement::new(geometry, "roe/skeleton", "roe/clip").driven_by(move |clock| {
-                let shot = Shot::from_index(state.shot.load(Ordering::Relaxed));
-                let fixed = f32::from_bits(state.time.load(Ordering::Relaxed));
-                let seconds = if fixed >= 0.0 {
-                    fixed
-                } else {
-                    (clock.tick as f32 + clock.alpha) * clock.tick_duration.as_secs_f32()
-                };
-                gait(seconds, animal, shot == Shot::Mirror)
-            })
+            let route = route.clone();
+            SkinnedPlacement::new(coat(animal), "roe/skeleton", "roe/clip")
+                .moved_by(LOCOMOTION, animal as u64 + 1, 0, move |tick| route.at(tick))
+                .presented_at(move |time| state.presented(time.tick, time.alpha))
         })
         .collect();
+    let witness = Arc::clone(&state);
+    skins.push(
+        SkinnedPlacement::new(coat(1), "roe/skeleton", "roe/clip").driven_by(move |clock| {
+            let shown = Shot::from_index(witness.shot.load(Ordering::Relaxed)) == Shot::Mirror;
+            let fixed = f32::from_bits(witness.time.load(Ordering::Relaxed));
+            let seconds = if fixed >= 0.0 {
+                fixed
+            } else {
+                (clock.tick as f32 + clock.alpha) * clock.tick_duration.as_secs_f32()
+            };
+            mirror(seconds, shown)
+        }),
+    );
     let (game, stats) = game.with_skinned_meshes(landscape(), skins, isolate_skin_draw)?;
+    let follow = Arc::clone(&state);
+    let game = game.with_endpoint_camera(move |source, alpha| {
+        let shot = Shot::from_index(follow.shot.load(Ordering::Relaxed));
+        let (tick, alpha) = follow.presented(source.tick, alpha);
+        let [a, b] = [&routes[0], &routes[1]].map(|r| r.presented(tick, alpha));
+        camera(
+            shot,
+            [f32::midpoint(a[0], b[0]), 0.0, f32::midpoint(a[2], b[2])],
+        )
+    });
     let pool = Pool::new(PoolPlane {
         level: 0.0,
         min: [MIRROR_X - 3.1, -3.1],
@@ -123,6 +143,18 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
         game.with_contribution(Box::new(pool), || ContentStatus::Drawn(1)),
         stats,
     ))
+}
+
+fn coat(animal: usize) -> MeshPlacement {
+    MeshPlacement::new("roe/skin", "coat").material(CookedMaterial {
+        base_colour: if animal == 0 {
+            [1.0, 1.0, 1.0, 1.0]
+        } else {
+            [0.81, 0.78, 0.70, 1.0]
+        },
+        roughness: 0.82,
+        metalness: 0.0,
+    })
 }
 
 struct ControlState {
@@ -139,12 +171,31 @@ impl Default for ControlState {
     }
 }
 
+impl ControlState {
+    /// The published tick and fraction of the routes shown: the fixed sample when one is set,
+    /// otherwise the world's own, starting the routes again after each rest.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a short positive scenario length in ticks"
+    )]
+    fn presented(&self, tick: u64, alpha: f32) -> (u64, f32) {
+        let fixed = f32::from_bits(self.time.load(Ordering::Relaxed));
+        if fixed >= 0.0 {
+            return tick_at(fixed);
+        }
+        let period = ((ROUTE_SECONDS + REST_SECONDS) * TICK_RATE) as u64;
+        (tick % period, alpha)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Shot {
     Side,
     Silhouette,
     Mirror,
     Far,
+    Above,
 }
 
 impl Shot {
@@ -154,6 +205,7 @@ impl Shot {
             Self::Silhouette => 1,
             Self::Mirror => 2,
             Self::Far => 3,
+            Self::Above => 4,
         }
     }
 
@@ -162,19 +214,34 @@ impl Shot {
             1 => Self::Silhouette,
             2 => Self::Mirror,
             3 => Self::Far,
+            4 => Self::Above,
             _ => Self::Side,
         }
     }
 }
 
-fn camera(shot: Shot) -> Camera {
+/// The camera of `shot`, following the animals' midpoint `centre` on the floor where it moves.
+fn camera(shot: Shot, centre: [f32; 3]) -> Camera {
+    let at = |eye: [f32; 3], target: [f32; 3], fov: f32| {
+        Camera::look_at(
+            [centre[0] + eye[0], eye[1], centre[2] + eye[2]],
+            [centre[0] + target[0], target[1], centre[2] + target[2]],
+            fov,
+        )
+    };
     match shot {
-        Shot::Mirror => {
-            Camera::look_at([MIRROR_X, 4.0, 0.13], [MIRROR_X + 0.15, -3.94, -4.18], 31.0)
-        }
-        Shot::Silhouette => Camera::look_at([-0.78, 0.42, 7.98], [-0.73, 0.81, 0.9], 41.0),
-        Shot::Far => Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0),
-        Shot::Side => Camera::look_at([-0.68, 1.52, 7.2], [-0.62, 0.79, 0.25], 39.0),
+        Shot::Side => at([0.0, 1.45, 7.6], [0.0, 0.62, 0.0], 39.0),
+        Shot::Silhouette => at([0.0, 0.42, 7.9], [0.0, 0.8, 0.0], 41.0),
+        Shot::Above => at([0.0, 9.0, 0.9], [0.0, 0.0, 0.0], 42.0),
+        Shot::Mirror | Shot::Far => fixed_camera(shot),
+    }
+}
+
+fn fixed_camera(shot: Shot) -> Camera {
+    if shot == Shot::Mirror {
+        Camera::look_at([MIRROR_X, 4.0, 0.13], [MIRROR_X + 0.15, -3.94, -4.18], 31.0)
+    } else {
+        Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0)
     }
 }
 

@@ -31,10 +31,11 @@ pub(crate) fn run(output: &Path) -> Outcome {
         let mut out = BufWriter::new(File::create(output.join(format!("{name}.csv")))?);
         writeln!(
             out,
-            "sample,seconds,submission,instances,joints,sampled_joints,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns"
+            "sample,seconds,submission,instances,joints,sampled_joints,locomotion_poses,legs_solved,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns"
         )?;
         for sample in 0..72 {
-            let time = 2.4 + sample as f32 / 60.0;
+            // Both animals quicken from walk to trot through this second.
+            let time = 5.4 + sample as f32 / 60.0;
             parameters(&mut scene, shot, time)?;
             let start = Instant::now();
             while !scene.step()?.submitted {
@@ -65,10 +66,12 @@ pub(crate) fn run(output: &Path) -> Outcome {
             }
             writeln!(
                 out,
-                "{sample},{time},{order},{},{},{},{},{},{duration}",
+                "{sample},{time},{order},{},{},{},{},{},{},{},{duration}",
                 animation.instances,
                 animation.joints,
                 animation.sampled_joints,
+                animation.locomotion_poses,
+                animation.legs_solved,
                 animation.cpu_time.as_nanos(),
                 animation.palette_bytes,
             )?;

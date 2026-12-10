@@ -151,8 +151,8 @@ try {
     }
     return exporter.receive(request, response);
   });
-  const runArm = async (name, initial, motion) => {
-    const plan = { name, initial, motion, duration: clearing ? 4100 : 2850, upload: receiver.origin, ordinal: results.records.length };
+  const runArm = async (name, initial, motion, length) => {
+    const plan = { name, initial, motion, duration: length ?? (clearing ? 4100 : 2850), upload: receiver.origin, ordinal: results.records.length };
     return evaluate(`(async ({name, initial, motion, duration, upload, ordinal}) => {
       mirrorManual = true;
       const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -223,19 +223,23 @@ try {
     })(${JSON.stringify(plan)})`);
   };
   if (clearing) {
-    for (const [shot, name, start, step, realtimeStart] of [
-      [0, 'side', 2.4, 0.1, 0], [1, 'silhouette', 2.4, 0.1, 0],
-      [2, 'mirror', 0, 0.1, 0], [0, 'departure', 0.65, 0.125, null],
-      [0, 'arrival', 9.55, 0.15, 8.7],
+    // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
+    // from a start every step, extra moments, then a realtime run from a start for its seconds.
+    for (const [shot, name, start, step, extra, realtime] of [
+      [0, 'side', 5.6, 0.1, [0.8, 2.0, 3.2, 8.6, 11.2, 14.4, 16.8, 20.0, 22.6], [0.5, 22.0]],
+      [1, 'silhouette', 1.4, 0.12, [4.0, 6.4, 11.0], [1.0, 8.0]],
+      [4, 'above', 9.8, 0.25, [2.6, 6.2, 16.2, 17.0, 19.4, 20.2], [9.5, 12.5]],
+      [0, 'stop', 12.4, 0.15, [], null],
+      [4, 'turn', 15.6, 0.35, [], null],
+      [2, 'mirror', 0, 0.1, [], [0, 4.1]],
     ]) {
-      const fixed = Array.from({length: 13}, (_, i) => start + i * step);
-      if (name === 'side' || name === 'silhouette') fixed.push(0, 0.35, 7.3, 10.1);
+      const fixed = [...Array.from({length: 13}, (_, i) => start + i * step), ...extra];
       const params = time => ({'clearing.shot': shot, 'clearing.sample': time});
       for (const [index, time] of fixed.entries()) {
         assert.equal(await runArm(`${name}-fixed-${String(index).padStart(2, '0')}`, params(time)), 1);
       }
-      if (realtimeStart !== null) {
-        assert(await runArm(`${name}-realtime`, params(realtimeStart), 'gait') >= 12, `incomplete ${name} motion`);
+      if (realtime !== null) {
+        assert(await runArm(`${name}-realtime`, params(realtime[0]), 'gait', realtime[1] * 1000) >= 12, `incomplete ${name} motion`);
       }
     }
   } else for (const [hour, elevation, azimuth] of [['noon', 51, 130], ['dusk', -5, 262]]) {

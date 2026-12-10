@@ -13,7 +13,7 @@ use thrum_render::{
     runtime::DeviceSite,
 };
 
-use super::{AnimationStats, SkinnedPlacement, resident::Resident};
+use super::{AnimationSample, AnimationStats, SkinnedPlacement, resident::Resident};
 
 const LABEL: &str = "cooked skin";
 pub(crate) const COST_PASS: &str = "skinned draw";
@@ -340,6 +340,16 @@ impl Visible {
     }
 }
 
+/// The published tick and fraction `locomoted` shows on `frame`.
+fn presented(locomoted: &super::Locomoted, frame: &ContributionFrame) -> (u64, f32) {
+    locomoted
+        .clock
+        .as_ref()
+        .map_or((frame.time.tick, frame.time.alpha), |clock| {
+            clock(frame.time)
+        })
+}
+
 fn in_frustum(matrix: [[f32; 4]; 4], centre: Vec3, r: f32) -> bool {
     let rows = Mat4::from_cols_array_2d(&matrix)
         .transpose()
@@ -360,6 +370,17 @@ struct PoseKey {
     blend_bits: u32,
     reach: [Option<[u32; 9]>; crate::MAX_LIMB_REACHES],
     model_bits: Option<[u32; 16]>,
+    /// Published tick and presentation fraction of a pose from committed motion.
+    motion: Option<(u64, u32)>,
+}
+
+type Committed = Box<dyn Fn(u64) -> thrum_animation::Published + Send + Sync>;
+
+/// A placement posed from committed motion: its body and the pose storage it samples into.
+#[derive(Default)]
+struct Moved {
+    animator: Option<(thrum_animation::Animator<Committed>, u32)>,
+    pose: thrum_animation::Pose,
 }
 
 #[derive(Default)]
@@ -379,6 +400,7 @@ struct Poses {
     upload: Vec<PaletteJoint>,
     uploaded_key: Option<(PoseKey, PoseKey)>,
     header: Option<Header>,
+    moved: Moved,
 }
 
 pub(crate) struct Instance {
@@ -459,7 +481,24 @@ impl Instance {
         self.visible.set(Visible::default());
         self.caster.set(None);
         let product = &self.resident.product;
-        let sample = self.placement.sample(frame.time, product.clip().duration());
+        let locomotion = self
+            .placement
+            .locomoted
+            .as_ref()
+            .zip(self.resident.locomotion.as_ref());
+        let sample = match locomotion {
+            Some((locomoted, locomotion)) => {
+                let mut poses = self.poses.borrow_mut();
+                let shown = self.moved(&mut poses.moved, locomoted, locomotion, frame);
+                drop(poses);
+                AnimationSample {
+                    translation: shown.position.into(),
+                    rotation: shown.rotation().to_array(),
+                    ..AnimationSample::default()
+                }
+            }
+            None => self.placement.sample(frame.time, product.clip().duration()),
+        };
         let delta = Vec3::from(sample.translation);
         let rot = Quat::from_array(sample.rotation);
         if !sample.active
@@ -476,7 +515,7 @@ impl Instance {
         }
         let model = sample.model(self.base_model);
         let reaches = sample.reach.iter().any(Option::is_some);
-        let reach_margin = if reaches {
+        let reach_margin = if reaches || locomotion.is_some() {
             thrum_asset::animation::MAX_REACH_CORRECTION + thrum_asset::animation::MAX_BODY_DROP
         } else {
             0.0
@@ -535,7 +574,10 @@ impl Instance {
         };
         let mut poses = self.poses.borrow_mut();
         let Poses {
-            current, global, ..
+            current,
+            global,
+            moved,
+            ..
         } = &mut *poses;
         let key = PoseKey {
             clip_index: sample.clip_index,
@@ -554,8 +596,38 @@ impl Instance {
             } else {
                 Some(model.to_cols_array().map(f32::to_bits))
             },
+            motion: locomotion.map(|(locomoted, _)| {
+                let (tick, alpha) = presented(locomoted, frame);
+                (tick, alpha.to_bits())
+            }),
         };
-        if current.key != Some(key) {
+        if locomotion.is_some() {
+            if current.key != Some(key)
+                && let Some((animator, _)) = moved.animator.as_mut()
+                && let Some((tick, alpha)) = key.motion
+            {
+                // The one locomotion pose of this sample, at the tick the body was brought to.
+                let joints = product.skeleton().joints();
+                let (_, report) = animator.sample(tick, f32::from_bits(alpha), &mut moved.pose);
+                stats.locomotion_poses += report.locomotion_poses as usize;
+                stats.legs_solved += report.legs_solved as usize;
+                current.palette.clear();
+                current
+                    .palette
+                    .extend(
+                        moved
+                            .pose
+                            .model
+                            .iter()
+                            .zip(joints.iter())
+                            .map(|(global, joint)| {
+                                *global * Mat4::from_cols_array_2d(&joint.inverse_bind)
+                            }),
+                    );
+                current.key = Some(key);
+                stats.sampled_joints += current.palette.len();
+            }
+        } else if current.key != Some(key) {
             if let Some((from_clip, from_seconds, from_loop)) = blend_from {
                 product.sample_clips(
                     from_clip,
@@ -592,6 +664,40 @@ impl Instance {
             visible.main && !frame.history_reset,
             stats,
         );
+    }
+
+    /// Bring the placement's body to the frame's tick and return the committed transform it is
+    /// drawn with. The body is made on first use, and again if the tick length changes.
+    fn moved(
+        &self,
+        moved: &mut Moved,
+        locomoted: &super::Locomoted,
+        locomotion: &Arc<thrum_animation::Locomotion>,
+        frame: &ContributionFrame,
+    ) -> thrum_animation::Published {
+        let dt = frame.time.tick_duration.as_secs_f32();
+        if moved
+            .animator
+            .as_ref()
+            .is_none_or(|(_, bits)| *bits != dt.to_bits())
+        {
+            let committed = Arc::clone(&locomoted.committed);
+            let source: Committed = Box::new(move |tick| committed(tick));
+            moved.animator = Some((
+                thrum_animation::Animator::new(
+                    Arc::clone(locomotion),
+                    locomoted.entity,
+                    self.base_model,
+                    dt,
+                    locomoted.start,
+                    source,
+                ),
+                dt.to_bits(),
+            ));
+        }
+        let (animator, _) = moved.animator.as_mut().expect("made above");
+        let (tick, alpha) = presented(locomoted, frame);
+        animator.at(tick + 1).presented(alpha)
     }
 
     fn upload(

@@ -49,6 +49,12 @@ impl Published {
         Self { position, yaw }
     }
 
+    /// A transform at `position`, given as an array, facing `yaw`.
+    #[must_use]
+    pub const fn at(position: [f32; 3], yaw: f32) -> Self {
+        Self::new(Vec3::from_array(position), yaw)
+    }
+
     /// The transform the entity is drawn with, on a placement whose own transform is `base`.
     /// It matches the skinned draw's model: base translation plus position, then yaw about the
     /// placement origin, then the base's rotation and scale.

@@ -2,6 +2,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use thrum_animation::Published;
 use thrum_asset::animation::{LimbReach, SkinnedProduct};
 use thrum_render::contribution::EffectTime;
 
@@ -147,6 +148,26 @@ impl Default for AnimationSample {
 
 type Driver = Arc<dyn Fn(EffectTime) -> AnimationSample + Send + Sync>;
 
+/// The committed transform of an entity at a published tick.
+pub(crate) type CommittedSource = Arc<dyn Fn(u64) -> Published + Send + Sync>;
+
+/// A placement posed by `thrum-animation` from the motion the world committed for its entity.
+#[derive(Clone)]
+pub(crate) struct Locomoted {
+    /// Cooked locomotion set bound to the placement's skeleton.
+    pub(crate) set: String,
+    /// Entity identity: keys the body's phase offset.
+    pub(crate) entity: u64,
+    /// First published tick the source gives.
+    pub(crate) start: u64,
+    pub(crate) committed: CommittedSource,
+    /// The published tick and fraction a frame presents, when not the frame's own.
+    pub(crate) clock: Option<PresentedClock>,
+}
+
+/// The published tick and presentation fraction a frame shows.
+pub(crate) type PresentedClock = Arc<dyn Fn(EffectTime) -> (u64, f32) + Send + Sync>;
+
 /// A skin, its material/transform and a per-instance pose source.
 #[derive(Clone)]
 pub struct SkinnedPlacement {
@@ -155,6 +176,7 @@ pub struct SkinnedPlacement {
     pub(crate) clip: String,
     pub(crate) extra_clips: Vec<String>,
     driver: Option<Driver>,
+    pub(crate) locomoted: Option<Locomoted>,
     /// Beyond this distance, hold the sampled clip pose between 12 Hz updates.
     /// The world transform still follows the presentation sample every frame.
     pub far_distance: f32,
@@ -187,6 +209,7 @@ impl SkinnedPlacement {
             clip: clip.into(),
             extra_clips: Vec::new(),
             driver: None,
+            locomoted: None,
             far_distance: 32.0,
         }
     }
@@ -213,6 +236,45 @@ impl SkinnedPlacement {
         driver: impl Fn(EffectTime) -> AnimationSample + Send + Sync + 'static,
     ) -> Self {
         self.driver = Some(Arc::new(driver));
+        self
+    }
+
+    /// Pose the placement from the motion the world committed for `entity`: `committed(tick)` is
+    /// its transform at each published tick from `start`. The cooked locomotion set `set` plays
+    /// one gait at a time by achieved distance and heading, holds planted feet and solves legs
+    /// (ANIMATION mechanisms 1 to 3). The pose never moves the entity: it is drawn at the
+    /// committed transform interpolated at the presentation fraction. Replaces any driver.
+    #[must_use]
+    pub fn moved_by(
+        mut self,
+        set: impl Into<String>,
+        entity: u64,
+        start: u64,
+        committed: impl Fn(u64) -> Published + Send + Sync + 'static,
+    ) -> Self {
+        self.driver = None;
+        self.locomoted = Some(Locomoted {
+            set: set.into(),
+            entity,
+            start,
+            committed: Arc::new(committed),
+            clock: None,
+        });
+        self
+    }
+
+    /// Present a placement posed from committed motion at the published tick and fraction
+    /// `clock` gives for each frame, such as a fixed capture that scrubs to a moment. The pose
+    /// is the same function of that tick and fraction as in a straight run. No effect without
+    /// [`SkinnedPlacement::moved_by`].
+    #[must_use]
+    pub fn presented_at(
+        mut self,
+        clock: impl Fn(EffectTime) -> (u64, f32) + Send + Sync + 'static,
+    ) -> Self {
+        if let Some(locomoted) = &mut self.locomoted {
+            locomoted.clock = Some(Arc::new(clock));
+        }
         self
     }
 
@@ -256,4 +318,9 @@ pub struct AnimationStats {
     pub secondary_instances: usize,
     /// Instances selected exclusively by a secondary view.
     pub secondary_only_instances: usize,
+    /// Locomotion poses evaluated for instances posed from committed motion: one for each
+    /// such instance sampled.
+    pub locomotion_poses: usize,
+    /// Legs solved to a planted or releasing foot.
+    pub legs_solved: usize,
 }

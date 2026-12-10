@@ -28,6 +28,7 @@ half = { version = "2.7.1", default-features = false }
 [dependencies]
 bytemuck = { version = "1.25.2", features = ["derive"] }
 glam = { version = "0.33.12", default-features = false, features = ["std"] }
+thrum-animation = { version = "=0.1.0", path = "../thrum-animation" }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
 thrum-render = { version = "=0.1.0", path = "../thrum-render" }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }

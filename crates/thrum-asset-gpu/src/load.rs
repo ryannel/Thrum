@@ -21,7 +21,7 @@ use thrum_asset::{AssetStore, HeadWatcher, Manifest};
 use crate::CookedSource;
 use crate::mesh_upload::MeshUpload;
 use crate::skin::resident::Resident as SkinResident;
-use thrum_asset::animation::{Clip, Skeleton, Skin, SkinnedProduct};
+use thrum_asset::animation::{Clip, LocomotionSet, Skeleton, Skin, SkinnedProduct};
 
 type SkinHashes = Vec<ContentHash>;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1056,6 +1056,10 @@ impl Loader {
             for extra in &placement.extra_clips {
                 hashes.push(hash(extra, ProductKind::AnimationClip, portable)?);
             }
+            let clips_end = hashes.len();
+            if let Some(locomoted) = &placement.locomoted {
+                hashes.push(hash(&locomoted.set, ProductKind::LocomotionSet, portable)?);
+            }
             let resident = if let Some(resident) =
                 skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))
             {
@@ -1065,14 +1069,27 @@ impl Loader {
                 let assembled = (|| {
                     let skeleton = Skeleton::open(product(&hashes[0])?)?;
                     let skin = Skin::open(product(&hashes[1])?)?;
-                    let mut clips = Vec::with_capacity(hashes.len() - 2);
-                    for clip_hash in &hashes[2..] {
+                    let mut clips = Vec::with_capacity(clips_end - 2);
+                    for clip_hash in &hashes[2..clips_end] {
                         clips.push(Clip::open(product(clip_hash)?)?);
                     }
-                    SkinnedProduct::with_clips(skeleton, skin, clips)
+                    let locomotion = hashes[clips_end..]
+                        .first()
+                        .map(|set| {
+                            let set = Arc::new(LocomotionSet::open(product(set)?)?);
+                            thrum_animation::Locomotion::new(set, &skeleton).map(Arc::new)
+                        })
+                        .transpose()?;
+                    SkinnedProduct::with_clips(skeleton, skin, clips).map(|p| (p, locomotion))
                 })()
                 .map_err(|error| error.to_string())?;
-                Arc::new(SkinResident::stage(&self.device, plan, assembled)?)
+                let (assembled, locomotion) = assembled;
+                Arc::new(SkinResident::stage(
+                    &self.device,
+                    plan,
+                    assembled,
+                    locomotion,
+                )?)
             };
             let texture_hash = hash(
                 &placement.geometry.texture,
