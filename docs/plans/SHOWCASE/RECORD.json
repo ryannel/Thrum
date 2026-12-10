@@ -21,7 +21,10 @@
       "output": 2312,
       "turns": 1
     },
-    "at": "2026-12-05T08:38:14Z"
+    "at": "2026-12-05T08:38:14Z",
+    "items_owed": [
+      "WP18"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -1190,6 +1193,15 @@
         "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
         "at": "2026-12-05T08:06:27Z"
       }
+    },
+    "WP18": {
+      "definitions": "c9a86e46eefc7558bf46115af220d3f5746a898115e680aa4bf98148eca98ac5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check gpu-tests fails since commit 24f97675e510 (SHOWCASE WP15: keep Ground weather receivers inside Web",
+        "at": "2026-12-10T15:38:55Z"
+      }
     }
   },
   "tasks": [
@@ -1340,11 +1352,15 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix findings. Revise SHOWCASE and ENVIRONMENT, FOREST-ASSETS wherever those findings call for a plan change.",
       "at": "2026-12-05T08:34:41Z"
+    },
+    {
+      "task": "The main-branch check gpu-tests fails since commit 24f97675e510 (SHOWCASE WP15: keep Ground weather receivers inside WebGPU's portable binding budget), found by bisect. thrum-clouds::ground_band_gpu metal_tall_fog_keeps_sun_attenuation_through_the_ground_band FAILs in 1.3 s on both attempts at load 47 and 67, so it is real (the two water TIMEOUTs with it are load). Log: .git/orchestrate/main-checks/gpu-tests/logs/20261210-145921-17b48cdf896e-37544-156.stdout and .stderr. WP15's change drops the Ground band from lit receivers on portable limits; the Metal path must keep the Ground band's sun attenuation. Decide whether the change or the test is wrong, and plan the smallest fix so the Metal ground band keeps working while Chrome stays inside its binding budget, before SHOWCASE's first unfinished work package. SHOWCASE WP15's builder is still running in /Users/ryannel/Workspace/thrum-showcase-d8; the fix may belong in WP15 itself.",
+      "at": "2026-12-10T15:38:55Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-05T08:34:41Z"
+    "host": "claude",
+    "at": "2026-12-10T15:38:55Z"
   },
   "design_history": [
     {
