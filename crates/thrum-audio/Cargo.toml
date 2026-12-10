@@ -8,8 +8,8 @@ autotests = false
 description = "Deterministic 48 kHz stereo mix and game-side audio handle"
 
 [dependencies]
-thrum-audio-format = { path = "../thrum-audio-format" }
-rtrb = { version = "=0.4.1", default-features = false }
+thrum-audio-format = { version = "=0.1.0", path = "../thrum-audio-format" }
+rtrb = { version = "0.4.1", default-features = false }
 
 [dev-dependencies]
 thrum-test-support = { path = "../thrum-test-support" }
@@ -25,13 +25,13 @@ mix-module = []
 workspace = true
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AUComponent", "AudioComponent", "AudioOutputUnit", "AudioUnitProperties", "objc2-core-audio-types"] }
-block2 = "=0.6.2"
-objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
+objc2-audio-toolbox = { version = "0.3.2", default-features = false, features = ["std", "AUComponent", "AudioComponent", "AudioOutputUnit", "AudioUnitProperties", "objc2-core-audio-types"] }
+block2 = "0.6.2"
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-core-audio = { version = "=0.3.2", default-features = false, features = ["std", "AudioHardware", "HostTime", "block2", "dispatch2", "objc2"] }
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "HostTime", "block2", "dispatch2", "objc2"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSObject", "NSOperation", "NSString", "NSValue"] }
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSObject", "NSOperation", "NSString", "NSValue"] }

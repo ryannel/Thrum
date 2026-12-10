@@ -27,7 +27,7 @@ thrum-cook = { version = "=0.1.0", path = "../../crates/thrum-cook" }
 
 [dev-dependencies]
 # The sound catalog's tests open a cooked store as a game's startup does.
-thrum-engine = { version = "=0.1.0", path = "../../crates/thrum" }
+thrum = { package = "thrum-engine", version = "=0.1.0", path = "../../crates/thrum" }
 
 [lints]
 workspace = true

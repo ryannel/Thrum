@@ -27,6 +27,7 @@ pub(crate) struct IosEnvironment {
     pub(crate) device: Option<String>,
     pub(crate) witness: Option<std::ffi::OsString>,
     pub(crate) touch_script: Option<std::ffi::OsString>,
+    pub(crate) sound_tap: Vec<String>,
 }
 
 pub(crate) fn prerequisites(compiler: &OsStr) -> Result<()> {
@@ -408,6 +409,7 @@ fn install_and_launch(
     if let Some(script) = &ios_env.touch_script {
         launch.arg("--thrum-ios-touch-script").arg(script);
     }
+    launch.args(&ios_env.sound_tap);
     let _ = cargo;
     let status = launch.output()?;
     if !status.status.success() {

@@ -1,7 +1,7 @@
 //! The Mac's and iPhone's output: AUDIO's Apple unit, audible or silenced with a tap.
 //!
-//! `THRUM_SOUND_TAP=<file>` silences the output and keeps its first frames (`THRUM_SOUND_TAP_SECONDS`,
-//! 60 by default). Whenever `<file>.request` appears the game writes the tap's last frames, as many
+//! A [`Tap`] (the shell's `--thrum-sound-tap <file>`, set by `thrum run` from `THRUM_SOUND_TAP`) silences
+//! the output and keeps its first frames (`--thrum-sound-tap-seconds`, 60 by default). Whenever `<file>.request` appears the game writes the tap's last frames, as many
 //! seconds as the request holds or all of them, to `<file>` as little-endian stereo `f32`, and
 //! `{"tapped": frames, "record": ..}` with the mix's record to `<file>.json`, so a proof can read what
 //! a live shell sent to its device without hearing it.
@@ -26,20 +26,31 @@ pub(crate) struct Device {
     thread: Option<JoinHandle<()>>,
 }
 
+/// A silenced output's tap: the file a proof reads, and how many seconds it keeps.
+#[derive(Clone, Debug)]
+pub(crate) struct Tap {
+    pub(crate) file: PathBuf,
+    pub(crate) seconds: usize,
+}
+
+impl Tap {
+    /// The tap a shell's launch options ask for, with 60 seconds unless they say otherwise.
+    pub(crate) fn new(file: Option<PathBuf>, seconds: Option<usize>) -> Option<Self> {
+        file.map(|file| Self {
+            file,
+            seconds: seconds.unwrap_or(60),
+        })
+    }
+}
+
 impl Device {
-    pub(crate) fn new(mix: thrum_audio::Mix) -> Self {
-        let tap = std::env::var_os("THRUM_SOUND_TAP").map(PathBuf::from);
-        let seconds = std::env::var("THRUM_SOUND_TAP_SECONDS")
-            .ok()
-            .and_then(|seconds| seconds.parse::<usize>().ok())
-            .unwrap_or(60);
-        let mode = if tap.is_some() {
-            OutputMode::Silenced {
-                frames: seconds * thrum_audio::SAMPLE_RATE as usize,
-            }
-        } else {
-            OutputMode::Audible
-        };
+    pub(crate) fn new(mix: thrum_audio::Mix, tap: Option<Tap>) -> Self {
+        let mode = tap
+            .as_ref()
+            .map_or(OutputMode::Audible, |tap| OutputMode::Silenced {
+                frames: tap.seconds * thrum_audio::SAMPLE_RATE as usize,
+            });
+        let tap = tap.map(|tap| tap.file);
         let stop = Arc::new(AtomicBool::new(false));
         let record = Arc::new(Mutex::new(String::new()));
         let thread = std::thread::Builder::new()

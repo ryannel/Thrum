@@ -31,6 +31,8 @@ pub struct ProcessEnvironment {
     registry: Option<std::ffi::OsString>,
     browser: tools_page::Browser,
     ios: launch::ios::IosEnvironment,
+    /// A live game's silenced output tap, passed to the Mac and simulator shells as launch options.
+    sound_tap: Vec<String>,
 }
 
 impl ProcessEnvironment {
@@ -41,6 +43,7 @@ impl ProcessEnvironment {
         let mut selected = Self::default();
         let mut background = None;
         let mut automation = false;
+        let (mut tap, mut tap_seconds) = (None, None);
         for (key, value) in vars {
             match key.to_str() {
                 Some("RUSTC") => selected.rustc = Some(value),
@@ -52,6 +55,8 @@ impl ProcessEnvironment {
                 Some("THRUM_IOS_DEVICE") => selected.ios.device = value.into_string().ok(),
                 Some("THRUM_IOS_WITNESS") => selected.ios.witness = Some(value),
                 Some("THRUM_IOS_TOUCH_SCRIPT") => selected.ios.touch_script = Some(value),
+                Some("THRUM_SOUND_TAP") => tap = value.into_string().ok(),
+                Some("THRUM_SOUND_TAP_SECONDS") => tap_seconds = value.into_string().ok(),
                 Some("ORCHESTRATE_ROLE") => {
                     automation = matches!(value.to_str(), Some("build" | "review"));
                 }
@@ -59,6 +64,15 @@ impl ProcessEnvironment {
             }
         }
         selected.browser.unattended = background.unwrap_or(automation);
+        if let Some(tap) = tap {
+            selected.sound_tap = vec!["--thrum-sound-tap".into(), tap];
+            if let Some(seconds) = tap_seconds {
+                selected
+                    .sound_tap
+                    .extend(["--thrum-sound-tap-seconds".into(), seconds]);
+            }
+        }
+        selected.ios.sound_tap.clone_from(&selected.sound_tap);
         selected
     }
 }
@@ -98,9 +112,16 @@ pub fn entry(
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&directory, environment)),
-        Action::Game(game) => std::env::current_dir()
-            .map_err(Into::into)
-            .and_then(|directory| dispatch(&directory, &game, legacy, environment)),
+        Action::Game(mut game) => {
+            std::env::current_dir()
+                .map_err(Into::into)
+                .and_then(|directory| {
+                    if game.mode == Mode::Mac {
+                        game.game_args.extend(environment.sound_tap.iter().cloned());
+                    }
+                    dispatch(&directory, &game, legacy, environment)
+                })
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

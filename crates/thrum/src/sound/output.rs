@@ -440,6 +440,7 @@ pub(crate) fn attach(
     sounds: &[String],
     tracks: &[(String, Vec<String>)],
     store: Option<&std::path::Path>,
+    tap: Option<Tap>,
 ) {
     if sounds.is_empty() && tracks.is_empty() {
         return;
@@ -455,7 +456,7 @@ pub(crate) fn attach(
         .map(|sound| (sound.clone(), false))
         .chain(tracks.iter().map(|(track, _)| (track.clone(), true)))
         .collect();
-    let mixer = Mixer::with(handle, mixer::Sink::Apple(apple::Device::new(mix)));
+    let mixer = Mixer::with(handle, mixer::Sink::Apple(apple::Device::new(mix, tap)));
     speaker.output = Some(Output::new(
         Box::new(mixer),
         Box::new(store::Loader::start(store.to_path_buf(), names)),
@@ -737,6 +738,8 @@ mod mixer {
 
 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
 pub(crate) mod apple;
+#[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+pub(crate) use apple::Tap;
 #[cfg(all(feature = "play", not(target_arch = "wasm32")))]
 pub(crate) mod store;
 #[cfg(all(feature = "play", target_arch = "wasm32"))]

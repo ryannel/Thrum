@@ -186,6 +186,7 @@ impl Hosted {
             &assets.sounds,
             &assets.tracks,
             assets.store.as_deref(),
+            assets.sound_tap.clone(),
         );
         #[cfg(all(feature = "sound", target_arch = "wasm32"))]
         crate::sound::output::attach(

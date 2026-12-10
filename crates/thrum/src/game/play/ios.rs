@@ -24,6 +24,10 @@ struct IosLaunchOptions {
     witness_path: Option<PathBuf>,
     script_path: Option<PathBuf>,
     warning_out: Option<PathBuf>,
+    #[cfg(feature = "sound")]
+    sound_tap: Option<PathBuf>,
+    #[cfg(feature = "sound")]
+    sound_tap_seconds: Option<usize>,
 }
 
 impl IosLaunchOptions {
@@ -49,6 +53,16 @@ impl IosLaunchOptions {
                 }
                 Some("--thrum-warning-out") => {
                     options.warning_out = args.next().map(PathBuf::from);
+                }
+                #[cfg(feature = "sound")]
+                Some("--thrum-sound-tap") => {
+                    options.sound_tap = args.next().map(PathBuf::from);
+                }
+                #[cfg(feature = "sound")]
+                Some("--thrum-sound-tap-seconds") => {
+                    options.sound_tap_seconds = args
+                        .next()
+                        .and_then(|value| value.to_str().and_then(|value| value.parse().ok()));
                 }
                 Some("--thrum-ios-touch-script") => {
                     options.script_path = args.next().map(PathBuf::from);
@@ -292,7 +306,16 @@ fn request_orientation(mode: i32) {
 pub(super) fn launch(mut game: Game) -> Result {
     let options = IosLaunchOptions::from_args();
     let module = game.description.rules_module.expect("checked digest");
-    let assets = super::super::assets::Assets::load(module)?;
+    #[cfg_attr(
+        not(feature = "sound"),
+        expect(unused_mut, reason = "only a sound build sets the tap")
+    )]
+    let mut assets = super::super::assets::Assets::load(module)?;
+    #[cfg(feature = "sound")]
+    {
+        assets.sound_tap =
+            crate::sound::output::Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+    }
     let package = module.package();
     let folder = std::env::home_dir().map(|home| home.join("Documents/Thrum").join(package));
     let settings = folder.as_ref().map(|folder| folder.join("settings.json"));

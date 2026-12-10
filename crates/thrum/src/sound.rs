@@ -759,7 +759,7 @@ impl Speaker {
         music: &Music,
         surroundings: Surroundings,
     ) {
-        let held = world.paused();
+        let held = crate::runtime::State::paused(world);
         let shown = &self.shown;
         let mut entities = BTreeMap::new();
         page.visit2::<crate::data::Stored<Sound>, crate::data::Stored<crate::Transform2d>>(

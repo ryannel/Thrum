@@ -73,9 +73,18 @@ pub(super) fn measure(
 
 pub(super) fn launch(mut game: Game) -> Result {
     let name = game.description.name.clone();
-    let assets =
+    #[cfg_attr(
+        not(feature = "sound"),
+        expect(unused_mut, reason = "only a sound build sets the tap")
+    )]
+    let mut assets =
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
     let options = LaunchOptions::read()?;
+    #[cfg(feature = "sound")]
+    {
+        assets.sound_tap =
+            crate::sound::output::Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+    }
     let output = options.entry_output;
     let package = game
         .description
@@ -293,6 +302,10 @@ struct LaunchOptions {
     window_witness: Option<(std::path::PathBuf, bool)>,
     realtime: bool,
     pad: pad::PadProof,
+    #[cfg(feature = "sound")]
+    sound_tap: Option<std::path::PathBuf>,
+    #[cfg(feature = "sound")]
+    sound_tap_seconds: Option<usize>,
 }
 
 impl LaunchOptions {
@@ -362,6 +375,16 @@ impl LaunchOptions {
                 "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
                 "--thrum-pad-script" => options.pad.script = Some(value.into()),
                 "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
+                #[cfg(feature = "sound")]
+                "--thrum-sound-tap" => options.sound_tap = Some(value.into()),
+                #[cfg(feature = "sound")]
+                "--thrum-sound-tap-seconds" => {
+                    options.sound_tap_seconds = Some(value.to_string_lossy().parse().map_err(
+                        |why: std::num::ParseIntError| {
+                            Error::invalid("sound tap seconds", why.to_string())
+                        },
+                    )?);
+                }
                 "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
                     options.window_witness =
                         Some((value.into(), flag == "--thrum-window-pointer-proof"));

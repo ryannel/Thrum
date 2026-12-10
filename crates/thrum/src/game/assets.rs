@@ -22,6 +22,13 @@ pub(super) struct Assets {
     pub(crate) sounds: Vec<String>,
     /// The catalog's tracks, each with the layer names its `Music(..)` file lists.
     pub(crate) tracks: Vec<(String, Vec<String>)>,
+    /// The shell's silenced output tap, when its launch options ask for one.
+    #[cfg(all(
+        feature = "sound",
+        feature = "play",
+        any(target_os = "macos", target_os = "ios")
+    ))]
+    pub(crate) sound_tap: Option<crate::sound::output::Tap>,
 }
 
 /// One catalog record, told apart by its key: a serde untagged enum would lose a sheet's numbered cells.
