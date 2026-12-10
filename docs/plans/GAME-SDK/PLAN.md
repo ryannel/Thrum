@@ -126,8 +126,9 @@ NPC WP2 and ANIMATION WP2.
 
 ## WP36 A game's characters take turns at spots, choose with a record of why, notice and remember the player, sleep far from the players and do what they chose, in three small games written on the SDK
 
-Gets items once track 10 is approved and a planner has settled the dogfood round's findings on
-[characters at a glance](DESIGN.md#characters-at-a-glance).
+Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). The second dogfood
+round's findings are settled in [the design](DESIGN.md#what-the-second-game-ai-round-found). Needs NPC WP6,
+WP11 and WP12 and ANIMATION WP8.
 
 ## WP37 A wall, a door or a tree that a rule spawns blocks the way as part of the level, and stops when it is despawned
 

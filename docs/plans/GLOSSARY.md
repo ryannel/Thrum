@@ -961,13 +961,14 @@ tree. Defined in [NPC](NPC/DESIGN.md#11-routines).
 
 - **Source** — coined for NPC; the task list of a state in Unreal's StateTree is the nearest term.
 
-Proposed: the planner chose the name, and it has not been through a dogfood round.
+Proposed: the planner chose the name. The second dogfood round kept it.
 
 ### Step
 
 One part of a routine, with a lifetime: it begins, runs each tick and ends exactly once, as succeeded, failed,
-timed out or interrupted, and its ending gives back what it took. The one exception is a spot the step claimed
-and reached: its routine holds that until a "leave the spot" step or the routine's own end, however it ends. A
+timed out or interrupted, and its ending gives back what it set. The exceptions are a spot the step claimed
+and reached and a thing it picked up: its routine holds those until a "leave the spot" or "put down" step or
+the routine's own end, however it ends. A
 step is the engine's, such as go to or wait, or a function of the game's. Not a tick, and not `physics::step`. Defined in
 [NPC](NPC/DESIGN.md#11-routines).
 
@@ -1069,5 +1070,98 @@ A hand, a paw or a muzzle brought to a target by solving its chain of joints, af
 body. It never pulls the body. Defined in [ANIMATION](ANIMATION/DESIGN.md#9-gestures-and-reach).
 
 - **Source** — the field's term for an inverse-kinematics reach.
+
+Proposed: the planner chose the name.
+
+### Exit activity
+
+What a body does on the way out of a step, for a stated time, however the step ended: a lying deer gets up
+before the next thing begins. A step names it, and it is written like any activity. Defined in
+[NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — Unreal's StateTree runs exit tasks when a state is left; the wildlife dogfood report asked for it.
+
+Proposed: the planner chose the name.
+
+### Mover
+
+Whichever one thing writes a body's place on a tick: the engine's walk, the game, or a control function. It is
+world state, and "moved by the game" is the steering want a rule, a step or a crossing sets to take the body.
+Defined in [NPC](NPC/DESIGN.md#2-steering).
+
+- **Source** — coined for NPC, from the horde and wildlife dogfood reports; Unreal calls the nearest idea
+  possession, which here is a player taking a character.
+
+Proposed: the planner chose the name.
+
+### Crossing
+
+The routine a character runs to get over a nav link or through a shut nav gate, inside the step that met it.
+A game declares one for a kind of link or gate, and without one the default carries the body straight across
+or opens the gate. Defined in [NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — coined for NPC, from the stealth and horde dogfood reports; Unity calls the move an off-mesh
+  link traversal.
+
+Proposed: the planner chose the name.
+
+### Carried thing
+
+An entity a character has picked up: it rides its carrier, has one carrier, and is put down when the routine
+that picked it up ends or its carrier despawns. Not a part, which belongs to its parent for good. Defined in
+[NPC](NPC/DESIGN.md#4-smart-objects).
+
+- **Source** — coined for NPC, from the colony dogfood report; RimWorld's jobs carry a thing the same way.
+
+Proposed: the planner chose the name.
+
+### Overlay
+
+A second, light choice on a character, beside the one that picks its routine. Its steps may look, gesture,
+reach, make a noise and wait, and never move, claim or carry, so it never ends what the character chose. Not
+the navigation overlay, which is a drawing. Defined in [NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — the town dogfood report's "overlay lane"; animation systems call a clip over the base pose an
+  overlay.
+
+Proposed: the planner chose the name. It shares a word with the navigation overlay, and "aside" is the
+alternative if that reads badly.
+
+### Pace
+
+A named speed in a character's limits, which a steering want moves at: walk and run are the engine's, and a
+game adds its own, such as amble and trot. Not a gait, which is the clip ANIMATION plays at a speed. Defined in
+[NPC](NPC/DESIGN.md#2-steering).
+
+- **Source** — the wildlife, stealth and horde dogfood reports each guessed the word.
+
+Proposed: the planner chose the name.
+
+### Known target
+
+What a choice is about when it is about a percept: its place is where the character last sensed the thing, not
+where the thing truly is, and a step that gets there without sensing it fails as lost. Defined in
+[NPC](NPC/DESIGN.md#5-choosing).
+
+- **Source** — the stealth dogfood report; stealth games call the place the last known position.
+
+Proposed: the planner chose the name.
+
+### Course want
+
+What a craft on a course is told to do: hold the racing line, tuck in behind a craft, pass it on a side, cover
+a side or hold an offset. The game sets it and the engine turns it into a course answer. Defined in
+[NPC](NPC/DESIGN.md#9-bots-and-rivals).
+
+- **Source** — the racer's dogfood report, which called it `CourseSteer`.
+
+Proposed: the planner chose the name.
+
+### Course answer
+
+The wanted speed and offset the engine gives for a course want, kept inside the corridor and clear of other
+craft. The game's rule turns it into stick and throttle. Defined in [NPC](NPC/DESIGN.md#9-bots-and-rivals).
+
+- **Source** — coined for NPC.
 
 Proposed: the planner chose the name.

@@ -679,6 +679,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP7.12",
+          "statement": "The nearest point says what ground it lies on. On the levels of WP7.3 and WP7.5, the nearest point to a position over plain ground gives area 0 and no gate; over the strip the area box marks, the box's area; over the road, the mapped area; and over a nav gate's ground, that gate, open or shut. A position with no nearest point gives none of them. A route set by one caller and read by another for the same character gives both the same next step, and setting a second route on a character replaces the first. Guard: the ground tests in `./dev check`.",
+          "check": "rg -q 'mod ground;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^ground::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/nav-run/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1402,6 +1424,28 @@
           "id": "WP6.7",
           "statement": "What was tracked only to make this module's one-off records is gone: the conformance command no longer has the `cells`, `costs`, `store` and `route` commands or their data, while `vectors` and `trek`, which the guards use, remain. Record: the commands that are gone.",
           "check": "python3 scripts/nav_conformance.py vectors --help > /dev/null && python3 scripts/nav_conformance.py trek --help > /dev/null && for c in cells costs store route; do if python3 scripts/nav_conformance.py $c --help > /dev/null 2>&1; then echo \"$c remains\"; exit 1; fi; done",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.8",
+          "statement": "Routes, nav areas, the query filter and nav gates hold on a 2D level of two rooms joined by a doorway with a nav gate across it, a strip of ground an area box marks and a long way round. A character that holds a route and is moved towards each Corner reaches its goal, with Searching on the tick the route is set and Arrived within the arrival distance. Under a filter whose multiplier makes the strip cost more than the way round the path goes round, and under one that refuses the area no path crosses it. With the gate shut, the default filter's path goes round, a filter that may open gates crosses it, and the route gives Nav gate once the character stands at the gate stop and the next Corner once the gate is open. Opening and shutting the gate changes no tile's bytes or generation. Guard: the 2D route tests in `./dev check`.",
+          "check": "rg -q 'mod flat_routes;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^flat_routes::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-sim2d/"
+          ],
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

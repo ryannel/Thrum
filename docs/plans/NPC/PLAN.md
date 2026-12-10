@@ -4,35 +4,31 @@ Non-player characters steer, keep together, sense and choose on the committed ti
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design. It then goes through independent design review
-before WP1.
+Every work package is parked until the owner approves the design, which then goes through independent design
+review before WP1.
 
 ## Open for the user
 
-- Assumption: a game writes its characters' decisions in Rust. The engine ships no visual editor, behaviour asset, planner or script language. Behaviour over time is a routine, whose nesting stops at four forms and four deep.
-- Assumption: a routine's progress is plain world state, so it is a list of steps and not a coroutine. An interrupted routine starts again from its first step.
-- Assumption: the names routine and step and the four endings are the planner's, to be tested by the next dogfood round.
-- Assumption: no model runs in a tick. A language model's output reaches a character as the SDK's advice, and this module has no type for it.
-- Assumption: how much simulation a character gets depends on its distance to points of interest, never on a camera. A Dormant character's place follows an itinerary, and a game may make a character dormant or keep it awake.
+- Assumption: a game writes its characters' decisions in Rust, with no editor, behaviour asset, planner or script language. A routine nests in four forms, four deep, and its progress is world state.
+- Assumption: a body has one mover: the engine's walk, the game or a control function. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it.
+- Assumption: a candidate about a percept is a known target that can be lost. One about an entity reads the true place.
+- Assumption: a character has at most one overlay, which looks, gestures, reaches, calls and waits. Its step outranks the main routine's, which outranks a rule's.
+- Assumption: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character.
+- Assumption: a rival passes only when its game asks.
+- Assumption: simulation level of detail follows distance to points of interest, never a camera. A Dormant character follows an itinerary.
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator, agreeing for one build of one rule set.
-- Assumption: WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks.
-- Assumption: a claim on a spot made in a rule is answered in the same tick. Only claims inside a parallel pass wait for the pass to end.
-- Assumption: an option's score is compensated for its number of considerations by Dave Mark's formula, which narrows the handicap and does not remove it.
-- Assumption: `thrum-npc` never depends on `thrum-nav`. The SDK hands it corners, edges and walkable ground.
+- Assumption: WP7 waits for a game with a crowd, and WP9 for a scene that asks.
 - Assumption: until FAUNA WP3, the herd and flock are judged in the proving ground's valley with stand-in models, against Red Dead Redemption 2's wildlife, and the ambient swarm against ABZÛ's fish.
 - Assumption: WP4 and WP5 are inspected on the Mac alone, and rivals (WP8) are proved headless.
-- Assumption: a flow field's nodes are grid cells, one for each floor, with nav links as edges. A 3D field applies no nav area cost.
-- Assumption: a member reads the boundary edges of its own nav agent's mesh.
-- Assumption: an ambient swarm does not collide with the level and holds up to 10,000 instances.
+- Assumption: a flow field's nodes are grid cells, one for each floor. A change of cost keeps it readable and a change of ground restarts it.
 
 ## WP1 A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator
 
 `crates/thrum-sim3d` is the pattern for the crate, its one test binary and its registration as a rule package.
 `examples/crowd-2d` with `examples/crowd-2d-run` and `examples/walk-3d` with `examples/sim3d-run` are the pattern
 for the reference herd and flock and their runner, and `scripts/sim3d_conformance.py` for the conformance command.
-Call SIM-2D's and SIM-3D's helpers as they are and change none of them. `CircleIndex::nearest` returns no work
-counts and takes no body to leave out, so the pass leaves the member out itself and counts only what it can see. The herd walks toward its goal directly
-here: paths come in WP3, so this work package does not need `thrum-nav`.
+Call SIM-2D's and SIM-3D's helpers as they are and change none of them. `CircleIndex::nearest` returns no work counts and takes no body to leave out, so the pass leaves the member out
+itself. The herd walks straight toward its goal: paths come in WP3.
 
 ## WP2 Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching
 
@@ -53,9 +49,8 @@ captures, because it is where the mesh's own edges first meet avoidance.
 
 ## WP4 Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did
 
-It does not wait for GAME-SDK WP35. The dev link and the tools page
-are the SDK's (GAME-SDK WP28 and WP29), and this work package adds nothing to them: the record is plain data and
-text that they can show later. The drinking spots and perches go in the wildlife selection WP3 left.
+It adds nothing to the SDK's dev link or tools page: the record is plain data and text they can show later. The
+drinking spots and perches go in the wildlife selection WP3 left.
 
 ## WP10 A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted
 
@@ -65,16 +60,27 @@ on what WP4 left, and changes nothing for an option with no routine. The visit i
 never a dependency, and the activity and look a step sets are plain data nothing here draws. The SDK's words
 are GAME-SDK WP36's, so nothing under `crates/thrum` changes.
 
+## WP11 A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work
+
+It builds on WP10 the mover, crossings, carried things, overlays and a rule tied to a pass (mechanisms 2, 4
+and 11). The errand is a new trace in `examples/herd-3d`. The scene's own rules stand in for the host: they
+carry out the default crossing, attach and put down a load and open a gate, from authored points. WP11.1's ask
+comes first. Nothing under `crates/thrum` changes.
+
 ## WP5 A character sees and hears a walker, remembers where it went and forgets in time
 
 SIM-3D's and SIM-2D's rays are used as they are. The walker in the valley is the wildlife selection's own, on a
 layer the herd names, and may reuse the walker NAVIGATION WP2 left. Fleeing and returning are rules of the scene,
 written on percepts and the group's shared alarm.
 
+## WP12 A guard chases what it knows: round a corner it searches from where it last saw the walker, and a shout sends the watch to that place
+
+The chase is a new trace in `examples/herd-3d`, with authored corners in place of a mesh. The scene's rule
+hands each guard's look to the sense pass, as a host would.
+
 ## WP6 Thousands of characters live across a large level, with effort spent near the players and the cost on record
 
-Nothing here is drawn. ANIMATION decides how much a character is animated for each view and neither module reads
-the other's tier. The range scene's itineraries are authored points with waits, so it needs no navigation mesh,
+Nothing here is drawn. The range scene's itineraries are authored points with waits, so it needs no navigation mesh,
 and where the design says the host writes a Dormant character's place, the scene's own rule does.
 
 ## WP7 A crowd of thousands pours toward shared goals along flow fields, in 2D and in 3D
@@ -92,7 +98,8 @@ its corridor limits and its impacts as delivered, changing nothing in SIM-3D. If
 do not reach into its test files. If the guided move gives no distance
 along the course through authored connections for a craft, or no corridor limits at a place, write the proposal
 in the log and end `BLOCKED`. A driven character is the SDK's word. Here a rule of the reference scene writes
-each rival's request.
+each rival's request and asks for each pass. The course view and the course want are two passes, which join
+the standard order's data here with their rows and sentences.
 
 ## WP9 Thousands of distant birds, fish or insects that no rule reads swarm on the GPU
 

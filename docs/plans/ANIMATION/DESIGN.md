@@ -29,6 +29,11 @@ unparked on [a motion library that costs nothing](#10-the-motion-library-and-wha
 [gestures and reach](#9-gestures-and-reach).
 [What the owner's four gaps changed](#what-the-owners-four-gaps-changed) records each change.
 
+The second dogfood round of 10 December 2026: six agents again each wrote a whole game against the four
+designs. All six kept the pose as world state a rule can read, and none wrote pose code. Two asked who writes
+the look and the gesture when a routine and a rule both want them, which is settled in NPC and stated here.
+[What the second round changed](#what-the-second-round-changed) lists it and what was left.
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, whose [skeletal animation entry](../GAME-SDK/DESIGN.md#skeletal-animation) makes a pose
@@ -122,6 +127,22 @@ Whatever animation remembers from one moment to the next (a gait's phase, a tran
 foot's lock, an eased correction, a smoothed look) advances with the published ticks and is sampled at the
 fraction. None of it advances once for each drawn frame, because a pose that depended on how often it was drawn
 would break the replay property above.
+
+#### What a body shows has one writer
+
+The activity, the stance, the look, the gesture, the reach target and the held support are each one component on
+the entity, and each has one writer on any tick:
+
+- **A character with no routine**: a rule of the game's writes them, as before.
+- **A character on a routine**: [NPC](../NPC/DESIGN.md#11-routines)'s act pass sets each from the step that
+  wants it and puts back what stood before when that step ends, whichever way it ends. A step's exit activity,
+  such as getting up, is written the same way. The host copies them to these components.
+- **A character with an overlay**: for the look, the gesture and the reach, the overlay's step is on top, then
+  the main routine's step, then what a rule wrote, and when the one on top ends the one under it shows again.
+
+This module reads the components and nothing else. It does not know which of the three wrote a value, every
+change it sees is inertialised as any other, and a rule or a test that reads a component reads what the body is
+showing. A sense that follows the look reads the same component, never the smoothed pose.
 
 #### The wanted motion and the wanted path
 
@@ -415,7 +436,7 @@ the scaled stride and phase offset of mechanism 2.
   clip plays by committed game time from the tick it took the gait's place, so a body given an activity while
   it travels plays its gait until it stands and then starts the clip from its beginning. Each change is
   inertialised: from the gait to an activity, from one activity to another, and back to the gait. A body that starts to travel or turn returns to its
-  gait on that tick. Getting up is an activity like any other: a rule writes it and holds the body still for
+  gait on that tick. Getting up is an activity like any other: a rule writes it, or a step names it as its exit activity, and holds the body still for
   as long as its own timer says.
 - **Feet through an activity.** The cooker finds an activity clip's contacts as it finds a gait's. A foot the
   clip has in contact is locked and meets the ground as mechanism 3 says, so a drinking animal's hooves stay
@@ -467,6 +488,8 @@ the lead's request names reach. Both are layers of the pose stack, built in WP10
   meet a handle exactly, steering brings the body to the spot first, as for a seated pose.
 - **With the look.** The look applies after the reach, so a character watches what it reaches for or
   something else.
+
+A body makes one gesture at a time, and a new one takes the place of the one playing, inertialised.
 
 A gesture is not an activity. An activity takes the whole body while it stands. A gesture is over the gait
 and the body keeps walking. Aim is the look with more joints, as before.
@@ -559,6 +582,34 @@ planned, and none changes a mechanism above.
 | A reach with both hands, or a full-body reach that bends the spine and steps | More chains under one reach target, in layer 5 | The owner's gap 3 |
 | A stride-matched walk for a 2D sprite | The same phase by achieved distance, choosing a frame of a sprite clip, in RENDER-2D's look | C |
 | Ragdolls | Not planned. A body that outlives its entity on one screen is a new idea for the SDK | H |
+| A rigid body's lean | The bend-and-lean layer of the pose stack for a model with no skeleton: roll, pitch and a bob from the same published achieved motion, advanced with the published ticks | R9 of the second round |
+| A look or gesture on a part's rig | A part with a rig shows the look, the gesture and the activity of the entity it rides when that entity has no rig of its own | R8 of the second round |
+| A time taken from a clip | A cooked clip's length as content in the rule-set identity, which a step may name in place of a number | W12 of the second round |
+| Gestures on separate joint masks at once | More than one entry at layer 2 of the pose stack, each on joints no other holds | T10 of the second round |
+
+## What the second round changed
+
+The reports are in the main checkout under `tmp/sdk-dogfood-ai-2/<game>/REPORT.md`, and a finding is the game's
+letter and the number of the friction in that report's section 3. [The module
+list](../ARCHITECTURE.md#the-second-dogfood-round) has the whole round on one page.
+
+| Change | Where | The findings it answers |
+|---|---|---|
+| What a body shows has one writer on any tick: a rule, a routine's step, or an overlay's step on top, with the one under it shown again when the top one ends | [1](#what-a-body-shows-has-one-writer) | T2 and TV, W5 |
+| An exit activity is written by the step that named it, on every ending, so a lying body gets up before it moves | [8](#8-activities-stances-and-the-pose-stack) | W1 |
+| The held support is set by a step: on a crossing, and on a spot that holds its user, such as a perch | [1](#1-presentation-driven-by-committed-motion) | W6, H3 |
+| A body makes one gesture at a time | [9](#9-gestures-and-reach) | T10 |
+
+**Left out or left for later**, each with the reason. None changes a mechanism above.
+
+| Asked | By | Why not now |
+|---|---|---|
+| A rigid body's lean: roll into a bend, pitch under thrust, a hover bob | R9 | A craft has no skeleton and no game on the plan flies one yet. Named below, at the bend-and-lean layer |
+| A look or a gesture shown on a rider's rig when the mind is on the mount or the craft | R8 | It wants a game with mounted bodies to shape it. Until then a rule copies the two components to the part |
+| A step that lasts as long as its clip | W12 | A rule never reads a clip. The length is the game's number, and a length from content is named below |
+| Two gestures at once on different joints | T10 | One gesture at a time keeps the stack as written. Named below |
+| A 2D animation half: sprite clips from the activity | C10 | RENDER-2D's, already named as a stride-matched walk for a sprite |
+| A cheering grandstand with no entities | R | The ambient swarm is for flyers and the far tier needs entities. It waits for a scene that asks |
 
 ## Range
 
@@ -609,7 +660,9 @@ the six games: a rig on a `Model` is given its locomotion sets and its activitie
 `Stance` and `LookAt`, and a game gives no speed, clip or blend by hand. A frame function still reads marks.
 GAME-SDK WP35 builds the rig and its locomotion set, and WP36 the activities and stances. A motion database in
 place of a locomotion set, `Gesture` and `ReachFor` were added to the entry on 10 December 2026, and the SDK
-builds them when WP6 and WP10 here are Done. The SDK is the host that writes
+builds them when WP6 and WP10 here are Done. Who writes each of those components on a tick is
+[settled above](#what-a-body-shows-has-one-writer), and the SDK's `Step` words for a stance, a gesture and a
+reach are GAME-SDK WP36's and WP41's. The SDK is the host that writes
 [the wanted motion](#the-wanted-motion-and-the-wanted-path), and GAME-SDK WP41 builds that: for a character
 with `Steer` it copies `Intent` and the stop ahead after `npc::avoid`, a player's control function writes
 `Intent` itself, and a prefab with a motion database that has neither is refused at startup. This module

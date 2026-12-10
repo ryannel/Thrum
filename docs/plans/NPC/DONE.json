@@ -378,6 +378,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP2.8",
+          "statement": "Pace and priority are part of a character's limits, on fixtures of two to four ground bodies. A steering want moves at the speed its pace has in the body's limits: with a walk, a trot of the test's own and a run, arrive at each pace reaches that pace's speed on open ground and never exceeds it; a want with no pace said is at the walk, and flee, evade and pursue with none said are at the run; a want at a pace the limits lack moves at the nearest slower pace they hold. Of two bodies meeting head on with different avoidance priorities, the one with the higher priority is given exactly the velocity steering wanted, the other takes the whole turn, and they never come nearer than the sum of their radii; with equal priorities the result is the one WP2.1 tests. The results are the same bits with one worker and with many. Guard: the limits tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^limits::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -651,7 +673,7 @@
       "items": [
         {
           "id": "WP10.1",
-          "statement": "A step has the lifetime the design says, on a fixture of one character, two spots and routines of the engine's steps and of one step of the test's own. A step begins once, runs on each tick of a Full character until it ends, and ends exactly once, as succeeded, failed, timed out or interrupted. Go to a place succeeds on arrival within the distance given and fails with the reason no way when the host says there is none; claim a spot and go to it fails with the reason no spot when none with the tag is free within the radius, and with spot lost when the claim ends before arrival; wait succeeds after its time; an activity for a time succeeds after its time and an activity until a condition succeeds on the first tick the condition holds; a step with a time limit times out on the first tick past the limit, and a routine with one times out its running step. After each of the four endings of each of these steps the character wants no route the step asked for and has the activity, the look and the steering want it had before the step began. A spot follows the design's rule for it. After claim a spot and go to it fails, times out or is interrupted, the character holds no spot. After it succeeds the character still holds the spot, on every tick of a wait and an activity that follow it in the same routine. The spot is free on the tick a leave the spot step of that routine ends, and with no such step, on the tick that routine ends in each of its four ways, its interruption during the wait included. A routine used as a step that claimed a spot has given it back when it ends, before the outer routine's next step begins. A second claiming step that succeeds in a routine that holds a spot frees the first. Leave the spot with nothing held succeeds. The test's own step is called at its beginning with its state at the default, is told the ticks since it last ran, ends as it answers, and its ending function is called once with each of the four endings. A place given by a read-only function is asked once, when the step begins. Guard: the routine tests in `./dev check`.",
+          "statement": "A step has the lifetime the design says, on a fixture of one character and routines of the engine's steps and of one step of the test's own. A step begins once, runs on each tick of a Full character until it ends, and ends exactly once, as succeeded, failed, timed out or interrupted. Go to a place succeeds on arrival within the distance given and fails with the reason no way when the host says there is none; wait succeeds after its time; an activity for a time succeeds after its time and an activity until a condition succeeds on the first tick the condition holds; a step with a time limit times out on the first tick past the limit, and a routine with one times out its running step. A step sets its wants through the step and every ending gives them back. For each of the route asked for, the steering want with its pace, the activity, the stance, the look, the gesture, the reach and the held support, and for each of the four endings, a character whose step set that want has, after the ending, the value it had before the step began. That holds for the engine's steps and for the test's own step, which sets them by asking the step. A moving step given a pace sets a steering want at that pace, and one given a query filter asks for its route with that filter. The test's own step is called at its beginning with its state at the default, is told the ticks since it last ran, ends as it answers, and its ending function is called once with each of the four endings. A place, an activity and an event given by a read-only function are each asked once, when the step begins. Guard: the routine tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^routine::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
@@ -876,6 +898,260 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP10.10",
+          "statement": "A spot follows the design's rule for it, on a fixture of one or two characters and three spots. Claim a spot and go to it fails with the reason no spot when none with the tag is free within the radius, and with spot lost when the claim ends before arrival. After it fails, times out or is interrupted, the character holds no spot. After it succeeds the character still holds the spot, on every tick of a wait and an activity that follow it in the same routine. The spot is free on the tick a leave the spot step of that routine ends, and with no such step, on the tick that routine ends in each of its four ways, its interruption during the wait included. A routine used as a step that claimed a spot has given it back when it ends, before the outer routine's next step begins. A second claiming step that succeeds in a routine that holds a spot frees the first. Leave the spot with nothing held succeeds. When the owner's spots are closed, when the owner despawns and when a rule ends the claim, each during a wait that follows the claim, the routine that holds the spot fails on its next act pass with the reason spot lost. A claiming step marked as kept leaves the claim with the character: the spot is still held after the routine ends in each of its four ways, a leave the spot step of a later routine frees it, and closing it fails no routine and sends the event that the claim ended. A claiming step told to take the spot the choice is about claims that spot and not a nearer one with the same tag, and one narrowed to an owner, to a least distance and by a test of the fixture's claims the nearest spot that passes each. Guard: the routine spot tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^routine_spots::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.11",
+          "statement": "The rest of mechanism 11's lifetime rules hold, on a fixture of two characters. Exit activity: a step with an exit activity of a stated length, ended in each of the four ways, leaves the character doing that activity with its steering want at stop for exactly that many ticks, and the next step, or the routine of the option that interrupted it, begins on the tick after; a second change of choice during the exit does not shorten it and the newest choice's routine is the one that begins; a step with no exit activity is followed on the tick it ends. Repeating: a routine as a step told to repeat without end begins again after the routine inside succeeds, and after it fails or times out begins again at the character's next think and not before, with the failure in the record. Gone: a step about an entity that despawns fails with the reason gone, and the same step marked to succeed when its target is gone succeeds. Events: an event a step of the test's own sends and an event a send-an-event step makes by a read-only function are delivered once each, and the events of one act pass arrive in entity order with one worker and with many. The act pass sends one event for each routine that ends, with the character, the routine, the ending and, for a failure or a time-out, the step and the reason. Named routines: a routine declared under a name that belongs to no option, started by a rule with a target, runs on a character with a choice, holding the choice until it ends, and on a character with no choice. Holding an option that has a routine begins that routine. Guard: the routine lifetime tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^routine_lifetime::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP11",
+      "name": "A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "Correctness for who moves a body and what a routine holds: on every tick one mover writes each body's place, a load is never lost, and nothing an overlay does ends what the character chose, the same on every device. A print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "A body has one mover, on a fixture of three ground bodies in one group. A character whose steering want is moved by the game gets no intent from steering or avoidance on any tick the want stands, and the crate reports it as moved by the game, which is what tells a host not to walk it; a body passing it takes the whole responsibility, as for a body that runs no avoidance. On the tick the want is replaced the character gets an intent again. A step of the test's own declared as moving the body makes its character moved by the game on every tick it runs and, after each of the four endings, leaves it with the steering want it had before. A character the host says a control function moves gets an intent when it has a steering want and is reported as not to be walked. Who moves each body is world state: the encoded state differs across a change, and state decoded from before it has the earlier mover. The results are the same bits with one worker and with many. Guard: the mover tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^mover::/)' --no-tests=fail",
+          "ask": "Read `crates/thrum-npc`. Is there exactly one place that decides whether the engine's walk is a character's mover, which steering, avoidance and the report to the host all read? Answer no if any pass writes an intent for a character moved by the game, or if two passes decide who the mover is separately, and name them.",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "A crossing runs inside the step that met it, on a fixture where the host's answers are scripted. When a go-to step is told a link of a kind that has a crossing declared, the crossing's routine begins on that tick inside the step, its steps read the link's two ends, the character is moved by the game on every tick it runs and the choice is held; when it succeeds the go-to step carries on and the choice may change at the next scoring; when it fails or times out the go-to step fails with the crossing's reason. A link of a kind with no crossing makes the step ask for the default crossing, with both ends, on every tick until the host says the far end is reached, with the choice held meanwhile. A shut gate of a kind with a routine declared runs that routine; one with none makes the step ask once for the gate to be opened, on the tick the host says the character stands at it, and the step carries on when the host says the way is open. Each of those holds for go to, for claim a spot and go to it and for pursue. A crossing counts towards the depth of nesting: with a crossing declared, a go-to step four deep is refused when it is declared, with the routine's name and the depth. Guard: the crossing tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^crossing::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "A carried thing is held as the design says, on a fixture of two characters, two things and one spot. A pick-up step claims the thing and asks the host to attach it; a second character's pick-up of the same thing fails with the reason taken, and when both ask in one parallel pass the earlier entity gets it. The routine holds the thing on every tick of the steps after the pick-up. The host is asked to put it down at the carrier's place on the tick a put-down step ends, and with no such step on the tick the routine ends in each of its four ways; a put-down marked for the held spot gives the spot's place. When the carrier despawns the host is asked to put the thing down at the carrier's last place, and the thing is not despawned. A rule picks a thing up and puts it down for a character with no routine. What each character carries is world state: the encoded state differs with and without it, and state decoded from the middle of a carry has it. Guard: the carry tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^carry::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.4",
+          "statement": "An overlay runs beside the chosen routine, on a fixture of one character with a main choice and an overlay. The overlay is scored on its own cadence with its own bonus and minimum stay, and a change of its choice ends no step of the main routine and marks nothing to think. Declaring an overlay routine that holds any one of a go-to, a claim, a pick-up, an activity, a stance, a steering step or a step that holds the choice is refused, naming the routine and the step; one that holds a look, a gesture, a reach, a noise, an event, a wait and a step of the test's own is admitted. A second overlay on one character is refused. With a rule's look written before the act pass, a main step's look and an overlay step's look all standing, the character's look is the overlay's; on the tick the overlay's step ends it is the main step's; on the tick the main step ends it is the value the rule wrote before the steps began. The gesture and the reach resolve the same way. The overlay's cursor is world state, and the record shows its scores and its routine under the main choice's. Guard: the overlay tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^overlay::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.5",
+          "statement": "The standard order's data lets a game's rule be tied to a pass. The judging function accepts the standard order with a named rule tied directly after the sense pass, one directly after the think pass and one directly before the steer pass; it accepts the same list with a pass no declared thing needs left out and the tied rules still beside their passes; it refuses a rule tied to a pass the list lacks, naming both; and it refuses a list in which a tied rule stands anywhere but directly beside its pass, naming the rule and the pass. Every case WP10.6 lists still gives the answer it gave. Guard: the pass tie tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^pass_ties::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.6",
+          "statement": "The reference errand is a scene of the reference rule package, stepped through `thrum_core::sim`'s registered runtime from a recorded trace beside the earlier ones, with its passes placed from the standard order's data and one rule of the scene tied after the sense pass. It holds: at least 6 porters, each with a routine that picks up a load, goes to a store across a link and through a gate, and puts the load down on a spot there; a crossing of the scene's own for that link's kind, whose step moves the body; a link of a second kind crossed by the default, which the scene's movement rule carries out; a gate opened by the default, whose event a rule of the scene answers; an alarm that interrupts at least one porter while it carries and one while it crosses; one porter despawned while it carries; a watchman who keeps a spot across two routines; a bedded animal whose rest step has an exit activity and is interrupted; and an overlay on every porter that looks at a walker on another layer when it passes near. In every tick: no thing has two carriers; every load is carried by a porter on its errand or stands in the world; the porter interrupted while it carried holds nothing from that tick; the despawned porter's load exists; the porter interrupted on the link finishes its crossing before its next routine begins; no intent is written for a body moved by the game; the watchman holds its spot on every tick after it first reached it; and the interrupted animal's place does not change for its exit activity's length after the alarm. The run counts, each above zero, a porter whose overlay looked at the walker while its main step ran on, and counts zero main steps ended by an overlay. The trace rewinds by up to 8 ticks across a crossing and replays with a corrected input. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected input from the start, and the retained digests of every earlier trace are byte for byte as they were. Record: the Mac arm of the reference errand.",
+          "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^errand::/)' --no-tests=fail && python3 scripts/npc_conformance.py errand --target mac-metal && python3 scripts/npc_conformance.py why --trace errand > /dev/null",
+          "inspect": "Print the record with `python3 scripts/npc_conformance.py why --trace errand` for three characters at one tick each: a porter on the scene's own crossing, a porter whose overlay is looking at the walker while it carries, and the bedded animal during its exit activity. Read only the print, not the code. 1. For each, can you say in one sentence what the character is doing and who moves its body, and is that right against the trace's scene? 2. Does the print of the porter on the crossing say that the crossing holds the choice? 3. Does the print of the glancing porter show the overlay under the main choice, and the load its routine holds? 4. Does the animal's print say it is getting up, and name the routine that begins after? 5. Is each print short enough to read at a glance, with no value that needs the source to interpret?",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.7",
+          "statement": "As Wasm in Chrome, every retained digest of the reference errand is reproduced bit for bit. The conformance command takes Chrome's lock itself around its browser run, so the item names none. Record: the Chrome arm of the reference errand.",
+          "check": "python3 scripts/npc_conformance.py errand --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.8",
+          "statement": "In the iPhone simulator, every retained digest of the reference errand is reproduced bit for bit. Function only: no speed is claimed. The conformance command takes the simulator for its turn itself, so the item names no lock. Record: the simulator arm of the reference errand.",
+          "check": "python3 scripts/npc_conformance.py errand --target ios-sim",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -890,7 +1166,7 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "Each sense answers as the design says, on a 3D level of open ground with one wall and on a 2D level with one wall. Sight forms a percept of a target inside the range and the cone with a clear line. It forms none for a target just beyond the range, just outside the cone, behind the wall, or on a layer outside the mask. A target just inside the range and just inside the cone is seen. A target whose visibility factor is one half is seen just inside half the range and not just beyond it, and beyond it no ray is cast for it. Hearing forms a percept for every character within a noise's radius whose senses name the noise's kind, the wall between them or not, and none beyond the radius or for a kind the character does not name. The percept holds the noise's kind and the entity that made it. It is formed in the first sense pass after the noise is made, whatever the listener's turn in the cadence, and a listener whose senses say so is marked to think now. Proximity forms a percept of any neighbour in the character's list within its radius, behind it as well as ahead. Each percept holds who or what, where it was sensed, the tick, which sense, a strength and whether its last test sensed it. Guard: the sense tests in `./dev check`.",
+          "statement": "Each sense answers as the design says, on a 3D level of open ground with one wall and on a 2D level with one wall. Sight forms a percept of a target inside the range and the cone with a clear line. It forms none for a target just beyond the range, just outside the cone, behind the wall, or on a layer outside the mask. A target just inside the range and just inside the cone is seen. A target whose visibility factor is one half is seen just inside half the range and not just beyond it, and beyond it no ray is cast for it. With senses that say sight follows the look, and the host giving a look turned a right angle from the body's facing, a target inside the cone round the look and outside the cone round the facing is seen and one inside the facing's cone and outside the look's is not; with no look given the cone is the facing's. Hearing forms a percept for every character within a noise's radius whose senses name the noise's kind, the wall between them or not, and none beyond the radius or for a kind the character does not name. The percept names the noise's kind as its sense and holds the entity that made it, or none for a noise made with no maker. It is formed in the first sense pass after the noise is made, whatever the listener's turn in the cadence, and a listener whose senses say so is marked to think now. Proximity forms a percept of any neighbour in the character's list within its radius, behind it as well as ahead. Senses given an interval of their own run sight and proximity on that interval, and senses given none run them on the think cadence. Each percept holds who or what, where it was sensed, the tick, which sense, a strength and whether its last test sensed it. The strength is one less the distance over the scaled range for sight, over the noise's radius for hearing and over the sense's radius for proximity, each to the tolerance the test states. Guard: the sense tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^senses::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
@@ -934,7 +1210,7 @@
         },
         {
           "id": "WP5.3",
-          "statement": "Percepts are the memory. Sensing the same thing again renews its percept's place, tick, sense and strength and adds no second one. A percept of a target that moved out of sight keeps the place it was last sensed. After a sight test that was made and did not sense the target, its percept says it is out of view; after a tick in which its test was not served, it says what it said before. A percept a rule writes, with a sense kind of the game's own, is in the list from the tick it is written and is renewed, aged, forgotten and encoded as any other. A percept is forgotten on the tick its age reaches the time the game set, and not before. When the list is at the size the game set and something new is sensed, the percept sensed longest ago gives way. A despawned target's percept is forgotten. Percepts are world state: the encoded state differs with and without one, and the state decoded from before a sensing has none. Guard: the percept tests in `./dev check`.",
+          "statement": "Percepts are the memory. Sensing the same thing again renews its percept's place, tick, sense and strength and adds no second one. A percept of a target that moved out of sight keeps the place it was last sensed. After a sight test that was made and did not sense the target, its percept says it is out of view; after a tick in which its test was not served, it says what it said before. A percept holds the tick its present unbroken sensing began: it stays the same while each test made senses the target, and is set again by the first sensing after a test that did not. A percept a rule writes, with a sense kind of the game's own, is in the list from the tick it is written and is renewed, aged, forgotten and encoded as any other; one written with the mark makes its character think now; and one written with an older tick than the percept held of the same subject changes nothing. A rule that forgets a subject, or a kind, removes those percepts and no others. A percept is forgotten on the tick its age reaches the time the game set, and not before, and a percept of a sense kind given a time of its own is forgotten at that time. When the list is at the size the game set and something new is sensed, the percept sensed longest ago gives way. When a percept's entity despawns the percept keeps its place and tick, has no subject, and is forgotten at its time. A character with senses and no choice forms percepts as any other. Percepts are world state: the encoded state differs with and without one, and the state decoded from before a sensing has none. Guard: the percept tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^percepts::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
@@ -1046,6 +1322,149 @@
           "statement": "On the Mac, in the proving ground's valley, the herd at the riverbank notices a walker that comes down from the ridge, bolts from it together, and returns to the bank some time after the walker has gone.",
           "inspect": "Run the proving ground on the Mac with the wildlife selection and its walker: the walker comes down from the ridge toward the herd at the bank, first hidden behind the boulders and then in the open, then leaves the way it came. Inspect T2 realtime sequences from across the river and from above that cover the approach, the flight and the return, at normal size. The stand-in models and how legs and heads move are not judged. 1. Seen whole, would this pass as a herd startled by the player in the reference? 2. Does the herd stay calm while the walker is hidden behind the boulders, and react once it is in the open and within sight? 3. Do the animals that face the walker or are nearest react first, with the rest following within a moment, and not every animal on the same frame at a fixed distance? 4. Does the herd flee away from the walker as one group, on ground it can walk, without animals running through each other, into the deep river or into the boulders? 5. After the walker has gone, does the herd stay away for a while and then come back to the bank, neither at once nor never?",
           "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP12",
+      "name": "A guard chases what it knows: round a corner it searches from where it last saw the walker, and a shout sends the watch to that place",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "Correctness for knowledge: a character goes to where it believes a thing is and never to where the thing truly is unseen, the same on every device. The behaviour is the guard's in Thief and Splinter Cell who loses the player at a corner: he runs to where he last saw them, stops, and searches from there.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "A candidate about a percept makes a known target, on a level with one wall, a watcher with sight and a walker the test moves. The place of the choice's target is the percept's place: while the walker is seen it is the walker's place on each tick, and once the walker has passed behind the wall it stays where the walker was last seen while the walker moves on. A go-to step and a pursue step to the known target set a steering target at that place on every tick and never at the walker's true place while it is unseen. On the tick the watcher arrives within the arrival distance with the percept's last test not sensing the walker, the step fails with the reason lost, the option is done and failed, and the next scoring is told the option, the step and lost. When the walker is seen again before arrival the step carries on to the renewed place. The same option scored about the walker as an entity sets its steering target at the walker's true place behind the wall. Two scorings of one option about the same percept's subject are one candidate: the bonus and the minimum stay apply and the routine does not begin again. A candidate about a point that moved between two scorings is the same candidate, and its step heads for the new point without beginning again. Guard: the known target tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^known::/)' --no-tests=fail",
+          "ask": "Read how a step finds the place of the choice's target in `crates/thrum-npc`. For a candidate about a percept, is the place always read from the percept and never from the entity's own place? Answer no if any step, steering term or record line reads the subject's true place for a known target, and name it.",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "Knowledge is passed on and kept as the design says, on a fixture of three characters. A noise that tells a percept gives each hearer whose senses name its kind a percept of the maker by hearing and a percept of the subject, at the place and tick the maker held, under the noise's kind. A hearer that already holds a newer percept of the subject keeps its own, and one that holds an older one takes the told one. A percept of a place alone, written by a rule and formed by a noise with no maker, is in the list, ages and is forgotten as any other, and a candidate about it makes a known target at that place. A make-a-noise step told to tell of its target tells the percept its character's choice is about, and tells nothing when the choice is about an entity the character holds no percept of. Guard: the telling tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^telling::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "The reference chase is a scene of the reference rule package, stepped through `thrum_core::sim`'s registered runtime from a recorded trace beside the earlier ones: at least 4 guards, with sight that follows the look, on a level of two rooms and a corridor with a corner; a walker on another layer, moved by the trace, is seen, goes round the corner and stops out of sight; the guard that saw it chases by a pursue step about its percept, loses it at the corner, and its next option searches from that place; that guard shouts by a noise that tells, and a second guard that never sensed the walker goes to the told place; a noise with no maker draws a third guard to where it was made; and the trace rewinds by up to 8 ticks and replays with a corrected input. On every tick each guard on a go-to or pursue step about a percept has its steering target at that percept's place. The run counts its witnesses, each above zero: a step that failed as lost; a search begun within the arrival distance of a lost target's last known place; a guard that set out for a told place; a guard that set out for a percept of a place; a told percept refused because the hearer's own was newer; and a rewind's replay that changed a digest. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected input from the start, the same digests come from a run with the rules scheduled in parallel, and the retained digests of every earlier trace are unchanged. Record: the Mac arm of the reference chase.",
+          "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^chase::/)' --no-tests=fail && python3 scripts/npc_conformance.py chase --target mac-metal",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.4",
+          "statement": "As Wasm in Chrome, every retained digest of the reference chase is reproduced bit for bit. The conformance command takes Chrome's lock itself around its browser run, so the item names none. Record: the Chrome arm of the reference chase.",
+          "check": "python3 scripts/npc_conformance.py chase --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.5",
+          "statement": "In the iPhone simulator, every retained digest of the reference chase is reproduced bit for bit. Function only: no speed is claimed. The conformance command takes the simulator for its turn itself, so the item names no lock. Record: the simulator arm of the reference chase.",
+          "check": "python3 scripts/npc_conformance.py chase --target ios-sim",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "examples/npc-run/",
+            "examples/herd-3d/",
+            "scripts/npc_conformance.py",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py"
+          ],
+          "target": "ios-sim",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1245,6 +1664,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP6.8",
+          "statement": "A game is told of the Dormant and may wake them by sound, on a fixture of characters and one point of interest that moves. A character that falls Dormant sends one event on that tick, and when a rule placed after the tier pass gives it an itinerary on that tick, the place the pass gives follows that itinerary from that tick. An itinerary wait given as until a tick ends on that tick whatever the tick it began, and the place the pass gives for a Dormant character on such an itinerary equals the same character stepped tick by tick, to the tolerance the test states. A noise of a kind a Dormant character's senses say wakes it, made with that character inside its radius, wakes the character in the first sense pass after, with the event that it woke; a Dormant character beyond the radius, and one whose senses do not say the kind wakes it, stay Dormant. With 1,000 Dormant characters spread over the level and one such noise, the pass examines only the characters in the grid cells the radius reaches, by its own count. Guard: the tier event tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^tier_events::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1410,6 +1851,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP7.7",
+          "statement": "A flow field tells a change of cost from a change of ground, on the 2D level of WP7.1 with its walls given as an obstacle crossed at a cost and a gate in its doorway. For each of a crossable wall node that becomes plain ground, a gate that shuts, a gate that opens and a strip whose cost rises, the ground source reports a change of cost: the generation that is settling finishes, the next begins from the new costs, a reader on a node the next has not reached reads the earlier generation's direction, so no reader that had a direction is without one on any tick, and once the next has settled every node's cost equals a brute-force search over the new costs. When a wall the field may not cross is added, the ground source reports changed ground and the field starts again at once. A shut gate between two nodes is an edge at the field's gate cost, and with no gate cost given there is no edge there while the gate is shut. A read says what is ahead for one case of each: plain ground; an obstacle crossed at a cost, with the entity the ground source gave for it; and a shut gate, with which gate. Guard: the flow cost tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^flow_costs::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1423,11 +1886,11 @@
       "depends_on": [
         "SIM-3D:WP6"
       ],
-      "quality_bar": "Correctness, not a feel: a rival holds its racing line, passes where there is room and follows where there is none, the same on every device. How racing against them feels is judged in the racer.",
+      "quality_bar": "Correctness, not a feel: a rival holds its racing line, passes where its game asks and there is room, and follows where there is none, the same on every device. How racing against them feels is judged in the racer.",
       "items": [
         {
           "id": "WP8.1",
-          "statement": "On SIM-3D WP6's fixture course, moved by its guided move at 60 ticks a second, the course kernel does what the design names. A rival alone closes on its racing line and then holds its offset and its speed to within the offset and speed the test states, through the banked bend and across the lap seam, and never asks for an offset beyond the corridor's limits. A rival catching a slower craft on its line within the look-ahead moves to the side with more room, passes with the two never nearer across the course than the sum of their half-widths while they overlap along it, and returns to its line. Where both sides have equal room the side is the same on every run, decided by entity order. Where two slower craft side by side leave no room, the rival matches their speed, stays behind them, and passes once one side opens. The wanted speed and offset of a craft being passed are the same as with no rival behind it. A craft on the other arm of the course's crossing, near in space and far along the course, is not treated as ahead. A craft just past the lap seam is ahead of one just before it. For each craft the kernel gives its view along the course: every neighbour within the look-ahead with its gap along the course, its offset across it, the rate the gap is closing and its side, and the room to the left and to the right. For a craft with one craft ahead to its left and one behind, placed either side of the lap seam, the view equals the values the test states and leaves out the craft on the other arm of the crossing. The results are the same bits with one worker and with many. Guard: the course tests in `./dev check`.",
+          "statement": "On SIM-3D WP6's fixture course, moved by its guided move at 60 ticks a second, the two course passes do what the design names. The view: a course group gathers each craft's neighbours by distance along the course through its authored connections, within the reach ahead and the reach behind the test sets, nearest along the course first, cut to the count. A craft across the wall of a hairpin, nearer in space than the craft ahead and beyond the reach along the course, is in no list; a craft on the other arm of the course's crossing is not ahead; a craft just past the lap seam is ahead of one just before it. For a craft with one craft ahead to its left and one behind, placed either side of the lap seam, the view equals the values the test states: each neighbour's gap along the course, its offset across it, the rate the gap is closing and its side, and the room to the left and to the right. The want: a craft told to hold the racing line closes on its line and then holds its offset and its speed to within the offset and speed the test states, through the banked bend and across the lap seam, and when it catches a slower craft on its line it matches that craft's speed and does not pass. Told to pass a named craft on a named side that has room, it passes with the two never nearer across the course than the sum of their half-widths while they overlap along it; told to pass on a side with no room, it stays behind at the other's speed and passes once that side opens. Told to tuck in behind a named craft it holds that craft's offset at the gap the test states. Told to cover a side against a named craft it moves toward that side and never across that craft's nose. Told to hold an offset it holds it. A cap on speed is never exceeded, and no answer asks for an offset beyond the corridor's limits. The answer of a craft being passed is the same as with no craft behind it. After a step that set a course want ends in each of the four ways, the craft's want is to hold the racing line. For a watched craft the record gives the want, the room seen on each side, the line's offset there and what capped the speed. The results are the same bits with one worker and with many. Guard: the course tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^course::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
@@ -1449,7 +1912,7 @@
         },
         {
           "id": "WP8.2",
-          "statement": "The reference race is a scene of the reference rule package, stepped through `thrum_core::sim`'s registered runtime from a recorded trace beside the earlier ones: at least 8 rivals of differing top speeds, each a craft whose lateral request and speed a rule of the scene writes from the kernel's wanted offset and speed, run at least two laps of SIM-3D WP6's fixture course under its guided move, starting in a pack, and the trace rewinds by up to 8 ticks and replays with a corrected input. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected inputs from the start, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses: the impacts the guided move reports, between rivals or with the course, are zero over the whole trace; a pass completed, above zero; a rival that followed for want of room and passed later, above zero; every rival crossed the lap seam twice; and a rewind's replay changed a digest. The retained digests of every earlier trace are unchanged. The command fails, naming the tick, when one retained digest is changed. Guard: the race's retained digests in `./dev check`, within the merge tier's ten seconds.",
+          "statement": "The reference race is a scene of the reference rule package, stepped through `thrum_core::sim`'s registered runtime from a recorded trace beside the earlier ones: at least 8 rivals of differing top speeds run at least two laps of SIM-3D WP6's fixture course under its guided move, starting in a pack. Each is a craft whose lateral request and speed a rule of the scene writes from the course answer, and whose overtake is a routine of the scene's: tuck in behind the craft ahead, then pass it on the side the view shows more room, chosen by a scored option the view feeds. The course view pass stands with the neighbour pass and the course want pass with steer, placed from the standard order's data. The trace rewinds by up to 8 ticks and replays with a corrected input. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected inputs from the start, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses: the impacts the guided move reports, between rivals or with the course, are zero over the whole trace; a pass completed, above zero; a rival that followed for want of room and passed later, above zero; an overtake that was interrupted and left its craft holding the racing line, above zero; every rival crossed the lap seam twice; and a rewind's replay changed a digest. The retained digests of every earlier trace are unchanged. The command fails, naming the tick, when one retained digest is changed. Guard: the race's retained digests in `./dev check`, within the merge tier's ten seconds.",
           "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^race::/)' --no-tests=fail && python3 scripts/npc_conformance.py race --target mac-metal",
           "reads": [
             "crates/thrum-npc/",

@@ -18,6 +18,12 @@ wrote a whole game against this design, NPC, ANIMATION and the game SDK: a wildl
 colony game, an online racer, a co-op horde game and a town-life game. [What the six games changed](#what-the-six-games-changed)
 lists what this design took from them and the report finding each change answers.
 
+The second dogfood round of 10 December 2026: six agents again each wrote a whole game against the four designs,
+with no sight of the first round. All six kept this module's routes, nav areas, query filter and nav gates, and
+two named the filter over one mesh and the route that stops at a gate among what they would fight to keep.
+[What the second round changed](#what-the-second-round-changed) lists the little this design took and what it
+left.
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, whose [navigation entry](../GAME-SDK/DESIGN.md#navigation-and-path-queries) names
@@ -247,7 +253,9 @@ filter (mechanism 12), which is the default filter when none is given.
 - **Nearest point.** The closest point on the mesh to a position, no further than the nav agent's own height
   above or below it and no further than that same distance from it across the ground, as the SDK's entry says: a
   hovering craft and a hero in mid-jump ask from where they are, and a question asked over a chasm is not answered
-  from a far ledge.
+  from a far ledge. The answer also says which nav area the polygon it lies on has, and which nav gate's ground
+  it is, if any. So a rule can ask what ground a body stands on, and a host can give a flow field each floor's
+  cost (mechanism 12) with no second query.
 - **Path.** A search over polygons from start to goal, ties broken by polygon identity, then a funnel pass that
   pulls the corridor into the corners a walker turns at. The answer is the corridor, the corners, the length and
   whether it is complete.
@@ -414,6 +422,10 @@ the start of a tile's build differs, because there is one layer and no height.
   shapes that changed, and the tiles whose padded bounds their bounds reach get a new generation, as in
   mechanism 4.
 
+Routes, nav areas, the query filter and nav gates (mechanisms 11 to 13) hold in a 2D level as they stand. An
+area box and a gate's box are rectangles in the plane, a 2D nav agent may map a layer of fixed collision that
+does not block it to an area, and a route's next step has the same six answers.
+
 The overlay geometry of a 2D level lies in the level's plane. Drawing it over a 2D game waits for the 2D game
 that asks, with the SDK's work package that gives that game navigation.
 
@@ -424,7 +436,9 @@ it goes stale or runs out, ration the searches, and step over a link. Detour's c
 and Godot's navigation agent all own that work, so the engine owns it here.
 
 A **route** is a character's standing wish to reach a place: a goal with an arrival distance, a nav agent and a
-query filter. The game sets it and clears it. Everything else about it is the engine's and lives in the nav
+query filter. The game sets it and clears it, by a rule or through a step of an
+[NPC routine](../NPC/DESIGN.md#11-routines), and a character has one: the route a step asked for is the route a
+rule of the game's reads. Everything else about it is the engine's and lives in the nav
 state, keyed by the entity: the held corridor with the generations it remembers, how far along it the character
 is, and a status. So a component never holds a path, and a held path needs no variable-length data on an
 entity.
@@ -461,6 +475,9 @@ Each tick the **route pass** runs where the host places it, over the routes in e
   route goes on giving Link, which is how it reports that the character is on the link, and gives Corner again
   when the character stands within nearest-point reach of the far end. The game's own move knows whether it
   has begun.
+  Who makes the move is settled outside this module: a crossing the game declared for the link's kind, or the
+  host's default, which carries the body straight from one end to the other
+  ([NPC](../NPC/DESIGN.md#11-routines)).
 - **Passing a nav gate.** Once the gate is open the route gives the next Corner, beyond the gate. Opening the
   gate does not make the route's path stale (mechanism 13), so the character walks on without a search.
 - **The corner is data.** The corner a route gives is what NPC's steering walks to. The host copies it onto the
@@ -522,7 +539,10 @@ A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
   thief through neither.
 - **Opening is the game's.** A gate says nothing of collision. The leaf that stops a body is a piece or a solid
   entity on a layer the nav agent does not walk on. A route says when its character stands at a shut gate on its path
-  (mechanism 11), and the game's rule opens the gate and moves the leaf.
+  (mechanism 11), and the game's rule opens the gate and moves the leaf. The game SDK asks for the gate to be opened on
+  behalf of a character on a routine whose filter may open it, unless the game declared a routine of its own for
+  that kind of gate ([NPC](../NPC/DESIGN.md#11-routines)). Either way it is a rule that sets the state, and
+  nothing in this crate opens a gate.
 
 A wall that is built, falls or burns still changes the level by mechanism 4, which is right for it: it changes
 where anyone can stand. A gate is for what opens and shuts.
@@ -582,7 +602,8 @@ was rewritten from the six games and now names every word: `scene.navigation(..)
 mechanism 11 with `Next` as its next step, given when mechanism 11's table says: `Next::Link` is first read
 with the character standing at the link's near end and `Next::Gate` with it standing at a shut nav gate, so the
 entry's example starts its climb at the ladder's foot and opens the door it has reached, as written.
-`ground.nav(AGENT)` gives the queries, `NavFilter` is the query filter,
+`ground.nav(AGENT)` gives the queries, `NavFilter` is the query filter, a character's nav agent and its usual
+filter are named once on its `Steering`,
 and a nav link, an area box and a nav gate are pieces a level adds. GAME-SDK WP35 builds those words. It takes
 `thrum-nav` always and `thrum-nav-overlay` behind the SDK's rendered feature. How a game's cook step reaches the
 nav cook is still the SDK's to name when a game ships a level.
@@ -617,6 +638,31 @@ planned, and none changes a mechanism above.
 | A late joiner's first tick bounded and shown | The cooked store of mechanism 8, and the counts the nav build already keeps | H9 |
 | A mesh in a test and in a content validator | `thrum-nav` builds from a fixed level with no device, so the SDK's test harness and validators can be handed one | S10, H11 |
 | Flight and swimming volumes | Not planned. A flyer steers by NPC's clearance queries | W9's flyers |
+| A place to flee to | A bounded search outward from a threat that returns the reachable point whose way from the threat is longest, within the work limit and under the filter | W9 of the second round |
+| Nav links found by the cook | A content step that proposes links at ledges and gaps from the cooked mesh, which the scene then declares | H of the second round |
+
+## What the second round changed
+
+The reports are in the main checkout under `tmp/sdk-dogfood-ai-2/<game>/REPORT.md`, and a finding is the game's
+letter and the number of the friction in that report's section 3. [The module
+list](../ARCHITECTURE.md#the-second-dogfood-round) has the whole round on one page.
+
+| Change | Where | The findings it answers |
+|---|---|---|
+| The nearest point says its polygon's nav area and nav gate, so a host can give a 3D flow field each floor's cost and a rule can ask what ground a body is on | [5](#5-queries) | C3, H2, W11. It removes the gap NPC's design named in the first round |
+| A character has one route, which a step or a rule sets, with a query filter either may give | [11](#11-routes) | T9, W4, S, H3 |
+| Who moves a body over a link, and who opens a gate for a character on a routine, are settled in NPC with a default for each | [11](#11-routes), [13](#13-nav-gates) | S2, H3, and all six of the first round |
+| Routes, nav areas, the query filter and nav gates are stated for 2D levels | [10](#10-2d-levels) | C6 |
+
+**Left out or left for later**, each with the reason.
+
+| Asked | By | Why not now |
+|---|---|---|
+| Hearing that travels the mesh | S, in the base for stealth | It is a path length for every noise and hearer. It stays NPC's named expansion and is the first to build for a stealth game |
+| A place to flee to | W9 | A bounded search of its own. Named below |
+| Nav links found by the cook | H | A scene declares its links. Finding them is a content step, named below |
+| A door that is one solid entity and a nav gate | S8 | The game SDK's, as a named expansion of its solid entities. Two lines in one rule do it today |
+| One `on` for the layers an agent stands on and the layers that block it in 3D | S8 | In 3D the mesh is built from what the agent stands on, and what blocks it is the same collision. No case needed the split |
 
 ## The valley in the proving ground
 

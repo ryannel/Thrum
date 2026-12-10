@@ -17,7 +17,7 @@ Every work package is parked until the owner approves the design.
 - Assumption: navigation in a streamed world follows the regions that are loaded and never asks for one. A walker at the loaded world's edge may wait a tick or more for its tile, and WP5 records how long.
 - Assumption: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered.
 - Assumption: WP3 to WP6 were given items before WP1 and WP2 were built. WP6 waits for a 2D game that asks.
-- Assumption: the engine follows a path for a character, as a route, and a game may still follow one by hand. Walkers of one body share one mesh and differ by query filter.
+- Assumption: the engine follows a path for a character, as a route, and a game may still follow one by hand. Walkers of one body share one mesh and differ by query filter. A character has one route, and the nearest point says its ground's nav area and gate.
 - Assumption: a door that opens and shuts is a nav gate, which rebuilds no tile. A piece of the level that changes still makes the tiles near it answer as absent until rebuilt.
 - Assumption: WP7 is built before WP4, as track 10 orders, so it proves routes, nav areas, the query filter and nav gates without nav links, and WP4 proves what they say of links.
 - Assumption: WP7's valley is judged on the Mac alone, as WP4's is, with two walkers, a marsh and a fence with a nav gate in its gap.
