@@ -71,22 +71,22 @@
       }
     },
     "WP6": {
-      "definitions": "ac5de2ec629eb604bcd3e04d1bc882e65707b4231580c1ae396f83f14cb94c43",
+      "definitions": "b3276bac22bae0e827e0dc43b558a11a6a1ca016c6cf25a90d7bca8589f5a698",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must ",
-        "at": "2026-12-09T18:11:17Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       },
       "ends_stretch": true
     },
     "WP7": {
-      "definitions": "b96868f398a8354eb69dfb8cc4cd3e69f97138524319df17b7cc259c941e5d68",
+      "definitions": "472a7c70f11e10b0779f53cce006fcf6ddf241b6ec576d063089e56b28707380",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names the",
-        "at": "2026-12-09T22:17:42Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     }
   },
@@ -118,11 +118,15 @@
     {
       "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-09T22:17:42Z"
+    },
+    {
+      "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner can approve the game AI base and the parked work can reopen.\n\nRead the six reports in tmp/sdk-dogfood-ai-2/<game>/REPORT.md (colony-2d, horde-coop-3d, racer-online, stealth-3d, town-life-3d, wildlife-3d), each with its game code beside it. Round one is in tmp/sdk-dogfood-ai/. Five games scored 7/10 and one 6/10. All six say the boundary is right and the routines, scored choice, spots, Why, advice and determinism are strong. Each names changes it wants before the base is locked; several recur across games:\n- a step ending that runs on every ending, interrupt included (StateTree exit tasks: settle pose, give back Steer);\n- one engine contract for \"the game moves this body now\" (climb, leap, ride, bot, driven craft), so `npc::walk` stays the single writer;\n- targets that are knowledge (a percept), not an entity's true position, failing as \"lost\";\n- things a routine holds and gives back besides spots (carried items), and spots a character keeps beyond one routine;\n- an overlay lane beside the chosen routine for look, gesture and bark, with priorities, which settles who writes LookAt and Gesture;\n- pace and a nav filter on steps, avoidance priority, and inserting game rules into the standard order without listing every pass;\n- the racer's course steering as a want the game writes, not a decision the engine makes.\n\nJudge each finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer the rest, with a sentence why. Settle the base-type decisions now, because they are cheap now and breaking later. Keep the common case small: a default character should still be one line. Record what changed and what was rejected where the owner can read it in one sitting. Don't unpark any work package: the owner approves the design first.",
+      "at": "2026-12-10T18:26:22Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T22:17:42Z"
+    "at": "2026-12-10T18:26:22Z"
   },
   "design_history": [
     {

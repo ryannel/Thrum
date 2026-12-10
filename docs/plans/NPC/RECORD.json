@@ -21,7 +21,11 @@
       "cost_usd": 0.344386,
       "turns": 1
     },
-    "at": "2026-12-10T10:22:09Z"
+    "at": "2026-12-10T10:22:09Z",
+    "items_owed": [
+      "WP11",
+      "WP12"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -35,12 +39,12 @@
       "ends_stretch": true
     },
     "WP2": {
-      "definitions": "3ab25918340c89290d3d23451bc74ccd9ca0e115ef885ef3f4881ad3844819f6",
+      "definitions": "5115b8ae0fbd79ba6073225068a5a86b005358d50860322a57d39ca3763001ad",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
-        "at": "2026-12-09T18:39:00Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     },
     "WP3": {
@@ -62,39 +66,39 @@
       }
     },
     "WP5": {
-      "definitions": "9a0610b71579f8bf8e0993483669e09322e4fc2fe484b3fd6ba5ed22da892a30",
+      "definitions": "b9a1690d42f4e2469dc7633bd13749c1d5797377639c7694acce1e5d5ed9af31",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
-        "at": "2026-12-09T21:47:13Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     },
     "WP6": {
-      "definitions": "4424f5e36a98e4e85e88393b0e87085c669c4d87a95a0c5c467959a25b11e405",
+      "definitions": "99e7028a64a93a558320d9451cfa2228479dd1239c3e25e99fe5f2e0ba0881c6",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (10 Dec): the game-AI plan must become a modern, intuitive and expressive SDK for 2026; replan, then another revie",
-        "at": "2026-12-10T06:21:54Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     },
     "WP7": {
-      "definitions": "eec9211e4292e5cf1d8b1e1f7d21f8520ca374410effa24ffed21845c39131dc",
+      "definitions": "5016f9e0b9362ea5a4af30b24e1966df13fb6aad64809c2b6e3dc3fc866c5836",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
-        "at": "2026-12-09T21:47:13Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     },
     "WP8": {
-      "definitions": "da230203a4392def11bc577678e6ea21dd251eb982fa912c910e79efa1718313",
+      "definitions": "86488e9ae0551fef5ab6d5dd0a1bc696e139f2b1d3d9e2b98be0ea0cb71b0da8",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
-        "at": "2026-12-09T21:47:13Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     },
     "WP9": {
@@ -108,12 +112,30 @@
       "ends_stretch": true
     },
     "WP10": {
-      "definitions": "290db8d73adf832814398fdb5bcf52bd52c4e7454573bf8f6f5bc4d8d25f6f90",
+      "definitions": "508bac784ac063176acb2e2ff877d99b301dfa99ba0fff994417a93507f8a1fa",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
-        "at": "2026-12-10T08:25:41Z"
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
+      }
+    },
+    "WP11": {
+      "definitions": "d7ddd69dafbc658d1d5e0129116fdeb5cc5a5920e2106f40e63c70d331f77b5c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
+      }
+    },
+    "WP12": {
+      "definitions": "ba0fa1a114b78f5dfab41e408615eda7e1e0e878ea915d1c91757cbd37d70963",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
+        "at": "2026-12-10T18:26:22Z"
       }
     }
   },
@@ -149,11 +171,15 @@
     {
       "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.\n\nA planner limited to NPC stopped. The end of its report:\nspot, a route, an activity) is given back\") and line 3671 (\"its ending gives back what it took\") must say the same.\n- **`GLOSSARY.md`:** the Step entry must say the same.\n\n**Finding 2: the neighbour pass in the standard order**\n- **NPC `DESIGN.md`, \"The standard order of the passes\":** add the neighbour pass after tiers and before senses, with its what-goes-wrong sentence and what needs it (a group). Add one line saying the flow-field settle (WP7) and the rivals' kernel (WP8) join the order when their work packages are built.\n- **NPC `DONE.json`, `WP10.6`:** nine passes and eight neighbouring pairs.\n- **GAME-SDK `DESIGN.md`:** name the pass (for example `npc::neighbours`) in `npc::standard()`, in `npc::minds()` and in the \"each pass\" list, at lines 446, 3448\u20133462, 3649\u20133650 and 3690. Line 446 also says \"the eight passes\".\n- **`GLOSSARY.md`:** add the pass to the Standard order entry.\n\nSuggestion 3 (one word for the last pass: \"move\" in NPC and the glossary, `npc::walk` in GAME-SDK) is worth settling in the same change, since it touches the same lines. Suggestions 4 and 5 are one sentence each in mechanism 11 and could ride along.\n\nBLOCKED: needs GAME-SDK's files \u2014 both Must Fix findings require `docs/plans/GAME-SDK/DESIGN.md` to change with NPC's design, items and glossary entries: the claimed spot held by the routine until \"leave the spot\" or the routine's end, and the neighbour pass named in the standard order and in `npc::standard()`, `npc::minds()` and the each-pass list.",
       "at": "2026-12-10T08:25:41Z"
+    },
+    {
+      "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner can approve the game AI base and the parked work can reopen.\n\nRead the six reports in tmp/sdk-dogfood-ai-2/<game>/REPORT.md (colony-2d, horde-coop-3d, racer-online, stealth-3d, town-life-3d, wildlife-3d), each with its game code beside it. Round one is in tmp/sdk-dogfood-ai/. Five games scored 7/10 and one 6/10. All six say the boundary is right and the routines, scored choice, spots, Why, advice and determinism are strong. Each names changes it wants before the base is locked; several recur across games:\n- a step ending that runs on every ending, interrupt included (StateTree exit tasks: settle pose, give back Steer);\n- one engine contract for \"the game moves this body now\" (climb, leap, ride, bot, driven craft), so `npc::walk` stays the single writer;\n- targets that are knowledge (a percept), not an entity's true position, failing as \"lost\";\n- things a routine holds and gives back besides spots (carried items), and spots a character keeps beyond one routine;\n- an overlay lane beside the chosen routine for look, gesture and bark, with priorities, which settles who writes LookAt and Gesture;\n- pace and a nav filter on steps, avoidance priority, and inserting game rules into the standard order without listing every pass;\n- the racer's course steering as a want the game writes, not a decision the engine makes.\n\nJudge each finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer the rest, with a sentence why. Settle the base-type decisions now, because they are cheap now and breaking later. Keep the common case small: a default character should still be one line. Record what changed and what was rejected where the owner can read it in one sitting. Don't unpark any work package: the owner approves the design first.",
+      "at": "2026-12-10T18:26:22Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T08:25:41Z"
+    "at": "2026-12-10T18:26:22Z"
   },
   "design_history": [
     {
