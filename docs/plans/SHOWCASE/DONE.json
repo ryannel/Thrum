@@ -795,7 +795,7 @@
     {
       "id": "WP15",
       "name": "Explore a forest river at sunset",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "GAME-SPLIT:WP4",
         "VEGETATION:WP2",
@@ -835,7 +835,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "WP15.1 and WP15.2 need a TERRAIN/RIVERS river solve that can produce white water at the riffle, TERRAIN bank and cliff materials, and FOREST-ASSETS continuous ground cover and better close-up tree crowns before the walk can reach the bar.",
+        "work": {
+          "commit": "2aaf55ede39474062860131bc762d4b3863d4779",
+          "branch": "build/showcase-94b2264e",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/SHOWCASE/WP15-handoff.md"
+      }
     },
     {
       "id": "WP16",
