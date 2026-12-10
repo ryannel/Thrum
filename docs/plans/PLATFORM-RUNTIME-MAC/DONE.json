@@ -260,7 +260,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "An unattended native window run needs no owner setup or free area on the built-in panel. Its real Metal windows draw on a temporary extended display without interrupting the owner's work. When the run ends, its display disappears. Physical refresh and smoothness evidence comes from the built-in panel.",
       "items": [
         {
@@ -347,17 +347,7 @@
           "different": "The SESSION relay and SDK native games now exit with their launcher. The lifetime check fails after successful cleanup because its final comparison requires an independently released display to remain online.",
           "repeat": false
         }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "what": "disconnect the AirPlay display so the built-in Retina screen is the main display again, then rerun the WP6 item checks.",
-        "work": {
-          "commit": "369c440a9e744726993dc7397e130c7f1b3e5b9f",
-          "branch": "build/platform-runtime-mac-c813a5fa",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md"
-      }
+      ]
     }
   ]
 }
