@@ -195,9 +195,9 @@ def measure(output):
     record_runs = []
     for repeat in REPEATS:
         source = identity()
-        load_before = os.getloadavg()
+        load_before = list(os.getloadavg())
         measured = json.loads(subprocess.check_output([artifact], cwd=ROOT, env=environment, text=True))
-        load_after = os.getloadavg()
+        load_after = list(os.getloadavg())
         record_runs.append({"repeat": repeat, "profile": "release", "commit": source["commit"],
                             "dirty": source["dirty"], "utc": source["utc"], "load_before": load_before,
                             "load_after": load_after, "rows": measured})
