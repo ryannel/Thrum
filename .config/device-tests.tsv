@@ -625,6 +625,7 @@ thrum-cook::it	decode_once::products_keep_their_content_addresses	cpu	workspace	
 thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_reuploading_unchanged_products	device	workspace	crates/thrum-cook/tests/edit_to_visible/mod.rs
 thrum-cook::it	forest_skin::forest_skin_cooks_in_place_and_refuses_invalid_replacements	cpu	workspace	crates/thrum-cook/tests/forest_skin.rs
 thrum-cook::it	forest_skin::forest_skin_keeps_world_heading_through_keys_wrap_and_rest_blend	cpu	workspace	crates/thrum-cook/tests/forest_skin.rs
+thrum-cook::it	forest_skin::limb_reach_places_and_pins_the_hoof_while_keeping_bone_lengths	cpu	workspace	crates/thrum-cook/tests/forest_skin.rs
 thrum-cook::it	hostile_products::mutated_products_are_rejected_or_parsed_safely	cpu	workspace	crates/thrum-cook/tests/hostile_products.rs
 thrum-cook::it	music_layers::a_legacy_sidecar_keeps_the_standalone_qoa_and_decoded_samples	cpu	workspace	crates/thrum-cook/tests/music_layers.rs
 thrum-cook::it	music_layers::edits_to_the_second_and_fourth_sources_are_discovered_without_editing_the_manifest	cpu	workspace	crates/thrum-cook/tests/music_layers.rs
@@ -2364,10 +2365,13 @@ v1-game	effect::after_compute::tests::all_late_compute_and_composition_shaders_v
 v1-game	effect::slab::tests::both_slab_variants_validate_before_device_qualification	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/effect/slab/tests.rs
 v1-game	fauna::tests::accelerated_solar_rate_keeps_strides_and_wingbeats_at_physical_rates	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
 v1-game	fauna::tests::clear_vs_rain_at_held_hour_selects_cover_on_effective_tick	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
+v1-game	fauna::tests::feed_draws_the_state_committed_at_the_presented_tick	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
 v1-game	fauna::tests::gait_follows_achieved_distance_through_shortened_and_blocked_steps	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
+v1-game	fauna::tests::held_hooves_keep_their_ground_point_through_stance	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
 v1-game	fauna::tests::night_hour_jump_selects_cover_with_continuous_position_and_pose	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
 v1-game	fauna::tests::pause_resume_and_replay_reproduce_exact_poses	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
 v1-game	fauna::tests::seeded_offsets_are_independent_and_deterministic	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
+v1-game	fauna::tests::walk_contacts_follow_the_cooked_stance_windows	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/fauna/tests.rs
 v1-game	host::scene_source::tests::authored_camera_is_fixed_across_ticks_and_preserves_the_world_sun	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/host/scene_source.rs
 v1-game	host::scene_source::tests::diagnostic_camera_keeps_its_original_pose_and_bob	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/host/scene_source.rs
 v1-game	host::scene_source::tests::exit_night_depth_leaves_twilight_and_day_unchanged_and_eases_into_deep_night	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/host/scene_source.rs
