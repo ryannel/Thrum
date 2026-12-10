@@ -105,6 +105,12 @@ pub(super) struct Batch {
     /// prefix `0..main_active_count` followed by size-admitted plants outside the camera
     /// frustum, whose cells each cascade then tests against its own caster volume.
     caster_active_count: Cell<u32>,
+    /// Wind-expanded box of each staged caster, parallel to `0..caster_active_count`, so a
+    /// fitted Sun cascade draws only the instance runs that reach its volume.
+    caster_boxes: RefCell<Vec<Caster>>,
+    /// A shadow-casting impostor batch over the same plants stands in for this geometry in
+    /// the Sun layers too coarse for it (see [`geometry_casts`]).
+    coarse_by_impostor: Cell<bool>,
     secondary_active_counts: Vec<Cell<u32>>,
     plants: Vec<FoliageInstance>,
     plant_boxes: Vec<Option<ShadowBounds>>,
@@ -532,6 +538,8 @@ impl Pipelines {
             total_instances: total,
             main_active_count: Cell::new(total),
             caster_active_count: Cell::new(total),
+            caster_boxes: RefCell::new(Vec::new()),
+            coarse_by_impostor: Cell::new(false),
             secondary_active_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
             plants: foliage.instances.clone(),
             plant_boxes,
@@ -623,7 +631,15 @@ impl Pipelines {
         }
     }
 
-    pub(super) fn shadow(&self, batch: &Batch, pass: &mut wgpu::RenderPass<'_>) -> bool {
+    /// Draw the batch's Sun casters into one cascade. With a fitted cascade volume, a detail
+    /// batch draws only the contiguous instance runs whose wind-expanded boxes reach it, so a
+    /// near tree is not re-drawn into every far cascade its cell happens to overlap.
+    pub(super) fn shadow(
+        &self,
+        batch: &Batch,
+        pass: &mut wgpu::RenderPass<'_>,
+        cascade: Option<SecondaryShadowCascade>,
+    ) -> bool {
         let Some(pipelines) = self.shadow.as_ref().filter(|_| batch.casts_shadows) else {
             return false;
         };
@@ -635,9 +651,22 @@ impl Pipelines {
         if count == 0 {
             return false;
         }
+        let runs = match cascade.filter(|_| batch.detail.is_some()) {
+            Some(cascade) => caster_runs(&batch.caster_boxes.borrow(), count, |caster| {
+                caster.reaches(cascade)
+                    && (!batch.coarse_by_impostor.get() || geometry_casts(caster.crown_m, cascade))
+            }),
+            None => std::iter::once(0..count).collect(),
+        };
+        if runs.is_empty() {
+            return false;
+        }
         pass.set_pipeline(&pipelines[usize::from(batch.cutout)]);
         pass.set_bind_group(2, &batch.shadow, &[]);
-        batch.draw_main(pass, count);
+        batch.bind_main(pass);
+        for run in runs {
+            pass.draw_indexed(0..batch.index_count, 0, run);
+        }
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
     }
@@ -672,6 +701,56 @@ impl Pipelines {
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
     }
+}
+
+/// Smallest crown, as a fraction of a fitted Sun layer's width, that still casts with full
+/// geometry: 256 texels of the 2048-texel synthetic cascade, the size of one octahedral view
+/// tile in the delivered crown atlas. Below it the paired impostor resolves the crown at its
+/// native tile detail and casts instead. The Sun layers nest around the camera, so a near
+/// crown falls inside every layer; this caster detail level stops the coarse layers
+/// re-drawing its 44k-triangle cutout where the impostor already resolves it.
+pub(super) const GEOMETRY_CASTER_MIN_FRACTION: f32 = 256.0 / 2048.0;
+
+/// Whether a crown of `crown_m` metres casts with geometry into `cascade`.
+pub(super) fn geometry_casts(crown_m: f32, cascade: SecondaryShadowCascade) -> bool {
+    crown_m >= cascade.lateral_width_m() * GEOMETRY_CASTER_MIN_FRACTION
+}
+
+/// One staged Sun caster: its wind-expanded box and crown height in metres.
+#[derive(Clone, Copy)]
+pub(super) struct Caster {
+    pub(super) bounds: Option<ShadowBounds>,
+    pub(super) crown_m: f32,
+}
+
+impl Caster {
+    /// Conservative volume test; a caster without a box is kept.
+    pub(super) fn reaches(self, cascade: SecondaryShadowCascade) -> bool {
+        self.bounds.is_none_or(|bounds| cascade.overlaps(bounds))
+    }
+}
+
+/// Contiguous instance ranges of `0..count` whose staged casters pass `keep`. Casters out of
+/// step with the staged count fall back to the whole range.
+fn caster_runs<T: Copy>(
+    casters: &[T],
+    count: u32,
+    keep: impl Fn(T) -> bool,
+) -> Vec<std::ops::Range<u32>> {
+    if casters.len() != count as usize {
+        return std::iter::once(0..count).collect();
+    }
+    let mut runs: Vec<std::ops::Range<u32>> = Vec::new();
+    for (i, caster) in (0u32..).zip(casters) {
+        if !keep(*caster) {
+            continue;
+        }
+        match runs.last_mut() {
+            Some(run) if run.end == i => run.end = i + 1,
+            _ => runs.push(i..i + 1),
+        }
+    }
+    runs
 }
 
 impl Batch {
@@ -725,12 +804,14 @@ impl Batch {
             // projected size alone, so an off-screen tree casts with the detail it would draw.
             let mut staging = Vec::with_capacity(self.plants.len());
             let mut casters = Vec::new();
+            let mut boxes = self.caster_boxes.borrow_mut();
+            boxes.clear();
+            let mut caster_boxes = Vec::new();
             for (i, plant) in self.plants.iter().enumerate() {
+                let plant_box = self.plant_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
                 let in_view = cell_visible
                     && (bypass_culling
-                        || self.plant_boxes[i]
-                            .and_then(|b| b.expanded([pad, 0.0, pad]))
-                            .is_none_or(|b| b.overlaps_clip(frame.view_proj)));
+                        || plant_box.is_none_or(|b| b.overlaps_clip(frame.view_proj)));
                 if !in_view && !self.casts_shadows {
                     continue;
                 }
@@ -749,6 +830,7 @@ impl Batch {
                 if !band.admits(proj_px, retained[i]) {
                     continue;
                 }
+                let crown_m = band.crown_height_m * plant.scale;
                 let instance = Instance {
                     model: plant.placement().transform,
                     phase: plant_phase(plant.id),
@@ -761,12 +843,21 @@ impl Batch {
                 if in_view {
                     pending[i] = true;
                     staging.push(instance);
+                    boxes.push(Caster {
+                        bounds: plant_box,
+                        crown_m,
+                    });
                 } else {
                     casters.push(instance);
+                    caster_boxes.push(Caster {
+                        bounds: plant_box,
+                        crown_m,
+                    });
                 }
             }
             let visible = u32::try_from(staging.len()).unwrap_or(0);
             staging.extend(casters);
+            boxes.extend(caster_boxes);
             if !staging.is_empty() {
                 queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&staging));
             }
@@ -907,11 +998,15 @@ impl Batch {
         self.visible.get()
     }
 
-    fn draw_main(&self, pass: &mut wgpu::RenderPass<'_>, count: u32) {
+    fn bind_main(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_vertex_buffer(0, self.vertices[0].slice(..));
         pass.set_vertex_buffer(1, self.vertices[1].slice(..));
         pass.set_vertex_buffer(2, self.instances.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+    }
+
+    fn draw_main(&self, pass: &mut wgpu::RenderPass<'_>, count: u32) {
+        self.bind_main(pass);
         pass.draw_indexed(0..self.index_count, 0, 0..count);
     }
 
@@ -928,6 +1023,31 @@ impl Batch {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    /// Clip volume spanning world x in [0, 20].
+    const SLAB: [[f32; 4]; 4] = [
+        [0.1, 0.0, 0.0, 0.0],
+        [0.0; 4],
+        [0.0; 4],
+        [-1.0, 0.0, 0.5, 1.0],
+    ];
+
+    #[test]
+    fn caster_runs_keep_only_instances_reaching_the_cascade() {
+        let at = |x: f32| ShadowBounds::new([x, 0.0, 0.0], [x + 1.0, 1.0, 1.0]);
+        let near = |b: Option<ShadowBounds>| b.is_none_or(|b| b.overlaps_clip(SLAB));
+        let boxes = [at(0.0), at(10.0), at(11.0), None, at(30.0), at(12.0)];
+        assert_eq!(caster_runs(&boxes, 6, near), vec![0..4, 5..6]);
+        assert_eq!(
+            caster_runs(&boxes, 6, |b: Option<ShadowBounds>| b.is_none()),
+            vec![3..4]
+        );
+        // Stale boxes never drop casters.
+        assert_eq!(
+            caster_runs(&boxes[..2], 6, |_: Option<ShadowBounds>| false),
+            std::iter::once(0..6).collect::<Vec<_>>()
+        );
+    }
 
     fn clock(tick: u64, alpha: f32, timeline: u64) -> EffectTime {
         EffectTime {

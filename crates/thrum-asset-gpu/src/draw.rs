@@ -854,7 +854,7 @@ impl Pipelines {
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
         let (impostors, resident_atlas_bytes) =
-            self.bind_impostors(set, config, &mut shadow_bounds);
+            self.bind_impostors(set, config, &foliage, &mut shadow_bounds);
         Bound {
             skins: self.bind_skins(set, skinned),
             meshes,
@@ -875,6 +875,7 @@ impl Pipelines {
         &self,
         set: &ResidentSet,
         config: &crate::CookedConfig,
+        geometry: &[foliage::Batch],
         shadow_bounds: &mut Option<ShadowBounds>,
     ) -> (Vec<foliage::impostor::BoundImpostorBatch>, u64) {
         let mut impostors = Vec::new();
@@ -918,6 +919,7 @@ impl Pipelines {
             }
             impostors.push(bound_impostor);
         }
+        foliage::impostor::pair_coarse_casters(geometry, &impostors);
         (impostors, resident_atlas_bytes)
     }
 
@@ -1321,7 +1323,7 @@ impl Pipelines {
                     .iter()
                     .filter(|batch| {
                         (self.foliage_culling_bypassed || batch.in_caster_view(plant_view))
-                            && pipeline.shadow(batch, pass)
+                            && pipeline.shadow(batch, pass, plant_view)
                     })
                     .count()
             })

@@ -392,6 +392,8 @@ impl ImpostorPipelines {
             main_count: Cell::new(0),
             main_transition: Cell::new(0),
             shadow_count: Cell::new(0),
+            shadow_boxes: RefCell::new(Vec::new()),
+            coarse_for_geometry: Cell::new(false),
             secondary_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
             secondary_transitions: (0..sec_len).map(|_| Cell::new(0)).collect(),
             pending_history: Cell::new(None),
@@ -458,6 +460,17 @@ impl ImpostorPipelines {
         {
             return false;
         }
+        // A geometry-band crown casts here only in a main Sun layer too coarse for its geometry.
+        let main = cascade.filter(|_| secondary.is_none());
+        let runs = super::caster_runs(&batch.shadow_boxes.borrow(), count, |(caster, coarse)| {
+            main.map_or(!coarse, |cascade| {
+                caster.reaches(cascade)
+                    && (!coarse || !super::geometry_casts(caster.crown_m, cascade))
+            })
+        });
+        if runs.is_empty() {
+            return false;
+        }
         let pipeline = match secondary {
             None => self.shadow.as_ref(),
             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
@@ -468,9 +481,35 @@ impl ImpostorPipelines {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(2, &batch.shadow, &[]);
         pass.set_vertex_buffer(0, batch.shadow_instances.slice(..));
-        pass.draw(0..6, 0..count);
+        for run in runs {
+            pass.draw(0..6, run);
+        }
         self.sun_draws.set(self.sun_draws.get() + 1);
         true
+    }
+}
+
+/// Pair each shadow-casting geometry detail batch with a shadow-casting impostor batch over
+/// the same plants, so the impostor can cast for it in the coarse Sun layers. Unpaired
+/// geometry keeps casting into every layer it reaches.
+pub(in crate::draw) fn pair_coarse_casters(
+    geometry: &[super::Batch],
+    impostors: &[BoundImpostorBatch],
+) {
+    let same = |a: &[FoliageInstance], b: &[FoliageInstance]| {
+        a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.id == b.id)
+    };
+    for batch in geometry
+        .iter()
+        .filter(|batch| batch.casts_shadows && batch.detail.is_some())
+    {
+        if let Some(partner) = impostors
+            .iter()
+            .find(|imp| imp.casts_shadows && same(&imp.plants, &batch.plants))
+        {
+            batch.coarse_by_impostor.set(true);
+            partner.coarse_for_geometry.set(true);
+        }
     }
 }
 
@@ -495,6 +534,11 @@ pub(in crate::draw) struct BoundImpostorBatch {
     main_count: Cell<u32>,
     main_transition: Cell<u64>,
     shadow_count: Cell<u32>,
+    /// Each staged Sun caster, parallel to `shadow_instances`, and whether it stands in for a
+    /// geometry-band crown in the coarse Sun layers only.
+    shadow_boxes: RefCell<Vec<(super::Caster, bool)>>,
+    /// Geometry batches over these same plants hand their coarse Sun layers to this batch.
+    coarse_for_geometry: Cell<bool>,
     secondary_counts: Vec<Cell<u32>>,
     secondary_transitions: Vec<Cell<u64>>,
     pending_history: Cell<Option<History>>,
@@ -554,6 +598,8 @@ impl BoundImpostorBatch {
         let mut transition_count = 0_u64;
         // Sun casters follow projected size alone, so a crown outside the camera frustum still
         // casts; each cascade then tests the cell against its own caster volume.
+        // A crown above the impostor band casts as an impostor in the coarse layers only.
+        let mut caster_coarse = vec![false; self.plants.len()];
         let mut caster_admitted = vec![
             false;
             if self.casts_shadows {
@@ -592,6 +638,12 @@ impl BoundImpostorBatch {
                     self.max_proj_px
                 };
                 if proj_px > limit {
+                    if self.coarse_for_geometry.get()
+                        && let Some(admitted) = caster_admitted.get_mut(i)
+                    {
+                        *admitted = true;
+                        caster_coarse[i] = true;
+                    }
                     continue;
                 }
                 if let Some(admitted) = caster_admitted.get_mut(i) {
@@ -649,10 +701,21 @@ impl BoundImpostorBatch {
                 .environment
                 .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
             let mut shadow_staging = Vec::with_capacity(self.plants.len());
+            let mut boxes = self.shadow_boxes.borrow_mut();
+            boxes.clear();
             for (i, plant) in self.plants.iter().enumerate() {
                 if !caster_admitted[i] {
                     continue;
                 }
+                boxes.push((
+                    super::Caster {
+                        bounds: self.plant_boxes[i]
+                            .expanded([pad, 0.0, pad])
+                            .or(Some(self.plant_boxes[i])),
+                        crown_m: crown_height * plant.scale,
+                    },
+                    caster_coarse[i],
+                ));
                 let (tri, weights) =
                     select_octahedral_triangle(&self.view_table, sun_dir, plant.yaw_degrees);
                 let model = Mat4::from_cols_array_2d(&plant.placement().transform);

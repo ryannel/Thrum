@@ -541,6 +541,14 @@ impl SecondaryShadowCascade {
         }
     }
 
+    /// World width of the cascade's narrower lateral clip axis. Meaningful for the orthographic
+    /// fitted Sun layers, where a caster's size against this width sets its texel footprint.
+    #[must_use]
+    pub fn lateral_width_m(&self) -> f32 {
+        let width = |plane: glam::Vec4| 2.0 / plane.truncate().length().max(f32::MIN_POSITIVE);
+        width(self.planes[0]).min(width(self.planes[2]))
+    }
+
     /// Conservatively test world bounds against the cascade's clip volume.
     /// Casters outside the camera frustum can still overlap this volume.
     #[must_use]
@@ -977,4 +985,20 @@ pub(crate) struct SurfaceParts {
     pub(crate) light_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     pub(crate) material_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     pub(crate) fragment_entry: &'static str,
+}
+
+#[cfg(test)]
+mod cascade_tests {
+    use super::SecondaryShadowCascade;
+
+    #[test]
+    fn lateral_width_reads_the_narrower_orthographic_axis() {
+        // Orthographic light: lateral half-widths 40 m and 15 m, turned off the world axes.
+        let scale = glam::Mat4::from_scale(glam::Vec3::new(1.0 / 40.0, 1.0 / 15.0, 1.0 / 500.0));
+        let turn =
+            glam::Mat4::from_quat(glam::Quat::from_euler(glam::EulerRot::XYZ, 1.1, 0.4, 0.2));
+        let light = scale * turn * glam::Mat4::from_translation(glam::Vec3::new(3.0, -90.0, 7.0));
+        let width = SecondaryShadowCascade::new(light).lateral_width_m();
+        assert!((width - 30.0).abs() < 1e-3, "{width}");
+    }
 }

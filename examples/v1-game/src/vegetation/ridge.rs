@@ -693,10 +693,13 @@ fn populate_forest_stand(
 }
 
 /// Stand detail selection shared by every planted tree (in pixels of projected crown height).
+/// The impostor holds a crown until it outgrows its 256-px octahedral view tile, so geometry
+/// is drawn only where it out-resolves the atlas; a lower handoff put 44k-triangle cutout
+/// crowns out to about 100 m and left the stand's main pass the frame's largest cost.
 const STAND_THRESHOLDS: DetailThresholds = DetailThresholds {
-    full_px: 210.0,
-    transition_high_px: 165.0,
-    transition_low_px: 125.0,
+    full_px: 290.0,
+    transition_high_px: 240.0,
+    transition_low_px: 200.0,
     hysteresis_px: 6.0,
 };
 
