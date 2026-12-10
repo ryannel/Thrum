@@ -763,7 +763,7 @@
     {
       "id": "WP18",
       "name": "Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "The `CLOUDS` Ground band tests pass unchanged on the Portable device profile, as they did before `24f97675e`, and the forest river's water still creates its pipelines inside WebGPU's portable limits of 16 sampled textures and 12 uniform buffers per stage.",
       "items": [
         {
@@ -786,7 +786,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP18.2 can't be met as written: a mapped river with foam and standing film needs 17 sampled textures even without the Ground band, and freeing a water binding is outside WP18 by the design; a planner rewording WP18.2 to \"mirror, caustics and foam\" (as the forest declares) would unblock it with the existing passing check.",
+        "work": {
+          "commit": "3e525c52fc6f561327f56ba870741aa78113aa16",
+          "branch": "build/showcase-8f3a14ae",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/SHOWCASE/WP18-handoff.md"
+      }
     },
     {
       "id": "WP15",
