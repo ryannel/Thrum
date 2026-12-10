@@ -1,27 +1,11 @@
 {
   "module": "NAVIGATION",
   "design": {
+    "by": "human decision",
+    "words": "Fold in, then unpark",
+    "at": "2026-12-10T22:35:57Z",
     "verdict": "ok",
-    "review": ".orchestrate/evidence/NAVIGATION/design-review.md",
-    "commit": "0e69cee0e960db0de6708e18f7130b2af3e075a7",
-    "hash": "136fc91d231795eb45d0f9abce469e0e99f221e91da7f27f434a2a14b07ce2f5",
-    "by": "review",
-    "host": "claude",
-    "model": "claude-opus-5-5",
-    "effort": "medium",
-    "observed": {
-      "model": "claude-opus-5-5"
-    },
-    "cli": "2.1.319 (Claude Code)",
-    "path": "headless",
-    "usage": {
-      "input": 51439,
-      "cached": 496804,
-      "output": 8449,
-      "cost_usd": 0.679765,
-      "turns": 1
-    },
-    "at": "2026-12-10T22:20:22Z"
+    "hash": "136fc91d231795eb45d0f9abce469e0e99f221e91da7f27f434a2a14b07ce2f5"
   },
   "work_packages": {
     "WP1": {
@@ -390,6 +374,37 @@
         "turns": 1
       },
       "at": "2026-12-10T22:11:17Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/NAVIGATION/design-review.md",
+      "commit": "0e69cee0e960db0de6708e18f7130b2af3e075a7",
+      "hash": "136fc91d231795eb45d0f9abce469e0e99f221e91da7f27f434a2a14b07ce2f5",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 51439,
+        "cached": 496804,
+        "output": 8449,
+        "cost_usd": 0.679765,
+        "turns": 1
+      },
+      "at": "2026-12-10T22:20:22Z"
+    }
+  ],
+  "decisions": [
+    {
+      "action": "accept",
+      "work_package": "design",
+      "words": "Fold in, then unpark",
+      "at": "2026-12-10T22:35:57Z"
     }
   ]
 }
