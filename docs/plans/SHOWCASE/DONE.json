@@ -809,7 +809,7 @@
           "target": "mac-metal",
           "inspect": "Walk the route on Mac. Inspect T2 fixed views at the bank and overlook and the realtime walk at normal size and speed. 1. Would the whole walk from the shaded bank to the sunlit ridge pass as a forest in a shipped high-end game? 2. From the bank, can you follow the current around the bend, broken over the riffle and smoother in the pool, with rock and deadwood grounded at the water's edge? 3. As the canopy opens on the climb, do distant crowns keep their silhouettes in motion? 4. From the overlook, do the near canopy and successive slopes remain distinct through the sunset mist?",
           "builder_result": "open",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/mac-fixed/ (look below the bar; see .orchestrate/evidence/SHOWCASE/WP15-handoff.md)",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/mac-fixed/ at game 3a193c1, pin c2ca607c (look below the bar; see .orchestrate/evidence/SHOWCASE/WP15/run.md)",
           "verdict": "",
           "review": ""
         },
@@ -819,7 +819,7 @@
           "target": "chrome-webgpu",
           "inspect": "Walk the route on hardware Chrome. Inspect T2 fixed views at the bank and overlook and the realtime walk at normal size and speed. 1. Would the whole walk from the shaded bank to the sunlit ridge pass as a forest in a shipped high-end game? 2. From the bank, can you follow the current around the bend, broken over the riffle and smoother in the pool, with rock and deadwood grounded at the water's edge? 3. As the canopy opens on the climb, do distant crowns keep their silhouettes in motion? 4. From the overlook, do the near canopy and successive slopes remain distinct through the sunset mist?",
           "builder_result": "open",
-          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/chrome-fixed/ (look below the bar; see .orchestrate/evidence/SHOWCASE/WP15-handoff.md)",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/chrome-fixed/ at game 3a193c1, pin c2ca607c (look below the bar; see .orchestrate/evidence/SHOWCASE/WP15/run.md)",
           "verdict": "",
           "review": ""
         },

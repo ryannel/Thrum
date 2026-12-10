@@ -521,3 +521,13 @@
 - 2026-12-10 Concern for `WATERS`, not WP18's: free a sampled texture in the mapped water surface's pipelines so
   a river with foam and standing film fits portable limits under Ground weather. Nothing in the forest needs it
   today. It is the same binding budget as the proposal above, which needs one more freed for the band.
+- 2026-12-10 WP15 builder, third session, engine `f83568fe8` and game `thrum-games` `3a193c1`, pin `c2ca607c…`.
+  Built: ground cover plants both pinned understory forms (fern and grass) at 0.8 m and grows down the bare bank
+  to 0.45 m above the water; the manifest seats more of the kit's deadwood and granite at the water's edge.
+  Verified: WP15.3 passes again at the new pin (606 products per target, 0 unexplained); the game gate tests
+  pass; Mac and Chrome fixed takes agree. Not passed: WP15.1 and WP15.2, still below a shipped high-end forest.
+  The riffle cannot break because the gauge is already at the top of the solved range; the remaining defects
+  (riffle white water, bank and cliff materials, continuous ground cover, close crown cards, flat low-Sun
+  light) sit in TERRAIN, RIVERS/WATERS and FOREST-ASSETS deliveries.
+  [Run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md),
+  [handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md).
