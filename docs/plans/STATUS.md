@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-27 of 49 modules done · 21 in progress · 1 to come
+28 of 49 modules done · 20 in progress · 1 to come
 
 ### Needs you now
 
@@ -424,13 +424,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
+- Explore a forest river at sunset (SHOWCASE WP15): Not Started · [plan](SHOWCASE/PLAN.md)
 - Distant cloud banks cost one read a sample and keep their form (CLOUDS WP43): Not Started · [plan](CLOUDS/PLAN.md)
 - GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
-- Travel from the forest floor to an unbroken distant canopy (VEGETATION WP2): Ready for Review · [plan](VEGETATION/PLAN.md) · [latest review](../../.orchestrate/evidence/VEGETATION/WP2-review.md)
 
 ### Recently done
 
+- Travel from the forest floor to an unbroken distant canopy (VEGETATION WP2), 10 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP2-review.md)
 - The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it (RIVERS WP15), 10 Dec · [review](../../.orchestrate/evidence/RIVERS/WP15-review.md)
 - A game is played with a gamepad on the Mac and in Chrome (GAME-SDK WP15), 10 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
 - Watch deer visit the river and birds take flight (FAUNA WP2), 10 Dec · [review](../../.orchestrate/evidence/FAUNA/WP2-review.md)
@@ -534,7 +535,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and WP17 and SIM-3D WP3 for route streaming in WP10 | Waiting: On Dependency, SHOWCASE:WP17 |
-| 13 | SHOWCASE | The V1 exit and then the forest valley showcase on Mac and in Chrome | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake; after the exit GAME-SPLIT WP4, TERRAIN WP2 and VEGETATION WP2 for WP15, FAUNA WP2, CREATOR WP6 and CLOUDS WP27 for WP16, APPLE-PRESENTATION WP17 for WP17 | Waiting: On Dependency, VEGETATION:WP2 |
+| 13 | SHOWCASE | The V1 exit and then the forest valley showcase on Mac and in Chrome | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake; after the exit GAME-SPLIT WP4, TERRAIN WP2 and VEGETATION WP2 for WP15, FAUNA WP2, CREATOR WP6 and CLOUDS WP27 for WP16, APPLE-PRESENTATION WP17 for WP17 | WP15 of 13 · Not Started |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP11 of 35 · Blocked: Needs Access |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
@@ -564,7 +565,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | Waiting: On Dependency, GAME-SDK:WP26, GAME-SDK:WP27 |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Done 9 Dec |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP2 of 3 · Ready for Review |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | Done 10 Dec |
 | 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 | WP3 of 4 · Parked |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP6 of 6 · Parked |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
