@@ -247,7 +247,7 @@
         {
           "verdict": "fail",
           "commit": "48f791bcff95277a90f431186c3720b72a1da08f",
-          "review": ".orchestrate/evidence/FAUNA/WP2-review.md",
+          "review": ".orchestrate/evidence/FAUNA/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -298,6 +298,34 @@
             "turns": 1
           },
           "at": "2026-12-10T01:09:20Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "6c3dfc508608f7d6086b9401b9e9b7f275d86f3b",
+          "review": ".orchestrate/evidence/FAUNA/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass"
+          },
+          "summary": "PASS. All five Must Fix findings from review 1 are repaired, and my own probe and captures confirm it: - held hooves now stay put through stance (median drawn slip 0.001 mm per sub-tick on the real bank); - the draw picks the state committed at the presented tick; - the named joints are the right bones; - the shortened and blocked steps hold their contacts.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 195011,
+            "cached": 7302917,
+            "output": 37691,
+            "cost_usd": 3.774027,
+            "turns": 1
+          },
+          "at": "2026-12-10T05:36:30Z"
         }
       ],
       "authorised": {
@@ -334,6 +362,13 @@
           "turns": 6,
           "incomplete_turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "6c3dfc508608f7d6086b9401b9e9b7f275d86f3b",
+        "review": ".orchestrate/evidence/FAUNA/WP2-review.md",
+        "checked": "8f727ec3a7d0390669a366ae9ab9d19976a5be2e",
+        "at": "2026-12-10T05:36:30Z"
       }
     },
     "WP4": {
