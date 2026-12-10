@@ -1,11 +1,27 @@
 {
   "module": "NPC",
   "design": {
-    "by": "human decision",
-    "words": "Fold in, then unpark",
-    "at": "2026-12-10T22:35:46Z",
     "verdict": "ok",
-    "hash": "6df65620743ec9fadb9e778c3ec0b53b8fcd8ac35fcf41af7f665ecddc4ed420"
+    "review": ".orchestrate/evidence/NPC/design-review.md",
+    "commit": "8b9779aff27e5ec5dc3bb1c7214f4cda61ea5a3b",
+    "hash": "6df65620743ec9fadb9e778c3ec0b53b8fcd8ac35fcf41af7f665ecddc4ed420",
+    "by": "review",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
+    "path": "headless",
+    "usage": {
+      "input": 53037,
+      "cached": 680299,
+      "output": 5713,
+      "cost_usd": 0.674504,
+      "turns": 1
+    },
+    "at": "2026-12-10T22:38:28Z"
   },
   "work_packages": {
     "WP1": {
@@ -460,7 +476,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/NPC/design-review.md",
+      "review": ".orchestrate/evidence/NPC/design-review-12.md",
       "commit": "de18e14b3fef88fe02bd63a7a0dd499beaa0baa7",
       "hash": "6df65620743ec9fadb9e778c3ec0b53b8fcd8ac35fcf41af7f665ecddc4ed420",
       "by": "review",
@@ -480,6 +496,13 @@
         "turns": 1
       },
       "at": "2026-12-10T22:34:58Z"
+    },
+    {
+      "by": "human decision",
+      "words": "Fold in, then unpark",
+      "at": "2026-12-10T22:35:46Z",
+      "verdict": "ok",
+      "hash": "6df65620743ec9fadb9e778c3ec0b53b8fcd8ac35fcf41af7f665ecddc4ed420"
     }
   ],
   "decisions": [
