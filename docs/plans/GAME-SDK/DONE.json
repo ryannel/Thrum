@@ -1753,8 +1753,8 @@
           "statement": "Cooking writes .wav and .ogg files into the typed catalog, cooks a four-layer Music(..) file into a MusicAsset and four ordered layer constants, and refuses a misnamed sound or missing layer in thrum check with code and nearest-name suggestion. Opening a cooked store whose track layer list differs from the catalog's (such as an old two-layer track opened under a three-layer catalog) refuses startup with a diagnostic naming the track, the catalog's list, the store's list and the recook command. The default sound feature on thrum-engine links thrum-audio, and building with default features off excludes every audio crate from the closure. Guard: merge-tier CLI catalog checks and feature-closure tests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^sound_catalog::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^feature_closure::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/wp18.1.log: sound_catalog 3/3 and feature_closure 5/5 (see WP18-evidence.md)",
           "verdict": "",
           "review": ""
         },
@@ -1763,8 +1763,8 @@
           "statement": "With AUDIO's mix rendered to a buffer with no device and inspected alongside TestScreen::sounds() and TestScreen::music(): a sound played on an event appears once, and a sound triggered by a predicted event is not played again on host confirmation; under .limit(4), forty plays spread evenly over one second of a 1 s sound never exceed four simultaneous voices (four heard, thirty-six dropped) and a forty-first play after the first voice ends is heard, whereas forty plays of a 10 ms sound are all heard with no two overlapping; a sound .at a position is louder near the camera than far and panned to the side it stands on; an entity's Sound starts and stops with spawn/despawn and disable/enable, Shown<Sound> attenuates it for one screen alone, and pausing holds entity Sounds while leaving music playing; music cross-fades on track change, does not restart when the same track is set again, brings in a layer one minute after track start from the one-minute frame, and finishes a fade on time when a frame function repeats the target volume every frame; and Mix starts at declared defaults with empty storage, updates in the same picture via Screen<Mix>, persists across restart without changing any tick's digest, agrees with the panel and tools page as local to that screen, and fails to compile if a rule takes Screen<Mix>. Guard: merge-tier CPU buffer-mix, Mix setting and compile-error tests.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^sound_mix::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/wp18.2.log: sound_mix 11/11 on AUDIO's buffer mix (see WP18-evidence.md)",
           "verdict": "",
           "review": ""
         },
@@ -1775,8 +1775,8 @@
           "lock": "chrome",
           "ask": "Do the output taps on Mac and Chrome come from the live target shells' sound outputs rather than the headless buffer path? In the two-to-three-layer live edit, does the trace confirm that the old process never routed BOSS's volume to the wrong recording before rebuild, and that in the rebuilt process constants HUNT (index 1) and BOSS (index 2) drive their respective distinct tone frequencies independently? Are tick and frame intervals recorded across sound loading with no main-thread decode or I/O stall?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/live/{mac,chrome}/report.json: live Mac and Chrome taps and records (see WP18-evidence.md)",
           "verdict": "",
           "review": ""
         },
@@ -1787,8 +1787,8 @@
           "lock": "simulator",
           "ask": "Does the simulator output tap come from the live iPhone simulator shell's sound output rather than the headless buffer path, with simulator claims kept strictly to function?",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/live-ios/ios/report.json: live simulator tap and record (see WP18-evidence.md)",
           "verdict": "",
           "review": ""
         },
@@ -1797,8 +1797,8 @@
           "statement": "The book's sound chapter teaches cooking .wav, .ogg and layered Music(..) files, playing one-shot and spatial Audio cues with voice limits, attaching entity Sound looks and Shown<Sound>, driving fight layers through Screen<Music>, and tuning Mix as a local setting; docs/SOUND.md opens with the line sending game makers to the book; and all code blocks, links and commands pass the book guards. Guard: SDK book link, entry-point and compile checks.",
           "check": "grep -q 'sdk/' docs/SOUND.md && python3 scripts/test_sdk_guides.py --compile",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP18/wp18.5.log: guide tests and compiled sound chapter (see WP18-evidence.md)",
           "verdict": "",
           "review": ""
         }

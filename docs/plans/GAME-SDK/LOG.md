@@ -1689,3 +1689,16 @@
   [Characters at a glance](DESIGN.md#characters-at-a-glance) is the small surface: five words, four more when needed, and one example for each of the six game shapes. WP40 and WP41 are new headings. No work package with items changed, and WP18's items are as they were. The new names have not been through a dogfood round.
 - 2026-12-10 [ANIMATION's design review](../../../.orchestrate/evidence/ANIMATION/design-review.md) found that no module produced the wanted path motion matching reads, and that the SDK's entry said a game writes nothing more. Settled with ANIMATION, which builds the path from a wanted motion. [The entry](DESIGN.md#skeletal-animation) now says that wanted motion is `Intent`: the engine writes it for a character with `Steer` and `npc::avoid` adds the stop ahead, a player's control function or another character's rule writes it in one line, and a motion-matched prefab with neither is refused at startup. `Intent` is therefore no longer written by the engine alone, only for a character that has `Steer`. WP41's row and one row of the mistakes table say the same. WP41 is still a heading with no items, and no work package with items changed.
 - 2026-12-10 [NPC's design review](../../../.orchestrate/evidence/NPC/design-review.md) found two places where this design and NPC's disagreed or shared a gap, and both designs changed together. A spot `use_spot` claimed and reached is held by the routine until `leave_spot()` or the routine's end, however it ends. The neighbour pass is `npc::neighbours`, second in `npc::standard()` and `npc::minds()` and in the each-pass list, a scene with a group needs it, and WP35's row gains it. "The eight passes" is nine. No item changed.
+- 2026-12-10 Built `WP18`: sound on a screen through AUDIO's mix. `Audio` plays event sounds with place, radius,
+  pitch and voice limits; an entity's `Sound` follows it with `Shown<Sound>`; `Screen<Music>` cross-fades tracks
+  and says layer volumes; `Mix` is the first local setting the SDK registers itself. The tool cooks `.wav`, `.ogg`
+  and layered `Music(..)` files into typed constants, serves AUDIO's page mix for Chrome, and links the simulator
+  app with AudioToolbox and AVFAudio. Live shells now keep a screen's local settings: a file on the Mac and the
+  simulator, the browser's saves in Chrome. Verified on `mac-metal`: the catalog, closure and buffer-mix tests
+  (`WP18.1`, `WP18.2`) and the book's sound chapter (`WP18.5`). Verified live on the Mac and in Chrome (`WP18.3`)
+  and on the simulator (`WP18.4`) through each shell's silenced tap: placed hits and hums pan to their side, a
+  Mix edit reaches the output and is kept across the restart, saved recordings are heard without a restart and
+  with no picture stall, and inserting a hunt layer keeps the old game's boss silent until the rebuilt game
+  starts with `[calm, hunt, boss]`. The live check found and fixed a catalog reader that could not read a tiled
+  sheet beside sound records. Inferred, not heard: the audible output path, which is AUDIO's and was proved in
+  AUDIO WP4. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP18/WP18-evidence.md)
