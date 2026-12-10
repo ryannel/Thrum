@@ -93,6 +93,10 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
 
+## WP43 The guest's in-game panel test passes with a screen built in
+
+In `crates/thrum/src/game/multiplayer/tests/dev_authority.rs` the `play`-only assertion expects 4 where `Feel.speed`'s default is 2; correct the test, not `panel_edit_from_screen`.
+
 ## WP42 The workspace type-checks on Linux and Windows again with sound in the SDK
 
 Gate `sound/output/store.rs` and its caller `verify_music` to the targets `crates/thrum/Cargo.toml` gives `thrum-asset`; don't widen the dependency table.
