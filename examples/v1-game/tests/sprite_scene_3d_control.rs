@@ -263,10 +263,24 @@ fn snapshot(
                     Some((life.transient_slot?, &life.resource, life.first, life.last))
                 })
                 .collect();
-            let storage = format!(
-                "storage={:?}\ntransients={slots:?}\n",
-                graph.attachment_storage
+            // These fixtures also predate the weather volume's profile
+            // textures. The Sun path samples them beside the shape noise:
+            // the retained profiles and, declared next, the imported far
+            // profiles. Exclude that pair and nothing else.
+            let is_near_path = |name: &str| name.ends_with(": cloud Sun path near");
+            let profile_textures =
+                thrum_render::registry_audit::sampled_volume_pairs(&graph, is_near_path);
+            assert_eq!(
+                profile_textures.len(),
+                2 * graph.pass_names().filter(|name| is_near_path(name)).count(),
+                "{recipe} {label}"
             );
+            let attachments: Vec<_> = graph
+                .attachment_storage
+                .iter()
+                .filter(|storage| !profile_textures.contains(&&storage.resource))
+                .collect();
+            let storage = format!("storage={attachments:?}\ntransients={slots:?}\n");
             let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
             let is_sun_path = |name: &str| {
                 name.split_once(": ").is_some_and(|(_, effect)| {
@@ -300,7 +314,11 @@ fn snapshot(
             );
             let storage = chart.resource_indices_excluding(
                 &storage,
-                clear_columns.into_iter().chain(weather).chain(cloud_scale),
+                clear_columns
+                    .into_iter()
+                    .chain(weather)
+                    .chain(cloud_scale)
+                    .chain(profile_textures),
             );
             if historical {
                 let light = thrum_test_support::BeforeLightSplit::new(&graph);

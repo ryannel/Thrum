@@ -89,6 +89,52 @@ pub fn persistent_read_writes(
         })
 }
 
+/// Each persistent three-dimensional texture a matching pass samples, followed
+/// by the imported one it also samples that was declared next, for historical
+/// graph comparisons. Panics when a retained volume has no such neighbour.
+#[cfg(feature = "test-support")]
+pub fn sampled_volume_pairs(
+    graph: &CompiledGraph,
+    matches_pass: impl Fn(&str) -> bool,
+) -> Vec<&ResourceId> {
+    let sampled: Vec<_> = graph
+        .pass_bindings()
+        .filter(|(_, pass)| matches_pass(&pass.name))
+        .flat_map(|(_, pass)| &pass.reads)
+        .filter(|access| {
+            access.kind == AccessKind::SampledRead
+                && matches!(
+                    graph.resource_descriptor(&access.resource),
+                    Some(crate::graph::ResourceDescriptor::Texture {
+                        dimension: crate::graph::TextureKind::D3 { .. },
+                        ..
+                    })
+                )
+        })
+        .map(|access| &access.resource)
+        .collect();
+    sampled
+        .iter()
+        .filter(|resource| {
+            matches!(
+                graph.resource_scope(resource),
+                Some(ResourceScope::Persistent { .. })
+            )
+        })
+        .flat_map(|retained| {
+            let next = sampled
+                .iter()
+                .find(|resource| {
+                    resource.declaration_index() == retained.declaration_index() + 1
+                        && graph.resource_scope(resource)
+                            == Some(ResourceScope::Imported { initialized: true })
+                })
+                .expect("an imported volume declared after the retained one");
+            [*retained, *next]
+        })
+        .collect()
+}
+
 /// Both sides of buffer history read as storage by a matching pass.
 #[cfg(feature = "test-support")]
 pub fn storage_history_sides(

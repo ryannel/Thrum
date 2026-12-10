@@ -25,6 +25,13 @@ impl PartialEq for ResourceId {
     }
 }
 impl Eq for ResourceId {}
+#[cfg(feature = "test-support")]
+impl ResourceId {
+    /// The declaration index, for audits that compare declaration order.
+    pub(crate) fn declaration_index(&self) -> usize {
+        self.index
+    }
+}
 
 mod native;
 mod texture;
@@ -1138,6 +1145,15 @@ impl CompiledGraph {
     /// Visit live passes and their stable declaration identities in execution order.
     pub(crate) fn pass_bindings(&self) -> impl Iterator<Item = (usize, &CompiledPass)> {
         self.pass_order.iter().copied().zip(&self.passes)
+    }
+
+    /// The descriptor `resource` was declared with in this graph.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn resource_descriptor(&self, resource: &ResourceId) -> Option<&ResourceDescriptor> {
+        self.resources
+            .get(resource.index)
+            .filter(|_| Arc::ptr_eq(&resource.owner, &self.owner))
+            .map(|declared| &declared.descriptor)
     }
 
     /// The scope `resource` was declared with in this graph.
