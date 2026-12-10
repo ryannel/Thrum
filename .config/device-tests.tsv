@@ -1495,6 +1495,7 @@ thrum-render	runtime::tick::tests::tick_stage_lifecycle_and_tick_stage_world_cha
 thrum-render	runtime::tick::tests::tick_stage_lifecycle_outstanding_submissions_refuse_at_the_bound_and_retry	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tick/tests.rs
 thrum-render	runtime::tick::tests::tick_stage_lifecycle_permission_capture_without_rendering_and_timing	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tick/tests.rs
 thrum-render	runtime::tick::tests::tick_stage_world_change_rejects_old_epoch_and_timeline_state	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tick/tests.rs
+thrum-render	shaders::tests::a_band_less_receiver_keeps_its_field_and_storage_charts	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/shaders.rs
 thrum-render	shaders::tests::composed_compute_entries_match_host_dispatch_dimensions	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/shaders.rs
 thrum-render	shaders::tests::lighting_and_display_functions_read_generated_parameters	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/shaders.rs
 thrum-render	shaders::tests::sky_view_ray_reads_zenith_row_from_host_extent	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/shaders.rs
