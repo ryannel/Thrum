@@ -730,8 +730,8 @@
           "ask": "Read `examples/water/tests/river_controls_gpu.rs` against `e359ed41a`. Is each of the eight groups of assertions still made at the same or a tighter tolerance, on a device, with none removed, ignored or made conditional? Do the riffle, lake and sea points still come from a solved river with flow gains above zero, a lake and a sea, and do the edits still go through the typed controls the example applies? Are `.config/nextest.toml`'s `gpu-tests` guard and retries unchanged, and is `water-scene`'s device-requiring test count no higher?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP15/README.md",
           "verdict": "",
           "review": ""
         },
@@ -740,8 +740,8 @@
           "statement": "The case no longer takes long enough to meet the guard. Record: where its time went at `e359ed41a`, by phase, alone and beside other work; five runs alone under the `gpu-tests` profile, each taking 2.0 s or less as Nextest reports it; and one `./dev gpu-tests --workspace` run, taken while at least one other builder's build or tests were running, in which the case passes on its only attempt in 20 s or less. Other cases' verdicts in that run do not count.",
           "ask": "From the record in the evidence folder: does the phase account name where the 5 s alone and the 60 s beside other work were spent, and does the repair remove that work or that wait and not hide it? Do the five runs alone each show 2.0 s or less, and does the workspace run's own log show another builder's work running and this case passing in 20 s or less with no retry?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP15/README.md",
           "verdict": "",
           "review": ""
         }
