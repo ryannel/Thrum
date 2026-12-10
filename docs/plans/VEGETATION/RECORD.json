@@ -142,7 +142,7 @@
         {
           "verdict": "fail",
           "commit": "dc284181c4a50452d8c10f36e01f3d18109fa60f",
-          "review": ".orchestrate/evidence/VEGETATION/WP2-review.md",
+          "review": ".orchestrate/evidence/VEGETATION/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -201,6 +201,37 @@
             "turns": 2
           },
           "at": "2026-12-09T21:36:14Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "d26ec42e891440e424059143e008733cd5e969e9",
+          "review": ".orchestrate/evidence/VEGETATION/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass"
+          },
+          "summary": "PASS. All four Must Fixes from review 1 are repaired. The ridge now recedes through wooded ridges into hazy mountains under a sunset sky. The basin is a pond seated in the terrain, with the asymmetric fir rooted on its bank. Sun casters are staged per cascade independently of the camera, which a Metal device test I ran shows on the production path. The ridge checker refuses loading frames and missing observations, and the Chrome record is steady. Remaining look defects (bare, banded ground and a centre seam) belong to TERRAIN and the ground material, and are Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 1352,
+            "cached": 165226,
+            "output": 54,
+            "cost_usd": 2.822587,
+            "turns": 1
+          },
+          "at": "2026-12-10T07:51:47Z"
         }
       ],
       "authorised": {
@@ -237,6 +268,13 @@
           "turns": 11,
           "cost_usd": 38.064874
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d26ec42e891440e424059143e008733cd5e969e9",
+        "review": ".orchestrate/evidence/VEGETATION/WP2-review.md",
+        "checked": "256eb013cb3da648a8b9940bb68f04213f6ca82e",
+        "at": "2026-12-10T07:51:47Z"
       }
     },
     "WP3": {

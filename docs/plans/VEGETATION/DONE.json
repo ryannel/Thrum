@@ -72,7 +72,7 @@
     {
       "id": "WP2",
       "name": "Travel from the forest floor to an unbroken distant canopy",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "FOREST-ASSETS:WP2",
         "TERRAIN:WP2",
@@ -87,7 +87,7 @@
           "inspect": "On Mac Metal, inspect T2 fixed and realtime views at normal size. 1. Does the walk from the bank through the understory to the ridge read like the reference forest? 2. On approach, retreat and orbit, do crowns retain volume, gaps and ground contact through crossover and hold a steady skyline at sunset? 3. From the fixed overlook, reverse the committed wind and trace its effective tick to the foliage sample. Do branch tips settle downwind with roots held? With wind then held, change sunset to morning. Does the lit side move with the Sun on the same near tree and far crown? 4. At the proving-ground basin, identify the submitted mirror slot at the basin\u2019s level for the inspected frame. With the asymmetric far crown outside the main frustum, does its reflection on the water match the gap, facing and sway of the same tree drawn from that mirror\u2019s eye at the same sample?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP2/inspection.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP2-review.md"
         },
         {
@@ -97,7 +97,7 @@
           "inspect": "On hardware Chrome, inspect T2 fixed and realtime views at normal size. 1. Does the walk from the bank through the understory to the ridge read like the reference forest? 2. On approach, retreat and orbit, do crowns retain volume, gaps and ground contact through crossover and hold a steady skyline at sunset? 3. From the fixed overlook, reverse the committed wind and trace its effective tick to the foliage sample. Do branch tips settle downwind with roots held? With wind then held, change sunset to morning. Does the lit side move with the Sun on the same near tree and far crown? 4. At the proving-ground basin, identify the submitted mirror slot at the basin\u2019s level for the inspected frame. With the asymmetric far crown outside the main frustum, does its reflection on the water match the gap, facing and sway of the same tree drawn from that mirror\u2019s eye at the same sample?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP2/inspection.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP2-review.md"
         },
         {
@@ -107,7 +107,7 @@
           "ask": "Use a single cell-edge tree at a fixed wind phase. In the first pose the rest crown misses the frustum and the bent tip enters it. In the second the rest crown misses the low-Sun caster volume and the bent tip shadows visible ground. With the same deformation and culling bypassed, confirm that both witnesses are visible. Does normal selection reproduce the same tip and shadow coverage?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP2/wp2-3-wind-bounds.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP2-review.md"
         },
         {
@@ -146,45 +146,13 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP2/wp2-7-ridge-cost.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP2-review.md",
           "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py ridge"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Ridge skyline lacks the layered distant canopy on Mac Metal",
-          "item": "WP2.1",
-          "repeat": false
-        },
-        {
-          "name": "Ridge skyline lacks the layered distant canopy on hardware Chrome",
-          "item": "WP2.2",
-          "repeat": false
-        },
-        {
-          "name": "Basin crown and pool float above the terrain on Mac Metal",
-          "item": "WP2.1",
-          "repeat": false
-        },
-        {
-          "name": "Basin crown and pool float above the terrain on hardware Chrome",
-          "item": "WP2.2",
-          "repeat": false
-        },
-        {
-          "name": "Sun casters are selected by camera visibility",
-          "item": "WP2.3",
-          "repeat": false
-        },
-        {
-          "name": "Chrome timing arms measure loading frames and hide a collapse",
-          "item": "WP2.7",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
