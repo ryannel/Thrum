@@ -2,6 +2,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use thrum_asset::animation::{LimbReach, SkinnedProduct};
 use thrum_render::contribution::EffectTime;
 
 use crate::MeshPlacement;
@@ -42,6 +43,88 @@ pub struct AnimationSample {
     pub active: bool,
     /// Allow the placement to cast shadows for this sample. Its authored flag must also be on.
     pub casts_shadows: bool,
+    /// World-space limb placements applied after clip sampling, such as hooves held on the
+    /// ground through stance. Skipped beyond the placement's far distance.
+    pub reach: [Option<LimbReach>; MAX_LIMB_REACHES],
+}
+
+/// Limb placements one [`AnimationSample`] can carry.
+pub const MAX_LIMB_REACHES: usize = 4;
+
+impl AnimationSample {
+    /// Sample this pose for `product` into caller-owned model-space joint and palette storage,
+    /// applying its limb reaches through `model`, the placement's world transform.
+    /// The skinned draw and proving tools share this path.
+    pub fn pose(
+        &self,
+        product: &SkinnedProduct,
+        model: glam::Mat4,
+        global: &mut Vec<glam::Mat4>,
+        palette: &mut Vec<glam::Mat4>,
+    ) {
+        if let Some(from) = self.blend_from {
+            product.sample_clips(
+                from.clip_index,
+                from.seconds,
+                from.looping,
+                self.clip_index,
+                self.clip_seconds,
+                self.clip_loop,
+                self.blend,
+                global,
+                palette,
+            );
+        } else {
+            product.sample_clip_from_rest(
+                self.clip_index,
+                self.clip_seconds,
+                self.clip_loop,
+                self.blend,
+                global,
+                palette,
+            );
+        }
+        self.apply_reach(product, model, global, palette);
+    }
+
+    /// Apply only this sample's limb reaches to an already sampled pose.
+    pub fn apply_reach(
+        &self,
+        product: &SkinnedProduct,
+        model: glam::Mat4,
+        global: &mut [glam::Mat4],
+        palette: &mut [glam::Mat4],
+    ) {
+        if self.reach.iter().all(Option::is_none) {
+            return;
+        }
+        let inverse = model.inverse();
+        if !inverse.is_finite() {
+            return;
+        }
+        let mut local = [None; MAX_LIMB_REACHES];
+        for (out, reach) in local.iter_mut().zip(&self.reach) {
+            *out = reach.map(|r| r.transformed(inverse));
+        }
+        let requests: Vec<LimbReach> = local.into_iter().flatten().collect();
+        product.reach(&requests, global, palette);
+    }
+
+    /// Model transform of this sample on a placement whose base transform is `base_model`.
+    #[must_use]
+    pub fn model(&self, base_model: glam::Mat4) -> glam::Mat4 {
+        let delta = glam::Vec3::from(self.translation);
+        let rot = glam::Quat::from_array(self.rotation).normalize();
+        let mut model = base_model;
+        if rot == glam::Quat::IDENTITY {
+            model.w_axis += delta.extend(0.0);
+        } else {
+            let base_pos = model.w_axis.truncate();
+            model.w_axis = glam::Vec4::W;
+            model = glam::Mat4::from_translation(base_pos + delta) * glam::Mat4::from_quat(rot) * model;
+        }
+        model
+    }
 }
 
 impl Default for AnimationSample {
@@ -56,6 +139,7 @@ impl Default for AnimationSample {
             rotation: [0.0, 0.0, 0.0, 1.0],
             active: true,
             casts_shadows: true,
+            reach: [None; MAX_LIMB_REACHES],
         }
     }
 }

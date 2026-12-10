@@ -1,6 +1,7 @@
 //! Committed-tick wildlife behaviour (woodland deer buck and red-tailed hawk)
 //! driven by ENVIRONMENT day phase and wet weather on the real TERRAIN valley.
 
+use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
 use std::fmt;
 use std::sync::{Arc, RwLock};
@@ -9,15 +10,33 @@ use glam::{Quat, Vec2, Vec3};
 use serde::Serialize;
 use thrum_asset_gpu::{
     AnimationSample, ClipSample, CookedAssets, CookedConfig, CookedMaterial, CookedSource,
-    MeshPlacement, SkinnedPlacement,
+    LimbReach, MAX_LIMB_REACHES, MeshPlacement, SkinnedPlacement,
 };
 use thrum_cloud_model::{DayPhase, WeatherSelection};
 use thrum_render::contribution::EffectTime;
 
 use crate::ForestValley;
 
-/// Authored deer walk stride in metres per full `deer_walk` cycle (`fauna.json`).
-pub const DEER_WALK_STRIDE_M: f32 = 0.46;
+/// Backward sweep of each stance hoof in the cooked `deer_walk` clip, in metres. `fauna.json`
+/// calls this `walk_stride_m`; it is covered in the stance fraction of the cycle only.
+pub const DEER_WALK_STANCE_SWEEP_M: f32 = 0.46;
+/// Fraction of the `deer_walk` cycle each hoof spends in stance (`58` of `84` frames).
+pub const DEER_WALK_STANCE_DUTY: f32 = 0.68;
+/// Ground distance per full `deer_walk` cycle in metres: the stance sweep over the stance
+/// fraction (`0.676 m`). Walk phase advances by achieved distance over this length, so a
+/// stance hoof moves back in the model exactly as far as the body moves forward.
+pub const DEER_WALK_CYCLE_M: f32 = DEER_WALK_STANCE_SWEEP_M / DEER_WALK_STANCE_DUTY;
+/// Per-hoof phase offsets (`[bl, br, fl, fr]`): a hoof is in stance while
+/// `(phase + offset) mod 1 < DEER_WALK_STANCE_DUTY` (lateral-sequence four-beat walk).
+pub const DEER_WALK_HOOF_OFFSETS: [f32; 4] = [0.0, 0.5, 0.25, 0.75];
+/// Model-space hoof-tip rest position `[x, z]` (`[bl, br, fl, fr]`); stance hooves sweep from
+/// `x + sweep / 2` back to `x - sweep / 2` at `y = 0`.
+pub const DEER_HOOF_REST_XZ: [[f32; 2]; 4] = [[-0.36, -0.11], [-0.36, 0.11], [0.36, -0.105], [0.36, 0.105]];
+/// Model-space lateral `z` where each walk hoof touches down (`[bl, br, fl, fr]`); the clip's
+/// spine sway carries the forehooves in towards the midline as they swing.
+pub const DEER_WALK_TOUCHDOWN_Z: [f32; 4] = [-0.11, 0.11, -0.07, 0.07];
+/// Lowest muzzle point of the cooked `deer_drink` clip in model space (frames `60`-`180`).
+pub const DEER_DRINK_MUZZLE: [f32; 3] = [0.587, 0.132, 0.0];
 /// Authored `deer_walk` clip duration in seconds (`84` frames at 60 Hz).
 pub const DEER_WALK_DURATION_S: f32 = 1.4;
 /// Authored `deer_idle` clip duration in seconds (`144` frames at 60 Hz).
@@ -46,14 +65,22 @@ pub const BIRD_CLIP_FLAP: usize = 1;
 /// Bird glide clip index.
 pub const BIRD_CLIP_GLIDE: usize = 2;
 
-/// Deer joint indices (`leg_bl_hoof`, `leg_br_hoof`, `leg_fl_hoof`, `leg_fr_hoof`).
-pub const DEER_HOOF_JOINTS: [usize; 4] = [6, 11, 17, 21];
-/// Deer head and mandible joint indices.
-pub const DEER_HEAD_JOINT: usize = 24;
+/// Deer hoof-tip joint indices (`leg_bl_hoof`, `leg_br_hoof`, `leg_fl_hoof`, `leg_fr_hoof`).
+pub const DEER_HOOF_JOINTS: [usize; 4] = [23, 28, 14, 18];
+/// Deer head joint index.
+pub const DEER_HEAD_JOINT: usize = 6;
 /// Deer jaw joint index.
-pub const DEER_JAW_JOINT: usize = 27;
+pub const DEER_JAW_JOINT: usize = 7;
 /// Bird wingtip joint indices (`wing_l_primaries`, `wing_r_primaries`).
-pub const BIRD_WINGTIP_JOINTS: [usize; 2] = [9, 13];
+pub const BIRD_WINGTIP_JOINTS: [usize; 2] = [12, 16];
+/// Fraction of swing over which a lifted hoof lets go of its held point.
+const DEER_PIN_RELEASE: f32 = 0.2;
+/// Deepest water a forehoof stands in to drink, in metres.
+const DEER_MAX_WADE_M: f32 = 0.15;
+/// Speed of the deer backing away from the water's edge, in metres per second.
+const DEER_BACK_SPEED_MPS: f32 = 0.3;
+/// Steepest body pitch on a bank, in radians (about 34 degrees).
+const DEER_MAX_PITCH: f32 = 0.6;
 
 const DEER_WALK_SPEED_MPS: f32 = 0.56;
 const DEER_MAX_YAW_RATE_RPS: f32 = 1.65;
@@ -61,7 +88,7 @@ const DEER_BLEND_DURATION_S: f32 = 0.35;
 const DEER_BANK_SETTLE_S: f32 = 0.65;
 const DEER_POST_DRINK_PAUSE_S: f32 = 0.75;
 const DEER_COVER_REST_S: f32 = 2.2;
-const DEER_ARRIVAL_RADIUS_M: f32 = 0.10;
+const DEER_ARRIVAL_RADIUS_M: f32 = 0.02;
 const DEER_DAYLIGHT_START_H: f64 = 6.0;
 const DEER_DAYLIGHT_END_H: f64 = 19.5;
 
@@ -241,6 +268,10 @@ pub struct DeerEndpoint {
     pub blend: f32,
     /// Resolved hoof stance contact flags (`[bl, br, fl, fr]`).
     pub hoof_contacts: [bool; 4],
+    /// World point each stance hoof is held on, set where it touched down (`[bl, br, fl, fr]`).
+    pub hoof_pins: [[f32; 3]; 4],
+    /// Weight of each held point in `[0, 1]`; zero in swing and outside the walk.
+    pub pin_weights: [f32; 4],
     /// Achieved horizontal ground distance on this tick in metres.
     pub achieved_distance_m: f32,
 }
@@ -304,9 +335,8 @@ impl FaunaState {
         let cover_xz = [-9.8, -4.6];
         let bank_xz = find_bank_drinking_spot(ground.as_ref(), cover_xz, [-16.0, -4.2]);
         let start_xz = lerp_xz(cover_xz, bank_xz, 0.22 + 0.10 * deer_phase_offset);
-        let (start_y, start_n) = ground.ground_sample(start_xz[0], start_xz[1]);
         let start_yaw = heading_toward(start_xz, bank_xz);
-        let start_pitch = slope_pitch(start_yaw, start_n);
+        let (start_y, start_pitch) = body_on_ground(ground.as_ref(), start_xz, start_yaw);
         let initial_walk_s = deer_phase_offset * DEER_WALK_DURATION_S;
         let deer = DeerEndpoint {
             activity: DeerActivity::ApproachingBank,
@@ -319,8 +349,12 @@ impl FaunaState {
             blend_from: None,
             blend: 1.0,
             hoof_contacts: deer_walk_contacts(initial_walk_s),
+            hoof_pins: [[0.0; 3]; 4],
+            pin_weights: [0.0; 4],
             achieved_distance_m: 0.0,
         };
+        let mut deer = deer;
+        resolve_hoof_pins(ground.as_ref(), &mut deer, None);
 
         // Perch on the near bank overlooking the quiet pool, clearly separated from the deer corridor.
         let perch_xz = [-15.2, 0.8];
@@ -497,12 +531,7 @@ impl FaunaState {
                     [-16.0, curr.position[2]],
                 );
                 curr.yaw = turn_toward(curr.yaw, water_yaw, DEER_MAX_YAW_RATE_RPS * dt);
-                let (h, n) = self
-                    .ground
-                    .0
-                    .ground_sample(curr.position[0], curr.position[2]);
-                curr.position[1] = h;
-                curr.pitch = slope_pitch(curr.yaw, n);
+                place_body(self.ground.0.as_ref(), &mut curr);
                 curr.clip_index = DEER_CLIP_IDLE;
                 curr.clip_loop = true;
                 curr.clip_seconds = (curr.clip_seconds + dt).rem_euclid(DEER_IDLE_DURATION_S);
@@ -513,12 +542,7 @@ impl FaunaState {
                 }
             }
             DeerActivity::Drinking => {
-                let (h, n) = self
-                    .ground
-                    .0
-                    .ground_sample(curr.position[0], curr.position[2]);
-                curr.position[1] = h;
-                curr.pitch = slope_pitch(curr.yaw, n);
+                place_body(self.ground.0.as_ref(), &mut curr);
                 curr.clip_index = DEER_CLIP_DRINK;
                 curr.clip_loop = false;
                 curr.clip_seconds = (curr.clip_seconds + dt).min(DEER_DRINK_DURATION_S);
@@ -529,12 +553,7 @@ impl FaunaState {
                 }
             }
             DeerActivity::PausingAfterDrink => {
-                let (h, n) = self
-                    .ground
-                    .0
-                    .ground_sample(curr.position[0], curr.position[2]);
-                curr.position[1] = h;
-                curr.pitch = slope_pitch(curr.yaw, n);
+                place_body(self.ground.0.as_ref(), &mut curr);
                 curr.clip_index = DEER_CLIP_IDLE;
                 curr.clip_loop = true;
                 curr.clip_seconds = (curr.clip_seconds + dt).rem_euclid(DEER_IDLE_DURATION_S);
@@ -553,12 +572,7 @@ impl FaunaState {
                 }
             }
             DeerActivity::RestingInCover => {
-                let (h, n) = self
-                    .ground
-                    .0
-                    .ground_sample(curr.position[0], curr.position[2]);
-                curr.position[1] = h;
-                curr.pitch = slope_pitch(curr.yaw, n);
+                place_body(self.ground.0.as_ref(), &mut curr);
                 curr.clip_index = DEER_CLIP_IDLE;
                 curr.clip_loop = true;
                 curr.clip_seconds = (curr.clip_seconds + dt).rem_euclid(DEER_IDLE_DURATION_S);
@@ -591,6 +605,7 @@ impl FaunaState {
             curr.blend = 1.0;
         }
 
+        resolve_hoof_pins(self.ground.0.as_ref(), &mut curr, Some(&self.deer_prev));
         self.deer_curr = curr;
     }
 
@@ -642,47 +657,70 @@ impl FaunaState {
         if dist <= DEER_ARRIVAL_RADIUS_M {
             curr.clip_index = DEER_CLIP_WALK;
             curr.clip_loop = true;
-            curr.hoof_contacts = [true; 4];
+            curr.hoof_contacts = deer_walk_contacts(curr.clip_seconds);
             return true;
         }
 
         let desired_yaw = heading_toward([from.x, from.y], target);
         let yaw_err = shortest_angle(curr.yaw, desired_yaw);
-        curr.yaw = turn_toward(curr.yaw, desired_yaw, DEER_MAX_YAW_RATE_RPS * dt);
-
-        // On an in-place hour jump, re-evaluate intent without teleporting position.
-        // While turning sharply (e.g. reversing for rain), slow horizontal speed slightly so
-        // footsteps stay continuous and grounded through the turn.
-        let turn_factor = yaw_err.abs().cos().clamp(0.32, 1.0);
+        // A constrained step constrains the turn that comes with it.
+        let previous_yaw = curr.yaw;
+        let wanted_turn = shortest_angle(
+            previous_yaw,
+            turn_toward(
+                previous_yaw,
+                desired_yaw,
+                DEER_MAX_YAW_RATE_RPS * dt * self.step_scale,
+            ),
+        );
+        // The walk clip cannot pivot in place, so turns happen while travelling. With the
+        // target behind and the water ahead, the deer backs away from the edge while it turns.
+        let heading = Vec2::new(previous_yaw.cos(), -previous_yaw.sin());
+        let ahead = from + heading * 0.5;
+        let backing = yaw_err.abs() > PI * 0.5
+            && self.ground.0.water_level(ahead.x, ahead.y).is_some();
+        let speed = if backing {
+            -DEER_BACK_SPEED_MPS
+        } else {
+            DEER_WALK_SPEED_MPS * yaw_err.abs().cos().clamp(0.6, 1.0)
+        };
         let desired_step_len = if in_place_re_eval {
             0.0
         } else {
-            (DEER_WALK_SPEED_MPS * turn_factor * dt).min(dist)
+            (speed * dt).clamp(-dist, dist)
         };
-        let forward_xz = Vec2::new(curr.yaw.cos(), -curr.yaw.sin());
-        let desired_xz = from + forward_xz * desired_step_len;
-
-        // C03 physics/clearance resolution: apply step_scale and obstacle clearance.
-        let resolved = resolve_deer_step(self.ground.0.as_ref(), from, desired_xz, self.step_scale);
-        let achieved_dist = resolved.distance(from);
-        curr.achieved_distance_m = achieved_dist;
-
-        let (h, n) = self.ground.0.ground_sample(resolved.x, resolved.y);
-        curr.position = [resolved.x, h, resolved.y];
-        curr.pitch = slope_pitch(curr.yaw, n);
-
-        // Advance walk phase strictly by achieved ground distance / authored stride length.
-        // A shortened step advances proportionally less; a blocked step consumes zero stride.
-        curr.clip_index = DEER_CLIP_WALK;
-        curr.clip_loop = true;
-        let delta_cycles = achieved_dist / DEER_WALK_STRIDE_M;
-        curr.clip_seconds = (curr.clip_seconds + delta_cycles * DEER_WALK_DURATION_S)
-            .rem_euclid(DEER_WALK_DURATION_S);
-        curr.hoof_contacts = if achieved_dist <= 1e-6 {
-            [true; 4]
-        } else {
-            deer_walk_contacts(curr.clip_seconds)
-        };
+        let start = *curr;
+        let mut resolved = from;
+        // The body turns only as far as the hooves still held on the ground allow.
+        for share in [1.0, 0.75, 0.5, 0.25, 0.0] {
+            *curr = start;
+            curr.yaw = previous_yaw + wanted_turn * share;
+            let forward_xz = Vec2::new(curr.yaw.cos(), -curr.yaw.sin());
+            let desired_xz = from + forward_xz * desired_step_len;
+            // C03 physics/clearance resolution: apply step_scale and obstacle clearance.
+            resolved = resolve_deer_step(self.ground.0.as_ref(), from, desired_xz, self.step_scale);
+            let achieved_dist = resolved.distance(from);
+            curr.achieved_distance_m = achieved_dist;
+            curr.position = [resolved.x, 0.0, resolved.y];
+            // Advance walk phase by the achieved ground distance over the distance per cycle,
+            // backwards when the body backs up. A shortened step advances proportionally less;
+            // a blocked step consumes zero stride.
+            let signed = if (resolved - from).dot(forward_xz) < 0.0 {
+                -achieved_dist
+            } else {
+                achieved_dist
+            };
+            curr.clip_index = DEER_CLIP_WALK;
+            curr.clip_loop = true;
+            let delta_cycles = signed / DEER_WALK_CYCLE_M;
+            curr.clip_seconds = (curr.clip_seconds + delta_cycles * DEER_WALK_DURATION_S)
+                .rem_euclid(DEER_WALK_DURATION_S);
+            curr.hoof_contacts = deer_walk_contacts(curr.clip_seconds);
+            if held_hooves_fit(curr, &self.deer_curr) {
+                break;
+            }
+        }
+        place_body(self.ground.0.as_ref(), curr);
         resolved.distance(to) <= DEER_ARRIVAL_RADIUS_M
     }
 
@@ -854,6 +892,15 @@ impl FaunaState {
             deer_clip_duration(p1.clip_index),
             a,
         );
+        let blend_from = interpolate_blend_from(p0.blend_from, blend_from, a, deer_clip_duration);
+        let mut at = p1;
+        at.position = pos.to_array();
+        at.yaw = yaw;
+        at.pitch = pitch;
+        at.clip_seconds = clip_seconds;
+        at.blend_from = blend_from;
+        at.blend = blend;
+        let reach = self.deer_reach(&p0, &p1, &at, a);
         AnimationSample {
             clip_index: p1.clip_index,
             clip_seconds,
@@ -864,7 +911,57 @@ impl FaunaState {
             rotation: rot.to_array(),
             active: true,
             casts_shadows: true,
+            reach,
         }
+    }
+
+    /// Hoof placements at presentation fraction `a`: every hoof keeps its clip clearance above
+    /// the ground plane under it, and a stance hoof is drawn to its held point.
+    fn deer_reach(
+        &self,
+        p0: &DeerEndpoint,
+        p1: &DeerEndpoint,
+        at: &DeerEndpoint,
+        a: f32,
+    ) -> [Option<LimbReach>; MAX_LIMB_REACHES] {
+        let mut out = [None; MAX_LIMB_REACHES];
+        for (hoof, slot) in out.iter_mut().enumerate() {
+            let (pin, weight) = if p1.pin_weights[hoof] > 0.0 {
+                let from = if p0.pin_weights[hoof] > 0.0 && p0.hoof_pins[hoof] == p1.hoof_pins[hoof] {
+                    p0.pin_weights[hoof]
+                } else {
+                    0.0
+                };
+                (p1.hoof_pins[hoof], from + (p1.pin_weights[hoof] - from) * a)
+            } else {
+                (p0.hoof_pins[hoof], p0.pin_weights[hoof] * (1.0 - a))
+            };
+            let [x, z] = if weight > 0.0 {
+                [pin[0], pin[2]]
+            } else {
+                model_to_world_xz(at, deer_hoof_model_xz(at, hoof))
+            };
+            let (h, n) = self.ground.0.ground_sample(x, z);
+            let n = Vec3::from(n).normalize_or(Vec3::Y);
+            // A standing hoof (idle or drinking) rests on the ground under its clip position.
+            let (pin, weight) = if weight <= 0.0
+                && at.hoof_contacts[hoof]
+                && at.clip_index != DEER_CLIP_WALK
+            {
+                ([x, h, z], 1.0)
+            } else {
+                (pin, weight)
+            };
+            #[expect(clippy::cast_possible_truncation, reason = "four hooves")]
+            let effector = DEER_HOOF_JOINTS[hoof] as u16;
+            *slot = Some(LimbReach {
+                effector,
+                ground: [n.x, n.y, n.z, -n.dot(Vec3::new(x, h, z))],
+                pin,
+                pin_weight: weight.clamp(0.0, 1.0),
+            });
+        }
+        out
     }
 
     /// Interpolate the bird's [`AnimationSample`] at presentation fraction `alpha` in `[0, 1]`.
@@ -892,6 +989,7 @@ impl FaunaState {
             bird_clip_duration(p1.clip_index),
             a,
         );
+        let blend_from = interpolate_blend_from(p0.blend_from, blend_from, a, bird_clip_duration);
         AnimationSample {
             clip_index: p1.clip_index,
             clip_seconds,
@@ -902,6 +1000,7 @@ impl FaunaState {
             rotation: rot.to_array(),
             active: true,
             casts_shadows: true,
+            reach: [None; MAX_LIMB_REACHES],
         }
     }
 }
@@ -982,11 +1081,16 @@ impl FaunaScenario {
     }
 }
 
-/// Shared latest published [`FaunaState`] read by the skinned draw drivers.
+/// Committed wildlife states the world has published, newest last, read by the skinned draw
+/// drivers by the tick they present. A threaded world may publish a tick before the renderer
+/// presents it, so drawing reads the state committed at the presented tick, not the newest.
 #[derive(Clone, Default)]
 pub struct FaunaFeed {
-    inner: Arc<RwLock<Option<Arc<FaunaState>>>>,
+    inner: Arc<RwLock<VecDeque<Arc<FaunaState>>>>,
 }
+
+/// Published states kept for presentation; a world runs at most a few ticks ahead.
+const FAUNA_FEED_DEPTH: usize = 32;
 
 impl FaunaFeed {
     /// Create an empty feed updated on each world publication.
@@ -995,17 +1099,50 @@ impl FaunaFeed {
         Self::default()
     }
 
-    /// Publish the latest committed wildlife state from `PublishedPage`.
+    /// Publish a committed wildlife state from `PublishedPage`. A tick at or before a kept one
+    /// starts a new branch (restore or replay), so the kept states after it are dropped.
     pub fn publish(&self, state: Arc<FaunaState>) {
-        if let Ok(mut guard) = self.inner.write() {
-            *guard = Some(state);
+        if let Ok(mut ring) = self.inner.write() {
+            while ring.back().is_some_and(|kept| kept.tick() >= state.tick()) {
+                ring.pop_back();
+            }
+            if ring.len() == FAUNA_FEED_DEPTH {
+                ring.pop_front();
+            }
+            ring.push_back(state);
         }
     }
 
-    /// Read the latest published wildlife state.
+    /// Read the newest published wildlife state.
     #[must_use]
     pub fn latest(&self) -> Option<Arc<FaunaState>> {
-        self.inner.read().ok().and_then(|guard| guard.clone())
+        self.inner.read().ok().and_then(|ring| ring.back().cloned())
+    }
+
+    /// Read the state committed at the presented `tick`: the newest kept state at or before
+    /// it, or the oldest kept state when presentation trails the kept window.
+    #[must_use]
+    pub fn at_tick(&self, tick: u64) -> Option<Arc<FaunaState>> {
+        let ring = self.inner.read().ok()?;
+        ring.iter()
+            .rev()
+            .find(|state| state.tick() <= tick)
+            .or_else(|| ring.front())
+            .cloned()
+    }
+
+    /// Deer pose a draw at `time` submits.
+    #[must_use]
+    pub fn deer_sample(&self, time: EffectTime) -> AnimationSample {
+        self.at_tick(time.tick)
+            .map_or_else(AnimationSample::default, |state| state.deer_sample(time.alpha))
+    }
+
+    /// Bird pose a draw at `time` submits.
+    #[must_use]
+    pub fn bird_sample(&self, time: EffectTime) -> AnimationSample {
+        self.at_tick(time.tick)
+            .map_or_else(AnimationSample::default, |state| state.bird_sample(time.alpha))
     }
 }
 
@@ -1047,13 +1184,7 @@ pub fn prepare_fauna_assets(
     let deer = SkinnedPlacement::new(deer_geom, "deer/skeleton", "deer_idle/clip")
         .with_clips(["deer_walk/clip", "deer_drink/clip"])
         .with_far_distance(32.0)
-        .driven_by(move |time: EffectTime| {
-            deer_feed
-                .latest()
-                .map_or_else(AnimationSample::default, |state| {
-                    state.deer_sample(time.alpha)
-                })
-        });
+        .driven_by(move |time: EffectTime| deer_feed.deer_sample(time));
 
     let bird_feed = feed;
     let bird_geom = MeshPlacement::new("bird/skin", "bird_plumage")
@@ -1066,13 +1197,7 @@ pub fn prepare_fauna_assets(
     let bird = SkinnedPlacement::new(bird_geom, "bird/skeleton", "bird_takeoff/clip")
         .with_clips(["bird_flap/clip", "bird_glide/clip"])
         .with_far_distance(32.0)
-        .driven_by(move |time: EffectTime| {
-            bird_feed
-                .latest()
-                .map_or_else(AnimationSample::default, |state| {
-                    state.bird_sample(time.alpha)
-                })
-        });
+        .driven_by(move |time: EffectTime| bird_feed.bird_sample(time));
 
     let mut config = CookedConfig::new(source, Vec::new());
     config.skinned = vec![deer, bird];
@@ -1135,23 +1260,61 @@ fn seeded_offsets(seed: u64) -> (f32, f32) {
     (a, b)
 }
 
+/// Where the deer stands to drink: on the approach line from cover, the root position whose
+/// lowered muzzle (the cooked drink clip's lowest point, through the bank-slope pitch and the
+/// water-facing heading) meets the river surface, with the hooves no deeper than a wade.
 fn find_bank_drinking_spot(
     ground: &dyn FaunaGround,
     cover: [f32; 2],
     channel_probe: [f32; 2],
 ) -> [f32; 2] {
+    const STEPS: usize = 400;
+    // Clip muzzle height aimed for above the surface. Drawn, the forelegs bend to reach the
+    // lower bank and settle the body a few centimetres more, which dips the muzzle in.
+    const MUZZLE_AIM_M: f32 = 0.015;
+    let muzzle = Vec3::from(DEER_DRINK_MUZZLE);
+    let mut best: Option<([f32; 2], f32)> = None;
     let mut last_dry = cover;
-    let steps = 80;
-    for i in 1..=steps {
-        let t = i as f32 / steps as f32;
+    for i in 1..=STEPS {
+        #[expect(clippy::cast_precision_loss, reason = "small step count")]
+        let t = i as f32 / STEPS as f32;
         let p = lerp_xz(cover, channel_probe, t);
-        if ground.water_level(p[0], p[1]).is_some() {
-            // Stand just on the dry cobble edge so the lowered muzzle meets the water surface.
-            return last_dry;
+        let (h, _) = ground.ground_sample(p[0], p[1]);
+        if let Some(water) = ground.water_level(p[0], p[1]) {
+            if water - h > 0.08 {
+                if std::env::var_os("DBGBANK").is_some() { eprintln!("DBGBANK deep at {p:?}"); }
+                break;
+            }
+        } else {
+            last_dry = p;
         }
-        last_dry = p;
+        let yaw = heading_toward(p, [channel_probe[0], p[1]]);
+        let (body_y, pitch) = body_on_ground(ground, p, yaw);
+        let rot = Quat::from_rotation_y(yaw) * Quat::from_rotation_z(pitch);
+        let tip = Vec3::new(p[0], body_y, p[1]) + rot * muzzle;
+        let Some(water) = ground.water_level(tip.x, tip.z) else {
+            continue;
+        };
+        let wading = [2_usize, 3].iter().any(|&hoof| {
+            let model = if hoof == 2 { [0.52, -0.105] } else { [0.16, 0.105] };
+            let (s, c) = yaw.sin_cos();
+            let x = p[0] + c * model[0] + s * model[1];
+            let z = p[1] - s * model[0] + c * model[1];
+            ground
+                .water_level(x, z)
+                .is_some_and(|w| w - ground.ground_sample(x, z).0 > DEER_MAX_WADE_M)
+        });
+        if wading {
+            if std::env::var_os("DBGBANK").is_some() { eprintln!("DBGBANK wading at {p:?}"); }
+            continue;
+        }
+        let miss = (tip.y - (water + MUZZLE_AIM_M)).abs();
+        if std::env::var_os("DBGBANK").is_some() { eprintln!("DBGBANK p {p:?} body {body_y:.3} tip {tip:?} water {water} miss {miss:.3}"); }
+        if best.is_none_or(|(_, m)| miss < m) {
+            best = Some((p, miss));
+        }
     }
-    last_dry
+    best.map_or(last_dry, |(p, _)| p)
 }
 
 fn resolve_deer_step(ground: &dyn FaunaGround, from: Vec2, desired: Vec2, step_scale: f32) -> Vec2 {
@@ -1176,14 +1339,164 @@ fn resolve_deer_step(ground: &dyn FaunaGround, from: Vec2, desired: Vec2, step_s
     candidate
 }
 
-/// 4-beat lateral-sequence deer walk stance contacts (`0.68` duty cycle, phase offsets
-/// matching `build_deer.py`: BL `0.00`, FL `0.22`, BR `0.50`, FR `0.72`).
+/// Stance fraction `[0, 1)` of each hoof (`[bl, br, fl, fr]`) at a walk clip time, or `None`
+/// in swing, from the cooked `deer_walk` clip's lateral-sequence stance windows.
+#[must_use]
+pub fn deer_walk_stance(clip_seconds: f32) -> [Option<f32>; 4] {
+    let phase = (clip_seconds / DEER_WALK_DURATION_S).rem_euclid(1.0);
+    DEER_WALK_HOOF_OFFSETS.map(|offset| {
+        let local = (phase + offset).rem_euclid(1.0);
+        (local < DEER_WALK_STANCE_DUTY).then_some(local / DEER_WALK_STANCE_DUTY)
+    })
+}
+
+/// Hoof stance contacts (`[bl, br, fl, fr]`) at a walk clip time.
 #[must_use]
 pub fn deer_walk_contacts(clip_seconds: f32) -> [bool; 4] {
-    const OFFSETS: [f32; 4] = [0.00, 0.50, 0.22, 0.72];
-    const STANCE_DUTY: f32 = 0.68;
+    deer_walk_stance(clip_seconds).map(|stance| stance.is_some())
+}
+
+/// Model-space `[x, z]` of a hoof under the endpoint's clips (blended as drawn), used to find
+/// the ground under it.
+fn deer_hoof_model_xz(endpoint: &DeerEndpoint, hoof: usize) -> [f32; 2] {
+    let to = clip_hoof_model_xz(endpoint.clip_index, endpoint.clip_seconds, hoof);
+    match endpoint.blend_from {
+        Some(from) => {
+            let from = clip_hoof_model_xz(from.clip_index, from.seconds, hoof);
+            lerp_xz(from, to, endpoint.blend)
+        }
+        None => to,
+    }
+}
+
+fn clip_hoof_model_xz(clip_index: usize, seconds: f32, hoof: usize) -> [f32; 2] {
+    match clip_index {
+        DEER_CLIP_WALK => deer_walk_stance(seconds)[hoof]
+            .map_or(DEER_HOOF_REST_XZ[hoof], |stance| walk_stance_hoof_xz(hoof, stance)),
+        // The drink clip braces the forelegs apart (`fl` forward, `fr` back).
+        DEER_CLIP_DRINK => match hoof {
+            2 => [0.52, DEER_HOOF_REST_XZ[2][1]],
+            3 => [0.16, DEER_HOOF_REST_XZ[3][1]],
+            _ => DEER_HOOF_REST_XZ[hoof],
+        },
+        _ => DEER_HOOF_REST_XZ[hoof],
+    }
+}
+
+/// Largest horizontal distance a held hoof may sit from its clip position before the body
+/// stops turning about it, in metres.
+const DEER_HELD_HOOF_TOLERANCE_M: f32 = 0.10;
+
+/// Whether every hoof still held from `prev` stays within reach of its clip position at `curr`.
+fn held_hooves_fit(curr: &DeerEndpoint, prev: &DeerEndpoint) -> bool {
+    let stance = deer_walk_stance(curr.clip_seconds);
+    (0..4).all(|hoof| {
+        let held =
+            prev.clip_index == DEER_CLIP_WALK && prev.hoof_contacts[hoof] && prev.pin_weights[hoof] > 0.0;
+        match (held, stance[hoof]) {
+            (true, Some(fraction)) => {
+                let [x, z] = model_to_world_xz(curr, walk_stance_hoof_xz(hoof, fraction));
+                let pin = prev.hoof_pins[hoof];
+                Vec2::new(x - pin[0], z - pin[2]).length() <= DEER_HELD_HOOF_TOLERANCE_M
+            }
+            _ => true,
+        }
+    })
+}
+
+/// Model-space `[x, z]` of a walk stance hoof at its stance fraction.
+fn walk_stance_hoof_xz(hoof: usize, stance: f32) -> [f32; 2] {
+    [
+        DEER_HOOF_REST_XZ[hoof][0] + DEER_WALK_STANCE_SWEEP_M * (0.5 - stance),
+        DEER_WALK_TOUCHDOWN_Z[hoof],
+    ]
+}
+
+/// Swing fraction `[0, 1)` of each hoof at a walk clip time, or `None` in stance.
+fn deer_walk_swing(clip_seconds: f32) -> [Option<f32>; 4] {
     let phase = (clip_seconds / DEER_WALK_DURATION_S).rem_euclid(1.0);
-    OFFSETS.map(|offset| (phase - offset).rem_euclid(1.0) < STANCE_DUTY)
+    DEER_WALK_HOOF_OFFSETS.map(|offset| {
+        let local = (phase + offset).rem_euclid(1.0);
+        (local >= DEER_WALK_STANCE_DUTY)
+            .then(|| (local - DEER_WALK_STANCE_DUTY) / (1.0 - DEER_WALK_STANCE_DUTY))
+    })
+}
+
+/// World `[x, z]` of a model-space ground point (`y = 0`) under the endpoint's root
+/// transform, including the body pitch on a slope.
+fn model_to_world_xz(endpoint: &DeerEndpoint, model_xz: [f32; 2]) -> [f32; 2] {
+    let rotation = Quat::from_rotation_y(endpoint.yaw) * Quat::from_rotation_z(endpoint.pitch);
+    let world = Vec3::from(endpoint.position) + rotation * Vec3::new(model_xz[0], 0.0, model_xz[1]);
+    [world.x, world.z]
+}
+
+/// Resolve each hoof's held ground point for a committed walk endpoint. A hoof that touches
+/// down takes the ground point under its clip position; through stance it keeps that point,
+/// so turning, shortened and blocked steps cannot slide it. Outside the walk the hooves are
+/// placed on the ground under the clip pose with no held point.
+fn resolve_hoof_pins(ground: &dyn FaunaGround, curr: &mut DeerEndpoint, prev: Option<&DeerEndpoint>) {
+    let walking = curr.clip_index == DEER_CLIP_WALK;
+    let stance = if walking {
+        deer_walk_stance(curr.clip_seconds)
+    } else {
+        [None; 4]
+    };
+    // A walk cross-fading out releases its held points with the fade.
+    let walk_share = if walking {
+        match curr.blend_from {
+            Some(from) if from.clip_index != DEER_CLIP_WALK => curr.blend,
+            _ => 1.0,
+        }
+    } else {
+        0.0
+    };
+    let swing = if walking {
+        deer_walk_swing(curr.clip_seconds)
+    } else {
+        [None; 4]
+    };
+    for hoof in 0..4 {
+        let held = prev.filter(|p| p.pin_weights[hoof] > 0.0);
+        match stance[hoof] {
+            Some(_) if held.is_some_and(|p| p.hoof_contacts[hoof]) => {
+                curr.hoof_pins[hoof] = held.map_or(curr.hoof_pins[hoof], |p| p.hoof_pins[hoof]);
+                curr.pin_weights[hoof] = walk_share.max(1e-3);
+            }
+            Some(fraction) => {
+                // Touchdown: hold the ground under the clip's hoof for the rest of stance.
+                let [x, z] = model_to_world_xz(curr, walk_stance_hoof_xz(hoof, fraction));
+                curr.hoof_pins[hoof] = [x, ground.ground_sample(x, z).0, z];
+                curr.pin_weights[hoof] = walk_share.max(1e-3);
+            }
+            None => {
+                if let Some(p) = prev {
+                    curr.hoof_pins[hoof] = p.hoof_pins[hoof];
+                }
+                // Lift-off: the hoof rises from its held point and lets go early in swing.
+                curr.pin_weights[hoof] = match (held, swing[hoof]) {
+                    (Some(_), Some(fraction)) if fraction < DEER_PIN_RELEASE => {
+                        walk_share * (1.0 - smoothstep(fraction / DEER_PIN_RELEASE))
+                    }
+                    _ => 0.0,
+                };
+            }
+        }
+    }
+    if !walking {
+        curr.hoof_contacts = [true; 4];
+        // Leaving the walk, the clip blends the hooves into the standing pose: a hoof that was
+        // in swing lands over the blend, and a held hoof lets go of its point with the blend.
+        if let Some(from) = curr.blend_from.filter(|from| from.clip_index == DEER_CLIP_WALK) {
+            let from_stance = deer_walk_stance(from.seconds);
+            for hoof in 0..4 {
+                curr.hoof_contacts[hoof] = from_stance[hoof].is_some();
+                if let Some(p) = prev.filter(|p| p.pin_weights[hoof] > 0.0 && from_stance[hoof].is_some()) {
+                    curr.hoof_pins[hoof] = p.hoof_pins[hoof];
+                    curr.pin_weights[hoof] = (1.0 - curr.blend).clamp(0.0, 1.0);
+                }
+            }
+        }
+    }
 }
 
 fn bird_orbit_position(angle: f32) -> Vec3 {
@@ -1262,6 +1575,34 @@ fn interpolate_clip_sample(
     (seconds, curr_blend_from, blend.clamp(0.0, 1.0))
 }
 
+/// The cross-fade source at presentation fraction `alpha`: its clip time advances between the
+/// two endpoints like the active clip's, so a fade stays continuous across tick boundaries.
+fn interpolate_blend_from(
+    prev: Option<ClipSample>,
+    curr: Option<ClipSample>,
+    alpha: f32,
+    duration: impl Fn(usize) -> f32,
+) -> Option<ClipSample> {
+    let curr = curr?;
+    let Some(prev) = prev.filter(|p| p.clip_index == curr.clip_index) else {
+        return Some(curr);
+    };
+    let span = duration(curr.clip_index);
+    let mut delta = curr.seconds - prev.seconds;
+    if curr.looping {
+        if delta < -0.5 * span {
+            delta += span;
+        } else if delta > 0.5 * span {
+            delta -= span;
+        }
+    }
+    let seconds = prev.seconds + delta * alpha;
+    Some(ClipSample {
+        seconds: if curr.looping { seconds.rem_euclid(span) } else { seconds },
+        ..curr
+    })
+}
+
 fn heading_toward(from: [f32; 2], to: [f32; 2]) -> f32 {
     let dx = to[0] - from[0];
     let dz = to[1] - from[1];
@@ -1281,14 +1622,40 @@ fn turn_toward(current: f32, target: f32, max_delta: f32) -> f32 {
     current + diff.clamp(-max_delta, max_delta)
 }
 
-fn slope_pitch(yaw: f32, normal: [f32; 3]) -> f32 {
-    let n = Vec3::from(normal).normalize_or_zero();
-    if n.y <= 0.1 {
-        return 0.0;
-    }
-    let forward = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
-    let dh = -forward.dot(n) / n.y;
-    dh.atan().clamp(-0.44, 0.44)
+/// Root height and pitch that rest the body on the ground under its fore and hind hooves,
+/// so a bank that steepens or flattens under the animal stays within each leg's reach.
+fn body_on_ground(ground: &dyn FaunaGround, xz: [f32; 2], yaw: f32) -> (f32, f32) {
+    let endpoint = DeerEndpoint {
+        activity: DeerActivity::RestingInCover,
+        position: [xz[0], 0.0, xz[1]],
+        yaw,
+        pitch: 0.0,
+        clip_index: DEER_CLIP_IDLE,
+        clip_seconds: 0.0,
+        clip_loop: true,
+        blend_from: None,
+        blend: 1.0,
+        hoof_contacts: [true; 4],
+        hoof_pins: [[0.0; 3]; 4],
+        pin_weights: [0.0; 4],
+        achieved_distance_m: 0.0,
+    };
+    let height = |hoof: usize| {
+        let [x, z] = model_to_world_xz(&endpoint, DEER_HOOF_REST_XZ[hoof]);
+        ground.ground_sample(x, z).0
+    };
+    let hind = 0.5 * (height(0) + height(1));
+    let fore = 0.5 * (height(2) + height(3));
+    let span = DEER_HOOF_REST_XZ[2][0] - DEER_HOOF_REST_XZ[0][0];
+    let pitch = ((fore - hind) / span).atan().clamp(-DEER_MAX_PITCH, DEER_MAX_PITCH);
+    // The root sits midway between the fore and hind hooves (`x = 0`).
+    (0.5 * (fore + hind), pitch)
+}
+
+fn place_body(ground: &dyn FaunaGround, curr: &mut DeerEndpoint) {
+    let (y, pitch) = body_on_ground(ground, [curr.position[0], curr.position[2]], curr.yaw);
+    curr.position[1] = y;
+    curr.pitch = pitch;
 }
 
 fn lerp_xz(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {

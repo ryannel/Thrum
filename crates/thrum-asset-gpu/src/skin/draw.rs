@@ -358,6 +358,8 @@ struct PoseKey {
     clip_loop: bool,
     from: Option<(usize, u32, bool)>,
     blend_bits: u32,
+    reach: [Option<[u32; 9]>; crate::MAX_LIMB_REACHES],
+    model_bits: Option<[u32; 16]>,
 }
 
 #[derive(Default)]
@@ -472,16 +474,14 @@ impl Instance {
         {
             return;
         }
-        let rot = rot.normalize();
-        let mut model = self.base_model;
-        if rot == Quat::IDENTITY {
-            model.w_axis += delta.extend(0.0);
+        let model = sample.model(self.base_model);
+        let reaches = sample.reach.iter().any(Option::is_some);
+        let reach_margin = if reaches {
+            thrum_asset::animation::MAX_REACH_CORRECTION + thrum_asset::animation::MAX_BODY_DROP
         } else {
-            let base_pos = model.w_axis.truncate();
-            model.w_axis = Vec4::W;
-            model = Mat4::from_translation(base_pos + delta) * Mat4::from_quat(rot) * model;
-        }
-        let r = product.radius() * model.x_axis.truncate().length();
+            0.0
+        };
+        let r = (product.radius() + reach_margin) * model.x_axis.truncate().length();
         let centre = model.w_axis.truncate();
         let visible = Visible::select(frame, views, centre, r);
         let caster = (shadows && sample.casts_shadows && self.placement.geometry.casts_shadows)
@@ -543,6 +543,17 @@ impl Instance {
             clip_loop: sample.clip_loop,
             from: blend_from.map(|(i, t, l)| (i, t.to_bits(), l)),
             blend_bits: blend.to_bits(),
+            // Far poses hold between 12 Hz updates and skip limb placement.
+            reach: if far {
+                [None; crate::MAX_LIMB_REACHES]
+            } else {
+                sample.reach.map(|reach| reach.map(|r| r.key()))
+            },
+            model_bits: if far || !reaches {
+                None
+            } else {
+                Some(model.to_cols_array().map(f32::to_bits))
+            },
         };
         if current.key != Some(key) {
             if let Some((from_clip, from_seconds, from_loop)) = blend_from {
@@ -566,6 +577,9 @@ impl Instance {
                     global,
                     &mut current.palette,
                 );
+            }
+            if !far {
+                sample.apply_reach(product, model, global, &mut current.palette);
             }
             current.key = Some(key);
             stats.sampled_joints += current.palette.len();

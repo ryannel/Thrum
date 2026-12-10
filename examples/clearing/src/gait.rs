@@ -30,6 +30,7 @@ pub(super) fn gait(seconds: f32, animal: u32, mirror: bool) -> AnimationSample {
             translation: [MIRROR_X - 0.08, 3.0, -4.18],
             active: animal == 1,
             casts_shadows: false,
+            reach: [None; thrum_asset_gpu::MAX_LIMB_REACHES],
             ..AnimationSample::default()
         };
     }

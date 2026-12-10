@@ -635,3 +635,6 @@ fn clip_frame_cursor(
 }
 
 mod bounds;
+mod reach;
+
+pub use reach::{LimbReach, MAX_BODY_DROP, MAX_REACH_CORRECTION, MAX_REACHES};

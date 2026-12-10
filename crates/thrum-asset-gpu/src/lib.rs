@@ -50,7 +50,8 @@ pub mod records;
 pub mod rows;
 mod skin;
 mod staging;
-pub use skin::{AnimationSample, AnimationStats, ClipSample, SkinnedPlacement};
+pub use skin::{AnimationSample, AnimationStats, ClipSample, MAX_LIMB_REACHES, SkinnedPlacement};
+pub use thrum_asset::animation::LimbReach;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
