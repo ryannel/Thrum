@@ -763,7 +763,7 @@
     {
       "id": "WP18",
       "name": "Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The `CLOUDS` Ground band tests pass unchanged on the Portable device profile, as they did before `24f97675e`, and the forest river's water still creates its pipelines inside WebGPU's portable limits of 16 sampled textures and 12 uniform buffers per stage.",
       "items": [
         {
@@ -772,8 +772,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p thrum-clouds --test ground_band_gpu --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP18/README.md",
           "verdict": "",
           "review": ""
         },
@@ -783,8 +783,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p water-scene -E 'test(water_fits_the_portable_binding_budget_under_ground_weather)' --no-tests=fail",
           "lock": "gpu",
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP18/README.md",
           "verdict": "",
           "review": ""
         }
