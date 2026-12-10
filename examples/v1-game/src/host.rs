@@ -1412,8 +1412,17 @@ impl GameHost for Runtime {
             contribution
         };
         let contribution = source.with_rain(contribution)?;
+        #[cfg(feature = "proving")]
+        let clouds = source.cloud_input.is_some();
         self.set_scene_contribution(contribution)
-            .map_err(String::from)
+            .map_err(String::from)?;
+        // The game contribution carries a fresh cloud Shade, so launch cloud
+        // knobs staged on the startup contribution apply again here.
+        #[cfg(feature = "proving")]
+        if clouds {
+            crate::apply_cloud_quality(self).map_err(|error| error.to_string())?;
+        }
+        Ok(())
     }
     fn set_game_quality_knob(
         &mut self,
