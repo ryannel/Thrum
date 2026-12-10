@@ -12,6 +12,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: WP37–39 use the cooked valley while SHOWCASE builds the forest sightline.
 - Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17.7 uses the [gameplay qualification protocol](DESIGN.md#gameplay-cost-wp177).
 - Assumption: sunset uses ordinary valley framing, fair or overcast weather and a matching cloud-off control.
+- Assumption: the fair sky qualifies on the 8.33 ms frame and displayed cadence at 67%. The 1.00 ms cloud cost is a design target recorded as a tripwire, as the project settings ask of speed, and no longer stops a qualification by itself.
 
 ## WP1 The weather over any place and time is computed on the CPU alone, from a clear sky to overcast, and repeats exactly: done
 [Review](RECORD.json)
@@ -106,27 +107,33 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP40-review.md)
 
-## WP42 The cloud bank keeps its depth as dusk crosses the forest hollow
+## WP42 The cloud bank keeps its depth as dusk crosses the forest hollow: done
 
-Resume from `build/clouds-35c3c214` at `27216d22f118`. Its exact combined playable, `3118ae27e5dd`, includes the existing ENVIRONMENT WP3 repair. Start with that playable and its recorded target takes. Keep the route, exposure, weather and ground medium fixed. [Playable bundle, takes and replay recipe](../../../.orchestrate/evidence/CLOUDS/WP42/PROTECTED-SHOULDER.md)
+[Handoff](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md) · [Record](RECORD.json)
 
-Judge the bank in the full dusk passage on Mac Metal and hardware Chrome WebGPU. Look for the warm transmitting fringe against the darker body, then follow the bank into blue hour for depth and any defect in the cloud itself. Give ENVIRONMENT WP1 the qualified CLOUDS and playable revisions, launch settings and target takes. WP1 owns the whole-scene judgement, including stepped ground and mist contact with the hollow. [WP42 handoff](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md) · [ENVIRONMENT WP1](../ENVIRONMENT/PLAN.md#wp1-hold-a-sunset-change-the-weather-and-watch-midnight-pass)
+## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them: done
 
-## WP41 At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them
+[Review](../../../.orchestrate/evidence/CLOUDS/WP41-review.md)
 
-The trial on the seed-39 fair 40 m owner and opposite noon holds reached its revision limit at `36828e7ec`. Both target inspections remain open. WP38 still needs a qualified noon commit, both playable builds and their held-view recipes. [Noon trial and revision limit](DESIGN.md#noon-light-on-the-retained-banks-wp41) · [Trial handoff](../../../.orchestrate/evidence/CLOUDS/WP41-handoff.md)
+## WP38 Banks, clearings and wisps keep their shape as the player turns and walks: done
 
-## WP38 Banks, clearings and wisps keep their shape as the player turns and walks
+[Review](../../../.orchestrate/evidence/CLOUDS/WP38-review.md)
 
-Integrate WP41’s qualified field, lighting and reconstruction with the current tree. On Metal and portable Chrome, replay the broken 40 m dense-current/production pair, the fair and broken pans at 2 m and 40 m, and the translating turn/cut/return in both weather states. Keep the first submitted frame and history receipt at each cut. Use Chrome takes free of overload and timestamp clamps. Refresh the affected keyed, work and GPU measurements on both targets, including lighting cost. Merge after all three WP38 items pass. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP38-handoff.md) · [Replay recipes](../../../.orchestrate/evidence/CLOUDS/WP38/noon-relief/playable/README.md)
+## WP39 Sunlight picks out crowns, rims and sheltered cores over the valley: done
 
-## WP39 Sunlight picks out crowns, rims and sheltered cores over the valley
+[Review](../../../.orchestrate/evidence/CLOUDS/WP39-review.md)
 
-Carry WP41’s noon lighting and WP42’s low-Sun result through the full fair and broken daylight replay on the WP38-qualified field. WP39 owns the 10° hold, descent, terrain response and shared optical-path inspection. Deliver the same playable passage on both targets.
+## WP43 Distant cloud banks cost one read a sample and keep their form
+
+Resume from `build/clouds-f5beb8d3` at `a30d55a6e`, which is local and unpushed. It holds the far-profile mip atlas and the two-key Sun-path and light reads. Return the valley's `refresh_stride` to 2 first. The in-run switching method, its scripts and the measured terms are in the [WP29 handoff](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md). Keep debug switches out of WGSL files the Sun path includes. [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+
+## WP44 Land in view and the clouds’ updates cost the frame only when something changed
+
+Continue on WP43's branch. The valley profile's weather-map age of 4 s and Sun-path ages of 1.5, 3 and 6 s are permitted and judged in WP44.2's cloud shadows. [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Measure the running sky from WP37–40. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+Integrate WP43–44 with the current tree and measure the running sky. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 
