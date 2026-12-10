@@ -31,7 +31,8 @@ pub const DEER_WALK_CYCLE_M: f32 = DEER_WALK_STANCE_SWEEP_M / DEER_WALK_STANCE_D
 pub const DEER_WALK_HOOF_OFFSETS: [f32; 4] = [0.0, 0.5, 0.25, 0.75];
 /// Model-space hoof-tip rest position `[x, z]` (`[bl, br, fl, fr]`); stance hooves sweep from
 /// `x + sweep / 2` back to `x - sweep / 2` at `y = 0`.
-pub const DEER_HOOF_REST_XZ: [[f32; 2]; 4] = [[-0.36, -0.11], [-0.36, 0.11], [0.36, -0.105], [0.36, 0.105]];
+pub const DEER_HOOF_REST_XZ: [[f32; 2]; 4] =
+    [[-0.36, -0.11], [-0.36, 0.11], [0.36, -0.105], [0.36, 0.105]];
 /// Model-space lateral `z` where each walk hoof touches down (`[bl, br, fl, fr]`); the clip's
 /// spine sway carries the forehooves in towards the midline as they swing.
 pub const DEER_WALK_TOUCHDOWN_Z: [f32; 4] = [-0.11, 0.11, -0.07, 0.07];
@@ -677,8 +678,8 @@ impl FaunaState {
         // target behind and the water ahead, the deer backs away from the edge while it turns.
         let heading = Vec2::new(previous_yaw.cos(), -previous_yaw.sin());
         let ahead = from + heading * 0.5;
-        let backing = yaw_err.abs() > PI * 0.5
-            && self.ground.0.water_level(ahead.x, ahead.y).is_some();
+        let backing =
+            yaw_err.abs() > PI * 0.5 && self.ground.0.water_level(ahead.x, ahead.y).is_some();
         let speed = if backing {
             -DEER_BACK_SPEED_MPS
         } else {
@@ -927,7 +928,8 @@ impl FaunaState {
         let mut out = [None; MAX_LIMB_REACHES];
         for (hoof, slot) in out.iter_mut().enumerate() {
             let (pin, weight) = if p1.pin_weights[hoof] > 0.0 {
-                let from = if p0.pin_weights[hoof] > 0.0 && p0.hoof_pins[hoof] == p1.hoof_pins[hoof] {
+                let from = if p0.pin_weights[hoof] > 0.0 && p0.hoof_pins[hoof] == p1.hoof_pins[hoof]
+                {
                     p0.pin_weights[hoof]
                 } else {
                     0.0
@@ -944,14 +946,12 @@ impl FaunaState {
             let (h, n) = self.ground.0.ground_sample(x, z);
             let n = Vec3::from(n).normalize_or(Vec3::Y);
             // A standing hoof (idle or drinking) rests on the ground under its clip position.
-            let (pin, weight) = if weight <= 0.0
-                && at.hoof_contacts[hoof]
-                && at.clip_index != DEER_CLIP_WALK
-            {
-                ([x, h, z], 1.0)
-            } else {
-                (pin, weight)
-            };
+            let (pin, weight) =
+                if weight <= 0.0 && at.hoof_contacts[hoof] && at.clip_index != DEER_CLIP_WALK {
+                    ([x, h, z], 1.0)
+                } else {
+                    (pin, weight)
+                };
             #[expect(clippy::cast_possible_truncation, reason = "four hooves")]
             let effector = DEER_HOOF_JOINTS[hoof] as u16;
             *slot = Some(LimbReach {
@@ -1135,14 +1135,18 @@ impl FaunaFeed {
     #[must_use]
     pub fn deer_sample(&self, time: EffectTime) -> AnimationSample {
         self.at_tick(time.tick)
-            .map_or_else(AnimationSample::default, |state| state.deer_sample(time.alpha))
+            .map_or_else(AnimationSample::default, |state| {
+                state.deer_sample(time.alpha)
+            })
     }
 
     /// Bird pose a draw at `time` submits.
     #[must_use]
     pub fn bird_sample(&self, time: EffectTime) -> AnimationSample {
         self.at_tick(time.tick)
-            .map_or_else(AnimationSample::default, |state| state.bird_sample(time.alpha))
+            .map_or_else(AnimationSample::default, |state| {
+                state.bird_sample(time.alpha)
+            })
     }
 }
 
@@ -1282,7 +1286,6 @@ fn find_bank_drinking_spot(
         let (h, _) = ground.ground_sample(p[0], p[1]);
         if let Some(water) = ground.water_level(p[0], p[1]) {
             if water - h > 0.08 {
-                if std::env::var_os("DBGBANK").is_some() { eprintln!("DBGBANK deep at {p:?}"); }
                 break;
             }
         } else {
@@ -1296,7 +1299,11 @@ fn find_bank_drinking_spot(
             continue;
         };
         let wading = [2_usize, 3].iter().any(|&hoof| {
-            let model = if hoof == 2 { [0.52, -0.105] } else { [0.16, 0.105] };
+            let model = if hoof == 2 {
+                [0.52, -0.105]
+            } else {
+                [0.16, 0.105]
+            };
             let (s, c) = yaw.sin_cos();
             let x = p[0] + c * model[0] + s * model[1];
             let z = p[1] - s * model[0] + c * model[1];
@@ -1305,11 +1312,9 @@ fn find_bank_drinking_spot(
                 .is_some_and(|w| w - ground.ground_sample(x, z).0 > DEER_MAX_WADE_M)
         });
         if wading {
-            if std::env::var_os("DBGBANK").is_some() { eprintln!("DBGBANK wading at {p:?}"); }
             continue;
         }
         let miss = (tip.y - (water + MUZZLE_AIM_M)).abs();
-        if std::env::var_os("DBGBANK").is_some() { eprintln!("DBGBANK p {p:?} body {body_y:.3} tip {tip:?} water {water} miss {miss:.3}"); }
         if best.is_none_or(|(_, m)| miss < m) {
             best = Some((p, miss));
         }
@@ -1372,7 +1377,9 @@ fn deer_hoof_model_xz(endpoint: &DeerEndpoint, hoof: usize) -> [f32; 2] {
 fn clip_hoof_model_xz(clip_index: usize, seconds: f32, hoof: usize) -> [f32; 2] {
     match clip_index {
         DEER_CLIP_WALK => deer_walk_stance(seconds)[hoof]
-            .map_or(DEER_HOOF_REST_XZ[hoof], |stance| walk_stance_hoof_xz(hoof, stance)),
+            .map_or(DEER_HOOF_REST_XZ[hoof], |stance| {
+                walk_stance_hoof_xz(hoof, stance)
+            }),
         // The drink clip braces the forelegs apart (`fl` forward, `fr` back).
         DEER_CLIP_DRINK => match hoof {
             2 => [0.52, DEER_HOOF_REST_XZ[2][1]],
@@ -1385,14 +1392,15 @@ fn clip_hoof_model_xz(clip_index: usize, seconds: f32, hoof: usize) -> [f32; 2] 
 
 /// Largest horizontal distance a held hoof may sit from its clip position before the body
 /// stops turning about it, in metres.
-const DEER_HELD_HOOF_TOLERANCE_M: f32 = 0.10;
+const DEER_HELD_HOOF_TOLERANCE_M: f32 = 0.2;
 
 /// Whether every hoof still held from `prev` stays within reach of its clip position at `curr`.
 fn held_hooves_fit(curr: &DeerEndpoint, prev: &DeerEndpoint) -> bool {
     let stance = deer_walk_stance(curr.clip_seconds);
     (0..4).all(|hoof| {
-        let held =
-            prev.clip_index == DEER_CLIP_WALK && prev.hoof_contacts[hoof] && prev.pin_weights[hoof] > 0.0;
+        let held = prev.clip_index == DEER_CLIP_WALK
+            && prev.hoof_contacts[hoof]
+            && prev.pin_weights[hoof] > 0.0;
         match (held, stance[hoof]) {
             (true, Some(fraction)) => {
                 let [x, z] = model_to_world_xz(curr, walk_stance_hoof_xz(hoof, fraction));
@@ -1434,7 +1442,11 @@ fn model_to_world_xz(endpoint: &DeerEndpoint, model_xz: [f32; 2]) -> [f32; 2] {
 /// down takes the ground point under its clip position; through stance it keeps that point,
 /// so turning, shortened and blocked steps cannot slide it. Outside the walk the hooves are
 /// placed on the ground under the clip pose with no held point.
-fn resolve_hoof_pins(ground: &dyn FaunaGround, curr: &mut DeerEndpoint, prev: Option<&DeerEndpoint>) {
+fn resolve_hoof_pins(
+    ground: &dyn FaunaGround,
+    curr: &mut DeerEndpoint,
+    prev: Option<&DeerEndpoint>,
+) {
     let walking = curr.clip_index == DEER_CLIP_WALK;
     let stance = if walking {
         deer_walk_stance(curr.clip_seconds)
@@ -1486,11 +1498,16 @@ fn resolve_hoof_pins(ground: &dyn FaunaGround, curr: &mut DeerEndpoint, prev: Op
         curr.hoof_contacts = [true; 4];
         // Leaving the walk, the clip blends the hooves into the standing pose: a hoof that was
         // in swing lands over the blend, and a held hoof lets go of its point with the blend.
-        if let Some(from) = curr.blend_from.filter(|from| from.clip_index == DEER_CLIP_WALK) {
+        if let Some(from) = curr
+            .blend_from
+            .filter(|from| from.clip_index == DEER_CLIP_WALK)
+        {
             let from_stance = deer_walk_stance(from.seconds);
             for hoof in 0..4 {
                 curr.hoof_contacts[hoof] = from_stance[hoof].is_some();
-                if let Some(p) = prev.filter(|p| p.pin_weights[hoof] > 0.0 && from_stance[hoof].is_some()) {
+                if let Some(p) =
+                    prev.filter(|p| p.pin_weights[hoof] > 0.0 && from_stance[hoof].is_some())
+                {
                     curr.hoof_pins[hoof] = p.hoof_pins[hoof];
                     curr.pin_weights[hoof] = (1.0 - curr.blend).clamp(0.0, 1.0);
                 }
@@ -1598,7 +1615,11 @@ fn interpolate_blend_from(
     }
     let seconds = prev.seconds + delta * alpha;
     Some(ClipSample {
-        seconds: if curr.looping { seconds.rem_euclid(span) } else { seconds },
+        seconds: if curr.looping {
+            seconds.rem_euclid(span)
+        } else {
+            seconds
+        },
         ..curr
     })
 }
@@ -1647,7 +1668,9 @@ fn body_on_ground(ground: &dyn FaunaGround, xz: [f32; 2], yaw: f32) -> (f32, f32
     let hind = 0.5 * (height(0) + height(1));
     let fore = 0.5 * (height(2) + height(3));
     let span = DEER_HOOF_REST_XZ[2][0] - DEER_HOOF_REST_XZ[0][0];
-    let pitch = ((fore - hind) / span).atan().clamp(-DEER_MAX_PITCH, DEER_MAX_PITCH);
+    let pitch = ((fore - hind) / span)
+        .atan()
+        .clamp(-DEER_MAX_PITCH, DEER_MAX_PITCH);
     // The root sits midway between the fore and hind hooves (`x = 0`).
     (0.5 * (fore + hind), pitch)
 }

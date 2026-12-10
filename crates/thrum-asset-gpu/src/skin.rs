@@ -121,7 +121,8 @@ impl AnimationSample {
         } else {
             let base_pos = model.w_axis.truncate();
             model.w_axis = glam::Vec4::W;
-            model = glam::Mat4::from_translation(base_pos + delta) * glam::Mat4::from_quat(rot) * model;
+            model =
+                glam::Mat4::from_translation(base_pos + delta) * glam::Mat4::from_quat(rot) * model;
         }
         model
     }

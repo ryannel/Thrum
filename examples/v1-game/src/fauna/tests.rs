@@ -110,7 +110,9 @@ fn clear_vs_rain_at_held_hour_selects_cover_on_effective_tick() {
     // Clear run continues to bank and drinks; rain run retreats to cover.
     let mut clear_drank = false;
     let mut wet_reached_cover = false;
-    for _ in 42..=600 {
+    // Turning back is limited by the hooves still held on the ground, so the deer walks a
+    // short arc before heading uphill.
+    for _ in 42..=900 {
         clear.step(&[]).expect("clear step");
         wet.step(&[]).expect("wet step");
         if fauna_of(&mut clear).deer().activity == DeerActivity::Drinking {
@@ -142,7 +144,7 @@ fn gait_follows_achieved_distance_through_shortened_and_blocked_steps() {
     let full = fauna_of(&mut sim).deer();
     let full_dist = full.achieved_distance_m;
     let full_phase_dt = (full.clip_seconds - prev.clip_seconds).rem_euclid(DEER_WALK_DURATION_S);
-    let expected_full = (full_dist / DEER_WALK_STRIDE_M) * DEER_WALK_DURATION_S;
+    let expected_full = (full_dist / DEER_WALK_CYCLE_M) * DEER_WALK_DURATION_S;
     assert!((full_phase_dt - expected_full).abs() < 1e-4);
 
     // Shortened 40% step on tick 12.
@@ -150,7 +152,7 @@ fn gait_follows_achieved_distance_through_shortened_and_blocked_steps() {
         .expect("short step");
     let short = fauna_of(&mut sim).deer();
     let short_phase_dt = (short.clip_seconds - full.clip_seconds).rem_euclid(DEER_WALK_DURATION_S);
-    let expected_short = (short.achieved_distance_m / DEER_WALK_STRIDE_M) * DEER_WALK_DURATION_S;
+    let expected_short = (short.achieved_distance_m / DEER_WALK_CYCLE_M) * DEER_WALK_DURATION_S;
     assert!((short.achieved_distance_m - full_dist * 0.4).abs() < 1e-3);
     assert!((short_phase_dt - expected_short).abs() < 1e-4);
     assert!(short.hoof_contacts.iter().filter(|&&c| c).count() >= 2);
@@ -161,7 +163,92 @@ fn gait_follows_achieved_distance_through_shortened_and_blocked_steps() {
     let blocked = fauna_of(&mut sim).deer();
     assert_eq!(blocked.achieved_distance_m, 0.0);
     assert_eq!(blocked.clip_seconds, short.clip_seconds);
-    assert_eq!(blocked.hoof_contacts, [true; 4]);
+    assert_eq!(blocked.hoof_contacts, short.hoof_contacts);
+    assert_eq!(blocked.hoof_pins, short.hoof_pins);
+}
+
+#[test]
+fn held_hooves_keep_their_ground_point_through_stance() {
+    let mut sim = build_sim(7, 16.0);
+    sim.step(&[Command::EditForestDay(DayEdit {
+        tick: 1,
+        change: DayChange::Hold(true),
+    })])
+    .expect("hold");
+    let mut prev = fauna_of(&mut sim).deer();
+    let mut held_ticks = 0;
+    for tick in 2..=200 {
+        let scale = if (60..90).contains(&tick) { 0.4 } else { 1.0 };
+        sim.step(&[Command::EditFauna(FaunaEdit::StepScale(scale))])
+            .expect("walk");
+        let curr = fauna_of(&mut sim).deer();
+        if curr.activity != DeerActivity::ApproachingBank {
+            break;
+        }
+        for hoof in 0..4 {
+            if prev.hoof_contacts[hoof] && curr.hoof_contacts[hoof] {
+                assert_eq!(
+                    curr.hoof_pins[hoof], prev.hoof_pins[hoof],
+                    "hoof {hoof} tick {tick}"
+                );
+                held_ticks += 1;
+            }
+        }
+        // The lateral-sequence walk always has at least two hooves on the ground.
+        assert!(curr.hoof_contacts.iter().filter(|&&c| c).count() >= 2);
+        prev = curr;
+    }
+    assert!(held_ticks > 300);
+}
+
+#[test]
+fn walk_contacts_follow_the_cooked_stance_windows() {
+    // Hind-left touches down at phase 0, fore-left a quarter later, then hind-right, fore-right.
+    let at = |phase: f32| deer_walk_contacts(phase * DEER_WALK_DURATION_S);
+    assert_eq!(at(0.0), [true, true, true, false]);
+    assert_eq!(at(0.70), [false, true, false, true]);
+    let stance: usize = (0..84)
+        .map(|frame| {
+            #[expect(clippy::cast_precision_loss, reason = "frame index")]
+            let phase = frame as f32 / 84.0;
+            at(phase).iter().filter(|&&c| c).count()
+        })
+        .sum();
+    // Each hoof in stance for 58 of 84 frames.
+    assert_eq!(stance, 4 * 58);
+}
+
+#[test]
+fn feed_draws_the_state_committed_at_the_presented_tick() {
+    let mut sim = build_sim(7, 16.0);
+    let feed = FaunaFeed::new();
+    for _ in 1..=5 {
+        sim.step(&[]).expect("step");
+        feed.publish(fauna_of(&mut sim));
+    }
+    let time = |tick: u64| thrum_render::contribution::EffectTime {
+        epoch: 1,
+        timeline: 0,
+        tick,
+        tick_duration: std::time::Duration::from_secs_f64(1.0 / 60.0),
+        alpha: 0.5,
+        display_phase: 0.5,
+        capture: false,
+    };
+    assert_eq!(feed.at_tick(3).expect("tick 3").tick(), 3);
+    let presented = feed.deer_sample(time(4));
+    // The world publishes tick 6 before tick 4 is presented again.
+    sim.step(&[]).expect("step");
+    feed.publish(fauna_of(&mut sim));
+    let again = feed.deer_sample(time(4));
+    assert_eq!(presented.translation, again.translation);
+    assert_eq!(presented.clip_seconds, again.clip_seconds);
+    // A replay branch restarting at tick 2 drops the later states.
+    let mut replay = build_sim(7, 16.0);
+    replay.step(&[]).expect("step");
+    replay.step(&[]).expect("step");
+    feed.publish(fauna_of(&mut replay));
+    assert_eq!(feed.latest().expect("latest").tick(), 2);
 }
 
 #[test]
@@ -186,7 +273,10 @@ fn night_hour_jump_selects_cover_with_continuous_position_and_pose() {
     .expect("night jump");
     let at_jump = fauna_of(&mut sim).deer();
     assert_eq!(at_jump.activity, DeerActivity::ReturningToCover);
-    assert_eq!(at_jump.position, before.position);
+    assert_eq!(
+        [at_jump.position[0], at_jump.position[2]],
+        [before.position[0], before.position[2]]
+    );
     assert_eq!(at_jump.clip_seconds, before.clip_seconds);
 }
 

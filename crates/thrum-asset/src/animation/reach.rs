@@ -84,9 +84,9 @@ impl SkinnedProduct {
         // Targets come from the sampled pose, before any drop.
         let mut chains = [None; MAX_REACHES];
         for (slot, reach) in chains.iter_mut().zip(reaches) {
-            *slot = self.reach_chain(reach, global).map(|(a, b, c, target)| {
-                (a, b, c, usize::from(reach.effector), target)
-            });
+            *slot = self
+                .reach_chain(reach, global)
+                .map(|(a, b, c, target)| (a, b, c, usize::from(reach.effector), target));
         }
         // Lower the whole pose by the largest shortfall of a limb that cannot reach its target,
         // as a body settles onto bent legs, before bending each limb.
@@ -163,7 +163,11 @@ impl SkinnedProduct {
 
 impl SkinnedProduct {
     /// The two bending joints, the rigid lower joint and the clamped target of one reach.
-    fn reach_chain(&self, reach: &LimbReach, global: &[Mat4]) -> Option<(usize, usize, usize, Vec3)> {
+    fn reach_chain(
+        &self,
+        reach: &LimbReach,
+        global: &[Mat4],
+    ) -> Option<(usize, usize, usize, Vec3)> {
         let joints = self.skeleton.joints();
         let effector = usize::from(reach.effector);
         if effector >= joints.len()
@@ -206,9 +210,8 @@ fn rotate_subtree(
     if !rotation.is_finite() {
         return;
     }
-    let about = Mat4::from_translation(pivot)
-        * Mat4::from_quat(rotation)
-        * Mat4::from_translation(-pivot);
+    let about =
+        Mat4::from_translation(pivot) * Mat4::from_quat(rotation) * Mat4::from_translation(-pivot);
     // Palettes are limited to `MAX_JOINTS`, so one 256-bit mask marks the subtree.
     let mut inside = [0_u64; super::MAX_JOINTS / 64];
     let mark = |mask: &mut [u64; super::MAX_JOINTS / 64], i: usize| mask[i / 64] |= 1 << (i % 64);

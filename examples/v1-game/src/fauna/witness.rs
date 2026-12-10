@@ -2,17 +2,17 @@
 use std::{fs, path::Path, sync::Arc};
 
 use glam::{Mat4, Vec3};
-use thrum_asset_gpu::AnimationSample;
-use thrum_render::contribution::EffectTime;
 use serde_json::json;
 use thrum_asset::{
     AssetStore, Manifest, ProductKind, Profile,
     animation::{Clip, Skeleton, Skin, SkinnedProduct},
 };
+use thrum_asset_gpu::AnimationSample;
 use thrum_cloud_model::{
     DayChange, DayEdit, DayRate, GroundState, Parameters, State, WeatherSelection,
 };
 use thrum_core::WorldEpoch;
+use thrum_render::contribution::EffectTime;
 
 use super::{
     AnalyticBankGround, BIRD_WINGTIP_JOINTS, DEER_CLIP_DRINK, DEER_CLIP_WALK, DEER_DRINK_MUZZLE,
@@ -71,7 +71,10 @@ fn world_pose(product: &SkinnedProduct, sample: &AnimationSample) -> (Vec<Vec3>,
     let mut palette = Vec::new();
     let model = sample.model(Mat4::IDENTITY);
     sample.pose(product, model, &mut global, &mut palette);
-    let joints = global.iter().map(|m| (model * *m).w_axis.truncate()).collect();
+    let joints = global
+        .iter()
+        .map(|m| (model * *m).w_axis.truncate())
+        .collect();
     (joints, palette.iter().map(|m| model * *m).collect())
 }
 
@@ -141,7 +144,6 @@ fn build_sim(
         .map_err(|e| format!("{e:?}"))?;
     Ok(sim)
 }
-
 
 fn fauna_of(sim: &mut Simulation) -> Result<Arc<FaunaState>, String> {
     let page = sim.published_page().map_err(|e| format!("{e:?}"))?;
@@ -227,14 +229,19 @@ fn lowest_vertex(product: &SkinnedProduct, palette: &[Mat4], vertices: &[usize])
 }
 
 /// The committed gait, hoof, head and wingtip constants against the cooked clips.
-fn gait_against_clip(deer: &SkinnedProduct, bird: &SkinnedProduct) -> Result<serde_json::Value, String> {
+fn gait_against_clip(
+    deer: &SkinnedProduct,
+    bird: &SkinnedProduct,
+) -> Result<serde_json::Value, String> {
     let (mut global, mut palette) = (Vec::new(), Vec::new());
     deer.sample_clip_from_rest(0, 0.0, true, 0.0, &mut global, &mut palette);
     for (hoof, &joint) in DEER_HOOF_JOINTS.iter().enumerate() {
         let p = global[joint].w_axis.truncate();
         let [x, z] = DEER_HOOF_REST_XZ[hoof];
         if p.y.abs() > 0.002 || (p.x - x).abs() > 0.002 || (p.z - z).abs() > 0.002 {
-            return Err(format!("rest hoof {hoof} (joint {joint}) at {p:?}, not on ground at [{x}, {z}]"));
+            return Err(format!(
+                "rest hoof {hoof} (joint {joint}) at {p:?}, not on ground at [{x}, {z}]"
+            ));
         }
     }
     if deer.skeleton().joints()[DEER_JAW_JOINT].parent as usize != DEER_HEAD_JOINT {
@@ -247,8 +254,18 @@ fn gait_against_clip(deer: &SkinnedProduct, bird: &SkinnedProduct) -> Result<ser
     for frame in 0..84 {
         #[expect(clippy::cast_precision_loss, reason = "frame index")]
         let seconds = frame as f32 / 60.0;
-        deer.sample_clip_from_rest(DEER_CLIP_WALK, seconds, true, 1.0, &mut global, &mut palette);
-        let hooves: Vec<Vec3> = DEER_HOOF_JOINTS.iter().map(|&j| global[j].w_axis.truncate()).collect();
+        deer.sample_clip_from_rest(
+            DEER_CLIP_WALK,
+            seconds,
+            true,
+            1.0,
+            &mut global,
+            &mut palette,
+        );
+        let hooves: Vec<Vec3> = DEER_HOOF_JOINTS
+            .iter()
+            .map(|&j| global[j].w_axis.truncate())
+            .collect();
         let stance = deer_walk_stance(seconds);
         for hoof in 0..4 {
             let grounded = hooves[hoof].y < 0.001;
@@ -271,7 +288,10 @@ fn gait_against_clip(deer: &SkinnedProduct, bird: &SkinnedProduct) -> Result<ser
     let median_sweep = sweep_per_frame.summary()["median"].as_f64().unwrap_or(0.0);
     #[expect(clippy::cast_possible_truncation, reason = "metres")]
     let measured_cycle = (median_sweep * 84.0) as f32;
-    if stance_mismatch != 0 || x_err > 0.002 || (measured_cycle / DEER_WALK_CYCLE_M - 1.0).abs() > 0.01 {
+    if stance_mismatch != 0
+        || x_err > 0.002
+        || (measured_cycle / DEER_WALK_CYCLE_M - 1.0).abs() > 0.01
+    {
         return Err(format!(
             "walk gait differs from the clip: {stance_mismatch} stance frames, x error {x_err}, cycle {measured_cycle}"
         ));
@@ -281,19 +301,34 @@ fn gait_against_clip(deer: &SkinnedProduct, bird: &SkinnedProduct) -> Result<ser
     for frame in 0..265 {
         #[expect(clippy::cast_precision_loss, reason = "frame index")]
         let seconds = frame as f32 / 60.0;
-        deer.sample_clip_from_rest(DEER_CLIP_DRINK, seconds, false, 1.0, &mut global, &mut palette);
+        deer.sample_clip_from_rest(
+            DEER_CLIP_DRINK,
+            seconds,
+            false,
+            1.0,
+            &mut global,
+            &mut palette,
+        );
         let low = lowest_vertex(deer, &palette, &head);
         if low.y < muzzle.y {
             muzzle = low;
         }
     }
     if muzzle.distance(Vec3::from(DEER_DRINK_MUZZLE)) > 0.006 {
-        return Err(format!("drink muzzle {muzzle:?} differs from {DEER_DRINK_MUZZLE:?}"));
+        return Err(format!(
+            "drink muzzle {muzzle:?} differs from {DEER_DRINK_MUZZLE:?}"
+        ));
     }
     bird.sample_clip_from_rest(2, 0.0, true, 1.0, &mut global, &mut palette);
     let widest: Vec<usize> = {
         let mut order: Vec<usize> = (0..global.len()).collect();
-        order.sort_by(|&a, &b| global[b].w_axis.z.abs().total_cmp(&global[a].w_axis.z.abs()));
+        order.sort_by(|&a, &b| {
+            global[b]
+                .w_axis
+                .z
+                .abs()
+                .total_cmp(&global[a].w_axis.z.abs())
+        });
         let mut two = vec![order[0], order[1]];
         two.sort_unstable();
         two
@@ -316,7 +351,10 @@ fn gait_against_clip(deer: &SkinnedProduct, bird: &SkinnedProduct) -> Result<ser
 
 /// Visit at the held hour, drawn through the feed each tick: per-hoof slip while held, hoof
 /// clearance above the ground under it, and the drinking muzzle against the river surface.
-#[expect(clippy::too_many_lines, reason = "one measured visit with its segments")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one measured visit with its segments"
+)]
 fn visit_footing(
     seed: u64,
     hold_hour: f64,
@@ -365,7 +403,6 @@ fn visit_footing(
             if d.hoof_contacts[hoof] {
                 let under = ground.ground_sample(hooves[hoof].x, hooves[hoof].z).0;
                 clearance[usize::from(!walking)].push((hooves[hoof].y - under).abs());
-                if !walking && (hooves[hoof].y - under).abs() > 0.008 { eprintln!("DBGSTAND tick {tick} hoof {hoof} gap {:.3} act {:?} clip {} blend {:.2} from {:?}", hooves[hoof].y - under, d.activity, d.clip_index, d.blend, d.blend_from.map(|f| f.clip_index)); }
                 let fk_under = ground.ground_sample(fk[hoof].x, fk[hoof].z).0;
                 fk_clearance.push((fk[hoof].y - fk_under).abs());
             }
@@ -381,11 +418,9 @@ fn visit_footing(
                 let slip = (hooves[hoof] - ph[hoof]).with_y(0.0).length();
                 let fk_step = (fk[hoof] - pfk[hoof]).with_y(0.0).length();
                 if pd.pin_weights[hoof] >= 0.999 && d.pin_weights[hoof] >= 0.999 {
-                    if slip > 0.001 { eprintln!("DBG slip tick {tick} hoof {hoof} slip {slip:.4} act {:?} pos {:?} yaw {:.3} pin {:?} hoof {:?} fk {:?} gap {:.3}", d.activity, d.position, d.yaw, d.hoof_pins[hoof], hooves[hoof], fk[hoof], hooves[hoof].y - ground.ground_sample(hooves[hoof].x, hooves[hoof].z).0); }
                     held_slip[segment].push(slip);
                     fk_slip[segment].push(fk_step);
                 } else {
-                    if slip > 0.01 { eprintln!("DBGRAMP tick {tick} hoof {hoof} slip {slip:.3} w {:.3}->{:.3} act {:?} blend {:.2} from {:?}", pd.pin_weights[hoof], d.pin_weights[hoof], d.activity, d.blend, d.blend_from.map(|f| f.clip_index)); }
                     ramp_slip.push(slip);
                 }
             }
@@ -393,7 +428,7 @@ fn visit_footing(
         if d.activity == DeerActivity::Drinking && d.blend_from.is_none() {
             let tip = lowest_vertex(deer, &palette, &head);
             match ground.water_level(tip.x, tip.z) {
-                Some(water) => { muzzle_gap.push(tip.y - water); if tick % 40 == 0 { eprintln!("DBGMUZ tick {tick} tip {tip:?} water {water} root {:?} pitch {:.3} yaw {:.3} bank {:?} clip {:.2}", d.position, d.pitch, d.yaw, state.bank_waypoint(), d.clip_seconds); } }
+                Some(water) => muzzle_gap.push(tip.y - water),
                 None => muzzle_dry += 1,
             }
         }
@@ -441,7 +476,10 @@ fn visit_footing(
         "drink_ticks_muzzle_over_dry_ground": muzzle_dry,
     });
     if !failures.is_empty() {
-        return Err(format!("visit footing: {}\n{report:#}", failures.join("; ")));
+        return Err(format!(
+            "visit footing: {}\n{report:#}",
+            failures.join("; ")
+        ));
     }
     Ok(report)
 }
@@ -538,7 +576,8 @@ fn run_inner(
     let short_92 = fauna_of(&mut clear)?.deer();
     let short_phase_dt =
         (short_92.clip_seconds - normal_91.clip_seconds).rem_euclid(DEER_WALK_DURATION_S);
-    let expected_short_dt = (short_92.achieved_distance_m / DEER_WALK_CYCLE_M) * DEER_WALK_DURATION_S;
+    let expected_short_dt =
+        (short_92.achieved_distance_m / DEER_WALK_CYCLE_M) * DEER_WALK_DURATION_S;
     if (short_phase_dt - expected_short_dt).abs() > 1e-4 {
         return Err("shortened step gait phase mismatch".into());
     }
@@ -560,7 +599,10 @@ fn run_inner(
         let state = fauna_of(&mut clear)?;
         feed.publish(Arc::clone(&state));
         let bird = state.bird();
-        if tick >= 200 && bird.activity == super::BirdActivity::Flapping && bird.blend_from.is_none() {
+        if tick >= 200
+            && bird.activity == super::BirdActivity::Flapping
+            && bird.blend_from.is_none()
+        {
             let phase = bird.clip_seconds / super::BIRD_FLAP_DURATION_S;
             if (0.3..0.7).contains(&phase) {
                 break;
@@ -579,7 +621,9 @@ fn run_inner(
         let (bird_joints, bird_palette) = world_pose(&bird_prod, &feed.bird_sample(time(t, a)));
         (deer_joints, deer_palette, bird_joints, bird_palette)
     };
-    let held: Vec<_> = (0..5).map(|_| draw(&feed, paused_tick, paused_alpha)).collect();
+    let held: Vec<_> = (0..5)
+        .map(|_| draw(&feed, paused_tick, paused_alpha))
+        .collect();
     let pause_holds = held.windows(2).all(|w| w[0] == w[1]);
     // The world commits and publishes the next tick before the renderer presents it.
     step(&mut clear, &[])?;
@@ -697,7 +741,11 @@ fn run_night_jump_check(
         eval_world_joints(deer_prod, at_night.deer_sample(1.0), &DEER_HOOF_JOINTS);
     if at_night.deer().activity != DeerActivity::ReturningToCover
         || [at_night.deer().position[0], at_night.deer().position[2]].map(f32::to_bits)
-            != [before_night.deer().position[0], before_night.deer().position[2]].map(f32::to_bits)
+            != [
+                before_night.deer().position[0],
+                before_night.deer().position[2],
+            ]
+            .map(f32::to_bits)
     {
         return Err("night jump did not select cover in place".into());
     }
