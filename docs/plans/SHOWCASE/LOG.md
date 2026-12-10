@@ -508,14 +508,9 @@
 - 2026-12-10 Proposal to `WATERS` and `ATMOSPHERE`: free a sampled texture in the mapped water surface's
   pipelines so the river in Chrome reads the Ground band too. Until then its direct Sun is not dimmed by fog
   it lies in, and its water report says so.
-- 2026-12-10 WP18 builder, engine `7e3353db8`. `environment_products_with_cloud` binds the Ground band on every
-  profile again. A receiver now calls `environment_products_for_receiver` with its own pipeline groups. The
-  products omit the band only when the view, the products and those groups exceed a per-stage limit
-  (`binding::StageBindings`). The water decides once its field entries are known, and `WaterReport::surface_reads_ground_band`
-  says which it chose. Verified on Portable Metal: WP18.1, all three `ground_band_gpu` tests, unchanged since
-  `e2982e84f`, pass. WP18.2's check passes. Its fixture is the forest river's declaration (mirror, caustics, foam) under
-  dawn-mist Ground weather, reported as omitting the band; the island lake reports reading it. WP18.2 stays open. With
-  standing film and foam together, the surface needs 17 fragment sampled textures even without the band, and wgpu
-  refuses it. The forest registers no wetness provider, so its river has no standing film. The item's wording needs a
-  planner. [Evidence](../../../.orchestrate/evidence/SHOWCASE/WP18/README.md),
+- 2026-12-10 WP18 builder. The receiver now chooses whether it reads the Ground band
+  (`environment_products_for_receiver`), and the water report says which. Verified on Portable Metal: WP18.1 passes
+  with the tests unchanged. WP18.2's check passes on the forest river's mirror, caustics and foam. WP18.2 stays open:
+  with standing film and foam together the surface needs 17 sampled textures even without the band, and the forest
+  has no standing film. [Evidence](../../../.orchestrate/evidence/SHOWCASE/WP18/README.md),
   [handoff](../../../.orchestrate/evidence/SHOWCASE/WP18-handoff.md).
