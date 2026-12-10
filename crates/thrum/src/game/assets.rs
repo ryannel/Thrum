@@ -206,7 +206,11 @@ impl Assets {
 
     /// A store cooked with other layers than the game was built with would route a layer's
     /// volume to the wrong recording, so the game does not start.
-    #[cfg(all(feature = "sound", feature = "play", not(target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "sound",
+        feature = "play",
+        any(target_os = "macos", target_os = "ios")
+    ))]
     pub(crate) fn verify_music(&self) -> Result {
         let Some(store) = &self.store else {
             return Ok(());
@@ -221,7 +225,11 @@ impl Assets {
         Ok(())
     }
 
-    #[cfg(not(all(feature = "sound", feature = "play", not(target_arch = "wasm32"))))]
+    #[cfg(not(all(
+        feature = "sound",
+        feature = "play",
+        any(target_os = "macos", target_os = "ios")
+    )))]
     #[expect(
         clippy::unused_self,
         clippy::unnecessary_wraps,
@@ -284,7 +292,11 @@ pub fn __verify_cooked_music(catalog: &str, store: &std::path::Path) -> Result {
 }
 
 /// T0615: the cooked store's track has other layers than the catalog the game was built with.
-#[cfg(all(feature = "sound", feature = "play", not(target_arch = "wasm32")))]
+#[cfg(all(
+    feature = "sound",
+    feature = "play",
+    any(target_os = "macos", target_os = "ios")
+))]
 pub(crate) fn other_layers(track: &str, catalog: &[String], store: &[String]) -> Error {
     Error::refused(
         "T0615",

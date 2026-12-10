@@ -788,7 +788,7 @@ mod mixer {
 pub(crate) mod apple;
 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
 pub(crate) use apple::Tap;
-#[cfg(all(feature = "play", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
 pub(crate) mod store;
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(crate) mod web;
