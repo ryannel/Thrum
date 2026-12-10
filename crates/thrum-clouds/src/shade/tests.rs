@@ -106,6 +106,7 @@ fn config() -> ShadeConfig {
             voxels: vec![50.0, 100.0],
             parts: [2, 1],
             key_interval: 2,
+            coarse: Vec::new(),
         },
         weather: WeatherProfile {
             size: 256,

@@ -34,7 +34,7 @@ fn procedural_density(
     var bank_form = vec3(0.0);
     var have_bank_form = false;
     if local_volumes {
-        if heap.y < 1.0 {
+        if heap.y < 1.0 && weather_formation_walk() {
             far.x = weather_far_heaped(volume_point, footprint, thresholds);
         }
         if !weather_may_have_deck(point.y, bank.w) {

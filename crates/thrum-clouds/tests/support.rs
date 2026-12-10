@@ -298,6 +298,7 @@ fn sun_weather(site: &DeviceSite, (profile, types): (Profile, Vec<Type>)) -> Wea
             voxels: vec![12.5, 25.0],
             parts: [5, 6],
             key_interval: 30,
+            coarse: Vec::new(),
         },
     )
     .expect("puff-resolving Sun fixture")

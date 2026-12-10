@@ -455,7 +455,7 @@ pub(super) fn insert_weather_volume(
     ));
     let profiles_tex_res = graph.resources.len();
     graph.resources.push((
-        D::of_texture(volume.profiles_tex()),
+        volume_texture(volume.profiles_tex()),
         S::Persistent {
             owner: 121,
             epoch,
@@ -464,7 +464,7 @@ pub(super) fn insert_weather_volume(
     ));
     let far_profiles_res = graph.resources.len();
     graph.resources.push((
-        D::of_texture(volume.far_profiles_tex()),
+        volume_texture(volume.far_profiles_tex()),
         S::Imported { initialized: true },
     ));
     let mut accesses = vec![
@@ -477,7 +477,7 @@ pub(super) fn insert_weather_volume(
         },
         EffectAccess {
             resource: profiles_tex_res,
-            range: 0..u64::from(volume.profiles_tex().depth_or_array_layers()),
+            range: 0..1,
             kind: A::StorageWrite,
             view: None,
             history: None,
@@ -513,7 +513,7 @@ pub(super) fn insert_weather_volume(
         vec![
             EffectAccess {
                 resource: profiles_tex_res,
-                range: 0..u64::from(volume.profiles_tex().depth_or_array_layers()),
+                range: 0..1,
                 kind: A::SampledRead,
                 view: None,
                 history: None,
@@ -527,7 +527,7 @@ pub(super) fn insert_weather_volume(
             },
             EffectAccess {
                 resource: far_profiles_res,
-                range: 0..u64::from(volume.far_profiles_tex().depth_or_array_layers()),
+                range: 0..1,
                 kind: A::SampledRead,
                 view: None,
                 history: None,
@@ -583,4 +583,21 @@ pub(super) fn insert_weather_volume(
             accesses,
         },
     );
+}
+
+// The weather volume's textures are three-dimensional: one layer, whose
+// depth may exceed the array-layer limit.
+fn volume_texture(texture: &wgpu::Texture) -> D {
+    D::Texture {
+        dimension: thrum_render::graph::TextureKind::D3 {
+            depth: texture.depth_or_array_layers(),
+        },
+        width: texture.width(),
+        height: texture.height(),
+        layers: 1,
+        mips: 1,
+        samples: 1,
+        format: texture.format(),
+        usage: texture.usage(),
+    }
 }

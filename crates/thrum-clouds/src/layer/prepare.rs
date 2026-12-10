@@ -272,12 +272,8 @@ impl Layer {
                 use_textures,
             )
         });
-        let (trace, trace_sparse) = trace_pipelines(
-            device,
-            &source,
-            &pipeline_layout,
-            stops == Stops::SparseSky,
-        );
+        let (trace, trace_sparse) =
+            trace_pipelines(device, &source, &pipeline_layout, stops == Stops::SparseSky);
         let (field_layout, field_group) = field_bindings(
             device,
             weather,
@@ -377,7 +373,12 @@ fn trace_pipelines(
         })
     };
     let trace = make(TRACE, "trace");
-    let sparse = sparse_stops.then(|| [make("cloud trace sky", "trace_sky"), make("cloud trace surface", "trace_surface")]);
+    let sparse = sparse_stops.then(|| {
+        [
+            make("cloud trace sky", "trace_sky"),
+            make("cloud trace surface", "trace_surface"),
+        ]
+    });
     (trace, sparse)
 }
 
@@ -416,6 +417,10 @@ pub(super) fn trace_shader(
     format!("{source}\nconst SURFACE_STOPS: bool = {surface};")
 }
 
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "independent shader composition switches"
+)]
 fn layer_shader(
     environment: &thrum_render::atmosphere::EnvironmentProducts,
     transport: &str,
@@ -493,7 +498,14 @@ pub(super) fn overlay_source(
     ground: bool,
     use_textures: bool,
 ) -> String {
-    layer_shader(environment, OVERLAY_SHADER, shapes, ground, true, use_textures)
+    layer_shader(
+        environment,
+        OVERLAY_SHADER,
+        shapes,
+        ground,
+        true,
+        use_textures,
+    )
 }
 
 fn field_bindings(

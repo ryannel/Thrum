@@ -200,6 +200,9 @@ impl CloudSelection {
         let mut config = authored.cloned().unwrap_or_else(shade_config);
         if self.local_volumes() {
             config.volume.size = 192;
+            // Distant banks read coarse levels out to the horizon, finer in
+            // height than across because the valley sees them edge-on.
+            config.volume.coarse = COARSE_VOXELS.to_vec();
             // Authored weather windows can bound the number of hashed placement
             // blocks, so apply the local-volume defaults only to the default sky.
             if authored.is_none() {
@@ -323,13 +326,19 @@ impl CloudSelection {
                 15.0
             },
             light_samples: if self.local_volumes() { 0 } else { 3 },
-            refresh_stride: if self.local_volumes() { 4 } else { 1 },
+            refresh_stride: if self.local_volumes() { 2 } else { 1 },
         })
     }
 }
 
 pub(crate) const HEAPED_FORM: thrum_cloud_model::HeapedForm = thrum_cloud_model::HeapedForm::Plumes;
 const WEATHER_TEXELS: [f64; 4] = [160.0, 480.0, 1200.0, 3200.0];
+const COARSE_VOXELS: [[f64; 2]; 4] = [
+    [200.0, 80.0],
+    [500.0, 125.0],
+    [1250.0, 250.0],
+    [3000.0, 500.0],
+];
 const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 96), (300.0, 112), (1200.0, 112)];
 pub(crate) const WORLD_LIGHT_AIR_SHADOW: bool = true;
 
@@ -345,6 +354,7 @@ pub(crate) fn form_digest() -> &'static str {
             .iter()
             .map(|v| v.to_bits())
             .chain(config.volume.voxels.into_iter().map(f64::to_bits))
+            .chain(config.volume.coarse.into_iter().flatten().map(f64::to_bits))
             .chain(config.sun.levels.into_iter().flat_map(|level| {
                 [
                     level.texel.to_bits(),

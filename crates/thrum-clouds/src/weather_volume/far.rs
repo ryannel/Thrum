@@ -220,6 +220,17 @@ fn profile_mips() -> &'static ProfileMips {
 /// trilinear reads. Mip `m` of profile `p` occupies x and z rows below its
 /// side and the layers from `MIP_ATLAS_BASES[m] + p * side`. Returns the
 /// bytes and the extent; the unused texels are zero.
+/// Bytes of every profile's base and filtered mips, profile after profile,
+/// packed sixteen to a word. The fill addresses a profile's mips from its base.
+pub(super) fn profile_mip_words() -> &'static [geometry::Word] {
+    let mips = profile_mips();
+    &mips.words[..mips.occupancy as usize]
+}
+
+/// Bytes from one profile's base to the next, across its four mips.
+pub(super) const PROFILE_STRIDE: usize =
+    SIDES[0].pow(3) + SIDES[1].pow(3) + SIDES[2].pow(3) + SIDES[3].pow(3);
+
 pub(crate) fn profile_mip_atlas() -> (Vec<u8>, [u32; 3]) {
     let side = HEAPED_PLUME_SIDE;
     let count = HEAPED_PLUME_PROFILES.len() / side.pow(3);

@@ -262,7 +262,7 @@ impl Shade {
         Field::new(config.seed, config.model, config.types.clone()).map_err(Error::Model)?;
         Ok(Self {
             heaped_form: HeapedForm::default(),
-            quality: quality::base()?,
+            quality: quality::base(!config.volume.coarse.is_empty())?,
             sky: None,
             sky_follows_extent: false,
             shapes: None,

@@ -20,6 +20,17 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
     return mix(c_lo, c_hi, fract(sample_y));
 }
 
+// Every key of a coarse level's voxel shares one texel, and its heights are
+// consecutive layers, so one trilinear read returns all keys.
+fn weather_keys(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) -> vec4<f32> {
+    let width = f32(weather_volume.grid.x + 2u * weather_volume.grid.y);
+    let depth = f32(weather_volume.grid.x + 2u * weather_volume.grid.z);
+    let layers = f32(textureDimensions(weather_profiles_tex).z);
+    let uv = (vec2<f32>(atlas) + f + 0.5) / vec2(width, depth);
+    let w = (f32(first) + clamp(y, 0.0, f32(height - 1u)) + 0.5) / layers;
+    return textureSampleLevel(weather_profiles_tex, noise_sampler, vec3(uv, w), 0.0);
+}
+
 // The far atlas stacks each mip level's profiles along its depth. Each
 // level keeps a zero border, so trilinear reads stay inside the profile.
 fn far_cloud_mip(cell: FarCloud, uv: vec3<f32>, mip: u32, delay: f32) -> f32 {

@@ -1,7 +1,7 @@
 use crate::{Error, RowStamp};
 use thrum_cloud_model::{
-    Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff,
-    PLUME_DECK_OPENING, PLUME_DECK_RETREAT,
+    Field, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff, PLUME_DECK_OPENING,
+    PLUME_DECK_RETREAT,
 };
 
 pub(crate) type Word = [u32; 4];
@@ -65,16 +65,13 @@ pub(crate) fn append(
     let sides = size.map(|extent| (f64::from(extent) * spacing / bin_width).ceil() as u32);
     let plume = field.heaped_form() == HeapedForm::Plumes;
     if plume && words.is_empty() {
-        if HEAPED_PLUME_PROFILES.len().div_ceil(16) > capacity {
+        // Each profile's base is followed by its filtered mips, which the
+        // coarse levels read at their own voxel size.
+        let mips = super::far::profile_mip_words();
+        if mips.len() > capacity {
             return Err(Error::DeviceLimit("weather plume profiles"));
         }
-        for data in HEAPED_PLUME_PROFILES.chunks(16) {
-            let mut bytes = [0; 16];
-            bytes[..data.len()].copy_from_slice(data);
-            words.push(std::array::from_fn(|i| {
-                u32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("four bytes"))
-            }));
-        }
+        words.extend_from_slice(mips);
     }
     let offset = words.len();
     let count = sides[0] as usize * sides[1] as usize;
@@ -273,7 +270,7 @@ fn append_plume(
             float(x.recip()),
             float(z.recip()),
         ],
-        [(plume.profile * HEAPED_PLUME_SIDE.pow(3)) as u32, 0, 0, 0],
+        [(plume.profile * super::far::PROFILE_STRIDE) as u32, 0, 0, 0],
     ]);
     for z in lo[1].max(0.0) as u32..=hi[1].min(last[1]) as u32 {
         for x in lo[0].max(0.0) as u32..=hi[0].min(last[0]) as u32 {

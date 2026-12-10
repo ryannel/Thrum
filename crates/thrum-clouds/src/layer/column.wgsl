@@ -4,7 +4,7 @@ fn cloud_column(point: vec3<f32>, footprint: f32, detail: f32, full: bool) -> ve
         let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
             cloud.puff_noise, cloud.volume.z, footprint, false, false);
         var far = 0.0;
-        if heap.y < 1.0 {
+        if heap.y < 1.0 && weather_formation_walk() {
             far = weather_far_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
                 cloud.puff_noise, cloud.volume.z, footprint, false, false);
         }
@@ -31,7 +31,7 @@ fn cloud_light_column(point: vec3<f32>, footprint: f32) -> f32 {
         let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
             cloud.puff_noise, cloud.volume.z, footprint, true, false);
         var far = 0.0;
-        if heap.y < 1.0 {
+        if heap.y < 1.0 && weather_formation_walk() {
             far = weather_far_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
                 cloud.puff_noise, cloud.volume.z, footprint, true, false);
         }

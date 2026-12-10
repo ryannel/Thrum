@@ -268,6 +268,7 @@ impl WeatherMap {
             voxels: vec![50.0, 100.0],
             parts: [2, 1],
             key_interval: 2,
+            coarse: Vec::new(),
         };
         Self::new_with_volume(device, seed, model, types, profile, volume)
     }

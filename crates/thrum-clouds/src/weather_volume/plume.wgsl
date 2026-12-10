@@ -9,6 +9,8 @@ struct PlumeColumn {
     age: f32,
     bytes: u32,
     delay: f32,
+    // Inverse horizontal half widths in metres.
+    inverse_half: vec2<f32>,
 }
 
 fn plume_column(column: vec2<f32>, index: u32) -> PlumeColumn {
@@ -26,7 +28,7 @@ fn plume_column(column: vec2<f32>, index: u32) -> PlumeColumn {
     let height = bitcast<vec2<f32>>(transform.yw);
     let weight = select(0.0, bitcast<f32>(properties.x), all(abs(local) < vec2(1.0)));
     return PlumeColumn((local + 1.0) * (f32(PLUME_INTERVALS) * 0.5), height, weight,
-        bitcast<f32>(properties.y), geometry[index + 3u].x, plume_crown_delay(local));
+        bitcast<f32>(properties.y), geometry[index + 3u].x, plume_crown_delay(local), horizontal.zw);
 }
 
 fn plume_byte(index: u32) -> f32 {
@@ -48,4 +50,42 @@ fn plume_at(source: PlumeColumn, height: f32) -> f32 {
     if at < 0.0 || at >= f32(PLUME_INTERVALS) { return 0.0; }
     let low = u32(at);
     return mix(plume_layer(source, low), plume_layer(source, low + 1u), at - f32(low));
+}
+
+// Filtered mips follow each profile's base in the shared bytes. Each keeps a
+// zero border, and life applies at the mip's own height knots.
+const PLUME_MIP_BASES = array<u32, 4>(0u, PLUME_PLANE * PLUME_SIDE,
+    PLUME_PLANE * PLUME_SIDE + (1u + (PLUME_INTERVALS >> 1u)) * (1u + (PLUME_INTERVALS >> 1u)) * (1u + (PLUME_INTERVALS >> 1u)),
+    PLUME_PLANE * PLUME_SIDE + (1u + (PLUME_INTERVALS >> 1u)) * (1u + (PLUME_INTERVALS >> 1u)) * (1u + (PLUME_INTERVALS >> 1u))
+        + (1u + (PLUME_INTERVALS >> 2u)) * (1u + (PLUME_INTERVALS >> 2u)) * (1u + (PLUME_INTERVALS >> 2u)));
+
+fn plume_mip(source: PlumeColumn, uv: vec3<f32>, mip: u32) -> f32 {
+    let side = 1u + (PLUME_INTERVALS >> mip);
+    let p = uv * f32(side - 1u);
+    let lo = min(vec3<u32>(p), vec3(side - 2u));
+    let f = p - vec3<f32>(lo);
+    let offset = source.bytes + PLUME_MIP_BASES[mip] + lo.x + side * (lo.z + side * lo.y);
+    let slab = side * side;
+    let low = mix(
+        mix(plume_byte(offset), plume_byte(offset + 1u), f.x),
+        mix(plume_byte(offset + side), plume_byte(offset + side + 1u), f.x), f.z);
+    let high = mix(
+        mix(plume_byte(offset + slab), plume_byte(offset + slab + 1u), f.x),
+        mix(plume_byte(offset + slab + side), plume_byte(offset + slab + side + 1u), f.x), f.z);
+    let knot = 1.0 / f32(side - 1u);
+    return mix(plume_life(low, f32(lo.y) * knot, source.age, source.delay),
+        plume_life(high, f32(lo.y + 1u) * knot, source.age, source.delay), f.y);
+}
+
+// The profile filtered to a voxel of the given horizontal and vertical size,
+// so a coarse level resamples the support rather than aliasing it.
+fn plume_filtered(source: PlumeColumn, height: f32, voxel: vec2<f32>) -> f32 {
+    let y = (height - source.bounds.x) / source.bounds.y;
+    if y <= 0.0 || y >= 1.0 { return 0.0; }
+    let texels = f32(PLUME_INTERVALS) * max(0.5 * voxel.x * max(source.inverse_half.x, source.inverse_half.y),
+        voxel.y / source.bounds.y);
+    let mip = clamp(log2(max(texels, 1.0)), 0.0, 3.0);
+    let lo = min(u32(mip), 2u);
+    let uv = vec3(source.grid.x, y * f32(PLUME_INTERVALS), source.grid.y) / f32(PLUME_INTERVALS);
+    return mix(plume_mip(source, uv, lo), plume_mip(source, uv, lo + 1u), mip - f32(lo));
 }

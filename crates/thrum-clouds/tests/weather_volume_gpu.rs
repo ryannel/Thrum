@@ -129,6 +129,7 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
             voxels: vec![50.0, 100.0],
             parts: [2, 1],
             key_interval: 4,
+            coarse: Vec::new(),
         },
     )
     .expect("volume");
@@ -287,6 +288,7 @@ fn weather_volume_reader_uses_the_keepers_apron_before_blending_keys() {
             voxels: vec![50.0, 100.0],
             parts: [2, 1],
             key_interval: 2,
+            coarse: Vec::new(),
         },
     )
     .expect("volume");
@@ -394,7 +396,12 @@ pub(super) fn read_volume_sample(
     point: [f64; 3],
 ) -> [f64; 2] {
     use std::fmt::Write as _;
-    let mut source = String::from(WeatherVolume::read_shader());
+    let mut source = [
+        include_str!("../src/erosion.wgsl"),
+        include_str!("../src/weather_volume/threshold.wgsl"),
+        WeatherVolume::read_shader(),
+    ]
+    .join("\n");
     write!(
         source,
         r"
@@ -482,6 +489,7 @@ fn heaped_column_keeps_the_other_parts_new_key_out_of_the_face_filter() {
             voxels: vec![50.0, 100.0],
             parts: [2, 1],
             key_interval: 8,
+            coarse: Vec::new(),
         },
     )
     .expect("two parts");
@@ -605,6 +613,7 @@ fn weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device() {
                 voxels: vec![50.0, 100.0],
                 parts: [2, 1],
                 key_interval: 4,
+                coarse: Vec::new(),
             },
         )
         .expect("two-part weather volume")

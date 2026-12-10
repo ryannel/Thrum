@@ -9,6 +9,9 @@ pub(super) const SUN: [&str; 3] = [
 ];
 pub(super) const REFRESH: &str = "cloud refresh exponent";
 pub(super) const LIGHT: &str = "cloud local light samples";
+pub(super) const READER: &str = "cloud heaped density reader";
+/// Ticks each reader holds when the diagnostic selection alternates them.
+const ALTERNATE_TICKS: u64 = 120;
 const SCALE: &str = "cloud layer scale";
 const STEP: &str = "cloud trace step length";
 const CAP: &str = "cloud trace sample cap";
@@ -34,7 +37,7 @@ fn knob(
     }
 }
 
-pub(super) fn base() -> Result<QualitySettings, Error> {
+pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
     let age = |name| {
         knob(
             name,
@@ -44,7 +47,23 @@ pub(super) fn base() -> Result<QualitySettings, Error> {
             QualityInvalidation::Age,
         )
     };
-    settings(std::iter::once(age(WEATHER)).chain(SUN.map(age)).collect())
+    // The formation walk is a diagnostic selection for comparison with the
+    // coarse levels, never a governor step.
+    let reader = coarse_levels.then(|| {
+        knob(
+            READER,
+            "Distant heaped density: 0 coarse levels, 1 formation walk, 2 alternating every 120 ticks",
+            0,
+            0..=2,
+            QualityInvalidation::None,
+        )
+    });
+    settings(
+        std::iter::once(age(WEATHER))
+            .chain(SUN.map(age))
+            .chain(reader)
+            .collect(),
+    )
 }
 
 pub(super) fn scale(ground: bool) -> QualityKnob {
@@ -170,6 +189,11 @@ impl Shade {
         };
         let required = |name| value(name).expect("prepared capability declares this knob");
         let fraction = |name| f64::from(required(name)) / 100.0;
+        gpu.weather.volume.set_reader(match value(READER) {
+            None | Some(0) => crate::HeapedReader::CoarseLevels,
+            Some(1) => crate::HeapedReader::FormationWalk,
+            Some(_) => crate::HeapedReader::Alternate(ALTERNATE_TICKS),
+        });
         gpu.weather
             .set_maximum_age(self.config.weather.maximum_age * fraction(WEATHER));
         gpu.sun.set_maximum_ages(std::array::from_fn(|i| {

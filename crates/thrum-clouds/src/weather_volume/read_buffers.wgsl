@@ -17,6 +17,25 @@ fn weather_key(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) 
     return mix(mix(corners.x, corners.y, f.x), mix(corners.z, corners.w, f.x), f.y);
 }
 
+// Every key of a coarse level's voxel shares one word, and its heights are
+// consecutive layers. One trilinear read of eight words returns all keys.
+fn weather_keys(atlas: vec2<i32>, first: u32, height: u32, y: f32, f: vec2<f32>) -> vec4<f32> {
+    let width = weather_volume.grid.x + 2u * weather_volume.grid.y;
+    let depth = weather_volume.grid.x + 2u * weather_volume.grid.z;
+    let sample_y = clamp(y, 0.0, f32(height - 1u));
+    let lo = u32(floor(sample_y));
+    let hi = min(lo + 1u, height - 1u);
+    var corners: array<vec4<f32>, 4>;
+    for (var corner = 0u; corner < 4u; corner++) {
+        let point = vec2<u32>(atlas + vec2<i32>(i32(corner & 1u), i32(corner >> 1u)));
+        let column = point.x + width * point.y;
+        let low = unpack4x8unorm(weather_profiles[column + width * depth * (first + lo)]);
+        let high = unpack4x8unorm(weather_profiles[column + width * depth * (first + hi)]);
+        corners[corner] = mix(low, high, fract(sample_y));
+    }
+    return mix(mix(corners[0], corners[1], f.x), mix(corners[2], corners[3], f.x), f.y);
+}
+
 fn far_cloud_byte(profile: u32, offset: u32) -> f32 {
     let address = profile * (FAR_L0 + FAR_L1 + FAR_L2 + FAR_L3) + offset;
     let word = weather_volume.far_words[weather_volume.far_words[0].x + address / 16u][address / 4u % 4u];

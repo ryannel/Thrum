@@ -19,7 +19,7 @@ pub use shapes::{ShapesConfig, ShapesReport};
 pub use sun_path::{SunLevel, SunPath, SunProfile};
 pub use weather::{RowStamp, WeatherMap, WeatherProfile, far_form};
 pub use weather_volume::{
-    WeatherVolume, WeatherVolumeKeys, WeatherVolumeProfile, WeatherVolumeVoxel,
+    HeapedReader, WeatherVolume, WeatherVolumeKeys, WeatherVolumeProfile, WeatherVolumeVoxel,
 };
 
 /// Stable identity of the heaped form used by the weather map and volume.

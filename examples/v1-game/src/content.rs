@@ -114,6 +114,8 @@ pub fn apply_cloud_quality(host: &mut Host) -> Result<(), CloudQualityError> {
     for (variable, suffix) in [
         ("THRUM_CLOUD_REFRESH_STRIDE", "cloud refresh exponent"),
         ("THRUM_CLOUD_LIGHT_SAMPLES", "cloud local light samples"),
+        // 0 coarse levels, 1 the formation-walk diagnostic, 2 alternating.
+        ("THRUM_CLOUD_HEAPED_READER", "cloud heaped density reader"),
     ] {
         let Ok(text) = launch_value(variable) else {
             continue;

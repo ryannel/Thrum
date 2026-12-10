@@ -50,8 +50,8 @@ pub(crate) fn read_bindings(
         )
     }
 }
-const MAX_LEVELS: usize = 4;
-const VIEW_HEADER_WORDS: usize = 1 + 2 * MAX_LEVELS;
+const MAX_LEVELS: usize = 6;
+const VIEW_HEADER_WORDS: usize = 1 + 3 * MAX_LEVELS;
 const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
 
 pub(crate) fn key_shader(mut source: String, local_volumes: bool) -> String {
@@ -80,6 +80,26 @@ pub struct WeatherVolumeProfile {
     pub parts: [u32; 2],
     /// Committed presentation delay. For shared keys it spans two snapshots.
     pub key_interval: u32,
+    /// Coarse levels beyond the fine ones, as horizontal and vertical voxel
+    /// sizes in metres. Their fill resamples each formation's filtered
+    /// profile, and each voxel holds every key, so a reader takes both keys
+    /// in one filtered read. Local volumes only; with none, distant readers
+    /// walk the formation index.
+    pub coarse: Vec<[f64; 2]>,
+}
+
+/// How readers take heaped density outside the fine levels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HeapedReader {
+    /// One filtered read of the coarse levels at constant cost.
+    #[default]
+    CoarseLevels,
+    /// The diagnostic selection: fine levels, then a walk of the formations
+    /// listed for each sample's bin, as before the coarse levels.
+    FormationWalk,
+    /// Alternate the two every given number of ticks, starting with the
+    /// coarse levels, to compare them inside one run.
+    Alternate(u64),
 }
 
 impl Default for WeatherVolumeProfile {
@@ -89,6 +109,7 @@ impl Default for WeatherVolumeProfile {
             voxels: vec![50.0, 100.0],
             parts: [5, 6],
             key_interval: 30,
+            coarse: Vec::new(),
         }
     }
 }
@@ -131,6 +152,7 @@ struct Fill {
 
 struct Level {
     spacing: f64,
+    vertical: f64,
     first_layer: u32,
     blocks: u32,
     origin: [i32; 2],
@@ -140,6 +162,46 @@ struct Level {
     capacity: usize,
     job_buffer: wgpu::Buffer,
     geometry_buffer: wgpu::Buffer,
+    bind: wgpu::BindGroup,
+    // Leading geometry words (the shared profile bytes) already resident, so
+    // later recordings upload only their bins and formations.
+    resident_header: usize,
+    coarse: Option<Coarse>,
+}
+
+impl Level {
+    // Interleave each part that any key wrote, once.
+    fn stage_coarse(&mut self, queue: &wgpu::Queue, extent: [u32; 2]) {
+        let Some(coarse) = &mut self.coarse else {
+            return;
+        };
+        coarse.jobs.clear();
+        for fill in &self.fills {
+            if coarse.jobs.iter().any(|job| job.atlas == fill.atlas) {
+                continue;
+            }
+            coarse.jobs.push(Fill {
+                part: [0, 0, self.first_layer, self.blocks],
+                window: [coarse.interleaved.cast_signed(), 0, 0, 0],
+                grid: [0; 4],
+                metres: [0.0; 4],
+                puff: [0.0; 4],
+                atlas_extent: [extent[0], extent[1], 0, 0],
+                ..*fill
+            });
+        }
+        if !coarse.jobs.is_empty() {
+            queue.write_buffer(&coarse.job_buffer, 0, bytemuck::cast_slice(&coarse.jobs));
+        }
+    }
+}
+
+// A coarse level stages each key in the buffer as the fine levels do, then
+// interleaves the keys of each voxel into one texel.
+struct Coarse {
+    interleaved: u32,
+    jobs: Vec<Fill>,
+    job_buffer: wgpu::Buffer,
     bind: wgpu::BindGroup,
 }
 
@@ -153,6 +215,9 @@ pub struct WeatherVolume {
     bottom: f64,
     schedule: Schedule,
     pipeline: wgpu::ComputePipeline,
+    pack: wgpu::ComputePipeline,
+    reader: HeapedReader,
+    tick: u64,
     profiles: wgpu::Buffer,
     profiles_tex: wgpu::Texture,
     profiles_view: wgpu::TextureView,
@@ -208,13 +273,19 @@ impl WeatherVolume {
         let limits = device.limits();
         if profile.size > limits.max_texture_dimension_2d
             || profile.voxels.is_empty()
-            || profile.voxels.len() > MAX_LEVELS
+            || profile.voxels.len() + profile.coarse.len() > MAX_LEVELS
             || profile
                 .voxels
                 .iter()
+                .chain(profile.coarse.iter().flatten())
                 .any(|spacing| !spacing.is_finite() || *spacing <= 0.0)
         {
             return Err(Error::DeviceLimit("weather volume level dimensions"));
+        }
+        if !profile.coarse.is_empty() && !local_volumes {
+            return Err(Error::Unsupported(
+                "coarse weather volume levels need local volumes",
+            ));
         }
         let part_count = profile.parts[0]
             .checked_mul(profile.parts[1])
@@ -242,24 +313,53 @@ impl WeatherVolume {
             .fold(f64::NEG_INFINITY, f64::max)
             + types[types.len() - 1].depth[1]
             - bottom;
-        let mut blocks = Vec::with_capacity(profile.voxels.len());
+        // Fine levels hold blocks of four heights for each key. A coarse
+        // level's interleaved heights follow them in the texture, and its
+        // per-key staging lies beyond the texture, in the buffer only.
+        let spacings = profile
+            .voxels
+            .iter()
+            .map(|&spacing| [spacing, spacing])
+            .chain(profile.coarse.iter().copied())
+            .collect::<Vec<_>>();
+        let mut blocks = Vec::with_capacity(spacings.len());
         let mut layers = 0;
-        for spacing in &profile.voxels {
-            let count = (depth / (spacing * 4.0)).ceil().max(1.0);
-            if count * f64::from(key_count) + f64::from(layers)
-                > f64::from(limits.max_texture_array_layers)
-                || count * f64::from(key_count) * f64::from(part_count)
-                    > f64::from(limits.max_compute_workgroups_per_dimension)
+        let mut staged = 0;
+        for (index, [_, vertical]) in spacings.iter().enumerate() {
+            let count = (depth / (vertical * 4.0)).ceil().max(1.0);
+            if count * f64::from(key_count) * f64::from(part_count)
+                > f64::from(limits.max_compute_workgroups_per_dimension)
             {
-                return Err(Error::DeviceLimit(
-                    "weather volume packed layers or dispatch",
-                ));
+                return Err(Error::DeviceLimit("weather volume dispatch"));
             }
-            blocks.push((layers, count as u32));
-            layers += count as u32 * key_count;
+            let count = count as u32;
+            if index < profile.voxels.len() {
+                blocks.push((layers, count, None));
+                layers += count * key_count;
+            } else {
+                blocks.push((staged, count, Some(layers)));
+                layers += count * 4;
+                staged += count * key_count;
+            }
+        }
+        if layers > limits.max_texture_dimension_3d
+            || atlas
+                .extent
+                .iter()
+                .any(|&side| side > limits.max_texture_dimension_3d)
+        {
+            return Err(Error::DeviceLimit("weather volume packed layers"));
+        }
+        for (first, _, coarse) in &mut blocks {
+            if coarse.is_some() {
+                *first += layers;
+            }
         }
         let packed_extent = [atlas.extent[0], atlas.extent[1], layers];
-        let bytes = packed_extent.into_iter().map(u64::from).product::<u64>() * 4;
+        let bytes = u64::from(atlas.extent[0])
+            * u64::from(atlas.extent[1])
+            * u64::from(layers + staged)
+            * 4;
         if bytes > limits.max_storage_buffer_binding_size || bytes > limits.max_buffer_size {
             return Err(Error::DeviceLimit("weather volume profile bytes"));
         }
@@ -320,6 +420,15 @@ impl WeatherVolume {
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
+        let pack = device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some("cloud weather volume coarse keys"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("pack_volume"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+        let pack_layout = pack.get_bind_group_layout(0);
         let layout = pipeline.get_bind_group_layout(0);
         let buffer = |label, size| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -330,7 +439,9 @@ impl WeatherVolume {
             })
         };
         let mut levels = Vec::new();
-        for (&spacing, (first_layer, blocks)) in profile.voxels.iter().zip(blocks) {
+        for (&[spacing, vertical], (first_layer, blocks, interleaved)) in
+            spacings.iter().zip(blocks)
+        {
             let bytes = limits.max_storage_buffer_binding_size.min(32 * 1024 * 1024);
             let geometry_buffer = buffer("weather volume puff geometry", bytes);
             let job_buffer = buffer(
@@ -359,8 +470,39 @@ impl WeatherVolume {
                     },
                 ],
             });
+            let coarse = interleaved.map(|interleaved| {
+                let job_buffer = buffer(
+                    "weather volume coarse key jobs",
+                    size_of::<Fill>() as u64 * u64::from(part_count),
+                );
+                let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("cloud weather volume coarse keys"),
+                    layout: &pack_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: job_buffer.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: profiles.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(&profiles_view),
+                        },
+                    ],
+                });
+                Coarse {
+                    interleaved,
+                    jobs: Vec::with_capacity(part_count as usize),
+                    job_buffer,
+                    bind,
+                }
+            });
             levels.push(Level {
                 spacing,
+                vertical,
                 first_layer,
                 blocks,
                 origin: [0; 2],
@@ -371,6 +513,8 @@ impl WeatherVolume {
                 job_buffer,
                 geometry_buffer,
                 bind,
+                resident_header: 0,
+                coarse,
             });
         }
         let part_words = if local_volumes {
@@ -402,6 +546,9 @@ impl WeatherVolume {
             bottom,
             schedule: Schedule::new(key_interval, part_count, local_volumes),
             pipeline,
+            pack,
+            reader: HeapedReader::default(),
+            tick: 0,
             profiles,
             profiles_tex,
             profiles_view,
@@ -478,6 +625,7 @@ impl WeatherVolume {
             parameters: state.parameters(),
             procedural_share: state.procedural_share(),
         };
+        self.tick = time.tick;
         self.schedule.begin(time, stamp);
         let recording = self.schedule.recording();
         if let Some(far) = &mut self.far
@@ -497,6 +645,7 @@ impl WeatherVolume {
         let Some(recording) = recording else {
             return Ok(());
         };
+        let plumes = self.local_volumes();
         for level in &mut self.levels {
             let window = std::array::from_fn(|axis| {
                 ((camera[axis] - state.travel()[axis]) / level.spacing).floor()
@@ -511,7 +660,7 @@ impl WeatherVolume {
             level.pending_origin = window.map(|axis| axis as i32);
             let moved = level.pending_origin != level.origin;
             level.fills.clear();
-            level.geometry.clear();
+            level.geometry.truncate(level.resident_header);
             let mut sources = Vec::new();
             for (index, part) in self.atlas.parts.iter().enumerate() {
                 let reset = recording.part_reset(index);
@@ -552,7 +701,9 @@ impl WeatherVolume {
                                 spacing: level.spacing,
                                 size,
                                 origin: origin.map(|axis| f64::from(axis) * level.spacing),
-                                bin_width: 8.0 * level.spacing,
+                                // Coarse voxels share bins no wider than the
+                                // far index's, so a column walks few formations.
+                                bin_width: (8.0 * level.spacing).min(4096.0).max(level.spacing),
                                 sampled_centres: false,
                                 height_origin: 0.0,
                                 apron: 0.0,
@@ -595,23 +746,37 @@ impl WeatherVolume {
                             kind.base as f32,
                             self.model.puff_fade as f32,
                             source.bin_width,
-                            0.0,
+                            level.vertical as f32,
                         ],
                         atlas_extent: [
                             self.atlas.extent[0],
                             self.atlas.extent[1],
                             u32::from(reset),
-                            0,
+                            u32::from(level.coarse.is_some()),
                         ],
                     });
                 }
             }
+            level.stage_coarse(queue, self.atlas.extent);
             if !level.fills.is_empty() {
                 queue.write_buffer(&level.job_buffer, 0, bytemuck::cast_slice(&level.fills));
+                let header = if plumes && level.resident_header == 0 {
+                    // The profile bytes lead the first recording's words.
+                    let words = far::profile_mip_words().len();
+                    queue.write_buffer(
+                        &level.geometry_buffer,
+                        0,
+                        bytemuck::cast_slice(&level.geometry[..words]),
+                    );
+                    level.resident_header = words;
+                    words
+                } else {
+                    level.resident_header
+                };
                 queue.write_buffer(
                     &level.geometry_buffer,
-                    0,
-                    bytemuck::cast_slice(&level.geometry),
+                    (header * size_of::<geometry::Word>()) as u64,
+                    bytemuck::cast_slice(&level.geometry[header..]),
                 );
             }
         }
@@ -637,11 +802,13 @@ impl WeatherVolume {
             })
             .product();
         self.levels.iter().fold((0, 0), |(words, bytes), level| {
+            let packs = level.coarse.as_ref().map_or(0, |coarse| coarse.jobs.len());
             (
-                words + area * u64::from(level.blocks) * level.fills.len() as u64,
+                words + area * u64::from(level.blocks) * (level.fills.len() + packs) as u64,
                 bytes
-                    + (level.geometry.len() * size_of::<geometry::Word>()
-                        + level.fills.len() * size_of::<Fill>()) as u64,
+                    + ((level.geometry.len() - level.resident_header) * size_of::<geometry::Word>()
+                        + (level.fills.len() + packs) * size_of::<Fill>())
+                        as u64,
             )
         })
     }
@@ -664,7 +831,36 @@ impl WeatherVolume {
                     pass.dispatch_workgroups(x, y, jobs * level.blocks);
                 }
             }
+            // Each dispatch is its own usage scope, so the staged keys are
+            // complete before they are interleaved.
+            pass.set_pipeline(&self.pack);
+            for level in &self.levels {
+                if let Some(coarse) = level.coarse.as_ref().filter(|c| !c.jobs.is_empty()) {
+                    pass.set_bind_group(0, &coarse.bind, &[]);
+                    let [x, y] = std::array::from_fn(|i| {
+                        (self.profile.size.div_ceil(self.profile.parts[i]) + 2).div_ceil(8)
+                    });
+                    pass.dispatch_workgroups(x, y, coarse.jobs.len() as u32 * level.blocks);
+                }
+            }
         }
+    }
+
+    /// Select how readers take heaped density outside the fine levels.
+    pub fn set_reader(&mut self, reader: HeapedReader) {
+        self.reader = reader;
+    }
+
+    /// Whether readers walk the formation index outside the fine levels in
+    /// the current recording.
+    pub fn walks_formations(&self) -> bool {
+        let coarse = self.levels.iter().any(|level| level.coarse.is_some());
+        !coarse
+            || match self.reader {
+                HeapedReader::CoarseLevels => false,
+                HeapedReader::FormationWalk => true,
+                HeapedReader::Alternate(ticks) => (self.tick / ticks.max(1)) % 2 == 1,
+            }
     }
 
     /// Populate the geometric and temporal parameters for a reader whose
@@ -694,16 +890,26 @@ impl WeatherVolume {
                 } else {
                     level.origin
                 };
-                self.view_words[1 + 2 * index] = [
+                self.view_words[1 + 3 * index] = [
                     (f64::from(origin[0]) * level.spacing - anchor[0]) as f32,
                     (f64::from(origin[1]) * level.spacing - anchor[1]) as f32,
                     level.spacing as f32,
                     self.bottom as f32,
                 ]
                 .map(f32::to_bits);
+                self.view_words[3 + 3 * index] = [
+                    level.vertical as f32,
+                    f32::from(u8::from(level.coarse.is_some())),
+                    (level.blocks * 4) as f32,
+                    level
+                        .coarse
+                        .as_ref()
+                        .map_or(0.0, |coarse| coarse.interleaved as f32),
+                ]
+                .map(f32::to_bits);
                 let wrap =
                     |value: i32| i64::from(value).rem_euclid(i64::from(self.profile.size)) as u32;
-                self.view_words[2 + 2 * index] = [
+                self.view_words[2 + 3 * index] = [
                     wrap(origin[0]),
                     wrap(origin[1]),
                     level.first_layer,
@@ -731,6 +937,7 @@ impl WeatherVolume {
                 &self.types,
                 self.model,
             ));
+            self.view_words[VIEW_HEADER_WORDS + 1][3] = u32::from(self.walks_formations());
         }
         queue.write_buffer(&self.view_data, 0, bytemuck::cast_slice(&self.view_words));
     }
@@ -748,10 +955,12 @@ impl WeatherVolume {
         &self.view_data
     }
 
-    /// WGSL density reader for a volume using the column recipe.
+    /// WGSL density reader for a volume using the column recipe, reading
+    /// `weather_profiles` as a storage buffer.
     pub fn read_shader() -> &'static str {
         static SOURCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        SOURCE.get_or_init(|| key_shader(READ_SHADER.to_owned(), false))
+        // The column recipe binds its packed profiles as a storage buffer.
+        SOURCE.get_or_init(|| key_shader(format!("{READ_SHADER}\n{READ_BUFFERS}"), false))
     }
 
     /// Publish the selected keys only after their encoder is submitted.
@@ -908,7 +1117,7 @@ impl WeatherVolume {
             lane: y % 4,
             centre: [
                 centre(0, x, width),
-                self.bottom + (f64::from(y) + 0.5) * level.spacing,
+                self.bottom + (f64::from(y) + 0.5) * level.vertical,
                 centre(1, z, depth),
             ],
         })

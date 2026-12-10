@@ -30,7 +30,7 @@ fn density(point: vec3<f32>, footprint: f32) -> f32 {
         let single_key = false;
         let heap = weather_heaped_key(volume_point, thresholds, single_key);
         var far = 0.0;
-        if heap.y < 1.0 {
+        if heap.y < 1.0 && weather_formation_walk() {
             far = weather_far_heaped_key(volume_point, footprint, thresholds, single_key);
         }
         return heap.x + far * (1.0 - heap.y);
@@ -59,6 +59,13 @@ fn sun_path_apron(start: vec3<f32>, end: vec3<f32>) -> f32 {
         }
     }
     return 0.0;
+}
+
+// The coarse levels cover every distance, so their filter margin follows
+// the level that contributes at each span's start.
+fn sun_path_span(point: vec3<f32>, apron: f32) -> vec2<f32> {
+    let margin = select(apron, weather_apron(point), !weather_formation_walk());
+    return weather_ray_interval_with_apron(point, -p.direction.xyz, p.bank_noise.w, margin);
 }
 
 @compute @workgroup_size(32,1)
@@ -101,8 +108,7 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
         // there is no position-dependent payload to carry into its new ray.
         let last = f32(p.rows.z - 1u) * dh / p.direction.y;
         while distance < last {
-            let span = weather_ray_interval_with_apron(start - p.direction.xyz * distance + left,
-                -p.direction.xyz, p.bank_noise.w, apron);
+            let span = sun_path_span(start - p.direction.xyz * distance + left, apron);
             occupied_until = distance + span.y;
             if span.x > 0.25 { distance += span.x; }
             if span.x != span.y { break; }
@@ -125,8 +131,7 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
             let end = f32(slice) * dh / p.direction.y;
             while distance < end {
                 if distance >= occupied_until {
-                    let span = weather_ray_interval_with_apron(start - p.direction.xyz * distance + left,
-                        -p.direction.xyz, p.bank_noise.w, apron);
+                    let span = sun_path_span(start - p.direction.xyz * distance + left, apron);
                     occupied_until = distance + span.y;
                     if span.x > 0.25 {
                         distance += span.x;
