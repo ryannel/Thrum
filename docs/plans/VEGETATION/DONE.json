@@ -72,7 +72,7 @@
     {
       "id": "WP2",
       "name": "Travel from the forest floor to an unbroken distant canopy",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "FOREST-ASSETS:WP2",
         "TERRAIN:WP2",
