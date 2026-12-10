@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/VEGETATION/design-review.md",
-    "commit": "ea8ecaabf5d1782bf3c9a6bae4e5a7f0dfce2207",
-    "hash": "80085a8e8b47f85efbb35ec4ae99067b44c988ced26634c28173ae1ba77f6713",
+    "commit": "18ca58f2df672b2b7233846b2ecd2db99a4d2848",
+    "hash": "8f9b949264f91327677a72364466d2360023b696779454057231d0c3a5a1803a",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
+      "model": "claude-opus-5-5"
     },
-    "cli": "codex-cli 0.173.0-alpha.4.1",
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 64393,
-      "cached": 765568,
-      "output": 4247,
+      "input": 59148,
+      "cached": 392296,
+      "output": 6454,
+      "cost_usd": 0.680659,
       "turns": 1
     },
-    "at": "2026-12-06T22:13:35Z",
-    "items_owed": [
-      "WP4"
-    ]
+    "at": "2026-12-10T22:34:36Z"
   },
   "work_packages": {
     "WP1": {
@@ -483,6 +480,32 @@
       "at": "2026-12-05T14:11:14Z",
       "items_owed": [
         "WP3"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/VEGETATION/design-review-6.md",
+      "commit": "ea8ecaabf5d1782bf3c9a6bae4e5a7f0dfce2207",
+      "hash": "80085a8e8b47f85efbb35ec4ae99067b44c988ced26634c28173ae1ba77f6713",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.173.0-alpha.4.1",
+      "path": "headless",
+      "usage": {
+        "input": 64393,
+        "cached": 765568,
+        "output": 4247,
+        "turns": 1
+      },
+      "at": "2026-12-06T22:13:35Z",
+      "items_owed": [
+        "WP4"
       ]
     }
   ]
