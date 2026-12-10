@@ -21,7 +21,10 @@
       "cost_usd": 0.76284,
       "turns": 1
     },
-    "at": "2026-12-10T19:36:24Z"
+    "at": "2026-12-10T19:36:24Z",
+    "items_owed": [
+      "WP45"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4526,6 +4529,15 @@
         "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
         "at": "2026-12-10T07:24:44Z"
       }
+    },
+    "WP45": {
+      "definitions": "dc74b626760c6bead9728242b5ae45ba1042227164603f845d44702eb15364b2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check gpu-tests fails on main since 24f97675e (SHOWCASE WP15: keep Ground weather receivers inside WebGP",
+        "at": "2026-12-10T23:37:49Z"
+      }
     }
   },
   "tasks": [
@@ -4852,11 +4864,15 @@
     {
       "task": "Decide how CLOUDS WP43 meets WP43.2 and WP43.3, from .orchestrate/evidence/CLOUDS/WP43-handoff.md and WP43-review.md. The builder established that WP43's dense 192-voxel coarse levels (200 x 80 m at 10-19 km) soften distant banks, and that levels fine enough for DESIGN's voxel rule (no coarser than the baked profile's cell or the sample's footprint) need several hundred MiB, beyond Chrome's 128 MiB binding. Its options: sparse bricks filled only where formations reach; a larger level side for the 10-40 km band with Chrome on a reduced set; or the formation walk inside about 40 km and coarse levels beyond. Choose the best for shipped-game look and cost on Mac and Chrome, and amend the design and WP43's items to match. The uncommitted repairs in the WP43 worktree stay: the inherited WP29 cuts reverted, base Sun-path thresholds, and the reader knob fix. Its recorded coarse-against-walk pairs are invalid, because both sides were coarse reads. Its GPU stall from 18:35 was the desktop session crash, not the code.",
       "at": "2026-12-10T19:34:06Z"
+    },
+    {
+      "task": "The main-branch check gpu-tests fails on main since 24f97675e (SHOWCASE WP15: keep Ground weather receivers inside WebGPU's portable binding budget, 10 Dec 14:21). Two bisects name that commit, and the failures repeat on reruns. Failing tests: v1-game clouds_depth_contract_gpu clouds_sky_contract::reactive_mask_distinguishes_held_reset_and_changing_clouds; v1-game clouds_directed_gpu low_deck_keeps_placed_extinction_in_the_trace_and_overlay; v1-game it sprite_scene_3d_control::{apple_tile_v1_float,apple_tile_v1_sdr,portable_v1_float,portable_v1_sdr}_graphs_match_before_the_interface and v1_game_3d_graphs_match_before_sprite_preparation. Run logs are under .git/orchestrate/main-checks/gpu-tests/runs/. Put the fix where it belongs (most likely a small repair package in the module that owns the atmosphere binding change), keeping WP15's portable binding budget.",
+      "at": "2026-12-10T23:37:49Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T19:34:06Z"
+    "at": "2026-12-10T23:37:49Z"
   },
   "design_history": [
     {
