@@ -488,6 +488,10 @@ def run(args):
             # another ~1 GB/s transfer with frequent kernel-buffer waits.
             process = subprocess.Popen([str(binary)], env=environment, stdout=spool, stderr=errors)
             seconds = 300 if args.case in LONG_WEATHER_CASES else 90
+            if getattr(args, 'cloud_take', None) is not None:
+                # A long walk or lapse take sets its own elapsed length.
+                take_seconds = json.loads(args.cloud_take.read_text()).get('seconds', 0)
+                seconds = max(seconds, take_seconds + 60)
             if args.mode in ('fixed', 'still'):
                 progress = ProgressDeadline('engine capture', seconds,
                                             runtime_steps(output, output / manifest['spool_file']))

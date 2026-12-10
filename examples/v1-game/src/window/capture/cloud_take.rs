@@ -23,12 +23,20 @@ pub(super) enum Take {
         from: f32,
         to: f32,
     },
-    Walk,
+    Walk {
+        #[serde(default = "default_walk_seconds")]
+        seconds: f64,
+        #[serde(default = "default_walk_metres")]
+        metres: f32,
+    },
     VegetationOrbit,
     VegetationHold,
     VegetationRidgeWalk,
     VegetationOverlookEdit,
-    Lapse,
+    Lapse {
+        #[serde(default = "default_lapse_seconds")]
+        seconds: f64,
+    },
     Lifecycle,
     Frozen,
     Wind {
@@ -47,6 +55,21 @@ fn default_pan_seconds() -> f64 {
     0.8
 }
 
+fn default_walk_seconds() -> f64 {
+    5.0
+}
+
+fn default_walk_metres() -> f32 {
+    40.0
+}
+
+fn default_lapse_seconds() -> f64 {
+    6.0
+}
+
+/// Longest elapsed take the capture spool keeps under its record limit.
+const LONGEST_TAKE_SECONDS: f64 = 64.0;
+
 impl Take {
     pub(super) fn requested(scenario: &str) -> Result<Option<Self>, String> {
         if scenario != "clouds-inspect" {
@@ -61,6 +84,13 @@ impl Take {
             && !(0.0 < seconds && seconds <= 6.0)
         {
             return Err("pan duration must fit after the opening hold".into());
+        }
+        if let Some(Self::Walk { seconds, .. } | Self::Lapse { seconds }) = take
+            && !(0.0 < seconds && seconds <= LONGEST_TAKE_SECONDS)
+        {
+            return Err(format!(
+                "walk and lapse durations must lie in (0, {LONGEST_TAKE_SECONDS}] seconds"
+            ));
         }
         Ok(take)
     }
@@ -77,6 +107,11 @@ impl Take {
             Self::VegetationHold => (12.5, 12.0, 0.0),
             // Retreat, hold, approach and orbit.
             Self::VegetationRidgeWalk => (20.5, 20.0, 20.0),
+            // Long walks and lapses keep the short takes' bounds when
+            // they finish inside them.
+            Self::Walk { seconds, .. } | Self::Lapse { seconds } if *seconds > 6.0 => {
+                (seconds + 2.5, seconds + 2.0, seconds + 2.0)
+            }
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -180,8 +215,12 @@ impl Take {
                 driver.host_mut().set_time_of_day(solar / 24.0)?;
                 Ok(Some(json!({"wind": wind, "solar_hours": solar})))
             }
-            Self::Walk => {
-                let next = [eye[0] + 40.0 * phase(1.0, 5.0) as f32, eye[1], eye[2]];
+            Self::Walk { seconds, metres } => {
+                let next = [
+                    eye[0] + metres * phase(1.0, *seconds) as f32,
+                    eye[1],
+                    eye[2],
+                ];
                 crate::host::set_haze_eye(driver.host_mut(), next, false)?;
                 Ok(Some(json!({"eye": next})))
             }
@@ -189,7 +228,7 @@ impl Take {
             action => {
                 *discrete_done = true;
                 match action {
-                    Self::Lapse => parameter(driver, json!({"clouds.time_lapse":60})),
+                    Self::Lapse { .. } => parameter(driver, json!({"clouds.time_lapse":60})),
                     Self::Wind {
                         speed,
                         direction,
