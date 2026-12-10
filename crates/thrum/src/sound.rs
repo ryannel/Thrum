@@ -22,6 +22,10 @@ pub(crate) mod output;
 pub use crate::frame::look::SoundAsset;
 
 /// How far a sound played at a place carries when it does not say, in world units.
+///
+/// ```
+/// assert!(thrum::HEARD_WITHIN > 0.0);
+/// ```
 pub const HEARD_WITHIN: f32 = 32.0;
 
 /// Where the pan softens near the listener, in world units.
@@ -280,8 +284,16 @@ impl Sound {
 #[derive(Clone, Debug)]
 pub struct Music {
     /// The track that should be playing. A change cross-fades, and the same track again does nothing.
+    ///
+    /// ```
+    /// fn read(value: thrum::Screen<thrum::Music>) -> thrum::MusicAsset { value.track }
+    /// ```
     pub track: MusicAsset,
     /// Seconds a change of track or of a layer's volume takes.
+    ///
+    /// ```
+    /// fn read(value: thrum::Screen<thrum::Music>) -> f32 { value.fade }
+    /// ```
     pub fade: f32,
     layers: Vec<(u128, [f32; 4])>,
 }
@@ -352,12 +364,24 @@ impl Music {
 #[derive(crate::Settings)]
 pub struct Mix {
     /// Every sound and the music.
+    ///
+    /// ```
+    /// fn read(value: thrum::Screen<thrum::Mix>) -> f32 { value.master }
+    /// ```
     #[slider(0.0..=1.0, default = 1.0, label = "Master volume")]
     pub master: f32,
     /// The music.
+    ///
+    /// ```
+    /// fn read(value: thrum::Screen<thrum::Mix>) -> f32 { value.music }
+    /// ```
     #[slider(0.0..=1.0, default = 0.8, label = "Music volume")]
     pub music: f32,
     /// Every sound that is not music.
+    ///
+    /// ```
+    /// fn read(value: thrum::Screen<thrum::Mix>) -> f32 { value.effects }
+    /// ```
     #[slider(0.0..=1.0, default = 1.0, label = "Effects volume")]
     pub effects: f32,
 }
@@ -603,16 +627,40 @@ impl ShownSound<'_> {
 #[non_exhaustive]
 pub struct PlayedSound {
     /// The sound played.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> thrum::SoundAsset { value.sound }
+    /// ```
     pub sound: SoundAsset,
     /// Its place in the world, or `None` for a sound heard as it is.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> Option<thrum::Vec2> { value.at }
+    /// ```
     pub at: Option<Vec2>,
     /// How far it carries from its place.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> f32 { value.radius }
+    /// ```
     pub radius: f32,
     /// Its volume as said, from 0 to 1.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> f32 { value.volume }
+    /// ```
     pub volume: f32,
     /// Its pitch as said, from 0.5 to 2.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> f32 { value.pitch }
+    /// ```
     pub pitch: f32,
     /// How many voices of it may sound at once, if said.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> Option<u16> { value.limit }
+    /// ```
     pub limit: Option<u16>,
 }
 
@@ -625,16 +673,40 @@ pub struct PlayedSound {
 #[non_exhaustive]
 pub struct SoundingEntity {
     /// The entity making the sound.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> thrum::Entity { value.entity }
+    /// ```
     pub entity: Entity,
     /// The sound it makes.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> thrum::SoundAsset { value.sound }
+    /// ```
     pub sound: SoundAsset,
     /// Where it is heard from, or `None` when it is heard everywhere.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> Option<thrum::Vec2> { value.at }
+    /// ```
     pub at: Option<Vec2>,
     /// The volume heard on this screen, after `Shown<Sound>`.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> f32 { value.volume }
+    /// ```
     pub volume: f32,
     /// The pitch heard on this screen, after `Shown<Sound>`.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> f32 { value.pitch }
+    /// ```
     pub pitch: f32,
     /// Whether the world's pause holds it.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> bool { value.held }
+    /// ```
     pub held: bool,
 }
 
@@ -647,8 +719,16 @@ pub struct SoundingEntity {
 #[non_exhaustive]
 pub struct PlayingMusic {
     /// The track said, or silence.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayingMusic) -> thrum::MusicAsset { value.track }
+    /// ```
     pub track: MusicAsset,
     /// The volume said for each layer, in the order of the track's list.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayingMusic) -> Vec<f32> { value.layers.clone() }
+    /// ```
     pub layers: Vec<f32>,
 }
 

@@ -17,31 +17,79 @@ pub(crate) struct Voice {
 }
 
 /// What a mix reports, for tests and proofs.
+///
+/// ```
+/// fn quiet(heard: &thrum::__Heard) -> bool { heard.voices == 0 }
+/// ```
 #[derive(Clone, Debug, Default)]
 #[doc(hidden)]
 #[non_exhaustive]
 pub struct Heard {
-    /// Interleaved left and right samples pulled by [`TestScreen::listen`](crate::TestScreen::listen).
+    /// Interleaved left and right samples pulled by [`TestScreen::__listen`](crate::TestScreen::__listen).
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> Vec<[f32; 2]> { value.samples.clone() }
+    /// ```
     pub samples: Vec<[f32; 2]>,
     /// Plays whose first frame was mixed, since the mix was made.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> u64 { value.started }
+    /// ```
     pub started: u64,
     /// Plays dropped because their sound's `.limit(n)` voices were sounding.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> u64 { value.limited }
+    /// ```
     pub limited: u64,
     /// Voices sounding now, including releases.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> usize { value.voices }
+    /// ```
     pub voices: usize,
     /// Most voices sounding together in one frame, since the mix was made.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> usize { value.peak_voices }
+    /// ```
     pub peak_voices: usize,
     /// Emitters that hold a voice.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> usize { value.voiced_emitters }
+    /// ```
     pub voiced_emitters: usize,
     /// The current track's layer names, as the mix read them from the cooked track.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> Vec<String> { value.layers.clone() }
+    /// ```
     pub layers: Vec<String>,
     /// The next frame of the current track, with its loop applied.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> Option<u32> { value.music_position }
+    /// ```
     pub music_position: Option<u32>,
     /// Frames mixed while pulling.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> u64 { value.frames }
+    /// ```
     pub frames: u64,
     /// Frames at or above the clip knee.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> u64 { value.clipped_frames }
+    /// ```
     pub clipped_frames: u64,
     /// The master, music and effects volumes the mix was last given.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> [f32; 3] { value.volumes }
+    /// ```
     pub volumes: [f32; 3],
 }
 
