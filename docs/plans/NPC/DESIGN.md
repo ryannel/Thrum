@@ -436,7 +436,7 @@ tier is the distance's tier held within them:
   though no player is near. It may last until a tick. A character woken by a noise or by a rule is kept awake
   for a time the game gives, so a sleeper woken far from every player is not put back to sleep by its distance
   on the next tick.
-- **Made dormant.** The character is Dormant whatever its distance, until a tick or a moment of the clock
+- **Made dormant.** The character is Dormant whatever its distance, until a tick or a moment of the day clock
   (below) the game names, or until a rule wakes it: a townsperson indoors, a sleeper in a den, a traveller off
   the map.
 
@@ -448,16 +448,16 @@ routines at a long interval, on bodies that follow their routes. So a day is wri
 third round asked instead for a Dormant tier that scores and runs routines coarsely, and
 [what was left](#what-the-third-round-changed) says why Far is that tier.
 
-**A clock of the game's.** The host may give the passes one **clock**: a count in world state that only rises,
+**The day clock.** The host may give the passes the [day clock](../GLOSSARY.md#day-clock): a count in world state that only rises,
 at a rate a rule may change, such as a game's time of day. An itinerary's wait, a made-dormant limit and a
-step's wait (mechanism 11) may each last until a moment of that clock in place of a tick. The moment is compared
-with the clock at each run, so a change of rate moves when it comes and breaks nothing. `thrum-npc` knows
-nothing more of the clock: its hours and days are the game SDK's.
+step's wait (mechanism 11) may each last until a moment of the day clock in place of a tick. The moment is compared
+with the day clock at each run, so a change of rate moves when it comes and breaks nothing. `thrum-npc` knows
+nothing more of the day clock: its hours and days are the game SDK's.
 
 **A Dormant character's place has one owner.** An **itinerary** is the game's data on the character: points in
 order, a speed, a wait at each, and whether it loops. A character that falls Dormant while it follows a route
 takes the rest of that route as its itinerary, and one with no itinerary stays where it is. A wait is a length
-of time, or lasts until a tick or a moment of the clock the game names. On the tick a character falls Dormant an
+of time, or lasts until a tick or a moment of the day clock the game names. On the tick a character falls Dormant an
 event says so, and a rule placed after the tier pass may give it an itinerary then, as a town gives each
 resident the rest of her day. At the Dormant
 tier's long interval the tier pass works out where the itinerary puts the character after the ticks that have
@@ -759,7 +759,7 @@ spot; claim a spot, go to it and stand on it facing its way, where the spot is t
 in every way a find is (mechanism 4), or the very spot the choice is about; claim a spot without going to it,
 and go to the spot held; leave the spot held; pick up a thing
 and put it down; hold another character's body, carry it or lead it, and let it go; forget what the routine is
-about; wait for a time or until a moment of the clock (mechanism 6); do an activity for a time or until a condition of the game's holds; take a
+about; wait for a time or until a moment of the day clock (mechanism 6); do an activity for a time or until a condition of the game's holds; take a
 stance; make a gesture; reach for something; face or look at something; steer by any of mechanism 2's terms
 (flee, pursue, wander, follow a flow field or an itinerary) until a distance or a condition; make a noise, which
 may tell what the character knows of its target (mechanism 8); send an event. A step that moves may name a pace
@@ -961,7 +961,7 @@ again on waking, told the time since, and the character thinks at its next pass.
 character an itinerary of its own stops its routine first, or the step that runs again walks it back to where
 that step was going.
 
-**A sleep step.** "Asleep until" makes its character Dormant until a tick or a moment of the clock (mechanism
+**A sleep step.** "Asleep until" makes its character Dormant until a tick or a moment of the day clock (mechanism
 6). It ends as succeeded when the character wakes, whether its limit came or a noise or a rule woke it early.
 Waking marks the character to think now, so a bell that should change its mind does, and one that should not
 leaves the routine's next step to run.
@@ -1014,7 +1014,7 @@ results and two devices' GPUs do not round alike. Ambient swarms, which no rule 
 | **Crossings, carrying and overlays** | Mechanisms 11, 4 and 2, from WP11: a crossing for a kind of nav link or gate and the default, a step that moves the body, pick up and put down, a held body, a routine on a character a control function moves, and an overlay with the three levels of the look, the gesture and the reach |
 | **Known targets** | Mechanisms 5, 8 and 11, from WP12: a candidate about a percept, a percept's identity while it is in the list, the step that fails as lost, a forgotten percept that ends its routine as lost, a noise that tells, and a percept of a place, which is reached |
 | **The standard order** | Mechanism 1: for each pass, the passes it must follow, what needs it, the sentence that says what goes wrong, and a game's rule tied to a pass |
-| **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary, the place of the dormant, the event that a character fell Dormant, and waits until a moment of the clock the host gives |
+| **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary, the place of the dormant, the event that a character fell Dormant, and waits until a moment of the day clock the host gives |
 | **Senses and percepts** | Mechanism 8: sight by the body or the look, hearing by kind, proximity, a sense of the game's own, the senses' own interval, how visible a target is, what a percept holds, and percepts a rule writes and forgets |
 | **Flow fields** | Mechanism 7, from WP7: goals, the ground source's nodes, edges and costs, the allowance, a change of cost, and the field a character reads with what is ahead |
 | **Rivals on a course** | Mechanism 9, from WP8: the racing line and where it comes from, the course group and its view, the course wants, a craft's pace scale and line bias, and the course answer |
@@ -1085,8 +1085,8 @@ proving ground or the game SDK, connects these:
   facing the passes worked out as its steering answer, and never as the intent its control function may write.
 - **A despawn.** The host reports a character's despawn before the entity is gone, when the rule that asked for
   it finishes, so the routine's ending runs with the character's components still there (mechanism 11).
-- **The clock.** The host gives the passes the one count a wait may last until a moment of (mechanism 6). A
-  scene with no clock gives none, and such a wait is refused when the scene is described.
+- **The day clock.** The host gives the passes the one count a wait may last until a moment of (mechanism 6). A
+  scene with no day clock gives none, and such a wait is refused when the scene is described.
 - **A sense of the game's own.** The host hands the sense pass the game's test for each kind (mechanism 8).
 - **The way a character looks**, for a sight that follows it: the host gives the sense pass the direction of the
   look the character has as world state.
@@ -1324,7 +1324,7 @@ down a contract the designs left open, or adds a word beside the ones that stand
 | The steering answer: what the passes work out for a body a control function moves, under a name of its own | [2](#2-steering) | H1 and HV. The horde report named a player's character as a full body the change that would raise its confidence most |
 | A held body: one character holds, carries or leads another's, and every ending gives it back, a despawn included | [2](#2-steering), [4](#4-smart-objects), [11](#11-routines) | H1 and HV, S7, W3 |
 | A routine on a character a control function moves | [11](#11-routines) | H1, T3 |
-| Waits until a moment of a clock the host gives. A sleep step that ends when its character wakes. A waking marks the character to think now | [6](#6-simulation-level-of-detail), [11](#11-routines) | T2, T4, C2, W4 |
+| Waits until a moment of the day clock the host gives. A sleep step that ends when its character wakes. A waking marks the character to think now | [6](#6-simulation-level-of-detail), [11](#11-routines) | T2, T4, C2, W4 |
 | Which tiers have a mind is said, and a kept-awake limit may last until a tick, so a wake holds | [6](#6-simulation-level-of-detail) | T1 in part, H8 |
 | A sense of the game's own in the sense pass. A rule that notes a percept is given its identity at once | [8](#8-senses-and-memory) | W1 and WV. The wildlife report named it the change that would raise its confidence most |
 | The course group's inputs: where the racing line comes from, a pace scale and a line bias on each craft, the room beside each neighbour, and an answer that brakes for the bend ahead | [9](#9-bots-and-rivals) | R2, R3, R7, R8 and RV. The racer's report named the first three the change that would raise its confidence most |
