@@ -1759,7 +1759,7 @@
     {
       "id": "WP42",
       "name": "The workspace type-checks on Linux and Windows again with sound in the SDK",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "The scheduled cross-target check passes as it did at 10f91fd6942f, and sound on the Mac, the simulator and Chrome behaves as WP18 left it.",
       "items": [
         {
