@@ -2382,19 +2382,19 @@
     {
       "id": "WP43",
       "name": "Distant cloud banks cost one read a sample and keep their form",
-      "status": "in_progress",
+      "status": "not_started",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
         {
           "id": "WP43.1",
           "statement": "The sky march, the local light taps and the Sun path take heaped density beyond the fine levels from sparse coarse levels of the weather volume, whose bricks are resident and filled only where a formation reaches. None of them walks formations for each sample or each ray.",
-          "ask": "In the production shaders of the sky and land march, the local light taps and the Sun path, does a sample beyond the fine levels read one page-table entry, take an empty entry as clear air, and in a resident brick take both keys in one filtered read with erosion applied at the sample? Is a brick resident only where a formation’s support with its apron reaches at a published or pending key, and does the fill write resident bricks only, from the same formations, life and keys as the fine levels? Is an entering brick filled at every held key before its page-table entry is published? Does a brick left without a slot read the next coarser level, and is it counted? Is every remaining loop over formations confined to the fill, residency, the empty-space bounds and the formation-walk diagnostic? Does the portable recipe read the same levels at the same voxel sizes? Does the `cloud heaped density reader` knob reach the shaders on every commit, with a test that fails when its formation-walk selection does not?",
+          "ask": "In the production shaders of the sky and land march, the local light taps and the Sun path, does a sample beyond the fine levels read one page-table entry, take an empty entry as clear air, and in a resident brick take both keys in one filtered read with erosion applied at the sample? Is a brick resident only where a formation\u2019s support with its apron reaches at a published or pending key, and does the fill write resident bricks only, from the same formations, life and keys as the fine levels? Is an entering brick filled at every held key before its page-table entry is published? Does a brick left without a slot read the next coarser level, and is it counted? Is every remaining loop over formations confined to the fill, residency, the empty-space bounds and the formation-walk diagnostic? Does the portable recipe read the same levels at the same voxel sizes? Does the `cloud heaped density reader` knob reach the shaders on every commit, with a test that fails when its formation-walk selection does not?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "Yes, at de1a64a87 on Metal. Beyond the fine levels, the sky and land march, local light taps and Sun path read heaped density from four coarse weather-volume levels (200x80 to 3000x500 m) that the fill writes from the same formations, life and keys; one filtered RGBA8 read returns all three key slots and erosion stays at the sample. Formation loops remain only in the fill, the empty-space bounds and the formation-walk diagnostic (quality knob 'cloud heaped density reader'). The portable buffer recipe composes the same read.wgsl; thrum-clouds tests pass, and the Chrome takes share the Metal form digest. .orchestrate/evidence/CLOUDS/WP43/README.md#wp431-production-reads-code-mac-metal-build-above, .orchestrate/evidence/CLOUDS/WP43/clouds-tests.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP43.2",
@@ -2403,8 +2403,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP43.3",
@@ -2413,34 +2413,22 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP43.4",
           "statement": "A record taken inside one run of the 2 m release window at stride two, on the build WP43.2 inspects, shows the sparse coarse levels cost less than the formation walk, and gives their fill, resident bricks and bytes.",
           "ask": "Was the record taken on the build WP43.2 inspects, by switching between the sparse coarse levels and the formation-walk selection inside one run of the release 2 m window at 67%, stride two, with WorldLight, TAAU and shadows? Does it record the reader that ran in each arm, and do the arms differ? Does it give the whole-frame medians of both arms and of clouds off, the machine load, the coarse levels\u2019 fill as mean and peak per frame over complete key cycles, and the resident bricks and bytes of the fair and the broken valley sky? Is the coarse-level arm\u2019s frame the cheaper? If the rays still cost more than 0.50 ms, does it name their largest remaining term?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "Recorded in one run per arm pair at de1a64a87 (offscreen capture timings under shared load; the attended cadence route was unavailable): coarse 30.22 ms vs formation walk 31.95 ms whole frame (clouds off 24.96 ms), trace 3.45 vs 3.49 ms; coarse fill mean 0.333 ms/frame, peak 3.52 ms over 26 key cycles; about 77 MiB added. Coarse is cheaper. Rays exceed 0.50 ms; the largest named term is erosion at the heaped sample, about 1.0 of 3.6 ms. .orchestrate/evidence/CLOUDS/WP43/WP43.4.md, .orchestrate/evidence/CLOUDS/WP43/cost/",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Valley banks soften into smooth masses, distant banks fade and low-Sun bodies speckle on Metal, regressed from WP39",
-          "item": "WP43.2",
-          "repeat": false
-        },
-        {
-          "name": "Valley banks soften into smooth masses, distant banks fade and low-Sun bodies speckle in portable Chrome, regressed from WP39",
-          "item": "WP43.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP44",
