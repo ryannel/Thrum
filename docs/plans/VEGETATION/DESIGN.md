@@ -1,6 +1,6 @@
 # A forest from the bank to the opposite ridge
 
-VEGETATION owns placement, drawing, culling, wind deformation and level selection for trees, understory and instanced living ground cover. SHOWCASE authors the clearings and sightlines. Derive candidates from the scene's stable world-space seeds, admit them where TERRAIN's planting mask and the scene's exclusion bands permit, and seat their roots on TERRAIN's authoritative height surface. A cook can do this for the fixed route. Keep the identity and wind phase of surviving candidates when a strip is cleared. Group them by cell, species and material.
+VEGETATION owns placement, drawing, culling, wind deformation and level selection for trees, understory and instanced living ground cover, including the [continuous forest floor](#a-continuous-forest-floor-wp4). SHOWCASE authors the clearings and sightlines. Derive candidates from the scene's stable world-space seeds, admit them where TERRAIN's planting mask and the scene's exclusion bands permit, and seat their roots on TERRAIN's authoritative height surface. A cook can do this for the fixed route. Keep the identity and wind phase of surviving candidates when a strip is cleared. Group them by cell, species and material.
 
 ## From planted tree to shaded crown
 
@@ -17,6 +17,48 @@ For the main camera and each requested reflected camera, test cells and instance
 WP2 uses a quiet, level basin in the vegetation proving ground for its pool view on Mac Metal and hardware Chrome. Give the mapped water one basin at a fixed level, enable scene mirrors with one active slot available, and frame a clear patch of open water from above the bank. Place an asymmetric far crown outside the main frustum where its reflection falls on that patch. For the inspected frame, identify the slot and level in the water report's `submitted_mirrors` and compare the crown on the water with the same tree drawn from that reflected eye at the same wind sample. [Water basin fixture](../../../examples/water/tests/support/mirrors.rs)
 
 For C07 motion, use the sample belonging to the image that view retained. Preserve its transforms, wind parameters, time, family pin and representation identity so the evaluator can recover the same material point. A skipped acquisition leaves that sample in place while the world advances. Pass the corresponding current and retained points to V2, or signal invalid correspondence when the prior point cannot be recovered. At a geometry-to-impostor exchange, newly visible coverage without a corresponding material point is invalid for reconstruction. [C07 render scene, views and temporal data](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4).
+
+## A continuous forest floor (WP4)
+
+WP2's ground cover is one stored instance per plant at metre spacing, which is right for ferns and leaves the
+ground between them bare. SHOWCASE WP15 took the spacing to 0.8 m, 33,259 plants, and the floor still read as two
+forms standing on soil ([run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md)). A carpet needs tens of plants a square metre near the eye
+and nothing at a hundred metres, so it cannot be a stored list for the valley.
+
+- **Cover is derived where the view is.** For the main view, derive cover for the cells within a cover radius of
+  the eye from the scene's stable world seed, the same derivation on every device, and let a cell go when it
+  leaves. Nothing is stored for the valley beyond the seed, the mask and the mix. A plant has the same position,
+  form, size, turn and wind phase each time its cell comes back.
+- **Density falls with distance, one plant at a time.** Each candidate carries a stable rank in [0, 1). It is drawn
+  while its rank is under the density at its distance from the eye, which falls from the full density underfoot to
+  zero at the cover radius. A plant leaving sinks into the ground over a band of distance, and a plant arriving
+  rises, so no row, cell edge or ring shows and nothing pops. Past the radius TERRAIN's ground carries the floor,
+  which is why FOREST-ASSETS WP7 authors the plants and the ground materials to one palette.
+- **The scene chooses the mix.** For each of TERRAIN's ground classes the scene gives the forms that grow on it
+  and their full densities, starting from the ground kit's descriptor. TERRAIN's planting weight scales the
+  density and the scene's exclusion bands clear it, as for trees. Roots sit on TERRAIN's height surface and lean
+  part-way to its normal.
+- **Ferns and shrubs stay planted.** WP2's stored ground cover keeps its identities and its place in the
+  selection, for the large forms a viewer could recognise. The carpet is the small forms between them.
+- **Wind, light and history.** The carpet samples the same committed wind and the same mask convention, with roots
+  held. It receives the Sun's shadows and the mist as the trees do. It casts into the nearest cascade only, and
+  is left out of reflected views, because a pool's mirror shows the far bank's trees and not its grass. Each is a
+  stated omission in the cost record. For C07 a plant keeps its motion while drawn and signals invalid
+  correspondence on the submission it arrives.
+- **Cost is counted before it is tuned.** The repeated work is one derivation a cell as cells come into range and
+  one instanced draw a form and cell each frame, with the cutout's overdraw. Derivation must not show as a hitch
+  on the walk. Chrome uses the same portable instanced path; a native specialisation earns its place by a measured
+  equal-look win, as for the crowns.
+
+Build and judge it in the proving ground's forest on TERRAIN WP3's valley with FOREST-ASSETS WP7's kit, walking
+from the bank up through the stand and standing still in a crosswind. The reference is Red Dead Redemption 2's
+forest floor in Tall Trees and on the Mount Shann approach: grass, fern, seedlings and litter running unbroken
+under the trunks, thinning to bare needles in deep shade, with no line where it stops.
+
+Extend the canopy cost checker with a `cover` record on both targets: the walking view on the bank and the view
+down the slope from the climb, each with cover on and off, the cells and plants drawn, the cutout overdraw, the
+slowest cell derivation and the worst frame while cells arrive. The tripwire is the one
+[canopy cost](#canopy-cost) already uses.
 
 ## Canopy cost
 

@@ -1,7 +1,6 @@
 # SHOWCASE plan
 
-WP10 supplies the retained textured exit for WP8 to review on both Mac recipes and in hardware Chrome.
-WP8 closes G7 and V1. WP12, WP13 and WP14 are parked after the exit.
+The V1 exit is closed. WP15 to WP17 build the forest valley showcase. WP12, WP13 and WP14 are parked.
 
 Use the [done-when file](DONE.json) for each package's criteria and the [module list](../ARCHITECTURE.md)
 for its interfaces. Before building, read the [mechanisms](DESIGN.md#mechanisms),
@@ -37,78 +36,30 @@ and [exact baselines](../ARCHITECTURE.md#exact-baselines). Previous decisions an
 
 [review](../../../.orchestrate/evidence/SHOWCASE/WP11-review.md)
 
-## WP10 The retained textured exit passes its layout, binding, comparison and culling checks
+## WP10 The retained textured exit passes its layout, binding, comparison and culling checks: done
 
-Resume the retained textured checkpoint on `build/showcase-960859df` at `381164862ff3`, generation 1
-of `3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08`. Carry forward the
-builder's proofs for WP10.1 and WP10.4–WP10.6. Use the successful locked Chrome retry for WP10.6.
-Verify those four items and the branch checks before handing WP10 back for merge and review.
-[Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP10-handoff.md) ·
-[Selected build's receipts](../../../.orchestrate/evidence/SHOWCASE/WP10/retained-current/README.md)
+## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written: done
 
-## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
+[review](../../../.orchestrate/evidence/SHOWCASE/WP8-review.md)
 
-Resume the unmerged `build/showcase-29afac37` checkpoint at `ccf6279a8b7a`. Its release captures
-used `6212c6c7f46a`, layout `552bb1dfb470`, flythrough `fd863ed9a176`, held day `2f36f685474d`
-and generation 1 of root `3e048177f1de58d8a1d1893bd035817be7027b18d1ea863f352450f4a7d6ef08`.
-Recover its Chrome admission/export work, route clock, TAAU edge repair, reviewed scatter and eight
-builder passes. Reconcile renderer changes with the versions landed by their owners.
-[Builder handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md) ·
-[Release build identities](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/builds.json)
-
-Two steps remain for the five open items after APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21
-and WP22, and APPLE-TILE WP18 land. Verify the integrated cook and storage allowance and run
-`THRUM_MERGE_VERIFY=1 ./dev check` before the retake.
-
-1. For WP8.1, WP8.3 and WP8.4, retake all six fixed stops on Apple Metal at headroom two, Portable
-   Metal SDR and hardware Chrome SDR. Read the actual submitted disks, night depth and the foreground
-   sphere at sunrise and twilight. Its base already intersects the terrain by 2.5 cm. Compare the
-   contact shadow and adjacent ground on the same lit receiver. If the sphere still appears to float,
-   correct the exit's authored contact cue and verify it at both stops on all three rows.
-2. For WP8.2, WP8.3 and WP8.5, review the complete T2 realtime flythrough and held day at 1× on
-   **each** release row in the WP8 sitting. Retain the full-rate dawn ridge at 345–346, dusk
-   foreground at 915–917, distant Chrome scatter near 964 and 968, and the Portable first-light
-   intervals. Join any perceived hitch to the submitted sequence, timestamps and load. The previous
-   32.8–33.2 ms Portable gaps were measured during capture with Gemini running. Use the capture-off
-   panel witnesses for claims about presentation timing.
-   [Retained stills](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md) ·
-   [Retained motion](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/motion/README.md)
-
-For the exit comparison, review the five failed Mac per-row thresholds, including the clear and hidden
-Apple sunset differences that survive comparison to the prior checkpoint. Compare the layout and each
-reviewed renderer change at matching stops. Once the full frames pass review and each moved grid has an
-explained cause, use the [WP7 refresh](DESIGN.md#the-route-check-sees-a-missing-prop) at matching identity
-and fixed thresholds. Require the cross-row comparison and separation controls to pass. Retain the
-per-row deltas and old/new hashes with the build identity for each comparison. The linked comparison records commit `ccf6279a8b7a` and the cook, native executable and Wasm hashes used for those results. An unexplained difference stays open.
-[Integrated comparison](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/exit-comparison.json)
-
-For WP8.8, identify the integrated exit build and hash its exit layout and flythrough. For each row,
-cite a culling receipt with that build identity and both hashes. Rerun the comparison on the release
-for any row without a matching receipt.
-
-| Release row | Required equality to Direct |
-|---|---|
-| Apple Metal and Portable Metal, each measured separately | Frustum, Occlusion and DirectControl match bucket-ordered Direct on every submitted exit flythrough frame. |
-| Hardware Chrome | Default, Frustum and Occlusion match Direct at all six exit flythrough checkpoints. |
-
-For each arm, including Direct, retain the manifest hash and generation reported by its draws alongside
-the equality result. Both values must match the publication pinned by the release flythrough.
-
-Carry WP8.6–WP8.10 and WP8.12–WP8.14 forward from the checkpoint at their measured revisions.
-The two qualified ordinary-window Apple takes, both full-screen and startup records, the Chrome page
-clock and the WP8.13 carry have separate receipts. Repeat a proof where integration changes the
-behaviour it qualifies. Refresh the release-specific visual digest, exit record, README and maturity
-ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 Hz remains due after V1.
-[Window pair](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/WINDOW-120.md) ·
-[Full screen and startup](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/FULLSCREEN.md)
-
-## WP18 Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome
-
-The hourly `gpu-tests` check on the main branch fails until this merges. Follow [the receiver's choice](DESIGN.md#the-receiver-chooses-whether-it-reads-the-ground-band-wp18). Declare the WP18.2 test in `water-scene` and add it to the main tier, not the merge check. WP18.2's river is the one the forest declares, without standing film; the engine fix and the test are merged at `9c5e4276c` and the check passed there.
+## WP18 Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome: done
 
 ## WP15 Explore a forest river at sunset
 
 Retain the bank and overlook takes with each viewer's resolved manifest and loaded product hashes from the same walk. [Forest design](DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17)
+
+Three sessions tuned the game's own levers and stopped on four deliveries the game only composes
+([handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)). WP15 now waits for them: TERRAIN WP3 for a riffle that breaks white and the bank and
+cliff materials, VEGETATION WP4 (on FOREST-ASSETS WP7's ground kit) for the continuous forest floor, and
+FOREST-ASSETS WP8 for crowns that hold on the climb. Resume from `build/showcase-94b2264e` at `2aaf55ede394` and
+game `3a193c1` with the handoff's tools. Move the forest manifest to the three new roots, give the carpet its mix
+for each ground class, and retake both targets; WP15.3 is proved again at the new pin.
+
+The flat low-Sun light is not a dependency, because its cause is unconfirmed. The design shades the bank and lights
+the ridge, so settle it in the composition first: hold the Sun where it still reaches the far slope, the mist and
+the upper crowns over the western ridge, and check that the forest selection requests ambient occlusion. If the
+shaded floor still reads flat on the new ground and cover, name what is missing with a frame that shows it and end
+blocked on its owner.
 
 ## WP16 Watch weather and wildlife change through a day in the forest
 

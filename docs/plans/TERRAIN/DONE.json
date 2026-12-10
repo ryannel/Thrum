@@ -143,6 +143,71 @@
       ],
       "failed_reviews": 3,
       "failed_reviews_with_repeat": 2
+    },
+    {
+      "id": "WP3",
+      "name": "Stand on a bank of litter, moss and weathered rock beside a riffle that breaks white",
+      "status": "not_started",
+      "depends_on": [
+        "FOREST-ASSETS:WP7"
+      ],
+      "quality_bar": "Red Dead Redemption 2's mountain rivers and their banks: white water strung between rocks at a riffle, dark damp cobble at the waterline, litter and moss under the trees, and fractured, lichen-streaked rock above.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "From the bank the riffle breaks white between its rocks and runs out into a dark, quiet pool; the bank is damp cobble, litter and moss, and the cliff above is weathered rock with no stretched bands.",
+          "target": "mac-metal",
+          "inspect": "Run the proving ground's forest on native Mac on the WP3 valley root with the WP2 dressing, at the held sunset and at 14 h. Inspect T2 fixed views from the bank at eye height across the riffle to the pool, turned to the soil slope and the cliff above it, and from the overlook looking down, and the realtime walk along the bank at normal size and speed. 1. Does the bank, river and cliff as a whole read as a mountain river in Red Dead Redemption 2? 2. Is there white water on the riffle's steps and round its rocks, moving downstream and thinning out into a pool with none? 3. From walking height, does every stretch of bank show more than one material, meeting in broken edges, with darker damp ground along the waterline and no flat single-colour area wider than a few metres? 4. On the cliff and the steep slope, is the rock's detail the same size as on level ground, with no streaks or bands stretched down or along the face? 5. From the overlook, is the ground free of a visible repeating pattern?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "From the bank the riffle breaks white between its rocks and runs out into a dark, quiet pool; the bank is damp cobble, litter and moss, and the cliff above is weathered rock with no stretched bands.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the proving ground's forest on hardware Chrome on the WP3 valley root with the WP2 dressing, at the held sunset and at 14 h. Inspect T2 fixed views from the bank at eye height across the riffle to the pool, turned to the soil slope and the cliff above it, and from the overlook looking down, and the realtime walk along the bank at normal size and speed. 1. Does the bank, river and cliff as a whole read as a mountain river in Red Dead Redemption 2? 2. Is there white water on the riffle's steps and round its rocks, moving downstream and thinning out into a pool with none? 3. From walking height, does every stretch of bank show more than one material, meeting in broken edges, with darker damp ground along the waterline and no flat single-colour area wider than a few metres? 4. On the cliff and the steep slope, is the rock's detail the same size as on level ground, with no streaks or bands stretched down or along the face? 5. From the overlook, is the ground free of a visible repeating pattern?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "In the river file solved on the WP3 bed, at the binding's default gauge, the chart's loss is above 40 W/m\u00b2 somewhere on every cross-section of the riffle's steps and below 24 W/m\u00b2 at every wet sample of the pool; no chart ends in a brink; and the folded-bank and waterline checks of WP2.3 pass on the new root. Guard: CPU reads of the pinned river file and valley binding.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod terrain_riffle;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^terrain_riffle::/) | test(/^terrain_bank::/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "The WP3 valley is a new C05 root beside WP2's, and a consumer of the old root loses nothing.",
+          "target": "mac-metal",
+          "ask": "Restore the WP2 root and river key from their pins. Do they still restore and match? Compare the two roots' fine heights, landmarks, both camera routes and planting mask outside the riffle reach the design names. Are they equal? At the soil slope and stony margin of WP2.4, does the new binding give the same ground class and planting weight? On Mac and on hardware Chrome, with Ground weather bound, how many sampled textures does the terrain surface bind in a stage, and is it within WebGPU's portable 16?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "The bank and ridge on native Mac have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
+          "target": "mac-metal",
+          "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP3 mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.6",
+          "statement": "The bank and ridge on hardware Chrome have load-labelled whole-frame times paired with tile counts by level, submitted triangles, material samples per shading path and uploaded bytes. Peak preload bytes are reconciled to the independently sized pinned set and staging. Missing measurements or a performance collapse fail. Record: the two route views and preload on this target.",
+          "target": "chrome-webgpu",
+          "check": "python3 .orchestrate/evidence/TERRAIN/route_cost.py check WP3 chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

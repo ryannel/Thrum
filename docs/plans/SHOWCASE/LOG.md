@@ -478,7 +478,7 @@
   any row missing a receipt for the exit build and both hashes. It names the arms compared to Direct
   on every submitted frame of each Mac recipe and at the six Chrome checkpoints, and requires the
   drawn manifest hash and generation from each arm, including Direct.
-  [WP8 handoff in the plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)
+  [WP8 handoff in the plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written-done)
 
 - 2026-12-04 WP8 resumes from the integrated checkpoint at `ccf6279a8b7a`. Its five open still and motion items wait for the lighting, presentation and exact-reference landings. The eight builder passes retain their release attribution. [Exit retake ruling](../ARCHITECTURE.md#ruling-on-the-wp8-retake)
 
@@ -527,3 +527,5 @@
   TERRAIN, RIVERS/WATERS and FOREST-ASSETS deliveries.
   [Run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md),
   [handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md).
+- 2026-12-10 Planner, unblocking SHOWCASE WP15 (`needs_dependency`): WP15 now depends on TERRAIN WP3, VEGETATION WP4 and FOREST-ASSETS WP8. Its items are unchanged. The flat low-Sun light stays with WP15 as composition until a cause is shown.
+- 2026-12-10 Planner: the plan file's notes under the Done WP10, WP8 and WP18 were removed, as a plan holds only what is left. Their resume points, retake steps and comparison rules are in git at `0e69cee0e` and in each review.

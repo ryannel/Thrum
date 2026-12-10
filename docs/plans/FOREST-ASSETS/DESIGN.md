@@ -4,7 +4,7 @@ Give the running valley a forest floor, replacement conifer crowns, understory a
 
 ## A standing queue
 
-When a builder has no eligible engine work, take the next needed asset family. First deliver the close spruce and distinct mid-distance crown blocking the walking stand (WP4). The standing queue continues with the CC0 bank kit (WP1), the shoulder fir revision for the backlit walk (WP5), the full trail-to-skyline plant family (WP2), a deer and a suitable bird (WP3), then the gaits and activities a herd and a flock need (WP6), once FAUNA WP3 may build. The library already has 42 tree forms, 28 understory forms and authored wind loops. Inspect those as inputs. Its coastal and garden wildlife supplies possible bird source material. The forest mammal is missing. Use material, species, life stage, silhouette and camera distance to select a small coherent set. One accepted tree shown in several real views is worth more than a catalogue of unreviewed variants.
+When a builder has no eligible engine work, take the next needed asset family. First deliver the close spruce and distinct mid-distance crown blocking the walking stand (WP4). The standing queue continues with the CC0 bank kit (WP1), the shoulder fir revision for the backlit walk (WP5), the full trail-to-skyline plant family (WP2), a deer and a suitable bird (WP3), then the gaits and activities a herd and a flock need (WP6), once FAUNA WP3 may build. SHOWCASE WP15 named two more, which gate it: the ground kit (WP7) and close crowns for the climb (WP8). The library already has 42 tree forms, 28 understory forms and authored wind loops. Inspect those as inputs. Its coastal and garden wildlife supplies possible bird source material. The forest mammal is missing. Use material, species, life stage, silhouette and camera distance to select a small coherent set. One accepted tree shown in several real views is worth more than a catalogue of unreviewed variants.
 
 Deliver the rock and deadwood at authored size in metres, Y up, with the intended ground-contact plane at local y = 0. Record that convention with the pinned kit. Both the proving ground and TERRAIN can seat either prop at unit scale by aligning its contact plane to the bank surface at the placement point. Judge the cleanly staged kit placed this way at walking distance in morning and grazing light.
 
@@ -23,6 +23,59 @@ For each form, derive the comparable opaque geometry and tightly clipped, covera
 ### Shoulder fir on the backlit walk (WP5)
 
 In the retained grove the same shallow tiers appeared in opaque geometry and cutouts on the turn. Changing haze separated the trees in colour but weakened the ground shadows. Shape the shoulder fir’s middle and lower boughs in depth so that projecting shoots cross the foliage behind them in motion and the overlap still reads when the camera stops. Use the existing draw and cutout material. The accepted spruce, planting roots, camera and evening light anchor the comparison. Judge the fir as part of the stand on Mac Metal and hardware Chrome. The earlier WP4 walking publication and WP2 plant family each retain their own pins and restore paths. WP5 hands the revised walking publication to VEGETATION under the same plant weights and recovery contract. [Grove comparison](../../../.orchestrate/evidence/VEGETATION/WP1/backlit-grove-open-34c61cd0c/inspection.md)
+
+## Ground kit (WP7)
+
+SHOWCASE WP15's forest floor is one orange soil with two plant forms standing apart on it
+([run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md)). WP7 delivers what the ground and its cover are made of, as one kit authored
+together so that a plant's colour at its root is the colour of the material under it. TERRAIN WP3 draws the
+materials and VEGETATION WP4 the plants.
+
+- **Ground materials.** Needle litter with twigs and cones, moss, damp soil, river cobble, weathered granite face
+  and scree. Each tiles without a visible repeat over 8 m, carries base colour, normal and roughness at a recorded
+  size in metres per repeat of at most 2 mm a texel, and a height channel for blending. The granite and scree
+  must hold up on a vertical face as well as on the level.
+- **Cover forms.** At least three grass clumps of different height and habit, a low herb or moss cushion, a
+  bilberry-like shrub, a conifer seedling, and loose twig and cone litter, beside the woodland fern WP2 delivered.
+  Each is a low mesh that reads from above as well as from the side, with the family's
+  [branch weights](#plant-family-format) in its paired mask and zero weight at the root.
+- **The kit's descriptor.** For each material its products and size per repeat; for each form its mesh, mask,
+  footprint radius and height in metres, the materials it belongs on, and the density per square metre at which it
+  was auditioned. VEGETATION and the scene read the densities as a starting point, not a rule.
+
+Prefer CC0 scans for the materials and the library's 28 understory forms and Blender for the cover. The
+[rights and recovery rules](#exact-pins-rights-and-recovery) apply to every input.
+
+Audition it in the proving ground on both targets as one hand-placed patch of forest floor, about 12 m across,
+with each material and every form at its auditioned density, a kit rock and a trunk in it, in morning and grazing
+light and from standing height looking down and along. The existing foliage batches draw a patch this size; the
+running carpet is VEGETATION WP4's. The reference is Red Dead Redemption 2's forest floor in Tall Trees and on the
+Mount Shann approach.
+
+## Close crowns on the climb (WP8)
+
+The WP2 family's near representation is the cutout pair, one clipped shoot to a card. From the walking stand's
+distance it passed. On SHOWCASE WP15's climb the camera passes within a few metres of a crown and looks along the
+boughs, and the cards read as flat fans of one green. WP8 revises the family's two crowns for that distance and
+keeps everything farther out.
+
+The crown must hold between 2 m and 15 m, from below, alongside and looking down a bough: needles with depth
+across a shoot, no shoot that turns edge-on into a line, and tone that varies from the shaded interior to the
+lighter tips. How is the builder's choice among what the [walking-height delivery](#walking-height-crown-delivery)
+already holds and the draw already takes: the needle geometry as a near tier cut to what a few close trees can
+afford, shoots crossed or cupped so none is one plane, normals shaped round the bough, and the baked shelter
+carried further. A material that lights needles through their thickness stays VEGETATION's, as that section says;
+propose it in the log if the audition shows it is what is missing.
+
+Deliver it as a new family root in the [plant family format](#plant-family-format), with the reduced meshes, both
+atlases and the view table baked again from the revised masters wherever the silhouette changed, so the handoff
+from near crown to reduced mesh to far view holds as VEGETATION WP2 proved it. The WP2 root stays restorable and
+its consumers keep it until they move. Triangle counts and cutout coverage for each tier go in the pins, because
+VEGETATION's canopy cost reads them.
+
+Audition it in the proving ground's forest on the climb, on both targets, at the held sunset and with the Sun
+overhead, passing a spruce and a fir at 2 to 4 m and looking up through them, then backing away through each
+handoff. The reference is the on-foot approach to Mount Shann.
 
 ## Sources and tools
 

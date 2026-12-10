@@ -73,3 +73,4 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   slot 0 at 1.44 m on both targets. [Inspection](../../../.orchestrate/evidence/VEGETATION/WP2/inspection.md) ·
   [Ridge cost](../../../.orchestrate/evidence/VEGETATION/WP2/wp2-7-ridge-cost.md) ·
   [Ridge record](../../../.orchestrate/evidence/VEGETATION/WP2/ridge.json)
+- 2026-12-10 Planner, unblocking SHOWCASE WP15 (`needs_dependency`): added WP4, the continuous forest floor: cover derived for the cells round the eye from the world seed, thinned one plant at a time by a stable rank, with the scene choosing the mix for each ground class. WP2's stored ferns stay. Depends on FOREST-ASSETS WP7 and TERRAIN WP3.

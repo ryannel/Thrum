@@ -20,6 +20,14 @@ Deliver one versioned walking publication per target containing the accepted WP4
 
 ## WP3 See a deer and bird move under the valley light
 
+## WP7 Look down at a forest floor of litter, moss, grass and seedlings
+
+SHOWCASE WP15 is blocked on this through TERRAIN WP3 and VEGETATION WP4, so it comes before any other queued family. [Ground kit](DESIGN.md#ground-kit-wp7) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
+
+## WP8 Pass under a spruce and a fir on the climb and see boughs, not cards
+
+SHOWCASE WP15 is blocked on this. It needs nothing from WP7 and can build beside it. Start from the climb frames in the [WP15 takes](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md), ticks 800 to 1350, which show the defect. [Close crowns on the climb](DESIGN.md#close-crowns-on-the-climb-wp8)
+
 ## WP6 See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light
 
 Parked with [track 10](../ARCHITECTURE.md#track-10-game-ai) until the owner approves its design. It extends

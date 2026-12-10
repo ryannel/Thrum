@@ -992,7 +992,7 @@ shadow, EDR and numbered-window landings. WP8.1–WP8.5 remain open. The
 low-Sun and Chrome temporal work with their producers and the exact references with APPLE-TILE.
 On those shipping defaults, SHOWCASE owns the apparent contact of the grounded foreground sphere at
 sunrise and twilight and the full six-stop and 1× route judgements on all three rows. Use the
-[WP8 plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written)
+[WP8 plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written-done)
 for the retained release identities, thresholded comparison and the proof carried at its original revision.
 
 ### The exit record

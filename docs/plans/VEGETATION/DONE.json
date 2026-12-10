@@ -153,6 +153,56 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "Walk an unbroken forest floor that thins away without an edge",
+      "status": "not_started",
+      "depends_on": [
+        "FOREST-ASSETS:WP7",
+        "TERRAIN:WP3"
+      ],
+      "quality_bar": "Red Dead Redemption 2's forest floor in Tall Trees and on the Mount Shann approach: grass, fern, seedlings and litter running unbroken under the trunks, with no line where it stops.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "Walking from the bank up through the stand, grass, seedlings, herbs and litter cover the forest floor without a gap underfoot and thin away ahead with no edge, and they move in the wind with their roots held.",
+          "target": "mac-metal",
+          "inspect": "Run the proving ground's forest on native Mac on the TERRAIN WP3 valley with the FOREST-ASSETS WP7 kit. Inspect T2 fixed views at standing height on the bank, inside the stand and looking down the slope from the climb, and the realtime walk between them in still air and in a steady crosswind at normal size and speed. 1. Does the forest floor as a whole read as the floor in Tall Trees or on the Mount Shann approach in Red Dead Redemption 2? 2. Within 10 m of the eye, wherever planting is permitted, is the ground covered by at least three intermixed forms, with no patch of bare soil wider than a stride except where the scene thins it in deep shade? 3. Looking ahead and walking forward, is there no line, ring or cell edge where the cover stops, and does no plant pop in or out? 4. In the crosswind, do the tips bend downwind with roots held, without shimmer or crawling at the far edge? 5. Do the WP2 ferns still stand where they stood, among the new cover?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "Walking from the bank up through the stand, grass, seedlings, herbs and litter cover the forest floor without a gap underfoot and thin away ahead with no edge, and they move in the wind with their roots held.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the proving ground's forest on hardware Chrome on the TERRAIN WP3 valley with the FOREST-ASSETS WP7 kit. Inspect T2 fixed views at standing height on the bank, inside the stand and looking down the slope from the climb, and the realtime walk between them in still air and in a steady crosswind at normal size and speed. 1. Does the forest floor as a whole read as the floor in Tall Trees or on the Mount Shann approach in Red Dead Redemption 2? 2. Within 10 m of the eye, wherever planting is permitted, is the ground covered by at least three intermixed forms, with no patch of bare soil wider than a stride except where the scene thins it in deep shade? 3. Looking ahead and walking forward, is there no line, ring or cell edge where the cover stops, and does no plant pop in or out? 4. In the crosswind, do the tips bend downwind with roots held, without shimmer or crawling at the far edge? 5. Do the WP2 ferns still stand where they stood, among the new cover?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "The carpet is derived from the world seed, the planting mask, the exclusion bands and the scene's mix alone, and a plant is the same plant whenever its cell returns.",
+          "target": "mac-metal",
+          "ask": "At a fixed eye, record five identified carpet plants: position, form, size, turn and wind phase. Walk until their cell is released, return, and compare. Are all five unchanged? Clear a strip in the terrain planting mask and an adjoining strip with a scene exclusion band, with the seed and heights kept. Is the carpet gone from both strips, and are five plants outside them unchanged? Set one ground class's mix to a single form and confirm only that class changes. On the submission a plant first appears, does reconstruction receive invalid correspondence for it, and valid motion on the next?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "Mac Metal and hardware Chrome each record the bank view and the view down the slope with the carpet on and off: viewport and host load, cells and plants drawn, cutout overdraw, the slowest cell derivation, the worst frame while cells arrive on the walk, and whole-frame time. The record states that the carpet casts into the nearest cascade only and is absent from reflected views. A missing measurement or a performance collapse fails.",
+          "target": "mac-metal",
+          "check": "python3 .orchestrate/evidence/VEGETATION/check_canopy_cost.py cover",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

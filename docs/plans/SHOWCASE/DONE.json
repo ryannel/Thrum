@@ -799,7 +799,10 @@
       "depends_on": [
         "GAME-SPLIT:WP4",
         "VEGETATION:WP2",
-        "TERRAIN:WP2"
+        "TERRAIN:WP2",
+        "TERRAIN:WP3",
+        "VEGETATION:WP4",
+        "FOREST-ASSETS:WP8"
       ],
       "quality_bar": "The sunset walk has the natural light of Red Dead Redemption 2's mountain forests and the layered slopes of Horizon Forbidden West. Flowing water, stable crowns and ridges seen through mist hold together at walking speed.",
       "items": [

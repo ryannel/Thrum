@@ -13,3 +13,7 @@ Resume from `build/vegetation-75c760b1` at `34c61cd0c62e`. Keep the grove, roote
 Once FOREST-ASSETS WP5 passes, bind its accepted walking publication for each target, including the WP4 spruce and revised shoulder fir. Use that target’s exact pin in the capture and cost checker. Reinspect the turn and held view, root motion and ground shadows. Freeze the accepted publication, compiled plantings and target builds for all four takes per target. Measure the prepared geometry, cutout and off arms sequentially under the short foreground `lock quiet` reservation. WP1.3 reads the fresh matched production record. Keep the prior measurements as history.
 
 ## WP2 Travel from the forest floor to an unbroken distant canopy
+
+## WP4 Walk an unbroken forest floor that thins away without an edge
+
+SHOWCASE WP15 is blocked on this. [A continuous forest floor](DESIGN.md#a-continuous-forest-floor-wp4) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
