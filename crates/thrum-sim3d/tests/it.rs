@@ -10,6 +10,7 @@ mod fixed_ground;
 mod fixed_queries;
 mod fixed_sources;
 mod fixed_support;
+mod fixed_visit;
 mod index_cases;
 mod index_domain;
 mod move_bounds;

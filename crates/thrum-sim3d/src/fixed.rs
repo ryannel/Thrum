@@ -27,6 +27,25 @@ pub struct PrimitiveId {
     pub triangle: Option<usize>,
 }
 
+/// A primitive of the fixed level as it was placed, given by
+/// [`FixedLevel::visit_primitives`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FixedPrimitive {
+    /// A placed mesh triangle.
+    Triangle([Vector3; 3]),
+    /// One cell of a heightfield, with corners at local (x, z) offsets
+    /// (0, 0), (0, 1), (1, 1) and (1, 0). It is the triangles (00, 01, 11) and
+    /// (00, 11, 10).
+    TerrainCell([Vector3; 4]),
+    /// A solid oriented box.
+    Box {
+        /// Box centre.
+        center: Vector3,
+        /// Half-edge vectors.
+        half_edges: [Vector3; 3],
+    },
+}
+
 /// A primitive overlapping the query shape.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FixedNeighbor {
@@ -183,6 +202,38 @@ impl FixedLevel {
                 hit(FixedHit { id, hit: contact });
             }
         })
+    }
+
+    /// Pieces in recipe order.
+    #[must_use]
+    pub fn pieces(&self) -> &[Piece] {
+        &self.pieces
+    }
+
+    /// Give every primitive on the selected layers whose own bounds reach the
+    /// closed box from `min` to `max`, once each, in the index's fixed order.
+    ///
+    /// A primitive's bounds are tested as they are, on all three axes and with
+    /// no tolerance. A terrain cell's identity is its first triangle's ID.
+    pub fn visit_primitives(
+        &self,
+        min: Vector3,
+        max: Vector3,
+        layers: u64,
+        mut visit: impl FnMut(PrimitiveId, FixedPrimitive),
+    ) {
+        let query = Bounds { min, max };
+        if layers == 0 {
+            return;
+        }
+        self.tree.visit(query, |piece| {
+            let candidate = &self.pieces[piece];
+            if candidate.selected(layers) {
+                candidate.visit_exact(query, |triangle, primitive| {
+                    visit(PrimitiveId { piece, triangle }, primitive);
+                });
+            }
+        });
     }
 
     pub(crate) fn visit(

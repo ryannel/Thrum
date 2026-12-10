@@ -14,8 +14,8 @@ mod tree;
 mod vector;
 
 pub use fixed::{
-    FixedHit, FixedLevel, FixedNeighbor, Heightfield, MeshPlacement, MeshSource, Piece,
-    PieceBuilder, PrimitiveId, SourceError,
+    FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, Heightfield, MeshPlacement, MeshSource,
+    Piece, PieceBuilder, PrimitiveId, SourceError,
 };
 pub use index::{
     BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,

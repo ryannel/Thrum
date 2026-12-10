@@ -68,6 +68,11 @@ impl Bounds {
         (self.min + self.max) / n(2)
     }
 
+    /// Closed overlap on all three axes, with no tolerance.
+    pub(crate) fn reaches(self, query: Self) -> bool {
+        self.intersects(query)
+    }
+
     fn intersects(self, query: Self) -> bool {
         self.min.x <= query.max.x
             && self.max.x >= query.min.x

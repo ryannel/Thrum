@@ -144,6 +144,32 @@ impl Heightfield {
         }
     }
 
+    /// Give each cell whose own bounds reach the query, with its first
+    /// triangle's ID and corners (00, 01, 11, 10).
+    pub(super) fn visit_cells(&self, query: Bounds, mut visit: impl FnMut(usize, [Vector3; 4])) {
+        let padded = query.padded();
+        let x_cells = self.cells(self.width, self.origin.x, padded.min.x, padded.max.x);
+        let z_cells = self.cells(self.depth, self.origin.z, padded.min.z, padded.max.z);
+        for z in z_cells {
+            for x in x_cells.clone() {
+                let corners = [
+                    self.corner(x, z),
+                    self.corner(x, z + 1),
+                    self.corner(x + 1, z + 1),
+                    self.corner(x + 1, z),
+                ];
+                let bounds = corners[1..]
+                    .iter()
+                    .fold(Bounds::point(corners[0]), |bounds, &corner| {
+                        bounds.union(Bounds::point(corner))
+                    });
+                if bounds.reaches(query) {
+                    visit(2 * (index(z) * index(self.width - 1) + index(x)), corners);
+                }
+            }
+        }
+    }
+
     fn cell(&self, x: i32, z: i32) -> [[Vector3; 3]; 2] {
         let a = self.corner(x, z);
         let b = self.corner(x, z + 1);

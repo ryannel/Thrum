@@ -6,7 +6,7 @@ use crate::{
     tree::{Bounds, Tree},
 };
 
-use super::{Heightfield, MeshSource, SourceError};
+use super::{FixedPrimitive, Heightfield, MeshSource, SourceError};
 
 /// A mesh placement in profile coordinates. The axes can include scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -154,8 +154,52 @@ fn layer_bit(layer: u8) -> Result<u64, SourceError> {
 }
 
 impl Piece {
+    /// World bounds of every primitive of the piece, as lowest and highest corners.
+    #[must_use]
+    pub fn world_bounds(&self) -> (Vector3, Vector3) {
+        (self.0.bounds.min, self.0.bounds.max)
+    }
+
+    /// The piece's collision layer, from 0 through 63.
+    #[must_use]
+    pub fn layer(&self) -> u8 {
+        u8::try_from(self.0.layer.trailing_zeros())
+            .unwrap_or_else(|_| unreachable!("one layer bit"))
+    }
+
     pub(super) fn bounds(&self) -> Bounds {
         self.0.bounds
+    }
+
+    pub(super) fn visit_exact(
+        &self,
+        query: Bounds,
+        mut primitive: impl FnMut(Option<usize>, FixedPrimitive),
+    ) {
+        match &self.0.geometry {
+            Geometry::Mesh { triangles, tree } => {
+                tree.visit(query, |id| {
+                    let shape = triangles[id];
+                    if Bounds::shape(shape).reaches(query)
+                        && let Shape::Triangle { corners } = shape
+                    {
+                        primitive(Some(id), FixedPrimitive::Triangle(corners));
+                    }
+                });
+            }
+            Geometry::Heightfield(field) => {
+                field.visit_cells(query, |id, corners| {
+                    primitive(Some(id), FixedPrimitive::TerrainCell(corners));
+                });
+            }
+            Geometry::Box(shape) => {
+                if Bounds::shape(*shape).reaches(query)
+                    && let Shape::Cuboid { center, half_edges } = *shape
+                {
+                    primitive(None, FixedPrimitive::Box { center, half_edges });
+                }
+            }
+        }
     }
 
     pub(super) fn selected(&self, layers: u64) -> bool {
