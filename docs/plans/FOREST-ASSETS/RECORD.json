@@ -21,7 +21,10 @@
       "output": 3710,
       "turns": 1
     },
-    "at": "2026-12-06T23:44:11Z"
+    "at": "2026-12-06T23:44:11Z",
+    "items_owed": [
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -600,6 +603,16 @@
         "checked": "17efa7cf2f866a09683778545d1c5ac8ccc7147d",
         "at": "2026-12-07T08:01:35Z"
       }
+    },
+    "WP6": {
+      "definitions": "4cc69080c2aac388e5dd67cf460b79aec985bf51461ff24011f25b64300b9993",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module FAUNA, up to WP3: write their items in its done-when file. Its plan names them alr",
+        "at": "2026-12-10T05:50:28Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -638,11 +651,15 @@
     {
       "task": "VEGETATION WP1 needs something no plan provides yet. The builder wrote: FOREST-ASSETS needs to deliver an accepted shoulder fir with deeper, irregular boughs and matching geometry, cutout and wind-mask pins for both targets. The builder's handoff, .orchestrate/evidence/VEGETATION/WP1-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/vegetation-75c760b1 at 34c61cd0c62e, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP VEGETATION WP1: builder: <where the plan provides it>`. Lead direction: give FOREST-ASSETS a bounded work package for the improved shoulder fir, with items judged at the plausible shipped-game bar in play, and make VEGETATION WP1 depend on it rather than wait open-ended. Keep the rest of VEGETATION WP1 moving where it doesn't need the new fir.",
       "at": "2026-12-06T22:10:39Z"
+    },
+    {
+      "task": "Plan the next work packages of module FAUNA, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it\n\nA planner limited to FAUNA stopped. The end of its report:\nit.\n- **WP3's dependencies are out of date.** The plan note lists NAVIGATION WP2, NPC WP3 to WP5 and ANIMATION WP2. It also needs ANIMATION WP8 (the drink as an activity, the perched bird's held support) and the new FOREST-ASSETS package; NPC WP3 already brings NAVIGATION WP2 and WP7.\n- **The module list needs the same change.** FAUNA's `Needs` cell in the table and its row in the forest interfaces table still describe the old boundary.\n- **The bird stays on activity clips.** ANIMATION WP5 (flap, glide and bank from flight) is \"on request\", so the flock plays flap and glide as activities unless WP5 is pulled in.\n- **No earlier answers to plan against.** The settings have no `References:` line and FAUNA's record holds no User Feedback. The only standing choice is the assumption that a deer and a bird are the forest's first animals.\n- **`DESIGN.md` must be rewritten in the same pass.** After WP3, FAUNA keeps only the species, the day's activities, the herd and flock make-up, and where the bank spots, perches and cover are. The skeletal path sections move to ANIMATION, and the WP2 scene code WP3 retires is the waypoint rule, `LimbReach` use and `FaunaFeed` in `examples/v1-game/src/fauna.rs`.\n\nBLOCKED: needs FOREST-ASSETS's files \u2014 a new FOREST-ASSETS work package delivering the deer's second travelling gait, named hooves and activity clips (and the hawk's activity clips) as listed above, for FAUNA WP3 to depend on; FAUNA WP3 also still waits for the owner's approval of track 10.",
+      "at": "2026-12-10T05:50:28Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-06T22:10:39Z"
+    "host": "claude",
+    "at": "2026-12-10T05:50:28Z"
   },
   "design_history": [
     {

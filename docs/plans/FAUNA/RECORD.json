@@ -21,7 +21,10 @@
       "cost_usd": 0.469708,
       "turns": 1
     },
-    "at": "2026-12-09T23:22:36Z"
+    "at": "2026-12-09T23:22:36Z",
+    "items_owed": [
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -415,6 +418,16 @@
         "checked": "e11c7e9758308d2197f3f2a9d6c81208c8f04b11",
         "at": "2026-12-10T00:01:17Z"
       }
+    },
+    "WP3": {
+      "definitions": "3f20ff694c60fa7d6eb80d281eff1c8084e811adf967a41a47686e207c2f04e5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module FAUNA, up to WP3: write their items in its done-when file. Its plan names them alr",
+        "at": "2026-12-10T05:50:28Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -433,11 +446,15 @@
     {
       "task": "Main check cross-target fails on ee250c4be (x86_64-pc-windows-msvc): examples/v1-game/src/content.rs:690 calls GameWorld::attach_fauna, but that method in examples/v1-game/src/host/world.rs:312 sits in an impl gated #[cfg(all(feature = \"proving\", any(target_os = \"macos\", target_arch = \"wasm32\")))]. Introduced by FAUNA WP2 (4ee7fa28d). Log: .git/orchestrate/main-checks/cross-target/logs/20261209-235410-ee250c4be484-9616-609.stderr. Make the call site and the method agree on targets so Linux and Windows cross-target checks build; prove with the cross-target check.",
       "at": "2026-12-09T23:03:18Z"
+    },
+    {
+      "task": "Plan the next work packages of module FAUNA, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it\n\nA planner limited to FAUNA stopped. The end of its report:\nit.\n- **WP3's dependencies are out of date.** The plan note lists NAVIGATION WP2, NPC WP3 to WP5 and ANIMATION WP2. It also needs ANIMATION WP8 (the drink as an activity, the perched bird's held support) and the new FOREST-ASSETS package; NPC WP3 already brings NAVIGATION WP2 and WP7.\n- **The module list needs the same change.** FAUNA's `Needs` cell in the table and its row in the forest interfaces table still describe the old boundary.\n- **The bird stays on activity clips.** ANIMATION WP5 (flap, glide and bank from flight) is \"on request\", so the flock plays flap and glide as activities unless WP5 is pulled in.\n- **No earlier answers to plan against.** The settings have no `References:` line and FAUNA's record holds no User Feedback. The only standing choice is the assumption that a deer and a bird are the forest's first animals.\n- **`DESIGN.md` must be rewritten in the same pass.** After WP3, FAUNA keeps only the species, the day's activities, the herd and flock make-up, and where the bank spots, perches and cover are. The skeletal path sections move to ANIMATION, and the WP2 scene code WP3 retires is the waypoint rule, `LimbReach` use and `FaunaFeed` in `examples/v1-game/src/fauna.rs`.\n\nBLOCKED: needs FOREST-ASSETS's files \u2014 a new FOREST-ASSETS work package delivering the deer's second travelling gait, named hooves and activity clips (and the hawk's activity clips) as listed above, for FAUNA WP3 to depend on; FAUNA WP3 also still waits for the owner's approval of track 10.",
+      "at": "2026-12-10T05:50:28Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T23:03:18Z"
+    "at": "2026-12-10T05:50:28Z"
   },
   "design_history": [
     {
