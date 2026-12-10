@@ -1705,8 +1705,8 @@
           "statement": "In headless tests, an action map binding Stick, Axis and Button to keys and to Pad controls delivers the same values to rules from scripted pad state as from keys; a trigger presses its Button past half travel and fills an Axis by its travel; a pause menu in TestScreen navigates with D-pad and left stick, activates with south and closes with east while the hero's walk stick is suppressed under the modal; my_input.device() and ui.prompt switch between key and pad on input; Bindings::listen and rebind remap a pad button and keep it across a restart; sensitivity(.., 1.4) and invert_x on a Heading turn the angle rules read 1.4 times as far and the opposite way for identical scripted right-stick and mouse movement, each kept across a restart; Rumble is a valid frame parameter and a no-op with no pad; and a game built with thrum-engine's default features off has no pad dependency in its closure. Guard: merge-tier CPU pad, modal, remap, heading and closure tests.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^pad_input::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^feature_closure::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP15/wp15.1-tests.log (7 pad_input + 4 feature_closure tests pass on mac-metal; ./dev check passes: dev-check.log)"
         },
         {
           "id": "WP15.2",
@@ -1715,8 +1715,8 @@
           "lock": "gpu",
           "inspect": "First, of the whole: would the controller prompts, modal focus states and device switching on the Mac pass in a shipped game such as Hades or Celeste? 1. Does ui.prompt switch cleanly from the keyboard label after a key press to a clear, legible pad button glyph after a pad press? 2. While the pause menu is open, is the focused item unmistakable as D-pad and stick step through it, and does the hero stay still behind the menu? 3. Does the remap screen show its listening state and display the newly bound pad glyph before and after restarting the game?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP15/mac/mac-pad-summary.json, mac/{fixed-first,fixed-restart,realtime-first}/ pad traces and T2 frames; inspect review WP15.2-inspect.md",
           "verdict": "",
           "review": ""
         },
@@ -1727,8 +1727,8 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the controller prompts, modal focus and remap flow in Chrome pass against Hades or Celeste? 1. Does ui.prompt swap cleanly between keyboard text and the pad glyph in the rendered HUD and menu? 2. Do D-pad/stick navigation, south activation and east cancel work cleanly with the hero held still under the pause modal, and does the rebound pad glyph persist after reloading the page?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP15/chrome/chrome-pad-summary.json, chrome-pad-run.json and T2/DOM captures",
           "verdict": "",
           "review": ""
         }

@@ -1670,3 +1670,17 @@
   [Fixes and evidence](../../../.orchestrate/evidence/GAME-SDK/WP7/WP7.2-review-fixes.md)
 - 2026-12-09 Owner, as the lead's brief for the game AI dogfood round quotes: "we don't need to plan every feature, but we need to have the right base design and know how to expand it cleanly to fill in the features we know we will need later". And the lead's task: dogfood the game AI plan across several kinds of game "so the SDK base design is solid and expands cleanly, without planning every feature".
 - 2026-12-09 Design revised from six dogfood games written against this design and the NAVIGATION, NPC and ANIMATION designs (`tmp/sdk-dogfood-ai/` in the main checkout). [What the game AI round found](DESIGN.md#what-the-game-ai-round-found) names the finding each change answers. The SDK's game AI names are chosen, so WP35 no longer chooses them: the extension map's navigation and skeletal animation entries were rewritten and non-player characters, driven characters with moves resolved together, and solid entities are new entries, with two rows in the smaller entries (a save that keeps entity references and the engine's AI state, and `Random::for_entity` in any rule). A world keeps four seats: an AI rival is a driven character and not a seat. No name or invariant of the core changes. WP35 was renamed and WP36 to WP39 are new headings, all without items until the owner approves track 10. No item of any work package changed, WP7's included. The design's hash changed, so it is owed a design review.
+- 2026-12-10 Built `WP15`: gamepad play on the Mac (GameController through `thrum-app`'s `gamepad` feature) and in
+  Chrome (`navigator.getGamepads`, `dual-rumble`). Verified on `mac-metal`:
+  - The headless pad, modal, remap, heading and closure tests pass.
+  - A Mac fixed capture (first run and restart) shows the `Space`→`A` prompt swap, D-pad and stick focus through the
+    pause menu with the hero held still, the listening remap with `Y` kept across a restart, and a 30° stick turn
+    becoming −42° under 1.4 inverted.
+  - Rumble pulses reach the pad sink.
+
+  Verified on `chrome-webgpu`: the same script gives the same values, the settings are kept across a reload, and a
+  jump with no pad sends no rumble.
+
+  Inferred, not shown: the Mac realtime capture checks only the coarse route (prompt, jumps, throttle, menu, rumble),
+  because real pacing decouples pad reads from drawn pictures. A real controller's haptics were not felt; the proof
+  pads are scripted. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP15/WP15.2-inspect.md)
