@@ -1,8 +1,10 @@
 //! The Mac's and iPhone's output: AUDIO's Apple unit, audible or silenced with a tap.
 //!
 //! `THRUM_SOUND_TAP=<file>` silences the output and keeps its first frames (`THRUM_SOUND_TAP_SECONDS`,
-//! 60 by default). The game writes them, with the mix's record, whenever `<file>.request` appears,
-//! so a proof can read what a live shell sent to its device without hearing it.
+//! 60 by default). Whenever `<file>.request` appears the game writes the tap's last frames, as many
+//! seconds as the request holds or all of them, to `<file>` as little-endian stereo `f32`, and
+//! `{"tapped": frames, "record": ..}` with the mix's record to `<file>.json`, so a proof can read what
+//! a live shell sent to its device without hearing it.
 
 use std::{
     path::{Path, PathBuf},
@@ -86,13 +88,13 @@ fn serve(mut output: AppleOutput, tap: Option<&Path>, stop: &AtomicBool, record:
         output.service().ok();
         if let Some(tap) = tap {
             let request = tap.with_extension("request");
-            if request.exists() {
+            if let Ok(seconds) = std::fs::read_to_string(&request) {
                 drop(std::fs::remove_file(&request));
                 let record = record
                     .lock()
                     .map(|record| record.clone())
                     .unwrap_or_default();
-                write(&output, tap, &record);
+                write(&output, tap, &record, seconds.trim().parse::<f64>().ok());
             }
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -100,15 +102,28 @@ fn serve(mut output: AppleOutput, tap: Option<&Path>, stop: &AtomicBool, record:
     output.close();
 }
 
-fn write(output: &AppleOutput, path: &Path, record: &str) {
+fn write(output: &AppleOutput, path: &Path, record: &str, seconds: Option<f64>) {
     let Some(tap) = output.tap() else {
         return;
     };
-    let mut bytes = Vec::with_capacity(tap.samples.len() * 4);
-    for sample in &tap.samples {
+    let tapped = tap.samples.len() / 2;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a proof's request is a few seconds"
+    )]
+    let kept = seconds.map_or(tapped, |seconds| {
+        ((seconds.max(0.0) * f64::from(thrum_audio::SAMPLE_RATE)) as usize).min(tapped)
+    });
+    let mut bytes = Vec::with_capacity(kept * 8);
+    for sample in &tap.samples[(tapped - kept) * 2..] {
         bytes.extend_from_slice(&sample.to_le_bytes());
     }
-    drop(std::fs::write(path.with_extension("json"), record));
+    let record = if record.is_empty() { "null" } else { record };
+    drop(std::fs::write(
+        path.with_extension("json"),
+        format!("{{\"tapped\":{tapped},\"record\":{record}}}"),
+    ));
     let partial = path.with_extension("partial");
     if std::fs::write(&partial, bytes).is_ok() {
         drop(std::fs::rename(&partial, path));

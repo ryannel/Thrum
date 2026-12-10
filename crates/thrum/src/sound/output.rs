@@ -129,6 +129,14 @@ pub(crate) struct Output {
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
+/// This process, so a proof can tell a rebuilt game's record from the old one's; a page has none.
+fn process() -> u32 {
+    #[cfg(target_arch = "wasm32")]
+    return 0;
+    #[cfg(not(target_arch = "wasm32"))]
+    std::process::id()
+}
+
 /// How long the game's thread spent between pictures and receiving products, for a proof's tripwire.
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 use web_time::Instant;
@@ -312,7 +320,7 @@ impl Output {
                 "\"music_position\":{},\"frames\":{},\"clipped_frames\":{},\"sounds\":{:?},",
                 "\"volumes\":{:?},\"longest_gap_ms\":{},\"longest_receive_ms\":{},\"findings\":{:?}}}"
             ),
-            std::process::id(),
+            process(),
             heard.started,
             heard.limited,
             heard.voices,
