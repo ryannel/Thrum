@@ -659,6 +659,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP4.9",
+          "statement": "A rule reaches the choice and the spots directly, on the fixtures of WP4.1 and WP4.3. A character a rule marks to think now is scored at its next think pass whatever its turn, with the record's reason an event, whether the rule stands above the think pass or below it in the written order, and the mark is in the encoded state until that pass. Closing an owner's spots by a tag ends the claims on that owner's spots that carry the tag, with an event for each holder, and a find offers none of them; the owner's spots without the tag stay claimed and offered. Opening them by the tag offers them again. Guard: the rule reach tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^rule_reach::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -942,6 +964,50 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP10.12",
+          "statement": "How a routine ends is a fixed contract, on a fixture of two characters and a spot. The event the act pass sends for a routine that ends carries the character, the routine's option or name, the ending, the step and the reason for a failure or a time-out, what the routine was about with the place that had on that tick, and the spot the routine held as it ended, each equal to the value the test states, for a routine about an entity, about a spot and about a point. A character the host reports as despawning in the middle of a routine has, by the end of that tick, its routine ended as interrupted: its spot is free, each running step's ending function has been called once with interrupted, and the event has been sent; a character that despawns with no routine sends none. A step with a second exit for an interruption does that activity for that length when it ends as interrupted, and its first exit for the other three endings. A rule that starts a routine is told it began; on a character whose running step holds the choice it is told refused, with that reason, and the running routine is untouched. Guard: the routine ending tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^routine_endings::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.13",
+          "statement": "A step's functions are given what the design's table says, on a fixture of one character with routines of the engine's steps and of steps of the test's own, about each of an entity, a spot and a point. A function asked for each of a place, an activity, an event, a length of time, a pace, a query filter and a spot's tag is asked once, on the tick its step begins, and the step uses the value it gave. Each such function, an until condition, an event-making function, the test's own step and its ending function reads from the step view the character, what the routine is about with its place, the spot the routine holds, the tick the step began and the time it has run, each equal to the fixture's. An event-making function that answers none sends no event. A keyed random draw inside a place function gives one character the same value whichever of two characters is asked first. A step that goes to an entity, and one that goes to a spot on an owner that moves, has its target at the entity's or the spot's place on every tick, and one that goes to a place a function gave keeps the first answer. A routine that declares a value starts with the default, or with the value the rule that started it gave; what the test's own step writes to it is read by a later step's condition, by a routine used as a step inside it and by an ending function, which may write it too; the value is in the encoded state, is restored by a decode in the middle of the routine and is gone when the routine ends. A claim-a-spot step claims without setting a steering want, the routine holds the spot through a go-to step to another place, a go-to-the-spot-held step then arrives on that spot, and a routine used as a step with no spot of its own reads the outer routine's as the spot held. While a step holds a steering want, a look and an activity, a rule's write to each of those components leaves the step's value showing and read back, and on the tick the step ends the rule's latest write shows. Guard: the step view tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^step_view::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1001,7 +1067,7 @@
         },
         {
           "id": "WP11.3",
-          "statement": "A carried thing is held as the design says, on a fixture of two characters, two things and one spot. A pick-up step claims the thing and asks the host to attach it; a second character's pick-up of the same thing fails with the reason taken, and when both ask in one parallel pass the earlier entity gets it. The routine holds the thing on every tick of the steps after the pick-up. The host is asked to put it down at the carrier's place on the tick a put-down step ends, and with no such step on the tick the routine ends in each of its four ways; a put-down marked for the held spot gives the spot's place. When the carrier despawns the host is asked to put the thing down at the carrier's last place, and the thing is not despawned. A rule picks a thing up and puts it down for a character with no routine. What each character carries is world state: the encoded state differs with and without it, and state decoded from the middle of a carry has it. Guard: the carry tests in `./dev check`.",
+          "statement": "A carried thing is held as the design says, on a fixture of two characters, two things and one spot. A pick-up step claims the thing on the tick it begins, sets its steering target at the thing's place, and asks the host to attach the thing on the tick the character arrives within the arrival distance. A second character's pick-up of a thing already claimed fails with the reason taken on the tick it begins, before it walks, and when both begin in one parallel pass the earlier entity gets it. A pick-up that fails, times out or is interrupted on the way releases the claim, and the thing has not moved. From its arrival the routine holds the thing on every tick of the steps after. The host is asked to put it down at the carrier's place on the tick a put-down step ends, and with no such step on the tick the routine ends in each of its four ways; a put-down marked for the held spot gives the spot's place. When the carrier despawns the host is asked to put the thing down at the carrier's last place, and the thing is not despawned. A rule picks a thing up and puts it down for a character with no routine, with no walk. What each character carries or has claimed to carry is world state: the encoded state differs with and without it, and state decoded from the middle of a carry has it. Guard: the carry tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^carry::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-npc/",
@@ -1148,6 +1214,28 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.9",
+          "statement": "A body is held as the design says, on a fixture of a holder with a routine, a second holder, a ground character with a routine of its own and a character the host says a control function moves. A hold step claims the body on the tick it begins: a second hold of a held body is refused with the reason taken, and when two begin in one parallel pass the earlier entity gets it. On the tick a body is held its own routine ends as interrupted and gives back what it took, its choice is held with the record saying a holder has its body, a routine a rule starts on it is refused with the reason held, and the crate reports it as not to be run by its control function and not to be walked. A held body its holder says nothing more of gets no intent and its place is left alone; one its holder carries is reported to the host as attached to the holder; one its holder gives a steering want gets an intent from steering and avoidance and is reported as walked. The hold ends on the tick a let-go step ends, on the tick the holder's routine ends in each of its four ways, when a rule releases it and when the host reports the holder despawning: from that tick the body is reported with the mover it had before, an event names it and it is scored at its next think pass. Who holds each body is world state: the encoded state differs across a hold, and state decoded from the middle of one has it. A routine a rule starts on the character a control function moves runs its claim, wait, activity and gesture steps as on any character; a go-to step in it sets the steering want, and the crate gives the wanted velocity and facing as that character's steering answer and reports it as not to be walked; and a routine that holds a step declared as moving the body is refused on it at the start, with the reason. Guard: the held body tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^held_body::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1326,6 +1414,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP5.8",
+          "statement": "A sense of the game's own runs in the sense pass, on the 3D level of WP5.1 with one watcher and three targets on a layer the sense names. At each run of the senses' interval, which is the think cadence when the senses give none, the test's function is called once for each target within the sense's range on the named layers, and for none beyond the range or on another layer. A target for which it answers a strength gains a percept under the sense's kind with that strength, the target's place and the tick, and the next run renews it and adds no second one. A target for which it answers nothing gains none, and a percept already held of it reads its last test as not sensed. The sense casts no ray: the pass's ray count equals the count with the sense left out. The percepts are the same bits with one worker and with many. A rule that notes a percept is given its identity in that call, and a choice the same rule holds about that identity is about the percept once it has landed, with the known target at the place the rule gave. Guard: the custom sense tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^custom_sense::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1465,6 +1575,28 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.6",
+          "statement": "A routine says when what it was about is dealt with, on the fixture of WP12.1. A forget-the-target step in a routine about a percept takes that percept out of the character's list on the tick it runs; the routine does not end as lost and carries on to its next step, about the place the percept had; when it ends the option is done and not marked failed; and the next scoring is offered no candidate about that percept, while a percept of the same walker formed afresh afterwards is a new candidate. In a routine about an entity or a point the step succeeds and changes nothing. The event sent when a routine about a percept ends carries the percept's identity and the place it had on that tick, for an ending as succeeded and for an ending as lost. Guard: the dealt-with tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^dealt_with::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1686,6 +1818,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP6.9",
+          "statement": "Waits follow the game's clock and a wake holds, on a fixture of characters, one point of interest that moves and a clock the test gives the passes as a count that rises each tick by a rate the test changes. A step's wait until a moment of the clock succeeds on the first tick the clock has reached the moment, an itinerary's wait until a moment ends on that tick, and a character made dormant until a moment wakes on it, each for a rate held at one, for a rate doubled before the moment and for a rate halved before it; with no change of rate each equals the same wait given as the matching tick. The place the pass gives a Dormant character on an itinerary with a wait until a moment equals the same character stepped tick by tick, to the tolerance the test states. A scene given no clock that declares such a wait is refused when it is described. A character kept awake until a tick holds the tier that limit gives until that tick and takes its distance's tier from it. A Dormant character woken by a noise, and one woken by a rule, beyond the outermost radius stays out of the Dormant tier for the time the game gave and falls Dormant on the first tick after it. A character that wakes, by a point of interest, by its limit, by a noise and by a rule, is scored at its next think pass whatever its turn. An asleep-until step ends as succeeded on the tick its character wakes, by its limit and by a noise before it, and the routine's next step begins. With the Dormant tier left out, a character beyond the outermost radius is Far, is scored at the Far interval, and its routine of a go to, a wait and a claim reaches the same steps in the same order as the same character kept Full and ends as succeeded. Guard: the tier clock tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^tier_clock::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1873,6 +2027,28 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP7.8",
+          "statement": "A flow field's size and its read are as the design says, on the 3D level of WP7.2 and the 2D level of WP7.7. A field over a ground source built at each of two cell sizes the test gives has one node for each cell and floor at that size, and every node's cost equals the brute-force search over those nodes. A field given a reach holds no node farther from every goal than the reach, and a read for a character beyond it gives nothing. A read from the node before the 3D level's nav link gives what is ahead as that link with its kind. On the 2D level with a solid leaf standing in the gate's doorway, on the layer the field may cross at a cost, the doorway's cell is the gate's edge at the gate cost alone while the gate is shut, a read there gives the gate and not an obstacle, and with the gate open the cell costs as plain ground. Guard: the flow reach tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^flow_reach::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1992,6 +2168,28 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "The course passes read what the game gives them, on SIM-3D WP6's fixture course at 60 ticks a second. A craft told to hold the racing line with a pace scale of 0.9 holds nine tenths of the line's speed at each distance, and one with 1.1 holds eleven tenths wherever its limits allow, each to within the speed the test states; a scale a rule changes while a step's want stands takes effect at the next want pass. A craft with a line bias holds the line's offset plus the bias, kept inside the corridor's limits. A craft with a pace scale above one and a bias toward a neighbour still never comes nearer that neighbour across the course than the sum of their half-widths while they overlap along it, and never exceeds a cap on speed its want carries. The view gives, for each neighbour, the room to that neighbour's left and right, equal to the values the test states for a neighbour beside the corridor's edge and for one beside a third craft. On a racing line whose speed drops at a bend, the answer's speed for a craft on the straight before it is never more than the craft can slow from, at the deceleration its limits give, to the line's speed at each distance within its reach ahead, and the craft enters the bend within the speed the test states of the line's speed there. Every case of WP8.1 gives the answer it gave with the scale at one and the bias at nothing. The results are the same bits with one worker and with many. Guard: the course input tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc --test it -E 'test(/^course_inputs::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-npc/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-sim2d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

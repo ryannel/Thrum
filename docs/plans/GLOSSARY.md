@@ -778,7 +778,7 @@ Proposed: the planner chose the established term.
 ### Nav gate
 
 A doorway in the navigation mesh that is open or shut as nav state, so that a door swinging rebuilds no nav
-tile. A query filter says who may plan a way through a shut or locked one. Always "nav gate", never a bare
+tile. Its lock is state a rule sets, as open and shut are. A query filter says who may plan a way through a shut or locked one. Always "nav gate", never a bare
 "gate", which is any piece of the level a rule closes. Defined in
 [NAVIGATION](NAVIGATION/DESIGN.md#13-nav-gates).
 
@@ -1097,7 +1097,8 @@ Proposed: the planner chose the name.
 
 ### Mover
 
-Whichever one thing writes a body's place on a tick: the engine's walk, the game, or a control function. It is
+Whichever one thing writes a body's place on a tick: the engine's walk, the game, a control function, or the
+holder of a held body. It is
 world state, and "moved by the game" is the steering want a rule, a step or a crossing sets to take the body.
 Defined in [NPC](NPC/DESIGN.md#2-steering).
 
@@ -1119,8 +1120,9 @@ Proposed: the planner chose the name.
 
 ### Carried thing
 
-An entity a character has picked up: it rides its carrier, has one carrier, and is put down when the routine
-that picked it up ends or its carrier despawns. Not a part, which belongs to its parent for good. Defined in
+An entity a character has picked up: it is claimed before the walk to it, rides its carrier, has one carrier,
+and is put down when the routine
+that picked it up ends or its carrier despawns. A character that is carried is a held body. Not a part, which belongs to its parent for good. Defined in
 [NPC](NPC/DESIGN.md#4-smart-objects).
 
 - **Source** — coined for NPC, from the colony dogfood report; RimWorld's jobs carry a thing the same way.
@@ -1177,5 +1179,99 @@ The wanted speed and offset the engine gives for a course want, kept inside the 
 craft. The game's rule turns it into stick and throttle. Defined in [NPC](NPC/DESIGN.md#9-bots-and-rivals).
 
 - **Source** — coined for NPC.
+
+Proposed: the planner chose the name.
+
+### Step view
+
+What every function of the game's that a step calls is given, read-only: the character, what the routine is
+about with its place, what the routine holds, the link or gate at a crossing, when the step began and the
+routine value. A condition, a place function, an event function and an ending function all take the same one.
+Defined in [NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — the town dogfood report of the third round, which guessed `StepView`; Unreal's StateTree calls
+  the nearest thing the execution context.
+
+Proposed: the planner chose the name.
+
+### Routine value
+
+One small plain value of the game's that a routine's steps share, kept in the cursor for as long as the routine
+runs: the lamp chosen, the moves made. Not a blackboard: a routine has one, of one type, and only its own steps
+write it. Defined in [NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — the racer, town and colony dogfood reports; Unreal's StateTree calls them parameters.
+
+Proposed: the planner chose the name.
+
+### Held body
+
+A character's body that another character or a rule holds: pinned where it is, carried, or led by the engine's
+walk. Its own movers stand aside, a player's control function included, and every ending of the hold gives it
+back. Not a carried thing that is no character, and not `possess`, which is a player taking a character.
+Defined in [NPC](NPC/DESIGN.md#2-steering).
+
+- **Source** — coined for NPC, from the horde, stealth and wildlife dogfood reports of the third round, which
+  called it a restraint, a lend and a ride.
+
+Proposed: the planner chose the name.
+
+### Steering answer
+
+The wanted velocity and facing the engine works out for a character a control function moves, for the rule
+that writes its input to follow. The same values as an intent, under a name of their own so the intent a
+control function writes for motion matching keeps one writer. Defined in [NPC](NPC/DESIGN.md#2-steering).
+
+- **Source** — the horde dogfood report, which called it `SteerAnswer`, after the course answer.
+
+Proposed: the planner chose the name.
+
+### Leaf
+
+The solid part of a door: collision wholly inside a nav gate's box, which stops a body and a ray while the
+gate is shut and changes no nav tile when it moves. In the game SDK a door is one solid entity that is the leaf
+and the nav gate together. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#13-nav-gates).
+
+- **Source** — the joiner's word for the part of a door that swings.
+
+Proposed: the planner chose the name.
+
+### Game speed
+
+How many ticks a game played alone commits for each tick's length of real time: 1x, 2x, 3x. Every tick is an
+ordinary tick, so no rule knows the speed. Not time-lapse, which is a camera's, and not a tick's length, which
+never changes. Defined in [the game SDK](GAME-SDK/DESIGN.md#game-speed-and-a-day-clock).
+
+- **Source** — the colony dogfood report; RimWorld and Factorio both step more ticks.
+
+Proposed: the planner chose the name.
+
+### Day clock
+
+A scene's time of day, as world state with a rate: a day lasts a length the game gives, and hours and minutes
+are parts of it. A wait may be a span of it or last until an hour of it. Not the game's clock, which is the
+count of ticks that are not paused, and not a phase's clock. Defined in
+[the game SDK](GAME-SDK/DESIGN.md#game-speed-and-a-day-clock).
+
+- **Source** — the town and colony dogfood reports; the Creation Engine calls its rate the timescale.
+
+Proposed: the planner chose the name. "World clock" is the alternative if a game with no days reads it badly.
+
+### Pace scale
+
+A number on a craft that scales the racing line's speed before the course want is made safe: below one for a
+rookie, above one for catch-up. Not a pace, which is a named speed of a walker. Defined in
+[NPC](NPC/DESIGN.md#9-bots-and-rivals).
+
+- **Source** — the racer's dogfood report of the third round, which called it `CoursePace`.
+
+Proposed: the planner chose the name.
+
+### Line bias
+
+An offset on a craft added to the racing line's, so rivals on one line do not drive as a train. Defined in
+[NPC](NPC/DESIGN.md#9-bots-and-rivals).
+
+- **Source** — the racer's dogfood report of the third round.
 
 Proposed: the planner chose the name.

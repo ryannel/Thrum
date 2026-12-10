@@ -18,8 +18,7 @@ Every work package is parked until the owner approves the design.
 - Assumption: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered.
 - Assumption: WP3 to WP6 were given items before WP1 and WP2 were built. WP6 waits for a 2D game that asks.
 - Assumption: the engine follows a path for a character, as a route, and a game may still follow one by hand. Walkers of one body share one mesh and differ by query filter. A character has one route, and the nearest point says its ground's nav area and gate.
-- Assumption: a door that opens and shuts is a nav gate, which rebuilds no tile. A piece of the level that changes still makes the tiles near it answer as absent until rebuilt.
-- Assumption: WP7 is built before WP4, as track 10 orders, so it proves routes, nav areas, the query filter and nav gates without nav links, and WP4 proves what they say of links.
+- Assumption: a door that opens and shuts is a nav gate, which rebuilds no tile. A rule sets its lock, and collision wholly inside its box, its leaf, changes no tile. A piece of the level that changes still makes the tiles near it answer as absent until rebuilt.
 - Assumption: WP7's valley is judged on the Mac alone, as WP4's is, with two walkers, a marsh and a fence with a nav gate in its gap.
 
 ## WP1 A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end
@@ -56,7 +55,7 @@ straight release run and say so in the evidence. The route trek is a new trace i
 rule package beside `examples/trek-3d`. WP7.10's record comes before the allowance gets a default, and each test
 sets its own. [The design](DESIGN.md#the-valley-in-the-proving-ground) names what the navigation selection
 gains. The walkers' rule reads the next step, asks SIM-3D's kinematic move to carry the body, and opens the nav
-gate and moves its leaf. NPC is not needed.
+gate and moves its leaf. NPC is not needed. WP7.13 judges "wholly inside a gate's box" by a primitive's own bounds, and the valley's leaf keeps its layer.
 
 ## WP3 A shipped level loads its navigation tiles from the cooked store and builds none on first visit
 

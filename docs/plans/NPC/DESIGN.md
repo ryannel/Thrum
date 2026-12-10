@@ -37,6 +37,14 @@ instruction for the fold, as the lead gave it: "Take what makes the base right a
 rest, with a sentence why. Settle the base-type decisions now, because they are cheap now and breaking later.
 Keep the common case small: a default character should still be one line."
 
+The third dogfood round of 10 December 2026: six agents again each wrote a whole game against these designs,
+the same six kinds, with no sight of the earlier rounds. All six gave the base 7 out of 10, kept the boundary
+and would lock the base, and what they praised most was what the second round added: course wants, known
+targets, the overlay and exit activities. What was left was mostly contracts not yet written at the edges.
+[What the third round changed](#what-the-third-round-changed) lists what this design took, what it left and
+why. The owner's words for the fold, as the lead gave them: "fold this round in, then approve the game AI base
+and unpark its work."
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, which gives a game these kernels as rule parameters. FAUNA's herd and flock in the
@@ -101,6 +109,8 @@ engine has no type for a species, a need or a tactic.
    of its place at every moment.
 10. Send a character after what it knows, not after where a thing truly is.
 11. Have a character glance, wave or call out beside what it is doing, without leaving it.
+12. Have one character hold, carry or lead another's body, a player's included, and have it given back however
+    that ends.
 
 ## Mechanisms
 
@@ -204,12 +214,34 @@ sets the want sets the pace and whatever gives the want back gives the pace back
   sets that want and takes it away. A step of the game's that moves the body has it for as long as the step
   runs, and a crossing has it (mechanism 11).
 - **A control function**, for a player's character, a bot's and a driven character. The movement rule never
-  moves one. If it has a steering want, its intent is still worked out, for the rule that writes its input to
-  read.
+  moves one. If it has a steering want, steering and avoidance still work out its wanted velocity and facing,
+  and give them as its **steering answer**: the same two values under a name of their own, as a course answer
+  is, for the rule that writes its input to read. So a bot follows a route and keeps apart as any character
+  does, and where a control function writes an intent of its own for motion matching, that intent keeps its one
+  writer.
+- **Its holder**, while another character or a rule holds the body (below).
 
 So a climb, a leap, a pin, a charge, a rise from the ground and a ridden horse each take the body by the one
 declared way, and nothing writes a place beside the walk. This module still writes no transform: it says who the
 mover is and the host and the game act on it.
+
+**A held body.** A pin, an arrest, a rescue and a rider in the saddle each take a body from whatever moved it,
+and three games of the third round wrote that as a flag the body's own code had to remember to obey. A character
+or a rule may **hold** another character's body, a player's character included. The hold is a claim in the table
+a carried thing is claimed in (mechanism 4), so a body has one holder and a second hold is refused. While it
+stands:
+
+- **The body's own movers stand aside.** Its control function is not run for it, the routine it was on is ended
+  as interrupted, its choice is held as mechanism 5's hold does, and a routine a rule starts on it is refused.
+- **What moves it is its holder's to say**, one of three: nothing, so it stays where it is, as under a pin; its
+  holder, which carries it as a carried thing rides; or the engine's walk, by a steering want the holder gives
+  it, as a prisoner is led to the cells.
+- **It ends as a carried thing's claim ends**: by a step or a rule, when the routine whose step took it ends in
+  any of its four ways, and when the holder despawns. The body then goes back to the mover it had, an event
+  says so, and it is marked to think now.
+
+So a pin always lets go, whatever becomes of the creature that made it, and no game keeps a restraint of its
+own. Who holds a body is world state.
 
 Two compositions are named because the first games need them:
 
@@ -291,7 +323,8 @@ that are placements and never entities. A spot leaves with its owner.
   when the pass ends, with an event for each one refused. A spot never has two holders.
 - **Ending.** A holder releases its spot. When the owner despawns, is disabled or has its spots closed, its
   claims end and each holder gets an event. When a holder despawns, its claim ends and the spot is free. A rule
-  may close an owner's spots and open them again, as a stall shuts for the night, without disabling the owner. A
+  may close an owner's spots and open them again, all of them or those with a tag, as a stall shuts its counter
+  for the night and keeps its keeper's place, without disabling the owner. A
   rule may also end the claim on one spot, as a stag turns a hind off the bank, and claim it in the same rule.
 - **Who holds a claim.** A claim made by a rule is the character's, until a rule releases it. A claim made by a
   routine's step is that routine's, and ends with it (mechanism 11), unless the step says the character keeps
@@ -306,7 +339,8 @@ so it rides there. It is put down when the claim ends: by a rule or a step, when
 it up ends in any of its four ways, and when its carrier despawns. Put down, it is detached and stands at its
 carrier's place, or on the spot the carrier's routine holds when the step says so. So a load never leaves the
 world with the porter who was killed under it, and no game writes the attach, the detach and the clean-up that
-go with a haul. What is carried is world state.
+go with a haul. What is carried is world state. A carried thing may be a character: it is then a held body
+(mechanism 2), which rides its carrier.
 
 The reservation is the engine's part. What using a spot means (drink for a while, then lift the head) is the
 game's rule.
@@ -355,8 +389,8 @@ own code:
   it joins its group, from a counter its group keeps in world state, and scores on the ticks that number falls
   on. So the work
   is even, and a spawn or a death moves no other character's turn. **Think now** is a mark on the character,
-  which is world state: an event the game names sets it on the entity the event is about, and so do done and a
-  sense that says so. The mark stays until the character's next think pass, which scores it whatever its turn.
+  which is world state: an event the game names sets it on the entity the event is about, and so do done, a
+  sense that says so, a waking (mechanism 6) and a rule that marks the character directly. The mark stays until the character's next think pass, which scores it whatever its turn.
   So it does not matter where in the tick's written order the rule that sent the event stands. Between thinks
   the current option's rules run.
 - **Level of detail.** The cadence stretches with mechanism 6's tier. The game's scoring code is the same in
@@ -373,7 +407,7 @@ own code:
 - **A person in the seat.** While a person controls a character that has a choice, as a friend who joins a race
   takes a rival's craft, the choice is held, its routine is ended as interrupted and gives back what it took,
   and the record says a person holds it. When the person lets go the hold ends and the character thinks at its
-  next pass.
+  next pass. A rule may still start a routine on it meanwhile (mechanism 11).
 
 This is the shape Unreal's StateTree settled on (states, selection when something changes, tasks with a lifetime)
 with scored selection in place of a hand-ordered tree. The states and their selection are this mechanism. The
@@ -399,15 +433,31 @@ one outward. The pass reports how many times each kernel ran in each tier.
 tier is the distance's tier held within them:
 
 - **Kept awake.** The farthest tier the character may fall to, for a chief who must decide when his band routs
-  though no player is near.
-- **Made dormant.** The character is Dormant whatever its distance, until a tick the game names or until a rule
-  wakes it: a townsperson indoors, a sleeper in a den, a traveller off the map.
+  though no player is near. It may last until a tick. A character woken by a noise or by a rule is kept awake
+  for a time the game gives, so a sleeper woken far from every player is not put back to sleep by its distance
+  on the next tick.
+- **Made dormant.** The character is Dormant whatever its distance, until a tick or a moment of the clock
+  (below) the game names, or until a rule wakes it: a townsperson indoors, a sleeper in a den, a traveller off
+  the map.
+
+**Which tiers have a mind.** Full, Reduced and Far characters think and run their routines, each at its tier's
+interval. A Dormant character does neither. Dormant is for a character with nothing to decide while nobody is
+near: a sleeper, a husk in a drain, a traveller between two towns. A game whose people must carry on their day
+out of sight leaves the Dormant tier out, in one line, and they stay Far: the same think function and the same
+routines at a long interval, on bodies that follow their routes. So a day is written once. The town game of the
+third round asked instead for a Dormant tier that scores and runs routines coarsely, and
+[what was left](#what-the-third-round-changed) says why Far is that tier.
+
+**A clock of the game's.** The host may give the passes one **clock**: a count in world state that only rises,
+at a rate a rule may change, such as a game's time of day. An itinerary's wait, a made-dormant limit and a
+step's wait (mechanism 11) may each last until a moment of that clock in place of a tick. The moment is compared
+with the clock at each run, so a change of rate moves when it comes and breaks nothing. `thrum-npc` knows
+nothing more of the clock: its hours and days are the game SDK's.
 
 **A Dormant character's place has one owner.** An **itinerary** is the game's data on the character: points in
 order, a speed, a wait at each, and whether it loops. A character that falls Dormant while it follows a route
 takes the rest of that route as its itinerary, and one with no itinerary stays where it is. A wait is a length
-of time or lasts until a tick the game names, so a schedule written in the game's own hours is given as ticks
-and a change of the game's clock rate changes no wait already given. On the tick a character falls Dormant an
+of time, or lasts until a tick or a moment of the clock the game names. On the tick a character falls Dormant an
 event says so, and a rule placed after the tier pass may give it an itinerary then, as a town gives each
 resident the rest of her day. At the Dormant
 tier's long interval the tier pass works out where the itinerary puts the character after the ticks that have
@@ -415,7 +465,7 @@ passed, by arithmetic and never by stepping, and the host writes that place to i
 asks for a Dormant character reads a place at most one interval old, and no game keeps a second account of where
 its sleepers are. When the character wakes, because a point of interest came near, its limit ended or a rule
 woke it, the host puts its place on the nearest point of the navigation mesh, it joins the collider index for
-the next tick, and an event says it woke.
+the next tick, an event says it woke, and it is marked to think now.
 
 **Finding the dormant.** Dormant characters are kept in a coarse grid by place, so "the dormant within this
 radius" is a question a rule can ask, as a scream wakes the dens near it, without walking every sleeper.
@@ -444,9 +494,14 @@ node that is cheapest.
 - A field is built for one nav agent's ground, so a wide body reads a field of its own.
 
 - A shut nav gate is an edge at a cost the field gives, where the ground source says a gate lies between two
-  nodes. A field given no gate cost has no edge there while the gate is shut.
+  nodes. A field given no gate cost has no edge there while the gate is shut. A cell that a gate's ground covers
+  is that gate's edge and never also an obstacle, whatever solid leaf stands in it, so a door is counted once.
+- A field says its cell size, which need not be a nav tile's, and may say how far from its goals it reaches.
+  It holds no node beyond that reach, and a character there reads nothing and steers at its goal. So a field
+  over a kilometre of harbour is as large as the crowd near the players needs.
 
-A read gives a character the direction, the cost left to the goal and what is ahead: plain ground, an obstacle
+A read gives a character the direction, the cost left to the goal and what is ahead: plain ground, a nav link
+with its kind, an obstacle
 crossed at a cost with the solid entity it belongs to where it has one, or a shut gate with which gate. So a
 raider knows its next step is a wall to break and which wall, and a husk which door to claw.
 
@@ -486,6 +541,12 @@ A character's senses are declared as data:
   the entity that made it, and characters within it hear it. An alarm bark and a snapped twig are two kinds, and
   a bottle that breaks where nobody stands has no maker.
 - **Proximity**: anything in the neighbour list within a small radius.
+- **A sense of the game's own**: a kind, a range, the layers it senses and a read-only test of the game's for
+  one character and one thing, which answers a strength or nothing. Scent on the wind is a range, the layers of
+  what has a scent, and a test that reads the wind. It runs in the sense pass as sight does: what stands within
+  the range on those layers is gathered through the index, the test is called for each at the senses' interval
+  and the tier's, on every core, and what it answers is a percept under that kind. It costs no ray. So a game
+  with a sense the engine lacks writes one function, and no loop of its own over every pair.
 
 Sight and proximity run at an interval the senses give, which is the think cadence when they give none, so a
 meter that must fill smoothly does not make its character think more often. Line-of-sight rays are the cost, so each tick has an allowance of
@@ -529,7 +590,9 @@ every awareness meter is built from.
   hearsay never overwrites what a character saw more recently.
 - **A rule may write a percept**, with a sense kind of the game's own: scent on the wind, a grudge from a ram.
   It may say that the percept marks its character to think now, as a noise can. It is renewed, aged, forgotten,
-  saved and read like any other, so a game with a sense the engine lacks keeps no second memory. A rule may also
+  saved and read like any other, so a game with a sense the engine lacks keeps no second memory. The rule is
+  given the percept's identity in the same call, though the percept lands when the rule ends, so one rule may
+  tell a wolf of the quarry and start its routine about it. A rule may also
   make a character forget what it holds of a subject or of a kind.
 - **Forgetting.** The list has a size the game sets, and when it is full the percept sensed longest ago gives
   way. A percept ages and is forgotten after a time the game sets, and the game may give a sense kind a time of
@@ -560,14 +623,23 @@ It is two passes, because seeing is perception and wanting is steering:
   reach ahead and a reach behind the game sets and up to a count, nearest along the course first. So at a
   hairpin the craft across the wall is not a neighbour, a craft on the other arm of a crossing is not ahead, and
   the lap seam is not a gap. The view is each craft's output: for each neighbour its gap along the course, its
-  offset across it, how fast the gap is closing and which side it is on, and the room to the left and right. The
+  offset across it, how fast the gap is closing, which side it is on and the room to its left and right, and
+  the room to the craft's own left and right. A pass is judged on the room beside the craft being passed. The
   think function, a game's steps, defending, drafting and the standings all read it.
 - **The course want** stands with steer. A craft's steering want is one of the course's: hold the racing line;
   tuck in behind a named craft; pass a named craft on a named side; cover a side against a named craft; hold an
   offset. Each may carry a cap on speed. The pass turns the want into a **course answer**, a wanted speed and a
   wanted offset, that is safe: inside the corridor's limits, never across a neighbour's nose, slowed to the
-  craft ahead where the side asked for has no room. The game's rule turns the answer into the guided move's
+  craft ahead where the side asked for has no room. The answer's speed looks ahead: it is the most the craft
+  can hold and still slow, at the deceleration its limits give, to the line's speed at every distance within its
+  reach ahead, so no game writes a braking point. The game's rule turns the answer into the guided move's
   lateral request and its own throttle.
+- **What the game gives the course.** The course group names where its racing line comes from: the game's data
+  for the course, which a content step may cook. A craft may carry two numbers a rule writes, which the want
+  pass reads before it makes the want safe: a **pace scale** on the line's speed, above one or below it, for a
+  rival's skill and a game's catch-up, and a **line bias** added to the line's offset, so five rivals on one
+  line are not a train. Both go through the same safety as the want, so a rival that is pushed still never
+  crosses a nose or leaves the corridor.
 
 Hold the racing line is the want of a craft told nothing else, and with it a rival alone closes on its line and
 holds it. It does not pass of its own accord: it matches the speed of a slower craft ahead until a step or a
@@ -627,6 +699,10 @@ step's until it ends, and its ending puts back what stood before.
   interruption, which was the one way the first design let a routine go wrong quietly.
 - **What a game's step changes of the game's own**, such as a component of its own, it puts back in its ending
   function, which is called once with the ending, whichever it is.
+- **A rule's write stands under a step's.** While a step holds a want, what a rule writes to the same component
+  is kept under it and shows when the step ends, and what the rule reads back is what shows. So a rule that
+  points a horde at a noise does not steal a step's steering, and a rule and a step never fight over one
+  component.
 
 This one rule is why a routine is the engine's and not a pattern in a guide.
 
@@ -637,7 +713,8 @@ the next step or the next routine begins. The choice has already changed and the
 getting up to do it. An exit is not interrupted by a further change of choice: the newest choice's routine
 begins when it is over. A despawn ends it. The length is the game's number, because no rule reads a clip. So a
 bedded deer that hears a bark gets up and then bolts, and a townsperson who leaves a bench in the rain stands
-before she runs.
+before she runs. A step may name a second, shorter exit for an ending as interrupted, so a deer that has rested
+rises in its own time and one startled out of its rest scrambles up.
 
 **A claimed spot outlives its step, and the routine holds it.** The character drinks at
 the spot in the steps after the one that claimed it, so the claim has to last through them:
@@ -662,20 +739,65 @@ the spot in the steps after the one that claimed it, so the claim has to last th
   then the character's and not the routine's: it outlives the routine, is not released by its ending, and is
   freed by a "leave the spot" step of any later routine, by a rule, or when the character despawns. Losing a
   kept spot fails nothing: an event says so.
-- **A carried thing is held the same way.** A "pick up" step claims the thing (mechanism 4), and its routine
+- **A spot may be claimed before it is gone to.** A "claim a spot" step claims and does not walk, and the
+  routine holds the spot from then. A later "go to the spot held and stand on it" step uses it. So a smith
+  reserves the anvil, fetches the iron and then works, and nobody takes the anvil meanwhile. This is the split
+  of claim from use that Unreal's Smart Objects make. "Claim a spot, go to it and stand on it" stays one step
+  for the common case.
+- **A routine used as a step reads the spot of the routine round it** as the spot held, when it holds none of
+  its own, so a fetch written once goes back to the spot of whichever job used it.
+- **A carried thing is held the same way.** A "pick up" step claims the thing when it begins (mechanism 4),
+  goes to it and takes it on arriving. The claim comes before the walk, so two characters never set out for one
+  meal, and a failure, a time-out or an interruption on the way releases it. Its routine
   holds it until a "put down" step of its own or until that routine ends, in any of its four ways. Either way it
   is put down in that tick. A routine holds one carried thing at a time, besides its spot.
+- **A held body is held the same way** (mechanism 2). A "hold" step claims another character's body when it
+  begins, and its routine holds it until a "let go" step or its own end, in any of its four ways.
 
 **The engine's steps** are data, with no code of the game's: go to a place, an entity, the choice's target or a
 spot; claim a spot, go to it and stand on it facing its way, where the spot is the nearest with a tag, narrowed
-in every way a find is (mechanism 4), or the very spot the choice is about; leave the spot held; pick up a thing
-and put it down; wait for a time; do an activity for a time or until a condition of the game's holds; take a
+in every way a find is (mechanism 4), or the very spot the choice is about; claim a spot without going to it,
+and go to the spot held; leave the spot held; pick up a thing
+and put it down; hold another character's body, carry it or lead it, and let it go; forget what the routine is
+about; wait for a time or until a moment of the clock (mechanism 6); do an activity for a time or until a condition of the game's holds; take a
 stance; make a gesture; reach for something; face or look at something; steer by any of mechanism 2's terms
 (flee, pursue, wander, follow a flow field or an itinerary) until a distance or a condition; make a noise, which
 may tell what the character knows of its target (mechanism 8); send an event. A step that moves may name a pace
-and a query filter, so a calm deer keeps out of the ford and a fleeing one swims it. A place, an activity and an
-event may each be given by a read-only function of the game's that runs when the step begins, so "the next
-hiding place", "the work this bench is for" and "the door I found open" need no step of their own.
+and a query filter, so a calm deer keeps out of the ford and a fleeing one swims it. A filter a step names takes
+the place of the character's usual one for that step.
+
+**Any argument of an engine's step may be given by a read-only function of the game's**, asked once, when the
+step begins: a place, an activity, an event, a length of time, a pace, a query filter, a spot's tag, a flow
+field. So "the next hiding place", "the work this bench is for", "this rival's reaction time" and "the field my
+kind follows" need no step of their own.
+
+**A place that moves is followed.** A place that is an entity, a spot or a known target is read on each tick, so
+a step that goes to it or steers by it follows it, and its route asks again as NAVIGATION's tolerance says. A
+spot's place is relative to its owner, so a melee place round a hero and a spot on a walking animal move with
+them. A point, and a place a function gave, are fixed when the step begins.
+
+**What a step's functions are given.** Every function of the game's that a step calls is given the same **step
+view**, read-only: the character; what the routine is about, as the kind mechanism 5 gave it, with its place;
+the spot and the carried thing or body the routine holds; in a crossing, the link, or the gate with whether it
+is open; the tick the step began and the time it has run; and the routine's value (below). Beside it the
+function takes the character's own components and any read-only parameter, as a think function does. A keyed
+random draw inside one is keyed by the character, so it never depends on which character was asked first.
+
+| Function | Asked | What it answers or may do |
+|---|---|---|
+| An argument: a place, an activity, a length and the rest | Once, when the step begins | The value |
+| A condition, for "until" | On each tick the step runs | Whether it holds |
+| A function that makes an event | When a send-an-event step runs | The event, or none |
+| A game's own step | When it begins and on each tick it runs | Running, succeeded or failed. It has its own state, and may set wants, send events, note a percept and write the routine's value |
+| An ending function | Once, with the ending | It is given the ending, the step view as the step left it and the step's state. It may write its character's own components and the routine's value, and send events |
+
+**A value the steps share.** A routine may declare one **routine value**: a small plain data type of the game's,
+such as the lamp chosen, the moves made or the material to fetch. It starts at its default, or at the value the
+rule that started the routine gave. It lives in the cursor for as long as the routine runs, is read through the
+step view by every function the routine's steps call, and is written by a game's own step and by an ending
+function. A routine used as a step shares the value of the routine round it. Three games of the third round
+kept this as a component, an event and a clean-up, in three places. It is one value and not a blackboard: a
+routine has one, of one type, nothing outside the routine writes it, and a rule reads it with the routine.
 
 **A target that is known.** When the choice is about a percept (mechanism 5), the choice's target is a known
 target, and a step that goes to it or pursues it goes to where the character last sensed the thing, renewed on
@@ -746,10 +868,30 @@ again.
   target, of any of mechanism 5's four kinds. It holds the choice until it ends, as mechanism 5's hold does. A
   character with no choice at all may be given one this way, as a husk rises from the ground before it walks.
   This is where a planner plugs in.
-- **A rule hears how a routine ended.** The act pass sends an event for each routine that ends: the character,
-  the routine, the ending and, where it failed or timed out, the step and the reason. The think function is
+- **A rule hears how a routine ended.** The act pass sends one event for each routine that ends, and what it
+  carries is fixed: the character; the routine, as the option or the name it was declared under; the ending;
+  where it failed or timed out, the step and the reason; what the routine was about, with the place that had
+  when it ended; and the spot and the carried thing or body it held as it ended. The think function is
   still told of its own character's failure. The event is for a rule that must act for someone else: light the
-  lamp, count the kill, note that a way is shut.
+  lamp, count the kill, free the survivor.
+- **A despawn is an ending.** A character that despawns in the middle of a routine has it ended as interrupted
+  before the entity is gone: its spot is released, what it carried is put down, a body it held is let go, each
+  running step's ending function is called once, and the event is sent. The host reports a despawn when the
+  rule that asked for it finishes, so the ending falls in the same tick. A pin lets go when the creature that
+  made it is shot.
+- **Forgetting what it was about.** A "forget the target" step makes the character forget the percept its
+  routine is about. The routine carries on, about the place the percept had, and does not end as lost. The step
+  is how a routine says the thing is dealt with, so a guard who has looked at the broken bottle is not sent
+  back to it by the next scoring.
+- **A start may be refused.** A rule that starts a routine is told whether it began. It is refused, with the
+  reason, on a character whose running step holds the choice, as a crossing does, on a held body, and where the
+  routine holds a step that moves the body and a control function moves the character.
+- **A routine on a player's character.** A character a control function moves may run a routine a rule starts:
+  reviving a friend, boarding a door. Its steps claim, carry, hold, wait, act and gesture as any character's do.
+  A step that steers sets the steering want, and the steering answer is the control function's to follow, which
+  is how a bot walks an errand. A step that moves the body itself, and a default crossing, are refused on it,
+  because that body is neither the engine's nor the game's to move. The control function goes on moving the
+  body through the routine, and a condition of the game's ends a step when its player walks away.
 - An option with no routine works as before: rules of the game's gated on the choice.
 
 **Crossings.** A route's next step may be a nav link or a shut nav gate, and a character that is in the middle
@@ -803,7 +945,8 @@ ends the step a tick after it began, and the record dates the failure to that ti
 working and not a defect.
 
 **What is world state.** The **cursor**: which routine, which step at each depth, the tick each began, the
-repeats left, the spot and the carried thing each routine holds, what each running step set and what stood
+repeats left, the spot, the carried thing and the body each routine holds, the routine's value, what each
+running step set and what stood
 before it, an exit activity under way and the step's own small state. An overlay has a cursor of its own. It is digested, restored by a rewind, sent
 to a joiner and saved. The routines themselves are part of the description of the game, the same on every
 machine, and are not state. **This is why a routine is a list and not a coroutine.** An `async` function or
@@ -814,7 +957,14 @@ compared with another machine's, rewound by eight ticks or written to a save.
 interval and is told the time since. For a Dormant character no step runs. Waits and time limits are
 comparisons of ticks, so they have passed when it wakes, and a character that fell Dormant on its way
 somewhere follows the rest of that route as its itinerary (mechanism 6). The step that was running runs
-again on waking, told the time since.
+again on waking, told the time since, and the character thinks at its next pass. So a game that gives a Dormant
+character an itinerary of its own stops its routine first, or the step that runs again walks it back to where
+that step was going.
+
+**A sleep step.** "Asleep until" makes its character Dormant until a tick or a moment of the clock (mechanism
+6). It ends as succeeded when the character wakes, whether its limit came or a noise or a rule woke it early.
+Waking marks the character to think now, so a bell that should change its mind does, and one that should not
+leaves the routine's next step to run.
 
 **The record.** Mechanism 5's record gains what a character is doing: its routine, the step at each depth,
 how long the step has run against its limit, the spot and the carried thing its routine holds, who moves its
@@ -857,17 +1007,17 @@ results and two devices' GPUs do not round alike. Ambient swarms, which no rule 
 | Interface | What it is |
 |---|---|
 | **Groups and the neighbour pass** | Mechanism 1, with its order and its counts of work |
-| **Steering and avoidance** | Mechanisms 2 and 3: terms, weights, limits, the steering want with its pace, the avoidance priority, the wanted velocity, and who moves a body |
-| **Smart objects** | Mechanism 4: spots, owners, tags, find, claim, release, closing, ending one claim, the event that a claim ended, and carried things |
+| **Steering and avoidance** | Mechanisms 2 and 3: terms, weights, limits, the steering want with its pace, the avoidance priority, the wanted velocity, who moves a body, and the steering answer of a body a control function moves |
+| **Smart objects** | Mechanism 4: spots, owners, tags, find, claim, release, closing by owner or by tag, ending one claim, the event that a claim ended, and carried things |
 | **Scored choice** | Mechanism 5: considerations, curves, targets of four kinds, commitment, hold and done, cadence and the record of scores as named data |
-| **Routines** | Mechanism 11, from WP10: steps and their four endings, the wants a step sets and gives back, the exit activity, the engine's steps, a game's own step and its events, the four forms of nesting, the cursor, the event that a routine ended, and the record of what a character is doing |
-| **Crossings, carrying and overlays** | Mechanisms 11, 4 and 2, from WP11: a crossing for a kind of nav link or gate and the default, a step that moves the body, pick up and put down, and an overlay with the three levels of the look, the gesture and the reach |
+| **Routines** | Mechanism 11, from WP10: steps and their four endings, the wants a step sets and gives back, the exit activity, the engine's steps, a game's own step and its events, the four forms of nesting, the cursor, the step view every function of a step is given, the routine's value, the event that a routine ended with what it carries, the ending a despawn makes, and the record of what a character is doing |
+| **Crossings, carrying and overlays** | Mechanisms 11, 4 and 2, from WP11: a crossing for a kind of nav link or gate and the default, a step that moves the body, pick up and put down, a held body, a routine on a character a control function moves, and an overlay with the three levels of the look, the gesture and the reach |
 | **Known targets** | Mechanisms 5, 8 and 11, from WP12: a candidate about a percept, a percept's identity while it is in the list, the step that fails as lost, a forgotten percept that ends its routine as lost, a noise that tells, and a percept of a place, which is reached |
 | **The standard order** | Mechanism 1: for each pass, the passes it must follow, what needs it, the sentence that says what goes wrong, and a game's rule tied to a pass |
-| **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary, the place of the dormant and the event that a character fell Dormant |
-| **Senses and percepts** | Mechanism 8: sight by the body or the look, hearing by kind, proximity, the senses' own interval, how visible a target is, what a percept holds, and percepts a rule writes and forgets |
+| **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary, the place of the dormant, the event that a character fell Dormant, and waits until a moment of the clock the host gives |
+| **Senses and percepts** | Mechanism 8: sight by the body or the look, hearing by kind, proximity, a sense of the game's own, the senses' own interval, how visible a target is, what a percept holds, and percepts a rule writes and forgets |
 | **Flow fields** | Mechanism 7, from WP7: goals, the ground source's nodes, edges and costs, the allowance, a change of cost, and the field a character reads with what is ahead |
-| **Rivals on a course** | Mechanism 9, from WP8: the racing line, the course group and its view, the course wants and the course answer |
+| **Rivals on a course** | Mechanism 9, from WP8: the racing line and where it comes from, the course group and its view, the course wants, a craft's pace scale and line bias, and the course answer |
 | **Ambient swarms** | Mechanism 10, from WP9, in `thrum-npc-ambient`: a swarm's region, band, count and instance mesh |
 | **The conformance command** | `scripts/npc_conformance.py`, which reproduces the retained digests on a target |
 
@@ -886,7 +1036,9 @@ what its three small programs were to do. Mechanism 11's routines and the standa
 10 December 2026 and went through the second dogfood round the same day, which kept both and their names: their
 SDK words are in [characters at a glance](../GAME-SDK/DESIGN.md#characters-at-a-glance), and GAME-SDK WP36
 builds them after WP10, WP11 and WP12. The items of WP3 to WP8 were changed on 9 December 2026 from what the
-six games found.
+six games found. The third round's words, `StepView`, `SteerAnswer`, `Step::hold`, the routine value and
+the rest, are in [the SDK's table](../GAME-SDK/DESIGN.md#what-the-third-game-ai-round-found), and the clock a
+wait may last until a moment of is [the SDK's day clock](../GAME-SDK/DESIGN.md#game-speed-and-a-day-clock).
 
 ## What the host connects
 
@@ -925,8 +1077,17 @@ proving ground or the game SDK, connects these:
   rule carries the body from the link's near end to its far end in a straight line at the walk's pace. Where a
   step asks for a gate to be opened, the host opens it in NAVIGATION and sends the event. A reference scene does
   both in its own rule.
-- **A carried thing.** The host attaches a thing to its carrier when the claim is made and detaches and places
-  it when the claim ends (mechanism 4).
+- **A carried thing.** The host attaches a thing to its carrier when the step that claimed it arrives, or when
+  a rule's claim is made, and detaches and places it when the claim ends (mechanism 4).
+- **A held body.** The host stops running a held body's control function, attaches one that is carried, moves
+  one that is led by the walk, and hands the body back when the hold ends (mechanism 2).
+- **The steering answer.** For a character a control function moves, the host gives the wanted velocity and
+  facing the passes worked out as its steering answer, and never as the intent its control function may write.
+- **A despawn.** The host reports a character's despawn before the entity is gone, when the rule that asked for
+  it finishes, so the routine's ending runs with the character's components still there (mechanism 11).
+- **The clock.** The host gives the passes the one count a wait may last until a moment of (mechanism 6). A
+  scene with no clock gives none, and such a wait is refused when the scene is described.
+- **A sense of the game's own.** The host hands the sense pass the game's test for each kind (mechanism 8).
 - **The way a character looks**, for a sight that follows it: the host gives the sense pass the direction of the
   look the character has as world state.
 - **The order of the passes.** The host places the passes from the standard order's data, or checks a list the
@@ -983,6 +1144,9 @@ nothing in the skeletal path, in FAUNA's scene rule or in what `ForestValley::co
 - **A step that gives nothing back.** A game's own step can no longer leak one of the engine's wants, because it
   sets them through the step. It can still leave a component of the game's own changed if it names no ending
   function. The record shows what a step has set, so a leak is visible on the character that has it.
+- **A routine's value grows into a blackboard.** It is one value of one type for each routine, written only by
+  that routine's steps. A second value, or a write from outside, is a planner's change with a game's report
+  behind it.
 - **An overlay grows into a second brain.** Its steps are limited to looking, gesturing, reaching, calling and
   the game's own work, a character has one, and it never holds the choice. A step that moves or claims in an
   overlay is refused, and widening that list is a planner's change with a game's report behind it.
@@ -1092,15 +1256,15 @@ table is this module's part.
 
 | Asked | By | Why not now |
 |---|---|---|
-| A value a routine's steps share, kept in the cursor | R3 | It can be added without changing anything, and a component of the game's does it today. The wants a step sets removed most of what it was asked for |
+| A value a routine's steps share, kept in the cursor | R3 | It can be added without changing anything, and a component of the game's does it today. The wants a step sets removed most of what it was asked for. Taken in the third round |
 | A step that edits other entities through a deferred list | C2, H4 | A step's event and a rule below keep every write to another entity in the scene's written order, where a reader finds it |
 | A routine that runs inside another option's routine | H6 | A spot the character keeps does what it was asked for, and nesting stays at four forms |
 | One step that brings two characters together with a role each | T1 | A named routine started on the other character, an event from the step and the event that a routine ended make it short. A meeting is a named expansion |
 | A point of interest that follows a view, and radii for each entity | C4 | No camera reaches the simulation. A focus entity moved by a command is the pattern, and it is deterministic |
 | A sleeper that keeps its body | C7 | A sleeper someone must find sleeps as an activity. A noise that wakes covers the bell |
-| Times in a game clock's hours | T8, C | Every length is committed ticks. A clock with a rate is one game's until the SDK has one, and an itinerary now waits until a tick |
+| Times in a game clock's hours | T8, C | Every length is committed ticks. A clock with a rate is one game's until the SDK has one, and an itinerary now waits until a tick. The third round gave the SDK a day clock and these waits a moment of it |
 | Hearing along the mesh, more test points on a target, a scale on the observer's own sight, a trail of percepts of one thing | S3, S, W11 | Each costs a path or more rays for every pair. They stay named expansions, hearing along the mesh first |
-| A bot steered and kept apart as a character while its body moves by motion matching | H8 | The intent has one writer. A bot's rule reads the intent of a body whose control function does not write it |
+| A bot steered and kept apart as a character while its body moves by motion matching | H8 | The intent has one writer. A bot's rule reads the intent of a body whose control function does not write it. Taken in the third round, as the steering answer |
 | A field settled by sector, a cost taken from the entity on a cell, a field drawn on screen, a Dormant follower of a field | C3, H10, H11 | WP7 waits for a game with a crowd. Each plugs in behind the read as it stands |
 | A lowered score for a candidate that failed; a spot not held before; an event for every claim; a think function for some characters only | R13, S7, T7, H8 | A consideration, a filter of the game's, a send-an-event step and the choice component already do each |
 | A history of choices | W10 | Already a named expansion: the choice is a function of committed state |
@@ -1134,9 +1298,68 @@ planned, and none changes a mechanism above.
 | A swarm a frame function can scare, and a 2D swarm | A few repeller points a frame function gives the ambient pass; a 2D draw for the same simulation | S, T, C |
 | A cooked racing line | A content step that makes the racing line's data from the course | R6 |
 | Learned rivals | A fourth writer of the same action map, evaluated on the CPU in the profile's numbers. Still not built here | R |
-| A value a routine's steps share | One plain value of the game's in the cursor, with the routine's lifetime, read by its steps | R3 of the second round |
 | A meeting: several characters at one thing, each with a role | A smart object a step spawns with a spot for each member, which starts each member's named routine | T1 of the second round |
-| A steering answer for a body its control function moves by motion matching | The answer given to the rule that writes the seat's input as a value of its own, as the course answer is | H8 of the second round |
 | A budget of Full characters | A count for each tier beside its radius, filled nearest first | C of the second round |
 | A field settled by sector, and a cost from the entity on a cell | Behind mechanism 7's read, and in the host's ground source | C3 of the second round |
 | A place to flee to | NAVIGATION's named expansion, asked by a flee step in place of a straight flight | W9 of the second round |
+
+## What the third round changed
+
+The reports are in the main checkout under `tmp/sdk-dogfood-ai-3/<game>/REPORT.md`. A finding is the game's
+letter and the number of the friction in that report's section 3, with the same letters, and "V" is its
+verdict. [The module list](../ARCHITECTURE.md#the-third-dogfood-round) has the whole round on one page, for all
+four designs. This table is this module's part. Nothing here changes what a base word means: each row writes
+down a contract the designs left open, or adds a word beside the ones that stand.
+
+| Change | Where | The findings it answers |
+|---|---|---|
+| Every function of a step is given one step view, and a table says when each is asked and what it may do. A keyed draw inside one is keyed by the character | [11](#11-routines) | T9, H9, S9, W9, W10 |
+| The event that a routine ended carries a fixed list, target and spot included. A despawn is an ending as interrupted. A start may be refused | [11](#11-routines) | S2 and SV, H1, H5, W9, T14 |
+| A "forget the target" step, so a routine can say the thing is dealt with | [11](#11-routines) | S2 and SV. The stealth report named the ending contract the change that would raise its confidence most |
+| A routine value: one plain value of the game's that a routine's steps share, in the cursor | [11](#11-routines) | R9, T6, C4, and R3 of the second round |
+| Any argument of an engine's step may be given by a function. A place that is an entity, a spot or a known target is followed | [11](#11-routines) | R10, T9, C4, H7, W7, T14 |
+| A rule's write stands under a step's, for every want | [11](#11-routines) | H6, T5, C7 |
+| A second, shorter exit for an interruption | [11](#11-routines) | W5 |
+| A spot may be claimed before it is gone to, a routine used as a step reads the outer routine's spot, and a pick-up claims before it walks | [11](#11-routines), [4](#4-smart-objects) | C1 and CV, C3 in part. The colony report named it the change that would raise its confidence most |
+| The steering answer: what the passes work out for a body a control function moves, under a name of its own | [2](#2-steering) | H1 and HV. The horde report named a player's character as a full body the change that would raise its confidence most |
+| A held body: one character holds, carries or leads another's, and every ending gives it back, a despawn included | [2](#2-steering), [4](#4-smart-objects), [11](#11-routines) | H1 and HV, S7, W3 |
+| A routine on a character a control function moves | [11](#11-routines) | H1, T3 |
+| Waits until a moment of a clock the host gives. A sleep step that ends when its character wakes. A waking marks the character to think now | [6](#6-simulation-level-of-detail), [11](#11-routines) | T2, T4, C2, W4 |
+| Which tiers have a mind is said, and a kept-awake limit may last until a tick, so a wake holds | [6](#6-simulation-level-of-detail) | T1 in part, H8 |
+| A sense of the game's own in the sense pass. A rule that notes a percept is given its identity at once | [8](#8-senses-and-memory) | W1 and WV. The wildlife report named it the change that would raise its confidence most |
+| The course group's inputs: where the racing line comes from, a pace scale and a line bias on each craft, the room beside each neighbour, and an answer that brakes for the bend ahead | [9](#9-bots-and-rivals) | R2, R3, R7, R8 and RV. The racer's report named the first three the change that would raise its confidence most |
+| A flow field says its cell size and its reach, a read names a link ahead, and a gate's leaf is counted once | [7](#7-flow-fields) | H4, C11, C6 |
+| Spots closed by tag. A rule marks a character to think now | [4](#4-smart-objects), [5](#5-choosing) | T8, S5, T |
+
+**Left out or left for later**, each with the reason. None changes a mechanism above.
+
+| Asked | By | Why not now |
+|---|---|---|
+| A Dormant tier that goes on scoring and runs routines coarsely | T1 and TV | The Far tier is that: a mind at a long interval on a body that follows its route, with the game's code unchanged. Dormant stays mindless so five thousand sleepers cost nothing. A town leaves Dormant out in one line. If WP6's cost record shows Far too dear for a town of thousands, a Far body out of the index is the named expansion below, and no word of a game's changes |
+| A pick-up that takes part of a stack | C3 | A stack and its count are the game's component, and the engine cannot split an entity it does not understand. The pick-up now claims before it walks, which was the half that let two settlers set out for one meal |
+| Hearing along the mesh, in the base | S4 | A path length for every noise and hearer. No game on the plan is a stealth game, and it plugs in at the hearing's range as before. It stays the first expansion a stealth game should ask for |
+| One step that brings two characters together | T3, W | The third time asked. A hold, a named routine started on the other and the ended event's fixed list make it shorter than it was. It stays a named expansion until a game on the plan has a conversation |
+| A squad that shares out a noise before anyone sets out | S6 | A spot on the squad's own entity, found by the scorer and scored as a candidate about that spot, is the claim at scoring time |
+| A percept for each sense of one subject | T7 | One percept for a subject keeps one candidate about it. A greeting is a noise that marks its hearer to think now, or an event about them |
+| Components a rule-started routine gives back, and senses switched off by a step | S8 | The ending function is where a game puts back its own. A rule takes the senses off a knocked-out guard and puts them back |
+| One call that retires a body | H5 | A despawn is now an ending that cleans up, and a corpse is a thing the game spawns |
+| A crossing for each nav agent | H11, W | A crossing's step reads its character's own components, so one crossing serves a slow climber and a fast one |
+| One body that walks and flies | W2 | It needs a game with birds that walk. The forest's hawk perches by a spot. It stays with take-off and landing below |
+| A point of interest for tiers alone, with no navigation round it | W6 | One marker with one set of radii keeps the check simple. Named below |
+| A second subject in a record's line | C9 | A consideration's name and the number it read already say which raider sent a defender to the wall |
+| The way a percept's subject faces | H9 | A thing in view is read where it stands, and a thing out of view has no facing a character could know |
+| Worlds stepped in batches for training | R | No learned policy is built or planned |
+| What ground a body stands on, as a component | T10, C, W | NAVIGATION's nearest point already says the area and the gate |
+| A step that succeeds when its spot's owner is gone | C8 | A step that ends is followed in the same tick, so a "leave the spot" step runs before the rule that turns the finished blueprint into a wall |
+
+**Named expansion points** added by this round. Those of the earlier rounds stand, but for the routine value
+and the steering answer, which are now built.
+
+| Later feature | Where it plugs in | Asked by |
+|---|---|---|
+| A Far body kept out of the index, its place worked out from its route | Behind the Far tier, chosen by the tier's own setting. The think function and the routines do not change | T1 of the third round |
+| A pick-up that asks the game what to take | A function of the game's that the pick-up step asks for the thing, which may spawn the portion by an event first | C3 of the third round |
+| A point of interest for tiers alone | A mark on the point of interest that NAVIGATION's build skips | W6 of the third round |
+| A crossing chosen by nav agent | A second key beside the link's kind where a crossing is declared | H11, W of the third round |
+| A body that walks and flies | A want that says which the body moves as, given back like any other, with ANIMATION's take-off and landing | W2 of the third round |
+| A field drawn on screen and read at a point | Beside the navigation overlay, from the field's derived costs | C, H of the third round |

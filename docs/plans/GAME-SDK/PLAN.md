@@ -126,8 +126,7 @@ NPC WP2 and ANIMATION WP2.
 
 ## WP36 A game's characters take turns at spots, choose with a record of why, notice and remember the player, sleep far from the players and do what they chose, in three small games written on the SDK
 
-Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). The second dogfood
-round's findings are settled in [the design](DESIGN.md#what-the-second-game-ai-round-found). Needs NPC WP6,
+Gets items after track 10's approval. Needs NPC WP6,
 WP11 and WP12 and ANIMATION WP8.
 
 ## WP37 A wall, a door or a tree that a rule spawns blocks the way as part of the level, and stops when it is despawned
@@ -139,6 +138,10 @@ WP11 and WP12 and ANIMATION WP8.
 ## WP40 A character takes advice from outside the tick, replayed exactly
 
 ## WP41 A two-legged character moves by motion matching, waves and reaches
+
+## WP44 A game runs at double and triple speed, and keeps its hours by a day clock
+
+Gets items after track 10's approval. Needs WP36 and NPC WP6.
 
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
 
@@ -168,4 +171,4 @@ Drop `v1-game`'s game-package exemption in `.config/architecture.toml` while ret
 
 ## WP10 The SDK is the one way to make a game: the old kit is gone and the engine's guides point at it
 
-Delete `scripts/check_starter_browser.mjs`, `scripts/check_starter_live_reload.py` (and their `.config/device-test-paths.tsv` rows), `scripts/check_sdk_fixture_arguments.py` and uncalled `GAME-SDK` record scripts while preserving other modules' `.config/shape-baseline.json` `script-caller` entries; name any remaining `thrum_app::sky` or `./dev scene` engine-proof callers in `LOG.md`.
+Builder's notes: [the log](LOG.md), 10 December 2026.

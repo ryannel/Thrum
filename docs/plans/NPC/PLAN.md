@@ -4,20 +4,19 @@ Non-player characters steer, keep together, sense and choose on the committed ti
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design, which then goes through independent design
-review before WP1.
+Every work package is parked until the owner approves the design.
 
 ## Open for the user
 
 - Assumption: a game writes its characters' decisions in Rust, with no editor, behaviour asset, planner or script language. A routine nests in four forms, four deep, and its progress is world state.
-- Assumption: a body has one mover: the engine's walk, the game or a control function. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it.
+- Assumption: a body has one mover: the engine's walk, the game, a control function or its holder, who gives it back however the hold ends. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it.
 - Assumption: a candidate about a percept is a known target, one candidate while the percept is listed. A place is reached, a thing can be lost, and a forgotten percept ends its routine as lost. One about an entity reads the true place.
 - Assumption: a character has at most one overlay, which looks, gestures, reaches, calls and waits. Its step outranks the main routine's, which outranks a rule's.
-- Assumption: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character.
+- Assumption: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character. A pick-up claims before it walks, its steps share one value, and a despawn interrupts it.
 - Assumption: a rival passes only when its game asks.
-- Assumption: simulation level of detail follows distance to points of interest, never a camera. A Dormant character follows an itinerary.
+- Assumption: simulation level of detail follows distance to points of interest, never a camera. A Dormant character follows an itinerary and has no mind: people who carry on out of sight stay Far.
+- Assumption: a wait may last until a moment of the SDK's clock, and a game's own sense is one test function in the sense pass.
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator, agreeing for one build of one rule set.
-- Assumption: WP7 waits for a game with a crowd, and WP9 for a scene that asks.
 - Assumption: until FAUNA WP3, the herd and flock are judged in the proving ground's valley with stand-in models, against Red Dead Redemption 2's wildlife, and the ambient swarm against ABZÛ's fish.
 - Assumption: WP4 and WP5 are inspected on the Mac alone, and rivals (WP8) are proved headless.
 - Assumption: a flow field's nodes are grid cells, one for each floor. A change of cost keeps it readable and a change of ground restarts it.
@@ -105,6 +104,4 @@ the standard order's data here with their rows and sentences.
 
 Parked beyond the owner's approval: it waits for a scene that asks. EFFECT-GRAPH's `simulate` and `after-opaque`
 stages and its test effect are the pattern, and `thrum-water` beside `thrum-water-model` is the pattern for a
-presentation crate beside its model. The count of device-requiring test cases can only fall, so add none. The
-conformance command keeps its `costs` command, because every work package's cost record is checked by it and WP7
-may be built after this one.
+presentation crate beside its model. The count of device-requiring test cases can only fall, so add none.

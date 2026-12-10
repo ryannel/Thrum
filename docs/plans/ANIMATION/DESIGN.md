@@ -34,6 +34,12 @@ designs. All six kept the pose as world state a rule can read, and none wrote po
 the look and the gesture when a routine and a rule both want them, which is settled in NPC and stated here.
 [What the second round changed](#what-the-second-round-changed) lists it and what was left.
 
+The third dogfood round of 10 December 2026: six agents once more, with no sight of the earlier rounds. None
+wrote pose code, and all six kept the rig, the activity and the overlay's glance. What they asked of this
+module is two sentences about who writes what a body shows, and a list of later features, each with its place.
+[What the third round changed](#what-the-third-round-changed) lists both. The owner's words for the fold, as
+the lead gave them: "fold this round in, then approve the game AI base and unpark its work."
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, whose [skeletal animation entry](../GAME-SDK/DESIGN.md#skeletal-animation) makes a pose
@@ -139,6 +145,11 @@ the entity, and each has one writer on any tick:
   such as getting up, is written the same way. The host copies them to these components.
 - **A character with an overlay**: for the look, the gesture and the reach, the overlay's step is on top, then
   the main routine's step, then what a rule wrote, and when the one on top ends the one under it shows again.
+- **A rule beside a step**: what a rule writes while a step holds the same component is kept under the step's
+  and shows when the step ends. That holds for the activity, the stance and the support as it does for the
+  look, the gesture and the reach, and what a rule reads back is always what the body shows.
+- **A held body**: a character another holds ([NPC](../NPC/DESIGN.md#2-steering)) shows what its holder's step
+  or rule sets for it, with the held support while it is carried.
 
 This module reads the components and nothing else. It does not know which of the three wrote a value, every
 change it sees is inertialised as any other, and a rule or a test that reads a component reads what the body is
@@ -437,7 +448,8 @@ the scaled stride and phase offset of mechanism 2.
   it travels plays its gait until it stands and then starts the clip from its beginning. Each change is
   inertialised: from the gait to an activity, from one activity to another, and back to the gait. A body that starts to travel or turn returns to its
   gait on that tick. Getting up is an activity like any other: a rule writes it, or a step names it as its exit activity, and holds the body still for
-  as long as its own timer says.
+  as long as its own timer says. A step may name a second, shorter exit for an interruption, which is one more
+  activity on the rig.
 - **Feet through an activity.** The cooker finds an activity clip's contacts as it finds a gait's. A foot the
   clip has in contact is locked and meets the ground as mechanism 3 says, so a drinking animal's hooves stay
   where it stopped and a body lying on a slope lies on the slope. The look applies over the activity's pose.
@@ -634,6 +646,33 @@ list](../ARCHITECTURE.md#the-second-dogfood-round) has the whole round on one pa
 Pose evaluation for near and mid instances runs on all performance cores. Far instances cost the CPU no pose and
 no palette, and cost the GPU a texture fetch for each joint influence. Skinning once per frame for every view is selected where it wins.
 Nothing here is read by a rule, so none of it is bound by the rules profile.
+
+## What the third round changed
+
+The reports are in the main checkout under `tmp/sdk-dogfood-ai-3/<game>/REPORT.md`, and a finding is the game's
+letter and the number of the friction in that report's section 3. [The module
+list](../ARCHITECTURE.md#the-third-dogfood-round) has the whole round on one page. No mechanism and no item
+changed.
+
+| Change | Where | The findings it answers |
+|---|---|---|
+| A rule's write stands under a step's for every component a body shows, and a rule reads back what shows | [1](#what-a-body-shows-has-one-writer) | T5, H6 |
+| A held body shows what its holder sets, with the held support while carried | [1](#what-a-body-shows-has-one-writer) | H1, W3 |
+| A second, shorter exit activity for an interruption is one more activity on the rig | [8](#8-activities-stances-and-the-pose-stack) | W5 |
+
+**Left out or left for later**, each with the reason. None changes a mechanism above.
+
+| Asked | By | Why not now |
+|---|---|---|
+| Sprite clips chosen from the activity, the stance and the gesture in 2D | C5 | The second time asked. It is RENDER-2D's, as a sprite's rig, and no 2D game with characters is on the plan. The activity and the stance are already world state a 2D frame function reads |
+| Two gestures at once on different joints | T5 | One gesture at a time keeps the stack as written. Still named below, at layer 2 |
+| A step or an exit that lasts as long as its clip | R10, C5 | The third time asked. A rule never reads a clip, because a clip is a drawn asset and a rule's world must not depend on one. A length kept beside the activity as content the rules may read is the named expansion, and it wants the cook to prove the two agree |
+| A rigid craft's lean, and a look or gesture shown on a rider's rig | R, R11 | As in the second round: no skeleton, and no game on the plan flies one yet |
+| Take-off and landing for a body that walks and flies | W2 | It wants a game with birds that walk. Named in NPC with the want that says which the body moves as |
+| A clip whose time a rule paces, as a leap's | W | A gesture and an activity play by committed game time. A fraction a rule writes is a named expansion at the motion source |
+| Two bodies' clips aligned, as two stags spar | W | It comes with NPC's meeting, and nothing in the stack changes for it |
+| Ragdolls | H | Not planned: it needs rigid bodies, which the SDK's scope leaves out |
+| A child drawn as a scaled adult's motion | T14 | The scaled stride of mechanism 2 is that. A child's own capture is data, and buying motion is the owner's |
 
 ## Interfaces
 

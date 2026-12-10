@@ -4,8 +4,7 @@ Bodies move with weight, from the motion the world committed. [Design](DESIGN.md
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design. The second dogfood round of 10 December 2026
-is folded in: [what it changed and what it left](DESIGN.md#what-the-second-round-changed). No item changed.
+Every work package is parked until the owner approves the design.
 
 ## Open for the user
 

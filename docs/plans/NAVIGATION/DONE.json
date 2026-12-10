@@ -701,6 +701,27 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP7.13",
+          "statement": "A nav gate's lock, its state and its leaf follow the design, on the level of WP7.5. A rule that changes a gate's lock number raises that gate's generation; a held path found under a filter that held the old number and does not hold the new one reports stale, and a new search goes the long way round; one whose filter holds the new number is not stale. A rule reads each gate's kind, its lock number, whether it is open and its generation, each equal to what was last set, and the lock number is in the encoded nav state and restored by a rewind. With a solid box standing wholly inside a gate's box, on a layer the nav agent reads, every tile's bytes and identity equal those of the same level without that box; adding it, removing it and moving it within the gate's box change no tile's generation and make no tile answer as absent; and the same box moved so that it reaches outside the gate's box changes the tiles its bounds reach, as any piece does. Guard: the gate state tests in `./dev check`.",
+          "check": "rg -q 'mod gate_state;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^gate_state::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

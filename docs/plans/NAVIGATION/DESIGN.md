@@ -24,6 +24,13 @@ two named the filter over one mesh and the route that stops at a gate among what
 [What the second round changed](#what-the-second-round-changed) lists the little this design took and what it
 left.
 
+The third dogfood round of 10 December 2026: six agents once more, with no sight of the earlier rounds. All six
+kept this module as it stands. Four of them built a door from a nav gate and a solid leaf kept in step by hand,
+which the second round had left for later, and one needed a lock it could change while the game runs.
+[What the third round changed](#what-the-third-round-changed) lists what mechanism 13 gained and what was left.
+The owner's words for the fold, as the lead gave them: "fold this round in, then approve the game AI base and
+unpark its work."
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, whose [navigation entry](../GAME-SDK/DESIGN.md#navigation-and-path-queries) names
@@ -227,7 +234,8 @@ cache and the store.
 ### 4. A level that changes
 
 When a rule closes, opens or removes a piece of the level, every tile whose padded bounds the piece's bounds reach
-gets a new generation and goes to the front of the queue. The padded bounds decide it, not the tile's own square,
+gets a new generation and goes to the front of the queue. The one exception is a piece that lies wholly inside a nav
+gate's box, which is that gate's leaf and is in no tile's input (mechanism 13). The padded bounds decide it, not the tile's own square,
 because a tile is a function of everything inside its padded bounds: a gate just across a tile's edge still pulls
 that tile's walkable ground back by the body's radius. Until a changed tile is usable again it answers as
 absent: no path crosses it. So a path is never offered across ground that has changed, and the cost is a short
@@ -527,12 +535,16 @@ answers as absent until it is rebuilt. Two games worked round that with three ha
 A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
 
 - **Declaring.** A scene, or a rule, adds a gate to the level as a box across a passage, with a kind of the
-  game's and a lock number, where 0 means no lock. The ground inside the box becomes polygons of the gate's
+  game's and a lock number, where 0 means no lock. The kind says what sort of gate it is, for the routine a game
+  runs at it, and the lock number is what a filter must hold to pass it shut: they are two things, and a
+  boarded door and a cellar door may share a lock or a kind. The ground inside the box becomes polygons of the gate's
   own, so its box is in the tile input and a tile's bytes change only when a gate is added, moved or removed.
   Those polygons keep the nav area their ground has without the gate, so a doorway on a road still costs as
   road, and the nearest point there gives both the gate and that area.
-- **State.** A gate is open or shut. A rule sets it, and whether each gate is open, with a generation that
-  rises on each change, is in the nav state beside the links', digested and restored by a rewind. A held path
+- **State.** A gate is open or shut, and has its lock number. A rule sets either while the game runs, so a
+  door is locked for the night and a doorway is boarded up, and a rule reads both, with the gate's kind. Whether
+  each gate is open and its lock number, with a generation that
+  rises on each change, are in the nav state beside the links', digested and restored by a rewind. A held path
   and a route remember the generation of each gate they cross. A change makes them stale only when the gate as
   it now stands refuses the filter they were found under. So a gate that opens makes no path stale, and a gate
   that shuts leaves the path of an asker who may open it, who is stopped at it by the route's next step. Such
@@ -541,8 +553,14 @@ A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
   says it may open gates, at the added cost the filter gives, and a locked one only when the filter also holds
   its lock number. So a guard plans through the doors he will open, a captain through the locked one, and a
   thief through neither.
+- **A leaf changes no tile.** Collision that lies wholly inside a gate's box is the gate's **leaf**. It is left
+  out of every tile's input, whatever layer it is on, and adding, removing or moving it there gives no tile a
+  new generation. The gate's own polygons stand for that ground, and the gate's state says whether it can be
+  crossed. So a door's leaf may stand on the same layer as the walls, where it stops a body, a ray and a thrown
+  bottle, and its swing still rebuilds nothing. Collision that reaches outside the box is the level's, as
+  before.
 - **Opening is the game's.** A gate says nothing of collision. The leaf that stops a body is a piece or a solid
-  entity on a layer the nav agent does not walk on. A route says when its character stands at a shut gate on its path
+  entity inside the gate's box, or on a layer the nav agent does not walk on. A route says when its character stands at a shut gate on its path
   (mechanism 11), and the game's rule opens the gate and moves the leaf. The game SDK asks for the gate to be opened on
   behalf of a character on a routine whose filter may open it, unless the game declared a routine of its own for
   that kind of gate ([NPC](../NPC/DESIGN.md#11-routines)). Either way it is a rule that sets the state, and
@@ -583,7 +601,7 @@ at all. The GPU is left out of the authoritative path on purpose, for the reason
 | **The queries** | `GAME-SDK`, `NPC` | Mechanism 5, each with its work limit and its counts of work done |
 | **Nav links** | `GAME-SDK`, `NPC`, from WP4 | Mechanism 6: the declaration, a link a rule adds, the link a corner carries, closing and opening, and the nav links near a point |
 | **Routes** | `GAME-SDK`, and `NPC` through the corner the host copies, from WP7 | Mechanism 11: a goal, the route pass with its allowance, and the next step. The Link step comes with nav links, in WP4 |
-| **Nav areas, the query filter and nav gates** | `GAME-SDK`, from WP7 | Mechanisms 12 and 13: area boxes and layer areas, the filter every search takes, and a gate's declaration and state. What a filter says of nav link kinds comes with nav links, in WP4 |
+| **Nav areas, the query filter and nav gates** | `GAME-SDK`, from WP7 | Mechanisms 12 and 13: area boxes and layer areas, the filter every search takes, and a gate's declaration, its state and lock that a rule sets and reads, and its leaf. What a filter says of nav link kinds comes with nav links, in WP4 |
 | **The nav tile product** | a game's cook step and its cooked store, from WP3 | Mechanism 8: the byte form of a tile, the identity it is stored under, the nav cook and the tile store a host connects |
 | **The navigation overlay** | `GAME-SDK`, tools | Mechanism 7: the overlay geometry from `thrum-nav`, and the pass that draws it from `thrum-nav-overlay` |
 | **The conformance command** | builders, reviewers | `scripts/nav_conformance.py`, which reproduces the retained vectors on a target, as SIM-3D's does |
@@ -667,6 +685,29 @@ list](../ARCHITECTURE.md#the-second-dogfood-round) has the whole round on one pa
 | Nav links found by the cook | H | A scene declares its links. Finding them is a content step, named below |
 | A door that is one solid entity and a nav gate | S8 | The game SDK's, as a named expansion of its solid entities. Two lines in one rule do it today |
 | One `on` for the layers an agent stands on and the layers that block it in 3D | S8 | In 3D the mesh is built from what the agent stands on, and what blocks it is the same collision. No case needed the split |
+
+## What the third round changed
+
+The reports are in the main checkout under `tmp/sdk-dogfood-ai-3/<game>/REPORT.md`, and a finding is the game's
+letter and the number of the friction in that report's section 3. [The module
+list](../ARCHITECTURE.md#the-third-dogfood-round) has the whole round on one page.
+
+| Change | Where | The findings it answers |
+|---|---|---|
+| A gate's lock number is state a rule sets while the game runs, and a rule reads a gate's kind, lock and whether it is open | [13](#13-nav-gates) | H3, T11, S1 |
+| A gate's kind and its lock number are said to be two things | [13](#13-nav-gates) | H3, S9 |
+| Collision wholly inside a gate's box is its leaf and changes no tile, so the game SDK can make a door one solid entity that is also the gate | [13](#13-nav-gates) | S1, C6, H3, T11, and S8 of the second round. Four of six |
+
+**Left out or left for later**, each with the reason.
+
+| Asked | By | Why not now |
+|---|---|---|
+| Hearing that travels the mesh | S4 | As in the second round: a path length for every noise and hearer, and no game on the plan is a stealth game. It stays NPC's named expansion |
+| An itinerary that follows paths, and a coarse route across tiles nobody built | T1, T | A character on a route already takes the rest of it as its itinerary. The coarse graph is the named expansion of the first round |
+| A point of interest that builds no tiles | W6 | Named in NPC, as a mark this module's build skips |
+| A gate that shuts itself | T11 | The game SDK's, on its door, because only it knows what stands in the doorway. Nothing here opens or shuts a gate |
+| What ground a body stands on, kept as a component | T10, C, W | The nearest point already says the area and the gate, and a route's corridor could give it free. It waits for a game that asks every tick for hundreds |
+| A nav agent that never builds a mesh, for a level read only through flow fields | C11 | A 2D field's ground source is a grid over SIM-2D's collision and needs no agent's mesh. The game SDK says so |
 
 ## The valley in the proving ground
 

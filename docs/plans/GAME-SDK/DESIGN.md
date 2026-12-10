@@ -66,6 +66,10 @@ maker meets should read as a handful of concepts with one clear example per game
 feature; settle the base shape and the named expansion points."
 [What the owner's four gaps changed](#what-the-owners-four-gaps-changed) is the answer.
 
+The owner, 10 December 2026, after a third round of six games written against the game AI designs, as the lead
+gave it: "fold this round in, then approve the game AI base and unpark its work."
+[What the third game AI round found](#what-the-third-game-ai-round-found) is what it changed.
+
 The outcome: a developer or agent who has never seen Thrum builds a small 3D game, a small 2D game and a
 networked game from the SDK's documentation alone, and the code reads as plainly as the game it describes. One
 structure and one vocabulary across 2D, 3D, single-player and multiplayer; good-looking defaults; mistakes that
@@ -354,6 +358,58 @@ cannot hold (H1), which is [depth 2](#predicted-projectiles-and-contact)'s; a ru
 W); a box room for a test with no model (S); and a word for streaming regions (W). **Not this module's at all:**
 four seats and the three axes of a frame, which are SESSION's and owner decision 64 (R6), and a guided move that
 stops a craft for the rest of the tick on contact (R7), which is SIM-3D WP6's and is named to the lead.
+
+### What the third game AI round found
+
+On 10 December six agents wrote the same six kinds of game a third time, with no sight of the earlier rounds
+(reports and source in the main checkout under `tmp/sdk-dogfood-ai-3/`). **All six gave the base 7 out of 10,
+found the boundary right and would lock the base.** What they praised most was what the second round added:
+course wants, known targets, the overlay and exit activities. What was left was mostly contracts nobody had
+written at the edges, so each game guessed them. The owner's instruction, as the lead gave it: "Judge each
+finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer
+the rest, with a sentence why. Keep the common case small: a default character should still be one line."
+
+**The common case is unchanged**: `npc::standard().think(choose)` and `Steering::walker(1.6)`, and the five
+words of [characters at a glance](#characters-at-a-glance). [The module
+list](../ARCHITECTURE.md#the-third-dogfood-round) has the whole round on one page: what was taken, what was
+left and why. This table is the SDK's words for what was taken. A finding is the game's letter and the number
+of the friction in that report's section 3, and "V" is its verdict.
+
+| What a game could not write, or guessed | What settles it | Where | Findings |
+|---|---|---|---|
+| Every function a step calls was handed something different in each game | `StepView`, the one read-only view they all take: `me()`, `about()`, `place()`, `spot()`, `held()`, `link()`, `gate()`, `began()`, `elapsed()`, `value::<T>()` | [Non-player characters](#non-player-characters) | T9, H9, S9, W9 |
+| What `RoutineEnded` carries and the shapes of `.on_end(f)` and `emit_with(f)` were guesses, and a pinning creature that was shot never let go | `RoutineEnded { who, routine, ended, step, about, place, spot, held }`; `.on_end(fn(Ended, &StepView, ..))`; `emit_with(fn(&StepView, ..) -> Option<E>)`; a despawn ends the routine as `Interrupted`; `routines.start(..)` answers `Started` or why not | [Non-player characters](#non-player-characters) | S2 and SV, H1, H5, W9, T14 |
+| A guard walked back to the bottle he had just looked at | `Step::forget_target()`: the routine says the thing is dealt with | [Non-player characters](#non-player-characters) | S2 and SV |
+| "The lamp I chose" was asked for three times, and a count lived in a component, an event and an `.on_end` | A routine value: `Routine::new().with::<T>()`, read as `step.value::<T>()` | [Characters at a glance](#characters-at-a-glance) | R9, T6, C4 |
+| A wait, a pace, a filter or a field could not differ from one character to the next | Any argument of a step may be `::from(f)`, asked as the step begins: `Wait::from(f)`, `Pace::from(f)`, `NavFilter::from(f)`, `Field::from(f)` | [Non-player characters](#non-player-characters) | R10, T9, C4 |
+| A rule and a step both wrote `Steer`, and an umbrella rule fought the overlay's wave | A rule's write stands under a step's, for every component a step sets, and a rule reads back what shows | [Non-player characters](#non-player-characters) | H6, T5, C7 |
+| A startled deer rose as slowly as a rested one | `.exit_with(GET_UP, seconds(1.4)).hurried(SCRAMBLE, seconds(0.5))` | [Characters at a glance](#characters-at-a-glance) | W5 |
+| A job that fetches before it works could not keep its bench, and two settlers walked to one meal | `Step::claim_spot(..)`, then `Step::use_spot(Place::spot())` when the fetch is done; `pick_up` claims before it walks | [Characters at a glance](#characters-at-a-glance) | C1 and CV, C3 |
+| A bot could not carry `Steer`, so it followed a route by hand with no avoidance | `SteerAnswer`: what the engine works out for a character a control function moves | [Non-player characters](#non-player-characters) | H1 and HV |
+| A pin, a march to the cells and a rider were flags the held body's own code had to obey | `Step::hold(e)`, `.carried()` or `.led(Steer)`, `Step::let_go()`; `Holds` in a rule; `Held` on the body. Every ending gives the body back | [Non-player characters](#non-player-characters) | H1 and HV, S7, W3 |
+| Reviving a friend was a hand-written enum of timers and claims on the player's character | A rule starts a routine on a player's character: `routines.start(survivor, REVIVE)` | [Non-player characters](#non-player-characters) | H1, T3 |
+| A door was two or three things kept in step, named by a `NavGateId` a save could not keep | `Collider3d::cuboid(..).on(WALLS).solid().gate(Gate::of(DOOR))`: one entity, with `Gate` as its state | [Solid entities](#solid-entities) | S1, C6, H3, T11 |
+| A gate's lock was fixed when it was added, its state could not be read, and one name served as its kind and its key | `GateKind` and `NavKey`; `gate.lock(key)`, `gate.unlock()`, `gate.is_open()`; `Events<GateOpened>` and `Events<GateShut>` name the gate and who | [Navigation](#navigation-and-path-queries) | H3, S9, T11 |
+| A colony had no 1x, 2x and 3x | `Game::speeds([1, 2, 3])` and `request.speed(n)`: more ticks, never a longer one | [Game speed and a day clock](#game-speed-and-a-day-clock) | C2 |
+| `game_minutes()` on every other line, tests stepped in seconds to reach nine o'clock, and a day's length could not be a setting | `scene.day(DayClock::lasting(..))`; `hours(2)` wherever a length goes; `.until_hour(hour(15))`; `game.step_until_hour(..)` | [Game speed and a day clock](#game-speed-and-a-day-clock) | T2, C2, W4 |
+| Scent was a rule that looped every deer against every walker, outside the sense pass | `Senses::..sense(Sense::of(SCENT).within(90.0).sees(WALKERS).test(downwind))`; `note` answers the `PerceptId` | [Non-player characters](#non-player-characters) | W1 and WV |
+| Catch-up was applied after the safe answer, the racing line had no source, and five rivals drove as a train | `Group::course(G).line(racing_line)`; `CourseTrim { pace, bias }` on a craft; `neighbour.room`; an answer that brakes for the bend ahead | [Driven characters](#driven-characters-and-moves-resolved-together) | R2, R3, R7, R8 and RV |
+| A person who left took their craft off the grid, and the guided move's places had no names | `.when_leaving(Leave::Driven)`; `CoursePlace`, `Events<Impact>`, `course.put(e, along, offset)`, `place.crossed_seam()` | [Driven characters](#driven-characters-and-moves-resolved-together) | R4, R5 |
+| A husk woken far from the players fell asleep on the next tick, and a bell before the rising hour had no stated outcome | `Hearing::of(K).wakes().for_at_least(d)`, `KeepAwake::until(tick)`; `asleep_until` ends when the character wakes, and waking makes it think | [Non-player characters](#non-player-characters) | H8, T4 |
+| A town wrote its day three times: for the scorer, for the Dormant tier and for a ledger | `Tiers` with no dormant radius: the people stay Far and their own routines carry the day | [Characters at a glance](#characters-at-a-glance) | T1 in part |
+| `Lapsed` named nobody, and a model could name an entity that was never offered | `Events<Lapsed<B>>` gives who and the brief; an `Entity` in an answer must be one its brief named | [Advice](#advice-from-outside-the-tick) | T12, H, C7 |
+| An event sent in the act pass and read by no later rule vanished without a word, and a `Choice<O>` no think function scored sat still | Two startup warnings, each naming the rule or the prefab | [Non-player characters](#non-player-characters) | C7, W10 |
+| Six small types had no name, a shop could not close its counters alone, and a rule could not make a guard think | `ActivityKind`, `StanceKind`, `GestureKind`, `Limb`, `Pace::new`; `spots.close_tagged(owner, TAG)`; `npcs.think_now(e)`; a read-only `Routines` | [Non-player characters](#non-player-characters) | S9, T8, S5, T3 |
+| People in a save pointed at houses the level rebuilt | `respawn` remaps an `Entity` that names a level-built entity by its place in the level's recipe | [Smaller entries](#smaller-entries) | T13 |
+
+**Not game AI, and left to this module's own planning**, as in the earlier rounds: the predicted hero that a
+crowd cannot hold (H2), which is [depth 2](#predicted-projectiles-and-contact)'s; other players' craft shown a
+round trip late (R6); light that a rule can read (S3), which would make a rule depend on the renderer; ground
+dressing a rule can read (W8); a second control function for a second kind of character (W3); events from
+`par_each` (H10, C7), already [an entry](#smaller-entries); a sprite's rig in 2D (C5), which is RENDER-2D's;
+and the content, level and test words each report lists under its smaller points. **Not this module's at
+all:** eight seats (R1), which is owner decision 64 and out of this round's scope; a guided move that stops a
+craft on a glancing touch (R5), SIM-3D WP6's; and SIM-2D's cap of 256 shapes in a level (C11).
 
 ## Purpose and scope
 
@@ -3286,7 +3342,8 @@ not where rules find it. A frame function reads the marks a clip passed, each on
   - A character with `Steer` needs nothing more: the engine already writes its `Intent`, and `npc::avoid`
     ends by adding the stop ahead, the place of its `arrive` or the last corner of its route.
   - A player's own character has `Intent` on its prefab, and its control function writes it in one line from
-    this tick's input, before the game's own acceleration. Nothing is run for the future.
+    this tick's input, before the game's own acceleration. Nothing is run for the future. Where the same
+    character also has `Steer`, as a bot does, the engine's answer goes to `SteerAnswer` and never to `Intent`.
   - Any other character's rule writes `Intent` the same way, with `.stopping_at(p)` where it knows the stop.
   - A prefab with `.motion(..)` and neither `Steer` nor `Intent` is refused at startup, because it would
     stop a search late. A locomotion set ignores `Intent`, so that is all that differs between the two.
@@ -3541,8 +3598,15 @@ gives them back the same way. Two things outlive a step, and the routine holds t
 claimed and reached, until `leave_spot()`, and a thing `pick_up` took, until `put_down()`. Both are given back
 whichever way the routine ends, an interruption included, and a routine whose spot is lost fails. A step may
 name an exit activity, `.exit_with(GET_UP, seconds(1.4))`, which the body does on every ending before the next
-thing begins. An option with no routine is still a rule gated on `Choice`, as before. What a routine may hold
+thing begins, and `.hurried(SCRAMBLE, seconds(0.5))` after it gives a shorter one for an interruption. An option with no routine is still a rule gated on `Choice`, as before. What a routine may hold
 and why its progress is plain world state is [NPC's mechanism 11](../NPC/DESIGN.md#11-routines).
+
+**How a routine ends is written down.** A begun step ends once, and a despawn is an ending like any other:
+the spot is freed, the load is put down, a body it held is let go, `.on_end(f)` runs and `Events<RoutineEnded>`
+says who, which routine, how, about what and holding what. Every function a step calls, `.until(f)`,
+`Place::from(f)`, `emit_with(f)` and `.on_end(f)`, takes the same read-only `StepView`. A routine whose steps
+must share something declares one value, `Routine::new().with::<Errand>()`, which each of them reads as
+`step.value::<Errand>()`.
 
 **What a choice is about says what the character knows.** `.about(percept)` is a known target: its steps go
 to where the character last sensed the thing and fail as `Lost` when it is not there. `.about(entity)` is the
@@ -3615,13 +3679,18 @@ scene.routine(Job::Haul, Routine::new()
     .then(Step::pick_up(Target::chosen()))                                  // the stack this job is about
     .then(Step::use_spot(STOCKPILE))
     .then(Step::put_down().on_spot()));                                     // stopped on the way, she puts it down where she stands
+scene.routine(Job::Build, Routine::new()
+    .then(Step::claim_spot(Target::chosen()))                               // the site is hers from now, and she has not moved
+    .then(Step::pick_up(Place::from(nearest_timber)))                       // claimed before she walks, so nobody else sets out for it
+    .then(Step::use_spot(Place::spot()))                                    // back to the site she claimed
+    .then(Step::run(hammer)).then(Step::leave_spot()));
 scene.routine(Raid::Advance, Routine::new().then(Step::follow_field(TO_HEARTH)));
 ```
 
 ```rust
 // A co-op horde: thousands that need no choice at all, and elites that flank.
 .prefab(SHAMBLER, (Shambler, Steering::walker(2.2), Steer::follow_field(TO_PLAYERS)))
-.prefab(BRUTE, (Brute, Steering::walker(3.0).priority(2).with(NavFilter::new().opens_gates(6.0).key(BOARDED))))  // shamblers make way
+.prefab(BRUTE, (Brute, Steering::walker(3.0).priority(2).with(NavFilter::new().opens_gates(6.0).key(CROWBAR))))  // a NavKey; shamblers make way
 scene.interest(Interest::tiers(Tiers::new().full(30.0).reduced(70.0).far(160.0)));        // effort near each player
 scene.rules((npc::standard().think(elite_thinks), bites));
 scene.crossing(PIPE, Routine::new().then(Step::run(climb)));                // climb takes the transform, so the game moves the body
@@ -3629,21 +3698,27 @@ scene.at_gate(BOARDED, Routine::new().then(Step::run(smash).give_up_after(second
 scene.routine(Elite::Flank, Routine::new()
     .then(Step::go_to(Place::from(flank_point)).pace(Pace::RUN).give_up_after(seconds(15)))   // up the pipe on the way, by the crossing
     .then(Step::pursue(Target::chosen())));
+scene.routine(Elite::Pin, Routine::new()
+    .then(Step::hold(Target::chosen()))                                     // a survivor's body, a player's included
+    .then(Step::act(MAULING).lasting(seconds(6))));                         // shot, shoved off or done: every ending lets go
 ```
 
 ```rust
 // Town life: a hundred people with jobs and homes, who greet the player and sleep far away.
 #[derive(Data)] pub enum Notice { Nothing, Glance, Greet }                                  // the overlay's own small choice
-scene.rules((clock_runs, npc::standard().think(townsperson_thinks).overlay(notices)));
+scene.day(DayClock::lasting(seconds(570)).starting_at(hour(6)));                           // a day in nine and a half minutes
+scene.interest(Interest::tiers(Tiers::new().full(40.0).reduced(90.0)));                    // no dormant radius: far people stay Far
+scene.rules(npc::standard().think(townsperson_thinks).overlay(notices));
 scene.routine(Day::Work, Routine::new()
     .then(Step::use_spot(WORKPLACE).owned_by(my_job))
-    .then(Step::act(Activity::from(my_trade)).until(shift_over)).then(Step::leave_spot()));   // one option serves fifteen trades
+    .then(Step::act(Activity::from(my_trade)).until_hour(hour(17))).then(Step::leave_spot()));   // one option serves fifteen trades
 scene.routine(Notice::Glance, Routine::new().then(Step::look_at(Target::chosen()).lasting(seconds(2))));
 scene.routine(Notice::Greet, Routine::new()
     .then(Step::look_at(Target::chosen()).alongside(Step::gesture(WAVE))));                // the hands keep working
 scene.routine(Day::Sleep, Routine::new()
-    .then(Step::use_spot(BED).owned_by(my_home)).then(Step::asleep_until(morning)));       // Dormant indoors, whatever the distance
-// Far from the player a townsperson is Dormant: no step runs, and its waits and limits have passed when it wakes.
+    .then(Step::use_spot(BED).owned_by(my_home)).then(Step::asleep_until_hour(hour(6))));  // Dormant in bed, whatever the distance
+// Out of sight a townsperson is Far: the same think function and routines at a long interval, so the day is written once.
+// Dormant is for a character with nothing to decide: asleep here, and a husk in a drain in the horde game.
 ```
 
 ```rust
@@ -3662,8 +3737,8 @@ routine: "Drink: at the spot, drinking, 3.2 s of 10 s", or "Search: timed out at
 getting up, 0.6 s of 1.4 s". A test asserts on values, `why.of(e).chosen()` and `.ended()`, and not on wording.
 
 **Named expansion points**, none planned: a routine made while the game runs, for a planner's output; a
-routine that carries on where it was interrupted; a step that waits in a line for a spot; a value a routine's
-steps share; a meeting of several characters at one thing. Each is in
+routine that carries on where it was interrupted; a step that waits in a line for a spot; a meeting of several
+characters at one thing. Each is in
 [NPC's table](../NPC/DESIGN.md#what-the-second-round-changed) with the place it plugs in.
 
 ### Navigation and path queries
@@ -3704,6 +3779,10 @@ so a hovering craft and a hero in mid-jump ask from where they are.
   doors and a townsperson who keeps off the flower beds are three filters on one agent's mesh.
 - **A level adds what navigation needs**, each a `LevelPiece` a rule can take away: a nav link, an area box,
   a gate, and a box that only navigation sees.
+- **A gate has a kind and a lock, and they are two things.** A `GateKind` says what sort of gate it is, for
+  `scene.at_gate(KIND, ..)`. A `NavKey` is what a filter must hold to plan through it shut. A rule opens, shuts,
+  locks and unlocks a gate while the game runs and reads all of it back. A door that must also stop a body is
+  not built from a gate and a leaf by hand: it is [one solid entity](#solid-entities) that is its own gate.
 
 ```rust
 pub const WALKER: NavAgent = NavAgent::new("walker");     pub const LADDER: LinkKind = LinkKind::new("ladder");
@@ -3715,8 +3794,10 @@ scene.navigation(Nav::agent(WALKER, 0.5, 1.8).max_slope(Angle::degrees(30.0)).st
 //         with LevelMut2d's add_link, add_area(center, size, AREA), add_gate and add_nav_box taking 2D points and sizes
 
 // LevelMut3d:  add_link(NavLink::between(a, b).kind(LADDER).both_ways().cost(c).for_agents((WALKER,))),  add_area(center, size, GARDEN),
-//              add_gate(NavGate::across(center, size).locked(CELLAR_KEY)) -> NavGateId,  add_nav_box(center, size);
-//              open_gate(gate),  shut_gate(gate),  open_link(piece),  close_link(piece)
+//              add_gate(NavGate::across(center, size).kind(DOOR).locked(CELLAR_KEY)) -> NavGateId,  add_nav_box(center, size);
+//              open_gate(gate),  shut_gate(gate),  lock_gate(gate, KEY),  unlock_gate(gate),  open_link(piece),  close_link(piece)
+// Level3d:     gate(gate) -> GateState { kind, open, lock };   Events<GateOpened { gate, by }>,  Events<GateShut { gate, by }>
+// Kinds:       GateKind::new("door"),  NavKey::new("cellar"),  LinkKind::new("ladder"),  NavArea::new("garden")
 // Level3d:     nav(AGENT) -> Nav:  nearest_point(p) -> Option<NavPoint { at, area, gate }>,  path(a, b),  path_length(a, b),  reachable(a, b),
 //              straight_walk(a, b),  random_point_near(p, r, &mut random),  links_near(p, r);  each takes .with(&filter)
 // Route:       Route::to(goal).on(AGENT) [.with(filter)] [.arrive_within(d)];  next() -> Next,  goal(),  on_link()
@@ -3768,7 +3849,8 @@ a character's place, until the game takes the body for a move of its own, by the
   members name in a component of the game's.
 - **A character says what it wants and reads what it should do.** `Steer` is the want: stop, seek, flee,
   arrive, wander, follow its route, follow a flow field. `Steering` holds the limits and weights. `Intent` is
-  the answer, a wanted velocity and facing, which the engine alone writes for a character that has `Steer`.
+  the answer, a wanted velocity and facing, which the engine alone writes for a character that has `Steer`
+  and that `npc::walk` moves.
   `npc::walk` moves only such a character. A character with no `Steer` may carry an `Intent` its own control
   function or rule writes, which [motion matching](#skeletal-animation) reads and nothing moves it by.
 - **A body has one mover.** `npc::walk` moves a character with `Steer`, and stands aside in two cases.
@@ -3777,9 +3859,18 @@ a character's place, until the game takes the body for a move of its own, by the
     as long as it runs and gives the body back at its ending, and a crossing does the same. A leap, a pin, a
     charge and a ridden horse are each one of those, and none keeps a flag of its own.
   - **A control function moves it**: a player's character, a bot's, a driven character. `npc::walk` never
-    moves one. If it has `Steer` the engine still writes its `Intent`, which the rule that writes its input
-    reads. So `Intent` has one writer for each character: a prefab with `Steer` whose control function also
-    writes `Intent` is refused at startup.
+    moves one. If it has `Steer` the engine works out the same wanted velocity and facing and writes them to
+    `SteerAnswer`, which the rule that writes its input reads, as a rival reads `CourseAnswer`. So a bot
+    follows a `Route` and keeps apart from a crowd with `Steer::follow_route()` and three lines that turn the
+    answer into a stick. `Intent` on such a character is its control function's alone, for motion matching, so
+    each of the two has one writer.
+  - **Another character holds it.** `Step::hold(e)` in a routine, or `Holds` in a rule, takes a body from
+    whatever moved it, a player's character included: its control function is not run, its routine ends and
+    its choice is held. Said alone the body stays where it is, as under a pin. `.carried()` attaches it to its
+    holder, and `.led(Steer::follow(me))` walks it by `npc::walk`. `Step::let_go()`, the end of the holder's
+    routine in any way and the holder's despawn each give the body back, with `Events<LetGo>`. The held body
+    carries `Held`, which its screen and its control line read, and a machine never runs a held character
+    ahead.
 - **How fast, and on what ground, is part of how it moves.** `Steering` names the paces a character has,
   `Pace::WALK` and `Pace::RUN` and any of the game's, the nav agent it walks as and its usual `NavFilter`, and
   an avoidance priority. A `Steer` and a moving step say `.pace(p)`, and a moving step may say `.with(filter)`.
@@ -3817,8 +3908,32 @@ a character's place, until the game takes the body for a move of its own, by the
     `Step::emit_with(f)` for an event that names what the step found.
   - **A rule starts a routine directly** with `routines.start(e, key)`, where the key is an option or a
     `RoutineName` the scene gave a routine with `scene.routine(NAME, ..)`, and `.about(target)` or `.at(p)`
-    gives it a target. It holds the choice until it ends, and a character with no `Choice` may be given one.
-    `Events<RoutineEnded>` tells a rule how each routine ended.
+    gives it a target and `.with(value)` its routine value. It holds the choice until it ends, and a character
+    with no `Choice` may be given one. The call answers `Started`, or `Refused(why)` on a held body, on a
+    character whose step holds the choice, as a crossing does, and for a step that moves the body of a
+    player's character.
+  - **A player's character runs a routine too**, when a rule starts one: a revive, a boarding, a bot's errand.
+    Its steps claim, carry, hold, wait and act. A step that steers sets `Steer`, and the control function
+    follows `SteerAnswer` or does not. The control function keeps moving the body throughout.
+  - **Every function a step calls takes a `StepView`**, read-only, beside the character's own components and
+    any read-only parameter: `.until(f)`, `Place::from(f)` and every other `::from(f)`, `emit_with(f)`, which
+    answers `Option<E>`, and `.on_end(f)`, which is given the `Ended` first and may write its own character
+    and send events. `StepRun<S>` has everything the view has. A `Random` inside one is keyed by the
+    character.
+  - **A routine may share one value among its steps**: `Routine::new().with::<Errand>()`, read with
+    `step.value::<Errand>()` and written through `StepRun` or in `.on_end`. It lives as long as the routine.
+  - **`Events<RoutineEnded>` tells a rule how each routine ended**, with fixed fields: `who`, `routine` (the
+    option or the name), `ended`, `step` and its reason where it failed, `about` and `place` (what it was
+    about and where that was), and `spot` and `held` (what it was holding). A character that is despawned in
+    the middle of a routine ends it as `Interrupted` in that tick, with its `.on_end` called and this event
+    sent, so whatever it held or pinned is free.
+  - **A rule's write stands under a step's.** While a step holds `Steer`, `LookAt`, `Activity` or any other
+    want, a rule's write to that component is kept under it and shows when the step ends, and the rule reads
+    back what shows.
+- **A sense of the game's own runs in the sense pass.** `Sense::of(SCENT).within(90.0).sees(WALKERS).test(f)`
+  on `Senses` gives the engine a read-only function for one character and one thing, which answers a strength
+  or `None`. The engine gathers who is in range, calls it at the senses' interval in every tier, on every core,
+  and keeps the percepts. Scent on the wind is one function.
 - **Senses are data, and percepts are the memory**: a `Senses` component, and `Percepts` the engine writes and
   a rule may add to and forget from. A noise may tell what its maker knows, a percept may be of a place with
   no entity, and a percept of an entity that despawns stays as a percept of its place. A character with
@@ -3873,20 +3988,30 @@ fn deer_act(mut deer: Query<(&Choice<Doing>, &mut Steer, &Transform3d), With<Hin
 // Pass:        Tiers | Neighbours | Senses | Think | Act | Routes | Steer | Avoid | Walk
 // Routine:     Routine::new() .then(step) .repeat(n) .until_fails() .forever() .give_up_after(d) .holding_choice();
 //              scene.routine(option | NAME, routine);   scene.crossing(LINK_KIND, routine);   scene.at_gate(GATE_KIND, routine);
-//              a rule: routines.start(e, option | NAME) [.about(target) | .at(p)], routines.stop(e), routines.of(e);  Events<RoutineEnded>
-// Step:        go_to(place), use_spot(TAG | Target::chosen()) [.within(r)] [.near(place)] [.beyond(d)] [.on(owner)] [.owned_by(f)] [.filter(f)] [.kept()],
-//              leave_spot(), pick_up(thing), put_down() [.on_spot()], wait(d), act(ACTIVITY | Activity::from(f)), stance(STANCE),
+//              Routine::new().with::<T>() for a routine value;
+//              a rule: routines.start(e, option | NAME) [.about(target) | .at(p)] [.with(value)] -> Started | Refused(why),
+//              routines.stop(e), routines.of(e) -> key(), step(), about(), value::<T>();   read-only: Routines
+//              Events<RoutineEnded { who, routine, ended, step, about, place, spot, held }>
+// Step:        go_to(place), use_spot(TAG | Target::chosen() | Place::spot()) [.within(r)] [.near(place)] [.beyond(d)] [.on(owner)] [.owned_by(f)]
+//              [.filter(f)] [.kept()],  claim_spot(..) with the same words,  leave_spot(),
+//              pick_up(thing), put_down() [.on_spot()], hold(body) [.carried() | .led(Steer)], let_go(), forget_target(),
+//              wait(d), act(ACTIVITY | Activity::from(f)), stance(STANCE),
 //              gesture(GESTURE), reach(PART, place), face(place), look_at(place), steer(Steer), flee(place), pursue(place), wander(r),
-//              follow_field(FIELD), follow_itinerary(), asleep_until(f), noise(n) [.telling_target()], emit(event), emit_with(f),
-//              run(f), routine(r), first_of((a, b, ..));
-//              each .lasting(d) | .until(f) | .until_beyond(d) | .until_gone(), .give_up_after(d), .alongside(step), .holding_choice(),
-//              .exit_with(ACTIVITY, d), .on_end(f);   a moving step .pace(PACE) .with(filter)
-// Place:       a point, an entity, Target::chosen(), Place::spot(), Place::from(read_only_fn)
-// StepRun<S>:  state: S, me(), began(), since(), elapsed(), target(), spot(), link(), gate();
+//              follow_field(FIELD), follow_itinerary(), asleep_until(tick_fn), asleep_until_hour(h), noise(n) [.telling_target()],
+//              emit(event), emit_with(f), run(f), routine(r), first_of((a, b, ..));
+//              each .lasting(d) | .until(f) | .until_hour(h) | .until_beyond(d) | .until_gone(), .give_up_after(d), .alongside(step),
+//              .holding_choice(), .exit_with(ACTIVITY, d) [.hurried(ACTIVITY, d)], .on_end(f);   a moving step .pace(PACE) .with(filter)
+//              any argument may be ::from(read_only_fn), asked as the step begins: Place, Activity, Wait, Pace, NavFilter, SpotTag, Field
+// Place:       a point, an entity, Target::chosen(), Place::spot(), Place::from(f);  an entity, a spot and a known target are followed
+// StepView:    me(), about() -> About::Entity | Percept | Spot | Point, place(), spot(), held(), link(), gate() with is_open(),
+//              began(), elapsed(), value::<T>()
+// StepRun<S>:  everything StepView has, and state: S, since(), value_mut::<T>();
 //              steer(Steer), look(LookAt), act(ACTIVITY), stance(STANCE), gesture(GESTURE), reach(PART, place), hold_support(): given back at any ending;
 //              send(event), note(percept);   Status::Running | Succeeded | Failed(reason)
 // Ended:       Succeeded | Failed(reason) | TimedOut | Interrupted, given to .on_end(f), sent in RoutineEnded and shown in Why
-// Reason:      NoWay | NoSpot | SpotLost | Gone | Lost | Taken, or Reason::new("no room") of the game's
+// Reason:      NoWay | NoSpot | SpotLost | Gone | Lost | Taken | Held, or Reason::new("no room") of the game's
+// Holds:       of(me) -> Option<Entity>, holder(body);   HoldsMut: hold(me, body) -> bool, carry(me, body), lead(body, Steer), let_go(me);
+//              Held { by } on the body;   Events<LetGo>;   SteerAnswer { velocity, facing } on a character a control function moves
 // Choice<O>:   Choice::starting(o);  get(), is(o), target() -> Option<Entity>, target_point(), since(), previous(), changed(),
 //              hold(o), hold_about(o, target), release(), done(), failed() -> Option<Failure { step, reason }>
 // Options<O>:  score(o) [.about(percept | entity | spot) | .at(p)] .by(name, value, curve) .weight(w);   only(o)
@@ -3896,29 +4021,37 @@ fn deer_act(mut deer: Query<(&Choice<Doing>, &mut Steer, &Transform3d), With<Hin
 //              follow_route(), follow_field(FIELD), each .with(herd) for a leader or a herd entity to keep with, each .pace(PACE);
 //              by_game();   on a course: line(), tuck(e), pass(e, side), cover(e, side), hold_offset(x), each .capped(speed)
 // Intent:      velocity, facing: written by the engine for a character with Steer, read by the game's movement rule or by npc::walk;
-//              with no Steer, written by a control function or a rule for motion matching: Intent::moving(v) .facing(a) .stopping_at(p)
+//              with no Steer, or under a control function, written by that function or a rule for motion matching:
+//              Intent::moving(v) .facing(a) .stopping_at(p);   a control function's character with Steer reads SteerAnswer
 // Group:       Group::ground(G) | Group::air(G).band(low, high) | Group::course(G).ahead(m).behind(m), each .neighbours(n, r)
 // SmartObject: SmartObject::new().spot(Spot::at(x, y, z).facing(a).tag(DRINK) [.holds()]);   level.add_spots(..) -> LevelPiece;   in 2D Spot::at(x, y)
 // Spots:       find(at, TAG) [.within(r)] [.on(owner)] [.beyond(d)] [.filter(|owner| ..)] [.held()] -> first(), iter();
 //              place(spot), holder(spot), held_by(e), owner(spot), tags(spot)
 // SpotsMut:    everything Spots has, and claim(me, spot) -> bool, claim_nearest(me, at, TAG, r) -> Option<SpotRef>,
-//              release(me), evict(spot), close(owner), open(owner);  request(me, spot) inside par_each;  Events<SpotLost>
+//              release(me), evict(spot), close(owner), open(owner), close_tagged(owner, TAG), open_tagged(owner, TAG);
+//              request(me, spot) inside par_each;  Events<SpotLost>;   level-owned spots are given in the level's own coordinates
 // Carries:     of(me) -> Option<Entity>, carrier(thing);   CarriesMut: pick_up(me, thing) -> bool, put_down(me)
-// Senses:      Senses::new() .sight(Sight::cone(range, angle) [.follows_look()]) .hearing(Hearing::of(KIND) [.thinks_now()] [.wakes()])
+// Senses:      Senses::new() .sight(Sight::cone(range, angle) [.follows_look()])
+//              .hearing(Hearing::of(KIND) [.thinks_now()] [.wakes() [.for_at_least(d)]])
+//              .sense(Sense::of(KIND).within(r).sees(layers).test(read_only_fn -> Option<Num>))
 //              .proximity(r) .every(d) .remember(n, d) [.kind(KIND, d)]
 // Percepts:    iter(), on(layers), of(e), strongest();  a Percept has about(), who() -> Option<Entity>, at, tick, sense, strength,
-//              in_view, in_view_since()
-// PerceptsMut: note(listener, Percept::of(e).by(SCENT).at(p).strength(s) [.thinks_now()]), note(listener, Percept::at(p).by(KIND)),
+//              in_view, in_view_since(), id() -> PerceptId;   percepts.get(id)
+// PerceptsMut: note(listener, Percept::of(e).by(SCENT).at(p).strength(s) [.thinks_now()]) -> PerceptId, note(listener, Percept::at(p).by(KIND)),
 //              forget(listener, e), forget_kind(listener, KIND): each lands when the rule finishes, and an older note changes nothing
 // Noises:      make(Noise::at(p).radius(r).kind(BARK) [.by(e)] [.telling(percept)]);    Visibility(Num) on what is seen
-// Tier:        read-only.  KeepAwake(Tier::Reduced),  Asleep::until(tick) | Asleep::until_woken(),
-//              Itinerary::through(points).speed(v).wait_at(i, seconds(30)).wait_until(i, tick).looping();   Events<Woke>, Events<Dozed>
-// Npcs:        wake(e),  dormant_within(p, r)
+// Tier:        read-only.  KeepAwake(Tier::Reduced) [.until(tick)],  Asleep::until(tick) | Asleep::until_hour(h) | Asleep::until_woken(),
+//              Itinerary::through(points).speed(v).wait_at(i, seconds(30)).wait_until(i, tick).wait_until_hour(i, h).looping();
+//              Events<Woke>, Events<Dozed>;   Tiers with no .dormant(r) keeps far characters Far, minds and routines running
+// Npcs:        wake(e) [.for_at_least(d)],  dormant_within(p, r),  think_now(e)
+// Kinds:       typed constants, as a Layer is: ActivityKind, StanceKind, GestureKind, Limb, NoiseKind, SenseKind, SpotTag, Pace::new("amble")
 // FlowFields:  scene.flow_field(FlowField::new(TO_HEARTH).over(RAIDER).through(WALLS, 20.0).gates(8.0).goals(hearths));
+//              [.cells(1.0)] [.reach(300.0)];   goals: a read-only fn that pushes points;   in 2D a field needs no nav mesh
 //              fields.read(TO_HEARTH, me) -> Option<FieldStep { direction, cost, ahead }>;
-//              Ahead::Ground | Obstacle { layer, entity: Option<Entity> } | Gate { gate }
+//              Ahead::Ground | Link { kind } | Obstacle { layer, entity: Option<Entity> } | Gate { gate }
 // On a screen: fn overhead(why: Why<Doing>, ..) { why.of(e).lines() };   why.of(e).chosen(), .reason(), .candidates(), .step(), .ended();
-//              Whys gives lines() for any character, whatever its enums;   in a test: game.why::<Doing>(e), game.tier(e)
+//              Whys gives lines() for any character, whatever its enums, a routine with no choice included;
+//              in a test: game.why::<Doing>(e), game.tier(e), game.routine(e), game.hold(e, option), game.release(e)
 ```
 
 What must hold: every pass is deterministic, in the profile's numbers and digested, and runs ahead for no
@@ -3927,8 +4060,11 @@ a line in time (`needs.thirst_after(since)`) is the same in every tier: the guid
 with an `#[about]` field marks that entity to think at its next pass, wherever in the written order the event
 was sent. Variable-length AI data, a path, a list of percepts, an itinerary, is held by the engine and reached
 through a component, so [R2](#r2-what-world-state-holds) keeps its rule that a component is plain data.
-Every length of time in these words is committed ticks: a game with a clock of its own converts when it gives
-one. A person who takes control of a character with a `Choice` holds that choice and ends its routine, and
+Every length of time in these words is committed ticks, or a span or an hour of
+[the scene's day clock](#game-speed-and-a-day-clock) where the scene has one. Two mistakes are reported at
+startup, each a warning that names its subject: an event a step or the act pass sends that no rule placed
+after `npc::act` reads, which would vanish, and a prefab with a `Choice<O>` that no think function scores.
+A person who takes control of a character with a `Choice` holds that choice and ends its routine, and
 the character thinks again when the person lets go.
 
 ### Advice from outside the tick
@@ -3987,7 +4123,7 @@ fn townsfolk_heed(mut advised: Advised<Gossip>, mut folk: Query<(&mut Leaning, &
 // outside the tick, on one machine:
 impl Advise<Gossip, Said> for TownModel { async fn advise(&self, brief: Gossip) -> Option<Said> { .. } }
 // Said::schema() gives the advice type as a JSON schema, so a model's structured output is held to it
-// in a test:   game.advise(baker, Said::Lean(Day::Gossip));   and with no adviser at all the game still plays
+// in a test:   game.advise(baker, Said::Lean(Day::Gossip));   game.advise_world(Raid::Heavy);   with no adviser the game still plays
 ```
 
 What must hold:
@@ -3999,7 +4135,10 @@ What must hold:
   world state it changed, and the same on every machine. The host steps confirmed ticks only, so an ask it
   answers is never taken back by a correction.
 - **A lapse is ordinary.** An ask closes at its lapse tick on every machine, and the rule that asked reads
-  `Events<Lapsed>`. The guide teaches the pattern: write the character so that it is whole without advice,
+  `Events<Lapsed<B>>`, which gives who the ask was about and its brief.
+- **An answer names only what it was shown.** An `Entity` in advice must be one its brief held. An answer
+  that names any other is dropped at admission, on every machine alike, so a model cannot send a character
+  after something it invented. A `Text<N>` longer than `N` does not parse and is dropped outside the tick. The guide teaches the pattern: write the character so that it is whole without advice,
   then let advice lean it.
 - **Bounded.** Advice and briefs are plain data with `Text<N>` and `List<T, N>`, as all world state is. What
   the model returned that does not parse as the advice type is dropped outside the tick and counted.
@@ -4046,11 +4185,24 @@ runs it ahead.
   nose and waits where there is no room, and the rule that writes `Driven<A>` turns the answer into stick and
   throttle. The engine never decides to pass. With a course group in the scene `npc::standard()` holds the two
   course passes, `Pass::CourseView` after the neighbours and `Pass::Course` with steer.
+- **What the game gives the course goes in before the answer is made safe.** `Group::course(G).line(f)` names
+  the racing line: a read-only function from the course's content to the offset and speed at each distance.
+  `CourseTrim { pace, bias }` on a craft is a rule's to write: `pace` scales the line's speed, up for catch-up
+  and down for a rookie, and `bias` moves the line sideways so rivals do not drive as a train. Both pass
+  through the same safety as the want. Each neighbour in `CourseView` has its own `room`, left and right,
+  which is what a pass is judged on, and the answer's speed already brakes for the bend ahead.
+- **The guided move's places have names**: `CoursePlace { along, offset }` on every craft, `course.put(e,
+  along, offset)` to set a wrecked craft back on the course, `place.crossed_seam()` for a lap, and
+  `Events<Impact>` with what was struck and the normal in the course's frame.
+- **A person who leaves may leave the craft behind.** `.when_leaving(Leave::Driven)` keeps a leaver's
+  character in the world as a driven character with its own mind, choice and percepts, as `Away::Driven` does
+  for one who is only away. The default still despawns it.
 
 ```rust
 scene.players().spawn(grid_place).control(fly).also_drives::<Rival>()
      .moved_together(Guided::on_course().against(CRAFT));
-scene.group(Group::course(FIELD).ahead(400.0).behind(120.0).neighbours(6));
+scene.group(Group::course(FIELD).ahead(400.0).behind(120.0).neighbours(6).line(racing_line));
+fn catch_up(mut rivals: Query<(&CoursePlace, &mut CourseTrim), With<Rival>>, leader: Res<Leader>) { .. }   // pace up behind, down in front
 fn rival_thinks(view: &CourseView, energy: &Energy, options: &mut Options<Tactic>) {
     if let Some(ahead) = view.ahead() {                                    // one candidate for each craft worth passing
         options.score(Tactic::Overtake).about(ahead.who).by("closing", ahead.closing, Curve::rising(0.0, 12.0));
@@ -4079,6 +4231,70 @@ What must hold: colliders still detect and never push, because it is the level's
 is `Some` for a solid entity's piece. Navigation and a flow field follow it as they follow any change to the
 level. A save that keeps the entity brings its piece back with it, so nothing is rebuilt by hand after a
 restore. A solid entity that moves has its piece taken out and put back, so `.solid()` is for things that stand.
+
+**A door is one solid entity that is also its nav gate.** `.solid().gate(Gate::of(KIND))` makes the collider
+the leaf and puts a [nav gate](#navigation-and-path-queries) across its box. `Gate` is a component on the
+entity, and it is the door's whole state: open or shut, and its lock.
+
+```rust
+.prefab(DOOR, (Door, Sprite::new(art::DOOR),                                // in 3D: Collider3d::cuboid(1.0, 2.1, 0.1)
+    Collider2d::rect(1.0, 1.0).on(WALLS).solid().gate(Gate::of(HOUSE_DOOR).locked(HOUSE_KEY).shuts_after(seconds(2)))))
+fn lock_up(mut doors: Query<&mut Gate, With<Shopfront>>) { for mut gate in &mut doors { gate.shut(); gate.lock(SHOP_KEY); } }
+fn doors_swing(doors: Query<(&Gate, &mut Swing), Changed<Gate>>) { .. }     // how it looks as it opens is the game's
+```
+
+What must hold: while the gate is shut the piece is in the level's collision on its layer, so it stops a body,
+a ray and a thrown bottle, and while it is open the piece is out. Navigation rebuilds no tile for either, and
+a flow field counts the door once, as a gate. A route's `Next::Gate`, `Events<GateOpened>` and
+`Events<GateShut>` name the entity. The default opening for a character on a routine sets `Gate` open, so a
+door works with no rule of the game's, and `.shuts_after(d)` shuts it once nobody has stood in its doorway
+for that long, so a house does not stand open after its owner's first walk through. A save that keeps the
+entity keeps the door, its state and its lock, and there is no gate identity to remap.
+
+### Game speed and a day clock
+
+*After the first release, when the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in
+WP44. Extension points 5, 6 and 1. Three of the six games of the third round needed one or both, and neither
+can be added from outside the SDK.*
+
+**Game speed.** A colony, a town and a management game are played at 1x, 2x and 3x. A game cannot do that
+itself: a longer `dt` changes every rule's arithmetic and every digest. Speed is how many ticks are committed
+for each tick's length of real time, and nothing else.
+
+- `Game::speeds([1, 2, 3])` names the speeds a game offers. The speed is world state, a change of it is input
+  admitted at a tick, and a frame function asks with `request.speed(n)`, as it asks for a pause.
+- **Every tick is an ordinary tick.** `Tick::dt()` never changes, so no rule, routine, timer or digest knows
+  the speed. A recording replays at any speed, and a test steps ticks as it always did.
+- A machine that cannot keep up commits the ticks it can, and `Frame::speed_achieved()` lets a screen say so.
+  It never stretches a tick.
+- **A match stays at 1.** The cadence of a match's ticks is SESSION's, and a speed every player shares is a
+  named expansion that needs it.
+
+**A day clock.** A game whose characters live by the hour gives its scene a time of day:
+`scene.day(DayClock::lasting(seconds(570)).starting_at(hour(6)))`.
+
+- **It is world state with a rate**: the day's number and the time within it, moved on in each tick that is
+  not paused. A rule reads `Day`: `day.hour()`, `day.number()`, `day.is_between(hour(22), hour(6))`. A rule
+  changes how long a day lasts with `DayMut::set_length(..)`, and a day's length may come from a setting.
+- **`hours(2)` and `minutes(15)` are spans of the day**, taken wherever the character words take a length and
+  turned into ticks at the day's rate when the step begins.
+- **An hour is a moment**, compared with the clock each time it is read: `.until_hour(hour(15))` on a step,
+  `Step::asleep_until_hour(..)`, `Asleep::until_hour(..)` and `Itinerary::..wait_until_hour(i, ..)`. So a
+  change to the day's length moves every one of them and breaks none.
+- A frame function reads `Day` at the presentation fraction, for the Sun. A test says
+  `game.step_until_hour(hour(9))`.
+- A scene with no `scene.day(..)` pays nothing, and every length is ticks, as before.
+
+```rust
+Game::new("Hearthwatch").speeds([1, 2, 3])
+scene.day(DayClock::lasting(seconds(480)).starting_at(hour(6)));
+fn speed_keys(input: MyInput<Menu>, mut request: Request) { if input.faster.pressed { request.speed(3); } }   // a frame function
+fn horn_at_dusk(day: Day, mut noises: Noises, hearth: Query<&Transform2d, With<Hearth>>) { if day.reached(hour(20)) { .. } }
+```
+
+**Named expansion points**, none planned: a shared speed in a match; a skip ahead, which advances the clock
+and every Dormant itinerary by a span at once; and a calendar of weeks and seasons over the day's number,
+which is a game's own arithmetic until two games want the same one.
 
 ### 3D level building and texturing
 
@@ -4119,7 +4335,7 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Data packs** | The year-one commitment (D4) | 5, 7 | `Game::new("Swarm").packs("packs")`, and in a rule `entities.spawn(kind.base.with(Health(kind.health)).at_point(p))` | A pack adds records without a recompile, and declares no prefab name: every name is still made in a `prefabs!` block. A new kind of enemy is a record that names a declared prefab as its base with the values that differ, which the game's rule applies as it spawns. The IDs and prefabs a pack names are checked as it is loaded, and the packs are part of the rule-set identity. New mechanics stay Rust |
 | **Water, clouds and weather** | When `WATERS` and `CLOUDS` are built | 5, 1 | `scene.water(Water::sea())`, and in a rule `level.water_height(x, z, tick)` | What one screen shows of it is `Screen<T>`. Where play depends on it, a rule asks the level |
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
-| **A save that keeps who was chasing whom** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP39 | 7, 1 | `Kept<(Hind, Transform3d, InHerd, AiState)>`, and nothing more at `entities.respawn(save)` | `respawn` gives every kept entity a new `Entity`. An `Entity` held in a kept component, a resource of the save or the engine's AI state is changed to the new one where the save keeps the entity it named, and to none where it does not. `AiState` is what the engine holds for a character: its choice, its routine's cursor with the spot and the carried thing the routine holds, its overlay, its percepts, claims, route goal, who moves it, tier, think number and place on its itinerary. So a restored deer is on the step it was on. A claim on a spot whose owner the save does not keep is dropped, so no restored guard holds a bell rope nobody can release |
+| **A save that keeps who was chasing whom** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP39 | 7, 1 | `Kept<(Hind, Transform3d, InHerd, AiState)>`, and nothing more at `entities.respawn(save)` | `respawn` gives every kept entity a new `Entity`. An `Entity` held in a kept component, a resource of the save or the engine's AI state is changed to the new one where the save keeps the entity it named, and to none where it does not. `AiState` is what the engine holds for a character: its choice, its routine's cursor with the spot and the carried thing the routine holds, its overlay, its percepts, claims, route goal, who moves it, tier, think number and place on its itinerary. So a restored deer is on the step it was on, with its routine value and any body it holds. A claim on a spot whose owner the save does not keep is dropped, so no restored guard holds a bell rope nobody can release. An `Entity` that names something the level built, a house or a shop, is changed to the one the level rebuilt, by its place in the level's recipe, so no game keeps a map of its own for that |
 | **A random draw for one entity in any rule** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP36 | 1 | `random.for_entity(guard).chance(0.2)`, and `random.for_entity(rival).keyed(bend).chance(0.1)` | Keyed by the entity as well as the function and the tick, as it already is inside `par_each`. So one guard's glance does not depend on the guards before it in the loop, and adding a townsperson changes nobody else's morning. `.keyed(key)` takes the place of the tick, so the draw is the same on every tick for as long as the key is: this rival misjudges this bend, and does not shimmer |
 
 ## What the first outside game asked for
@@ -6668,6 +6884,20 @@ with no items until the owner approves the track.
 | WP38 | `Group::course`, `CourseView`, the course wants on `Steer` and `CourseAnswer`; a person in the seat holding the choice; `Away::Driven` | As above |
 | WP39 | `AiState` with the routine's cursor, what it holds, the overlay and what is carried | As above |
 | WP40 | `asks.ask_world(brief)`, and the brief given back with the answer | As above |
+
+**10 December 2026, the third round.** The same work packages gain what
+[the third game AI round found](#what-the-third-game-ai-round-found), and one is new, WP44. All stay headings
+with no items until the owner approves the track.
+
+| Work package | Gains or builds | Needs |
+|---|---|---|
+| WP35 | `SteerAnswer` for a character a control function moves, in place of the startup refusal; `GateKind` and `NavKey`; a gate's lock set and read by a rule, with `Events<GateShut>` | As above |
+| WP36 | `StepView` and the shapes of every step function; `RoutineEnded`'s fields, the ending a despawn makes and `routines.start` answering `Started` or `Refused`; `Step::forget_target()`; the routine value; `::from(f)` on any argument; a rule's write under a step's; `.hurried(..)`; `Step::claim_spot` and a `pick_up` that claims first; `Step::hold`, `Holds` and `Held`; a routine on a player's character; `Sense::of(..).test(f)` and `PerceptId`; `KeepAwake::until`, `.for_at_least(d)` and a sleep step that ends on waking; `close_tagged`, `npcs.think_now` and the read-only `Routines`; the kinds' names; the two startup warnings. Its three small games use a routine value, a held body and tiers with no dormant radius | As above |
+| WP37 | A door: `.solid().gate(Gate::of(KIND))`, the `Gate` component and `.shuts_after(d)` | As above, and `NAVIGATION:WP7` for the leaf that changes no tile |
+| WP38 | `Group::course(G).line(f)`, `CourseTrim`, a neighbour's `room`; `CoursePlace`, `course.put`, `crossed_seam` and `Events<Impact>`; `.when_leaving(Leave::Driven)` | As above |
+| WP39 | The routine value and a held body in `AiState`; an `Entity` that names a level-built entity remapped by the level's recipe; a kept door with its `Gate` | As above, and its own WP37 |
+| WP40 | `Events<Lapsed<B>>` with who and the brief; an answer's entities held to its brief's; `game.advise_world` | As above |
+| WP44 | [Game speed and a day clock](#game-speed-and-a-day-clock): `Game::speeds`, `request.speed`, `scene.day`, `Day`, spans and hours in the character words, and `game.step_until_hour`. Its proof is a small colony that reaches the same digest at 1x and at 3x, and a town whose shift ends at the same hour after its day's length is changed | Its own WP36. `NPC:WP6` for waits until a moment of the clock |
 
 Each work package's surface arrives with its reference documentation and its rows of
 [the mistakes table](#12-mistakes-that-explain-themselves), because WP1's guard holds every later one to them.
