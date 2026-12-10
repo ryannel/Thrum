@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/FOREST-ASSETS/design-review.md",
-    "commit": "bfe6c1b1a6d68b443585a467ce154a2bdb5c951d",
-    "hash": "1f4525c40271de41c0c020db997eafc7277b2015477532ae4967e4d4a3cbf5ef",
+    "commit": "da9b7b8ce8762a03d5aad5c2ebb641fa58d4edd5",
+    "hash": "dcc60ece9f3e5d60b96580f3175617c64960ba0284d27f185a05117a34b9550c",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,17 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 40378,
-      "cached": 300622,
-      "output": 4556,
-      "cost_usd": 0.474204,
+      "input": 57589,
+      "cached": 650850,
+      "output": 9927,
+      "cost_usd": 0.789318,
       "turns": 1
     },
-    "at": "2026-12-10T08:19:28Z",
-    "items_owed": [
-      "WP7",
-      "WP8"
-    ]
+    "at": "2026-12-10T22:36:46Z"
   },
   "work_packages": {
     "WP1": {
@@ -851,6 +847,33 @@
         "turns": 1
       },
       "at": "2026-12-10T07:32:56Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/FOREST-ASSETS/design-review-2.md",
+      "commit": "bfe6c1b1a6d68b443585a467ce154a2bdb5c951d",
+      "hash": "1f4525c40271de41c0c020db997eafc7277b2015477532ae4967e4d4a3cbf5ef",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 40378,
+        "cached": 300622,
+        "output": 4556,
+        "cost_usd": 0.474204,
+        "turns": 1
+      },
+      "at": "2026-12-10T08:19:28Z",
+      "items_owed": [
+        "WP7",
+        "WP8"
+      ]
     }
   ]
 }
