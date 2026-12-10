@@ -243,7 +243,63 @@
     },
     "WP2": {
       "definitions": "dc33e70598f1e04ff29706d4f298f42a706343328a0291a98dca55efa933e728",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "48f791bcff95277a90f431186c3720b72a1da08f",
+          "review": ".orchestrate/evidence/FAUNA/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "fail",
+            "WP2.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Deer hooves skate through stance because the walk phase uses a 0.46 m stride for a 0.63 m clip",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Deer hooves skate through stance on Chrome (shared walk-phase stride mismatch)",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "Stance contact is not held through a shortened step",
+              "item": "WP2.3",
+              "repeat": false
+            },
+            {
+              "name": "Skinned draw samples the newest published fauna state instead of the presented tick",
+              "item": "WP2.3",
+              "repeat": false
+            },
+            {
+              "name": "Named deer hoof, head and jaw and bird wingtip joint indices point at the wrong bones",
+              "item": "WP2.3",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL. The deer's hooves skate through every stance on both targets. The game advances the walk phase with a 0.46 m stride, but the walk clip it plays covers 0.63 m per cycle, so each planted hoof slides back about 12 cm per step. That breaks the \"footing\" in the quality bar and WP2.1/WP2.2 line 2. WP2.3 also fails for three reasons: stance contact isn't held through a shortened step; the draw samples the newest published fauna state rather than the presented tick, which I observed in real Mac draws; and the witness measured the wrong bones, because the named hoof, head, jaw and wingtip joint indices are wrong. WP2.4 passes.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 235642,
+            "cached": 13762169,
+            "output": 65169,
+            "cost_usd": 5.94019,
+            "turns": 1
+          },
+          "at": "2026-12-10T01:09:20Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of FAUNA at .orchestrate/evidence/FAUNA/design-review.md asked for changes, with its 6 Must Fix findin",
