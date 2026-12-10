@@ -1,10 +1,10 @@
 {
   "module": "NPC",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/NPC/design-review.md",
-    "commit": "aba01479d41d2d11f6874466cafdef9cb37dc298",
-    "hash": "fbd42e7709e9b2bcf2eecd2514f07f01102d3887d630ac53daec2d27dcabaf0d",
+    "commit": "5dc47660392af9ebcc7fbd29945462817bfedfb8",
+    "hash": "2900686d552b31da0a70616ee568119954703f856daa490901d447687e9923cc",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,16 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 49799,
-      "cached": 350008,
-      "output": 6965,
-      "cost_usd": 0.60763,
+      "input": 72413,
+      "cached": 601827,
+      "output": 11654,
+      "cost_usd": 0.932661,
       "turns": 1
     },
-    "at": "2026-12-09T22:22:41Z",
-    "items_owed": [
-      "WP10"
-    ]
+    "at": "2026-12-10T08:08:03Z"
   },
   "work_packages": {
     "WP1": {
@@ -270,6 +267,32 @@
         "turns": 1
       },
       "at": "2026-12-09T22:05:47Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/NPC/design-review-6.md",
+      "commit": "aba01479d41d2d11f6874466cafdef9cb37dc298",
+      "hash": "fbd42e7709e9b2bcf2eecd2514f07f01102d3887d630ac53daec2d27dcabaf0d",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 49799,
+        "cached": 350008,
+        "output": 6965,
+        "cost_usd": 0.60763,
+        "turns": 1
+      },
+      "at": "2026-12-09T22:22:41Z",
+      "items_owed": [
+        "WP10"
+      ]
     }
   ]
 }
