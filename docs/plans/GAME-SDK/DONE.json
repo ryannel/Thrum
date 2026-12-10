@@ -1741,7 +1741,7 @@
     {
       "id": "WP43",
       "name": "The guest's in-game panel test passes with a screen built in",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The scheduled long-tests check passes as it did at 77281026a381, and WP31's match authority rehearsals pass as WP31 left them.",
       "items": [
         {
@@ -1749,8 +1749,8 @@
           "statement": "With thrum-engine built with its default features plus multiplayer and dev, as the scheduled long-tests check builds it, the six dev_authority tests pass. In host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_shared_edit, a guest's in-game panel edit of the shared setting feel.speed returns without an error and leaves the guest's value at the setting's default of 2. With no screen built in, WP31's six match authority rehearsals pass as before.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --lib --features multiplayer,dev -E 'test(/^game::multiplayer::tests::dev_authority::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_dev_authority::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP43/check.log"
         }
       ],
       "failed_reviews": 0,

@@ -613,7 +613,7 @@ fn host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_share
             .peer(guest)
             .panel_edit_from_screen("feel.speed", &json!(9.0))
             .expect("guest in-game panel edit on shared setting must not fail the frame");
-        assert_eq!(table.peer(guest).resource::<Feel>().unwrap().speed, 4);
+        assert_eq!(table.peer(guest).resource::<Feel>().unwrap().speed, 2);
     }
     assert!(
         table
