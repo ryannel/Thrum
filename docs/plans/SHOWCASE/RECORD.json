@@ -1198,6 +1198,43 @@
         "by": "plan",
         "task": "Unblock SHOWCASE WP18 per .orchestrate/evidence/SHOWCASE/WP18-handoff.md. WP18.2 names standing film, which the forest n",
         "at": "2026-12-10T18:51:13Z"
+      },
+      "ready_for_review": {
+        "commit": "b1670d730068811f7cd93be16f5c68a5b9d80c41",
+        "checked": "b1670d730068811f7cd93be16f5c68a5b9d80c41",
+        "at": "2026-12-10T19:02:34Z",
+        "reused": [
+          "WP18.1",
+          "WP18.2"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 3339,
+          "cached": 472373,
+          "output": 1825,
+          "cost_usd": 1.727921,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 3339,
+          "cached": 472373,
+          "output": 1825,
+          "cost_usd": 1.727921,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "b1670d730068811f7cd93be16f5c68a5b9d80c41",
+        "checked": "b1670d730068811f7cd93be16f5c68a5b9d80c41",
+        "at": "2026-12-10T19:02:34Z"
       }
     }
   },
