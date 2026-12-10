@@ -43,12 +43,12 @@
       }
     },
     "WP3": {
-      "definitions": "4a2551cb181cb01a82eb48bf3b1152c7bb2d0b652a25ae6ce9b529cef7f5d156",
+      "definitions": "72b1fdff721297988f467c7ab5675f68a81948c4e96641a71b07fee2bc2dc2ea",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module ANIMATION, up to WP8: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-09T21:58:11Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-10T08:19:31Z"
       }
     },
     "WP4": {
@@ -70,12 +70,12 @@
       }
     },
     "WP6": {
-      "definitions": "35e48ff513820542993033c62b2d0784fc78c580af6a1beaadb44de73de72ecc",
+      "definitions": "bae30db7a9d68db790fd766734ba2979326cd8ba557790df34b075e89ba19941",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (10 Dec): the game-AI plan must become a modern, intuitive and expressive SDK for 2026; replan, then another revie",
-        "at": "2026-12-10T06:21:54Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-10T08:19:31Z"
       }
     },
     "WP7": {
@@ -98,12 +98,12 @@
       }
     },
     "WP9": {
-      "definitions": "c536775fef008f3de0d4eb89fd54a3ebcb08c162be37ad0d554fafdfa68fea04",
+      "definitions": "b4b92ad3f40651a58fc067cac8f1801f1a50979a4ac6598d0671f535e0a08082",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (10 Dec): the game-AI plan must become a modern, intuitive and expressive SDK for 2026; replan, then another revie",
-        "at": "2026-12-10T06:21:54Z"
+        "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-10T08:19:31Z"
       }
     },
     "WP10": {
@@ -140,11 +140,15 @@
     {
       "task": "Owner (10 Dec): the game-AI plan must become a modern, intuitive and expressive SDK for 2026; replan, then another review and dogfood round. The designs (GAME-SDK \"Non-player characters\" and \"Navigation and path queries\", NPC, NAVIGATION, ANIMATION, ARCHITECTURE track 10) are sound on determinism, cost and debuggability, and the six dogfood reports in tmp/sdk-dogfood-ai/ stand. The lead found four gaps; design the best answer to each from first principles and current practice, and record which gap each change answers:\n\n1. Multi-step behaviour is hand-rolled. A choice is one flat enum and a match, so \"walk to the water, drink 10 s, lift the head, leave\" or a guard's search sweep is timers and sub-states the game writes. Give the SDK a first-class way to express behaviour that unfolds over time (steps with a lifetime: begin, run, succeed, fail, time out; nesting where it earns its place), integrated with the scored choice, deterministic, rewindable and visible in Why.\n2. Too much plumbing shows. A scene lists seven engine passes in order by hand and a wrong order fails quietly. The common case should be one line with sensible defaults; ordering and individual passes stay reachable for games that need them, and a wrong order is an error that explains itself.\n3. Animation is a generation behind: locomotion blends a clip set and motion matching is parked until a game brings capture data. Decide what expressive character motion should be in the base (motion matching, procedural layers, inertialisation, look and reach) and how it gets data without spending, e.g. freely licensed capture sets; check every licence against the project bounds (no GPL or share-alike; a non-commercial licence needs the owner) and say what needs an owner decision.\n4. Language-model-driven characters are absent. Decide the engine's position and at minimum a clean extension point: slow, asynchronous model output (dialogue, intentions, plans) feeding the deterministic choice without breaking replay, rewind or multiplayer agreement. Spending on hosted models is the owner's decision; local models are allowed.\n\nAlso make the SDK feel small: the GAME-SDK design is 7,200 lines; the AI surface a game maker meets should read as a handful of concepts with one clear example per game shape. Do not plan every feature; settle the base shape and the named expansion points. Track 10 stays parked until the owner approves.",
       "at": "2026-12-10T06:21:54Z"
+    },
+    {
+      "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 1 Must Fix findings. Revise ANIMATION and GAME-SDK, NPC wherever those findings call for a plan change.",
+      "at": "2026-12-10T08:19:31Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T06:21:54Z"
+    "at": "2026-12-10T08:19:31Z"
   },
   "design_history": [
     {
