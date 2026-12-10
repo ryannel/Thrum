@@ -874,6 +874,7 @@ thrum-engine	input::frame::session::tests::the_wire_refuses_unknown_and_noncanon
 thrum-engine	level::image::tests::level_baseline_keeps_the_dynamic_wall_and_selected_sheet	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/level/image.rs
 thrum-engine	level::image::tests::level_baseline_refuses_unregistered_maps_out_of_order_pieces_and_exhausted_budget	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/level/image.rs
 thrum-engine	runtime::image::tests::resources_restore_the_host_value_not_the_local_starting_value	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/runtime/image.rs
+thrum-engine	sound::output::tests::a_load_keeps_its_gaps_apart_from_the_quiet_ones	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/sound/output.rs
 thrum-engine	space::path::tests::follow_storage_record	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/space/path.rs
 thrum-engine	space::query::tests::tick_start_nearest_and_sweep_share_layer_selected_candidates	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/space/query.rs
 thrum-engine	transform::rotation::tests::rotation_keeps_the_legacy_yaw_bytes_and_round_trips_tilt_exactly	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/transform/rotation.rs
