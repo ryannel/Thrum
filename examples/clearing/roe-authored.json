@@ -1,0 +1,88 @@
+{
+ "stride": {
+  "walk": 0.5303030303030303,
+  "trot": 0.7857142857142858
+ },
+ "turn_angle": {
+  "turn-left": 0.8,
+  "turn-right": 0.8
+ },
+ "turn_side": {
+  "turn-left": 1,
+  "turn-right": -1
+ },
+ "contacts": {
+  "walk": {
+   "fore-left": [
+    0.25,
+    0.91
+   ],
+   "fore-right": [
+    0.75,
+    0.41
+   ],
+   "hind-left": [
+    0.5,
+    0.16
+   ],
+   "hind-right": [
+    0,
+    0.66
+   ]
+  },
+  "trot": {
+   "fore-left": [
+    0,
+    0.42
+   ],
+   "fore-right": [
+    0.5,
+    0.92
+   ],
+   "hind-left": [
+    0.5,
+    0.92
+   ],
+   "hind-right": [
+    0,
+    0.42
+   ]
+  },
+  "turn-left": {
+   "fore-left": [
+    0.25,
+    0.95
+   ],
+   "fore-right": [
+    0.75,
+    0.45
+   ],
+   "hind-left": [
+    0.5,
+    0.2
+   ],
+   "hind-right": [
+    0,
+    0.7
+   ]
+  },
+  "turn-right": {
+   "fore-left": [
+    0.25,
+    0.95
+   ],
+   "fore-right": [
+    0.75,
+    0.45
+   ],
+   "hind-left": [
+    0.5,
+    0.2
+   ],
+   "hind-right": [
+    0,
+    0.7
+   ]
+  }
+ }
+}

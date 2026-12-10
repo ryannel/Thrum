@@ -227,6 +227,11 @@ manifest = "crates/thrum-asset/Cargo.toml"
 # Runtime half of G5: shipping games read cooked products through this package only.
 allowed_workspace_dependencies = ["thrum-audio-format"]
 
+[packages.thrum-animation]
+manifest = "crates/thrum-animation/Cargo.toml"
+# ANIMATION's pose from committed motion. Reads cooked skeletons and locomotion sets; no GPU.
+allowed_workspace_dependencies = ["thrum-asset"]
+
 [packages.thrum-asset-gpu]
 manifest = "crates/thrum-asset-gpu/Cargo.toml"
 # Shipping GPU residency for cooked products, drawn through thrum-render's scene-contribution seam.

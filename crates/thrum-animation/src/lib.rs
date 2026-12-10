@@ -1,0 +1,181 @@
+//! A body's pose from the motion the world committed for it (ANIMATION mechanisms 1 to 3).
+//!
+//! Each published tick gives an animated entity's committed transform. [`Body`] reads the
+//! displacement and heading it achieved and plays one gait of its [`LocomotionSet`] at a time:
+//! a travelling gait's phase advances by achieved distance over the gait's stride, a turn on the
+//! spot by achieved heading over its turn angle, and the idle by committed game time. A change
+//! of what plays is inertialised: the difference between the shown pose and the new one is
+//! recorded once and decays on top of the one pose evaluated. Turn rate bends the joints the set
+//! names and leans the body. Planted feet hold where they landed, and each leg is solved
+//! analytically to its foot's target.
+//!
+//! Everything a body remembers advances once for each published tick. A pose is a pure function
+//! of the last two ticks and the presentation fraction, so a pause holds it and a second run at
+//! another draw cadence shows the same pose at the same tick and fraction. Nothing here writes or
+//! offsets the entity's committed transform.
+
+mod body;
+mod inertial;
+mod leg;
+mod sample;
+
+use std::sync::Arc;
+
+use glam::{Mat4, Quat, Vec3};
+use thrum_asset::AssetError;
+use thrum_asset::animation::{LocomotionSet, Skeleton};
+
+pub use body::{
+    Animator, BEND_SECONDS, Body, HYSTERESIS, LEAN_SHARE, MAX_LEAN, OVERREACH_SHARE,
+    PACE_HALF_LIFE, PoseReport, RELEASE_SECONDS, SETTLE_HALF_LIFE, START_SHARE, TURN_START,
+};
+pub use inertial::TRANSITION_SECONDS;
+pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
+pub use sample::loop_poses_evaluated;
+
+/// An entity's committed transform as one published tick gave it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Published {
+    /// World position of the entity's origin.
+    pub position: Vec3,
+    /// Heading about world up, in radians. Zero faces the skeleton's rest forward.
+    pub yaw: f32,
+}
+
+impl Published {
+    /// A transform at `position` facing `yaw`.
+    #[must_use]
+    pub const fn new(position: Vec3, yaw: f32) -> Self {
+        Self { position, yaw }
+    }
+
+    /// The transform the entity is drawn with, on a placement whose own transform is `base`.
+    /// It matches the skinned draw's model: base translation plus position, then yaw about the
+    /// placement origin, then the base's rotation and scale.
+    #[must_use]
+    pub fn world(self, base: Mat4) -> Mat4 {
+        let mut linear = base;
+        let origin = linear.w_axis.truncate();
+        linear.w_axis = glam::Vec4::W;
+        Mat4::from_translation(origin + self.position) * Mat4::from_quat(self.rotation()) * linear
+    }
+
+    /// The heading as a rotation about world up.
+    #[must_use]
+    pub fn rotation(self) -> Quat {
+        Quat::from_rotation_y(self.yaw)
+    }
+
+    fn lerp(self, to: Self, alpha: f32) -> Self {
+        Self {
+            position: self.position.lerp(to.position, alpha),
+            yaw: self.yaw + wrap(to.yaw - self.yaw) * alpha,
+        }
+    }
+}
+
+/// An angle wrapped to `[-pi, pi)`.
+pub(crate) fn wrap(angle: f32) -> f32 {
+    (angle + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+/// A locomotion set admitted for its skeleton, shared by every body that plays it.
+#[derive(Debug)]
+pub struct Locomotion {
+    set: Arc<LocomotionSet>,
+    parents: Vec<Option<usize>>,
+    forward: Vec3,
+}
+
+impl Locomotion {
+    /// Admit `set` for `skeleton`.
+    ///
+    /// # Errors
+    /// Refuses a set cooked for another skeleton.
+    pub fn new(set: Arc<LocomotionSet>, skeleton: &Skeleton) -> Result<Self, AssetError> {
+        set.bind(skeleton)?;
+        let joints = skeleton.joints();
+        let root = Quat::from_array(joints[0].rest.rotation).normalize();
+        let forward = root * Vec3::X;
+        let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or(Vec3::X);
+        Ok(Self {
+            set,
+            parents: joints
+                .iter()
+                .map(|j| usize::try_from(j.parent).ok().filter(|&p| p < joints.len()))
+                .collect(),
+            forward,
+        })
+    }
+
+    /// The set.
+    #[must_use]
+    pub fn set(&self) -> &LocomotionSet {
+        &self.set
+    }
+
+    /// Palette length.
+    #[must_use]
+    pub fn joint_count(&self) -> usize {
+        self.parents.len()
+    }
+
+    /// Each joint's parent, `None` at the root.
+    #[must_use]
+    pub fn parents(&self) -> &[Option<usize>] {
+        &self.parents
+    }
+
+    /// The skeleton's rest forward in model space, on the ground plane.
+    #[must_use]
+    pub fn forward(&self) -> Vec3 {
+        self.forward
+    }
+}
+
+/// A pose in model space: each joint's local transform and its model-space matrix.
+#[derive(Clone, Debug, Default)]
+pub struct Pose {
+    /// Parent-relative rotation of each joint.
+    pub rotations: Vec<Quat>,
+    /// Parent-relative translation of each joint.
+    pub translations: Vec<Vec3>,
+    /// Parent-relative scale of each joint.
+    pub scales: Vec<Vec3>,
+    /// Model-space matrix of each joint, filled by [`Pose::globals`].
+    pub model: Vec<Mat4>,
+}
+
+impl Pose {
+    pub(crate) fn resize(&mut self, joints: usize) {
+        self.rotations.resize(joints, Quat::IDENTITY);
+        self.translations.resize(joints, Vec3::ZERO);
+        self.scales.resize(joints, Vec3::ONE);
+        self.model.resize(joints, Mat4::IDENTITY);
+    }
+
+    /// Recompute every model-space matrix from the local transforms.
+    pub fn globals(&mut self, parents: &[Option<usize>]) {
+        for (i, parent) in parents.iter().enumerate() {
+            let local = Mat4::from_scale_rotation_translation(
+                self.scales[i],
+                self.rotations[i],
+                self.translations[i],
+            );
+            self.model[i] = parent.map_or(local, |p| self.model[p] * local);
+        }
+    }
+
+    /// Model-space rotation of joint `i`, from its matrix.
+    #[must_use]
+    pub fn model_rotation(&self, i: usize) -> Quat {
+        let (_, rotation, _) = self.model[i].to_scale_rotation_translation();
+        rotation
+    }
+
+    /// Model-space position of joint `i`.
+    #[must_use]
+    pub fn model_position(&self, i: usize) -> Vec3 {
+        self.model[i].w_axis.truncate()
+    }
+}

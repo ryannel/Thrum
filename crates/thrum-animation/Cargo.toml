@@ -1,0 +1,22 @@
+[package]
+readme = "README.md"
+name = "thrum-animation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/", "/benches/", "/examples/"]
+description = "Thrum's pose from committed motion: locomotion sets, inertialised changes and planted feet"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { version = "0.33.12", default-features = false, features = ["std"] }
+thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"

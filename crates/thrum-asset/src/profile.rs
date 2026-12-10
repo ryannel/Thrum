@@ -21,6 +21,8 @@ pub enum ProductKind {
     Skin,
     /// Local skeletal animation.
     AnimationClip,
+    /// One skeleton's gaits, turns, contacts, legs and bending joints.
+    LocomotionSet,
 }
 
 impl ProductKind {
@@ -37,6 +39,7 @@ impl ProductKind {
             Self::Skeleton => 8,
             Self::Skin => 9,
             Self::AnimationClip => 10,
+            Self::LocomotionSet => 11,
         }
     }
 
@@ -53,6 +56,7 @@ impl ProductKind {
             8 => Some(Self::Skeleton),
             9 => Some(Self::Skin),
             10 => Some(Self::AnimationClip),
+            11 => Some(Self::LocomotionSet),
             _ => None,
         }
     }

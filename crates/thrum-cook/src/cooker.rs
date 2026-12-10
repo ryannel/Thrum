@@ -587,6 +587,10 @@ impl Cooker {
         font_inputs
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one pass that plans each kind of source in turn"
+    )]
     fn plan(&mut self) -> CookPlan {
         let files = self.stat.files();
         let mut plan = CookPlan::default();
@@ -630,6 +634,12 @@ impl Cooker {
                     name
                 });
                 plan.animation_families.push(family);
+                continue;
+            }
+            if path.extension().is_some_and(|ext| ext == "thloco") {
+                let name = format!("{}/locomotion", logical_name(&path.with_extension("")));
+                let source = (path, hash, ProductKind::LocomotionSet, false);
+                sources.entry(name).or_default().push(source);
                 continue;
             }
             if let Some(parent) = path.parent() {
@@ -727,6 +737,15 @@ impl Cooker {
                 kind = ProductKind::Music;
                 inputs.push((sidecar, *hash));
             }
+            if kind == ProductKind::LocomotionSet {
+                match locomotion_rig(path, &files) {
+                    Ok(rig) => inputs.push(rig),
+                    Err(message) => {
+                        plan.failed.push((name, message));
+                        continue;
+                    }
+                }
+            }
             if kind == ProductKind::Mesh {
                 match self.mesh_buffers(path, hash) {
                     Ok(buffers) => {
@@ -758,6 +777,7 @@ impl Cooker {
                     | ProductKind::Skeleton
                     | ProductKind::Skin
                     | ProductKind::AnimationClip
+                    | ProductKind::LocomotionSet
             ) {
                 vec![Profile::Portable]
             } else {
@@ -936,6 +956,15 @@ impl Cooker {
         match job.kind {
             ProductKind::Skeleton | ProductKind::Skin | ProductKind::AnimationClip => {
                 crate::animation::cook(&read_verified()?).map(PreparedSource::Animation)
+            }
+            ProductKind::LocomotionSet => {
+                let source = read_verified()?;
+                let (rig_path, rig_hash) = &job.inputs[1];
+                let rig = std::fs::read(self.config.source.join(rig_path))?;
+                if ContentHash::of(&rig) != *rig_hash {
+                    return Err(changed());
+                }
+                crate::locomotion::cook(&source, &rig).map(PreparedSource::Mesh)
             }
             ProductKind::Mesh => {
                 let bytes = mesh::cook(&job.source)?;
@@ -1174,6 +1203,9 @@ fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
         ProductKind::AnimationClip => {
             thrum_asset::animation::Clip::open(owned())?;
         }
+        ProductKind::LocomotionSet => {
+            thrum_asset::animation::LocomotionSet::open(owned())?;
+        }
         ProductKind::Mesh => thrum_asset::MeshProduct::open(owned())?.validate_references()?,
         ProductKind::SpriteSheet => {
             thrum_asset::SheetProduct::open(owned())?;
@@ -1278,6 +1310,21 @@ fn newest_manifest_generation(store: &thrum_asset::AssetStore) -> u64 {
         }
     }
     newest
+}
+
+/// The skeleton source a locomotion set at `path` binds: the sibling `.thanim`.
+fn locomotion_rig(
+    path: &Path,
+    files: &BTreeMap<PathBuf, ContentHash>,
+) -> Result<(PathBuf, ContentHash), String> {
+    let rig = path.with_extension("thanim");
+    match files.get(&rig) {
+        Some(hash) => Ok((rig, *hash)),
+        None => Err(format!(
+            "locomotion: missing skeleton source {}",
+            rig.display()
+        )),
+    }
 }
 
 #[cfg(test)]

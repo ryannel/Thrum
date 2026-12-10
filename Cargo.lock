@@ -3424,6 +3424,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "thrum-animation"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "thrum-asset",
+]
+
+[[package]]
 name = "thrum-app"
 version = "0.1.0"
 dependencies = [

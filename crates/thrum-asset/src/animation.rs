@@ -161,6 +161,16 @@ impl Skeleton {
         })
     }
 
+    /// Lay out a skeleton product from its ordered joints. The cooker writes skeletons this
+    /// way, and a test may build one without it. [`Skeleton::open`] checks the result.
+    #[must_use]
+    pub fn encode(joints: &[Joint]) -> Vec<u8> {
+        crate::container::write(
+            SKELETON_MAGIC,
+            &[crate::container::section(*b"JNTS", joints)],
+        )
+    }
+
     /// Content identity of joint identities, palette order, parentage and bind transforms.
     #[must_use]
     pub fn binding(&self) -> ContentHash {
@@ -635,6 +645,12 @@ fn clip_frame_cursor(
 }
 
 mod bounds;
+mod locomotion;
 mod reach;
+
+pub use locomotion::{
+    Bend, Contact, LOCOMOTION_MAGIC, Leg, LocomotionParts, LocomotionSet, LoopRecord, LoopRole,
+    MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, NAME_BYTES, pack_name,
+};
 
 pub use reach::{LimbReach, MAX_BODY_DROP, MAX_REACH_CORRECTION, MAX_REACHES};

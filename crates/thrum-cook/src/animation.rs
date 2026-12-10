@@ -152,6 +152,17 @@ pub(crate) fn cook(bytes: &[u8]) -> Result<Cooked, CookError> {
     })
 }
 
+/// The ordered joint records a `.thanim` source cooks to, from its joints alone.
+pub(crate) fn skeleton_joints(bytes: &[u8]) -> Result<Vec<Joint>, CookError> {
+    #[derive(Deserialize)]
+    struct Joints {
+        joints: Vec<SourceJoint>,
+    }
+    let source: Joints = serde_json::from_slice(bytes)
+        .map_err(|error| CookError::Source(format!("animation: {error}")))?;
+    joints(&source.joints)
+}
+
 fn joints(source: &[SourceJoint]) -> Result<Vec<Joint>, CookError> {
     let mut globals = Vec::with_capacity(source.len());
     source

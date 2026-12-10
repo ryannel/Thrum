@@ -17,6 +17,7 @@ mod cas;
 mod cooker;
 pub mod demo;
 mod font;
+mod locomotion;
 mod mesh;
 #[cfg(target_os = "macos")]
 pub mod metallib;

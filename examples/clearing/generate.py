@@ -38,8 +38,13 @@ def connect(start, rings, sides):
             T.extend([[a, a+sides, b], [a+sides, b+sides, b]])
 
 
+def spine_weight(x):
+    """Share of a torso vertex carried by the spine, so the front half bends into a turn."""
+    return smooth((x + .15) / .35)
+
+
 def shape(centre, radii, joint_index, colours, tilt=0, sides=14, rings=9):
-    """Ellipsoid in the animal's longitudinal plane."""
+    """Ellipsoid in the animal's longitudinal plane. A torso shape blends body to spine."""
     start = len(V)
     c, s = math.cos(tilt), math.sin(tilt)
     for k in range(rings):
@@ -49,12 +54,16 @@ def shape(centre, radii, joint_index, colours, tilt=0, sides=14, rings=9):
             x, y, z = math.cos(theta), math.sin(theta)*math.cos(phi), math.sin(theta)*math.sin(phi)
             a, b, d = (x*radii[0], y*radii[1], z*radii[2])
             na, nb, nd = (x/radii[0], y/radii[1], z/radii[2])
-            vertex((centre[0]+a*c-b*s, centre[1]+a*s+b*c, centre[2]+d),
-                   (na*c-nb*s, na*s+nb*c, nd), colours(x, y, z), joint_index)
+            position = (centre[0]+a*c-b*s, centre[1]+a*s+b*c, centre[2]+d)
+            if joint_index == BODY:
+                vertex(position, (na*c-nb*s, na*s+nb*c, nd), colours(x, y, z), BODY, SPINE,
+                       spine_weight(position[0]))
+            else:
+                vertex(position, (na*c-nb*s, na*s+nb*c, nd), colours(x, y, z), joint_index)
     connect(start, rings, sides)
 
 
-def leg(x, y, z, upper, lower, hoof, front):
+def leg(x, y, z, upper, lower, hoof, front, parent):
     start, sides = len(V), 10
     for depth, rx, rz, bend in [
         (-.24, .035, .032, 0), (-.13, .073, .051, 0), (-.045, .117 if front else .145, .082, 0),
@@ -73,7 +82,7 @@ def leg(x, y, z, upper, lower, hoof, front):
             normal = (math.cos(a), 0.0, math.sin(a))
             if depth <= .065:
                 shoulder = max(0, min(1, (depth+.18)/.245))
-                vertex(position, normal, color, 1, upper, shoulder)
+                vertex(position, normal, color, parent, upper, shoulder)
             elif depth <= .64:
                 vertex(position, normal, color, upper, lower, bend)
             else:
@@ -89,6 +98,30 @@ def leg(x, y, z, upper, lower, hoof, front):
 
 def quat(a):
     return [0, 0, math.sin(a/2), math.cos(a/2)]
+
+
+def axis_quat(axis, a):
+    s = math.sin(a/2)
+    return [axis[0]*s, axis[1]*s, axis[2]*s, math.cos(a/2)]
+
+
+def qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw*bx + ax*bw + ay*bz - az*by, aw*by - ax*bz + ay*bw + az*bx,
+            aw*bz + ax*by - ay*bx + az*bw, aw*bw - ax*bx - ay*by - az*bz]
+
+
+def qinv(q):
+    return [-q[0], -q[1], -q[2], q[3]]
+
+
+def qrot(q, v):
+    x, y, z, _ = qmul(qmul(q, [v[0], v[1], v[2], 0]), qinv(q))
+    return [x, y, z]
+
+
+BODY, SPINE, NECK, HEAD = 1, 2, 3, 4
 
 
 # Timeline shared with src/gait.rs. The packed clip runs at 80 authored keys/s.
@@ -183,8 +216,8 @@ def stride_pose(feet, p, targets, weight=1):
         body_y = min(body_y, sole_y + math.sqrt(reach**2-dx**2))
         legs.append((upper, lower, hoof, l1, l2, knee, dx, sole_y, toe))
     pose[1] = [[rock,body_y,0], quat(pitch), ONE]
-    pose[2] = [J[2]["rest"][0], quat(weight*(.073*math.cos(2*t+.45) - .48*pitch)), ONE]
-    pose[3] = [J[3]["rest"][0], quat(weight*(-.083*math.cos(2*t+.25) - .34*pitch)), ONE]
+    pose[NECK] = [J[NECK]["rest"][0], quat(weight*(.073*math.cos(2*t+.45) - .48*pitch)), ONE]
+    pose[HEAD] = [J[HEAD]["rest"][0], quat(weight*(-.083*math.cos(2*t+.25) - .34*pitch)), ONE]
     for upper, lower, hoof, l1, l2, knee, dx, sole_y, toe in legs:
         dy = sole_y-body_y
         a, b = solve(c*dx+s*dy, -s*dx+c*dy, l1, l2, knee)
@@ -209,24 +242,25 @@ def transition_pose(feet, seconds, offset, arrival):
 def animal():
     joint("root", None, [0, 0, 0])
     joint("body", 0, [0, .92, 0])
-    joint("neck", 1, [.38, .08, 0])
-    joint("head", 2, [.24, .38, 0])
+    joint("spine", BODY, [0, 0, 0])
+    joint("neck", SPINE, [.38, .08, 0])
+    joint("head", NECK, [.24, .38, 0])
     shape((-.04, .98, 0), (.62, .225, .213), 1,
           lambda x,y,z: 0 if y>.50 else 4 if y<-.63 else 1 if x<.3 else 2, tilt=-.03)
     shape((.37, .98, 0), (.23, .217, .192), 1,
           lambda x,y,z: 0 if y>.57 else 4 if y<-.63 else 1, tilt=.12)
     shape((-.47, 1.035, 0), (.27, .21, .202), 1, lambda x,y,z: 4 if x<-.55 else 1, tilt=.23)
     shape((-.689, 1.025, 0), (.145, .052, .065), 1, lambda x,y,z: 4 if y<0 else 0, tilt=.66)
-    shape((.53, 1.19, 0), (.34, .135, .133), 2,
+    shape((.53, 1.19, 0), (.34, .135, .133), NECK,
           lambda x,y,z: 4 if y<-.1 else 1 if y>.5 else 2, tilt=1.03)
-    shape((.664, 1.415, 0), (.185, .112, .100), 3,
+    shape((.664, 1.415, 0), (.185, .112, .100), HEAD,
           lambda x,y,z: 0 if y>.5 else 4 if y<-.35 else 1, tilt=-.12)
-    shape((.827, 1.359, 0), (.128, .06, .070), 3, lambda x,y,z: 6 if x>.72 else 3, tilt=-.33)
+    shape((.827, 1.359, 0), (.128, .06, .070), HEAD, lambda x,y,z: 6 if x>.72 else 3, tilt=-.33)
     for sign in (-1, 1):
-        shape((.638, 1.532, sign*.093), (.15, .043, .048), 3,
+        shape((.638, 1.532, sign*.093), (.15, .043, .048), HEAD,
               lambda x,y,z: 7 if sign*z<-.24 else 1, tilt=2.03)
-        shape((.702, 1.444, sign*.092), (.033, .018, .013), 3, lambda *_: 6, sides=8, rings=5)
-        shape((.708, 1.45, sign*.104), (.008, .006, .003), 3, lambda *_: 4, sides=6, rings=5)
+        shape((.702, 1.444, sign*.092), (.033, .018, .013), HEAD, lambda *_: 6, sides=8, rings=5)
+        shape((.708, 1.45, sign*.104), (.008, .006, .003), HEAD, lambda *_: 4, sides=6, rings=5)
     feet = []
     for front, x, phase, knee in [(True, .40, .25, -1), (False, -.45, 0.0, 1)]:
         for side, side_phase in [(-1, .5), (1, 0)]:
@@ -234,11 +268,13 @@ def animal():
             upper, lower, hoof = len(J), len(J)+1, len(J)+2
             L1 = .345 if front else .375
             L2 = .692 - L1
-            joint(f"{'front' if front else 'hind'}-{side}/upper", 1, [x, -.158, z])
+            parent = SPINE if front else BODY
+            joint(f"{'front' if front else 'hind'}-{side}/upper", parent, [x, -.158, z])
             joint(f"{'front' if front else 'hind'}-{side}/lower", upper, [0,-L1,0])
             joint(f"{'front' if front else 'hind'}-{side}/hoof", lower, [0,-L2,0])
-            leg(x, .762, z, upper, lower, hoof, front)
+            leg(x, .762, z, upper, lower, hoof, front, parent)
             feet.append((upper, lower, hoof, L1, L2, phase+side_phase, knee))
+    FEET[:] = feet
     poses = []
     for i in range(round(KEY_RATE*CYCLE)):
         p = i/(KEY_RATE*CYCLE)
@@ -252,8 +288,8 @@ def animal():
     for i in range(89):
         t = math.tau*i/88
         pose = [j["rest"] for j in J]
-        pose[2] = [J[2]["rest"][0], quat(.047*math.sin(t)), ONE]
-        pose[3] = [J[3]["rest"][0], quat(.028*math.sin(t+.62) + .022*math.sin(2*t)), ONE]
+        pose[NECK] = [J[NECK]["rest"][0], quat(.047*math.sin(t)), ONE]
+        pose[HEAD] = [J[HEAD]["rest"][0], quat(.028*math.sin(t+.62) + .022*math.sin(2*t)), ONE]
         poses.append(pose)
     poses.extend([poses[-1]]*3)
     for i, offset in enumerate(OFFSETS):
@@ -266,6 +302,141 @@ def animal():
     duration = math.ceil(len(poses)/KEY_RATE*4)/4
     poses.extend([poses[-1]]*(round(KEY_RATE*duration)-len(poses)))
     return dict(joints=J, vertices=V, triangles=T, convention="in_place", duration=duration, poses=poses)
+
+
+FEET = []
+# The trot lands diagonal pairs together: fore-left with hind-right, then fore-right with hind-left.
+TROT_CYCLE, TROT_STANCE, TROT_STEP, TROT_LIFT = .62, .42, .33, .14
+TROT_PHASES = (0, .5, .5, 0)
+# A turn on the spot steps each foot round the root, four-beat, one way per loop.
+TURN_CYCLE, TURN_STANCE, TURN_ANGLE, TURN_LIFT = 1.0, .7, .8, .09
+WALK_PHASES = (.75, .25, .5, 0)
+FOOT_NAMES = ("fore-left", "fore-right", "hind-left", "hind-right")
+BENDS = (("spine", .45, .30), ("neck", .35, .35), ("head", .2, .25))
+
+
+def leg_solve(pose, body, body_rot, leg_index, target, hoof_yaw, toe):
+    """Solve one leg to a root-frame hoof target with hip roll, knee bend and a flat sole."""
+    upper, lower, hoof, l1, l2, _, knee = FEET[leg_index]
+    hip = [b + o for b, o in zip(body, qrot(body_rot, J[upper]["rest"][0]), strict=True)]
+    d = qrot(qinv(body_rot), [t - h for t, h in zip(target, hip, strict=True)])
+    roll = -math.atan2(d[2], -d[1])
+    reach = math.hypot(d[1], d[2])
+    a, b = solve(d[0], -reach, l1, l2, knee)
+    upper_rot = qmul(axis_quat((1, 0, 0), roll), quat(a))
+    lower_rot = quat(b)
+    pose[upper] = [J[upper]["rest"][0], upper_rot, ONE]
+    pose[lower] = [J[lower]["rest"][0], lower_rot, ONE]
+    above = qmul(qmul(body_rot, upper_rot), lower_rot)
+    sole = qmul(axis_quat((0, 1, 0), hoof_yaw), quat(toe))
+    pose[hoof] = [J[hoof]["rest"][0], qmul(qinv(above), sole), ONE]
+
+
+def hip_reach(body, body_rot, leg_index, target):
+    upper, _, _, l1, l2, _, _ = FEET[leg_index]
+    hip = [b + o for b, o in zip(body, qrot(body_rot, J[upper]["rest"][0]), strict=True)]
+    return math.dist(hip, target), l1 + l2 - .002
+
+
+def body_pose(targets, body_y, pitch, rock, neck, head):
+    """Lower the body until every hoof target is in reach, then solve the legs."""
+    body_rot = quat(pitch)
+    for _ in range(60):
+        body = [rock, body_y, 0]
+        if all(hip_reach(body, body_rot, i, t[0])[0] <= hip_reach(body, body_rot, i, t[0])[1]
+               for i, t in enumerate(targets)):
+            break
+        body_y -= .002
+    pose = [j["rest"] for j in J]
+    pose[BODY] = [[rock, body_y, 0], body_rot, ONE]
+    pose[NECK] = [J[NECK]["rest"][0], quat(neck), ONE]
+    pose[HEAD] = [J[HEAD]["rest"][0], quat(head), ONE]
+    for i, (target, yaw, toe) in enumerate(targets):
+        leg_solve(pose, [rock, body_y, 0], body_rot, i, target, yaw, toe)
+    return pose
+
+
+def hoof_rest(i):
+    upper = FEET[i][0]
+    x, _, z = J[upper]["rest"][0]
+    return x, z
+
+
+def trot_foot(phase):
+    """Distance ahead of the hip, lift and toe roll through a trot cycle."""
+    if phase < TROT_STANCE:
+        return TROT_STEP * (.5 - phase/TROT_STANCE), 0, 0
+    u = (phase-TROT_STANCE)/(1-TROT_STANCE)
+    speed = TROT_STEP/(TROT_STANCE*TROT_CYCLE)
+    lift = TROT_LIFT*math.sin(math.pi*u)**2
+    return (TROT_STEP * (-.5+smooth(u)) - speed*TROT_CYCLE*(1-TROT_STANCE)*u*(1-u)*(1-2*u),
+            lift, .3*math.sin(math.tau*u)*math.sin(math.pi*u)**2)
+
+
+def trot():
+    frames = []
+    count = round(KEY_RATE*TROT_CYCLE)
+    for k in range(count):
+        p = k/count
+        targets = []
+        for i, phase in enumerate(TROT_PHASES):
+            x, z = hoof_rest(i)
+            ahead, lift, toe = trot_foot((p+phase) % 1)
+            targets.append(([x+ahead, .070+lift, z], 0, toe))
+        # Lowest at mid-stance of each diagonal pair, highest in the suspension between.
+        t = math.tau*(p - TROT_STANCE/2)
+        frames.append(body_pose(targets, .90 + .028*math.cos(2*t), -.02*math.sin(2*t), 0,
+                                -.05 + .04*math.cos(2*t+.5), .03 - .035*math.cos(2*t+.3)))
+    return frames
+
+
+def turn(side):
+    frames = []
+    sweep = TURN_ANGLE*TURN_STANCE
+    count = round(KEY_RATE*TURN_CYCLE)
+    for k in range(count):
+        p = k/count
+        targets = []
+        for i, phase in enumerate(WALK_PHASES):
+            x, z = hoof_rest(i)
+            u = (p+phase) % 1
+            if u < TURN_STANCE:
+                yaw, lift = side*sweep*(.5 - u/TURN_STANCE), 0
+            else:
+                w = (u-TURN_STANCE)/(1-TURN_STANCE)
+                yaw, lift = side*sweep*(-.5 + smooth(w)), TURN_LIFT*math.sin(math.pi*w)**2
+            c, s_ = math.cos(yaw), math.sin(yaw)
+            targets.append(([x*c + z*s_, .070+lift, -x*s_ + z*c], yaw, 0))
+        t = math.tau*p
+        frames.append(body_pose(targets, .905 + .01*math.cos(4*t), 0, 0,
+                                .03*math.sin(t), side*.02 + .02*math.sin(2*t)))
+    return frames
+
+
+def contacts_of(phases, stance):
+    return {name: [round((1-phase) % 1, 6), round((1-phase+stance) % 1, 6)]
+            for name, phase in zip(FOOT_NAMES, phases, strict=True)}
+
+
+def locomotion(walk, idle):
+    names = [j["name"] for j in J]
+    clip = lambda duration, poses: dict(joints=names, duration=duration, poses=poses)
+    feet = [dict(name=name, chain=[J[i]["name"] for i in leg[:3]]) for name, leg in zip(FOOT_NAMES, FEET, strict=True)]
+    source = dict(
+        clips=dict(idle=clip(IDLE_CYCLE, idle), walk=clip(CYCLE, walk), trot=clip(TROT_CYCLE, trot()),
+                   **{"turn-left": clip(TURN_CYCLE, turn(1)), "turn-right": clip(TURN_CYCLE, turn(-1))}),
+        idle="idle", gaits=[dict(clip="walk"), dict(clip="trot")], turns=["turn-left", "turn-right"],
+        feet=feet, bend=[dict(joint=j, share=share, limit=limit) for j, share, limit in BENDS])
+    authored = dict(
+        stride=dict(walk=STEP/STANCE, trot=TROT_STEP/TROT_STANCE),
+        turn_angle={"turn-left": TURN_ANGLE, "turn-right": TURN_ANGLE},
+        turn_side={"turn-left": 1, "turn-right": -1},
+        contacts=dict(walk=contacts_of(WALK_PHASES, STANCE), trot=contacts_of(TROT_PHASES, TROT_STANCE),
+                      **{name: contacts_of(WALK_PHASES, TURN_STANCE) for name in ("turn-left", "turn-right")}))
+    return source, authored
+
+
+IDLE_CYCLE = 1.1
 
 
 def png(path, width, height, rgb):
@@ -351,7 +522,13 @@ def soil(x, y):
 
 if __name__ == "__main__":
     ROOT.mkdir(exist_ok=True)
-    (ROOT/"roe.thanim").write_text(json.dumps(animal(), separators=(",", ":"), default=float)+"\n")
+    rig = animal()
+    (ROOT/"roe.thanim").write_text(json.dumps(rig, separators=(",", ":"), default=float)+"\n")
+    walk_keys = round(KEY_RATE*CYCLE)
+    idle_start = walk_keys + 4
+    source, authored = locomotion(rig["poses"][:walk_keys], rig["poses"][idle_start:idle_start+88])
+    (ROOT/"roe.thloco").write_text(json.dumps(source, separators=(",", ":"), default=float)+"\n")
+    (Path(__file__).parent/"roe-authored.json").write_text(json.dumps(authored, indent=1)+"\n")
     png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(1.6*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
     png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
     png(ROOT/"soil.png",128,128,soil)

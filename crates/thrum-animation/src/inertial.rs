@@ -1,0 +1,173 @@
+//! Inertialisation: the difference between the pose shown before a change and the new pose,
+//! recorded once with its rate of change and decayed to nothing by a quintic over the
+//! transition (Bollo, "Inertialization: High-Performance Animation Transitions in Gears of War",
+//! GDC 2018). The polynomial starts at the recorded difference and rate and ends at zero with
+//! zero rate and acceleration, so the shown pose and its rate are continuous at the change.
+use glam::{Quat, Vec3};
+
+use crate::Pose;
+
+/// How long a change takes to decay, in seconds.
+pub const TRANSITION_SECONDS: f32 = 0.3;
+
+/// One scalar's decay: its value at `t` seconds after the change.
+#[derive(Clone, Copy, Debug, Default)]
+struct Quintic {
+    x0: f32,
+    v0: f32,
+    a0: f32,
+    a: f32,
+    b: f32,
+    c: f32,
+}
+
+impl Quintic {
+    fn new(x0: f32, v0: f32, t1: f32) -> Self {
+        // Bollo's choice of starting acceleration keeps the curve from overshooting, taken
+        // with the sign of the difference.
+        let a0 = (-8.0 * v0 * t1 - 20.0 * x0) / (t1 * t1);
+        let a0 = if a0 * x0 < 0.0 { 0.0 } else { a0 };
+        let (t2, t3) = (t1 * t1, t1 * t1 * t1);
+        Self {
+            x0,
+            v0,
+            a0,
+            a: -(a0 * t2 + 6.0 * v0 * t1 + 12.0 * x0) / (2.0 * t3 * t2),
+            b: (3.0 * a0 * t2 + 16.0 * v0 * t1 + 30.0 * x0) / (2.0 * t2 * t2),
+            c: -(3.0 * a0 * t2 + 12.0 * v0 * t1 + 20.0 * x0) / (2.0 * t3),
+        }
+    }
+
+    fn at(&self, t: f32, t1: f32) -> f32 {
+        if t >= t1 {
+            return 0.0;
+        }
+        let t = t.max(0.0);
+        ((((self.a * t + self.b) * t + self.c) * t + 0.5 * self.a0) * t + self.v0) * t + self.x0
+    }
+}
+
+/// A world offset and its rate, decayed to nothing over `seconds` like a joint's difference.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Decay {
+    axes: [Quintic; 3],
+    seconds: f32,
+}
+
+impl Decay {
+    pub(crate) fn new(offset: Vec3, rate: Vec3, seconds: f32) -> Self {
+        Self {
+            axes: [0, 1, 2].map(|i| Quintic::new(offset[i], rate[i], seconds)),
+            seconds,
+        }
+    }
+
+    /// The offset left `t` seconds after the start.
+    pub(crate) fn at(&self, t: f32) -> Vec3 {
+        Vec3::from_array(self.axes.map(|q| q.at(t, self.seconds)))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct JointOffset {
+    rotation: [Quintic; 3],
+    translation: [Quintic; 3],
+}
+
+/// The recorded difference of one change, for every joint.
+#[derive(Clone, Debug)]
+pub(crate) struct Transition {
+    /// Tick the change took effect at.
+    pub(crate) start: u64,
+    joints: Vec<JointOffset>,
+}
+
+/// A rotation's log map: axis times angle, on the short way round.
+fn log(q: Quat) -> Vec3 {
+    let q = if q.w < 0.0 { -q } else { q };
+    let (axis, angle) = q.to_axis_angle();
+    if angle.is_finite() && axis.is_finite() {
+        axis * angle
+    } else {
+        Vec3::ZERO
+    }
+}
+
+fn exp(v: Vec3) -> Quat {
+    let angle = v.length();
+    if angle < 1e-9 {
+        Quat::IDENTITY
+    } else {
+        Quat::from_axis_angle(v / angle, angle)
+    }
+}
+
+impl Transition {
+    /// Record the change at tick `start` from the shown pose `old` (with `old_before`, the shown
+    /// pose one tick of `dt` seconds earlier) to the new pose `new` (with `new_before`, where the
+    /// new gait would have been one tick earlier under the same motion).
+    pub(crate) fn record(
+        start: u64,
+        dt: f32,
+        old: &Pose,
+        old_before: &Pose,
+        new: &Pose,
+        new_before: &Pose,
+    ) -> Self {
+        let joints = (0..new.rotations.len())
+            .map(|j| {
+                let x_rot = log(old.rotations[j] * new.rotations[j].inverse());
+                let old_rate = log(old.rotations[j] * old_before.rotations[j].inverse()) / dt;
+                let new_rate = log(new.rotations[j] * new_before.rotations[j].inverse()) / dt;
+                let v_rot = old_rate - new_rate;
+                let x_pos = old.translations[j] - new.translations[j];
+                let v_pos = (old.translations[j]
+                    - old_before.translations[j]
+                    - (new.translations[j] - new_before.translations[j]))
+                    / dt;
+                JointOffset {
+                    rotation: [0, 1, 2]
+                        .map(|i| Quintic::new(x_rot[i], v_rot[i], TRANSITION_SECONDS)),
+                    translation: [0, 1, 2]
+                        .map(|i| Quintic::new(x_pos[i], v_pos[i], TRANSITION_SECONDS)),
+                }
+            })
+            .collect();
+        Self { start, joints }
+    }
+
+    /// Whether the difference has decayed to nothing by `seconds` after the change.
+    pub(crate) fn finished(seconds: f32) -> bool {
+        seconds >= TRANSITION_SECONDS
+    }
+
+    /// The largest rotation (radians) or translation (model units) left of the difference
+    /// `seconds` after the change.
+    pub(crate) fn remaining(&self, seconds: f32) -> f32 {
+        if Self::finished(seconds) {
+            return 0.0;
+        }
+        self.joints
+            .iter()
+            .flat_map(|o| o.rotation.iter().chain(&o.translation))
+            .map(|q| q.at(seconds, TRANSITION_SECONDS).abs())
+            .fold(0.0, f32::max)
+    }
+
+    /// Add the difference left `seconds` after the change on top of `pose`.
+    pub(crate) fn apply(&self, seconds: f32, pose: &mut Pose) {
+        if Self::finished(seconds) {
+            return;
+        }
+        for (j, offset) in self.joints.iter().enumerate() {
+            let r = Vec3::from(offset.rotation.map(|q| q.at(seconds, TRANSITION_SECONDS)));
+            let p = Vec3::from(
+                offset
+                    .translation
+                    .map(|q| q.at(seconds, TRANSITION_SECONDS)),
+            );
+            pose.rotations[j] = (exp(r) * pose.rotations[j]).normalize();
+            pose.translations[j] += p;
+        }
+    }
+}
