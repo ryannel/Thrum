@@ -9,21 +9,20 @@ before WP1.
 
 ## Open for the user
 
-- Assumption: a game writes its characters' decisions in Rust. The engine ships no behaviour-tree runtime, visual editor, planner or script language.
-- Assumption: how much simulation a character gets depends on its distance to points of interest in the world, normally players' characters, and never on a camera.
-- Assumption: characters trained by machine learning and characters driven by a language model are not part of this.
-- Assumption: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in SIM-3D.
+- Assumption: a game writes its characters' decisions in Rust. The engine ships no visual editor, behaviour asset, planner or script language. Behaviour over time is a routine, whose nesting stops at four forms and four deep.
+- Assumption: a routine's progress is plain world state, so it is a list of steps and not a coroutine. An interrupted routine starts again from its first step.
+- Assumption: the names routine and step and the four endings are the planner's, to be tested by the next dogfood round.
+- Assumption: no model runs in a tick. A language model's output reaches a character as the SDK's advice, and this module has no type for it.
+- Assumption: how much simulation a character gets depends on its distance to points of interest, never on a camera. A Dormant character's place follows an itinerary, and a game may make a character dormant or keep it awake.
+- Assumption: the devices are the Mac, Chrome and the iPhone simulator, agreeing for one build of one rule set.
 - Assumption: WP7 waits for a game with a crowd that asks, and WP9 for a scene that asks.
-- Assumption: a Dormant character's place is worked out from an itinerary the game gave it, and the game SDK writes it. A game may also make a character dormant, or keep it awake, for reasons of its own.
-- Assumption: a claim on a spot made in a rule is answered in the same tick, in the order the calls are made. Only claims made inside a parallel pass wait for the pass to end.
-- Assumption: an option's score is compensated for how many considerations it has, as in Dave Mark's infinite axis utility system. This narrows the handicap of an option with more considerations and does not remove it. A game that wants equal scores at equal values would need a geometric mean, which is not planned.
-- Assumption: `thrum-npc` never depends on `thrum-nav`. The game, through the SDK, hands it the navigation mesh's corners, edges and walkable ground.
-- Assumption: until the forest's own animals arrive with FAUNA WP3, the herd and flock are judged in the proving ground's valley on how they move as groups, drawn with a stand-in animal and bird and with posts standing in for trees.
-- Assumption: the look is judged against Red Dead Redemption 2's herds, drinking animals, startled deer and bird flocks, and the ambient swarm against ABZÛ's schools of fish.
-- Assumption: taking turns (WP4) and noticing a walker (WP5) are inspected on the Mac alone. Chrome and the iPhone simulator prove the same bits headless.
-- Assumption: rivals (WP8) are proved headless: they hold a line, pass and never collide. How racing against them feels is judged in the racer.
-- Assumption: a flow field's nodes are grid cells, one for each floor a walker can stand on, with nav links as edges, and not nav polygons. It follows goals that move at the rate it can settle. In a 3D level a field applies no cost multiplier for a nav area, because NAVIGATION has no query for the area of a floor. Areas a filter refuses are still kept out.
-- Assumption: a member reads the boundary edges of its own nav agent's mesh, so bodies of more than one size can share a group.
+- Assumption: a claim on a spot made in a rule is answered in the same tick. Only claims inside a parallel pass wait for the pass to end.
+- Assumption: an option's score is compensated for its number of considerations by Dave Mark's formula, which narrows the handicap and does not remove it.
+- Assumption: `thrum-npc` never depends on `thrum-nav`. The SDK hands it corners, edges and walkable ground.
+- Assumption: until FAUNA WP3, the herd and flock are judged in the proving ground's valley with stand-in models, against Red Dead Redemption 2's wildlife, and the ambient swarm against ABZÛ's fish.
+- Assumption: WP4 and WP5 are inspected on the Mac alone, and rivals (WP8) are proved headless.
+- Assumption: a flow field's nodes are grid cells, one for each floor, with nav links as edges. A 3D field applies no nav area cost.
+- Assumption: a member reads the boundary edges of its own nav agent's mesh.
 - Assumption: an ambient swarm does not collide with the level and holds up to 10,000 instances.
 
 ## WP1 A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator
@@ -57,6 +56,14 @@ captures, because it is where the mesh's own edges first meet avoidance.
 It does not wait for GAME-SDK WP35. The dev link and the tools page
 are the SDK's (GAME-SDK WP28 and WP29), and this work package adds nothing to them: the record is plain data and
 text that they can show later. The drinking spots and perches go in the wildlife selection WP3 left.
+
+## WP10 A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted
+
+It builds [mechanism 11](DESIGN.md#11-routines) and [the standard order](DESIGN.md#the-standard-order-of-the-passes)
+on what WP4 left, and changes nothing for an option with no routine. The visit is a new scene and trace in
+`examples/herd-3d`, and earlier digests stay byte for byte. Its routes are authored points, so `thrum-nav` is
+never a dependency, and the activity and look a step sets are plain data nothing here draws. The SDK's words
+are GAME-SDK WP36's, so nothing under `crates/thrum` changes.
 
 ## WP5 A character sees and hears a walker, remembers where it went and forgets in time
 

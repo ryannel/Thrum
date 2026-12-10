@@ -19,6 +19,16 @@ wrote a whole game against this design, NAVIGATION, NPC and the game SDK. All si
 and wrote no pose code. [What the six games changed](#what-the-six-games-changed) lists what this design took
 from them and the report finding each change answers.
 
+The owner's request of 10 December 2026, as the lead gave it: "the game-AI plan must become a modern, intuitive
+and expressive SDK for 2026". Of the four gaps the lead named, the third is this module's: "Animation is a
+generation behind: locomotion blends a clip set and motion matching is parked until a game brings capture data.
+Decide what expressive character motion should be in the base (motion matching, procedural layers,
+inertialisation, look and reach) and how it gets data without spending". The answer is
+[the base](#what-expressive-motion-is-in-the-base), [motion matching](#6-motion-matching-for-a-body-with-dense-motion)
+unparked on [a motion library that costs nothing](#10-the-motion-library-and-what-it-may-hold), and
+[gestures and reach](#9-gestures-and-reach).
+[What the owner's four gaps changed](#what-the-owners-four-gaps-changed) records each change.
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, whose [skeletal animation entry](../GAME-SDK/DESIGN.md#skeletal-animation) makes a pose
@@ -46,10 +56,13 @@ that path is this module's.
   motion and contacts that [C03](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6)
   says physics returns, and adapts to them. Foot locking may bend a leg. It may not shift the root.
 - **No rule reads a bone**, as the SDK's entry says. A moment a rule depends on is a timer the rule owns.
-- **No motion matching and no learned controller yet.** Both need dense captured motion for each skeleton, hundreds
-  of clips for one biped in Epic's own sample. Thrum's animals have a handful of authored and Tripo preset clips.
-  Mechanism 6 keeps the place for them.
-- **No cloth, faces, ragdolls or full-body solver.** None is asked for. Locomotion needs only the two-bone case.
+- **No learned controller.** Learned motion matching and generative controllers need training infrastructure no
+  proof of concept has. Motion matching itself is built, in mechanism 6, for a body that has dense motion.
+- **No motion matching for animals.** No capture of a four-legged animal is free under the project's bounds
+  ([mechanism 10](#10-the-motion-library-and-what-it-may-hold)), and a deer has a handful of authored and Tripo
+  preset clips. Animals and birds keep the locomotion set, which was designed for exactly that much data.
+- **No cloth, faces, ragdolls or full-body solver.** None is asked for. Locomotion and reach need only the
+  two-bone case and a short chain.
 - **No animation graph editor or state-machine asset.** A game picks what plays in Rust, through the SDK.
 
 ## What a consumer must be able to do
@@ -63,13 +76,37 @@ that path is this module's.
 6. Do none of this by writing a pose driver for the animal.
 7. Have it drink, sit, work or lie down when the game says so, and return to its gait, without a frame function
    that picks clips.
+8. Give a two-legged character a library of captured motion and see it start, stop, turn and change pace as one
+   continuous performance, with no clip named by the game and no money spent on data.
+9. Have it wave, swing or throw while it walks, and put a hand on the handle it opens or a muzzle to the water
+   it drinks.
+
+## What expressive motion is in the base
+
+Stated once, so a reader need not assemble it from the mechanisms. A body's pose is made by one stack, and
+every body gets all of it that its data allows:
+
+| Part | What it gives | For which bodies | Mechanism |
+|---|---|---|---|
+| **A motion source** | The whole-body pose from how the body moved and where it means to go. One of two: a locomotion set, from a few loops, or a motion database searched by motion matching, from dense motion | A locomotion set serves any skeleton with an idle and a gait: animals, birds, stylised characters. Motion matching serves a body with dense motion, which in the base is two-legged characters on the free library | 2, 6 |
+| **Inertialised change** | Every change (of gait, clip, stance, activity, gesture or tier) decays the difference from the old pose over the new one. One pose is evaluated and no two are cross-faded | All | 2 |
+| **Procedural layers** | Bend and lean in a turn, planted feet, feet and body fitted to the ground, a look that follows a target, a hand or muzzle that reaches one | All. A far instance drops them | 2, 3, 9 |
+| **Activities and gestures** | What the character is doing, shown on the whole body or over the gait | All | 8, 9 |
+| **Cost that follows the view** | Full pose near, reduced rate in the middle distance, GPU-only far | All | 4, 5 |
+
+So the generation gap the lead named is closed in the base for the bodies that data exists for, and the
+locomotion set stays, because it is the right answer for a deer with six clips and not a stand-in for motion
+matching. Learned controllers, cloth, faces and ragdolls are named expansions.
 
 ## Mechanisms
 
 ### 1. Presentation driven by committed motion
 
 Each tick the world publishes, for an animated entity, what the animation needs: the displacement it achieved, its
-velocity and turn rate, its support, and the activity and stance the game chose. The activity and the stance are
+velocity and turn rate, its support, the path it means to take over the next second, and the activity and
+stance the game chose. The **wanted path** comes from what the world already holds: the entity's intent and the
+next corners of its route for a character the engine steers, and the run-ahead control function for a player's
+own character. A locomotion set ignores it. Motion matching needs it, to pick a stop before the body stops. The activity and the stance are
 world state: components a rule writes, the same on every screen, which a rule and a test can read back. What a
 screen does with them is presentation. The support is one of three: on the ground, in the air, or **held**,
 which a rule says of a body that neither stands nor flies, such as a bird on a perch that is a placement or a
@@ -149,8 +186,9 @@ and no work package here builds them.
 **Why this and not another.** A hand-wired blend tree with cross-fades is the old shape and slides feet in every
 transition. Blending two gaits at a shared phase is ruled out for the same reason: a walk and a trot have
 different footfall patterns, so their blend steps twice or lifts a planted foot, and even between two gaits with
-one pattern a changing blend weight slides the planted foot. Motion matching is the modern shape for bipeds with
-capture data, which Thrum lacks. One gait at a time, advanced by achieved distance, changed at a matching phase
+one pattern a changing blend weight slides the planted foot. Motion matching is the modern shape where dense motion
+exists, and mechanism 6 builds it for the bodies that have it. It needs minutes of continuous motion for a
+skeleton, and a deer has six loops. One gait at a time, advanced by achieved distance, changed at a matching phase
 under inertialisation and held by locked feet, needs only the loops an artist or a generator already makes and
 works for two legs, four and wings. It is what Unreal's distance matching and stride warping do.
 
@@ -250,22 +288,39 @@ herd.
 A device whose capability record lacks what the compute pass needs, or that has no measurement, keeps vertex
 skinning. Far instances are skinned from the pose texture in the vertex stage on either path.
 
-### 6. The place kept for motion matching and learned controllers
+### 6. Motion matching, for a body with dense motion
 
-Both take the same inputs as mechanism 2 (achieved motion and a wanted future path) and return a pose, so either
-could replace the locomotion set for one skeleton without changing the ground layer, the tiers or the SDK's words.
-Neither is built until a game brings the motion data, which is a spending decision for the owner
-([decision 58](../ARCHITECTURE.md#owner-decisions)). WP6 has items so the place is exact, and stays parked.
+A rig names its motion source: a locomotion set, or a **motion database**. Either takes mechanism 1's inputs
+and returns a whole-body pose, so the gesture, the turn, the feet, the ground, the reach, the look, the tiers
+and the SDK's words apply to the result unchanged, and a game changes one line of content to move a character
+from one to the other. Until 10 December 2026 this was a place kept for a game that brought data. It is built
+now, in WP6, on [the motion library](#10-the-motion-library-and-what-it-may-hold), because data that clears
+the project's bounds exists for two-legged characters and costs nothing.
 
-When it is built, motion matching works like this. The cooker turns one skeleton's captured clips into a
-**motion database**: one feature row for each sampled moment, holding the feet's positions and velocities, the
-hips' velocity, and the path the root takes over the next second. Captured clips travel, so the cooker reads each
-clip's root travel into those features and stores the pose in place, and the rule that a pose never moves a body
-holds. Each published tick the runtime builds the same features from the pose it is showing and from the
-achieved motion and the wanted path, and takes the row with the lowest cost. It stays on the clip it is playing
-while that clip's next moment is close to the best, and a jump to another clip is inertialised. The ground layer,
-the look, the tiers and the SDK's words apply to the result unchanged. A far instance of such a skeleton plays a
-loop from a pose texture, so the skeleton still names an idle and a travelling loop.
+- **The database.** The cooker turns one skeleton's captured clips into one feature row for each sampled
+  moment: the feet's positions and velocities, the hips' velocity, and the path the root takes over the next
+  second. Captured clips travel, so the cooker reads each clip's root travel into those features and stores
+  the pose in place, and the rule that a pose never moves a body holds. Each feature is scaled by its spread
+  over the database, so no one of them rules the match, and rows too near a clip's end to have a path ahead
+  are not candidates.
+- **The search.** The runtime builds the same features from the pose it is showing, the achieved motion and
+  the wanted path, and takes the row with the lowest cost. It searches at a short interval and at once when
+  the wanted path changes sharply, never once for each drawn frame, and between searches the playing clip
+  plays on. It stays on the clip it is playing while that clip's next moment is close to the best, and a jump
+  to another clip is inertialised.
+- **Matching the ground covered.** The playing clip advances by the distance the body achieved over the
+  distance the clip covers, within a band round the clip's own speed, as a gait does by its stride. Planted
+  feet (mechanism 3) hold what is left. So a blocked body does not walk on the spot and a pause holds the pose.
+- **Stances.** A row carries the stance of the clip it came from, and a search is over the rows of the
+  stance the world published. An upright and a crouched character are two parts of one database.
+- **Far instances.** A far instance of such a skeleton plays a loop from a pose texture, so the rig still
+  names an idle and a travelling loop, which the cooker may cut from the same motion.
+- **Cost.** A search is a scan of the database's rows, and its time is on record for the library's size
+  (WP6.5). A faster search is a builder's choice when that record asks for it. Motion matching runs for near
+  and mid instances only.
+
+**Not built: learned motion matching**, which replaces the database with small networks to save memory, and
+any generative controller. Both are named expansions for when a database is too large to ship.
 
 ### 7. Marks
 
@@ -334,17 +389,83 @@ the scaled stride and phase offset of mechanism 2.
 
   | Order | Layer | State |
   |---|---|---|
-  | 1 | The gait of the stance's locomotion set, or a whole-body activity | Mechanism 2, and this one |
-  | 2 | **An action over the gait**: a clip masked to some joints, such as a swing, a throw or a wave while walking | The place is kept. No work package builds it |
+  | 1 | The motion source: the gait of the stance's locomotion set or the motion database's pose, or a whole-body activity | Mechanisms 2 and 6, and this one |
+  | 2 | **A gesture over the gait**: a clip masked to some joints, such as a swing, a throw or a wave while walking | Mechanism 9, built in WP10 |
   | 3 | The bend and lean of a turn | Mechanism 2 |
   | 4 | Planted feet and the ground | Mechanism 3 |
-  | 5 | The look | Mechanism 3 |
+  | 5 | **The reach**: a hand, a paw or a muzzle brought to a target | Mechanism 9, built in WP10 |
+  | 6 | The look | Mechanism 3 |
+  | 7 | Secondary motion: tails, ears and straps that lag and settle | The place is kept. No work package builds it |
 
-  An action is above the gait and below the feet, so a swing never moves a planted foot, and the locomotion set
-  owns the legs whatever plays above it.
+  A gesture is above the motion source and below the feet, so a swing never moves a planted foot, and the
+  motion source owns the legs whatever plays above it. The reach comes after the ground has placed the body,
+  so a hand meets a handle from where the body really stands.
 
 Where a seated pose must meet its seat, the body is brought there by steering before the activity begins:
 [NPC](../NPC/DESIGN.md#2-steering)'s arrive takes a facing. A pose never moves a body.
+
+### 9. Gestures and reach
+
+Three of the six games asked for a character that does something with its arms while its legs carry on, and
+the lead's request names reach. Both are layers of the pose stack, built in WP10.
+
+- **A gesture is a clip over the gait.** The rig maps a gesture to a clip and a **joint mask**, as content:
+  the arms and spine for a wave, one arm for a carried lantern. A rule writes which gesture a body makes, as
+  world state, as it writes an activity. The gesture plays by committed game time from the tick it was
+  written, over whatever the motion source gives, on the masked joints only, and is inertialised in and out.
+  A gesture played once ends by itself and one that loops plays until a rule clears it. It never moves a
+  planted foot and never the root. A far instance drops it.
+- **A reach brings one joint to a target.** The rig names what can reach: a hand, a paw, a muzzle, each with
+  its chain, two bones for an arm and a short chain for a neck. A rule writes a reach target, a point or a
+  point on an entity, as world state. The chain is solved to it within the joints' limits and eased in and
+  out, after the ground has placed the body. A target out of the chain's reach is approached as far as the
+  limits allow and no further: the body is not pulled, because a pose never moves a body. Where a hand must
+  meet a handle exactly, steering brings the body to the spot first, as for a seated pose.
+- **With the look.** The look applies after the reach, so a character watches what it reaches for or
+  something else.
+
+A gesture is not an activity. An activity takes the whole body while it stands. A gesture is over the gait
+and the body keeps walking. Aim is the look with more joints, as before.
+
+### 10. The motion library, and what it may hold
+
+Motion matching needs minutes of continuous motion for one skeleton. Buying or capturing it is spending, which
+is the owner's. So the base's motion comes from sets that are free to use and to pass on, and every set was
+checked on 10 December 2026 against the project's bounds: no GPL or share-alike, and a non-commercial licence
+needs the owner.
+
+A **motion library** is a cooked product: a motion database for one rig, made from clips of a named source,
+with the source, its licence, the text it asks to be credited with and the clips taken recorded in
+`docs/provenance/ANIMATION.md`. WP9 makes the first, the walker library, for the two-legged fixture.
+
+| Set | What it is | Licence | Verdict |
+|---|---|---|---|
+| **100STYLE** (Mason, Starke and Komura, [Zenodo 8127870](https://zenodo.org/records/8127870)) | Over four million frames of captured human locomotion in a hundred styles: idle, walking and running forwards, backwards and sideways, and the changes between them | CC BY 4.0, read on its page | **Used.** Credit is all it asks. The walker library is its neutral style and two more as stances |
+| **Quaternius Universal Animation Library** ([its page](https://quaternius.com/packs/universalanimationlibrary.html)) | Over 120 authored clips on one humanoid rig: locomotion in eight directions, sitting, pushing, crawling. The free tier is part of the kit | CC0, read on its page | **Allowed**, and the source for a two-legged fixture's activity and gesture clips if the generator's are too plain. The paid tiers are spending |
+| **CMU Graphics Lab Motion Capture Database** ([its page](https://mocap.cs.cmu.edu/)) | About 2,600 trials of everyday and sporting motion | Its own terms, read on its page: "free for all uses", and "You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form" | **Within the bounds, and waits for the owner**, because the terms are its own and not a standard licence ([decision 58](../ARCHITECTURE.md#owner-decisions)). It is where sitting, reaching, carrying and sharp turns would come from |
+| **LAFAN1** (Ubisoft La Forge, [its repository](https://github.com/ubisoft/ubisoft-laforge-animation-dataset)) | 4.6 hours of game-quality capture, the set most motion-matching papers use | CC BY-NC-ND 4.0, read in its README | **Not used.** Non-commercial needs the owner, and no-derivatives forbids passing on a retargeted or cooked form at all |
+| **Bandai Namco Research Motiondataset 1 and 2** ([repository](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset)) | Styled locomotion and actions from three actors | CC BY-NC 4.0, read in its README | **Not used.** Needs the owner |
+| **AI4Animation's dog capture** ([repository](https://github.com/sebastianstarke/AI4Animation)) | The one well-known dense capture of a four-legged animal | CC BY-NC 4.0 for the data, and the code for research and education only, read in its README | **Not used.** Needs the owner, and it is a dog, not a deer |
+| **Vienna Horse Data Collection** | Horse gaits | CC BY-SA 3.0, from a search result and not read on its page | **Not used.** Share-alike |
+| **Mixamo** | A large authored and captured humanoid library | Adobe's terms, from Adobe's forum and not read in the terms themselves: free in a product, the raw files not to be passed on | **Not used.** A public repository passes files on |
+| **Epic's Game Animation Sample** | Five hundred clips made for motion matching | Unreal Engine content, licensed for use in Unreal Engine products. Not read on the day | **Not used** |
+| **BONES-SEED** | A large 2026 capture set for robotics | Its own gated licence, with commercial use sold separately, from a search result | **Not used** |
+
+**What follows from the table.**
+
+- **Two-legged characters have data.** 100STYLE alone carries locomotion with starts, stops and changes of
+  pace in several styles, which map onto stances. It was captured for style and not for games, so sharp
+  turns and stops from a run are thinner than in a studio's set. WP6's inspection judges that, and its
+  failure is a request for a second set, not an engine fault.
+- **Four-legged animals do not.** Nothing free and within the bounds exists, so animals stay on locomotion
+  sets and procedural layers, which is also what the forest's animals are delivered for.
+- **The source is not in the repository.** A script fetches the set from its page at a recorded checksum,
+  retargets the chosen clips to the rig and cooks them. What is tracked is the script, the record and the
+  cooked library, under [the storage rules](../../ASSET-LIFECYCLE.md), and the cooked library is kept to the
+  clips the walker needs.
+- **A game brings its own.** A studio's capture, a bought pack or a set under terms only that game can
+  accept is cooked by the same cooker into the same product. The engine ships one small library so that
+  motion matching is proved and a new game has a character that moves well on its first day.
 
 ## What the six games changed
 
@@ -359,20 +480,37 @@ H horde, T town.
 | A stance chooses among a rig's locomotion sets | [8](#8-activities-stances-and-the-pose-stack) | W8, S7 |
 | Support is ground, air or held, and a body with no gait for its support plays its activity or idle | [1](#1-presentation-driven-by-committed-motion), [2](#2-the-locomotion-set) | W8's perched rook, H5's and S7's climber |
 | A stride scales with the instance, and instances are out of step by a keyed offset | [2](#2-the-locomotion-set) | W8, T3.5 |
-| The pose stack is written down, with the place of an action over the gait | [8](#8-activities-stances-and-the-pose-stack) | S7, H5, T3.5. The horde report asked for this before it would lock the shape |
+| The pose stack is written down, with the place of a gesture over the gait, then called an action | [8](#8-activities-stances-and-the-pose-stack) | S7, H5, T3.5. The horde report asked for this before it would lock the shape |
 | The SDK's entry no longer shows a clip played with a speed and a blend by hand | [the SDK's entry](../GAME-SDK/DESIGN.md#skeletal-animation) | W8 |
+
+## What the owner's four gaps changed
+
+On 10 December 2026 the lead named four gaps in the plan the six games had tested. The third is this
+module's, and the others are [NPC](../NPC/DESIGN.md#what-the-owners-four-gaps-changed)'s and
+[the SDK's](../GAME-SDK/DESIGN.md#what-the-owners-four-gaps-changed).
+
+| Gap | Change | Where |
+|---|---|---|
+| 3. Animation is a generation behind | The base is stated as one stack: a motion source, inertialised change, procedural layers, activities and gestures, cost that follows the view | [The base](#what-expressive-motion-is-in-the-base) |
+| 3 | Motion matching is built, not kept as a place: a rig names a locomotion set or a motion database, and the wanted path is published with the achieved motion | [6](#6-motion-matching-for-a-body-with-dense-motion), [1](#1-presentation-driven-by-committed-motion), WP6 |
+| 3 | Data without spending: a motion library from 100STYLE under CC BY 4.0, with every candidate set's licence checked against the bounds and what needs the owner named | [10](#10-the-motion-library-and-what-it-may-hold), WP9 |
+| 3 | A gesture over the gait and a reach are built layers of the pose stack. "Action" became "gesture", because an action is a player's input in the SDK | [9](#9-gestures-and-reach), [8](#8-activities-stances-and-the-pose-stack), WP10 |
+| 3 | The locomotion set stays as the source for animals and birds, for the stated reason that no free capture of them clears the bounds | [Not built](#purpose-and-scope), [10](#10-the-motion-library-and-what-it-may-hold) |
 
 **Named expansion points.** Each is a later feature a game asked for, with the place it plugs in. None is
 planned, and none changes a mechanism above.
 
 | Later feature | Where it plugs in | Asked by |
 |---|---|---|
-| An action over the gait: a swing, a throw, a wave, a carried umbrella | Layer 2 of the pose stack, with a joint mask on the rig. A far instance drops it | S7, H5, T3.5 |
+| Learned motion matching | The motion database behind mechanism 6's search replaced by small networks, when a database is too large to ship | The owner's gap 3 |
+| Motion matching for an animal | A motion database for a four-legged rig, when a game brings capture it may use | The owner's gap 3 |
+| More motion for the walker: sitting, carrying, sharp turns | A second set in the motion library, such as CMU's once the owner confirms its terms | The owner's gap 3 |
+| Secondary motion: tails, ears, straps | Layer 7 of the pose stack: a damped spring on named chains, advanced with the published ticks | The owner's gap 3 |
 | A climbing gait | A gait of the held support whose phase advances by achieved height | S7, H5 |
 | Take-off and landing | The optional starts and stops mechanism 2 names for a flying set, built with WP5 | W |
 | A rule that reads a footfall | Mechanism 7 finds a mark from published ticks alone, so the same finding can be given to a rule as an event. Until then a rule keeps its own stride counter | S8 |
-| Motion matching's wanted path | The entity's intent and the corners of its route, published with mechanism 1's inputs | W, S, T, H |
 | An aim offset | More joints in the look chain of mechanism 3 | H |
+| A reach with both hands, or a full-body reach that bends the spine and steps | More chains under one reach target, in layer 5 | The owner's gap 3 |
 | A stride-matched walk for a 2D sprite | The same phase by achieved distance, choosing a frame of a sprite clip, in RENDER-2D's look | C |
 | Ragdolls | Not planned. A body that outlives its entity on one screen is a new idea for the SDK | H |
 
@@ -388,7 +526,10 @@ planned, and none changes a mechanism above.
   movement gives the bird.
 - **Population.** V1's representative scene has 1,000 to 2,000 movers. The crowd work package shows 2,000 animated
   instances and records what each tier costs. No number here is a budget.
-- **Motion matching.** One two-legged skeleton with dense captured motion, when a game brings it.
+- **Motion matching.** One two-legged rig with the walker library: three stances, from standing to a run, with
+  starts, stops, turns and reversals.
+- **Gestures and reach.** A gesture over any gait or idle, and a reach by one chain to a target within its
+  joints' limits.
 - **Targets.** Native Mac and hardware Chrome for every visible result.
 
 ## Hardware
@@ -408,6 +549,9 @@ Nothing here is read by a rule, so none of it is bound by the rules profile.
 | **Activities and stances** | `GAME-SDK`, `FAUNA`, from WP8 | Mechanism 8: an activity's clip on the rig, a stance's locomotion set, and the order of the pose stack |
 | **View tiers and pose textures** | `SCENE-VIEWS`, the scene renderer | Mechanism 4 |
 | **Clip marks** | `GAME-SDK`, `AUDIO` through it | Mechanism 7 |
+| **The motion database and the wanted path** | `GAME-SDK`, from WP6 | Mechanisms 6 and 1: a rig's second kind of motion source, and the path published for it |
+| **Gestures and reach** | `GAME-SDK`, from WP10 | Mechanism 9: a gesture's clip and joint mask on the rig, what can reach, and the gesture and reach target a rule writes |
+| **The motion library** | `GAME-SDK`'s templates and any game | Mechanism 10: the walker library, its cooker and its licence record |
 
 **Used.** FAUNA WP1's cooked skeleton, skin and clip, its binding check and its skinned draw. CONTENT-LOOP's
 publication rule. SIM-3D's ground through the published level. SCENE-VIEWS's mirror and shadow views. The
@@ -417,7 +561,9 @@ contract's text changes, and nothing of CULLING's is used or changed.
 **For `GAME-SDK`'s planner.** [The SDK's entry](../GAME-SDK/DESIGN.md#skeletal-animation) was rewritten from
 the six games: a rig on a `Model` is given its locomotion sets and its activities, a rule writes `Activity`,
 `Stance` and `LookAt`, and a game gives no speed, clip or blend by hand. A frame function still reads marks.
-GAME-SDK WP35 builds the rig and its locomotion set, and WP36 the activities and stances.
+GAME-SDK WP35 builds the rig and its locomotion set, and WP36 the activities and stances. A motion database in
+place of a locomotion set, `Gesture` and `ReachFor` were added to the entry on 10 December 2026, and the SDK
+builds them when WP6 and WP10 here are Done.
 
 **For `FOREST-ASSETS`.** A selected animal needs at least an idle and two travelling gaits as in-place loops on one
 skeleton, and its feet named. A turn on the spot to each side is welcome and not required. Asking for them is a change to that module's delivery, planned with FAUNA WP3.
@@ -428,6 +574,17 @@ targets, and a device assertion that is still needed goes into a device case FAU
 
 ## Risks
 
+- **A style set is not a game set.** 100STYLE was captured to show styles, so its sharp turns and stops from a
+  run are thin, and motion matching can only play what it holds. The search falls back to the nearest row and
+  planted feet hide a little. WP6's inspection judges the result, and the cure is more data, named in
+  mechanism 10.
+- **Retargeting bends the motion.** A captured skeleton and the fixture's differ in proportion, and feet that
+  were planted on the actor can slide on the rig. The cooker finds contacts on the retargeted clips, and WP9
+  holds the retargeted feet to the source's within a stated distance.
+- **A licence read wrong.** The table records what each page said on the day and which rows were not read at
+  their source. WP9 records the licence text it fetched beside the data, and licensing stays the owner's.
+- **A reach that drags the body's look.** A hand solved to a target on a walking body can swing the shoulder
+  unnaturally. The reach is eased, limited by the joints and judged in WP10's inspection.
 - **Too few clips to look alive.** Two gaits and an idle, however well changed between, still repeat. The keyed phase offset
   of mechanism 2, small speed differences and the look layer help. The inspection judges against wildlife in a shipped game, and a
   failure here is an asset request, not an engine fault.

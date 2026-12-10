@@ -113,19 +113,23 @@ Cook terrain mesh and `thrum-sim3d` heights from one source (seam ruling 9); hol
 
 ## WP35 A game's characters find a way by routes, move as a herd or a crowd and walk with planted feet, in three small games written on the SDK
 
-Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). It builds the chosen names
-of the design's [navigation](DESIGN.md#navigation-and-path-queries),
-[non-player characters](DESIGN.md#non-player-characters) and [skeletal animation](DESIGN.md#skeletal-animation)
-entries that the kernels then support, as [the work packages table](DESIGN.md#the-work-packages) lists, and
-compiles three small games on them. It needs NAVIGATION WP7, NPC WP2 and ANIMATION WP2.
+Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Needs NAVIGATION WP7,
+NPC WP2 and ANIMATION WP2.
 
 ## WP36 A game's characters take turns at spots, choose with a record of why, notice and remember the player, sleep far from the players and do what they chose, in three small games written on the SDK
+
+Gets items once track 10 is approved and a planner has settled the dogfood round's findings on
+[characters at a glance](DESIGN.md#characters-at-a-glance).
 
 ## WP37 A wall, a door or a tree that a rule spawns blocks the way as part of the level, and stops when it is despawned
 
 ## WP38 AI rivals drive craft by the players' own control function in any number, a late joiner takes one over, and craft that move together are resolved together
 
 ## WP39 A restored save brings back who was chasing whom, with what each character had chosen, sensed and claimed
+
+## WP40 A character takes advice from outside the tick, replayed exactly
+
+## WP41 A two-legged character moves by motion matching, waves and reaches
 
 ## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
 

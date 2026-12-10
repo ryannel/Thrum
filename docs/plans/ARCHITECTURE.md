@@ -49,8 +49,8 @@
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package |
-| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package |
+| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start; the owner's approval of the design for every work package |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
 are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
@@ -3657,6 +3657,25 @@ The four designs were revised from them the same day. Each design has a section,
 [the SDK's](GAME-SDK/DESIGN.md#what-the-game-ai-round-found)), that names the report finding each change
 answers and the place each later feature plugs in. The track stays parked for the owner's approval.
 
+**Replanned on 10 December 2026.** The owner, as the lead gave it: "the game-AI plan must become a modern,
+intuitive and expressive SDK for 2026; replan, then another review and dogfood round." The designs were found
+"sound on determinism, cost and debuggability", the six reports stand, and the lead named four gaps. Each has
+an answer, recorded against its gap in the designs
+([NPC](NPC/DESIGN.md#what-the-owners-four-gaps-changed),
+[ANIMATION](ANIMATION/DESIGN.md#what-the-owners-four-gaps-changed),
+[the SDK](GAME-SDK/DESIGN.md#what-the-owners-four-gaps-changed)):
+
+| Gap | Answer | Built in |
+|---|---|---|
+| 1. Multi-step behaviour is hand-rolled | A **routine**: what a character does about its choice, as steps with a lifetime that each end as succeeded, failed, timed out or interrupted, and give back what they took. It is joined to the scored choice, its progress is plain world state, and `Why` shows it | NPC WP10, then GAME-SDK WP36 |
+| 2. Too much plumbing shows | The passes' order is the engine's data. A scene writes `npc::standard()`, or its two halves, or each pass by name, and a list that breaks the order is refused at startup with what would go wrong | NPC WP10, then GAME-SDK WP35 and WP36 |
+| 3. Animation is a generation behind | Motion matching is in the base for two-legged characters, on a library made from 100STYLE under CC BY 4.0, at no cost. A gesture over the gait and a reach are built. Animals keep the locomotion set, because no capture of them is free within the project's bounds | ANIMATION WP9, WP6 and WP10, then GAME-SDK WP41 |
+| 4. Language-model characters are absent | No model runs in a tick. What a model says is **advice**: asked by a rule, answered on one machine, admitted as input at a tick, held by the recording and weighed by the character's own scored choice. The engine ships no model | GAME-SDK WP40 |
+| The SDK should feel small | [Characters at a glance](GAME-SDK/DESIGN.md#characters-at-a-glance): five words, four more when needed, one example for each of the six game shapes | GAME-SDK WP36's chapter of the book |
+
+NAVIGATION, FAUNA and FOREST-ASSETS were not changed. No work package that is building was touched. The new
+names have not been through a dogfood round: the lead runs a review and a round next.
+
 The research, from engine documentation and studio talks read on the day, is in
 [the game AI record](../design/research/GAME-AI-2026-12-09.md). Its six conclusions are the reasons below.
 
@@ -3689,6 +3708,10 @@ it is what makes one game's characters different from another's, the game writes
 | Smart objects: spots that one character at a time claims, uses and releases | NPC | The reservation must resolve the same way on every machine |
 | Senses on a ray budget, and percepts that age: the memory | NPC | Games rebuild the same cone, ray and forgetting logic, and the ray budget is where they go wrong |
 | Scored choice, a think cadence and a record of why | NPC | Scaffolding that makes a game's own decisions staggered, level-of-detail aware and inspectable by a developer or an agent |
+| Routines: steps over time that end one of four ways and give back what they took | NPC | Every dogfood game wrote the timers, sub-states and clean-up by hand, and the clean-up is where a claimed spot leaks. The progress must be world state so a rewind and a joiner agree |
+| The order of the engine's passes, checked | NPC's data, the game SDK's check | A wrong order fails quietly and reads as bad tuning. Only the engine knows what each pass reads |
+| Motion matching for a body with dense motion, on a free motion library; a gesture over the gait; a reach | ANIMATION | The modern shape for a person on foot, and the data to prove it costs nothing. The layers are written once for every skeleton |
+| Advice: a slow source's answer admitted as input at a tick | GAME-SDK | Replay, rewind and agreement between machines hold only if the answer enters where a player's command does. A game cannot add a kind of input from outside |
 | Simulation level of detail decided from world state, and the place of a character that is dormant | NPC, with the game SDK writing the place | It has to be invisible to the game's code and identical on every machine. A dormant character's place has one owner, so no game keeps a second account of where its sleepers are |
 | Flow fields for crowds with shared goals | NPC | The technique for thousands, tied to the nav mesh and the tick |
 | Gait that follows achieved motion, feet that meet the ground, look-at | ANIMATION | It reads what physics committed under C03 and feeds C07's motion vectors. Written once, it serves every skeleton |
@@ -3700,7 +3723,8 @@ it is what makes one game's characters different from another's, the game writes
 | A game or the showcase writes | Why it stays out of the engine |
 |---|---|
 | Species, needs and schedules: that a deer drinks at dusk and takes cover in rain | It is content. The engine holds no game types, and no engine surveyed ships it |
-| Which options a character has, how each is scored, and what it does in each state | Decisions are Rust rules in the game. A behaviour-tree runtime or visual editor is an authoring surface for people who do not write code, which is not Thrum's user |
+| Which options a character has, how each is scored, and which steps each routine holds | Decisions are Rust in the game. A visual editor or a behaviour asset is an authoring surface for people who do not write code, which is not Thrum's user |
+| The model, its prompt, where it runs and what it may say | A language model is one game's content and one game's cost. The engine ships none |
 | Tactics, squads, difficulty, rubber-banding and a rival's personality | Game design, tuned in playtests |
 | Where the drinking spots, perches and cover are, and what a route passes | Level content, placed in the scene |
 | Planners, stealth meters, dialogue, quests | One game's systems, built on the engine's queries. A planner moves into the engine only when a second game asks |
@@ -3712,9 +3736,12 @@ placement of bank access points, perches and cover; and every weight and timing.
 find a way, keep a herd together, take turns at the bank, notice the viewer and put hooves on the bank is the
 engine's.
 
-**Not part of this at all:** characters driven by a language model, which are not deterministic and cost money to
-run, and opponents trained by reinforcement learning, which need training infrastructure no proof-of-concept game
-has. [The research](../design/research/GAME-AI-2026-12-09.md#decisions) records both as shipped by others.
+**Not part of this at all:** a model evaluated in a tick, of any kind, and opponents trained by reinforcement
+learning, which need training infrastructure no proof-of-concept game has.
+[The research](../design/research/GAME-AI-2026-12-09.md#decisions) records both as shipped by others. A language
+model is no longer wholly outside: the engine's position, from 10 December 2026, is that it runs outside the tick
+on one machine and its answer is [advice](GAME-SDK/DESIGN.md#advice-from-outside-the-tick), admitted as input.
+The engine ships no model and calls no service, and a hosted model is the owner's spending decision.
 
 ### Judged against Thrum's goals
 
@@ -3776,7 +3803,7 @@ activity clips ANIMATION's rig needs of the deer and the hawk. All of them are p
 | 3 | NAVIGATION WP7 | A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it | The proving ground's valley |
 | 3 | NPC WP3 | A herd crossing the valley and a flock over the trees | The proving ground's valley |
 | 3 | GAME-SDK WP35 | Three small games written and compiled on the SDK's words for routes, herds, crowds and planted feet | The SDK, then every game |
-| 4 | NPC WP4 and WP5 | Animals taking turns at the bank, and noticing a walker | The forest |
+| 4 | NPC WP4, WP10 and WP5 | Animals taking turns at the bank, carrying out a drink step by step, and noticing a walker | The forest |
 | 4 | ANIMATION WP8 | An animal drinks, lies down and gets up, and a character crouches | The clearing, then the forest |
 | 4 | FOREST-ASSETS WP6 | A deer that walks, trots, gallops, grazes and beds down, a hind, and a hawk that perches and lands | FAUNA WP3 |
 | 4 | FAUNA WP3 | The forest's wildlife on the engine's modules | The proving ground's forest scene, then the forest valley showcase when SHOWCASE chooses |
@@ -3788,7 +3815,9 @@ activity clips ANIMATION's rig needs of the deer and the hawk. All of them are p
 | On request | NAVIGATION WP6, NPC WP7 | 2D paths and flow fields | A 2D game with a crowd, as the swarm game was |
 | On request | NPC WP9, ANIMATION WP5 | Ambient swarms, birds that bank | The forest or a later scene |
 | After GAME-SDK WP35 | ANIMATION WP7 | A game hears each footfall once, from marks a clip carries | A game with footstep sound |
-| Waits for data | ANIMATION WP6 | Motion matching | A game that brings captured motion |
+| 5 | ANIMATION WP9, WP6 and WP10 | A person who moves from captured motion that cost nothing, waves while walking and puts a hand on a handle | The next game with a person on foot |
+| Later | GAME-SDK WP40 | A character leaned by slow advice from outside the tick, replayed bit for bit | The first game with a language model, or a slow planner |
+| Later | GAME-SDK WP41 | The SDK's words for motion matching, gestures and reach | The first game with a person on foot |
 
 An interface people write against can be consistent and still awkward, so this track was to learn that early
 from three small programs in GAME-SDK WP35. The six dogfood games of 9 December did that job sooner and across
@@ -3835,6 +3864,15 @@ in [the SDK's plan](GAME-SDK/PLAN.md) and get items after the owner's approval.
 - **Cooked products.** NAVIGATION's tile store and ANIMATION's locomotion sets and pose textures are new product
   kinds under C05 and CONTENT-LOOP's publication rule, each added by its own module's work package.
 - **Ambient swarms are an effect.** They run on EFFECT-GRAPH's compute steps and are never read by a rule.
+- **A routine writes wants, and the host connects them.** NPC's act pass writes, on the entity, the goal a step
+  wants a route to and the activity and look it set. The game SDK makes the route in NAVIGATION and copies the
+  rest to the components ANIMATION reads. `thrum-npc` still depends on neither.
+- **The order of the passes has one authority.** NPC gives it as data. The game SDK places the passes from it
+  and checks a hand-written list against it. No other document restates the order.
+- **Advice is input.** It is admitted by the game SDK through SESSION's admitted input as a command is, from
+  the host. No engine module below the SDK has a type for it, and nothing in a tick calls an adviser.
+- **Motion data has a licence record.** A motion library is cooked only from a source whose licence
+  ANIMATION's table allows, with the record in `docs/provenance/ANIMATION.md`. The source is never tracked.
 
 ### Interfaces (track 10)
 
@@ -3842,9 +3880,9 @@ in [the SDK's plan](GAME-SDK/PLAN.md) and get items after the owner's approval.
 |---|---|---|
 | Nav build, queries, boundary edges, the navigation overlay | NAVIGATION | GAME-SDK, NPC, FAUNA |
 | Routes with their next step, nav areas, the query filter, nav gates | NAVIGATION | GAME-SDK, and NPC through the corner and the ground source the host connects |
-| Groups, steering, avoidance, smart objects, scored choice, tiers with itineraries and the place of the dormant, senses and percepts, flow fields | NPC | GAME-SDK, FAUNA, the racer through the SDK |
-| Locomotion set, motion-driven pose, activities and stances, view tiers and pose textures, marks | ANIMATION | GAME-SDK, FAUNA, FOREST-ASSETS for what a delivered animal must include |
-| `Route`, `Next`, `NavFilter`, `Choice`, `Options`, `Why`, `Spots`, `Percepts`, `Steer`, `Intent`, `Interest`, the `Dormant` filter, `Activity`, `Stance`, solid entities and driven characters | GAME-SDK | Every game |
+| Groups, steering, avoidance, smart objects, scored choice, routines, the standard order of the passes, tiers with itineraries and the place of the dormant, senses and percepts, flow fields | NPC | GAME-SDK, FAUNA, the racer through the SDK |
+| Locomotion set, motion database with the wanted path, the motion library, motion-driven pose, activities and stances, gestures and reach, view tiers and pose textures, marks | ANIMATION | GAME-SDK, FAUNA, FOREST-ASSETS for what a delivered animal must include |
+| `Route`, `Next`, `NavFilter`, `Choice`, `Options`, `Why`, `Routine`, `Step`, `npc::standard()`, `Spots`, `Percepts`, `Steer`, `Intent`, `Interest`, the `Dormant` filter, `Activity`, `Stance`, `Gesture`, `ReachFor`, `Asks` and `Advised`, solid entities and driven characters | GAME-SDK | Every game |
 | Fixed level, ground height, kinematic move, collider indexes, rules profile | SIM-3D and SIM-2D, unchanged but for the read-only visitor and piece bounds NAVIGATION WP1 adds | NAVIGATION, NPC |
 | Cooked skeleton, skin, clip and skinned draw | FAUNA WP1, then ANIMATION | ANIMATION, FAUNA |
 
@@ -4034,13 +4072,27 @@ For [track 10](#track-10-game-ai):
 57. **Releasing the SDK's entries.** The SDK's design says nothing on its extension map is built "until the owner
     says so". Navigation and skeletal animation are on the map, and non-player characters would be a new entry.
     The plan reads approval of decision 54 as releasing all three into GAME-SDK WP35.
-58. **Motion data.** Motion matching and learned animation need hundreds of captured clips for each skeleton.
-    Capturing or licensing them is spending. ANIMATION WP6 waits for the owner or for a game that brings the data.
+58. **Motion data.** Rewritten on 10 December 2026. Motion matching no longer waits for spending: ANIMATION
+    WP9 makes a motion library for two-legged characters from 100STYLE, which is free under CC BY 4.0 and asks
+    only for credit. Licensing is the owner's, so three things are listed.
+    (a) Confirming 100STYLE's use, with its credit in the repository and in a shipped game.
+    (b) CMU's motion capture database, which would add sitting, reaching and sharp turns. Its own terms allow
+    use in a product and forbid reselling the data. It is within the project's bounds and is not used until the
+    owner says so, because the terms are not a standard licence.
+    (c) Sets under a non-commercial licence, which the plan does not use: LAFAN1, which also forbids passing on
+    any changed form, Bandai Namco's sets, and the one dense capture of a four-legged animal, AI4Animation's
+    dog. With no such set, animals stay on locomotion sets. Buying or capturing motion is still spending.
+    [ANIMATION's table](ANIMATION/DESIGN.md#10-the-motion-library-and-what-it-may-hold) has every set and says
+    which licences were read at their source.
 59. **Porting Recast's method.** NAVIGATION ports the method of the Recast library into the rules profile under
     its zlib licence, with a provenance record. Zlib is permissive, so the rule against GPL and share-alike code
     is kept. Licensing is the owner's, so it is listed.
-60. **Learned and language-model characters stay out.** Reinforcement-learned rivals and characters driven by a
-    language model are recorded in the research and not planned.
+60. **Learned characters stay out, and language models have a position.** Rewritten on 10 December 2026.
+    Reinforcement-learned rivals are recorded in the research and not planned. For language models the plan's
+    position is: none runs in a tick, the engine ships none, and what one says reaches a character as advice
+    admitted as input (GAME-SDK WP40), proved with a scripted adviser and no model. The owner's to decide:
+    whether that position is right; any hosted model, which is spending; and whether a kit example should run
+    a small model on the player's machine, which costs nothing but needs a model whose licence allows it.
 61. **The names.** NPC for the module and for a non-player character, because "agent" in Thrum's documents means
     an AI coding agent; and nav agent, nav tile, smart object, percept, point of interest, locomotion set and
     pose texture, all proposed in [the glossary](GLOSSARY.md).
@@ -4060,6 +4112,15 @@ For [track 10](#track-10-game-ai):
     unless the owner holds one back.
 66. **The new names**: route, nav area, query filter, nav gate, spot (in place of slot), itinerary, group,
     driven character, solid entity, activity and stance, all proposed in [the glossary](GLOSSARY.md).
+67. **The four gaps' answers, to approve with decision 54.** Routines, the checked order of the passes with
+    `npc::standard()`, motion matching with gestures and reach in the base, and advice. Approving the track
+    approves these, after the review and dogfood round the owner asked for.
+68. **How far a routine may nest.** The plan stops at four forms (one after another, a routine as a step, the
+    first that can, alongside) and four deep, and builds no behaviour-tree runtime, editor or planner. The
+    owner can ask for more.
+69. **More names**: routine, step, adviser, advice, motion database, motion library, gesture (in place of
+    "action over the gait") and reach, all proposed in [the glossary](GLOSSARY.md).
+70. **The vision and scope document** does not carry the request of 10 December. Adding it is the owner's page.
 
 For [track 3](#track-3-2d-and-online-play):
 
@@ -4720,3 +4781,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-09 NPC WP2 to WP9 were given items at the lead's task, ahead of [track 10](#track-10-game-ai)'s order, which gives the later work packages items after GAME-SDK WP35's three small games. To keep that order in effect, NPC WP4 depends on GAME-SDK WP35, so what those games find still reaches a planner before WP4 to WP9 are built. WP3 depends on NAVIGATION WP2 and WP8 on SIM-3D WP6. `thrum-npc` does not depend on `thrum-nav`: a host connects NAVIGATION's corners and boundary edges to it, so NAVIGATION's interface is unchanged. The ambient swarm's GPU part is a second NPC crate, `thrum-npc-ambient`. No other module's work package, item or design changed.
 - 2026-12-09 [Track 10](#track-10-game-ai) revised from six dogfood games, at the owner's request as the lead gave it: dogfood the game AI plan across several kinds of game "so the SDK base design is solid and expands cleanly, without planning every feature". NAVIGATION gains routes, nav areas, the query filter and nav gates (a new WP7, after WP2). NPC renames slots to spots and changes smart objects, scored choice, tiers, senses and flow fields. ANIMATION gains activities, stances and a written pose stack (a new WP8). The game SDK's names for all of it are chosen in its design, with solid entities, driven characters and saves that keep AI state as new entries (WP35 to WP39, headings only). NAVIGATION WP3 and NPC WP4 no longer wait for GAME-SDK WP35, because the six games did what its three small programs were to do, and NPC WP3 now waits for NAVIGATION WP7. Owner decisions 63 to 66 list what is new to approve. Every work package of the track stays parked.
 - 2026-12-10 FAUNA WP3 was given items at the lead's task, ahead of the owner's approval of [track 10](#track-10-game-ai), and is parked for it. FAUNA's design is rewritten to the revised boundary. A new FOREST-ASSETS WP6, parked with it, delivers the deer's trot and gallop, named hooves, activity clips and a hind skin, and the hawk's perched and landing clips. Rows 45 and 46, the forest interfaces table and track 10's order follow. FAUNA WP3 depends on NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6, and FOREST-ASSETS WP6 on ANIMATION WP8. No building work package, item or other design changed.
+- 2026-12-10 [Track 10](#track-10-game-ai) replanned at the owner's request as the lead gave it: "the game-AI plan must become a modern, intuitive and expressive SDK for 2026; replan, then another review and dogfood round." Four gaps answered: routines (NPC WP10 and WP6.7), the checked order of the passes with one line in the SDK, motion matching on a free motion library with gestures and reach (ANIMATION WP9, WP6 rewritten, WP10), and advice from outside the tick (GAME-SDK WP40, a heading). GAME-SDK gained "characters at a glance" and WP41 as a heading. Decisions 58 and 60 were rewritten and 67 to 70 added. NAVIGATION, FAUNA and FOREST-ASSETS are unchanged, and the track stays parked.

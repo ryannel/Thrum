@@ -9,23 +9,21 @@ before WP1. Each visible work package ends in the running scene on native Mac an
 
 ## Open for the user
 
-- Assumption: motion matching and learned animation wait for a game that brings dense captured motion. Buying or capturing that motion is the owner's decision.
-- Assumption: from this module's first work package, the skeletal cook, products and skinned draw that FAUNA WP1 delivered are this module's to extend. FAUNA keeps the forest's wildlife.
-- Assumption: a game chooses what a character plays in Rust through the SDK. The engine ships no animation graph editor or state-machine asset.
-- Assumption: what a character is doing is world state a rule writes (an activity and a stance), and the rig says which clip or locomotion set that plays. A clip over the gait, such as a swing while walking, has a place in the pose stack and no work package.
-- Assumption: a clip an activity plays once, with no clip named to follow it, gives way to the idle when it ends, and a smaller instance changes gait at a proportionally lower speed.
+- Assumption: motion matching is in the base for two-legged characters, on a free motion library from 100STYLE (CC BY 4.0): its neutral style and two more as stances. Animals and birds keep the locomotion set. Learned animation is not built, and buying or capturing motion stays the owner's.
+- Assumption: CMU's set waits for the owner, and no non-commercial, no-derivatives or share-alike set is used.
+- Assumption: a clip over the gait is a gesture, since an action is a player's input. A reach never pulls the body.
+- Assumption: from WP1 the skeletal cook, products and skinned draw FAUNA WP1 delivered are this module's. FAUNA keeps the forest's wildlife.
+- Assumption: a game chooses what a character plays in Rust. The engine ships no animation graph editor. An activity and a stance are world state a rule writes, and the rig maps them to clips.
+- Assumption: a clip played once with none to follow gives way to the idle, and a smaller instance changes gait at a proportionally lower speed.
 
 ## WP1 A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome
 
-It starts after FAUNA WP2, which works in the same cook and sampling code and whose deer shows what stride matching
-and a held hoof must do. `examples/clearing` has the fixture animal, its generator, its pose driver and
-`check_footing.py`. The fixture needs a trot, a turn on the spot to each side and a spine joint, so the body can
-bend between its fore and hind legs, all made by its generator: today one rigid body joint parents the neck and
-all four legs. This work package builds mechanism 2 and the planted-feet part of mechanism 3, the lock and the leg solve,
-because an arc, a turn on the spot and a lean cannot keep a hoof still without them. The clearing's floor stays
-flat here, and probes, foot tilt, body pitch and roll and the look are WP2. The pose driver's travel code and the
-leg solver and hoof hold its flat floor uses are what this work package replaces, so the clearing ends with less
-code than it started with. What the clearing's bank still needs of them stays until WP2.
+It starts after FAUNA WP2, which works in the same cook and sampling code. `examples/clearing` has the fixture
+animal, its generator, its pose driver and `check_footing.py`. The generator gives the fixture a trot, a turn on
+the spot to each side and a spine joint: today one rigid body joint parents the neck and all four legs. This
+work package builds mechanism 2 and the lock and leg solve of mechanism 3. The floor stays flat, and probes,
+foot tilt, body pitch and roll and the look are WP2. It replaces the pose driver's travel code and the leg
+solver and hoof hold the flat floor uses. What the clearing's bank still needs of them stays until WP2.
 
 ## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches
 
@@ -41,20 +39,16 @@ which authors the fixture's keyframes, stays.
 ## WP8 An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing
 
 It builds [mechanism 8](DESIGN.md#8-activities-stances-and-the-pose-stack) with the held support of mechanism 1
-and the scaled stride and keyed phase offset of mechanism 2, on the locomotion, footing, ground layer and look
-that WP1 and WP2 left in `thrum-animation`. The clearing's generator gains what the activity take needs: on the
-fixture animal a drinking loop, a clip that lies down, a lying loop and a clip that gets up, and a two-legged
-fixture with an upright and a crouched set, each an idle and a walk. The two-legged fixture is the first body
-on two legs that mechanisms 2 and 3 pose, so a fault it shows in WP1's or WP2's code is fixed here. The
-activity, the stance and the look target of each body in the take are written by a seeded rule in the example,
-as the pace take's motion is. `Activity`, `Stance` and `LookAt` as words a game writes are GAME-SDK WP36's,
-which starts after this, so nothing under `crates/thrum` changes here. The far tier is WP3, which bakes these
-clips into the pose texture. Layer 2 of the pose stack, an action over the gait, is not built.
+and the scaled stride and keyed phase offset of mechanism 2. The clearing's generator gains, on the fixture
+animal, a drinking loop, a clip that lies down, a lying loop and a clip that gets up, and a two-legged fixture
+with an upright and a crouched set, each an idle and a walk. A fault the two-legged fixture shows in WP1's or
+WP2's code is fixed here. A seeded rule in the example writes each body's activity, stance and look target.
+The SDK's words are GAME-SDK WP36's, so nothing under `crates/thrum` changes. The far tier is WP3 and a gesture
+over the gait is WP10.
 
 ## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
 
-Renamed from "the far ones cost the CPU nothing": a far instance still has a small record and one division for its
-phase, and what it no longer has is a pose or a palette. The herd take is in the proving ground, in the clearing's
+The herd take is in the proving ground, in the clearing's
 example or beside it, on ground wide enough to hold 2,000 animals from the camera to the far tier. Its animals move
 by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's tier. Far
 instances are drawn in `crates/thrum-asset-gpu`, beside the skinned draw in `src/skin/`, as
@@ -83,20 +77,32 @@ The bird is a winged fixture from the clearing's generator or the bird FAUNA WP2
 and a glide on one skeleton. Its flight path is a seeded rule in the example. Taking off and landing are not part
 of this. WP3's far tier exists by now, so the flying clips are baked into the set's pose texture here.
 
-## WP6 A character with dense captured motion moves by motion matching
+## WP9 A two-legged character has a library of captured human motion that cost nothing and may be passed on, with its licence on record
 
-Parked beyond the owner's approval of the design: it waits for a game that brings the motion data. Its items are
-written against [the design's account of it](DESIGN.md#6-the-place-kept-for-motion-matching-and-learned-controllers)
-so the place is exact. The planner who reopens it checks them against the motion set that arrives.
+Use 100STYLE and nothing [the design's table](DESIGN.md#10-the-motion-library-and-what-it-may-hold) marks as
+not used or waiting for the owner. Fetch the source into `tmp/`, never a tracked folder, and record the licence
+as fetched. If it is no longer CC BY 4.0, end `BLOCKED` with what it says. Choose the two further styles for
+how different they read, one low to the ground. The two-legged fixture may take the source's skeleton, and
+WP8's activity take must still pass. `scripts/motion_library.py check` needs no network.
+
+## WP6 A two-legged character starts, stops, turns and changes pace as one continuous performance, by motion matching on the free motion library
+
+The take's motion and wanted path come from a seeded rule in the example. The search is a plain scan first:
+WP6.5's record says whether anything faster is needed. If the library has too little motion for a clean stop
+or sharp turn, say which in the log: the cure is data, and adding a set is a planner's change.
+
+## WP10 A character waves and throws while it walks, puts a hand on the handle it opens, and an animal lowers its muzzle to the water wherever the bank puts it
+
+Gesture clips are the generator's, or from Quaternius's free tier under CC0, recorded in
+`docs/provenance/ANIMATION.md` if used. A seeded rule in the example writes each gesture and reach target.
+`Gesture` and `ReachFor` are the SDK's words, so nothing under `crates/thrum` changes.
 
 ## WP7 A game hears each footfall once, from marks a clip carries
 
-It starts after GAME-SDK WP35, which builds the SDK's words for a frame function that reads marks and gives a
-game a rig and a locomotion set through `thrum`. This work package adds the reading under those words in
-`crates/thrum` (the package `thrum-engine`), on the delivery the SDK's frame events already have (`crates/thrum/tests/frame_events.rs` shows
-it), and changes none of WP35's words: if a word is missing or cannot carry what
-[the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end `BLOCKED`. The
-clearing's generator already authors the fixture's footfalls, which WP1's cook test compares the derived contacts
-with, and the pace take is WP1's. The clearing is not an SDK game, so its footfall witness reads marks from
+It starts after GAME-SDK WP35, which builds the SDK's words for reading marks. This work package adds the
+reading under those words in `crates/thrum` (the package `thrum-engine`), on the delivery the SDK's frame events
+already have (`crates/thrum/tests/frame_events.rs`), and changes none of WP35's words: if a word is missing or
+cannot carry what [the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end
+`BLOCKED`. The generator already authors the fixture's footfalls, and the pace take is WP1's. The clearing is not an SDK game, so its footfall witness reads marks from
 `thrum-animation` directly. AUDIO schedules no sound for an exact future moment, so a footstep sound starts on
 the frame that reads the mark, at the mark's place.

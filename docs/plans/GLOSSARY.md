@@ -939,3 +939,99 @@ from its clip and phase with no work on the CPU. Defined in
 - **Source** — the technique known as animation textures or vertex animation textures.
 
 Proposed: the planner chose the name.
+
+### Routine
+
+What a character does about its choice, as an ordered list of steps that unfold over time: walk to the water,
+drink, lift the head, leave. A game writes it in Rust and gives it to an option of the scored choice. Its
+progress, the cursor, is world state. Not a daily schedule, which is a game's own data, and not a behaviour
+tree. Defined in [NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — coined for NPC; the task list of a state in Unreal's StateTree is the nearest term.
+
+Proposed: the planner chose the name, and it has not been through a dogfood round.
+
+### Step
+
+One part of a routine, with a lifetime: it begins, runs each tick and ends exactly once, as succeeded, failed,
+timed out or interrupted, and its ending gives back what it took. A step is the engine's, such as go to or
+wait, or a function of the game's. Not a tick, and not `physics::step`. Defined in
+[NPC](NPC/DESIGN.md#11-routines).
+
+- **Source** — Unreal's StateTree calls it a task, which in Thrum's documents means what an agent session is
+  asked to do.
+
+Proposed: the planner chose the name.
+
+### Standard order
+
+The one order of the engine's NPC passes in which each reads what the one before it wrote this tick: tiers,
+senses, think, act, routes, steer, avoid, move. NPC gives it as data, and the game SDK places the passes from
+it and refuses a list that breaks it. Defined in
+[NPC](NPC/DESIGN.md#the-standard-order-of-the-passes).
+
+- **Source** — coined for NPC.
+
+Proposed: the planner chose the name.
+
+### Advice
+
+A typed message from a slow source outside the tick, admitted to the world as input at a tick as a player's
+command is, and read once by a rule. It leans a character and never commands the tick: the scored choice
+still decides. Defined in [the game SDK](GAME-SDK/DESIGN.md#advice-from-outside-the-tick).
+
+- **Source** — coined for the game SDK.
+
+Proposed: the planner chose the name.
+
+### Adviser
+
+Whatever answers an ask with advice, outside the tick and on one machine: a language model, a planner on
+another thread, a person at a console. The game owns it, and the engine ships none. Never "agent", which in
+Thrum's documents means an AI coding agent. Defined in
+[the game SDK](GAME-SDK/DESIGN.md#advice-from-outside-the-tick).
+
+- **Source** — coined for the game SDK.
+
+Proposed: the planner chose the name.
+
+### Motion database
+
+A cooked product holding one rig's captured motion as a feature row for each sampled moment, which motion
+matching searches for the moment that best fits how the body moved and where it means to go. A rig's motion
+source is this or a locomotion set. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#6-motion-matching-for-a-body-with-dense-motion).
+
+- **Source** — the field's term in motion matching.
+
+Proposed: the planner chose the name.
+
+### Motion library
+
+The captured clips a motion database is cooked from, taken from a named source set with its licence on
+record. The walker library is the engine's own, from 100STYLE. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#10-the-motion-library-and-what-it-may-hold).
+
+- **Source** — coined for ANIMATION.
+
+Proposed: the planner chose the name.
+
+### Gesture
+
+A clip played over the gait on some of a body's joints while the legs carry on: a wave, a swing, a throw.
+Written by a rule as world state. Not an activity, which takes the whole body while it stands, and not an
+action, which is a player's input. Defined in [ANIMATION](ANIMATION/DESIGN.md#9-gestures-and-reach).
+
+- **Source** — coined for ANIMATION, in place of "action over the gait"; Unreal's layered montage is the
+  nearest term.
+
+Proposed: the planner chose the name.
+
+### Reach
+
+A hand, a paw or a muzzle brought to a target by solving its chain of joints, after the ground has placed the
+body. It never pulls the body. Defined in [ANIMATION](ANIMATION/DESIGN.md#9-gestures-and-reach).
+
+- **Source** — the field's term for an inverse-kinematics reach.
+
+Proposed: the planner chose the name.

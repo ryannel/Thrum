@@ -645,16 +645,72 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP6",
-      "name": "A character with dense captured motion moves by motion matching",
+      "id": "WP9",
+      "name": "A two-legged character has a library of captured human motion that cost nothing and may be passed on, with its licence on record",
       "status": "parked",
-      "park_reason": "No game has brought dense captured motion for a two-legged skeleton, and capturing or licensing it is the owner's spending decision (decision 58). Reopen when a motion set with a recorded licence is in a game's or the proving ground's assets and the owner has approved the game AI design.",
-      "quality_bar": "The Last of Us Part II's Ellie on foot: starts, stops, sharp turns and changes of pace that flow into one another with planted feet and no visible change of clip.",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Using 100STYLE under CC BY 4.0 is a licensing choice the owner confirms with that approval (decision 58).",
+      "quality_bar": "A clean retarget: each clip of the library, played alone on the two-legged fixture, reads as the captured person moving, as raw clips do in the browser of Epic's Game Animation Sample: feet that stay where they land, no joint that flips or folds the wrong way, no limb through the body.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "The cooker makes a motion library from captured clips whose root travels. With no device, on a captured clip the test writes for a source skeleton of other proportions than the rig: the clip is retargeted to the rig's joints by the mapping the library's recipe names; each named foot's contact parts are found on the retargeted clip, and through each contact the retargeted foot stays within the distance the test states of where it landed; the root's travel is read out of the pose and kept as the clip's path, so the stored pose is in place; and each clip keeps the stance its recipe gives it. The cooker refuses, each by name, a clip whose source skeleton lacks a joint the mapping names, a clip with no contact for a named foot, a recipe that names a stance twice for one clip, and a source file whose checksum is not the one the recipe records. A refused replacement leaves the last good library in use. Guard: the motion library tests in `./dev check`.",
+          "check": "rg -q 'mod motion_library;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^motion_library::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "The walker library is in the repository as a cooked product for the two-legged fixture, made by one command from 100STYLE fetched from its Zenodo record. It holds that set's neutral style and two more styles as three stances, each with standing, walking and running forwards, backwards and sideways and the changes between walking and running. `docs/provenance/ANIMATION.md` records the set, its authors, its address and DOI, the licence as fetched (CC BY 4.0), the credit it asks for, the checksum of each source file, each clip taken with its stance, the joint mapping and the cooked library's size. No file of the source set is tracked. The library's own check passes with no network: the tracked library's manifest names the same source checksums and clips as the record, and every clip in it carries a stance and contacts for both feet. Record: the walker library's provenance.",
+          "check": "python3 scripts/motion_library.py check walker && rg -q 'CC BY 4.0' docs/provenance/ANIMATION.md && rg -q '100STYLE' docs/provenance/ANIMATION.md && test -z \"$(git ls-files | rg -i '\\.bvh$')\"",
+          "reads": [
+            "scripts/motion_library.py",
+            "docs/provenance/ANIMATION.md",
+            "examples/clearing/",
+            "crates/thrum-cook/",
+            "crates/thrum-asset/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "On the Mac, each clip of the walker library plays alone on the two-legged fixture in the clearing, travelling by its own recorded path, in each of the three stances.",
+          "inspect": "Run the clearing on the Mac with the library take, which plays the walker library's clips one after another on the two-legged fixture, each travelling by its own path, with the clip's name and stance shown. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the feet. The fixture's mesh is not judged. 1. Seen whole, does each clip read as a person standing, walking or running, as a raw clip does in the reference? 2. Through each contact, does the foot stay where it landed? 3. Does any joint flip, fold the wrong way or pass a limb through the body, in any clip? 4. Do the three stances read as three different ways of moving? 5. Is there a clip for standing, and for walking and running forwards, backwards and sideways, in each stance?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP6",
+      "name": "A two-legged character starts, stops, turns and changes pace as one continuous performance, by motion matching on the free motion library",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "The Last of Us Part II's Ellie on foot, for what motion matching itself gives: starts, stops, turns and changes of pace that flow into one another with planted feet and no visible change of clip. The performance in each clip is the library's and is not judged against the reference's actors.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "A two-legged character with the brought motion set walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the clearing's slope, driven only by the motion the world committed for it and the path it is asked to take.",
-          "inspect": "Run the motion-matching take on the Mac: a two-legged character that walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the slope. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as the reference does on foot, as one continuous performance? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body lean and shift its weight with each change of speed and direction, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses?",
+          "statement": "In the clearing's motion-matching take a two-legged fixture with the walker library walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes between two stances while moving, driven only by the motion the world committed for it, the path it means to take and the stance a rule wrote, with no clip named in the example.",
+          "inspect": "Run the motion-matching take on the Mac: a two-legged fixture that walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes stance while walking. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as one continuous performance, as the reference does on foot? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body begin to slow before a stop and lean into a turn before it turns, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses? 7. Does the change of stance flow, with no frame where the body is in neither?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -663,8 +719,8 @@
         },
         {
           "id": "WP6.2",
-          "statement": "A two-legged character with the brought motion set walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the clearing's slope, driven only by the motion the world committed for it and the path it is asked to take.",
-          "inspect": "Run the motion-matching take in hardware Chrome: a two-legged character that walks, jogs, runs, stops from a run, turns on the spot, reverses direction and climbs the slope. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as the reference does on foot, as one continuous performance? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body lean and shift its weight with each change of speed and direction, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses?",
+          "statement": "In the clearing's motion-matching take a two-legged fixture with the walker library walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes between two stances while moving, driven only by the motion the world committed for it, the path it means to take and the stance a rule wrote, with no clip named in the example.",
+          "inspect": "Run the motion-matching take in hardware Chrome: a two-legged fixture that walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes stance while walking. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as one continuous performance, as the reference does on foot? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body begin to slow before a stop and lean into a turn before it turns, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses? 7. Does the change of stance flow, with no frame where the body is in neither?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -673,7 +729,7 @@
         },
         {
           "id": "WP6.3",
-          "statement": "With no device, on a small motion database the test builds: for the queries the test lists the search returns the same row as a search of every row; while the playing clip's next moment costs within the stated bias of the best row the clip continues; a jump to another clip is inertialised, with pose and rate of change continuous within the tolerance the test states and one pose evaluated; no achieved motion and no wanted path select standing rows; the entity's committed transform is the same after posing as before, and the ground layer and the look take the result as they take a locomotion set's; a held pause returns the same pose on repeated samples; and the same published motion and wanted path give the same rows and pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the motion-matching tests in `./dev check`.",
+          "statement": "With no device, on a small motion database the test builds with rows of two stances: for the queries the test lists the search returns the same row as a search of every row of the published stance, and never a row of the other; a search runs at the interval set and on the tick the wanted path turns by more than the angle set, and on no other tick; while the playing clip's next moment costs within the stated bias of the best row the clip continues; a jump to another clip is inertialised, with pose and rate of change continuous within the tolerance the test states and one pose evaluated; the playing clip advances by the distance achieved over the distance the clip covers, within the stated band of the clip's own rate, and a tick with no achieved distance advances no travelling clip; no achieved motion and no wanted path select standing rows; the entity's committed transform is the same after posing as before, and the turn, the feet, the ground layer and the look take the result as they take a locomotion set's; a held pause returns the same pose on repeated samples; and the same published motion, wanted path and stance give the same rows and pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the motion-matching tests in `./dev check`.",
           "check": "rg -q 'mod motion_match;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^motion_match::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -691,7 +747,7 @@
         },
         {
           "id": "WP6.4",
-          "statement": "The cooker turns one skeleton's travelling clips into a motion database whose rows hold the features the design names, with each clip's root travel read into the path features and the stored pose in place, and rows too near a clip's end to have a full path ahead are not candidates. It refuses, each by name, a clip that does not share the skeleton's binding, a clip shorter than the path's span and a set with no standing moment. A refused replacement leaves the last good database in use. Guard: the cook tests in `./dev check`.",
+          "statement": "The cooker turns a motion library into a motion database whose rows hold the features the design names, each scaled by its spread over the database, with each clip's root travel read into the path features, the stored pose in place and each row carrying its clip's stance; rows too near a clip's end to have a full path ahead are not candidates. For a rig whose motion source is a database it also cuts the idle and one travelling loop a far instance plays. It refuses, each by name, a clip that does not share the skeleton's binding, a clip shorter than the path's span, a stance with no standing moment and a rig that names both a locomotion set and a database for one stance. A refused replacement leaves the last good database in use. Guard: the cook tests in `./dev check`.",
           "check": "rg -q 'mod motion_database;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^motion_database::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -711,8 +767,95 @@
         },
         {
           "id": "WP6.5",
-          "statement": "Paired runs of the character through the motion-matching take, by motion matching and by a locomotion set made from loops of the same motion, record build, device and backend, viewport, concurrent load, database rows and bytes, search time for each tick, animation CPU time and palette bytes uploaded. A missing measurement or a performance collapse fails. Record: shared-machine cost of motion matching on the Mac.",
+          "statement": "Paired runs of the two-legged fixture through the motion-matching take, by motion matching on the walker library and by a locomotion set made from loops of the same library, record build, device and backend, viewport, concurrent load, database rows and bytes, search time for each search and the searches made, animation CPU time and palette bytes uploaded, for one character and for thirty-two. A missing measurement or a performance collapse fails. Record: shared-machine cost of motion matching on the Mac.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP6",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP10",
+      "name": "A character waves and throws while it walks, puts a hand on the handle it opens, and an animal lowers its muzzle to the water wherever the bank puts it",
+      "status": "parked",
+      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "quality_bar": "The Last of Us Part II's Ellie putting a hand to a door or a workbench as she reaches it, and throwing a bottle on the move: the arm acts and the legs carry on, on planted feet. Red Dead Redemption 2's deer drinking at a river: the muzzle meets the water whatever the height of the bank.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "In the clearing's gesture take a two-legged fixture waves while walking and throws while running, walks to a post and puts a hand on a handle on it at three heights, and a fixture animal lowers its muzzle to the pool's surface from three bank heights, each from the gesture and reach target the world committed for it, with no pose written in the example.",
+          "inspect": "Run the clearing on the Mac with the gesture take: a two-legged fixture walks and waves, runs and throws, then walks to a post, stops and puts a hand on a handle that is set at hip, chest and head height in turn, while watching a target elsewhere; and a fixture animal walks to the pool at three places where the bank stands at different heights above the water and lowers its muzzle to the surface at each. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the hand, the muzzle and the feet. The fixtures' meshes are not judged. 1. Seen whole, do the wave, the throw and the hand on the handle read as one body acting, as in the reference, and not as an arm pasted on a walk? 2. Through each gesture, do the feet stay planted and the stride unchanged? 3. Does each gesture begin and end without a pop, and does the body return to its walk as if it had never left it? 4. Does the hand meet the handle at each height, arriving eased and leaving eased, with the elbow bending the right way? 5. Does the muzzle meet the water at each bank height, with no gap and without dipping under? 6. While the hand is on the handle, does the head still follow its own target?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "In the clearing's gesture take a two-legged fixture waves while walking and throws while running, walks to a post and puts a hand on a handle on it at three heights, and a fixture animal lowers its muzzle to the pool's surface from three bank heights, each from the gesture and reach target the world committed for it, with no pose written in the example.",
+          "inspect": "Run the clearing in hardware Chrome with the gesture take: a two-legged fixture walks and waves, runs and throws, then walks to a post, stops and puts a hand on a handle that is set at hip, chest and head height in turn, while watching a target elsewhere; and a fixture animal walks to the pool at three places where the bank stands at different heights above the water and lowers its muzzle to the surface at each. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the hand, the muzzle and the feet. The fixtures' meshes are not judged. 1. Seen whole, do the wave, the throw and the hand on the handle read as one body acting, as in the reference, and not as an arm pasted on a walk? 2. Through each gesture, do the feet stay planted and the stride unchanged? 3. Does each gesture begin and end without a pop, and does the body return to its walk as if it had never left it? 4. Does the hand meet the handle at each height, arriving eased and leaving eased, with the elbow bending the right way? 5. Does the muzzle meet the water at each bank height, with no gap and without dipping under? 6. While the hand is on the handle, does the head still follow its own target?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "With no device, for a rig that maps one gesture to a clip played once and one to a loop, each with a joint mask: a gesture a tick publishes plays by committed game time from that tick on the masked joints, over a gait, over an idle and over a motion database's pose alike; every joint outside the mask has the pose it has with no gesture, to the tolerance the test states, and each planted foot holds its world position; the change into and out of a gesture is inertialised, with pose and rate of change continuous within the tolerance the test states and one pose evaluated; the gesture played once ends by itself and the loop plays until the published gesture is cleared; the entity's committed transform is the same after posing as before; a far instance plays no gesture; a held pause returns the same pose on repeated samples; and the same published ticks give the same pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the gesture tests in `./dev check`.",
+          "check": "rg -q 'mod gesture;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^gesture::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP10.4",
+          "statement": "With no device, for a rig that names a two-bone arm and a three-joint neck as chains that can reach: a reach target a tick publishes within a chain's reach and limits brings the chain's end to it within the tolerance the test states, eased over the time set, and clearing the target eases the chain back; a target beyond reach or outside a joint's limit is approached as far as the limits allow, every joint stays within its limit and the committed transform and every planted foot are unchanged; the reach is solved after the ground layer has placed the body, so the same target is met from a body the ground lowered; the look applies after the reach and turns only the joints of its own chain that the reach does not hold; a far instance reaches for nothing; a held pause returns the same pose on repeated samples; and the same published ticks give the same pose on a second run at a different draw cadence. Guard: the reach tests in `./dev check`.",
+          "check": "rg -q 'mod reach;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^reach::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP10.5",
+          "statement": "The cooker admits, for a rig, gestures each mapped to a clip played once or as a loop with a joint mask, and chains that can reach, each a named end joint with its chain and limits. It refuses, each by name: a gesture named twice, a gesture that takes an activity's name, a mask that names a joint the skeleton lacks, a mask that holds a named foot's leg, a gesture clip that does not share the skeleton's binding or has a travelling root, and a reach whose joints are not one unbroken chain of the skeleton. A refused replacement leaves the last good rig in use. Guard: the cook tests in `./dev check`.",
+          "check": "rg -q 'mod rig_gestures;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^rig_gestures::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""

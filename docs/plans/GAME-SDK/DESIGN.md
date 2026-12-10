@@ -60,6 +60,12 @@ The owner, later on 2 December 2026, as the swarm game's session relayed it: "Le
 now. Make your best swarm survival game. Send any SDK work to thrum delivery lead and ask it to priorise it as
 you're working on the next milestone which is a working game."
 
+The owner, 10 December 2026, as the lead gave it: "the game-AI plan must become a modern, intuitive and
+expressive SDK for 2026", and "make the SDK feel small: the GAME-SDK design is 7,200 lines; the AI surface a game
+maker meets should read as a handful of concepts with one clear example per game shape. Do not plan every
+feature; settle the base shape and the named expansion points."
+[What the owner's four gaps changed](#what-the-owners-four-gaps-changed) is the answer.
+
 The outcome: a developer or agent who has never seen Thrum builds a small 3D game, a small 2D game and a
 networked game from the SDK's documentation alone, and the code reads as plainly as the game it describes. One
 structure and one vocabulary across 2D, 3D, single-player and multiplayer; good-looking defaults; mistakes that
@@ -424,6 +430,28 @@ Decided by the owner on 25 November 2026 ("Planner's default"), and changed by t
 | **Physics** | **2D and 3D queries in, rigid bodies out.** Within queries: rectangles and capsules beside the engine's circles, and in 3D spheres, capsules and cuboids; a level's fixed collision; and a character move that slides and reports its contacts. Nothing pushes anything |
 | **Animation** | **Sprite animation in**: a clip a screen plays (`Shown<Sprite>`) and a clip that loops in step for everyone (`Sprite::looping`). **Skeletal animation out**, and first among the engine modules planned after the release |
 | **Audio** | **In, in its small form** ([entry](#audio)): a sound that happens, a sound a thing makes, music and three volumes. No effects, no mixing graph |
+
+### What the owner's four gaps changed
+
+On 10 December 2026 the lead named four gaps in the plan the six games had tested, and asked that the surface
+feel small. Each change is recorded against its gap. The engine's side is in
+[NPC](../NPC/DESIGN.md#what-the-owners-four-gaps-changed) and
+[ANIMATION](../ANIMATION/DESIGN.md#what-the-owners-four-gaps-changed). **None of these names has been through a
+dogfood round**: the lead runs a review and a round on this plan next, and what it finds comes back to a
+planner before WP36 builds them.
+
+| Gap | What settles it | Where |
+|---|---|---|
+| 1. Multi-step behaviour is hand-rolled: a choice is one flat enum and a match, and a drink or a search sweep is timers and sub-states | `Routine` and `Step`: what a character does about its choice, as steps with a lifetime and four endings, given to an option by `scene.routine(..)`. The cursor is world state and `Why` shows it | [Characters at a glance](#characters-at-a-glance), [non-player characters](#non-player-characters) |
+| 2. Too much plumbing shows: a scene lists seven engine passes in order by hand and a wrong order fails quietly | `npc::standard()` is every pass in the standard order, in one line, with defaults for cadence, commitment, rays, tiers and the group. `npc::minds()` and `npc::bodies()` are its two halves, and the eight passes stay as names. A list written by hand that breaks the order is refused at startup with what would go wrong | [Characters at a glance](#characters-at-a-glance), [mistakes](#12-mistakes-that-explain-themselves) |
+| 3. Animation is a generation behind | A rig's motion source is a locomotion set or a motion database, one line of content apart, with a free library for two-legged characters; `Gesture` and `ReachFor` join `Activity`, `Stance` and `LookAt` | [Skeletal animation](#skeletal-animation) |
+| 4. Language-model characters are absent | `Advice`: what a slow source outside the tick says, asked by a rule, answered on one machine, admitted as input at a tick and read once by a rule. The engine ships no model | [Advice from outside the tick](#advice-from-outside-the-tick) |
+| The surface should read as a handful of concepts | Five words carry a character and four more are met when needed, with one example for each of the six game shapes. The three entries below it are the reference a game maker looks things up in | [Characters at a glance](#characters-at-a-glance) |
+
+**On the size of this document.** It is the contract builders build from, so it holds every invariant and
+every refusal. A game maker never reads it: they read the book, whose chapter on characters opens with
+[characters at a glance](#characters-at-a-glance) as it stands, and [the game at a glance](#the-game-at-a-glance)
+does the same for the whole SDK.
 
 ## What a game maker must see
 
@@ -2070,6 +2098,10 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Compile | A frame function asks for `&Transform2d` or `&Transform3d` | To ask for `&Pose2d` or `&Pose3d` |
 | Compile | World state holds a `Vec`, a `String`, a reference, a raw float or `usize`; a content record holds a raw float | What to use: `Num`, `Text<N>`, `List<T, N>`, content, or a local setting |
 | Compile | A spawn of a `Prefab<N>` without its `N`; `keep.all` of a `Prefab<N>` into a `Kept` that does not list its `N`, or a `renamed` to such a prefab; `invert_y` on an action that is not an `Aim`; `Sprite::new` given a mesh; a field of an action map with no binding; a first scene with no default | Rust's own type error, with the SDK's note on what is missing |
+| Startup | An engine pass listed before one it must follow, such as `npc::avoid` above `npc::steer`; a pass listed twice | Both passes, what would go wrong in one sentence, and the step: move it, write `npc::standard()`, or mark it `.placed_on_purpose()` |
+| Startup | A scene declares senses, a choice, a routine, a route or a group's avoidance and lists no pass that runs it | The thing, the pass it needs, and to add the pass or write `npc::standard()` |
+| Startup | A routine nested more than four deep; an option given two routines; a routine for an option no think function of the scene scores | The routine, the option, and what to change |
+| Check | A path from the `rules` module to an adviser, or a control function that takes `Advised<T>` | That a model's answer differs between machines, and to ask with `Asks` and read with `Advised` in a rule |
 | Check | Raw-float arithmetic, an unordered container, a file, a clock or an outside crate in the `rules` module; a path from it to the rest of the game | The line, why it can differ between machines, and what to write |
 | Check | `#[cfg(..)]`, `#[cfg_attr(..)]` or `cfg!(..)` in the `rules` module | The line; that a build setting would choose the rules, so a pass could not say which rules are played; and to give the value from `game()` or a shared setting, or for a test to move it out of the module |
 | Check | A function, a constant or a static named `rules` at the root of a game's crate, beside the module | The item and its line; that a function declared in its body would have the path of one in the module, which only the module's sources are checked for; and to give it another name |
@@ -3197,13 +3229,30 @@ same thing and a rule or a test reads it back. No rule reads a bone: a rule that
 animation owns that moment as a `Timer`, as today. A part may ride a bone, which changes where it is drawn and
 not where rules find it. A frame function reads the marks a clip passed, each once.
 
+- **A rig's motion source is a locomotion set or a motion database**, one line of content apart:
+  `.locomotion(art::gaits::DEER)` for a body with a few loops, `.motion(art::motion::WALKER)` for a body with
+  dense captured motion, played by motion matching. `thrum new` gives a two-legged character the walker
+  library, which is free to ship ([ANIMATION](../ANIMATION/DESIGN.md#10-the-motion-library-and-what-it-may-hold)).
+  Nothing else a game writes differs between the two.
+- **A rule also writes `Gesture` and `ReachFor`**: a clip over the gait on some joints, such as a wave while
+  walking, and a hand or a muzzle brought to a point. Both are world state, as `Activity` is. A gesture is
+  not an action, which is a player's input.
+
 ```rust
 .prefab(HIND, (Hind, Activity::none(), LookAt::nothing(),
     Model::new(art::meshes::HIND).rig(art::rigs::DEER)
         .locomotion(art::gaits::DEER)                         // the default stance
         .stance(ALERT, art::gaits::DEER_ALERT)                // another locomotion set over the same speeds
         .activity(DRINK, art::deer::DRINK.looped())           // what an Activity plays, as content
-        .activity(STARTLE, art::deer::STARTLE.once())))
+        .activity(STARTLE, art::deer::STARTLE.once())
+        .reach(MUZZLE, art::deer::NECK_CHAIN)))                // what can reach, as content
+.prefab(BAKER, (Baker, Activity::none(), Gesture::none(), ReachFor::nothing(),
+    Model::new(art::meshes::BAKER).rig(art::rigs::WALKER)
+        .motion(art::motion::WALKER)                           // a motion database in place of a locomotion set
+        .stance(STOOPED, art::motion::WALKER_STOOPED)
+        .gesture(WAVE, art::walker::WAVE.once().on(art::walker::ARMS))
+        .reach(RIGHT_HAND, art::walker::RIGHT_ARM)))
+// a rule:   *gesture = Gesture::make(WAVE);    *reach = ReachFor::point(RIGHT_HAND, handle);
 
 fn deer_drink(mut deer: Query<(&Choice<Doing>, &mut Activity, &mut LookAt, &Percepts), With<Hind>>) {   // a rule
     for (choice, mut activity, mut look, percepts) in &mut deer {
@@ -3347,6 +3396,168 @@ fn sprint_pulls_back(mut camera: Screen<Camera3d>, me: Me, gaits: Query<&Gait>) 
 }
 ```
 
+### Characters at a glance
+
+*After the first release, when the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). This is the
+front door to the four entries that follow, and the opening of the book's chapter on characters.*
+
+A character is an entity with a few components, and the engine runs it from one line of a scene. Five words
+carry it. Each means the same thing for a deer, a guard, a colonist and a rival, in 2D and 3D, alone and
+online.
+
+| Word | The question it answers | In code |
+|---|---|---|
+| **Choice** | What does it want? The game's own enum, with each option scored from the world | `options.score(Doing::Drink).by("thirst", thirst, Curve::rising(0.3, 1.0))` |
+| **Routine** | What does it do about it? Steps over time, each of which ends: succeeded, failed, timed out or interrupted | `Routine::new().then(Step::use_spot(DRINK)).then(Step::act(DRINKING).lasting(seconds(10)))` |
+| **Senses** | What does it know? Sight, hearing and nearness go in, and `Percepts`, its memory, come out | `Senses::new().sight(Sight::cone(60.0, Angle::degrees(110.0)))` |
+| **Steering** | How does it move among others? Its speeds and weights. The engine finds the way and keeps bodies apart | `Steering::walker(1.6).run(9.0)` |
+| **Rig** | How does its body show it? Gaits or captured motion, and what it is doing: an activity, a gesture, a look, a reach | `Model::new(mesh).rig(art::rigs::DEER).locomotion(art::gaits::DEER)` |
+
+Four more are met only by the game that needs them:
+
+| Word | When | In code |
+|---|---|---|
+| **Spot** | Characters take turns at something: a seat, a bench, a drinking place | `SmartObject::new().spot(Spot::at(0.0, 0.0, 1.2).tag(DRINK))` |
+| **Group** | A herd, a flock or a crowd has neighbours of its own | `scene.group(Group::ground(HERD).neighbours(8, 6.0))` |
+| **Interest** | The level is large and effort should go where the players are | `scene.interest(Interest::tiers(Tiers::new().full(40.0).reduced(90.0).far(200.0)))` |
+| **Advice** | Something slow outside the tick, such as a language model, has a say | `for (who, said) in advised.read() { .. }` |
+
+**One line runs them.**
+
+```rust
+scene.rules((thirst_grows, npc::standard().think(choose)));
+```
+
+- **`npc::standard()` is every engine pass in the standard order**: tiers, senses, think, act, routes, steer,
+  avoid, walk. A pass with nothing to do costs nothing: a scene with no `Senses` casts no ray.
+- **Defaults.** A think function runs every half second with a commitment of 0.15 for two seconds. Senses get
+  64 rays a tick. With no `scene.interest(..)` every character is Full. A character with `Steering` and no
+  `Member` is in the scene's default group: ground characters, eight neighbours, reciprocal avoidance, and
+  the navigation mesh's edges where the scene has one. Each default is changed by the line that names it.
+- **Three depths, and a game writes the shallowest that serves.**
+
+  | Depth | A scene writes | For |
+  |---|---|---|
+  | One line | `npc::standard().think(choose)` | Most games |
+  | Two halves | `npc::minds().think(choose)`, the game's rules, `npc::bodies()` | A rule that must read this tick's choice before anything moves |
+  | Each pass | `npc::tiers, npc::sense, npc::think(choose), npc::act, nav::routes, npc::steer, npc::avoid, npc::walk` with the game's rules between | A game with a movement rule or an order of its own |
+
+  `npc::minds()` is tiers, senses, think and act, and `npc::bodies()` is routes, steer, avoid and walk. At
+  every depth the scene still reads top to bottom as one tick. `.think(f)` may be written once for each
+  choice enum, and the words after it (`.every(..)`, `.commit(..)`, `.now_on::<E>()`) belong to it.
+  `npc::bodies().intent_only()` leaves the walk to a movement rule of the game's.
+- **A wrong order is an error that explains itself.** Passes listed by hand are checked at startup against
+  the standard order, which is [NPC](../NPC/DESIGN.md#the-standard-order-of-the-passes)'s data. `npc::avoid`
+  above `npc::steer` is refused with both names, the sentence "avoidance would correct last tick's wanted
+  velocity, so every character lags its goal by a tick", and the step: move it, write `npc::standard()`, or
+  mark it `.placed_on_purpose()`. So is a scene that declares senses, a routine, a route or avoidance and
+  lists no pass for it.
+
+**A routine is what a character does about its choice.** `scene.routine(option, routine)` gives an option
+its routine. When the option wins, the routine begins. When the routine ends, the option is done and the
+character thinks again. When another option wins first, the running step is interrupted, and whatever it took
+(a spot, a route, an activity) is given back. A step may be the engine's, which is data, or a function of
+the game's. An option with no routine is still a rule gated on `Choice`, as before. What a routine may hold
+and why its progress is plain world state is [NPC's mechanism 11](../NPC/DESIGN.md#11-routines).
+
+**One example for each game shape.** Each is the whole of that game's character code but its think function
+and its prefabs, and none keeps a timer or a sub-state.
+
+```rust
+// Wildlife: a herd that grazes, drinks in turn and bolts.
+#[derive(Data)] pub enum Doing { Graze, Drink, Flee }
+scene.rules((thirst_grows, npc::standard().think(choose).now_on::<Startled>()));
+scene.routine(Doing::Graze, Routine::new().then(Step::wander(12.0)));
+scene.routine(Doing::Drink, Routine::new()
+    .then(Step::use_spot(DRINK).within(120.0).give_up_after(seconds(40)))   // claim it, walk there, stand facing the water
+    .then(Step::act(DRINKING).lasting(seconds(10)))
+    .then(Step::act(HEAD_UP).lasting(seconds(2)))
+    .then(Step::leave_spot()));
+scene.routine(Doing::Flee, Routine::new().then(Step::flee(Target::chosen()).until_beyond(60.0)));
+
+fn choose(needs: &Needs, percepts: &Percepts, at: &Transform3d, options: &mut Options<Doing>, since: Since) {
+    options.score(Doing::Graze).by("hunger", needs.hunger_after(since), Curve::rising(0.2, 0.9));
+    options.score(Doing::Drink).by("thirst", needs.thirst_after(since), Curve::rising(0.3, 1.0));
+    for threat in percepts.on(WALKERS) {                                    // one candidate for each thing feared
+        options.score(Doing::Flee).about(threat.who()).by("close", threat.distance(at.position), Curve::falling(5.0, 60.0));
+    }
+}
+```
+
+```rust
+// Stealth: a guard on a round who investigates a noise, searches where the thief was last seen, and gives up.
+#[derive(Data)] pub enum Guard { Patrol, Investigate, Search, Chase }
+scene.rules((npc::standard().think(guard_thinks).now_on::<Alarm>(), raise_alarm));
+scene.routine(Guard::Patrol, Routine::new().then(Step::follow_itinerary()));
+scene.routine(Guard::Investigate, Routine::new()
+    .then(Step::go_to(Target::chosen()).alongside(Step::look_at(Target::chosen())).give_up_after(seconds(20)))
+    .then(Step::run(look_about).lasting(seconds(4))));
+scene.routine(Guard::Search, Routine::new()
+    .then(Step::go_to(Target::chosen()))                                    // where the thief was last seen
+    .then(Step::routine(Routine::new()
+        .then(Step::go_to(Place::from(next_hiding_place)))                  // a read-only function, asked as the step begins
+        .then(Step::run(look_about).lasting(seconds(2)))).repeat(4))
+    .give_up_after(seconds(45)));                                           // Why then reads: Search timed out
+scene.routine(Guard::Chase, Routine::new().then(Step::pursue(Target::chosen())));
+
+fn look_about(step: &mut StepRun<Sweep>, look: &mut LookAt, at: &Transform3d) -> Status {    // a step of the game's own
+    step.state.turned += Angle::degrees(90.0) * step.since().seconds();
+    *look = LookAt::direction(at.facing().turned(step.state.turned));
+    Status::Running                                                         // .lasting(..) ends it
+}
+```
+
+```rust
+// A 2D colony: colonists with needs who use beds and benches, and raiders who pour in along a flow field.
+scene.navigation(Nav::agent_2d(SETTLER, 0.4).blocked_by(WALLS));
+scene.flow_field(FlowField::new(TO_HEARTH).over(RAIDER).through(WALLS, 20.0).goals(hearths));
+scene.rules((needs_drift, npc::standard().think(colonist_thinks).think(raider_thinks), raiders_break_walls));
+scene.routine(Job::Sleep, Routine::new()
+    .then(Step::use_spot(BED).owned_by(my_bed)).then(Step::act(SLEEPING).until(rested)).then(Step::leave_spot()));
+scene.routine(Job::Craft, Routine::new()
+    .then(Step::first_of((Step::use_spot(BENCH).within(30.0), Step::use_spot(BENCH))))    // a near bench, else any
+    .then(Step::run(craft).give_up_after(seconds(60)))
+    .then(Step::leave_spot()));
+scene.routine(Raid::Advance, Routine::new().then(Step::follow_field(TO_HEARTH)));
+```
+
+```rust
+// A co-op horde: thousands that need no choice at all, and elites that flank.
+.prefab(SHAMBLER, (Shambler, Steering::walker(2.2), Steer::follow_field(TO_PLAYERS)))
+scene.interest(Interest::tiers(Tiers::new().full(30.0).reduced(70.0).far(160.0)));        // effort near each player
+scene.rules((npc::standard().think(elite_thinks), elites_climb, bites));
+scene.routine(Elite::Flank, Routine::new()
+    .then(Step::go_to(Place::from(flank_point)).give_up_after(seconds(15)))
+    .then(Step::pursue(Target::chosen())));
+```
+
+```rust
+// Town life: a hundred people with jobs and homes, who greet the player and sleep far away.
+scene.rules((clock_runs, npc::standard().think(townsperson_thinks)));
+scene.routine(Day::Work, Routine::new()
+    .then(Step::use_spot(WORKPLACE).owned_by(my_job)).then(Step::act(WORKING).until(shift_over)).then(Step::leave_spot()));
+scene.routine(Day::Greet, Routine::new()
+    .then(Step::face(Target::chosen())).then(Step::gesture(WAVE)).holding_choice());       // finish the wave before thinking again
+scene.routine(Day::Sleep, Routine::new()
+    .then(Step::use_spot(BED).owned_by(my_home)).then(Step::asleep_until(morning)));       // Dormant indoors, whatever the distance
+// Far from the player a townsperson is Dormant: no step runs, and its waits and limits have passed when it wakes.
+```
+
+```rust
+// A racer: rivals that hold a line and pass, driven by the players' own control function.
+scene.players().spawn(grid_place).control(fly).also_drives::<Rival>().moved_together(Guided::on_course().against(CRAFT));
+scene.rules((npc::standard().think(rival_thinks), rivals_drive));
+scene.routine(Tactic::Overtake, Routine::new()
+    .then(Step::run(draft).give_up_after(seconds(6))).then(Step::run(pull_out_and_pass)));
+```
+
+**To see why**, in a frame function or a test: `why.of(e).lines()` gives the scores and, under them, the
+routine: "Drink: at the spot, drinking, 3.2 s of 10 s", or "Search: timed out at the second sweep".
+
+**Named expansion points**, none planned: a routine made while the game runs, for a planner's output; a
+routine that carries on where it was interrupted; a step that waits in a line for a spot. Each is in
+[NPC's table](../NPC/DESIGN.md#what-the-owners-four-gaps-changed) with the place it plugs in.
+
 ### Navigation and path queries
 
 *After the first release, first among what follows 3D space, when the owner approves
@@ -3417,10 +3628,12 @@ each is worth, their needs, and what they do in each state, as ordinary rules. *
 intent and none moves a body**: one movement rule of the game's, or the SDK's `npc::walk`, is the only writer of
 a character's place.
 
-- **The engine's passes are rules a scene places in its written order**, as `physics::step` is to be:
-  `npc::tiers`, `npc::sense`, `npc::think(f)`, `nav::routes`, `npc::steer`, `npc::avoid` and `npc::walk`. They
+- **The engine's passes are rules in the scene's written order**, as `physics::step` is to be, and
+  `npc::standard()` writes them all in [the standard order](#characters-at-a-glance): `npc::tiers`,
+  `npc::sense`, `npc::think(f)`, `npc::act`, `nav::routes`, `npc::steer`, `npc::avoid` and `npc::walk`. They
   are rules of the SDK's own, so the checked routes admit them by name, and what a line did is what the next
-  line sees: a goal the game's rule set above `npc::steer` is steered to in the same tick.
+  line sees: a goal the game's rule set above `npc::bodies()` is steered to in the same tick. A game may
+  list them by name, and a list that breaks the order is refused at startup.
 - **A group is declared once and a character joins it by a component**, `Member::of(HERD)`. The group says who
   a member's neighbours are. A herd, a band or a squad that forms and breaks is an entity of the game's own that
   members name in a component of the game's.
@@ -3433,6 +3646,11 @@ a character's place.
   with the shape of a control function: the character's own components, any read-only parameter, and
   `&mut Options<O>`. An option may be scored once for each target. The game may hold a choice, and say it is
   done. `Why<O>` shows the scores, in a frame function and in a test.
+- **A routine is what a character does about its choice**: `scene.routine(option, Routine::new().then(..))`.
+  Its steps are the engine's (`Step::go_to`, `use_spot`, `act`, `wait`, and the rest below) or a function of
+  the game's, `Step::run(f)`, with the shape of a think function and `&mut StepRun<S>` for its own state. A
+  begun step ends once, and its ending gives back what it took. A rule starts one directly with
+  `routines.start(e, ROUTINE)`, which holds the choice until it ends.
 - **Senses are data, and percepts are the memory**: a `Senses` component, and `Percepts` the engine writes and
   a rule may add to.
 - **Where effort goes is one line.** `Interest` marks an entity as a point of interest, and
@@ -3448,9 +3666,12 @@ pub const BARK: NoiseKind = NoiseKind::new("bark");    pub const SCENT: SenseKin
 scene.group(Group::ground(HERD).neighbours(8, 6.0).also_near(WALKERS).avoids(Avoid::reciprocal()).edges(Edges::of_nav()));
 scene.interest(Interest::tiers(Tiers::new().full(40.0).reduced(90.0).far(200.0)).navigation(250.0));
 scene.senses(Senses::rays_per_tick(64));
-scene.rules((thirst_grows, npc::tiers, npc::sense,
-             npc::think(choose).every(seconds(0.5)).commit(0.15, seconds(2.0)).now_on::<Startled>(),
-             deer_act, nav::routes, npc::steer, npc::avoid, npc::walk));
+scene.rules((thirst_grows, npc::standard().think(choose).every(seconds(0.5)).commit(0.15, seconds(2.0)).now_on::<Startled>()));
+// The same, pass by pass, for a game with rules of its own between them:
+//   (thirst_grows, npc::tiers, npc::sense, npc::think(choose).., npc::act, nav::routes, npc::steer, npc::avoid, npc::walk)
+scene.routine(Doing::Drink, Routine::new()
+    .then(Step::use_spot(DRINK).within(120.0).give_up_after(seconds(40)))
+    .then(Step::act(DRINKING).lasting(seconds(10))).then(Step::leave_spot()));
 
 .prefab(HIND, (Hind, Member::of(HERD), Steering::walker(1.6).run(9.0).together(1.0).apart(1.5), Steer::stop(),
                Senses::new().sight(Sight::cone(60.0, Angle::degrees(110.0)).eye(1.2).sees(WALKERS).blocked_by((TERRAIN, SOLID)))
@@ -3467,21 +3688,28 @@ fn choose(needs: &Needs, percepts: &Percepts, at: &Transform3d, options: &mut Op
         options.score(Doing::Flee).about(threat.who()).by("close", threat.distance(at.position), Curve::falling(5.0, 60.0));
     }
 }
-fn deer_act(mut deer: Query<(Entity, &mut Choice<Doing>, &mut Steer, &Transform3d), With<Hind>>, mut spots: SpotsMut,
-            mut entities: Entities) {
-    for (me, mut choice, mut steer, at) in &mut deer {
+fn deer_act(mut deer: Query<(&Choice<Doing>, &mut Steer, &Transform3d), With<Hind>>) {   // options with no routine: a rule, as before
+    for (choice, mut steer, at) in &mut deer {
         match choice.get() {
-            Doing::Drink => match spots.claim_nearest(me, at.position, DRINK, 120.0) {       // answered in this tick
-                Some(spot) => { entities.insert(me, Route::to(spots.place(spot).position).on(WALKER)); *steer = Steer::follow_route(); }
-                None => choice.done(),                                                       // none free: think again
-            },
             Doing::Flee => *steer = Steer::flee(choice.target_point()),
             Doing::Graze => *steer = Steer::wander(at.position, 12.0),
+            Doing::Drink => {}                                                           // the routine above does it
         }
     }
 }
+// Passes:      npc::standard() = npc::minds() + npc::bodies();   .think(f) [.every(d)] [.commit(bonus, stay)] [.now_on::<E>()];
+//              npc::bodies().intent_only();   any pass .placed_on_purpose()
+// Routine:     Routine::new() .then(step) .repeat(n) .until_fails() .give_up_after(d) .holding_choice();
+//              scene.routine(option, routine);   a rule: routines.start(e, ROUTINE), routines.stop(e), routines.of(e)
+// Step:        go_to(place), use_spot(TAG) [.within(r)] [.owned_by(f)], leave_spot(), wait(d), act(ACTIVITY), gesture(GESTURE),
+//              face(place), look_at(place), flee(place), pursue(place), wander(r), follow_field(FIELD), follow_itinerary(),
+//              asleep_until(f), noise(n), emit(event), run(f), routine(r), first_of((a, b, ..));
+//              each .lasting(d) | .until(f) | .until_beyond(d), .give_up_after(d), .alongside(step), .holding_choice(), .on_end(f)
+// Place:       a point, an entity, Target::chosen(), Place::spot(), Place::from(read_only_fn)
+// StepRun<S>:  state: S, began(), since(), elapsed(), target();   Status::Running | Succeeded | Failed(reason)
+// Ended:       Succeeded | Failed(reason) | TimedOut | Interrupted, given to .on_end(f) and shown in Why
 // Choice<O>:   get(), is(o), target() -> Option<Entity>, target_point(), since(), previous(), changed(),
-//              hold(o), hold_about(o, e), release(), done()
+//              hold(o), hold_about(o, e), release(), done(), failed() -> Option<Failure>
 // Options<O>:  score(o) [.about(e) | .at(p)] .by(name, value, curve) .weight(w);   only(o)
 // Curve:       linear(), rising(a, b), falling(a, b), bell(mid, width), step(at), each .floor(x)
 // Steer:       stop(), seek(p), flee(p), arrive(p).facing(a), pursue(e), evade(e), wander(around, within),
@@ -3509,6 +3737,81 @@ a line in time (`needs.thirst_after(since)`) is the same in every tier: the guid
 with an `#[about]` field marks that entity to think at its next pass, wherever in the written order the event
 was sent. Variable-length AI data, a path, a list of percepts, an itinerary, is held by the engine and reached
 through a component, so [R2](#r2-what-world-state-holds) keeps its rule that a component is plain data.
+
+### Advice from outside the tick
+
+*After the first release, when the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in
+WP40. Extension points 6, 1, 5 and 8. The engine ships no model, weights or service client, and a hosted model
+is spending, which is the owner's.*
+
+**The engine's position on language-model characters.** A language model is slow, costs something for every
+answer, and gives a different answer on each machine and each run. A rule is none of those. So a model never
+runs in a tick and never writes the world. What it says is **advice**: a typed message that enters the world
+as input at a tick, exactly as a player's command does. The third sentence of
+[the model](#the-game-at-a-glance) already covers it: everything that changes the world comes in as input at
+a tick. The character's own scored choice stays in charge and is deterministic. It weighs the advice, so a
+character with a slow, absent or foolish adviser still behaves, by its own scores. Shipped games split it the
+same way: the model deliberates and a gameplay layer acts at once without waiting for it.
+
+An **adviser** is anything slow outside the tick: a language model on this machine, a hosted one, a planner on
+another thread, a person at a director's console. The same four steps serve them all.
+
+1. **A rule asks.** `asks.ask(who, brief)` opens an ask about a character with a brief, a plain data type of
+   the game's that says what the adviser needs to know. An open ask is world state: who, the brief, the tick
+   and the tick it lapses at. A game sets how many may be open, and an ask past that is refused to the rule.
+2. **One machine answers.** The game's adviser is given the brief outside the tick, on the host of a match
+   and on this machine in a game played alone, and takes as long as it takes. No other machine calls it.
+3. **The answer is admitted as input.** It is a value of the game's own advice type, bounded plain data. It
+   enters at a tick as [a command](#6-commands-offers-and-requests) does, and every machine admits the same.
+   A recording holds it, so a replay, a rewind and a test never call the adviser. An answer for an ask that
+   has lapsed or closed is dropped at admission, on every machine alike.
+4. **A rule reads it once**, with `Advised<T>`, and does what a rule could always do: writes a component a
+   consideration reads, holds a choice, starts a routine, or keeps a line for a screen to show.
+
+```rust
+#[derive(Brief)]  pub struct Gossip { name: Text<32>, mood: Mood, saw: List<Text<32>, 6> }   // what the adviser is told
+#[derive(Advice)] pub enum Said { Line(Text<160>), Lean(Day), Errand(Day, Entity) }          // what it may answer
+
+Game::new("Mill Town").adviser(Adviser::of(town_model()).answers_within(seconds(8)).open_at_most(4))
+
+fn townsfolk_ask(mut asks: Asks<Gossip>, folk: Query<(Entity, &Name, &Mood, &Percepts), With<Chatty>>, players: Players) { .. }
+fn townsfolk_heed(mut advised: Advised<Said>, mut folk: Query<(&mut Leaning, &mut Speech)>, mut routines: Routines) {
+    for (who, said) in advised.read() {                                  // once, on every machine, in the tick it was admitted
+        let Ok((mut leaning, mut speech)) = folk.get_mut(who) else { continue };
+        match said {
+            Said::Line(text) => speech.say(text),                        // a screen shows it
+            Said::Lean(day) => leaning.toward(day, seconds(30)),         // a consideration reads it: the choice still decides
+            Said::Errand(day, about) => routines.start_about(who, day, about),
+        }
+    }
+}
+// in the think function:   options.score(Day::Gossip).by("advised", leaning.weight(Day::Gossip), Curve::linear());
+// outside the tick, on one machine:
+impl Advise<Gossip, Said> for TownModel { async fn advise(&self, brief: Gossip) -> Option<Said> { .. } }
+// Said::schema() gives the advice type as a JSON schema, so a model's structured output is held to it
+// in a test:   game.advise(baker, Said::Lean(Day::Gossip));   and with no adviser at all the game still plays
+```
+
+What must hold:
+
+- **No model in a tick.** `Advise` is implemented outside the `rules` module, and
+  [the check](#8-numbers) already refuses a path from a rule to it. A control function cannot take
+  `Advised<T>`, so nothing run ahead reads advice.
+- **Agreement.** Advice is admitted input, so it is in the recording, in a joiner's baseline through the
+  world state it changed, and the same on every machine. The host steps confirmed ticks only, so an ask it
+  answers is never taken back by a correction.
+- **A lapse is ordinary.** An ask closes at its lapse tick on every machine, and the rule that asked reads
+  `Events<Lapsed>`. The guide teaches the pattern: write the character so that it is whole without advice,
+  then let advice lean it.
+- **Bounded.** Advice and briefs are plain data with `Text<N>` and `List<T, N>`, as all world state is. What
+  the model returned that does not parse as the advice type is dropped outside the tick and counted.
+- **What the game owns.** The prompt, the model, where it runs, what it may say and what it costs. `thrum`
+  gains a trait, two rule parameters, one line of a game and a kind of input.
+
+**Named expansion points**, none planned: a kit example with a small model run on the player's machine, whose
+weights' licence is checked when one is chosen; a hosted adviser, which is spending; streamed advice, such as
+a line that arrives a word at a time, as several admitted pieces of one ask; advice shown on the dev link's
+page beside `Why`; and a learned policy evaluated outside the tick, which is an adviser like any other.
 
 ### Driven characters and moves resolved together
 
@@ -6123,6 +6426,17 @@ items, and gets items only after the owner approves [track 10](../ARCHITECTURE.m
 | WP37 | [Solid entities](#solid-entities) | Its own WP16 |
 | WP38 | [Driven characters and moves resolved together](#driven-characters-and-moves-resolved-together) | Its own WP14. `SIM-3D:WP6`, `NPC:WP8` |
 | WP39 | A save that keeps who was chasing whom, from [the smaller entries](#smaller-entries) | Its own WP36 |
+
+**10 December 2026, the owner's four gaps.** WP35 and WP36 gain what
+[the four gaps changed](#what-the-owners-four-gaps-changed), and two more are named, WP40 and WP41. All are
+headings with no items until the owner approves the track.
+
+| Work package | Gains or builds | Needs |
+|---|---|---|
+| WP35 | `npc::bodies()` and the startup check of pass order, for the passes built by then | As above |
+| WP36 | `npc::standard()` and `npc::minds()` with their defaults; `Routine`, `Step` and `scene.routine(..)`, with the routine shown in `Why`; the chapter of the book that opens with [characters at a glance](#characters-at-a-glance); and its three small games written with routines and one line of passes | As above. `NPC:WP10` comes before `NPC:WP6` |
+| WP40 | [Advice from outside the tick](#advice-from-outside-the-tick): asks, the adviser on one machine, advice admitted as input and held by a recording, `game.advise` in a test, and one small game whose townsperson is leaned by a scripted adviser, replayed bit for bit with the adviser absent | Its own WP36 and WP5 |
+| WP41 | A motion database as a rig's motion source, `Gesture` and `ReachFor`, and the walker library in the 3D template | Its own WP36. `ANIMATION:WP6`, `ANIMATION:WP10` |
 
 Each work package's surface arrives with its reference documentation and its rows of
 [the mistakes table](#12-mistakes-that-explain-themselves), because WP1's guard holds every later one to them.

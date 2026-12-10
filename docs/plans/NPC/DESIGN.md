@@ -20,6 +20,14 @@ a 2D colony game, an online racer, a co-op horde game and a town-life game. All 
 kernels. [What the six games changed](#what-the-six-games-changed) lists what this design took from them and
 the report finding each change answers.
 
+The owner's request of 10 December 2026, as the lead gave it: "the game-AI plan must become a modern, intuitive
+and expressive SDK for 2026". The lead named four gaps. Two are answered here: behaviour that unfolds over time
+is [mechanism 11](#11-routines), and the order of the engine's passes is the engine's to know
+([the standard order](#the-standard-order-of-the-passes)). A third, characters driven by a language model, is
+answered in the SDK and needs no type here ([Not built](#purpose-and-scope), below).
+[What the owner's four gaps changed](#what-the-owners-four-gaps-changed) records each change against its gap.
+The names in mechanism 11 are the planner's and have not been through a dogfood round, which follows this plan.
+
 ## Purpose and scope
 
 **Consumers.** The game SDK, which gives a game these kernels as rule parameters. FAUNA's herd and flock in the
@@ -45,13 +53,20 @@ engine has no type for a species, a need or a tactic.
 
 **Not built**, each a limit on what a builder may add:
 
-- **No behaviour-tree runtime, no visual editor, no script language.** Thrum's surface is Rust written by
-  developers and coding agents. Engines ship trees as an editor for people who do not write code.
+- **No visual editor, no behaviour asset, no script language.** Thrum's surface is Rust written by developers
+  and coding agents. Engines ship trees and graphs as an editor for people who do not write code. A
+  [routine](#11-routines) is a value a game writes in Rust, and its nesting stops at the four forms
+  mechanism 11 names: it is not a general tree with blackboards, services and decorators.
 - **No planner.** Goal-oriented and task-network planning suit games with long action chains. A game that needs
-  one writes it on these kernels and hands each character its step by holding its choice (mechanism 5), and it
-  comes here only when a second game asks.
-- **No learned policies and no language-model characters.** The first needs training infrastructure no proof of
-  concept has. The second is not deterministic and costs money to run.
+  one writes it on these kernels and hands each character its steps by starting a routine on it (mechanism
+  11), and it comes here only when a second game asks.
+- **No model runs here.** No learned policy and no language model is evaluated in a tick, by any crate of this
+  module. A learned policy needs training infrastructure no proof of concept has. A language model is slow, is
+  not deterministic, and its answer differs between machines. What such a model says reaches a character as
+  **advice**, which the game SDK admits as input at a tick
+  ([the SDK's entry](../GAME-SDK/DESIGN.md#advice-from-outside-the-tick)). A game's rule turns it into a
+  consideration, a held choice or a started routine, all of which exist here already, so `thrum-npc` has no
+  type for advice.
 - **No movement.** Every kernel produces an intent: a wanted velocity and facing. The game's movement rule passes
   it to SIM-3D's kinematic move or integrates it, as
   [C03](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6) requires. Nothing here
@@ -70,6 +85,9 @@ engine has no type for a species, a need or a tactic.
 6. Keep thousands alive across a large level, spending effort where players are, with decision code that does not
    know the difference.
 7. Get the same world on every device from the same inputs.
+8. Say what a character does once it has chosen as steps over time (walk to the water, drink for ten seconds,
+   lift the head, leave) without writing a timer or a sub-state, and have everything a step took given back
+   when the character is interrupted.
 
 ## Mechanisms
 
@@ -107,6 +125,30 @@ rule. A pass reads what stands when it runs. For the member it is working on, th
 rules above it wrote this tick, such as its goal. Of every other body it reads the place and velocity the
 neighbour pass gathered. It writes only the output of the entity it is working on, which no kernel of the same
 pass reads. So members can be processed in any order on any number of cores and the result is the same bits.
+
+#### The standard order of the passes
+
+The passes have one order in which each reads what the one before it wrote this tick, and the engine knows
+it, so no game has to:
+
+| Order | Pass | Why it stands here |
+|---|---|---|
+| 1 | Tiers | Every later pass skips the Dormant and stretches its interval by the tier |
+| 2 | Senses | Percepts are renewed before anything decides on them |
+| 3 | Think | Scores on this tick's percepts |
+| 4 | Act | Runs the step of the choice made this tick (mechanism 11) |
+| 5 | Routes, which is NAVIGATION's and the host's | Serves the goal a step or a rule set this tick |
+| 6 | Steer | Walks to this tick's corner |
+| 7 | Avoid | Corrects this tick's wanted velocity |
+| 8 | Move, the game's rule or the host's standard one | Moves by the final intent |
+
+`thrum-npc` gives this as data: for each pass, the passes it must follow and one sentence saying what goes
+wrong when it does not, such as "avoidance before steering corrects last tick's wanted velocity, so every
+character lags its goal by a tick". A host uses it twice. It places all the passes in this order from one
+declaration, and it refuses, before the first tick, a list written by hand that breaks the order, with that
+sentence. A pass may be left out, and the same data says what needs each: a group that declares avoidance needs
+the avoid pass, a character with senses the sense pass, a choice the think pass, a routine the act pass. A game
+that means to break the order says so for that pass, and the host then lets it stand.
 
 ### 2. Steering
 
@@ -237,8 +279,9 @@ own code:
   and as lines of text. It is not world state and is in no digest. Showing it is the SDK's.
 
 This is the shape Unreal's StateTree settled on (states, selection when something changes, tasks with a lifetime)
-with scored selection in place of a hand-ordered tree, written as a Rust enum and rules gated on it, which the
-SDK already has.
+with scored selection in place of a hand-ordered tree. The states and their selection are this mechanism. The
+tasks with a lifetime are [mechanism 11](#11-routines): what a character does once it has chosen. A game with an
+option that is one line, such as "flee from that", may still write it as a rule gated on the choice.
 
 ### 6. Simulation level of detail
 
@@ -392,6 +435,103 @@ scene, hidden by nearer things, and hands its motion to reconstruction. A scene 
 The crate keeps a plain statement of one step for its tests, and adds no test that needs a device: what a device
 alone shows is judged in WP9's inspections.
 
+### 11. Routines
+
+A choice says what a character wants. What it then does usually takes time and several parts: walk to the
+water, drink for ten seconds, lift the head, leave; or go to where the thief was last seen, look about, try
+four hiding places, give up after forty-five seconds. Written by hand that is a timer, a sub-state and a
+clean-up branch for each part, in every game, and the clean-up is where games go wrong: a deer startled on
+its way to the water keeps the spot it claimed. A **routine** is that behaviour written once, as data.
+
+**A routine is an ordered list of steps, and a step has a lifetime.** A step begins, runs on each tick until
+it ends, and ends in exactly one of four ways:
+
+| Ending | When |
+|---|---|
+| **Succeeded** | The step did what it was for: arrived, waited its time, finished its own work |
+| **Failed** | It cannot: no way there, no free spot, the target is gone, or the game's own step says so. A failure carries a reason, one of the engine's or a name of the game's |
+| **Timed out** | Its time limit passed. Any step and any routine may have one |
+| **Interrupted** | Something outside ended it: the character chose again, a rule started another routine on it, or it despawned |
+
+**Whatever a step took, its ending gives back, whichever ending it is.** A begun step ends exactly once. The
+engine's steps release the spot they claimed, drop the route they asked for, and clear the activity, the look
+and the steering they set. A game's own step gets the ending and does the same for what it took. This one
+rule is why a routine is the engine's and not a pattern in a guide.
+
+**The engine's steps** are data, with no code of the game's: go to a place, an entity, the choice's target or a
+spot; claim a spot with a tag, go to it and stand on it facing its way; leave the spot held; wait for a time;
+do an activity for a time or until a condition of the game's holds; face or look at something; steer by any of
+mechanism 2's terms (flee, pursue, wander, follow a flow field or an itinerary) until a distance or a
+condition; make a noise; send an event. A place may be given by a read-only function of the game's that runs
+when the step begins, so "the next hiding place" needs no step of its own.
+
+**A game's own step** is a function with the shape of a think function: the character's own components, any
+read-only parameter, and the step's own small state, a plain data type of the game's that starts at its
+default when the step begins. It is called when the step begins and on each tick it runs, is told the time
+since it last ran, and answers running, succeeded or failed. It may name a second function for its ending.
+
+**Nesting has four forms and no more**, each because a dogfood game hand-wrote it:
+
+- **One after another.** The list itself. The first step that fails or times out ends the routine that way.
+- **A routine as a step**, so a sweep is written once and used inside a search. It may repeat a number of
+  times or until it fails.
+- **The first that can.** Several steps tried in order until one succeeds: the near spot, else the far one,
+  else wait.
+- **Alongside.** One step runs beside a main step and is ended with it: look at the quarry while going to it.
+
+Nesting is at most four deep, refused when the game is described. There are no conditions that re-test every
+tick up the tree, no shared blackboard and no parallel branches that each move the body: those are what make
+a behaviour tree hard to read and to debug, and a character that needs to reconsider does it by choosing
+again.
+
+**Joined to the choice.** A game gives an option its routine once, when it describes the scene.
+
+- When the option wins, its routine begins, with the choice's target as the routine's.
+- When the routine succeeds, the option is done, as if a rule had said so (mechanism 5). When it fails or
+  times out the option is done and marked failed, with the step and the reason, and the next scoring is told,
+  so a game's considerations can keep a character from walking straight back to the spot it could not reach.
+- The choice is still scored on its cadence while a routine runs. When another candidate wins, by score past
+  the bonus and the minimum stay or because an event marked the character to think now, the running step is
+  interrupted and the new option's routine begins. So a bark ends a drink, with no line of the game's.
+- **A step may hold the choice** until it ends: a jump that has left the ground, a door half open. The record
+  says a step holds it.
+- **A rule may start a routine on a character directly**: a player's order, a captain's plan, a scripted
+  moment. It holds the choice until it ends, as mechanism 5's hold does. This is where a planner plugs in.
+- An option with no routine works as before: rules of the game's gated on the choice.
+
+**Where it runs.** The act pass, after the think pass and before routes and steering. It writes only the
+entity it is working on: its steering want, the goal it wants a route to, its activity and look, and its
+claim requests, which are settled in entity order when the pass ends as mechanism 4 says. The host connects
+what is not this module's: it makes the route in NAVIGATION and gives back arrived, no way or the link
+ahead, and it copies the activity and the look to the components ANIMATION reads. A game's own steps run
+inside the pass on the same terms. So the pass runs on every core and gives the same bits.
+
+**What is world state.** The **cursor**: which routine, which step at each depth, the tick each began, the
+repeats left, what the step holds and the step's own small state. It is digested, restored by a rewind, sent
+to a joiner and saved. The routines themselves are part of the description of the game, the same on every
+machine, and are not state. **This is why a routine is a list and not a coroutine.** An `async` function or
+a generator would read better still, but its progress lives in a suspended frame that cannot be digested,
+compared with another machine's, rewound by eight ticks or written to a save.
+
+**Tiers.** A Full character's step runs every tick. In the Reduced and Far tiers it runs at the tier's
+interval and is told the time since. For a Dormant character no step runs. Waits and time limits are
+comparisons of ticks, so they have passed when it wakes, and a character that fell Dormant on its way
+somewhere follows the rest of that route as its itinerary (mechanism 6). The step that was running runs
+again on waking, told the time since.
+
+**The record.** Mechanism 5's record gains what a character is doing: its routine, the step at each depth,
+how long the step has run against its limit, and how the last few steps and routines ended, with the reason.
+"Drink: at the spot, drinking, 3.2 s of 10 s" and "Search: failed at go to, no way" are lines of it. Like
+the scores, it is not world state.
+
+**Why this and not another.** Three shapes were weighed. Timers and sub-states in the game's rules are what
+all six dogfood games wrote: nothing to learn, and every game's clean-up is its own bug. A behaviour-tree
+runtime is what Unity Behavior and Unreal's older trees ship: it expresses this, with an editor's worth of
+node kinds, and it puts selection in the tree, where this design already has a scored choice that explains
+itself. Tasks with a lifetime under a selected state is what Unreal's StateTree and Photon Quantum's
+deterministic bot SDK settled on, and it is this mechanism, with the state held as plain data so that a
+rewind and a joiner need nothing special.
+
 ## Range
 
 - **Population.** V1's representative scene has 1,000 to 2,000 movers, and SIM-2D's reference crowd has 10,000
@@ -422,6 +562,8 @@ results and two devices' GPUs do not round alike. Ambient swarms, which no rule 
 | **Steering and avoidance** | Mechanisms 2 and 3: terms, weights, limits, the wanted velocity |
 | **Smart objects** | Mechanism 4: spots, owners, tags, find, claim, release, closing, the event that a claim ended |
 | **Scored choice** | Mechanism 5: considerations, curves, targets, commitment, hold and done, cadence and the record of scores |
+| **Routines** | Mechanism 11, from WP10: steps and their four endings, the engine's steps, a game's own step, the four forms of nesting, the cursor, and the record of what a character is doing |
+| **The standard order** | Mechanism 1: for each pass, the passes it must follow, what needs it, and the sentence that says what goes wrong |
 | **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary and the place of the dormant |
 | **Senses and percepts** | Mechanism 8: sight, hearing by kind, proximity, how visible a target is, and percepts a rule writes |
 | **Flow fields** | Mechanism 7, from WP7: goals, the ground source's nodes and costs, the allowance, the field a character reads |
@@ -440,7 +582,10 @@ the source of intent and physics the owner of the resolved pose.
 that uses none of it pays nothing. The names a game writes were settled from the six games and are in
 [the SDK's entry for non-player characters](../GAME-SDK/DESIGN.md#non-player-characters). GAME-SDK WP35 and
 WP36 build them as the kernels land, and no work package here waits for the SDK any longer: the six games did
-what its three small programs were to do. The items of WP3 to WP8 were changed on 9 December 2026 from what the
+what its three small programs were to do. Mechanism 11's routines and the standard order were added on
+10 December 2026 and have not been through a dogfood round: their SDK words are in
+[characters at a glance](../GAME-SDK/DESIGN.md#characters-at-a-glance), and GAME-SDK WP36 builds them after
+WP10. The items of WP3 to WP8 were changed on 9 December 2026 from what the
 six games found.
 
 ## What the host connects
@@ -468,6 +613,12 @@ proving ground or the game SDK, connects these:
 - **The place of the dormant.** The tier pass gives where each Dormant character's itinerary puts it, and the
   host writes the transform, suspends the character's route, hands the pass the rest of that route as an
   itinerary, and puts a waking character on the mesh (mechanism 6). `thrum-npc` writes no transform.
+- **What a step asks for.** The act pass writes, on the entity, the goal a step wants a route to, and the
+  activity and look a step set (mechanism 11). The host makes or drops the route in NAVIGATION and writes back
+  arrived, no way or the link ahead, and copies the activity and the look to the components ANIMATION reads. A
+  reference scene with no mesh answers from authored points.
+- **The order of the passes.** The host places the passes from the standard order's data, or checks a list the
+  game wrote against it and refuses a wrong one before the first tick (mechanism 1).
 - **The movement rule.** Every kernel ends at an intent. The game's rule moves the body, and the SDK offers a
   standard one for a game that wants no more than "walk by intent": the kinematic move near the players and a
   cheaper move that only holds the body to the ground for the Far tier. It is a rule in the tick's written
@@ -479,8 +630,10 @@ and NAVIGATION can change how it stores a mesh without touching this module.
 ## The reference scenes
 
 **Headless.** One reference rule package, `examples/herd-3d`, and its runner, `examples/npc-run`, hold every
-recorded trace of this module: the herd (WP1), the crowd (WP2), the bank (WP4), the watch (WP5), the range (WP6),
-the pour (WP7) and the race (WP8). Each is added beside the earlier ones and leaves their retained digests byte for
+recorded trace of this module: the herd (WP1), the crowd (WP2), the bank (WP4), the visit (WP10), the watch
+(WP5), the range (WP6), the pour (WP7) and the race (WP8). The visit is the bank's animals and a guard written
+with routines: an animal walks to a drinking spot, drinks, lifts its head and leaves, and a guard goes to a
+place, looks about and tries four more before giving up. Each is added beside the earlier ones and leaves their retained digests byte for
 byte. A scene's options, needs, routes and weights are that scene's own rules and stand in for a game's. None of
 them depends on `thrum-nav`: routes are authored points and edges are lists.
 
@@ -502,6 +655,14 @@ nothing in the skeletal path, in FAUNA's scene rule or in what `ForestValley::co
 
 ## Risks
 
+- **Routines grow into a behaviour tree.** Each form of nesting was asked for by a game, and the next one will
+  be too. The four forms and the depth of four are limits a builder may not pass, and a fifth form is a
+  planner's change with a game's report behind it.
+- **A step that gives nothing back.** A game's own step that takes something and names no ending function
+  leaks it on an interruption. The engine's steps cannot, and the record shows what a step holds, so a leak is
+  visible on the character that has it.
+- **A routine's names read badly in a real game.** The words of mechanism 11 are the planner's. The dogfood
+  round that follows this plan tests them before GAME-SDK WP36 builds them.
 - **The real mesh meets the kernels late.** WP2 proves avoidance against listed edges, and the navigation mesh's
   own edges arrive in WP3. WP3's headless guard holds every herd member to the mesh on a short crossing, so a
   mismatch shows there and not in a capture.
@@ -553,12 +714,32 @@ H horde, T town.
 | The SDK offers a standard movement rule with a cheap far move | [the host](#what-the-host-connects) | H3 |
 | The varied weights of a herd are the game's to vary | [Risks](#risks) | W9 |
 
+## What the owner's four gaps changed
+
+On 10 December 2026 the lead named four gaps in the plan the six games had tested. Gap 3, animation, is
+[ANIMATION](../ANIMATION/DESIGN.md#what-the-owners-four-gaps-changed)'s.
+
+| Gap | Change | Where |
+|---|---|---|
+| 1. Multi-step behaviour is hand-rolled | A routine: steps with a lifetime and four endings, the engine's own steps, four forms of nesting, joined to the scored choice, with its cursor as world state and its progress in the record | [11](#11-routines), [5](#5-choosing), WP10, and an item of WP6 for the tiers |
+| 1 | The limit on trees is restated: no editor, asset or script, and a routine's nesting stops at four forms | [Not built](#purpose-and-scope) |
+| 2. Too much plumbing shows | The order of the passes is the engine's data, with what each must follow, what needs each and what goes wrong otherwise, so a host places them all from one line and refuses a wrong order with a reason | [The standard order](#the-standard-order-of-the-passes), WP10 |
+| 4. Language-model characters are absent | No model runs in a tick. A model's output is advice, admitted by the SDK as input, and reaches a character through a consideration, a hold or a started routine | [Not built](#purpose-and-scope), [the SDK's entry](../GAME-SDK/DESIGN.md#advice-from-outside-the-tick) |
+
+The six reports already pointed at gap 1: the town game kept a paused timer on its own errand (T3.4), the
+colony and stealth games named StateTree's tasks that can fail (C5, S3), and five games asked where a planner
+plugs in.
+
 **Named expansion points.** Each is a later feature a game asked for, with the place it plugs in. None is
 planned, and none changes a mechanism above.
 
 | Later feature | Where it plugs in | Asked by |
 |---|---|---|
-| A planner | The game's code above the scored choice, handing out steps by holding a choice (mechanism 5) | W, C, H, T, S's squad search |
+| A planner | The game's code above the scored choice, which starts a routine on each character (mechanism 11) | W, C, H, T, S's squad search |
+| A routine made while the game runs | A planner's output as a list of steps held by the engine and reached through the cursor, as a route's path is. Until then a planner starts one declared routine after another | C's job chains, H's siege |
+| A routine that carries on where it was interrupted | A step marked as a place to resume from, kept in the cursor when the routine is interrupted | T3.4 |
+| A step that waits in a line for a spot | The waiting line below, as an engine's step | W4, C4, T3.3 |
+| A character advised by a language model or a slow planner | The SDK's advice, read by a consideration, a hold or a started routine. Nothing here changes | The owner's gap 4 |
 | A waiting line at a spot | A spot whose claim joins the back of a line and moves up as the front releases, in the claim table of mechanism 4 | W4, C4, T3.3 |
 | Spots ranked by the way there | The game ranks the candidates a find returns by NAVIGATION's path length | C4 |
 | Spots placed on the mesh | A spot's place put on the nearest point of a nav agent's mesh when it is found | S10 |
