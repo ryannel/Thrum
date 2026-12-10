@@ -152,15 +152,19 @@ fn sound_is_on_by_default_and_a_game_without_it_links_no_audio_crate() {
             packages(&default).contains("thrum-audio"),
             "the default sound feature links AUDIO on {target}"
         );
-        for flags in [&[][..], &["--features", "play,ui,multiplayer,dev"][..]] {
-            let mut args = vec!["--target", target, "--no-default-features"];
-            args.extend_from_slice(flags);
-            let silent = closure(&args);
-            let audio: Vec<&str> = packages(&silent)
-                .into_iter()
-                .filter(|name| name.contains("audio"))
-                .collect();
-            assert!(audio.is_empty(), "{args:?} links {audio:?}\n{silent}");
-        }
+        // Every other feature on, sound off: any smaller set without sound links no more.
+        let args = [
+            "--target",
+            target,
+            "--no-default-features",
+            "--features",
+            "play,ui,multiplayer,dev",
+        ];
+        let silent = closure(&args);
+        let audio: Vec<&str> = packages(&silent)
+            .into_iter()
+            .filter(|name| name.contains("audio"))
+            .collect();
+        assert!(audio.is_empty(), "{args:?} links {audio:?}\n{silent}");
     }
 }
