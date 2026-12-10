@@ -429,7 +429,11 @@ impl SceneContribution for Shade {
     }
     fn commit_quality_knobs(&mut self) -> QualityInvalidation {
         let invalidation = self.quality.commit();
-        if invalidation != QualityInvalidation::None {
+        if invalidation == QualityInvalidation::None {
+            // A knob that invalidates nothing, such as the heaped reader
+            // selection, still takes effect from the next recording.
+            self.apply_reader();
+        } else {
             self.apply_quality();
         }
         invalidation

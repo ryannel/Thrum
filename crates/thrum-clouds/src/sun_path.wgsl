@@ -24,17 +24,6 @@ fn bilinear(field:texture_2d_array<f32>,coordinate:vec2<f32>,level:i32)->vec4<f3
 @group(0) @binding(13) var<storage, read_write> clear_columns: array<u32>;
 
 fn density(point: vec3<f32>, footprint: f32) -> f32 {
-    if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, p.bank_noise.w) {
-        let thresholds = plume_coarse_thresholds(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, footprint);
-        let volume_point = point + vec3(p.volume.x, 0.0, p.volume.y);
-        let single_key = false;
-        let heap = weather_heaped_key(volume_point, thresholds, single_key);
-        var far = 0.0;
-        if heap.y < 1.0 && weather_formation_walk() {
-            far = weather_far_heaped_key(volume_point, footprint, thresholds, single_key);
-        }
-        return heap.x + far * (1.0 - heap.y);
-    }
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     var thresholds = vec2(0.0);
     if WEATHER_SHARED_KEYS {

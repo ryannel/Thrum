@@ -176,7 +176,26 @@ impl Shade {
         Ok(())
     }
 
+    /// Select the distant heaped density reader from its knob.
+    pub(super) fn apply_reader(&mut self) {
+        let Some(gpu) = &mut self.gpu else {
+            return;
+        };
+        let reader = self
+            .quality
+            .knobs()
+            .iter()
+            .find(|knob| knob.name == READER)
+            .map(|knob| knob.value);
+        gpu.weather.volume.set_reader(match reader {
+            None | Some(0) => crate::HeapedReader::CoarseLevels,
+            Some(1) => crate::HeapedReader::FormationWalk,
+            Some(_) => crate::HeapedReader::Alternate(ALTERNATE_TICKS),
+        });
+    }
+
     pub(super) fn apply_quality(&mut self) {
+        self.apply_reader();
         let Some(gpu) = &mut self.gpu else {
             return;
         };
@@ -189,11 +208,6 @@ impl Shade {
         };
         let required = |name| value(name).expect("prepared capability declares this knob");
         let fraction = |name| f64::from(required(name)) / 100.0;
-        gpu.weather.volume.set_reader(match value(READER) {
-            None | Some(0) => crate::HeapedReader::CoarseLevels,
-            Some(1) => crate::HeapedReader::FormationWalk,
-            Some(_) => crate::HeapedReader::Alternate(ALTERNATE_TICKS),
-        });
         gpu.weather
             .set_maximum_age(self.config.weather.maximum_age * fraction(WEATHER));
         gpu.sun.set_maximum_ages(std::array::from_fn(|i| {
