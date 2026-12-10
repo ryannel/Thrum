@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/CLOUDS/design-review.md",
-    "commit": "180dba06453716a22f4347efaf7fde060eab443f",
+    "commit": "85646fad84a0b24cc25f6e29769e1d529cdfa211",
     "hash": "880870fe70a8286ce2e4652089b11898725395fc4bed77d6301234efbcff122b",
     "by": "review",
     "host": "claude",
@@ -15,16 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 61435,
-      "cached": 430760,
-      "output": 9264,
-      "cost_usd": 0.76284,
+      "input": 56667,
+      "cached": 979253,
+      "output": 9597,
+      "cost_usd": 0.840975,
       "turns": 1
     },
-    "at": "2026-12-10T19:36:24Z",
-    "items_owed": [
-      "WP45"
-    ]
+    "at": "2026-12-10T23:40:04Z"
   },
   "work_packages": {
     "WP1": {
@@ -6521,6 +6518,32 @@
         "turns": 1
       },
       "at": "2026-12-10T07:28:24Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/CLOUDS/design-review-66.md",
+      "commit": "180dba06453716a22f4347efaf7fde060eab443f",
+      "hash": "880870fe70a8286ce2e4652089b11898725395fc4bed77d6301234efbcff122b",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 61435,
+        "cached": 430760,
+        "output": 9264,
+        "cost_usd": 0.76284,
+        "turns": 1
+      },
+      "at": "2026-12-10T19:36:24Z",
+      "items_owed": [
+        "WP45"
+      ]
     }
   ],
   "decisions": [
