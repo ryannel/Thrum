@@ -260,7 +260,7 @@
     {
       "id": "WP6",
       "name": "Builders can run Thrum on a chosen display while the owner works",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "An unattended native window run needs no owner setup or free area on the built-in panel. Its real Metal windows draw on a temporary extended display without interrupting the owner's work. When the run ends, its display disappears. Physical refresh and smoothness evidence comes from the built-in panel.",
       "items": [
         {
@@ -295,7 +295,7 @@
           "ask": "Do the observed child arguments, environments and window receipts cover direct builder launches through the wrapper, standalone checks and captures, MCP, SDK browser openers, windowed session and LaunchServices helpers? Does the SDK smoke observe F1 opening the tools page and a click response? Do the operator instructions show background launch, explicit screen selection and physical-panel qualification, with the original proof assertions preserved?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/dec9/launchers/result.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md"
         },
         {
@@ -316,7 +316,7 @@
           "check": "python3 scripts/check_background_windows.py lifetime",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/dec9/lifetime/result.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
           "lock": "gpu",
           "ask": "Is private display creation and teardown confined to repository test/capture tooling, with both the helper and private API excluded from engine builds, installed SDK tools and exported games?"
@@ -333,21 +333,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "SDK release proof cannot start after the window helper change",
-          "item": "WP6.3",
-          "different": "The governor and paired checks now allocate displays. The SDK release driver still imports the removed wake helper, so all four of its modes exit before running.",
-          "repeat": false
-        },
-        {
-          "name": "Lifetime check rejects a neighboring display\u2019s normal exit",
-          "item": "WP6.5",
-          "different": "The SESSION relay and SDK native games now exit with their launcher. The lifetime check fails after successful cleanup because its final comparison requires an independently released display to remain online.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     }
   ]
 }

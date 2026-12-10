@@ -536,7 +536,7 @@
         {
           "verdict": "fail",
           "commit": "4a766e4781bc4df83da575802d3d4a7eb2315988",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review-3.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "pass",
@@ -576,6 +576,36 @@
             "turns": 1
           },
           "at": "2026-12-07T08:20:37Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9e48f4f51b9acd636dab93b669c85c5769d68afe",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass"
+          },
+          "summary": "WP6 passes all six items. Both Must Fix findings from review 3 are resolved. The lifetime check now passes when a neighbouring lease ends during the check. The SDK release driver loads, takes a display lease and, past an unrelated packaging regression, runs its registry games on the leased display without focus. That packaging regression comes from GAME-SDK WP18 (10 Dec), not WP6, and the lead should route it to GAME-SDK.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 126257,
+            "cached": 5419132,
+            "output": 24151,
+            "cost_usd": 2.576454,
+            "turns": 1
+          },
+          "at": "2026-12-10T19:57:23Z"
         }
       ],
       "authorised": {
@@ -593,6 +623,13 @@
         "effort": "medium",
         "observed": {},
         "cli": "2.1.319 (Claude Code)"
+      },
+      "done": {
+        "by": "review",
+        "commit": "9e48f4f51b9acd636dab93b669c85c5769d68afe",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md",
+        "checked": "42f1a81df194d2cf8a8dde38eb7007dcefc5af7e",
+        "at": "2026-12-10T19:57:23Z"
       }
     },
     "WP7": {
