@@ -101,10 +101,7 @@ fn serve(mut output: AppleOutput, tap: Option<&Path>, stop: &AtomicBool, record:
             let request = tap.with_extension("request");
             if let Ok(seconds) = std::fs::read_to_string(&request) {
                 drop(std::fs::remove_file(&request));
-                let record = record
-                    .lock()
-                    .map(|record| record.clone())
-                    .unwrap_or_default();
+                let record = record.lock().map_or_default(|record| record.clone());
                 write(&output, tap, &record, seconds.trim().parse::<f64>().ok());
             }
         }
