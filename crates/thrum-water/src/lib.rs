@@ -179,6 +179,11 @@ pub struct WaterReport {
     pub resources: Vec<(String, u64)>,
     /// Fragment-stage sampled textures used by the prepared rain water surface.
     pub surface_sampled_textures: Option<usize>,
+    /// Whether the surface's direct Sun reads the scene's Ground band at the water. `None`
+    /// when the scene has no Ground band; `Some(false)` when the surface's own bindings with
+    /// the band's exceed a per-stage limit of the device, so the band's fog above the water
+    /// does not dim its Sun.
+    pub surface_reads_ground_band: Option<bool>,
     /// Last submitted interaction counters, when enabled.
     pub interaction: Option<interaction::Report>,
     /// Whether the last submitted lens admitted underwater composition, when enabled.
@@ -990,6 +995,10 @@ impl SceneContribution for Water {
                 .prepared
                 .as_ref()
                 .and_then(|p| p.surface_sampled_textures),
+            surface_reads_ground_band: self
+                .prepared
+                .as_ref()
+                .and_then(|p| p.environment.reads_ground_band()),
             interaction,
             underwater_admitted: None,
             foam,

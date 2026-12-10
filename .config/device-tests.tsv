@@ -2750,6 +2750,7 @@ water-scene::it	inland_floating_gpu::compact_lake_float_settles_and_remains_shel
 water-scene::it	inland_floating_gpu::lake_remains_sheltered_in_the_gale_and_settles_in_calm	device	workspace	examples/water/tests/inland_floating_gpu.rs
 water-scene::it	inland_floating_gpu::query_current_carries_a_float_and_the_dry_bank_stops_it	device	workspace	examples/water/tests/inland_floating_gpu.rs
 water-scene::it	level_gpu::stage_raises_the_surface_by_two_metres	device	workspace	examples/water/tests/level_gpu.rs
+water-scene::it	portable_ground_band_gpu::water_fits_the_portable_binding_budget_under_ground_weather	device	workspace	examples/water/tests/portable_ground_band_gpu.rs
 water-scene::it	river_shade_gpu::wall_shadow_cuts_direct_sun_on_river_and_foam_while_keeping_sky_light	device	workspace	examples/water/tests/river_shade_gpu.rs
 water-scene::it	scene_gpu::optics_sun_edits_keep_the_submitted_camera_independent	device	workspace	examples/water/tests/scene_gpu.rs
 water-scene::it	scene_gpu::scene_ticks_and_declares_one_water_contribution	device	workspace	examples/water/tests/scene_gpu.rs

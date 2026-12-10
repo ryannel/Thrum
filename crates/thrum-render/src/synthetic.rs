@@ -604,6 +604,7 @@ pub struct PreparedSynthetic {
     display: SdrToneStage,
     pub(crate) interface_inputs: Option<crate::sprite::interface::SpriteInputs>,
     view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
+    view_entries: Vec<wgpu::BindGroupLayoutEntry>,
     view_buffer: wgpu::Buffer,
     view_stride: u32,
     view_sample: SyntheticView,

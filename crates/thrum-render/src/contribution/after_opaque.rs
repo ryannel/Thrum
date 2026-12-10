@@ -79,6 +79,15 @@ impl AfterOpaquePass {
     /// Create the pipeline in `rebuild`; the renderer prepares matching target bindings.
     #[must_use]
     pub fn input_layout(&self, device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some(&self.name),
+            entries: &self.input_entries(),
+        })
+    }
+
+    /// The entries of [`Self::input_layout`].
+    #[must_use]
+    pub fn input_entries(&self) -> Vec<wgpu::BindGroupLayoutEntry> {
         let mut entries = Vec::new();
         for (enabled, binding, sample_type) in [
             (self.depth, 0, wgpu::TextureSampleType::Depth),
@@ -129,9 +138,6 @@ impl AfterOpaquePass {
                 );
             }
         }
-        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some(&self.name),
-            entries: &entries,
-        })
+        entries
     }
 }

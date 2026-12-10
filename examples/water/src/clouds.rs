@@ -203,6 +203,23 @@ impl Selection {
         }
     }
 
+    /// Build the selected Ground weather over the island with the forest river's water
+    /// declaration: a mapped surface with its scene mirror, caustics, foam and the wet yard's
+    /// standing film. The surface's bindings are the most a water binds beside the Ground band.
+    /// # Errors
+    /// Propagates invalid scene assets, terrain, weather or controls.
+    pub fn build_ground_river(self) -> Result<Scene, Box<dyn Error>> {
+        let (game, report, map) = crate::island::build_ground_river_view(Wind::Trade, self)?;
+        let (game, weather, ground) =
+            self.install(game.with_temporal_sampling(true), Some(&map))?;
+        Ok(Scene {
+            game,
+            report,
+            weather: Some(weather),
+            ground,
+        })
+    }
+
     pub(crate) fn camera(self) -> Camera {
         match self.weather {
             Weather::DawnMist => Camera::look_at([181.0, 18.0, 30.0], [182.0, 12.2, 6.0], 55.0),

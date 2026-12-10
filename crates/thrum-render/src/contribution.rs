@@ -320,6 +320,8 @@ pub struct SceneSurface<'a> {
     pub pipeline_layout: &'a crate::runtime::PipelineInput<wgpu::PipelineLayout>,
     /// Group 0 (view) layout.
     pub view_layout: &'a wgpu::BindGroupLayout,
+    /// The entries of [`Self::view_layout`], for counting a pipeline layout against the limits.
+    pub view_entries: &'a [wgpu::BindGroupLayoutEntry],
     /// The main view's existing packed uniform at offset zero. Mesh-stage
     /// bindings apply the recording's `ContributionFrame::view_uniform_offset`.
     pub mesh_view_uniform: wgpu::BufferBinding<'a>,
@@ -390,22 +392,50 @@ impl SceneSurface<'_> {
     /// Borrow the environment for a lit receiver such as the water surface.
     /// Its directional sky lookup includes the active reflection overlay.
     /// When `sun_optical_depth` is true, the shader also provides
-    /// `cloud_factor(world_point)`. Apply it to direct sunlight only.
-    /// Under WebGPU's portable budget (16 sampled textures and 12 uniform buffers
-    /// per stage) that factor omits Ground weather's band: a receiver's own
-    /// bindings leave no room for it, and the band's volume still draws over it.
+    /// `cloud_factor(world_point)`. Apply it to direct sunlight only. Under Ground weather
+    /// that factor reads the Ground band at the receiver's own position.
     #[must_use]
     pub fn environment_products_with_cloud(
         &self,
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
-        let ground_band = if self.limits.max_sampled_textures_per_shader_stage > 16
-            && self.limits.max_uniform_buffers_per_shader_stage > 12
-        {
-            crate::atmosphere::products::GroundBand::Bound
+        self.environment_products_impl(
+            self.cloud,
+            true,
+            true,
+            crate::atmosphere::products::GroundBand::Bound,
+        )
+    }
+
+    /// [`Self::environment_products_with_cloud`] for a receiver whose own pipelines bind
+    /// `receiver_groups` beside the scene's view group and these products. The products read
+    /// the Ground band whenever every such pipeline layout fits the device's per-stage limits
+    /// with it; otherwise they omit the band, and `cloud_factor` gives the field's attenuation
+    /// above it. [`crate::atmosphere::EnvironmentProducts::reads_ground_band`] says which.
+    /// Each item of `receiver_groups` is one pipeline's groups other than view and environment.
+    #[must_use]
+    pub fn environment_products_for_receiver(
+        &self,
+        receiver_groups: &[&[&[wgpu::BindGroupLayoutEntry]]],
+    ) -> Option<crate::atmosphere::EnvironmentProducts> {
+        let products = self.environment_products_with_cloud()?;
+        if products.reads_ground_band() != Some(true) {
+            return Some(products);
+        }
+        let fits = receiver_groups.iter().all(|groups| {
+            let mut layout = vec![self.view_entries, products.layout_entries()];
+            layout.extend_from_slice(groups);
+            crate::binding::StageBindings::fit_every_stage(&layout, &self.limits)
+        });
+        if fits {
+            Some(products)
         } else {
-            crate::atmosphere::products::GroundBand::Omitted
-        };
-        self.environment_products_impl(self.cloud, true, true, ground_band)
+            self.environment_products_impl(
+                self.cloud,
+                true,
+                true,
+                crate::atmosphere::products::GroundBand::Omitted,
+            )
+        }
     }
 
     /// Sun visibility at a mean water exit from the Sun-path scene's cascades and

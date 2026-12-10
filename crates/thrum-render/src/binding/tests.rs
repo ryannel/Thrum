@@ -134,3 +134,49 @@ fn a_device_accepts_a_layout_of_every_portable_kind() {
     let error = pollster::block_on(scope.pop());
     assert!(error.is_none(), "{error:?}");
 }
+
+#[test]
+fn stage_bindings_count_each_stage_an_entry_is_visible_in() {
+    let fragment = wgpu::ShaderStages::FRAGMENT;
+    let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
+    let view = [uniform(0, both, 0), uniform(1, fragment, 0)];
+    let field = [
+        texture(
+            0,
+            both,
+            wgpu::TextureSampleType::Float { filterable: true },
+            wgpu::TextureViewDimension::D2,
+        ),
+        wgpu::BindGroupLayoutEntry {
+            count: std::num::NonZeroU32::new(3),
+            ..texture(
+                1,
+                fragment,
+                wgpu::TextureSampleType::Depth,
+                wgpu::TextureViewDimension::D2,
+            )
+        },
+        sampler(2, fragment, wgpu::SamplerBindingType::Filtering),
+        storage(3, wgpu::ShaderStages::COMPUTE, true, 0),
+    ];
+    let groups = [&view[..], &field[..]];
+    let counted = StageBindings::count(groups, fragment);
+    assert_eq!(
+        counted,
+        StageBindings {
+            sampled_textures: 4,
+            samplers: 1,
+            storage_buffers: 0,
+            storage_textures: 0,
+            uniform_buffers: 2,
+        }
+    );
+    assert_eq!(
+        StageBindings::count(groups, wgpu::ShaderStages::VERTEX).sampled_textures,
+        1
+    );
+    let mut limits = wgpu::Limits::downlevel_defaults();
+    assert!(StageBindings::fit_every_stage(&groups, &limits));
+    limits.max_sampled_textures_per_shader_stage = 3;
+    assert!(!StageBindings::fit_every_stage(&groups, &limits));
+}

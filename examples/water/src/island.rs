@@ -742,6 +742,28 @@ fn query_points(foam: bool, draw_water: bool, yard: Option<&rain_yard::Yard>) ->
     }
 }
 
+/// The island lake and the wet yard's hollows under the selected Ground weather, with the
+/// forest river's water declaration: mirror, caustics, foam and standing film.
+pub(crate) fn build_ground_river_view(
+    wind: Wind,
+    selection: crate::clouds::Selection,
+) -> Result<(SkyGame, SharedReport, SharedMap), Box<dyn Error>> {
+    let mut yard = rain_yard::Yard::prepare(thrum_rain_model::Profile::default(), Some(true))?;
+    yard.draw_float = false;
+    yard.draw_rings = false;
+    build_island(
+        wind,
+        true,
+        true,
+        None,
+        IslandOptics::ForestRiver,
+        Some(yard),
+        Some((selection, false)),
+        |_| {},
+    )
+    .map(|(game, report, map, _)| (game, report, map))
+}
+
 pub(crate) fn build_cloud_view(
     wind: Wind,
     selection: crate::clouds::Selection,
@@ -763,6 +785,8 @@ pub(crate) fn build_cloud_view(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IslandOptics {
     RainMirrors,
+    /// Scene mirror and caustics, as the forest river's water declares them.
+    ForestRiver,
     None,
     Screen,
     Mirror,
@@ -864,7 +888,9 @@ fn build_island(
             ..thrum_water::Optics::default()
         });
     }
-    profile.scene_mirror = optics == IslandOptics::Mirror || rain_mirrors;
+    profile.scene_mirror =
+        optics == IslandOptics::Mirror || rain_mirrors || optics == IslandOptics::ForestRiver;
+    profile.caustics = optics == IslandOptics::ForestRiver;
     if let Some(points) = query_points(foam, draw_water, rain.as_ref()) {
         profile.query = Some(thrum_water::query::QueryLimits { points, max_age: 8 });
     }

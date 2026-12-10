@@ -1095,6 +1095,7 @@ impl PreparedSynthetic {
             display,
             interface_inputs: None,
             view_layout,
+            view_entries,
             view_buffer,
             view_stride,
             view_sample: scene.view,

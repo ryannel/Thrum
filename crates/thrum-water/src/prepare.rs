@@ -762,12 +762,6 @@ pub(super) fn new(
     } else {
         None
     };
-    let environment = surface
-        .environment_products_with_cloud()
-        .ok_or("water needs the scene's physical environment")?;
-    let query_markers = marker_capacity
-        .map(|count| super::overlay::QueryMarkers::new(surface, &environment, count));
-    let library = environment.shader_source.replace("@group(0)", "@group(2)");
     let plunge_capacity = falls.map(|config| {
         config
             .records
@@ -785,17 +779,7 @@ pub(super) fn new(
             .as_ref()
             .is_some_and(|map| map.hollows_entry().is_some());
     let wet_ground = projection.filter(|_| standing_film || mapped && whitewater.is_some());
-    let gather = (profile.optics.is_some() || standing_film).then(|| {
-        Gather::new(
-            surface,
-            &environment,
-            profile.optics.unwrap_or_default(),
-            &library,
-            profile.underwater,
-            (profile.optics.is_some(), falls.is_some()),
-            gather_tap,
-        )
-    });
+    let gathers = profile.optics.is_some() || standing_film;
     let parameters = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("water parameters"),
         size: size_of::<Parameters>() as u64,
@@ -866,18 +850,6 @@ pub(super) fn new(
             (live_waves || static_crests) && surf.is_none() && flow.is_none(),
         )
     });
-    let sheet = falls
-        .map(|config| {
-            falls::Sheet::new(
-                surface,
-                &environment,
-                &library,
-                config,
-                interaction.as_ref(),
-                foam.as_ref(),
-            )
-        })
-        .transpose()?;
     let shared_samplers = rain
         .as_ref()
         .map(|_| field_samplers(surface, f32::from(thrum_sea::rain::WIND_BASE_MIP), true));
@@ -910,7 +882,9 @@ pub(super) fn new(
         entries.push(cache.surface_binding());
         bindings.push(cache.surface_entry());
     }
-    bind_optics(gather.as_ref(), &mut entries, &mut bindings);
+    if gathers {
+        entries.push(optics::uniform(wgpu::ShaderStages::FRAGMENT));
+    }
     let separate_film = standing_film && foam.is_none();
     if let Some(wet) = wet_ground.filter(|_| !separate_film) {
         entries.push(thrum_render::wetness::PreparedWetness::layout(
@@ -940,8 +914,8 @@ pub(super) fn new(
         && profile.caustics
         && profile.underwater
         && surface.sun_path.is_some()
-        && gather.is_some())
-    .then(|| shafts::Image::new(device));
+        && gathers)
+        .then(|| shafts::Image::new(device));
     if let Some(image) = &shaft_image {
         entries.push(shafts::Image::read_layout());
         bindings.push(image.read_entry());
@@ -965,6 +939,40 @@ pub(super) fn new(
         entries.extend(Mirrors::layout());
         bindings.extend(mirrors.entries());
     }
+    // The surface reads the Ground band unless its own bindings with the band's exceed a
+    // per-stage limit, as the mapped surface's do on WebGPU's portable limits.
+    let environment = surface
+        .environment_products_for_receiver(&[&[&declaration(gathers).input_entries(), &entries]])
+        .ok_or("water needs the scene's physical environment")?;
+    let query_markers = marker_capacity
+        .map(|count| super::overlay::QueryMarkers::new(surface, &environment, count));
+    let library = environment.shader_source.replace("@group(0)", "@group(2)");
+    let gather = gathers.then(|| {
+        Gather::new(
+            surface,
+            &environment,
+            profile.optics.unwrap_or_default(),
+            &library,
+            profile.underwater,
+            (profile.optics.is_some(), falls.is_some()),
+            gather_tap,
+        )
+    });
+    if let Some(gather) = &gather {
+        bindings.push(optics::entry(&gather.buffer));
+    }
+    let sheet = falls
+        .map(|config| {
+            falls::Sheet::new(
+                surface,
+                &environment,
+                &library,
+                config,
+                interaction.as_ref(),
+                foam.as_ref(),
+            )
+        })
+        .transpose()?;
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("water field"),
         entries: &entries,
@@ -1275,17 +1283,6 @@ fn pattern_entry(view: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
     wgpu::BindGroupEntry {
         binding: 12,
         resource: wgpu::BindingResource::TextureView(view),
-    }
-}
-
-fn bind_optics<'a>(
-    gather: Option<&'a Gather>,
-    entries: &mut Vec<wgpu::BindGroupLayoutEntry>,
-    bindings: &mut Vec<wgpu::BindGroupEntry<'a>>,
-) {
-    if let Some(gather) = gather {
-        entries.push(optics::uniform(wgpu::ShaderStages::FRAGMENT));
-        bindings.push(optics::entry(&gather.buffer));
     }
 }
 

@@ -9,6 +9,7 @@ mod foam_lease_gpu;
 mod frame_contract_gpu;
 mod inland_floating_gpu;
 mod level_gpu;
+mod portable_ground_band_gpu;
 mod scene_gpu;
 mod wake_scene_gpu;
 

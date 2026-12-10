@@ -364,6 +364,8 @@ fn furnace(
                 shader_source: products.shader_source.clone(),
                 groups: products.groups.clone(),
                 exposure: products.exposure.clone(),
+                entries: products.entries.clone(),
+                ground_band: products.ground_band,
             };
             write!(
                 consumer.shader_source,

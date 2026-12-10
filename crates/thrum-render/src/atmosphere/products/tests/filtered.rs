@@ -159,6 +159,8 @@ fn variant(products: &EnvironmentProducts, old: &str, replacement: &str) -> Envi
         shader_source: products.shader_source.replace(old, replacement),
         groups: products.groups.clone(),
         exposure: products.exposure.clone(),
+        entries: products.entries.clone(),
+        ground_band: products.ground_band,
     }
 }
 
@@ -686,6 +688,8 @@ fn metal_h4_filtered_decode_rejects_each_wrong_lookup_on_every_known_field_query
                 shader_source: nearest,
                 groups: products.groups.clone(),
                 exposure: products.exposure.clone(),
+                entries: products.entries.clone(),
+                ground_band: products.ground_band,
             },
         ];
         for (kind, substitute) in wrong.iter().enumerate() {

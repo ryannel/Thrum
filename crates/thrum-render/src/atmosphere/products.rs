@@ -42,6 +42,8 @@ pub struct EnvironmentProducts {
     pub shader_source: String,
     groups: [wgpu::BindGroup; 2],
     exposure: [wgpu::Buffer; 2],
+    entries: Vec<wgpu::BindGroupLayoutEntry>,
+    ground_band: Option<GroundBand>,
 }
 
 impl EnvironmentProducts {
@@ -59,6 +61,21 @@ impl EnvironmentProducts {
     pub fn group(&self, exposure_side: usize) -> Option<&wgpu::BindGroup> {
         self.groups.get(exposure_side)
     }
+
+    /// The entries of [`Self::layout`], so a receiver can count its whole pipeline layout
+    /// against the device's per-stage limits.
+    #[must_use]
+    pub fn layout_entries(&self) -> &[wgpu::BindGroupLayoutEntry] {
+        &self.entries
+    }
+
+    /// Whether `cloud_factor(world_point)` reads the cloud field's Ground band: `None` when
+    /// the products have no cloud field or the field has no band, `Some(false)` when the
+    /// receiver omitted the band to fit the device's binding limits.
+    #[must_use]
+    pub fn reads_ground_band(&self) -> Option<bool> {
+        self.ground_band.map(|band| band == GroundBand::Bound)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -71,8 +88,9 @@ pub(crate) struct ProductSelection<'a> {
     pub(crate) ground_band: GroundBand,
 }
 
-/// A receiver binds the Ground band, or omits it to fit a portable binding budget.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// A receiver binds the Ground band, or omits it when its own bindings with the band's
+/// exceed a per-stage limit of the device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GroundBand {
     Bound,
     Omitted,
@@ -93,6 +111,7 @@ pub(crate) fn create(
         surface_sky,
         ground_band,
     } = selection;
+    let field_band = cloud.is_some_and(|cloud| cloud.band.is_some());
     let band = cloud
         .and_then(|cloud| cloud.band.as_ref())
         .filter(|_| ground_band == GroundBand::Bound);
@@ -145,7 +164,7 @@ pub(crate) fn create(
     // Ground readers lend them as storage to fit WebGPU's uniform budget.
     // Keyed on the field's band, bound or not: the chart records stay storage for every
     // Ground weather reader, which is what keeps a band-less receiver inside the budget.
-    let charts = ChartBindings::for_ground(cloud.is_some_and(|cloud| cloud.band.is_some()));
+    let charts = ChartBindings::for_ground(field_band);
     if atmosphere.has_overlay() {
         entries.extend(charts.layout(visibility));
     }
@@ -259,6 +278,8 @@ pub(crate) fn create(
         shader_source,
         groups,
         exposure: exposure.clone(),
+        entries,
+        ground_band: field_band.then_some(ground_band),
     }
 }
 

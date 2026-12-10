@@ -188,6 +188,7 @@ impl PreparedSynthetic {
             dry_shader_source: self.surface.dry_shader_source.as_deref(),
             pipeline_layout: &self.surface.pipeline_layout,
             view_layout: &self.view_layout,
+            view_entries: &self.view_entries,
             mesh_view_uniform: wgpu::BufferBinding {
                 buffer: &self.view_buffer,
                 offset: 0,
