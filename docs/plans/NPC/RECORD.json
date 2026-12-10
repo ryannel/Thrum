@@ -117,21 +117,21 @@
       }
     },
     "WP11": {
-      "definitions": "d7ddd69dafbc658d1d5e0129116fdeb5cc5a5920e2106f40e63c70d331f77b5c",
+      "definitions": "2ab2ef1f5a1d28c19366d23c919e7825510c72e61ccbd45da757acfcbb52ae83",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Address the NPC design review at .orchestrate/evidence/NPC/design-review.md: its Must Fix 1 (a candidate about a percept",
+        "at": "2026-12-10T18:46:09Z"
       }
     },
     "WP12": {
-      "definitions": "ba0fa1a114b78f5dfab41e408615eda7e1e0e878ea915d1c91757cbd37d70963",
+      "definitions": "f42980b534bfb35e08771b538c2adc8c3c75da652fa6e38592f66a358c862a2b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
-        "at": "2026-12-10T18:26:22Z"
+        "task": "Address the NPC design review at .orchestrate/evidence/NPC/design-review.md: its Must Fix 1 (a candidate about a percept",
+        "at": "2026-12-10T18:46:09Z"
       }
     }
   },
@@ -171,11 +171,15 @@
     {
       "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner can approve the game AI base and the parked work can reopen.\n\nRead the six reports in tmp/sdk-dogfood-ai-2/<game>/REPORT.md (colony-2d, horde-coop-3d, racer-online, stealth-3d, town-life-3d, wildlife-3d), each with its game code beside it. Round one is in tmp/sdk-dogfood-ai/. Five games scored 7/10 and one 6/10. All six say the boundary is right and the routines, scored choice, spots, Why, advice and determinism are strong. Each names changes it wants before the base is locked; several recur across games:\n- a step ending that runs on every ending, interrupt included (StateTree exit tasks: settle pose, give back Steer);\n- one engine contract for \"the game moves this body now\" (climb, leap, ride, bot, driven craft), so `npc::walk` stays the single writer;\n- targets that are knowledge (a percept), not an entity's true position, failing as \"lost\";\n- things a routine holds and gives back besides spots (carried items), and spots a character keeps beyond one routine;\n- an overlay lane beside the chosen routine for look, gesture and bark, with priorities, which settles who writes LookAt and Gesture;\n- pace and a nav filter on steps, avoidance priority, and inserting game rules into the standard order without listing every pass;\n- the racer's course steering as a want the game writes, not a decision the engine makes.\n\nJudge each finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer the rest, with a sentence why. Settle the base-type decisions now, because they are cheap now and breaking later. Keep the common case small: a default character should still be one line. Record what changed and what was rejected where the owner can read it in one sitting. Don't unpark any work package: the owner approves the design first.",
       "at": "2026-12-10T18:26:22Z"
+    },
+    {
+      "task": "Address the NPC design review at .orchestrate/evidence/NPC/design-review.md: its Must Fix 1 (a candidate about a percept of a place has no identity, so its routine restarts at every scoring) and the Suggestions you judge worthwhile. Keep every work package parked; the owner approves the game AI design first.",
+      "at": "2026-12-10T18:46:09Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T18:26:22Z"
+    "at": "2026-12-10T18:46:09Z"
   },
   "design_history": [
     {
