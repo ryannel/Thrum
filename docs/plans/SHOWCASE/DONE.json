@@ -763,7 +763,7 @@
     {
       "id": "WP15",
       "name": "Explore a forest river at sunset",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GAME-SPLIT:WP4",
         "VEGETATION:WP2",
@@ -777,7 +777,7 @@
           "target": "mac-metal",
           "inspect": "Walk the route on Mac. Inspect T2 fixed views at the bank and overlook and the realtime walk at normal size and speed. 1. Would the whole walk from the shaded bank to the sunlit ridge pass as a forest in a shipped high-end game? 2. From the bank, can you follow the current around the bend, broken over the riffle and smoother in the pool, with rock and deadwood grounded at the water's edge? 3. As the canopy opens on the climb, do distant crowns keep their silhouettes in motion? 4. From the overlook, do the near canopy and successive slopes remain distinct through the sunset mist?",
           "builder_result": "open",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/mac-fixed/ (look below the bar; see .orchestrate/evidence/SHOWCASE/WP15-handoff.md)",
           "verdict": "",
           "review": ""
         },
@@ -787,7 +787,7 @@
           "target": "chrome-webgpu",
           "inspect": "Walk the route on hardware Chrome. Inspect T2 fixed views at the bank and overlook and the realtime walk at normal size and speed. 1. Would the whole walk from the shaded bank to the sunlit ridge pass as a forest in a shipped high-end game? 2. From the bank, can you follow the current around the bend, broken over the riffle and smoother in the pool, with rock and deadwood grounded at the water's edge? 3. As the canopy opens on the climb, do distant crowns keep their silhouettes in motion? 4. From the overlook, do the near canopy and successive slopes remain distinct through the sunset mist?",
           "builder_result": "open",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/chrome-fixed/ (look below the bar; see .orchestrate/evidence/SHOWCASE/WP15-handoff.md)",
           "verdict": "",
           "review": ""
         },
@@ -796,8 +796,8 @@
           "statement": "The clean native Mac and hardware Chrome packages load the same pinned forest manifest through public engine APIs and use its cooked products for the sunset walk.",
           "target": "mac-metal",
           "ask": "Launch both local packages at the recorded engine and game revisions without the authoring library, a private URL or a paid service. Trace each external forest selection through the public loading API. Does the manifest content hash resolved by each viewer match the forest pin at that game revision? Compare the identities and verified content hashes of the products loaded on each walk with that manifest's closure for the target. Does each run match its pins, with every product difference between targets accounted for by a variant declared in that manifest?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SHOWCASE/WP15/run.md, .orchestrate/evidence/SHOWCASE/WP15/identity.json, .orchestrate/evidence/SHOWCASE/WP15/mac-fixed/trace.json, .orchestrate/evidence/SHOWCASE/WP15/chrome-fixed/trace.json",
           "verdict": "",
           "review": ""
         }

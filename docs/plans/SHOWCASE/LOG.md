@@ -492,3 +492,19 @@
 - 2026-12-08 WP8 integrated retake on `f9dc4d467` (based on `origin/main` `e67c60d3c` after `APPLE-PRESENTATION` WP24–WP26, `ATMOSPHERE` WP21–WP22, and `APPLE-TILE` WP18 landed). Restored the qualified route clock, Chrome slot release, reviewed far-slope scatter (`layout.json` `552bb1dfb470`), and Chrome capture export hooks while keeping `main`'s owner `taau.wgsl`. Verified: `THRUM_MERGE_VERIFY=1 ./dev check` passed, `run_v1_showcase.py layout` passed, WP8.12 prerequisites passed, all six fixed stops and six T2 realtime motion takes passed visual review on Mac Apple (headroom two), Mac Portable SDR, and hardware Chrome SDR (0 clipped `[255, 255, 255]` SDR Sun pixels, readable night ground mean luma ~29.9, smooth dawn/dusk transitions, no Chrome distant scatter flecks), and release culling equality passed on both Mac recipes (1,351 frames each) and Chrome (6 checkpoints) on generation 1 of `3e048177f1de...`. Refreshed `examples/v1-game/tests/fixtures/showcase/exit-baseline.json` (`696d4f72dd87bc1341500b533a0da7fbcada80d6abdbd5d20c3101db2f139648` -> `bb5ede475ab143256749853930b081af85f6178c585813d304d3b863a1117d30`) with matching identity and fixed thresholds after full visual review passed; cross-row parity and all three separation controls passed. Carried WP8.6, WP8.7, WP8.13, and WP8.14 receipts forward per plan. [V1 exit record](../../../.orchestrate/evidence/SHOWCASE/V1-EXIT.md) · [Visual digest](../../../.orchestrate/evidence/SHOWCASE/WP8/final-release/visual-digest.md)
 
 - 2026-12-09 Planner ruling, from `GAME-SPLIT` WP4's diagnosis. WP8's refresh of `exit-baseline.json` at `1bd3b08c8` moved the rows' grids and left the grids `check --exit` compares (WP5.5) at the frames of 3 December, so that command fails on the closed exit. `GAME-SPLIT` WP4 refreshes them once by the launcher's refresh in the games repository, with identity, thresholds and row comparison unchanged, and records both hashes. No `SHOWCASE` item changes. [The ruling](../GAME-SPLIT/DESIGN.md#the-first-check-grids)
+
+- 2026-12-10 WP15 builder, engine `ac9c83ce7` and game `thrum-games` `cced742`.
+  - **Built.** The external forest selection loads the pinned package on both targets.
+    - The native Mac reads it from disk for an offline T2 capture.
+    - Hardware Chrome reads served package files plus one store server per publication.
+    - Each viewer traces its resolved manifest and loaded product hashes against its target's closure.
+  - **Engine change.** Two rules keep Ground weather receivers inside WebGPU's portable binding budget, so Chrome can draw the river's mapped water through the forest mist:
+    - The chart records are lent as storage.
+    - On portable limits, a lit receiver's products omit the Ground band.
+  - **Verified.** Both viewers resolved the pin `97fa0d8e…`. Each loaded exactly its 603-product closure. 440 products are identical, and 163 differ only by the declared `apple-astc`/`portable` texture profile, with none unexplained. The game gate tests pass. Evidence: [run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md).
+  - **Not passed.** WP15.1 and WP15.2 stay open, because the walk does not look like a shipped high-end forest:
+    - Mac and Chrome draw different skies at the same committed 17.1 h Sun.
+    - The bank floor reads as bare ground.
+    - The riffle shows no white water.
+    - The crowns are flat teal.
+  - **Probably true, not verified.** The sky mismatch sits in the native forest's cloud or air path rather than the clock, because both report 17.1 h. Details: [the handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md).
