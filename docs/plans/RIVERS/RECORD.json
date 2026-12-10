@@ -1867,6 +1867,33 @@
         "by": "plan",
         "task": "Main check gpu-tests repeatedly flakes on water-scene::river_controls_gpu river_controls_preserve_pipelines_resources_an",
         "at": "2026-12-10T02:25:34Z"
+      },
+      "ready_for_review": {
+        "commit": "7b3177efb589a67070ebde23f21e4f89912d05c9",
+        "checked": "aaa14e14c89f32c639c281c116cc4b4f6c0cb629",
+        "at": "2026-12-10T06:00:15Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 10355,
+          "cached": 1773897,
+          "output": 2659,
+          "cost_usd": 7.138324,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 10355,
+          "cached": 1773897,
+          "output": 2659,
+          "cost_usd": 7.138324,
+          "turns": 3
+        }
       }
     }
   },

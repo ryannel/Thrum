@@ -720,7 +720,7 @@
     {
       "id": "WP15",
       "name": "The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The same proof of WP7.1's live controls at a small fraction of the work: about two seconds alone, the plan's target for a fast test, and far inside the hourly check's 60 s guard on a busy Mac. The guard itself is not raised.",
       "items": [
         {
