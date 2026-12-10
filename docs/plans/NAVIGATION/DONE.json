@@ -704,7 +704,7 @@
         },
         {
           "id": "WP7.13",
-          "statement": "A nav gate's lock, its state and its leaf follow the design, on the level of WP7.5. A rule that changes a gate's lock number raises that gate's generation; a held path found under a filter that held the old number and does not hold the new one reports stale, and a new search goes the long way round; one whose filter holds the new number is not stale. A rule reads each gate's kind, its lock number, whether it is open and its generation, each equal to what was last set, and the lock number is in the encoded nav state and restored by a rewind. With a solid box standing wholly inside a gate's box, on a layer the nav agent reads, every tile's bytes and identity equal those of the same level without that box; adding it, removing it and moving it within the gate's box change no tile's generation and make no tile answer as absent; and the same box moved so that it reaches outside the gate's box changes the tiles its bounds reach, as any piece does. Guard: the gate state tests in `./dev check`.",
+          "statement": "A nav gate's lock, its state, its ground and its leaf follow mechanism 13, on the level of WP7.5 with a third doorway added, which has a long way round of its own. Across the third doorway stands the thin gate: a nav gate whose box is thinner than one cell along the passage, as wide and as tall as the doorway, with its lower face on the floor. Lock and state: with a gate shut, a rule that changes its lock number raises that gate's generation; a held path found under a filter that held the old number and does not hold the new one reports stale, and a new search goes the long way round; one whose filter holds the new number is not stale. With the gate open, a change of lock number makes no held path stale. A rule reads each gate's kind, its lock number, whether it is open and its generation, each equal to what was last set, and the lock number is in the encoded nav state and restored by a rewind. The thin gate's ground: the mesh has polygons of the thin gate's own; with it shut the default filter's path goes the long way round, and with that way walled off reachable is false; a filter that may open gates gives a path across it, and a route under that filter gives Nav gate naming it at the gate stop. The leaf: a solid box on a layer the nav agent reads, whose bounds equal the thin gate's box face for face, is its leaf. With that box standing, every tile's bytes and identity equal those of the same level without it, adding it and removing it change no tile's generation and make no tile answer as absent, and each answer above about the thin gate's ground is the same as without it. A smaller solid box wholly inside the first gate's box is that gate's leaf in the same way, and moving it within the gate's box changes no tile's generation either. Each of the two boxes, moved so that one face lies outside its gate's box, changes the tiles its bounds reach, as any piece does. Guard: the gate state tests in `./dev check`.",
           "check": "rg -q 'mod gate_state;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^gate_state::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-nav/",
@@ -1455,6 +1455,28 @@
           "id": "WP6.8",
           "statement": "Routes, nav areas, the query filter, nav gates and the nearest point's ground hold on a 2D level of two rooms joined by a doorway with a nav gate across it, a strip of ground an area box marks, a road of fixed collision on a layer the nav agent maps to an area and is not blocked by, and a long way round. A character that holds a route and is moved towards each Corner reaches its goal, with Searching on the tick the route is set and Arrived within the arrival distance. Under a filter whose multiplier makes the strip cost more than the way round the path goes round, and under one that refuses the strip's area no path crosses it. A filter that makes the road cost less than plain ground gives a path along the road where the default filter's path leaves it. The nearest point to a position over plain ground gives area 0 and no gate; over the strip, the box's area; over the road, the mapped area; over the nav gate's ground, that gate, open or shut, with the area that ground has without the gate; and a position with no nearest point gives none of them. With the gate shut, the default filter's path goes round, a filter that may open gates crosses it, and the route gives Nav gate once the character stands at the gate stop and the next Corner once the gate is open. Opening and shutting the gate changes no tile's bytes or generation. Guard: the 2D route tests in `./dev check`.",
           "check": "rg -q 'mod flat_routes;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^flat_routes::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-nav/",
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-sim2d/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.9",
+          "statement": "A nav gate's lock and its leaf hold in a 2D level, on the level of WP6.8. With the gate shut, a rule that changes its lock number raises the gate's generation; a held path found under a filter that held the old number and does not hold the new one reports stale, and a new search goes the long way round; one whose filter holds the new number is not stale. With the gate open, a change of lock number makes no held path stale. The lock number a rule reads equals what was last set, is in the encoded nav state and is restored by a rewind. A solid box on a layer that blocks the nav agent, whose bounds equal the gate's rectangle side for side, is its leaf: with it in SIM-2D's fixed collision every tile's bytes and identity equal those of the same level without it; adding it and removing it, each of which replaces SIM-2D's fixed collision, change no tile's generation and make no tile answer as absent; and with it standing and the gate shut the default filter's path goes round, a filter that may open gates gives a path across the gate's ground, and the nearest point over that ground gives the gate. A smaller solid circle wholly inside the gate's rectangle is its leaf in the same way, and moving it within the rectangle changes no tile's generation. Each of the two shapes, moved so that its bounds reach outside the rectangle, changes the tiles its bounds reach, and the box left standing in the doorway with the gate removed closes the doorway to every filter. Guard: the 2D gate state tests in `./dev check`.",
+          "check": "rg -q 'mod flat_gate_state;' crates/thrum-nav/tests/it.rs && cargo nextest run --locked --offline -p thrum-nav --test it -E 'test(/^flat_gate_state::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-nav/",
             "crates/thrum-sim3d/",

@@ -39,8 +39,8 @@ gives and whose crowds stay on walkable ground. FAUNA's herd, as the first scene
 
 **What exists.** [SIM-3D](../SIM-3D/DESIGN.md) gives fixed collision built from a level's pieces (models' triangles,
 a terrain's heights and boxes), the height of the ground, and a kinematic move with a step height and a slope
-limit, all in [the rules profile](../SIM-2D/DESIGN.md#mechanisms). Opening a gate rebuilds only the gate. Nothing
-answers "is there a way from here to there".
+limit, all in [the rules profile](../SIM-2D/DESIGN.md#mechanisms). When a rule opens a gate piece, SIM-3D
+rebuilds that piece alone. Nothing answers "is there a way from here to there".
 
 **Commissioned.** The mechanisms below, in three places:
 
@@ -421,17 +421,21 @@ the start of a tile's build differs, because there is one layer and no height.
   question by a tolerance that grows with the level's largest coordinate. So the tile input is made as in
   mechanism 2: only the shapes whose own bounds reach the padded bounds, tested with no tolerance, in an order
   that depends on each shape's kind and numbers alone and never on the index's order or the shape's place in
-  the list. The build marks the cells those shapes cover on a flat grid whose cell is the same fixed fraction
-  of the radius as in 3D. Steps 3 to 5 of mechanism 2 then run as they are. SIM-2D does not change.
+  the list. A shape that is a nav gate's leaf is left out of it, as below. The build marks the cells those
+  shapes cover on a flat grid whose cell is the same fixed fraction of the radius as in 3D. Steps 3 to 5 of mechanism 2 then run as they are. SIM-2D does not change.
 - **Agreement with SIM-2D.** Each leg of a returned path, swept through SIM-2D's fixed collision as a circle of
   the nav agent's radius less one cell, touches nothing.
 - **Nearest point** looks no further than the body's width, twice the radius, from the position asked.
-- **A level that changes.** SIM-2D's fixed collision is replaced whole when a gate changes. The host names the
-  shapes that changed, and the tiles whose padded bounds their bounds reach get a new generation, as in
-  mechanism 4.
+- **A level that changes.** SIM-2D's fixed collision is replaced whole when a piece of the level changes. The
+  host names the shapes that changed, and the tiles whose padded bounds their bounds reach get a new
+  generation, as in mechanism 4. The exception is mechanism 4's too: a shape whose bounds lie inside a nav
+  gate's rectangle is that gate's leaf. It is in no tile's input, and adding, removing or moving it there
+  gives no tile a new generation, though SIM-2D's collision was replaced to hold it. A nav gate's own state,
+  open, shut or its lock, replaces no collision.
 
 Routes, nav areas, the query filter and nav gates (mechanisms 11 to 13) hold in a 2D level as they stand. An
-area box and a gate's box are rectangles in the plane, a 2D nav agent may map a layer of fixed collision that
+area box and a gate's box are rectangles in the plane, a gate's ground is the cells its rectangle reaches and
+its leaf is judged by a shape's bounds against that rectangle, both as mechanism 13 says, a 2D nav agent may map a layer of fixed collision that
 does not block it to an area, and a route's next step has the same six answers. The ground under a shape on a
 mapped layer has that area, as the ground on a mapped layer has in 3D, and the nearest point says its ground's
 nav area and nav gate as mechanism 5's does.
@@ -537,10 +541,18 @@ A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
 - **Declaring.** A scene, or a rule, adds a gate to the level as a box across a passage, with a kind of the
   game's and a lock number, where 0 means no lock. The kind says what sort of gate it is, for the routine a game
   runs at it, and the lock number is what a filter must hold to pass it shut: they are two things, and a
-  boarded door and a cellar door may share a lock or a kind. The ground inside the box becomes polygons of the gate's
+  boarded door and a cellar door may share a lock or a kind. The box lies along the level's axes, given by a
+  centre and a size. The ground inside the box becomes polygons of the gate's
   own, so its box is in the tile input and a tile's bytes change only when a gate is added, moved or removed.
   Those polygons keep the nav area their ground has without the gate, so a doorway on a road still costs as
   road, and the nearest point there gives both the gate and that area.
+- **The gate's ground.** The box marks ground by its outline on the ground, however thin the box is. Every
+  cell that outline reaches, by however little, is the gate's where the cell's walkable surface lies between
+  the box's lower face less the step height and its upper face, both ends counted. So a box thinner than a
+  cell marks a strip at least one cell thick, and a box whose lower face lies on the floor, or a little above
+  or below it, marks that floor. The build never drops a gate's ground for being small or thin, as it may drop
+  a speck of plain ground. Where the box spans a passage from wall to wall, no path gets from one side of it
+  to the other through that passage without crossing a polygon of the gate's.
 - **State.** A gate is open or shut, and has its lock number. A rule sets either while the game runs, so a
   door is locked for the night and a doorway is boarded up, and a rule reads both, with the gate's kind. Whether
   each gate is open and its lock number, with a generation that
@@ -553,7 +565,11 @@ A **nav gate** is a doorway whose state is nav state and never rebuilds a tile.
   says it may open gates, at the added cost the filter gives, and a locked one only when the filter also holds
   its lock number. So a guard plans through the doors he will open, a captain through the locked one, and a
   thief through neither.
-- **A leaf changes no tile.** Collision that lies wholly inside a gate's box is the gate's **leaf**. It is left
+- **A leaf changes no tile.** Collision that lies wholly inside a gate's box is the gate's **leaf**. Inside is
+  judged by the primitive's own bounds against the box as they are, with no tolerance, in the profile's
+  numbers, and a face that lies on the box's face is inside. So a solid box whose bounds equal the gate's box
+  is its leaf, which is the game SDK's door: one collider, with the nav gate across that collider's bounds. A
+  leaf is left
   out of every tile's input, whatever layer it is on, and adding, removing or moving it there gives no tile a
   new generation. The gate's own polygons stand for that ground, and the gate's state says whether it can be
   crossed. So a door's leaf may stand on the same layer as the walls, where it stops a body, a ray and a thrown
@@ -696,7 +712,7 @@ list](../ARCHITECTURE.md#the-third-dogfood-round) has the whole round on one pag
 |---|---|---|
 | A gate's lock number is state a rule sets while the game runs, and a rule reads a gate's kind, lock and whether it is open | [13](#13-nav-gates) | H3, T11, S1 |
 | A gate's kind and its lock number are said to be two things | [13](#13-nav-gates) | H3, S9 |
-| Collision wholly inside a gate's box is its leaf and changes no tile, so the game SDK can make a door one solid entity that is also the gate | [13](#13-nav-gates) | S1, C6, H3, T11, and S8 of the second round. Four of six |
+| Collision wholly inside a gate's box is its leaf and changes no tile, so the game SDK can make a door one solid entity that is also the gate. A box equal to the gate's box is inside it, and a gate's box marks the ground under it however thin it is, in 3D and in 2D | [13](#13-nav-gates), [10](#10-2d-levels) | S1, C6, H3, T11, and S8 of the second round. Four of six |
 
 **Left out or left for later**, each with the reason.
 
