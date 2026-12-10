@@ -145,9 +145,6 @@ fn accepted_lake_stage_updates_the_weather_surface_at_a_held_tick() {
             let water = map.sample(lake).expect("water row").row.level;
             let [height, _, shore] = current.sample(lake);
             assert!((height - water).abs() < 1e-6 && shore > 0.0);
-            eprintln!(
-                "Metal held tick 0, lake stage {stage:.2}, water {water:.2}, Ground {height:.2}, shore {shore:.2}"
-            );
             SkyGame::apply(&mut fixture.host, edits).expect("replay frame request");
             assert!(std::sync::Arc::ptr_eq(
                 &current,
