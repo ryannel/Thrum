@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/CLOUDS/design-review.md",
-    "commit": "46b004ebf7e75d14e84388443db3419918e1164f",
-    "hash": "f8f49fc156666ad188d4d204b1f3b3bc4d6dd75a79d5636e806e5e8b95685673",
+    "commit": "180dba06453716a22f4347efaf7fde060eab443f",
+    "hash": "880870fe70a8286ce2e4652089b11898725395fc4bed77d6301234efbcff122b",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,13 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 76543,
-      "cached": 686002,
-      "output": 7151,
-      "cost_usd": 0.89246,
+      "input": 61435,
+      "cached": 430760,
+      "output": 9264,
+      "cost_usd": 0.76284,
       "turns": 1
     },
-    "at": "2026-12-10T07:28:24Z"
+    "at": "2026-12-10T19:36:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -6482,6 +6482,29 @@
         "WP43",
         "WP44"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/CLOUDS/design-review-65.md",
+      "commit": "46b004ebf7e75d14e84388443db3419918e1164f",
+      "hash": "f8f49fc156666ad188d4d204b1f3b3bc4d6dd75a79d5636e806e5e8b95685673",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 76543,
+        "cached": 686002,
+        "output": 7151,
+        "cost_usd": 0.89246,
+        "turns": 1
+      },
+      "at": "2026-12-10T07:28:24Z"
     }
   ],
   "decisions": [
