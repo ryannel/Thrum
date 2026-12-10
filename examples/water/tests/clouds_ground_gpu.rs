@@ -2,80 +2,138 @@
 #[cfg(target_os = "macos")]
 mod support;
 
+// One device case for both Ground weather island proofs, which share the cooked island.
 thrum_test_support::macos_gpu_test! {
+fn the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage() {
+    support::island::with_cooked_island(
+        "the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage",
+        || {
+            the_advected_water_row_keeps_the_island_shore_in_world_space();
+            accepted_lake_stage_updates_the_weather_surface_at_a_held_tick();
+        },
+    );
+}
+}
+
+#[cfg(target_os = "macos")]
 fn the_advected_water_row_keeps_the_island_shore_in_world_space() {
     use support::Fixture;
     use thrum_cloud_model::{Density, Field};
     use water_scene::{clouds::Selection, island::Wind};
 
-    support::island::with_cooked_island("the_advected_water_row_keeps_the_island_shore_in_world_space", || {
-    let Some(gpu) = thrum_test_support::gpu("sea fog stops", Some(wgpu::Backend::Metal)) else { return };
-    let Some(selection) = Selection::from_query("?clouds=sea-fog&bank-view=inside&weather-speed=8&cloud-height=40") else {
-        panic!("sea fog selection");
-    };
-    let scene = selection.build(false, true).expect("island Ground scene");
-    let ground = scene.ground().expect("same CPU and GPU ground");
-    let tap = scene.weather.expect("Ground weather");
-    let map = water_scene::island::map(Wind::Trade).expect("rendered island map");
-    let bed = map.bed();
-    let (origin, spacing, size) = bed.lattice();
-    assert_eq!(ground.surface.grid(), (origin, size, spacing));
-    let [wet, dry] = [[-250.0, 0.0], [50.0, 40.0]];
-    let [wet_node, dry_node] = [wet, dry].map(|point| ground.surface.sample(point));
-    assert!(wet_node[2] > 0.0 && dry_node[2] < -ground.fog.shore_margin());
-    let mut state = selection.state(Some(&ground)).expect("weather state");
-    let (config, types) = model();
-    let field = Field::new(39, config, types).expect("valid probe field");
-    for tick in 1..=45 {
-        state.step(tick, 1.0).expect("weather tick");
-        let inland = [dry[0], dry_node[0] + 4.0, dry[1]];
-        assert_eq!(ground.fog.density(&ground.surface, &field, inland, &state, Density::Uneroded).to_bits(), 0.0_f64.to_bits());
-        if (20..=23).contains(&tick) {
-            let water = [wet[0], wet_node[0] + 4.0, wet[1]];
-            assert!(ground.fog.density(&ground.surface, &field, water, &state, Density::Uneroded) > 0.0);
+    {
+        let Some(gpu) = thrum_test_support::gpu("sea fog stops", Some(wgpu::Backend::Metal)) else {
+            return;
+        };
+        let Some(selection) = Selection::from_query(
+            "?clouds=sea-fog&bank-view=inside&weather-speed=8&cloud-height=40",
+        ) else {
+            panic!("sea fog selection");
+        };
+        let scene = selection.build(false, true).expect("island Ground scene");
+        let ground = scene.ground().expect("same CPU and GPU ground");
+        let tap = scene.weather.expect("Ground weather");
+        let map = water_scene::island::map(Wind::Trade).expect("rendered island map");
+        let bed = map.bed();
+        let (origin, spacing, size) = bed.lattice();
+        assert_eq!(ground.surface.grid(), (origin, size, spacing));
+        let [wet, dry] = [[-250.0, 0.0], [50.0, 40.0]];
+        let [wet_node, dry_node] = [wet, dry].map(|point| ground.surface.sample(point));
+        assert!(wet_node[2] > 0.0 && dry_node[2] < -ground.fog.shore_margin());
+        let mut state = selection.state(Some(&ground)).expect("weather state");
+        let (config, types) = model();
+        let field = Field::new(39, config, types).expect("valid probe field");
+        for tick in 1..=45 {
+            state.step(tick, 1.0).expect("weather tick");
+            let inland = [dry[0], dry_node[0] + 4.0, dry[1]];
+            assert_eq!(
+                ground
+                    .fog
+                    .density(&ground.surface, &field, inland, &state, Density::Uneroded)
+                    .to_bits(),
+                0.0_f64.to_bits()
+            );
+            if (20..=23).contains(&tick) {
+                let water = [wet[0], wet_node[0] + 4.0, wet[1]];
+                assert!(
+                    ground
+                        .fog
+                        .density(&ground.surface, &field, water, &state, Density::Uneroded)
+                        > 0.0
+                );
+            }
         }
+        let extent = [64, 36];
+        let depth = support::depth::DepthTap::default();
+        let game = scene
+            .game
+            .with_contribution(Box::new(depth.contribution(extent)), || {
+                thrum_app::sky::ContentStatus::Drawn(1)
+            });
+        let mut scene = Fixture::from_game(&gpu, extent, game, scene.report);
+        scene.warm_cooked();
+        scene.frame_without_timings(0.2);
+        let products = tap
+            .ground_condensate_products()
+            .expect("ground-band and near medium");
+        let coefficients = thrum_test_support::readback::texture(
+            &scene.device,
+            &scene.queue,
+            &products.medium.coefficients,
+            thrum_test_support::readback::Mip::level(0),
+            ..,
+        );
+        assert!(
+            coefficients
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .any(|pixel| support::half_value(u16::from_le_bytes([pixel[0], pixel[1]])) > 0.0)
+        );
+        let sky = tap.sky_products().expect("submitted Ground layer");
+        assert_eq!(sky.fresh_front.size().depth_or_array_layers, 4);
+        assert_stops(&scene, &sky, &depth.read(&scene), selection);
     }
-    let extent = [64, 36];
-    let depth = support::depth::DepthTap::default();
-    let game = scene.game.with_contribution(Box::new(depth.contribution(extent)),
-        || thrum_app::sky::ContentStatus::Drawn(1));
-    let mut scene = Fixture::from_game(&gpu, extent, game, scene.report);
-    scene.warm_cooked();
-    scene.frame_without_timings(0.2);
-    let products = tap.ground_condensate_products().expect("ground-band and near medium");
-    let coefficients = thrum_test_support::readback::texture(&scene.device, &scene.queue,
-        &products.medium.coefficients, thrum_test_support::readback::Mip::level(0), ..);
-    assert!(coefficients.as_chunks::<8>().0.iter().any(|pixel|
-        support::half_value(u16::from_le_bytes([pixel[0], pixel[1]])) > 0.0));
-    let sky = tap.sky_products().expect("submitted Ground layer");
-    assert_eq!(sky.fresh_front.size().depth_or_array_layers, 4);
-    assert_stops(&scene, &sky, &depth.read(&scene), selection);
-    });
-}
 }
 
-thrum_test_support::macos_gpu_test! {
+#[cfg(target_os = "macos")]
 fn accepted_lake_stage_updates_the_weather_surface_at_a_held_tick() {
     use support::Fixture;
     use thrum_app::{Game, sky::SkyGame};
     use water_scene::{clouds::Selection, island::Wind};
 
-    support::island::with_cooked_island("accepted_lake_stage_updates_the_weather_surface_at_a_held_tick", || {
-        let Some(gpu) = thrum_test_support::gpu("lake stage and weather", Some(wgpu::Backend::Metal)) else { return };
+    {
+        let Some(gpu) =
+            thrum_test_support::gpu("lake stage and weather", Some(wgpu::Backend::Metal))
+        else {
+            return;
+        };
         let selection = Selection::from_query("?clouds=dawn-mist").expect("dawn mist");
         let scene = selection.build(false, true).expect("lake scene");
         let weather = scene.weather.expect("live Ground");
         let mut fixture = Fixture::from_game(&gpu, [64, 36], scene.game, scene.report);
         let mut map = water_scene::island::map(Wind::Trade).expect("island water authority");
         let original = weather.ground_surface().expect("initial surface");
-        let edits = [(0.0, "{}"), (0.35, r#"{"lake.stage":0.35}"#),
-            (1.0, r#"{"lake.stage":1.0}"#), (0.0, r#"{"lake.stage":0.0}"#)].map(|(stage, json)| {
-                let report = fixture.game.controls_mut().apply_file(json).expect("controls");
-                assert!(report.problems.is_empty(), "{report}");
-                let (edits, _) = fixture.game.take_edits();
-                assert!(std::sync::Arc::ptr_eq(&original, &weather.ground_surface().expect("still published")));
-                (stage, edits)
-            });
+        let edits = [
+            (0.0, "{}"),
+            (0.35, r#"{"lake.stage":0.35}"#),
+            (1.0, r#"{"lake.stage":1.0}"#),
+            (0.0, r#"{"lake.stage":0.0}"#),
+        ]
+        .map(|(stage, json)| {
+            let report = fixture
+                .game
+                .controls_mut()
+                .apply_file(json)
+                .expect("controls");
+            assert!(report.problems.is_empty(), "{report}");
+            let (edits, _) = fixture.game.take_edits();
+            assert!(std::sync::Arc::ptr_eq(
+                &original,
+                &weather.ground_surface().expect("still published")
+            ));
+            (stage, edits)
+        });
         // Every request applies its own accepted slider snapshot, even though
         // the window has already accepted a newer value before these frames.
         for (stage, edits) in edits {
@@ -87,12 +145,16 @@ fn accepted_lake_stage_updates_the_weather_surface_at_a_held_tick() {
             let water = map.sample(lake).expect("water row").row.level;
             let [height, _, shore] = current.sample(lake);
             assert!((height - water).abs() < 1e-6 && shore > 0.0);
-            eprintln!("Metal held tick 0, lake stage {stage:.2}, water {water:.2}, Ground {height:.2}, shore {shore:.2}");
+            eprintln!(
+                "Metal held tick 0, lake stage {stage:.2}, water {water:.2}, Ground {height:.2}, shore {shore:.2}"
+            );
             SkyGame::apply(&mut fixture.host, edits).expect("replay frame request");
-            assert!(std::sync::Arc::ptr_eq(&current, &weather.ground_surface().expect("unchanged surface")));
+            assert!(std::sync::Arc::ptr_eq(
+                &current,
+                &weather.ground_surface().expect("unchanged surface")
+            ));
         }
-    });
-}
+    }
 }
 
 #[cfg(target_os = "macos")]

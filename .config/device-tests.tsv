@@ -1343,6 +1343,7 @@ thrum-render	atmosphere::tests::portable_lut_graph_renders_live_sun_and_rejects_
 thrum-render	atmosphere::tests::sample_admission_and_direct_transport_have_physical_limits	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/tests.rs
 thrum-render	binding::tests::a_device_accepts_a_layout_of_every_portable_kind	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs
 thrum-render	binding::tests::each_constructor_gives_the_literal_it_replaces	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs
+thrum-render	binding::tests::stage_bindings_count_each_stage_an_entry_is_visible_in	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs
 thrum-render	capabilities::ambient_occlusion_selection::resolves_one_method_at_the_requested_radius	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities.rs
 thrum-render	capabilities::hardware::tests::required_and_preferred_missing_features_or_limits	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/hardware.rs
 thrum-render	capabilities::recipe::tests::recipe_requires_known_backend_facts_and_explicit_request	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/recipe.rs
@@ -2699,8 +2700,7 @@ water-scene::channel_gpu	post_foams_downstream_and_a_float_reaches_the_sea	devic
 water-scene::channel_gpu	submitted_channel_depth_follows_the_chart_and_both_joins	device	workspace	examples/water/tests/channel_gpu.rs
 water-scene::cloud_shade_gpu	cloud_factor_is_linear_in_direct_sun_and_keeps_sky_light	device	workspace	examples/water/tests/cloud_shade_gpu.rs
 water-scene::cloud_shade_gpu	the_foam_residual_at_half_sun_keeps_its_sky_term	device	workspace	examples/water/tests/cloud_shade_gpu.rs
-water-scene::clouds_ground_gpu	accepted_lake_stage_updates_the_weather_surface_at_a_held_tick	device	workspace	examples/water/tests/clouds_ground_gpu.rs
-water-scene::clouds_ground_gpu	the_advected_water_row_keeps_the_island_shore_in_world_space	device	workspace	examples/water/tests/clouds_ground_gpu.rs
+water-scene::clouds_ground_gpu	the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage	device	workspace	examples/water/tests/clouds_ground_gpu.rs
 water-scene::clouds_sea_gpu	capture_selected_water_weather	device	target:script/cloud_cost.py	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_sea_gpu	capture_selected_water_weather	cpu	workspace	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_sea_gpu	sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport	device	workspace	examples/water/tests/clouds_sea_gpu.rs
