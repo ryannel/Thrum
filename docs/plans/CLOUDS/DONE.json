@@ -2382,7 +2382,7 @@
     {
       "id": "WP29",
       "name": "The stable, detailed valley sky runs at gameplay cost",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Apply the existing fair-weather 1.00 ms cloud and 8.33 ms frame budgets.",
       "items": [
@@ -2408,7 +2408,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP29 needs structural renderer work (sparse surface trace, cheaper far density) that a fresh session should take on from `.orchestrate/evidence/CLOUDS/WP29-handoff.md` and checkpoint a30d55a6e.",
+        "work": {
+          "commit": "a30d55a6ec289d1ff0074cb99a9012d9a664c898",
+          "branch": "build/clouds-f5beb8d3",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP29-handoff.md"
+      }
     },
     {
       "id": "WP30",
