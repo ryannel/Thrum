@@ -1165,12 +1165,12 @@
       "ends_stretch": true
     },
     "WP15": {
-      "definitions": "6736b2a5342b0b6b4c387f6078cdce22a7baa0b8984353fca3963c8b03ba900f",
+      "definitions": "720e06303ec0a9e50ba22a591e808a064bfa9c5e5671be2e4b9f7319bb888fed",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
-        "at": "2026-12-05T08:34:41Z"
+        "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
+        "at": "2026-12-10T22:29:29Z"
       }
     },
     "WP16": {
@@ -1394,11 +1394,15 @@
     {
       "task": "Unblock SHOWCASE WP18 per .orchestrate/evidence/SHOWCASE/WP18-handoff.md. WP18.2 names standing film, which the forest never declares and which never fitted portable limits under Ground weather (17 sampled textures without the band). Reword WP18.2 to the river the forest declares (mapped, mirror, caustics and foam), keeping its existing check. Record freeing a water sampled texture for standing film as a WATERS concern, not WP18's.",
       "at": "2026-12-10T18:51:13Z"
+    },
+    {
+      "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river solve that can produce white water at the riffle, TERRAIN bank and cliff materials, and FOREST-ASSETS continuous ground cover and better close-up tree crowns before the walk can reach the bar. The builder's handoff, .orchestrate/evidence/SHOWCASE/WP15-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/showcase-94b2264e at 2aaf55ede394, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP15: builder: <where the plan provides it>`.",
+      "at": "2026-12-10T22:29:29Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T18:51:13Z"
+    "at": "2026-12-10T22:29:29Z"
   },
   "design_history": [
     {

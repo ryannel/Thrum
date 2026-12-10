@@ -21,7 +21,11 @@
       "cost_usd": 0.474204,
       "turns": 1
     },
-    "at": "2026-12-10T08:19:28Z"
+    "at": "2026-12-10T08:19:28Z",
+    "items_owed": [
+      "WP7",
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -610,6 +614,24 @@
         "at": "2026-12-10T05:50:28Z"
       },
       "ends_stretch": true
+    },
+    "WP7": {
+      "definitions": "f5b84009a62c1a436296a3b0750885087a13ae8960f37e0393b76a97bb9cb641",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
+        "at": "2026-12-10T22:29:29Z"
+      }
+    },
+    "WP8": {
+      "definitions": "34d3101079882a7fc0de76dc7aa10446a2b00a6c00803023991c14f983be2640",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
+        "at": "2026-12-10T22:29:29Z"
+      }
     }
   },
   "tasks": [
@@ -652,11 +674,15 @@
     {
       "task": "Plan the next work packages of module FAUNA, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it\n\nA planner limited to FAUNA stopped. The end of its report:\nit.\n- **WP3's dependencies are out of date.** The plan note lists NAVIGATION WP2, NPC WP3 to WP5 and ANIMATION WP2. It also needs ANIMATION WP8 (the drink as an activity, the perched bird's held support) and the new FOREST-ASSETS package; NPC WP3 already brings NAVIGATION WP2 and WP7.\n- **The module list needs the same change.** FAUNA's `Needs` cell in the table and its row in the forest interfaces table still describe the old boundary.\n- **The bird stays on activity clips.** ANIMATION WP5 (flap, glide and bank from flight) is \"on request\", so the flock plays flap and glide as activities unless WP5 is pulled in.\n- **No earlier answers to plan against.** The settings have no `References:` line and FAUNA's record holds no User Feedback. The only standing choice is the assumption that a deer and a bird are the forest's first animals.\n- **`DESIGN.md` must be rewritten in the same pass.** After WP3, FAUNA keeps only the species, the day's activities, the herd and flock make-up, and where the bank spots, perches and cover are. The skeletal path sections move to ANIMATION, and the WP2 scene code WP3 retires is the waypoint rule, `LimbReach` use and `FaunaFeed` in `examples/v1-game/src/fauna.rs`.\n\nBLOCKED: needs FOREST-ASSETS's files \u2014 a new FOREST-ASSETS work package delivering the deer's second travelling gait, named hooves and activity clips (and the hawk's activity clips) as listed above, for FAUNA WP3 to depend on; FAUNA WP3 also still waits for the owner's approval of track 10.",
       "at": "2026-12-10T05:50:28Z"
+    },
+    {
+      "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river solve that can produce white water at the riffle, TERRAIN bank and cliff materials, and FOREST-ASSETS continuous ground cover and better close-up tree crowns before the walk can reach the bar. The builder's handoff, .orchestrate/evidence/SHOWCASE/WP15-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/showcase-94b2264e at 2aaf55ede394, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP15: builder: <where the plan provides it>`.",
+      "at": "2026-12-10T22:29:29Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T05:50:28Z"
+    "at": "2026-12-10T22:29:29Z"
   },
   "design_history": [
     {
