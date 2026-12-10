@@ -36,4 +36,6 @@ realtime submissions at 1280×720 (`TAKES` in `src/inspection.rs`), then
 `scripts/check_mirror_browser.mjs --case clearing` for the same takes in Chrome. Use
 `scripts/animation_cost.py capture WP1 --binary … --store …` under the shared GPU lock for the
 near and far cost pair. The cost mode isolates the same lit main-view draw in one timestamped
-render pass, so it is a tripwire, not the cost of the ordinary fused pass.
+render pass, so it is a tripwire, not the cost of the ordinary fused pass. Its FAUNA side is the
+clearing built at FAUNA's last change, whose own recorded pairs `scripts/fauna_animation_cost.py`
+still checks.
