@@ -4803,6 +4803,39 @@
         "by": "plan",
         "task": "The main-branch check long-tests fails since commit 44775c8737ca (GAME-SDK WP31: ignore unauthoritative guest in-game pa",
         "at": "2026-12-10T12:56:24Z"
+      },
+      "ready_for_review": {
+        "commit": "44d012cd7d5d0cacbb2de78f0fd56f5aec7bf723",
+        "checked": "44d012cd7d5d0cacbb2de78f0fd56f5aec7bf723",
+        "at": "2026-12-10T13:51:50Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 2652,
+          "cached": 108928,
+          "output": 723,
+          "cost_usd": 0.57467,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 2652,
+          "cached": 108928,
+          "output": 723,
+          "cost_usd": 0.57467,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "44d012cd7d5d0cacbb2de78f0fd56f5aec7bf723",
+        "checked": "44d012cd7d5d0cacbb2de78f0fd56f5aec7bf723",
+        "at": "2026-12-10T13:51:50Z"
       }
     }
   },

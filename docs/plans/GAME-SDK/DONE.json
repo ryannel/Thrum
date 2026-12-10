@@ -1741,7 +1741,7 @@
     {
       "id": "WP43",
       "name": "The guest's in-game panel test passes with a screen built in",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "The scheduled long-tests check passes as it did at 77281026a381, and WP31's match authority rehearsals pass as WP31 left them.",
       "items": [
         {
