@@ -735,3 +735,15 @@
   `gpu-tests` about one run in three until it merges. Seen and not planned here: `governor_gpu
   water_governor_steps_down_and_recovers_without_changing_queries` timed out in three of the same runs, and
   `thrum-water`'s `surf_gpu::cache_first_frame` in two.
+
+- 2026-12-10 WP15 built (account: `.orchestrate/evidence/RIVERS/WP15/phase-account.md`). Verified on M3 Max
+  Metal: the old case's time went to `game.prepare` compiling the full river selection's 62 pipelines through
+  Metal's compiler service, whose cache misses on every fresh test build: 0.27 s warm, 18 to 70 s cold beside
+  other work, while everything else took about 2 s. The case now runs the selection's own controls
+  (`selection_game`, shared with every river scene) over `river::build_controls_world`: the solved stream, lake and
+  sea with flow bands, foam and queries, and no cook, child process, scenery, floats, caustics or underwater view.
+  It compiles 40 pipelines and takes about 1 s warm and 3.4 s cold at load average 65; all eight groups of
+  WP15.1's assertions are unchanged. The world keeps the island bed and both solved files: its extent cost
+  0.09 s, and the outlet river's chart is what holds the lake at 12 m. **For a planner:** every GPU test binary
+  compiles its pipelines cold on every hourly run; the cooked Metal stage path `v1-game` uses
+  (`thrum_render::capabilities::metallib::Preparation`) would remove that wait for all of them.
