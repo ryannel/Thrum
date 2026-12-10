@@ -67,8 +67,15 @@ pub(crate) struct ProductSelection<'a> {
     pub(crate) cloud: Option<&'a super::CloudPrepared>,
     pub(crate) reflection: bool,
     pub(crate) surface_sky: bool,
-    /// Bind the cloud's Ground band, when it has one.
-    pub(crate) ground_band: bool,
+    /// Whether the cloud's Ground band, when it has one, is bound.
+    pub(crate) ground_band: GroundBand,
+}
+
+/// A receiver binds the Ground band, or omits it to fit a portable binding budget.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GroundBand {
+    Bound,
+    Omitted,
 }
 
 pub(crate) fn create(
@@ -88,7 +95,7 @@ pub(crate) fn create(
     } = selection;
     let band = cloud
         .and_then(|cloud| cloud.band.as_ref())
-        .filter(|_| ground_band);
+        .filter(|_| ground_band == GroundBand::Bound);
     let visibility = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
     let buffer = |binding, bytes| binding::uniform(binding, visibility, bytes);
     let mut entries = vec![

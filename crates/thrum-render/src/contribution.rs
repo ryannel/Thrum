@@ -379,7 +379,12 @@ impl SceneSurface<'_> {
     /// `None`. Rebuild the result when this surface is replaced.
     #[must_use]
     pub fn environment_products(&self) -> Option<crate::atmosphere::EnvironmentProducts> {
-        self.environment_products_impl(None, true, false, false)
+        self.environment_products_impl(
+            None,
+            true,
+            false,
+            crate::atmosphere::products::GroundBand::Omitted,
+        )
     }
 
     /// Borrow the environment for a lit receiver such as the water surface.
@@ -393,8 +398,13 @@ impl SceneSurface<'_> {
     pub fn environment_products_with_cloud(
         &self,
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
-        let ground_band = self.limits.max_sampled_textures_per_shader_stage > 16
-            && self.limits.max_uniform_buffers_per_shader_stage > 12;
+        let ground_band = if self.limits.max_sampled_textures_per_shader_stage > 16
+            && self.limits.max_uniform_buffers_per_shader_stage > 12
+        {
+            crate::atmosphere::products::GroundBand::Bound
+        } else {
+            crate::atmosphere::products::GroundBand::Omitted
+        };
         self.environment_products_impl(self.cloud, true, true, ground_band)
     }
 
@@ -429,7 +439,12 @@ impl SceneSurface<'_> {
     /// may use the other lighting operations and the scene storage scale.
     #[must_use]
     pub fn environment_transport_products(&self) -> Option<crate::atmosphere::EnvironmentProducts> {
-        self.environment_products_impl(None, false, false, false)
+        self.environment_products_impl(
+            None,
+            false,
+            false,
+            crate::atmosphere::products::GroundBand::Omitted,
+        )
     }
 
     fn environment_products_impl(
@@ -437,7 +452,7 @@ impl SceneSurface<'_> {
         cloud: Option<&crate::atmosphere::CloudPrepared>,
         reflection: bool,
         surface_sky: bool,
-        ground_band: bool,
+        ground_band: crate::atmosphere::products::GroundBand,
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
         self.environment.map(|environment| {
             crate::atmosphere::products::create(

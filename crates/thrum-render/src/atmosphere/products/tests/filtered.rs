@@ -193,7 +193,7 @@ pub(super) fn with_exposure(
             cloud: None,
             reflection: true,
             surface_sky: false,
-            ground_band: false,
+            ground_band: super::super::GroundBand::Omitted,
         },
     )
 }
