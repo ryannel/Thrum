@@ -60,6 +60,16 @@ The shader is `underside_light` in `crates/thrum-water/src/underwater.wgsl`, whi
 work package may edit; the guard test stays as it is. WP7's dive captures
 (`examples/water/tests/river_wp7_capture.rs`) take WP14.2's sequences.
 
+## WP15 The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it
+
+`main` fails the hourly `gpu-tests` check about one run in three until this merges. Read
+[the river controls check on a small world](DESIGN.md#the-river-controls-check-on-a-small-world-wp15)
+first. The failing log is
+`.git/orchestrate/main-checks/gpu-tests/logs/20261210-004730-e359ed41a6d1-79818-723.stderr` in the main
+checkout, and `main-check gpu-tests` lists each attempt's time and load. Shared test support under
+`examples/water/tests/support/` may gain what the small world needs; leave the other tests' fixtures as
+they are.
+
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
 Parked until after the forest valley showcase ships; reopen with a fresh approach resuming from

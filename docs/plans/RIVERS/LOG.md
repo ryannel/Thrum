@@ -726,3 +726,12 @@
   gather coverage; returns zero on an empty gather). Verified on M3 Max Metal: 28/28 `lens_gpu` pass (`optical_sources.rs`
   unchanged from `91835fc77`), `./dev gpu-tests --short` and `THRUM_MERGE_VERIFY=1 ./dev check` pass, and T2 `realtime`
   dive sequences in both pools show a continuous underside free of viewport rectangles, dark voids, side bars and bands.
+
+- 2026-12-10 Main-branch check `gpu-tests` timed out at 60 s on
+  `water-scene::river_controls_gpu river_controls_preserve_pipelines_resources_and_foam` at `e359ed41a`, the
+  seventh such run of twenty since 16:00 on 9 December; alone the case takes about 5 s. A timing fault, not a
+  wrong answer: the case cooks the example's assets, re-runs itself as a child and builds the whole island to
+  test typed controls. Planned WP15 to move it to a small world without raising the guard; `main` stays red on
+  `gpu-tests` about one run in three until it merges. Seen and not planned here: `governor_gpu
+  water_governor_steps_down_and_recovers_without_changing_queries` timed out in three of the same runs, and
+  `thrum-water`'s `surf_gpu::cache_first_frame` in two.

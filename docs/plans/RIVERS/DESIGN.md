@@ -1713,3 +1713,41 @@ made them, so nothing switches at the screen's edge. Which gathered texels stand
 how the weight falls off, are the builder's, judged by WP14.2's dives. No new pass, target or view is added:
 the gather is already whole-screen while the lens is admitted, and the cost stays within
 [`WATERS`' under-water row](../WATERS/DESIGN.md#cost-account).
+
+## The river controls check on a small world (WP15)
+
+`river_controls_preserve_pipelines_resources_and_foam` in `examples/water/tests/river_controls_gpu.rs` is
+WP7.1's guard. It gives no wrong answer, but the hourly `gpu-tests` check stops it at the profile's 60 s
+guard: seven of the twenty runs between 16:00 on 9 December 2026 and `e359ed41a`. Alone it takes about
+5 s. In the check's logs it either passes in 4 s to 11 s or is still running at 60 s, with little between,
+while `river_gpu`'s cases on the same island finish in 10 s to 15 s in the same runs. So some of the time
+may be a wait that does not shrink with the work, and the first step is an account of where the time goes,
+by phase, alone and beside other work.
+
+What the test builds is far larger than its subject. It cooks every asset of the example into a fresh
+store, starts itself again as a child process, builds the whole river island (a 1056 × 768 terrain with
+both solved river files), warms the whole scene's pipelines and draws 12 frames before its first assertion.
+Its subject is the typed controls: that an edit reaches the map and the GPU body queries, and that it
+rebuilds no pipeline, replaces no water resource and resets no foam. That needs one solved reach with a
+riffle whose flow gains are above zero and a foam source, one lake, one sea, the control path the example
+itself runs, the query mailbox, the pipeline creation count and the resource report. It needs no cooked
+terrain, no second river, no fall and no particular camera.
+
+So the test moves to [the smallest world that shows its behaviour](../../../ORCHESTRATE.md#what-keeps-the-merge-tier-fast):
+the smallest solved reach, lake and sea, at the smallest extent and the fewest frames at which the eight
+groups of assertions in WP15.1 still hold, with setup made once. The controls stay the example's own:
+the same keys of `river.params.json`, applied by the code the example runs, because a test-only copy of
+the control path would prove nothing about the example. Assertions that need no device, such as the map's
+answers after an edit, may also be made on the CPU, but each of the eight stays on the device where it is
+now, since the fault it guards is an edit the GPU does not follow.
+
+It stays one device case in the same binary, since
+[the GPU test count only falls](../../../ORCHESTRATE.md#what-keeps-the-merge-tier-fast), and it stays in
+the `gpu-tests` tier. The 60 s guard and the zero retries of `.config/nextest.toml`'s `gpu-tests` profile
+are not changed, and the case is not marked long or ignored. If the account finds a wait outside this
+test, such as a lock or a device wait that other `water-scene` cases share, the test is still made small
+here, and the wait is written in [the log](LOG.md) for a planner.
+
+The measure is the time Nextest reports: 2.0 s or less alone, from
+[the plan's target](PLAN.md#open-for-the-human), and 20 s or less in a whole `./dev gpu-tests --workspace`
+run beside another builder's work, a third of the guard.
