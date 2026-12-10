@@ -631,13 +631,27 @@ pub(crate) fn split(key: &str) -> Result<(&str, &str)> {
 #[derive(Default)]
 pub(crate) struct Storage {
     pub(crate) path: Option<PathBuf>,
+    /// The browser's saves, which keep a page's local settings in one slot.
+    #[cfg(all(feature = "play", target_arch = "wasm32"))]
+    pub(crate) browser: Option<crate::save::browser::Browser>,
     written: Map<String, Json>,
     snapshots: Vec<Box<dyn Any + Send>>,
 }
 
+#[cfg(all(feature = "play", target_arch = "wasm32"))]
+const SLOT: crate::Slot = crate::Slot::new("thrum-settings");
+
 impl Storage {
-    pub(crate) fn changed(&self, entries: &[Local], screen: &ScreenState) -> bool {
+    fn kept(&self) -> bool {
+        #[cfg(all(feature = "play", target_arch = "wasm32"))]
+        if self.browser.is_some() {
+            return true;
+        }
         self.path.is_some()
+    }
+
+    pub(crate) fn changed(&self, entries: &[Local], screen: &ScreenState) -> bool {
+        self.kept()
             && (self.snapshots.len() != entries.len()
                 || entries
                     .iter()
@@ -655,6 +669,16 @@ impl Storage {
     }
 
     pub(crate) fn read(&mut self) -> Result<Map<String, Json>> {
+        #[cfg(all(feature = "play", target_arch = "wasm32"))]
+        if let Some(browser) = &self.browser {
+            return browser.read(SLOT).map_or_else(
+                || Ok(Map::new()),
+                |bytes| {
+                    serde_json::from_slice(&bytes.0)
+                        .map_err(|error| Error::invalid(SLOT.name(), error.to_string()))
+                },
+            );
+        }
         let Some(path) = &self.path else {
             return Ok(Map::new());
         };
@@ -666,10 +690,10 @@ impl Storage {
     }
 
     pub(crate) fn sync(&mut self, panel: &Panel) -> Result {
-        let Some(path) = &self.path else {
+        if !self.kept() {
             return Ok(());
-        };
-        let values = panel
+        }
+        let values: Map<String, Json> = panel
             .controls
             .specs()
             .iter()
@@ -683,7 +707,18 @@ impl Storage {
                 Some((key.to_owned(), value))
             })
             .collect();
-        if self.written != values {
+        if self.written == values {
+            return Ok(());
+        }
+        #[cfg(all(feature = "play", target_arch = "wasm32"))]
+        if let Some(browser) = &self.browser {
+            let bytes = serde_json::to_vec(&values)
+                .map_err(|error| Error::invalid(SLOT.name(), error.to_string()))?;
+            browser.enqueue(SLOT, Some(crate::save::SlotBytes(bytes)));
+            self.written = values;
+            return Ok(());
+        }
+        if let Some(path) = &self.path {
             if let Some(parent) = path
                 .parent()
                 .filter(|parent| !parent.as_os_str().is_empty())

@@ -294,9 +294,9 @@ pub(super) fn launch(mut game: Game) -> Result {
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
     let package = module.package();
-    let backend = std::env::home_dir()
-        .map(|home| home.join("Documents/Thrum").join(package))
-        .map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
+    let folder = std::env::home_dir().map(|home| home.join("Documents/Thrum").join(package));
+    let settings = folder.as_ref().map(|folder| folder.join("settings.json"));
+    let backend = folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     game.description.save_setup.backend = backend;
 
     let mut game = if options.entry_out.is_some() {
@@ -311,6 +311,9 @@ pub(super) fn launch(mut game: Game) -> Result {
         game.test()?
     };
     assets.verify(&game)?;
+    if let Some(path) = settings {
+        game.use_settings_file(path)?;
+    }
     game.screen.input.touch.visible = true;
 
     #[cfg(feature = "dev")]

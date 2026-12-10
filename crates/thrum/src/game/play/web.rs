@@ -85,7 +85,8 @@ pub(super) fn launch(game: Game) -> Result {
             }
             assets.verify(&game).map_err(js)?;
             if let Some(browser) = bindings {
-                game.use_bindings_browser(browser);
+                game.use_bindings_browser(browser.clone());
+                game.use_settings_browser(browser).map_err(js)?;
             }
             #[cfg(feature = "dev")]
             let (game, tools_url) = {

@@ -40,8 +40,22 @@ impl TestGame {
         Ok(panel)
     }
 
-    pub(super) fn use_settings_file(&mut self, path: std::path::PathBuf) -> Result {
+    pub(crate) fn use_settings_file(&mut self, path: std::path::PathBuf) -> Result {
         self.settings_storage.path = Some(path);
+        self.restore_settings()
+    }
+
+    /// Keep this screen's local settings with the browser's saves, and read what they hold.
+    #[cfg(all(feature = "play", target_arch = "wasm32"))]
+    pub(crate) fn use_settings_browser(
+        &mut self,
+        browser: crate::save::browser::Browser,
+    ) -> Result {
+        self.settings_storage.browser = Some(browser);
+        self.restore_settings()
+    }
+
+    fn restore_settings(&mut self) -> Result {
         let panel = self.settings_panel(false)?;
         for (key, value) in self.settings_storage.read()? {
             let Some(Owner::Local(setting)) = panel.owner(&key) else {

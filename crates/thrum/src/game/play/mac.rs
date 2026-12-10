@@ -87,6 +87,7 @@ pub(super) fn launch(mut game: Game) -> Result {
             .map(|home| home.join("Library/Application Support/Thrum").join(package))
     });
     let bindings = folder.as_ref().map(|folder| folder.join("bindings.json"));
+    let settings = folder.as_ref().map(|folder| folder.join("settings.json"));
     game.description.save_setup.backend =
         folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     #[cfg(feature = "multiplayer")]
@@ -146,6 +147,9 @@ pub(super) fn launch(mut game: Game) -> Result {
     assets.verify(&game)?;
     if let Some(path) = bindings {
         game.use_bindings_file(path);
+    }
+    if let Some(path) = settings {
+        game.use_settings_file(path)?;
     }
     if let Some(path) = options.record {
         game.record_to_file(&path)?;
