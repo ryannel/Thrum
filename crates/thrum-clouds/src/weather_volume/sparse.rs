@@ -1013,7 +1013,8 @@ fn reached<'a>(
 }
 
 // Bricks of a level wholly inside the region where the next finer level
-// takes the whole share: the fine levels for the first coarse level.
+// takes the whole share for every footprint: the fine levels for the first
+// coarse level.
 fn covered(
     levels: &[CoarseLevel],
     layers: &[u32],
@@ -1035,7 +1036,13 @@ fn covered(
             origin.map(|axis| (axis + count - band) * spacing),
         ]
     } else {
+        // Readers hand a level's share to the next coarser one for
+        // footprints up to four first-level voxels, so a level keeps its
+        // bricks under any finer level that a footprint may skip.
         let finer = levels[index - 1];
+        if finer.voxel[0] < 4.0 * levels[0].voxel[0] {
+            return vec![false; (side * side * layers[index]) as usize];
+        }
         let finer_size = f64::from(BRICK) * finer.voxel[0];
         let band = (0.1 * f64::from(finer.side * BRICK) + 1.0) * finer.voxel[0];
         let origin = origins[index - 1].map(|axis| f64::from(axis) * finer_size);

@@ -214,12 +214,20 @@ fn weather_heaped_lazy(
     var result = vec2<f32>(0.0);
     var have_thresholds = false;
     var thresholds = vec2<f32>(0.0);
+    var reach = 0.0;
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
         if level.shape.y > 0.5 {
             if weather_formation_walk() { break; }
+            // As the walk filters each formation by the footprint, up to four
+            // profile cells, a coarse level finer than the footprint hands its
+            // share to the next coarser one. The first coarse level's voxel is
+            // about a cell, so the hand-off stops at four of its voxels.
+            if reach == 0.0 { reach = 4.0 * level.metres.z; }
+            let coarser = index + 1u < weather_volume.grid.w;
+            let resolved = select(1.0, clamp(log2(level.metres.z / min(footprint, reach)) + 1.0, 0.0, 1.0), coarser);
             let coarse = weather_coarse(level, volume_point);
-            let weight = coarse.weight * (1.0 - result.y);
+            let weight = coarse.weight * resolved * (1.0 - result.y);
             if weight <= 0.0 { continue; }
             let material = weather_volume.keys;
             let slots = u32(material.w);

@@ -346,7 +346,7 @@ const COARSE_LEVELS: [([f64; 2], u32); 5] = [
     ([800.0, 400.0], 60),
     ([1600.0, 800.0], 38),
 ];
-const COARSE_SLOTS: u32 = 32_768;
+const COARSE_SLOTS: u32 = 36_864;
 const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 96), (300.0, 112), (1200.0, 112)];
 pub(crate) const WORLD_LIGHT_AIR_SHADOW: bool = true;
 
