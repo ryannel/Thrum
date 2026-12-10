@@ -2382,7 +2382,7 @@
     {
       "id": "WP29",
       "name": "The stable, detailed valley sky runs at gameplay cost",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Apply the existing fair-weather 1.00 ms cloud and 8.33 ms frame budgets.",
       "items": [
@@ -2408,7 +2408,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_access",
+        "what": "writes to .orchestrate/evidence (a symlink into .git/orchestrate/evidence) are refused by this session's permission classifier, so the handoff, receipts and takes can't be recorded. The interim handoff is at tmp/clouds-wp29/HANDOFF.md.",
+        "work": {
+          "commit": "5246122a0106e6dd80e8914a783f733e44248b23",
+          "branch": "build/clouds-f5beb8d3",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP29-handoff.md"
+      }
     },
     {
       "id": "WP30",
