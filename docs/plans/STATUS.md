@@ -320,6 +320,9 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Rule (the planner chose "rule" over "system" and "behaviour" for game code)
 - A name in the glossary waits for your agreement: Frame function (the planner chose the name)
 - A name in the glossary waits for your agreement: Action (the planner chose it for the game SDK)
+- A name in the glossary waits for your agreement: Pad (the builder chose the name for WP15)
+- A name in the glossary waits for your agreement: Binding (the builder chose the name for WP15)
+- A name in the glossary waits for your agreement: Prompt (the builder chose the name for WP15)
 - A name in the glossary waits for your agreement: Command (the planner carried it into the game SDK)
 - A name in the glossary waits for your agreement: Look (the planner chose the name)
 - A name in the glossary waits for your agreement: Mix (the planner chose it for the engine, as the module list already wrote it)
@@ -405,11 +408,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it (RIVERS WP15): Not Started · [plan](RIVERS/PLAN.md)
+- The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it (RIVERS WP15): In Progress · [plan](RIVERS/PLAN.md)
 - A game is played with a gamepad on the Mac and in Chrome (GAME-SDK WP15): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Travel from the forest floor to an unbroken distant canopy (VEGETATION WP2): In Progress · [plan](VEGETATION/PLAN.md) · [latest review](../../.orchestrate/evidence/VEGETATION/WP2-review.md)
-- Watch deer visit the river and birds take flight (FAUNA WP2): In Progress · [plan](FAUNA/PLAN.md) · [latest review](../../.orchestrate/evidence/FAUNA/WP2-review.md)
+- Watch deer visit the river and birds take flight (FAUNA WP2): Ready for Review · [plan](FAUNA/PLAN.md) · [latest review](../../.orchestrate/evidence/FAUNA/WP2-review.md)
 
 ### Recently done
 
@@ -496,8 +499,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A runner timeout reclaims its cooked root while another case keeps using its own (TEST-SUPPORT WP8), 3 Dec · review `.orchestrate/evidence/TEST-SUPPORT/WP8-review.md` (cleared)
 - A test clicks what its screen shows, and a choice made under a pause is kept (GAME-SDK WP33), 3 Dec · review `.orchestrate/evidence/GAME-SDK/WP33-review.md` (cleared)
 - The four cooked test roots are removed on return or panic (CONTENT-LOOP WP8), 3 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP8-review.md` (cleared)
-- The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows (ATMOSPHERE WP18), 3 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP18-review.md` (cleared)
-- A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout (GAME-SDK WP23), 3 Dec · review `.orchestrate/evidence/GAME-SDK/WP23-review.md` (cleared)
 
 ## All modules
 
@@ -520,7 +521,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP11 of 35 · Blocked: Needs Access |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP29 of 41 · Blocked: Needs Access |
-| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP15 of 15 · Not Started |
+| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP15 of 15 · In Progress |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
@@ -546,7 +547,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Done 9 Dec |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP2 of 3 · In Progress |
-| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP2 of 4 · In Progress |
+| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP2 of 4 · Ready for Review |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package | WP1 of 7 · Parked |
