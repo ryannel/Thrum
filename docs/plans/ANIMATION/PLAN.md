@@ -4,15 +4,15 @@ Bodies move with weight, from the motion the world committed. [Design](DESIGN.md
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-Every work package is parked until the owner approves the design. It then goes through independent design review
-before WP1. Each visible work package ends in the running scene on native Mac and hardware Chrome.
+Every work package is parked until the owner approves the design.
 
 ## Open for the user
 
 - Assumption: motion matching is in the base for two-legged characters, on a free motion library from 100STYLE (CC BY 4.0): its neutral style and two more as stances. Animals and birds keep the locomotion set. Learned animation is not built, and buying or capturing motion stays the owner's.
+- Assumption: a player's character that moves by motion matching has its wanted velocity and facing written by its control function, in one line, and the engine predicts the path from that. A character the engine steers needs nothing written.
 - Assumption: CMU's set waits for the owner, and no non-commercial, no-derivatives or share-alike set is used.
 - Assumption: a clip over the gait is a gesture, since an action is a player's input. A reach never pulls the body.
-- Assumption: from WP1 the skeletal cook, products and skinned draw FAUNA WP1 delivered are this module's. FAUNA keeps the forest's wildlife.
+- Assumption: from WP1 the skeletal cook, products and skinned draw FAUNA WP1 delivered are this module's.
 - Assumption: a game chooses what a character plays in Rust. The engine ships no animation graph editor. An activity and a stance are world state a rule writes, and the rig maps them to clips.
 - Assumption: a clip played once with none to follow gives way to the idle, and a smaller instance changes gait at a proportionally lower speed.
 
@@ -28,9 +28,7 @@ solver and hoof hold the flat floor uses. What the clearing's bank still needs o
 ## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches
 
 The clearing already has a bank (`examples/clearing/assets/bank.gltf`) beside its flat floor, and the take needs a
-slope and a step as well, made by `examples/clearing/generate.py`. The ground comes from SIM-3D's published level
-as it stands: its ground height and normal, and the slope limit and step height of its kinematic move. SIM-3D
-changes nothing for this. `thrum-animation` keeps no GPU dependency, and its ground tests give the layer a height
+slope and a step as well, made by `examples/clearing/generate.py`. The ground comes from SIM-3D's published level as it stands. `thrum-animation` keeps no GPU dependency, and its ground tests give the layer a height
 and normal query of their own. WP1 left the lock and the leg solve, and this work package gives their targets the
 ground. What is left of the leg solver and hoof anchors that FAUNA's clearing and bank scene wrote for one animal
 goes here, so the scene code under `examples/clearing/src/` ends with none. The generator's own offline leg helper,
@@ -51,22 +49,20 @@ over the gait is WP10.
 The herd take is in the proving ground, in the clearing's
 example or beside it, on ground wide enough to hold 2,000 animals from the camera to the far tier. Its animals move
 by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's tier. Far
-instances are drawn in `crates/thrum-asset-gpu`, beside the skinned draw in `src/skin/`, as
-[the design](DESIGN.md#4-cost-that-follows-the-view) says: the cooked meshlet draw (`src/draw.rs`, `src/cull.wgsl`)
-and the foliage draw (`src/draw/foliage.rs`) show how that crate already chooses instances on the GPU and selects
-indirect or direct. CULLING's instance path in `crates/thrum-render` is not used or changed. SCENE-VIEWS's mirror
+instances are drawn as [the design](DESIGN.md#4-cost-that-follows-the-view) says: the cooked meshlet draw
+(`src/draw.rs`, `src/cull.wgsl`) and the foliage draw (`src/draw/foliage.rs`) of `crates/thrum-asset-gpu` show
+how that crate already chooses instances on the GPU and selects indirect or direct. SCENE-VIEWS's mirror
 and shadow views are used as they stand: if a far instance cannot be drawn in one without changing SCENE-VIEWS,
 write the proposal in the log and end `BLOCKED`. FAUNA WP1 already samples less often at distance, which is where
-the mid tier starts. The count of device cases can only fall, so what a device alone shows here is judged in WP3.1
-and WP3.2, and WP3.6's tests need no device.
+the mid tier starts.
 
 ## WP4 Each device skins the way that measured fastest for it
 
 `DeviceRecipe` and the capability record in `crates/thrum-render/src/capabilities` are how a path is selected,
 and CULLING's WP2 is the pattern for a default that follows two measured runs. This work package adds the
 clearing's views take: several near and mid animals, each in the main view, reflected in the pool and casting a
-shadow in both. FAUNA WP1's mirror shot (`Shot::Mirror` in `examples/clearing/src/main.rs`) stays as it is, one
-animal in the mirror alone with shadows off, because that module's inspection uses it. WP4.5's rows are taken
+shadow in both. FAUNA WP1's mirror shot (`Shot::Mirror` in `examples/clearing/src/main.rs`) stays as it is, because that
+module's inspection uses it. WP4.5's rows are taken
 first, because they set each device's default, and WP4.1 and WP4.2 are captured after it. The skinned-motion
 device case is extended in place and renamed so its name holds `skinning_paths`, which WP4.4's check looks for,
 and its row in `.config/device-tests.tsv` follows the rename.
@@ -74,8 +70,7 @@ and its row in `.config/device-tests.tsv` follows the rename.
 ## WP5 A bird flaps, glides and banks from the way it is flying
 
 The bird is a winged fixture from the clearing's generator or the bird FAUNA WP2 flies, whichever has a flap loop
-and a glide on one skeleton. Its flight path is a seeded rule in the example. Taking off and landing are not part
-of this. WP3's far tier exists by now, so the flying clips are baked into the set's pose texture here.
+and a glide on one skeleton. Its flight path is a seeded rule in the example. WP3's far tier exists by now, so the flying clips are baked into the set's pose texture here.
 
 ## WP9 A two-legged character has a library of captured human motion that cost nothing and may be passed on, with its licence on record
 
@@ -83,11 +78,16 @@ Use 100STYLE and nothing [the design's table](DESIGN.md#10-the-motion-library-an
 not used or waiting for the owner. Fetch the source into `tmp/`, never a tracked folder, and record the licence
 as fetched. If it is no longer CC BY 4.0, end `BLOCKED` with what it says. Choose the two further styles for
 how different they read, one low to the ground. The two-legged fixture may take the source's skeleton, and
-WP8's activity take must still pass. `scripts/motion_library.py check` needs no network.
+WP8's activity take must still pass. `scripts/motion_library.py check` needs no network. Say in the provenance
+record whether the chosen styles hold each motion WP6.1 inspects: a stop from a run, a turn on the spot and a
+reversal. If one is missing, say so in the log as well, so a planner settles WP6.1 before WP6 starts.
 
 ## WP6 A two-legged character starts, stops, turns and changes pace as one continuous performance, by motion matching on the free motion library
 
-The take's motion and wanted path come from a seeded rule in the example. The search is a plain scan first:
+A seeded rule in the example moves the body and writes
+[the wanted motion](DESIGN.md#the-wanted-motion-and-the-wanted-path), never a path: on one leg towards
+authored points with the last as the stop ahead, on another from a scripted track of input. Copying NPC's
+intent is GAME-SDK WP41's, so nothing of NPC, NAVIGATION or `crates/thrum` changes. The search is a plain scan first:
 WP6.5's record says whether anything faster is needed. If the library has too little motion for a clean stop
 or sharp turn, say which in the log: the cure is data, and adding a set is a planner's change.
 
@@ -104,5 +104,4 @@ reading under those words in `crates/thrum` (the package `thrum-engine`), on the
 already have (`crates/thrum/tests/frame_events.rs`), and changes none of WP35's words: if a word is missing or
 cannot carry what [the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end
 `BLOCKED`. The generator already authors the fixture's footfalls, and the pace take is WP1's. The clearing is not an SDK game, so its footfall witness reads marks from
-`thrum-animation` directly. AUDIO schedules no sound for an exact future moment, so a footstep sound starts on
-the frame that reads the mark, at the mark's place.
+`thrum-animation` directly.

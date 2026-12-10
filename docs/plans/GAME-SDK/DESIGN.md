@@ -2100,6 +2100,7 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Compile | A spawn of a `Prefab<N>` without its `N`; `keep.all` of a `Prefab<N>` into a `Kept` that does not list its `N`, or a `renamed` to such a prefab; `invert_y` on an action that is not an `Aim`; `Sprite::new` given a mesh; a field of an action map with no binding; a first scene with no default | Rust's own type error, with the SDK's note on what is missing |
 | Startup | An engine pass listed before one it must follow, such as `npc::avoid` above `npc::steer`; a pass listed twice | Both passes, what would go wrong in one sentence, and the step: move it, write `npc::standard()`, or mark it `.placed_on_purpose()` |
 | Startup | A scene declares senses, a choice, a routine, a route or a group's avoidance and lists no pass that runs it | The thing, the pass it needs, and to add the pass or write `npc::standard()` |
+| Startup | A prefab whose rig has `.motion(..)` and that has neither `Steer` nor `Intent`; a rule or a control function that writes the `Intent` of a prefab that has `Steer` | The prefab, that motion matching needs to know where the body is told to go, and the line to add; or the function, and that the engine writes that `Intent` |
 | Startup | A routine nested more than four deep; an option given two routines; a routine for an option no think function of the scene scores | The routine, the option, and what to change |
 | Check | A path from the `rules` module to an adviser, or a control function that takes `Advised<T>` | That a model's answer differs between machines, and to ask with `Asks` and read with `Advised` in a rule |
 | Check | Raw-float arithmetic, an unordered container, a file, a clock or an outside crate in the `rules` module; a path from it to the rest of the game | The line, why it can differ between machines, and what to write |
@@ -3233,7 +3234,16 @@ not where rules find it. A frame function reads the marks a clip passed, each on
   `.locomotion(art::gaits::DEER)` for a body with a few loops, `.motion(art::motion::WALKER)` for a body with
   dense captured motion, played by motion matching. `thrum new` gives a two-legged character the walker
   library, which is free to ship ([ANIMATION](../ANIMATION/DESIGN.md#10-the-motion-library-and-what-it-may-hold)).
-  Nothing else a game writes differs between the two.
+- **Motion matching reads where the body is told to go, which is `Intent`.** It picks a stop before the body
+  stops, so it needs the wanted velocity and facing, and ANIMATION builds the path ahead from them
+  ([how](../ANIMATION/DESIGN.md#the-wanted-motion-and-the-wanted-path)). No game writes a path.
+  - A character with `Steer` needs nothing more: the engine already writes its `Intent`, and `npc::avoid`
+    ends by adding the stop ahead, the place of its `arrive` or the last corner of its route.
+  - A player's own character has `Intent` on its prefab, and its control function writes it in one line from
+    this tick's input, before the game's own acceleration. Nothing is run for the future.
+  - Any other character's rule writes `Intent` the same way, with `.stopping_at(p)` where it knows the stop.
+  - A prefab with `.motion(..)` and neither `Steer` nor `Intent` is refused at startup, because it would
+    stop a search late. A locomotion set ignores `Intent`, so that is all that differs between the two.
 - **A rule also writes `Gesture` and `ReachFor`**: a clip over the gait on some joints, such as a wave while
   walking, and a hand or a muzzle brought to a point. Both are world state, as `Activity` is. A gesture is
   not an action, which is a player's input.
@@ -3246,13 +3256,20 @@ not where rules find it. A frame function reads the marks a clip passed, each on
         .activity(DRINK, art::deer::DRINK.looped())           // what an Activity plays, as content
         .activity(STARTLE, art::deer::STARTLE.once())
         .reach(MUZZLE, art::deer::NECK_CHAIN)))                // what can reach, as content
-.prefab(BAKER, (Baker, Activity::none(), Gesture::none(), ReachFor::nothing(),
+.prefab(BAKER, (Baker, Steer::stop(), Activity::none(), Gesture::none(), ReachFor::nothing(),   // steered, so the engine writes its Intent
     Model::new(art::meshes::BAKER).rig(art::rigs::WALKER)
         .motion(art::motion::WALKER)                           // a motion database in place of a locomotion set
         .stance(STOOPED, art::motion::WALKER_STOOPED)
         .gesture(WAVE, art::walker::WAVE.once().on(art::walker::ARMS))
         .reach(RIGHT_HAND, art::walker::RIGHT_ARM)))
 // a rule:   *gesture = Gesture::make(WAVE);    *reach = ReachFor::point(RIGHT_HAND, handle);
+
+fn walk(hero: &mut Hero, intent: &mut Intent, at: &mut Transform3d, controls: &Controls, tick: Tick) {  // a control function
+    let wanted = controls.walk.along_ground() * hero.pace;     // what the stick asks for this tick
+    *intent = Intent::moving(wanted).facing(controls.walk.heading());   // the one line motion matching needs
+    hero.velocity = hero.velocity.approach(wanted, hero.grip * tick.dt());                // the game's own acceleration
+    // .. the move, as in any control function
+}
 
 fn deer_drink(mut deer: Query<(&Choice<Doing>, &mut Activity, &mut LookAt, &Percepts), With<Hind>>) {   // a rule
     for (choice, mut activity, mut look, percepts) in &mut deer {
@@ -3639,7 +3656,9 @@ a character's place.
   members name in a component of the game's.
 - **A character says what it wants and reads what it should do.** `Steer` is the want: stop, seek, flee,
   arrive, wander, follow its route, follow a flow field. `Steering` holds the limits and weights. `Intent` is
-  the answer, a wanted velocity and facing, which the engine alone writes.
+  the answer, a wanted velocity and facing, which the engine alone writes for a character that has `Steer`.
+  `npc::walk` moves only such a character. A character with no `Steer` may carry an `Intent` its own control
+  function or rule writes, which [motion matching](#skeletal-animation) reads and nothing moves it by.
 - **A smart object has spots.** `SmartObject` on an entity, or `level.add_spots(..)` for the thousands a level
   owns. A rule finds and claims through `Spots`, and a claim in a rule is answered at once.
 - **A choice is the game's own enum**, in `Choice<O>` on the character. A think function scores the options,
@@ -3714,7 +3733,8 @@ fn deer_act(mut deer: Query<(&Choice<Doing>, &mut Steer, &Transform3d), With<Hin
 // Curve:       linear(), rising(a, b), falling(a, b), bell(mid, width), step(at), each .floor(x)
 // Steer:       stop(), seek(p), flee(p), arrive(p).facing(a), pursue(e), evade(e), wander(around, within),
 //              follow_route(), follow_field(FIELD), each .with(herd) for a leader or a herd entity to keep with
-// Intent:      velocity, facing: written by the engine, read by the game's movement rule or by npc::walk
+// Intent:      velocity, facing: written by the engine for a character with Steer, read by the game's movement rule or by npc::walk;
+//              with no Steer, written by a control function or a rule for motion matching: Intent::moving(v) .facing(a) .stopping_at(p)
 // SmartObject: SmartObject::new().spot(Spot::at(x, y, z).facing(a).tag(DRINK));   level.add_spots(..) -> LevelPiece
 // Spots:       find(at, TAG) [.within(r)] [.on(owner)] [.beyond(d)] [.filter(|owner| ..)] -> first(), iter();
 //              place(spot), holder(spot), held_by(e)
@@ -6436,7 +6456,7 @@ headings with no items until the owner approves the track.
 | WP35 | `npc::bodies()` and the startup check of pass order, for the passes built by then | As above |
 | WP36 | `npc::standard()` and `npc::minds()` with their defaults; `Routine`, `Step` and `scene.routine(..)`, with the routine shown in `Why`; the chapter of the book that opens with [characters at a glance](#characters-at-a-glance); and its three small games written with routines and one line of passes | As above. `NPC:WP10` comes before `NPC:WP6` |
 | WP40 | [Advice from outside the tick](#advice-from-outside-the-tick): asks, the adviser on one machine, advice admitted as input and held by a recording, `game.advise` in a test, and one small game whose townsperson is leaned by a scripted adviser, replayed bit for bit with the adviser absent | Its own WP36 and WP5 |
-| WP41 | A motion database as a rig's motion source, `Gesture` and `ReachFor`, and the walker library in the 3D template | Its own WP36. `ANIMATION:WP6`, `ANIMATION:WP10` |
+| WP41 | A motion database as a rig's motion source, `Gesture` and `ReachFor`, and the walker library in the 3D template. The wanted motion ANIMATION reads: `npc::avoid` copies a steered character's `Intent` with its stop ahead, a control function or a rule writes `Intent` for any other, and the startup refusal of a motion-matched prefab with neither. Its proof includes one character on a route and one under a player's control function, each seen to slow before it stops | Its own WP36. `ANIMATION:WP6`, `ANIMATION:WP10` |
 
 Each work package's surface arrives with its reference documentation and its rows of
 [the mistakes table](#12-mistakes-that-explain-themselves), because WP1's guard holds every later one to them.

@@ -619,6 +619,13 @@ proving ground or the game SDK, connects these:
   reference scene with no mesh answers from authored points.
 - **The order of the passes.** The host places the passes from the standard order's data, or checks a list the
   game wrote against it and refuses a wrong one before the first tick (mechanism 1).
+- **The wanted motion ANIMATION reads.** After avoidance the host copies a character's intent, its wanted
+  velocity and facing, to the wanted motion
+  [ANIMATION](../ANIMATION/DESIGN.md#the-wanted-motion-and-the-wanted-path) builds a motion-matched body's
+  path from, with the **stop ahead** where the character has one: the place of its arrive, or the corner its
+  route gave when NAVIGATION says that corner is the last. Both are already the host's, so no kernel changes,
+  `thrum-npc` writes nothing new, and a character with no motion database costs nothing. A reference scene
+  writes it from its authored points.
 - **The movement rule.** Every kernel ends at an intent. The game's rule moves the body, and the SDK offers a
   standard one for a game that wants no more than "walk by intent": the kinematic move near the players and a
   cheaper move that only holds the body to the ground for the Far tier. It is a rule in the tick's written

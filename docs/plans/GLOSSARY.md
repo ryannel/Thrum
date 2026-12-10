@@ -1016,6 +1016,29 @@ record. The walker library is the engine's own, from 100STYLE. Defined in
 
 Proposed: the planner chose the name.
 
+### Wanted motion
+
+Where a body is being told to go this tick: a wanted velocity, a wanted facing and, where whoever steers it
+knows one, the stop ahead, the point it means to halt at. World state with one writer for each entity: the
+host for a character the engine steers, a control function for a player's own, a rule for any other. In the
+SDK it is `Intent`. Not the achieved motion, which is what the body did. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#the-wanted-motion-and-the-wanted-path).
+
+- **Source** — coined for ANIMATION; the field says desired velocity.
+
+Proposed: the planner chose the name.
+
+### Wanted path
+
+A body's predicted place and facing over the next second, which ANIMATION builds from the wanted motion and
+the achieved motion and motion matching searches against. No game or other module writes it. Defined in
+[ANIMATION](ANIMATION/DESIGN.md#the-wanted-motion-and-the-wanted-path).
+
+- **Source** — the field's term is the predicted or future trajectory; "path" keeps it apart from a
+  projectile's trajectory in the SDK.
+
+Proposed: the planner chose the name.
+
 ### Gesture
 
 A clip played over the gait on some of a body's joints while the legs carry on: a wave, a swing, a throw.

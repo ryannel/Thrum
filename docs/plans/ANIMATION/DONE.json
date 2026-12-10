@@ -457,7 +457,7 @@
         },
         {
           "id": "WP3.6",
-          "statement": "With no device, in the skinned draw of `crates/thrum-asset-gpu`: a far instance's record of transform, gait and phase is laid out as its shader reads it; the far draw resolves from the capability record to indirect where the record has what that needs and to direct where it lacks it or its facts are unknown, and reports which; staging a frame of far instances writes their records and no palette bytes, by the counts the path reports; for each view, the history a far instance is drawn with is its record from the sample that view last submitted, on the frame after a submitted one and on the frame after a view was skipped; and an instance with no kept record in a view, on the view's first sight of it and on a change of tier, is drawn there with correspondence invalid. Guard: the far-instance tests in `./dev check`.",
+          "statement": "With no device, in the skinned draw of `crates/thrum-asset-gpu`: a far instance's record of transform, clip and phase is laid out as its shader reads it; the far draw resolves from the capability record to indirect where the record has what that needs and to direct where it lacks it or its facts are unknown, and reports which; staging a frame of far instances writes their records and no palette bytes, by the counts the path reports; for each view, the history a far instance is drawn with is its record from the sample that view last submitted, on the frame after a submitted one and on the frame after a view was skipped; and an instance with no kept record in a view, on the view's first sight of it and on a change of tier, is drawn there with correspondence invalid. Guard: the far-instance tests in `./dev check`.",
           "check": "rg -q 'mod far_instances;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^far_instances::/)' --no-tests=fail",
           "ask": "Trace one far instance from its published motion to its vertex shader. Is it drawn in `crates/thrum-asset-gpu` from its own record and the pose texture, with the mesh's own joint indices and weights? Is anything computed or uploaded for it each frame beyond that record? Does it use or change CULLING's `InstanceRecord` or any file of the synthetic path in `crates/thrum-render`?",
           "reads": [
@@ -649,7 +649,7 @@
       "name": "A two-legged character has a library of captured human motion that cost nothing and may be passed on, with its licence on record",
       "status": "parked",
       "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval. Using 100STYLE under CC BY 4.0 is a licensing choice the owner confirms with that approval (decision 58).",
-      "quality_bar": "A clean retarget: each clip of the library, played alone on the two-legged fixture, reads as the captured person moving, as raw clips do in the browser of Epic's Game Animation Sample: feet that stay where they land, no joint that flips or folds the wrong way, no limb through the body.",
+      "quality_bar": "A clean retarget: each clip of the library, played alone on the two-legged fixture, reads as the captured person moving, as captured motion reads when played back raw: feet that stay where they land, no joint that flips or folds the wrong way, no limb through the body.",
       "items": [
         {
           "id": "WP9.1",
@@ -709,7 +709,7 @@
       "items": [
         {
           "id": "WP6.1",
-          "statement": "In the clearing's motion-matching take a two-legged fixture with the walker library walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes between two stances while moving, driven only by the motion the world committed for it, the path it means to take and the stance a rule wrote, with no clip named in the example.",
+          "statement": "In the clearing's motion-matching take a two-legged fixture with the walker library walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes between two stances while moving, driven only by the motion the world committed for it, the wanted velocity, facing and stop ahead a rule wrote for it and the stance a rule wrote, with no clip named and no path written in the example.",
           "inspect": "Run the motion-matching take on the Mac: a two-legged fixture that walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes stance while walking. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as one continuous performance, as the reference does on foot? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body begin to slow before a stop and lean into a turn before it turns, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses? 7. Does the change of stance flow, with no frame where the body is in neither?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -719,7 +719,7 @@
         },
         {
           "id": "WP6.2",
-          "statement": "In the clearing's motion-matching take a two-legged fixture with the walker library walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes between two stances while moving, driven only by the motion the world committed for it, the path it means to take and the stance a rule wrote, with no clip named in the example.",
+          "statement": "In the clearing's motion-matching take a two-legged fixture with the walker library walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes between two stances while moving, driven only by the motion the world committed for it, the wanted velocity, facing and stop ahead a rule wrote for it and the stance a rule wrote, with no clip named and no path written in the example.",
           "inspect": "Run the motion-matching take in hardware Chrome: a two-legged fixture that walks, jogs, runs, stops from a run, turns on the spot, reverses direction, climbs the slope and changes stance while walking. Inspect T2 fixed and realtime sequences at normal size from the side, from above and close on the feet. 1. Seen whole, does the character move as one continuous performance, as the reference does on foot? 2. Do the feet stay planted through each start, stop, turn and reversal? 3. Can you see any moment where one clip is swapped for another, as a pop, a stutter or a repeated step? 4. Does the body begin to slow before a stop and lean into a turn before it turns, in time with the change? 5. On the slope, do the feet meet the ground and the body pitch as an animal's does after WP2? 6. Standing still, does it hold a living idle, with no jitter between poses? 7. Does the change of stance flow, with no frame where the body is in neither?",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -729,7 +729,7 @@
         },
         {
           "id": "WP6.3",
-          "statement": "With no device, on a small motion database the test builds with rows of two stances: for the queries the test lists the search returns the same row as a search of every row of the published stance, and never a row of the other; a search runs at the interval set and on the tick the wanted path turns by more than the angle set, and on no other tick; while the playing clip's next moment costs within the stated bias of the best row the clip continues; a jump to another clip is inertialised, with pose and rate of change continuous within the tolerance the test states and one pose evaluated; the playing clip advances by the distance achieved over the distance the clip covers, within the stated band of the clip's own rate, and a tick with no achieved distance advances no travelling clip; no achieved motion and no wanted path select standing rows; the entity's committed transform is the same after posing as before, and the turn, the feet, the ground layer and the look take the result as they take a locomotion set's; a held pause returns the same pose on repeated samples; and the same published motion, wanted path and stance give the same rows and pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the motion-matching tests in `./dev check`.",
+          "statement": "With no device, on a small motion database the test builds with rows of two stances: for the queries the test lists the search returns the same row as a search of every row of the published stance, and never a row of the other; a search runs at the interval set and on the tick the wanted path turns by more than the angle set, and on no other tick; while the playing clip's next moment costs within the stated bias of the best row the clip continues; a jump to another clip is inertialised, with pose and rate of change continuous within the tolerance the test states and one pose evaluated; the playing clip advances by the distance achieved over the distance the clip covers, within the stated band of the clip's own rate, and a tick with no achieved distance advances no travelling clip; a body that stands with no wanted velocity selects standing rows; the entity's committed transform is the same after posing as before, and the turn, the feet, the ground layer and the look take the result as they take a locomotion set's; a held pause returns the same pose on repeated samples; and the same published motion, wanted motion and stance give the same rows and pose at the same tick and presentation fraction on a second run at a different draw cadence. Guard: the motion-matching tests in `./dev check`.",
           "check": "rg -q 'mod motion_match;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^motion_match::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-animation/",
@@ -773,6 +773,26 @@
           "id": "WP6.5",
           "statement": "Paired runs of the two-legged fixture through the motion-matching take, by motion matching on the walker library and by a locomotion set made from loops of the same library, record build, device and backend, viewport, concurrent load, database rows and bytes, search time for each search and the searches made, animation CPU time and palette bytes uploaded, for one character and for thirty-two. A missing measurement or a performance collapse fails. Record: shared-machine cost of motion matching on the Mac.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP6",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.6",
+          "statement": "With no device, `thrum-animation` builds the wanted path from the published wanted motion (a wanted velocity, a wanted facing and an optional stop ahead) and the achieved motion alone, on a small motion database the test builds that holds a steady run, a stop from a run and a reversal. In the five cases the test lists: a body at a steady run whose wanted velocity holds and whose stop ahead lies within the path's span gets a path that ends at the stop, and the search selects a row of the stopping clip on a tick before the achieved speed falls; a body at a steady run whose wanted velocity reverses gets a path that turns back within its span, a search runs on that tick, and it selects a row of the reversing clip on a tick before the achieved velocity changes direction; a wanted velocity equal to the achieved one with no stop ahead gives a straight path at that speed; a body given no wanted motion gets the path of its achieved velocity and turn rate carried on; and a body that stands with no wanted velocity gets a path that stays where it is. The predicted velocity is halfway from the achieved to the wanted one after the database's half-life, within the tolerance the test states, and the same published values give the same path on a second run at a different draw cadence. Guard: the wanted-path tests in `./dev check`.",
+          "check": "rg -q 'mod wanted_path;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^wanted_path::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
