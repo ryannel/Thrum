@@ -1785,7 +1785,7 @@
     {
       "id": "WP18",
       "name": "A game has sound on the Mac and in Chrome, with music in layers that follow the fight",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Hades and Hollow Knight adaptive combat audio: event cues play once without double-triggering on prediction confirmation, voice caps prevent distortion under bursts, spatial sounds follow camera distance and side, music layers fade in lockstep with fight intensity, saved sounds hot-reload cleanly, and Mix persists locally per screen.",
       "depends_on": [
         "AUDIO:WP4",
@@ -1821,7 +1821,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP18/runs/mac-web-{1,2}/{mac,chrome}/report.json: repaired check passes twice on ec1a0d643 (see WP18-evidence.md, after review 1)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md"
         },
         {
@@ -1848,14 +1848,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "live-check-flaky-measurements",
-          "item": "WP18.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

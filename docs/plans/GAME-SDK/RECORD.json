@@ -4684,7 +4684,7 @@
         {
           "verdict": "fail",
           "commit": "322d2db67ffaba27ae3340ab0a85be5a4b8aea38",
-          "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP18-review-1.md",
           "items": {
             "WP18.1": "pass",
             "WP18.2": "pass",
@@ -4716,6 +4716,35 @@
             "turns": 1
           },
           "at": "2026-12-10T16:13:58Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "5c435b9de942f09642419dbdd23b2ee4250d19b8",
+          "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md",
+          "items": {
+            "WP18.1": "pass",
+            "WP18.2": "pass",
+            "WP18.3": "pass",
+            "WP18.4": "pass",
+            "WP18.5": "pass"
+          },
+          "summary": "PASS. Review 1's only Must Fix, `live-check-flaky-measurements` (WP18.3), is resolved at the mechanism. Levels are now read over 0.1 s windows instead of one filter across separate onsets. The load-stall tripwire now compares each load's neighbouring frame gaps with the same run's quiet gaps, plus a receive-time ceiling, so it no longer fires on a busy machine. The unmodified check passed in both of my runs on Mac and Chrome, one of them under load average ~28, and in the script's runs of WP18.3 and WP18.4 at 7a359bde2. The product's sound behaviour is unchanged and matches every item.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 86148,
+            "cached": 1598755,
+            "output": 11851,
+            "cost_usd": 1.245771,
+            "turns": 1
+          },
+          "at": "2026-12-10T19:14:24Z"
         }
       ],
       "authorised": {
@@ -4749,6 +4778,13 @@
           "cost_usd": 4.451347,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5c435b9de942f09642419dbdd23b2ee4250d19b8",
+        "review": ".orchestrate/evidence/GAME-SDK/WP18-review.md",
+        "checked": "7a359bde247d7e312ff1219b482341a386e139db",
+        "at": "2026-12-10T19:14:24Z"
       }
     },
     "WP14": {
