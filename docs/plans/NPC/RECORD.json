@@ -62,12 +62,12 @@
       }
     },
     "WP5": {
-      "definitions": "278a923ff58e739cddf34b48771b9fd54ef7cc8b5af12facacc2e3e1ee6d3c94",
+      "definitions": "76f9f89001949c4c12cd0210b2fcdde603bf3b3355a1b6eb42d6ddb4df964e47",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
-        "at": "2026-12-10T22:08:47Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
+        "at": "2026-12-10T22:33:43Z"
       }
     },
     "WP6": {
@@ -117,21 +117,21 @@
       }
     },
     "WP11": {
-      "definitions": "38258246b9b2b5b89772f572fb385de9c15f6c10a78c31bd0f03234a6d71a1bc",
+      "definitions": "a8e5c52a3dcb1eda7d5abcb08035cc1586ebe32130007cecf302a0cb9ace093b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
-        "at": "2026-12-10T22:08:47Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
+        "at": "2026-12-10T22:33:43Z"
       }
     },
     "WP12": {
-      "definitions": "84667f9fa5f0a53161a67d68ff0e389098e32d5652bbc6d49c43ce7518184f56",
+      "definitions": "bc078cc9ecb370923586a53f262f15da4e356271e4c61b06ce7a07de433563ef",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
-        "at": "2026-12-10T22:08:47Z"
+        "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
+        "at": "2026-12-10T22:33:43Z"
       }
     }
   },
@@ -179,11 +179,15 @@
     {
       "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has said: fold this round in, then approve the game AI base and unpark its work.\n\nRead the six reports in tmp/sdk-dogfood-ai-3/<game>/REPORT.md (colony-2d, horde-coop-3d, racer-online, stealth-3d, town-life-3d, wildlife-3d), each with its game code beside it. Round two is in tmp/sdk-dogfood-ai-2/. All six scored 7/10, said the boundary is right and would lock the base. Round two's fixes (course wants, percept targets, the overlay lane, exit steps) are what the games praised most. What remains is mostly unwritten contracts at the edges. These recur:\n- how a routine ends: what RoutineEnded carries, the shapes of .on_end and emit_with and what read-only step functions receive, endings on despawn, clearing what a routine was about from memory, and a value a routine's steps share (5 of 6);\n- a door as one solid entity that is also the nav gate, with gate state that can change at run time and is readable (4 of 6; round two's S8, still open);\n- game time: durations in a game clock with a rate, and game speed (1x/2x/3x by stepping more ticks) (3 of 6);\n- a player's character as a full body: steering answers for bots, being held or led by rules or another body, and routines whose steps don't move it (3 of 6).\nSingle-game asks worth judging: the Dormant tier carrying on choices and routines (town); custom senses in the sense pass (wildlife scent); the course group's game inputs: racing line source, pace scale, line bias (racer); a routine claiming one spot while it fetches from another, and partial pick-up (colony); hearing along the mesh (stealth). Seat count (decision 64) is out of scope here.\n\nJudge each finding on its merits for the best system in 2026. Take what makes the base right and small; reject or defer the rest, with a sentence why. Keep the common case small: a default character should still be one line. Record what changed and what was rejected where the owner can read it in one sitting. Don't unpark any work package yourself; the lead does that after the design reviews pass.",
       "at": "2026-12-10T22:08:47Z"
+    },
+    {
+      "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-10T22:33:43Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T22:08:47Z"
+    "at": "2026-12-10T22:33:43Z"
   },
   "design_history": [
     {
