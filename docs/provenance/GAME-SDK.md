@@ -46,3 +46,21 @@ Run the same driver with `mac-metal` to test the installed registry game on a
 temporary display. The proof sends steering input to its own window and records
 its Metal submission and the display ID. The display is removed at exit. The
 `package`, `docs` and `chrome-webgpu` modes do not allocate a native display.
+
+## Sound fixtures
+
+`crates/thrum/tests/fixtures/sound/` holds cooked products for `sound_mix`, made in WP18 from pure tones and
+no outside recording. Python's `wave` module wrote 48 kHz 16-bit mono sines: `sounds/beep.wav` 440 Hz for 1 s,
+`sounds/tick.wav` 1 kHz for 10 ms and `sounds/hum.wav` 220 Hz for 0.5 s at half scale; `music/calm.wav`,
+`hunt.wav`, `boss.wav` and `drums.wav` at 300, 500, 700 and 900 Hz and `music/night.wav` at 350 Hz, each 1.75 s
+at 0.4 scale. `music/fight.music.ron` is `Music(loop_from: 0.0, layers: ["calm.wav", "hunt.wav", "boss.wav",
+"drums.wav"])` and `music/night.music.ron` is `Music(loop_from: 0.0)`. `thrum-cook cook <source> <store>` cooked
+them with the portable profile, and each product's bytes were copied from the store by its catalog name.
+
+| File | SHA-256 |
+|---|---|
+| `music-fight.music` | `92fbc1498569048c8abce0c9bf0626e0a6968d3b274f62074be2c1f90b6e0abf` |
+| `music-night.music` | `a8a4d9601c0c04e325dbd67707e388fea4bdb42abadba2c5439b07845f89d9a5` |
+| `sounds-beep.sound` | `cdc9e9e71137f52784812d89af199b9d7f4f89fc12cbabb3a8d0a7308194ce11` |
+| `sounds-hum.sound` | `deea7759221a728a68408a278248e38fcc82c46d10d8cce8e832fd2c1f3fe470` |
+| `sounds-tick.sound` | `097e13902655eb35fea6283655983e38a8e2306f4200daa76b258da77b7f685f` |

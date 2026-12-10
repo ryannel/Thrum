@@ -24,12 +24,36 @@ pub(super) struct Assets {
     pub(crate) tracks: Vec<(String, Vec<String>)>,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
+/// One catalog record, told apart by its key: a serde untagged enum would lose a sheet's numbered cells.
 enum Record {
     Sheet(SheetDescription),
     Sound { sound: String },
     Music { music: String, layers: Vec<String> },
+}
+
+#[derive(Deserialize)]
+struct SoundRecord {
+    sound: String,
+}
+
+#[derive(Deserialize)]
+struct MusicRecord {
+    music: String,
+    layers: Vec<String>,
+}
+
+impl Record {
+    fn read(value: serde_json::Value) -> serde_json::Result<Self> {
+        if value.get("sound").is_some() {
+            let SoundRecord { sound } = serde_json::from_value(value)?;
+            Ok(Self::Sound { sound })
+        } else if value.get("music").is_some() {
+            let MusicRecord { music, layers } = serde_json::from_value(value)?;
+            Ok(Self::Music { music, layers })
+        } else {
+            serde_json::from_value(value).map(Self::Sheet)
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -82,7 +106,13 @@ impl Assets {
     }
 
     pub(crate) fn read(raw: &str, store: Option<PathBuf>) -> Result<Self> {
-        let records: Vec<Record> = serde_json::from_str(raw)
+        let records = serde_json::from_str::<Vec<serde_json::Value>>(raw)
+            .and_then(|records| {
+                records
+                    .into_iter()
+                    .map(Record::read)
+                    .collect::<serde_json::Result<Vec<_>>>()
+            })
             .map_err(|error| Error::invalid("asset catalog", error.to_string()))?;
         if records.is_empty() {
             return Ok(Self::default());
@@ -311,4 +341,22 @@ fn available(store: Option<&PathBuf>) -> bool {
 #[cfg(target_arch = "wasm32")]
 fn available(_: Option<&PathBuf>) -> bool {
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Assets;
+
+    #[test]
+    fn a_catalog_with_a_tiled_sheet_sounds_and_music_reads_whole() {
+        let raw = r#"[{"cells":{"0":"ship"},"clips":{},"frames":["ship"],"sheet":"ship","tiles":{}},
+            {"layers":["calm","boss"],"loop_from":0.0,"music":"music/night"},{"sound":"sounds/hit"}]"#;
+        let assets = Assets::read(raw, None).expect("the catalog reads");
+        assert_eq!(assets.sheets, ["ship"]);
+        assert_eq!(assets.sounds, ["sounds/hit"]);
+        assert_eq!(
+            assets.tracks,
+            [("music/night".to_owned(), vec!["calm".to_owned(), "boss".to_owned()])]
+        );
+    }
 }
