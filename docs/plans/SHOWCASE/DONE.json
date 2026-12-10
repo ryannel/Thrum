@@ -761,6 +761,32 @@
       "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image. The close form of the rock west of the lookout, meaning how its cliff tops meet their faces at the headings 20\u00b0 either side of west and the outlines of the banks beside the wash at dusk, is judged in WP12. WP14 judges the stony ground grading into open sand on the lower slope during ordinary departure. WP8 records both as known defects and judges its other stills, lighting, motion and cadence on the retained scene."
     },
     {
+      "id": "WP18",
+      "name": "Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome",
+      "status": "not_started",
+      "quality_bar": "The `CLOUDS` Ground band tests pass unchanged on the Portable device profile, as they did before `24f97675e`, and the forest river's water still creates its pipelines inside WebGPU's portable limits of 16 sampled textures and 12 uniform buffers per stage.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "On a Metal device opened with the Portable profile, the three tests of `crates/thrum-clouds/tests/ground_band_gpu.rs` pass with no assertion, tolerance, receiver height or device profile changed from `e2982e84f`: a receiver that takes the lit receiver's environment products reads the Ground band's Sun attenuation at its own position.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p thrum-clouds --test ground_band_gpu --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP18.2",
+          "statement": "On a Metal device opened with the Portable profile, under Ground weather with a Ground band, a mapped river with its mirror, caustics, foam and standing film creates every water pipeline and draws a frame with no validation error, and its water report says the surface does not read the Ground band. On the same device and weather, a water whose bindings fit with the band reads it, and its report says so.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p water-scene -E 'test(water_fits_the_portable_binding_budget_under_ground_weather)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "stand_in:chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP15",
       "name": "Explore a forest river at sunset",
       "status": "in_progress",

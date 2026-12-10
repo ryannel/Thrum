@@ -1146,6 +1146,32 @@ WP16 adds the wildlife pins to the forest manifest and binds the viewer's edits 
 
 WP17 is the **forest display-refresh sitting**. Warm the complete local release, run full screen on the M3 Max built-in 120 Hz display and in hardware Chrome on the active display, log the actual refresh/mode, native or portable recipe, output and internal extents, governor history and workload. Use the full forest with pinned settings at representative worst views. Respect the existing 67% output-scale floor. Compare a repeatable bank-to-overlook traversal in fair, mist and rain with a stationary time-lapse into night. Use C12/T2 fixed and realtime imagery to review the look at 1×. Qualify cadence separately with capture off, present feedback and compositor/display timing correlated with distinct scene submissions. Inspect interval distributions and bursts. Where Chrome exposes compositor timing, identify the clock and its limits. A browser without an attributable presentation witness leaves that row open. Compare capture-on observer load separately. Retain revision pair, pins, routes, actual setting ranges, hitches and the reviewer’s whole-look verdict. Report implementation, correctness, visuals and measured device results separately in the maturity ledger. WP17 delivers the local showcase and releases the racer.
 
+### The receiver chooses whether it reads the Ground band (WP18)
+
+WP18 is built before WP15. WP15's commit `24f97675e` dropped the Ground band from every lit receiver's
+environment products whenever the device has WebGPU's portable limits of 16 sampled textures and 12 uniform
+buffers per stage. That broke [interface 7](../ARCHITECTURE.md#interfaces), in which a receiver inside the band
+reads it at its own position: `metal_tall_fog_keeps_sun_attenuation_through_the_ground_band` in
+`crates/thrum-clouds/tests/ground_band_gpu.rs` opens Metal on the Portable profile and reads a factor of 1.0
+where the query gives 0.51. The test is right. The fix under
+[defects found in another module's code](#defects-found-in-another-modules-code) had to keep that test true.
+
+The device's limits don't decide the omission; the one receiver that cannot fit does.
+
+- `SceneSurface::environment_products_with_cloud` binds the Ground band whenever the cloud field has one, on
+  every device profile, as it did before `24f97675e`.
+- A receiver whose own bindings, counted with the band's against the device's limits, exceed a per-stage limit
+  asks for the same products without the band. Today that is only the mapped water surface with its mirror,
+  caustics, foam and standing film. A water that fits with the band reads it.
+- The water report says whether the surface reads the Ground band, so the omission is never silent.
+- The chart records stay lent as storage under Ground weather, as `24f97675e` left them.
+
+So on the Mac's native limits nothing changes, the Portable Mac row and Chrome get the band back on every
+receiver that fits, and Chrome's forest river draws as it does at WP15's recorded takes. No test, tolerance or
+exact comparison of `ATMOSPHERE`, `CLOUDS` or `WATERS` changes. The river surface in Chrome still takes direct
+Sun unshaded by fog it lies in; giving it the band back means freeing a water binding, which is a proposal to
+`WATERS` and `ATMOSPHERE` in [the log](LOG.md), not part of WP18.
+
 ### The riverbank weather and time-lapse run
 
 In WP16 start at the riffle with a sheltered bank, an exposed patch and the canopy opening in view. Use the same scene pins, initial world state and effective edit ticks on both targets. Retain the viewer's edit sequence with the ordinary T2 takes.

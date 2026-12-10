@@ -493,18 +493,18 @@
 
 - 2026-12-09 Planner ruling, from `GAME-SPLIT` WP4's diagnosis. WP8's refresh of `exit-baseline.json` at `1bd3b08c8` moved the rows' grids and left the grids `check --exit` compares (WP5.5) at the frames of 3 December, so that command fails on the closed exit. `GAME-SPLIT` WP4 refreshes them once by the launcher's refresh in the games repository, with identity, thresholds and row comparison unchanged, and records both hashes. No `SHOWCASE` item changes. [The ruling](../GAME-SPLIT/DESIGN.md#the-first-check-grids)
 
-- 2026-12-10 WP15 builder, engine `ac9c83ce7` and game `thrum-games` `cced742`.
-  - **Built.** The external forest selection loads the pinned package on both targets.
-    - The native Mac reads it from disk for an offline T2 capture.
-    - Hardware Chrome reads served package files plus one store server per publication.
-    - Each viewer traces its resolved manifest and loaded product hashes against its target's closure.
-  - **Engine change.** Two rules keep Ground weather receivers inside WebGPU's portable binding budget, so Chrome can draw the river's mapped water through the forest mist:
-    - The chart records are lent as storage.
-    - On portable limits, a lit receiver's products omit the Ground band.
-  - **Verified.** Both viewers resolved the pin `97fa0d8e…`. Each loaded exactly its 603-product closure. 440 products are identical, and 163 differ only by the declared `apple-astc`/`portable` texture profile, with none unexplained. The game gate tests pass. Evidence: [run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md).
-  - **Not passed.** WP15.1 and WP15.2 stay open, because the walk does not look like a shipped high-end forest:
-    - Mac and Chrome draw different skies at the same committed 17.1 h Sun.
-    - The bank floor reads as bare ground.
-    - The riffle shows no white water.
-    - The crowns are flat teal.
-  - **Probably true, not verified.** The sky mismatch sits in the native forest's cloud or air path rather than the clock, because both report 17.1 h. Details: [the handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md).
+- 2026-12-10 WP15 builder, engine `ac9c83ce7` and game `thrum-games` `cced742`. Both viewers load the pinned
+  forest package and match their closures, so WP15.3 passes. WP15.1 and WP15.2 stay open on the look, starting
+  with a sky mismatch between Mac and Chrome. An engine change lends the chart records as storage and omits
+  the Ground band from lit receivers on portable limits.
+  [Full entry](../../../.orchestrate/evidence/SHOWCASE/WP15/log-2026-12-10.md),
+  [run record](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md),
+  [handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md).
+- 2026-12-10 Planner, main-branch check `gpu-tests`. It fails since WP15's `24f97675e`:
+  `metal_tall_fog_keeps_sun_attenuation_through_the_ground_band` reads a factor of 1.0 against the query's 0.51
+  on Portable-profile Metal, on both attempts. The change is wrong and the test is right, because the change
+  dropped the Ground band from every lit receiver on portable limits. New WP18, before WP15, moves the omission
+  to the one receiver that cannot fit, the mapped water. WP15's items are unchanged.
+- 2026-12-10 Proposal to `WATERS` and `ATMOSPHERE`: free a sampled texture in the mapped water surface's
+  pipelines so the river in Chrome reads the Ground band too. Until then its direct Sun is not dimmed by fog
+  it lies in, and its water report says so.

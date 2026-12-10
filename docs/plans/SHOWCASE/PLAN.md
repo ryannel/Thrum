@@ -102,6 +102,10 @@ ledger. WP12 and WP14 retain the two deferred terrain findings. Full-screen 120 
 [Window pair](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/WINDOW-120.md) ·
 [Full screen and startup](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/FULLSCREEN.md)
 
+## WP18 Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome
+
+The hourly `gpu-tests` check on the main branch fails until this merges. Follow [the receiver's choice](DESIGN.md#the-receiver-chooses-whether-it-reads-the-ground-band-wp18). Declare the WP18.2 test in `water-scene` and add it to the main tier, not the merge check.
+
 ## WP15 Explore a forest river at sunset
 
 Retain the bank and overlook takes with each viewer's resolved manifest and loaded product hashes from the same walk. [Forest design](DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17)
