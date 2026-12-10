@@ -298,18 +298,17 @@ A planner or the lead chose each of these where your words left it open. Each st
 - NAVIGATION assumes: 2D navigation is for levels walked in their plane, as a top-down game's is. A side-on level with jumping and falling is not covered. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: WP3 to WP6 were given items before WP1 and WP2 were built. WP6 waits for a 2D game that asks. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: the engine follows a path for a character, as a route, and a game may still follow one by hand. Walkers of one body share one mesh and differ by query filter. A character has one route, and the nearest point says its ground's nav area and gate. ([plan](NAVIGATION/PLAN.md))
-- NAVIGATION assumes: a door that opens and shuts is a nav gate, which rebuilds no tile. A piece of the level that changes still makes the tiles near it answer as absent until rebuilt. ([plan](NAVIGATION/PLAN.md))
-- NAVIGATION assumes: WP7 is built before WP4, as track 10 orders, so it proves routes, nav areas, the query filter and nav gates without nav links, and WP4 proves what they say of links. ([plan](NAVIGATION/PLAN.md))
+- NAVIGATION assumes: a door that opens and shuts is a nav gate, which rebuilds no tile. A rule sets its lock, and collision wholly inside its box, its leaf, changes no tile. A piece of the level that changes still makes the tiles near it answer as absent until rebuilt. ([plan](NAVIGATION/PLAN.md))
 - NAVIGATION assumes: WP7's valley is judged on the Mac alone, as WP4's is, with two walkers, a marsh and a fence with a nav gate in its gap. ([plan](NAVIGATION/PLAN.md))
 - NPC assumes: a game writes its characters' decisions in Rust, with no editor, behaviour asset, planner or script language. A routine nests in four forms, four deep, and its progress is world state. ([plan](NPC/PLAN.md))
-- NPC assumes: a body has one mover: the engine's walk, the game or a control function. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it. ([plan](NPC/PLAN.md))
+- NPC assumes: a body has one mover: the engine's walk, the game, a control function or its holder, who gives it back however the hold ends. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it. ([plan](NPC/PLAN.md))
 - NPC assumes: a candidate about a percept is a known target, one candidate while the percept is listed. A place is reached, a thing can be lost, and a forgotten percept ends its routine as lost. One about an entity reads the true place. ([plan](NPC/PLAN.md))
 - NPC assumes: a character has at most one overlay, which looks, gestures, reaches, calls and waits. Its step outranks the main routine's, which outranks a rule's. ([plan](NPC/PLAN.md))
-- NPC assumes: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character. ([plan](NPC/PLAN.md))
+- NPC assumes: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character. A pick-up claims before it walks, its steps share one value, and a despawn interrupts it. ([plan](NPC/PLAN.md))
 - NPC assumes: a rival passes only when its game asks. ([plan](NPC/PLAN.md))
-- NPC assumes: simulation level of detail follows distance to points of interest, never a camera. A Dormant character follows an itinerary. ([plan](NPC/PLAN.md))
+- NPC assumes: simulation level of detail follows distance to points of interest, never a camera. A Dormant character follows an itinerary and has no mind: people who carry on out of sight stay Far. ([plan](NPC/PLAN.md))
+- NPC assumes: a wait may last until a moment of the SDK's clock, and a game's own sense is one test function in the sense pass. ([plan](NPC/PLAN.md))
 - NPC assumes: the devices are the Mac, Chrome and the iPhone simulator, agreeing for one build of one rule set. ([plan](NPC/PLAN.md))
-- NPC assumes: WP7 waits for a game with a crowd, and WP9 for a scene that asks. ([plan](NPC/PLAN.md))
 - NPC assumes: until FAUNA WP3, the herd and flock are judged in the proving ground's valley with stand-in models, against Red Dead Redemption 2's wildlife, and the ambient swarm against ABZÛ's fish. ([plan](NPC/PLAN.md))
 - NPC assumes: WP4 and WP5 are inspected on the Mac alone, and rivals (WP8) are proved headless. ([plan](NPC/PLAN.md))
 - NPC assumes: a flow field's nodes are grid cells, one for each floor. A change of cost keeps it readable and a change of ground restarts it. ([plan](NPC/PLAN.md))
@@ -432,11 +431,21 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Known target (the planner chose the name)
 - A name in the glossary waits for your agreement: Course want (the planner chose the name)
 - A name in the glossary waits for your agreement: Course answer (the planner chose the name)
+- A name in the glossary waits for your agreement: Step view (the planner chose the name)
+- A name in the glossary waits for your agreement: Routine value (the planner chose the name)
+- A name in the glossary waits for your agreement: Held body (the planner chose the name)
+- A name in the glossary waits for your agreement: Steering answer (the planner chose the name)
+- A name in the glossary waits for your agreement: Leaf (the planner chose the name)
+- A name in the glossary waits for your agreement: Game speed (the planner chose the name)
+- A name in the glossary waits for your agreement: Day clock (the planner chose the name. "World clock" is the alternative if a game with no days reads it badly)
+- A name in the glossary waits for your agreement: Pace scale (the planner chose the name)
+- A name in the glossary waits for your agreement: Line bias (the planner chose the name)
 
 ### Now and next
 
 - Explore a forest river at sunset (SHOWCASE WP15): In Progress · [plan](SHOWCASE/PLAN.md)
 - Distant cloud banks cost one read a sample and keep their form (CLOUDS WP43): Not Started · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP43-review.md)
+- GAME-SDK's design: Design Ready for Review · [design](GAME-SDK/DESIGN.md) · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 
 ### Recently done
@@ -566,7 +575,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP5 of 33 · Parked |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | Waiting: On Dependency, RAY-TRACING:WP6 |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK | Design Ready for Review |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 | Waiting: On Dependency, SHOWCASE:WP17 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 2 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP10 of 10 · Blocked: Needs Context |
