@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-28 of 49 modules done · 20 in progress · 1 to come
+27 of 49 modules done · 21 in progress · 1 to come
 
 ### Needs you now
 
@@ -279,6 +279,12 @@ A planner or the lead chose each of these where your words left it open. Each st
 - ENVIRONMENT assumes: The forest time-lapse uses the proving ground's five-minute ordinary day and a 60× fastest preset. Clouds evolve faster while a steady wind carries them the same distance per world second. ([plan](ENVIRONMENT/PLAN.md))
 - TERRAIN assumes: The viewer explores one bounded mountain valley on foot or by a short camera route. ([plan](TERRAIN/PLAN.md))
 - FAUNA assumes: A deer at the bank and a bird crossing the canopy are the forest's first animals. ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the herd is nine deer, one buck, six hinds and two fawns, with three drinking spots so they take turns. A hind is the buck's model without antlers, and a fawn is a hind drawn smaller. ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the flock is five of the hawk FOREST-ASSETS already delivered, soaring over the river. Hawks do not gather in large flocks, so the group is small. A flocking species such as a crow would be a new asset. ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the herd's fast gait is a gallop, asked of FOREST-ASSETS with a trot, because a herd that bolts at a trot would not read as startled. ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the visitor the herd startles at is a walker in the world that a view can ride, never a camera, so two screens see the same herd. ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the hawk flaps and glides by activities its rule writes. ANIMATION WP5, which would choose them from the flight itself and add the bank, stays on request. ([plan](FAUNA/PLAN.md))
+- FAUNA assumes: the herd and the flock are built and judged in the proving ground's forest scene, which has no trees. The external showcase keeps WP2's deer and hawk until SHOWCASE chooses otherwise (owner decision 55). ([plan](FAUNA/PLAN.md))
 - SPLIT-SCREEN assumes: the engine fixture uses 100 m/s cruise and 200 m/s boost at 60 ticks/s. The game sets its speeds in its own design. ([plan](SPLIT-SCREEN/PLAN.md))
 - SPLIT-SCREEN assumes: on a shared output, the screen selected as listener supplies the shown volume and pitch for every entity sound. ([plan](SPLIT-SCREEN/PLAN.md))
 - NAVIGATION assumes: navigation is for bodies that walk. Flyers and swimmers steer without a mesh, through NPC. ([plan](NAVIGATION/PLAN.md))
@@ -548,8 +554,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1 | Done 9 Dec |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1 | WP2 of 3 · In Progress |
-| 45 | FAUNA | Deer visit the river and birds fly above the trees | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 | WP3 of 4 · Waiting: For Planning |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition | Done 8 Dec |
+| 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 | WP3 of 4 · Parked |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP6 of 6 · Parked |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5; the owner's approval of the design for every work package | WP1 of 7 · Parked |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them and choose what to do | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course; the owner's approval of the design for every work package | WP1 of 9 · Parked |
