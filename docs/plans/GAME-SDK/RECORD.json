@@ -4609,7 +4609,35 @@
     },
     "WP15": {
       "definitions": "f242925ffdb7fed693075f6d0df3651f661361ff9e4289406ca370ba67670b98",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "0488136074ae4fabfa42a0d164c6785b27ba12ca",
+          "review": ".orchestrate/evidence/GAME-SDK/WP15-review.md",
+          "items": {
+            "WP15.1": "pass",
+            "WP15.2": "pass",
+            "WP15.3": "pass"
+          },
+          "summary": "WP15 passes. I re-ran both shell proofs from commit 0488136074ae, putting the output in my own folder. A scripted pad drives Stick, Axis, Button, the trigger and Heading through the Mac shell's route and through Chrome's real `navigator.getGamepads` route. It walks and closes the pause menu with the hero held still, swaps the prompt between keys and pad, keeps the remap and the look settings across a restart or reload, and sends rumble to the pad sink only when a pad is connected. The headless tests cover every behaviour WP15.1 lists. The findings are all Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 117094,
+            "cached": 3293880,
+            "output": 17873,
+            "cost_usd": 1.952684,
+            "turns": 2
+          },
+          "at": "2026-12-10T05:53:50Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
@@ -4641,6 +4669,13 @@
           "cost_usd": 25.995241,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0488136074ae4fabfa42a0d164c6785b27ba12ca",
+        "review": ".orchestrate/evidence/GAME-SDK/WP15-review.md",
+        "checked": "e8871fe9c125f60d4108027a6cd5a21d710de460",
+        "at": "2026-12-10T05:53:50Z"
       }
     },
     "WP18": {
