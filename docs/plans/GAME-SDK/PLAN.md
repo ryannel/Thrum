@@ -81,17 +81,21 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 
-## WP31 A game's tools work in a match, and set its network conditions
+## WP31 A game's tools work in a match, and set its network conditions: done
 
-Lift WP5.9's match read-only hold in `TestMatch` and `tools/thrum-cli` by screen authority; wrap links in `thrum-transport`'s conditioner under `dev` only (seam ruling 13).
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
 
-## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb
+## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb: done
 
-Draw touch controls via `thrum-ui` without changing `GAME-UI`'s layout API; wire `thrum-app`'s simulator shell and `tools/thrum-cli/src/launch` to scene restart and loopback dev link.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
 
-## WP15 A game is played with a gamepad on the Mac and in Chrome
+## WP15 A game is played with a gamepad on the Mac and in Chrome: done
 
-Register Mac pad dependencies in `.config/architecture.toml` (seam ruling 3), bind modal navigation via `thrum-ui`'s key-to-intent table, and use test module `pad_input` (`SPLIT-SCREEN` WP2 reserves `local_pads`).
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
+
+## WP42 The workspace type-checks on Linux and Windows again with sound in the SDK
+
+Gate `sound/output/store.rs` and its caller `verify_music` to the targets `crates/thrum/Cargo.toml` gives `thrum-asset`; don't widen the dependency table.
 
 ## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight
 

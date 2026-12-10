@@ -1739,6 +1739,32 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP42",
+      "name": "The workspace type-checks on Linux and Windows again with sound in the SDK",
+      "status": "not_started",
+      "quality_bar": "The scheduled cross-target check passes as it did at 10f91fd6942f, and sound on the Mac, the simulator and Chrome behaves as WP18 left it.",
+      "items": [
+        {
+          "id": "WP42.1",
+          "statement": "The checkout type-checks all workspace targets with default features on x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc using the same script as the scheduled cross-target check. On those two targets thrum-engine compiles no code that names thrum-asset: a live screen there gets no sound output, and a game's startup check of its music layers against the cooked store passes without reading a store.",
+          "check": "bash scripts/check_cross_target.sh",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP42.2",
+          "statement": "On the Mac the sound catalog tests, the feature closure tests and the buffer-mix tests pass as they did for WP18, including the refusal of a store cooked with other layers than the game was built with, and thrum-engine type-checks for wasm32-unknown-unknown and aarch64-apple-ios-sim with default features. Guard: sound_catalog, feature_closure and sound_mix.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^sound_catalog::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^feature_closure::/) | test(/^sound_mix::/)' --no-tests=fail && PATH=\"$(dirname \"$(rustup which rustc)\"):$PATH\" RUSTC_WRAPPER= sh -c 'cargo check --locked --offline -p thrum-engine --target wasm32-unknown-unknown && cargo check --locked --offline -p thrum-engine --target aarch64-apple-ios-sim'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP18",
       "name": "A game has sound on the Mac and in Chrome, with music in layers that follow the fight",
       "status": "not_started",
