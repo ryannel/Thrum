@@ -207,13 +207,29 @@ pub enum Binding {
     /// ```
     /// let _ = thrum::Binding::Key(thrum::Key::E);
     /// ```
-    Key(Key),
+    Key(
+        /// The key.
+        ///
+        /// ```
+        /// let thrum::Binding::Key(key) = thrum::Binding::Key(thrum::Key::E) else { unreachable!() };
+        /// assert_eq!(key, thrum::Key::E);
+        /// ```
+        Key,
+    ),
     /// A pad control.
     ///
     /// ```
     /// let _ = thrum::Binding::Pad(thrum::Pad::NORTH);
     /// ```
-    Pad(Pad),
+    Pad(
+        /// The pad control.
+        ///
+        /// ```
+        /// let thrum::Binding::Pad(pad) = thrum::Binding::Pad(thrum::Pad::NORTH) else { unreachable!() };
+        /// assert_eq!(pad, thrum::Pad::NORTH);
+        /// ```
+        Pad,
+    ),
 }
 
 impl From<Key> for Binding {
@@ -316,13 +332,25 @@ pub(crate) fn source_label(binding: &str) -> Option<String> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PadReading {
     /// Whether a pad is connected.
+    ///
+    /// ```
+    /// assert!(!thrum::__derive::PadReading::default().connected);
+    /// ```
     pub connected: bool,
     /// The held buttons, one bit each in the order `SOUTH, EAST, WEST, NORTH, LEFT_SHOULDER,
     /// RIGHT_SHOULDER, LEFT_TRIGGER, RIGHT_TRIGGER, START, SELECT, DPAD_UP, DPAD_DOWN, DPAD_LEFT,
     /// DPAD_RIGHT`. A trigger's bit is also set from its travel.
+    ///
+    /// ```
+    /// assert_eq!(thrum::__derive::PadReading::default().buttons, 0);
+    /// ```
     pub buttons: u16,
     /// `LEFT_STICK_X, LEFT_STICK_Y, RIGHT_STICK_X, RIGHT_STICK_Y` from −1 to 1, up and right positive,
     /// then `LEFT_TRIGGER, RIGHT_TRIGGER` from 0 to 1.
+    ///
+    /// ```
+    /// assert_eq!(thrum::__derive::PadReading::default().axes, [0.0; 6]);
+    /// ```
     pub axes: [f32; 6],
 }
 
@@ -493,8 +521,16 @@ pub(crate) fn button_intent(button: usize) -> Option<PadIntent> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RumblePulse {
     /// How strongly, from 0 to 1.
+    ///
+    /// ```
+    /// fn strong(pulse: thrum::RumblePulse) -> bool { pulse.strength > 0.5 }
+    /// ```
     pub strength: f32,
     /// For how many seconds.
+    ///
+    /// ```
+    /// fn long(pulse: thrum::RumblePulse) -> bool { pulse.seconds > 0.5 }
+    /// ```
     pub seconds: f32,
 }
 
@@ -567,10 +603,22 @@ pub(crate) fn field_key<A: 'static>(field: &str) -> String {
 #[derive(Clone, Copy, Debug)]
 pub struct FieldBinding {
     /// The field's name.
+    ///
+    /// ```
+    /// fn name(field: &thrum::__derive::FieldBinding) -> &'static str { field.name }
+    /// ```
     pub name: &'static str,
     /// The field's offset in the map.
+    ///
+    /// ```
+    /// fn offset(field: &thrum::__derive::FieldBinding) -> usize { field.offset }
+    /// ```
     pub offset: usize,
     /// The bindings the map authored.
+    ///
+    /// ```
+    /// fn bindings(field: &thrum::__derive::FieldBinding) -> &'static [&'static str] { field.bindings }
+    /// ```
     pub bindings: &'static [&'static str],
 }
 

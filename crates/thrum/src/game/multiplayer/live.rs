@@ -569,11 +569,8 @@ fn micros(now: Duration) -> u64 {
     u64::try_from(now.as_micros()).unwrap_or(u64::MAX)
 }
 
-#[cfg(target_os = "macos")]
-pub(in crate::game) fn native_saves(
-    package: &str,
-    folder: Option<std::path::PathBuf>,
-) -> crate::save::Backend {
+#[cfg(all(target_os = "macos", not(feature = "play")))]
+fn native_saves(package: &str, folder: Option<std::path::PathBuf>) -> crate::save::Backend {
     let folder = folder.or_else(|| {
         std::env::home_dir()
             .map(|home| home.join("Library/Application Support/Thrum").join(package))

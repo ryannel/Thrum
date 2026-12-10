@@ -418,7 +418,7 @@ fn rumble_reaches_a_connected_pad_and_nothing_without_one() -> Result {
     let mut game = start(&probe, None)?;
     game.screen().pad_connected(false);
     tap(&mut game, Key::B)?;
-    assert!(game.screen().rumbles().is_empty());
+    assert_eq!(game.screen().rumbles().len(), 0);
     game.screen().pad_connected(true);
     tap(&mut game, Key::B)?;
     let pulses = game.screen().rumbles();

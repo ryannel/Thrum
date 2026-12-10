@@ -802,8 +802,16 @@ impl<'a> DeviceInput<'a> {
 pub struct Field<'a> {
     key: Option<&'a str>,
     /// The field's name in its map.
+    ///
+    /// ```
+    /// fn name<'a>(field: &'a thrum::__derive::Field<'a>) -> &'a str { field.name }
+    /// ```
     pub name: &'a str,
     /// The sources bound to the field.
+    ///
+    /// ```
+    /// fn bindings<'a>(field: &'a thrum::__derive::Field<'a>) -> &'a [&'a str] { field.bindings }
+    /// ```
     pub bindings: &'a [&'a str],
 }
 

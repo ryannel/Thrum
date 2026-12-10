@@ -54,14 +54,13 @@ impl MacPad {
         let script = proof
             .script
             .as_deref()
-            .map(|path| match load(path) {
+            .map_or_default(|path| match load(path) {
                 Ok(script) => script,
                 Err(error) => {
                     eprintln!("thrum: pad script {}: {error}", path.display());
                     Vec::new()
                 }
-            })
-            .unwrap_or_default();
+            });
         let trace = proof.trace.as_deref().and_then(|path| {
             File::create(path)
                 .inspect_err(|error| eprintln!("thrum: pad trace {}: {error}", path.display()))
