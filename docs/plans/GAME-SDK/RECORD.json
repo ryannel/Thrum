@@ -4614,6 +4614,33 @@
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
         "at": "2026-12-08T19:50:05Z"
+      },
+      "ready_for_review": {
+        "commit": "e8871fe9c125f60d4108027a6cd5a21d710de460",
+        "checked": "e8871fe9c125f60d4108027a6cd5a21d710de460",
+        "at": "2026-12-10T05:35:51Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 31593,
+          "cached": 5848553,
+          "output": 11650,
+          "cost_usd": 25.995241,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 31593,
+          "cached": 5848553,
+          "output": 11650,
+          "cost_usd": 25.995241,
+          "turns": 6
+        }
       }
     },
     "WP18": {

@@ -1697,7 +1697,7 @@
     {
       "id": "WP15",
       "name": "A game is played with a gamepad on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Hades and Celeste controller support on desktop and web: switching between keyboard and pad swaps prompt glyphs at once, D-pad and stick walk menus cleanly without steering the hero behind them, remaps and look sensitivity/inversion persist across restarts, and rumble pulses reach the active controller.",
       "items": [
         {
