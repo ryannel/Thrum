@@ -327,12 +327,15 @@ own code:
   | About | Its place | For |
   |---|---|---|
   | **An entity** | Where the entity truly is, each tick | A friend, an owner, a thing the character is entitled to find |
-  | **A percept**, which makes a **known target** | Where the percept last sensed the thing, renewed while it is sensed | Anything the character must find by its own senses: a thief, a wolf, a noise |
+  | **A percept**, which makes a **known target** | Where the percept last sensed the thing, renewed while it is sensed, or the place it is of when it is a percept of a place | Anything the character must find by its own senses: a thief, a wolf, a noise |
   | **A spot** | The spot's place | The spot the scorer weighed, which a step then claims |
   | **A point** | The point, read again at each scoring | A place with no entity |
 
   Two candidates are the same candidate, for the bonus and the minimum stay, when they have the same option and
-  are about the same entity, the same percept's subject or the same spot. Candidates about points are told apart
+  are about the same entity, the same percept or the same spot. A percept is the same percept for as long as it
+  is in its character's list (mechanism 8), with a subject or without one, so a candidate about a noise with no
+  maker, or about a thief who despawned in the middle of a chase, is still its candidate at the next scoring and
+  its routine does not start again. Candidates about points are told apart
   by the order they were scored in, so a point that moves between two scorings is still its candidate and the
   routine does not start again. A candidate's score is the product of its considerations, each first compensated
   for their number: with n considerations a value v counts as v + (1 − v) × (1 − 1/n) × v, as in Dave Mark's
@@ -516,6 +519,11 @@ every awareness meter is built from.
 - **A percept may be of a place alone**, with no entity: a bell that rang at the gatehouse, a pebble that
   landed. A percept of an entity that despawns keeps its place and its time and loses its subject, so it becomes
   a percept of a place and ages out like one. The watch still walks to where the bottle broke.
+- **A percept is one percept from the tick it enters the list until the tick it leaves it.** The list gives it
+  an identity when it enters, which is world state and is what a choice about it holds. Being renewed, being
+  replaced by newer hearsay of the same subject and losing its subject all leave it the same percept. A percept
+  that is forgotten and whose subject is sensed afresh is a new one. A percept of a place is renewed by nothing:
+  each noise with no maker and each place a rule notes enters as a percept of its own.
 - **Renewing.** Sensing the same thing again renews its percept. A percept that arrives from elsewhere, written
   by a rule or told by a noise, replaces the one held of the same subject only when its tick is newer, so
   hearsay never overwrites what a character saw more recently.
@@ -525,7 +533,8 @@ every awareness meter is built from.
   make a character forget what it holds of a subject or of a kind.
 - **Forgetting.** The list has a size the game sets, and when it is full the percept sensed longest ago gives
   way. A percept ages and is forgotten after a time the game sets, and the game may give a sense kind a time of
-  its own, so a grudge lasts the race and a glance a few seconds.
+  its own, so a grudge lasts the race and a glance a few seconds. A percept that leaves the list while its
+  character's choice is about it ends that choice as lost (mechanism 11).
 
 That list is the memory. It is world state, so it is saved, digested and replayed. Who counts as friend or foe
 is a layer mask. Awareness meters, light and stealth rules are a game's, built on percepts. A character with
@@ -676,6 +685,20 @@ two routines and a failed option, and no guard follows a thief through a wall. A
 despawns fails with the reason gone, unless the step says that gone is its success, as a fight is won when the
 raider is dead.
 
+- **A percept of a place is reached, not lost.** It has no subject to sense, so a step that goes to it or
+  pursues it succeeds on arriving, and the steps after it run: go to where the bottle broke, look about, go
+  back. That holds for a percept whose entity despawned, which is a percept of a place from that tick: the
+  guard in the middle of a chase carries on to where he last sensed the thief, in the same routine, and arrives.
+- **A forgotten percept ends what was about it, as lost.** When the percept a character's choice is about
+  leaves the list, because it aged out, gave way in a full list or was forgotten by a rule, the option is done
+  and marked failed with the reason lost, and its routine ends as failed with that reason and gives back what it
+  took, whichever step was running. That happens at the character's next think pass or act pass, whichever
+  comes first, so the ending is the same whether or not its turn to think fell in between: the next scoring is
+  told of it, and a routine that the scoring replaces has still ended as failed and not as interrupted. A
+  routine a rule started about the percept fails the same way. A choice the game holds with no routine stays
+  held, about the place the percept last had, until its rule lets go. So a game sets a percept's time to outlast
+  the routine that acts on it.
+
 **A game's own step** is a function with the shape of a think function: the character's own components, any
 read-only parameter, and the step's own small state, a plain data type of the game's that starts at its
 default when the step begins. It is called when the step begins and on each tick it runs, is told the time
@@ -746,6 +769,10 @@ machine beside their routines, and two of the second round's wrote it again.
   stop, and an event says who opened which gate, so the game's rule moves the leaf.
 - A crossing that fails or times out fails the step it ran inside, with its reason. It is one use of "a routine
   as a step" and counts towards the depth of four.
+- **No step of a crossing or of a gate's routine names an exit activity**, refused when the game is described:
+  an exit stands the body still under the walk, and in the middle of a crossing the body is off the mesh and
+  the game's to move. The step a crossing runs inside may name one, which begins when that step ends, with the
+  body back with the walk.
 
 **Overlays.** A head that turns to a passer-by while the hands keep working, a wave, a nod, a called word: these
 run beside what the character chose and must not end it. Writing them as options of the main choice churns forty
@@ -835,7 +862,7 @@ results and two devices' GPUs do not round alike. Ambient swarms, which no rule 
 | **Scored choice** | Mechanism 5: considerations, curves, targets of four kinds, commitment, hold and done, cadence and the record of scores as named data |
 | **Routines** | Mechanism 11, from WP10: steps and their four endings, the wants a step sets and gives back, the exit activity, the engine's steps, a game's own step and its events, the four forms of nesting, the cursor, the event that a routine ended, and the record of what a character is doing |
 | **Crossings, carrying and overlays** | Mechanisms 11, 4 and 2, from WP11: a crossing for a kind of nav link or gate and the default, a step that moves the body, pick up and put down, and an overlay with the three levels of the look, the gesture and the reach |
-| **Known targets** | Mechanisms 5, 8 and 11, from WP12: a candidate about a percept, the step that fails as lost, a noise that tells, and a percept of a place |
+| **Known targets** | Mechanisms 5, 8 and 11, from WP12: a candidate about a percept, a percept's identity while it is in the list, the step that fails as lost, a forgotten percept that ends its routine as lost, a noise that tells, and a percept of a place, which is reached |
 | **The standard order** | Mechanism 1: for each pass, the passes it must follow, what needs it, the sentence that says what goes wrong, and a game's rule tied to a pass |
 | **Tiers** | Mechanism 6: points of interest, radii, the limits a game sets, the tier of each character, the itinerary, the place of the dormant and the event that a character fell Dormant |
 | **Senses and percepts** | Mechanism 8: sight by the body or the look, hearing by kind, proximity, the senses' own interval, how visible a target is, what a percept holds, and percepts a rule writes and forgets |

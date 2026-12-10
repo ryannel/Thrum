@@ -1140,7 +1140,9 @@ Proposed: the planner chose the name.
 ### Known target
 
 What a choice is about when it is about a percept: its place is where the character last sensed the thing, not
-where the thing truly is, and a step that gets there without sensing it fails as lost. Defined in
+where the thing truly is, and a step that gets there without sensing it fails as lost. It is the same target for
+as long as the percept is in the character's list, with a subject or without one. A percept of a place is
+reached and not lost, and a percept that is forgotten ends the choice about it as lost. Defined in
 [NPC](NPC/DESIGN.md#5-choosing).
 
 - **Source** — the stealth dogfood report; stealth games call the place the last known position.

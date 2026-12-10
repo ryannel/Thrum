@@ -11,7 +11,7 @@ review before WP1.
 
 - Assumption: a game writes its characters' decisions in Rust, with no editor, behaviour asset, planner or script language. A routine nests in four forms, four deep, and its progress is world state.
 - Assumption: a body has one mover: the engine's walk, the game or a control function. A nav link with no crossing is crossed straight at walking pace, and a shut gate is opened for a character whose filter allows it.
-- Assumption: a candidate about a percept is a known target that can be lost. One about an entity reads the true place.
+- Assumption: a candidate about a percept is a known target, one candidate while the percept is listed. A place is reached, a thing can be lost, and a forgotten percept ends its routine as lost. One about an entity reads the true place.
 - Assumption: a character has at most one overlay, which looks, gestures, reaches, calls and waits. Its step outranks the main routine's, which outranks a rule's.
 - Assumption: a routine holds one spot and one carried thing, puts the thing down however it ends, and fails when its spot is lost. A step may leave a spot with the character.
 - Assumption: a rival passes only when its game asks.
@@ -27,12 +27,12 @@ review before WP1.
 `crates/thrum-sim3d` is the pattern for the crate, its one test binary and its registration as a rule package.
 `examples/crowd-2d` with `examples/crowd-2d-run` and `examples/walk-3d` with `examples/sim3d-run` are the pattern
 for the reference herd and flock and their runner, and `scripts/sim3d_conformance.py` for the conformance command.
-Call SIM-2D's and SIM-3D's helpers as they are and change none of them. `CircleIndex::nearest` returns no work counts and takes no body to leave out, so the pass leaves the member out
+Call SIM-2D's and SIM-3D's helpers unchanged. `CircleIndex::nearest` returns no work counts and takes no body to leave out, so the pass leaves the member out
 itself. The herd walks straight toward its goal: paths come in WP3.
 
 ## WP2 Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching
 
-Everything here is tested against listed edges and needs no navigation mesh: `thrum-nav` may not exist yet and is
+Everything here is tested against listed edges: `thrum-nav` is
 never a dependency. `ColliderIndex` and `CircleIndex` each hold one layer, so a second layer is a second index the
 group queries. Mechanism 3 names two kinds of edge: the crowd's gap and WP2.7's doorway are wall edges, and
 WP2.2 tests both kinds. The crowd is a second scene in `examples/herd-3d` with its own trace, and the herd's trace and
@@ -49,7 +49,7 @@ captures, because it is where the mesh's own edges first meet avoidance.
 
 ## WP4 Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did
 
-It adds nothing to the SDK's dev link or tools page: the record is plain data and text they can show later. The
+It adds nothing to the SDK's dev link or tools page. The
 drinking spots and perches go in the wildlife selection WP3 left.
 
 ## WP10 A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted
