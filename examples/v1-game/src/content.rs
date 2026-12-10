@@ -424,7 +424,9 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             crate::ExitEntities::Draw
         },
         camera_culling,
-        forest_air: scene.as_deref() == Ok("forest"),
+        // The vegetation proving ground shares the forest valley's air: its distant ridges
+        // recede into the same aerial perspective.
+        forest_air: matches!(scene.as_deref(), Ok("forest" | "vegetation")),
         valley_stars: valley_sky && launch_value("THRUM_STARS").as_deref() != Ok("off"),
         #[cfg(feature = "proving")]
         route_overlay: match (

@@ -204,6 +204,7 @@ thrum-asset-gpu::error_types	wrapped_loader_errors_preserve_sources	cpu	feature:
 thrum-asset-gpu::it	await_drawn::a_loader_failure_ends_the_wait	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/await_drawn.rs
 thrum-asset-gpu::it	await_drawn::waiting_draws_frames_until_content_is_drawn_and_reads_nothing_back	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/await_drawn.rs
 thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_on_each_draw_path	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/mod.rs
+thrum-asset-gpu::it	cooked_view_gpu::foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/foliage_casters.rs
 thrum-asset-gpu::it	cooked_view_gpu::maps_fallback::first_submission_keeps_the_ordered_members_resident_maps_receiver	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/maps_fallback.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_direct	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_indirect	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/material_reload.rs

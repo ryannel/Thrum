@@ -45,6 +45,25 @@ class StandTiming(unittest.TestCase):
             cost.receipt(arm, 'chrome-webgpu')
 
 
+class RidgeTiming(unittest.TestCase):
+    def test_loading_frames_are_refused(self):
+        arm = timing_arm()
+        cost.steady(arm, 'flat')
+        # The reviewed Chrome failure: the first frames ran before the foliage was resident.
+        for sample in arm['samples'][:8]:
+            sample['frame_ns'] = 400_000
+        with self.assertRaisesRegex(ValueError, 'not a settled workload'):
+            cost.steady(arm, 'loading')
+
+    def test_samples_before_the_measurement_window_are_refused(self):
+        arm = timing_arm()
+        arm['measure_from_submission'] = 3
+        with self.assertRaisesRegex(ValueError, 'before its measurement window'):
+            cost.steady(arm, 'window')
+        arm['samples'] = arm['samples'][4:] * 1
+        cost.steady(arm, 'window')
+
+
 class StandVisual(unittest.TestCase):
     def test_wind_comes_from_the_target_record(self):
         manifest = {'environment': {'THRUM_VEGETATION_WIND': 'still'}}
@@ -146,7 +165,7 @@ class RidgeChecker(unittest.TestCase):
                 'capture_enabled': False,
                 'load_1m': [2.5, 2.7],
                 'submitted_mirrors': (
-                    [{'slot': 0, 'level': 12.0, 'extent': [640, 360]}, None]
+                    [{'slot': 0, 'level': 1.44, 'extent': [640, 360]}, None]
                     if workload == 'reflected-basin' else None
                 ),
             }

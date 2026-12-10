@@ -1,4 +1,5 @@
 //! Actual resident cooked meshlets in a requested slot and an ordinary main view.
+mod foliage_casters;
 mod material_reload;
 mod support;
 

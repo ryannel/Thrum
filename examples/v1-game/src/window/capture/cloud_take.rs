@@ -75,6 +75,8 @@ impl Take {
             // samples in six seconds under shared load. Keep the same
             // settled camera and wind, and measure a longer interval.
             Self::VegetationHold => (12.5, 12.0, 0.0),
+            // Retreat, hold, approach and orbit.
+            Self::VegetationRidgeWalk => (20.5, 20.0, 20.0),
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -165,7 +167,7 @@ impl Take {
                 Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
             }
             Self::VegetationOverlookEdit => {
-                // Reverse committed wind at t = 2.5 s, then shift sunset (17.28) to morning (7.36) at t = 5.0 s.
+                // Reverse committed wind at t = 2.5 s, then shift sunset (17.9) to morning (7.36) at t = 5.0 s.
                 let wind = if elapsed < 2.5 {
                     [9.5_f32, 2.5_f32]
                 } else {
@@ -174,7 +176,7 @@ impl Take {
                 if let Some(handle) = &driver.host().source().vegetation_wind {
                     handle.set(wind);
                 }
-                let solar = if elapsed < 5.0 { 17.28_f32 } else { 7.36_f32 };
+                let solar = if elapsed < 5.0 { 17.9_f32 } else { 7.36_f32 };
                 driver.host_mut().set_time_of_day(solar / 24.0)?;
                 Ok(Some(json!({"wind": wind, "solar_hours": solar})))
             }

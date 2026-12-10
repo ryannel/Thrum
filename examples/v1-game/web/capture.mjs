@@ -133,7 +133,7 @@ async function runCapture() {
     preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
     placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;
-  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather), forest);
+  game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, cloudWeather === undefined ? undefined : JSON.stringify(cloudWeather), forest || scene === 'vegetation');
   if (detailedRecord || view?.pass_timings === true) {
     game.enable_exit_frame_timings();
     if (frameCost) game.observe_frame_cost();
@@ -803,6 +803,24 @@ async function captureCloudView(view, extent) {
   record.initial_report = JSON.parse(game.route_report(0));
   record.culling = game.report();
   if (scene === 'vegetation' && control === 'off') {
+    // Time only the settled scene: every foliage representation and its leases resident, then
+    // only submissions made after this point. Earlier profiler samples belong to loading frames.
+    const enabled = !record.foliage.endsWith('-off');
+    await ready(() => {
+      if (game.route_slot_ready()) game.frame(heldTime);
+      if (!enabled) return true;
+      const draws = JSON.parse(game.vegetation_report() ?? 'null')?.draws;
+      const secondary = (draws?.secondary_views ?? [])
+        .reduce((sum, view) => sum + (view.geometry_draws ?? 0) + (view.impostor_draws ?? 0), 0);
+      return draws && draws.resident_atlas_bytes > 0 && draws.forward + draws.impostor_draws + secondary > 0;
+    }, 'vegetation timing view never drew its foliage', 60000);
+    for (let settle = 0; settle < 60; settle += 1) {
+      await new Promise(requestAnimationFrame);
+      if (game.route_slot_ready()) game.frame(heldTime);
+    }
+    const measureFrom = JSON.parse(game.haze_cost()).frames
+      .reduce((last, frame) => Math.max(last, frame.submission), -1);
+    record.measure_from_submission = measureFrom;
     const start = performance.now();
     while (performance.now() - start < 3000) {
       await new Promise(requestAnimationFrame);
@@ -810,6 +828,7 @@ async function captureCloudView(view, extent) {
       if (game.route_slot_ready()) game.frame(heldTime);
     }
     record.cost = JSON.parse(game.haze_cost());
+    record.cost.frames = record.cost.frames.filter(frame => frame.submission > measureFrom);
     record.vegetation = JSON.parse(game.vegetation_report());
     record.final_report = JSON.parse(game.route_report(0));
     if (record.cost.frames.length < 20) fail('missing vegetation timing samples');
@@ -874,7 +893,7 @@ async function captureCloudView(view, extent) {
         } else {
           game.set_vegetation_wind(-9.5, -2.5);
         }
-        game.set_time_of_day((seconds < 5.0 ? 17.28 : 7.36) / 24.0);
+        game.set_time_of_day((seconds < 5.0 ? 17.9 : 7.36) / 24.0);
       } else if (motion?.kind === 'walk') {
         const eye = [originalEye[0] + 40 * phase(seconds, 1, 5), originalEye[1], originalEye[2]];
         game.move_cloud_capture_eye(...eye, false);

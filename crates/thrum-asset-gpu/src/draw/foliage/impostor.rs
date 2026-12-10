@@ -552,13 +552,25 @@ impl BoundImpostorBatch {
 
         let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
         let mut transition_count = 0_u64;
+        // Sun casters follow projected size alone, so a crown outside the camera frustum still
+        // casts; each cascade then tests the cell against its own caster volume.
+        let mut caster_admitted = vec![
+            false;
+            if self.casts_shadows {
+                self.plants.len()
+            } else {
+                0
+            }
+        ];
 
-        if cell_visible {
+        {
             for (i, plant) in self.plants.iter().enumerate() {
                 let p_box = self.plant_boxes[i]
                     .expanded([pad, 0.0, pad])
                     .unwrap_or(self.plant_boxes[i]);
-                if !bypass_culling && !p_box.overlaps_clip(frame.view_proj) {
+                let in_view =
+                    cell_visible && (bypass_culling || p_box.overlaps_clip(frame.view_proj));
+                if !in_view && !self.casts_shadows {
                     continue;
                 }
                 let world_pivot = [
@@ -580,6 +592,12 @@ impl BoundImpostorBatch {
                     self.max_proj_px
                 };
                 if proj_px > limit {
+                    continue;
+                }
+                if let Some(admitted) = caster_admitted.get_mut(i) {
+                    *admitted = true;
+                }
+                if !in_view {
                     continue;
                 }
                 pending[i] = true;
@@ -632,7 +650,7 @@ impl BoundImpostorBatch {
                 .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
             let mut shadow_staging = Vec::with_capacity(self.plants.len());
             for (i, plant) in self.plants.iter().enumerate() {
-                if !pending[i] {
+                if !caster_admitted[i] {
                     continue;
                 }
                 let (tri, weights) =

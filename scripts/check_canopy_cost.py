@@ -16,7 +16,7 @@ PLANTINGS = f'{ASSETS}/vegetation/plantings.json'
 EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json')
 RIDGE_EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP2/ridge.json')
 RIDGE_WORKLOADS = ('inside-stand', 'crossover', 'grazing-ridge', 'reflected-basin')
-BASIN_LEVEL_M = 12.0
+BASIN_LEVEL_M = 1.44
 # The walking fixture records the full ten-cascade Sun graph, with three extra
 # outline samples on each of the first three cascades and both height passes.
 # Keep this inventory independent of the measurements it validates.
@@ -228,6 +228,20 @@ def pinned_family_publications():
     return roots
 
 
+def steady(arm, label):
+    """Refuse a timing arm whose frames are not one settled workload, such as loading frames."""
+    frames = arm['samples']
+    start = arm.get('measure_from_submission')
+    if start is not None and any(frame['submission'] <= start for frame in frames):
+        raise ValueError(f'{label} includes submissions before its measurement window')
+    third = len(frames) // 3
+    early = statistics.median(frame['frame_ns'] for frame in frames[:third]) / 1e6
+    late = statistics.median(frame['frame_ns'] for frame in frames[-third:]) / 1e6
+    if abs(early - late) > max(0.15 * max(early, late), 1.0):
+        raise ValueError(f'{label} is not a settled workload: first third {early:.2f} ms, '
+                         f'last third {late:.2f} ms')
+
+
 def _mirror_slot_at_basin(run, label):
     mirrors = run.get('submitted_mirrors')
     if not isinstance(mirrors, list):
@@ -276,6 +290,7 @@ def validate_ridge(record):
                                for v in arm['load_1m'])):
                     raise ValueError(f'{target}/{name}/{arm_name} is missing matched capture-off metadata or host load')
                 arm_summary[arm_name] = receipt(arm, target)
+                steady(arm, f'{target}/{name}/{arm_name}')
                 arm_summary[arm_name]['load_1m'] = arm['load_1m']
                 if arm_name == 'off':
                     draws = arm.get('draws')
@@ -325,8 +340,8 @@ def validate_ridge(record):
             off_ms = arm_summary['off']['whole_ms']
             arm_summary['foliage_forward_delta_ms'] = arm_summary['enabled']['opaque_ms'] - arm_summary['off']['opaque_ms']
             arm_summary['foliage_shadow_delta_ms'] = arm_summary['enabled']['shadow_ms'] - arm_summary['off']['shadow_ms']
-            # Shared-load tripwire against performance collapse.
-            if en_ms > max(1000 / 20, off_ms * 6.0):
+            # The project's timing policy, shared with the walking stand.
+            if en_ms > max(1000 / 30, off_ms * 3.0):
                 raise ValueError(f'{target}/{name} collapsed ({en_ms:.2f} ms enabled vs {off_ms:.2f} ms off)')
             summary[name] = arm_summary
         print(json.dumps({'target': target, 'ridge': summary}))

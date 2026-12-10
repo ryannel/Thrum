@@ -21,7 +21,7 @@ from run_v1_showcase import store_root
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWPORT = [1280, 720]
-SUNSET_HOURS = 17.28
+SUNSET_HOURS = 17.9
 MORNING_HOURS = 7.36
 
 # Visual takes: (arm, wind, mode, solar_hours, motion_kind)
@@ -161,7 +161,7 @@ def run(args):
                 cmd.append('--defer')
         else:
             view_path = target_dir / f'view-{name}.json'
-            view = {'extent': VIEWPORT, 'duration_seconds': 8, 'params': {'sky.solar_time': solar_hours}}
+            view = {'extent': VIEWPORT, 'duration_seconds': 20 if motion_kind == 'vegetation_ridge_walk' else 8, 'params': {'sky.solar_time': solar_hours}}
             if motion_kind == 'vegetation_ridge_walk':
                 view['motion'] = {'kind': 'vegetation_ridge_walk'}
                 view['ridge_walk_time'] = 0
@@ -282,6 +282,7 @@ def _extract_timing_arm(path, target, identity):
     if not manifest.get('observer_only') or manifest.get('failure') or not runtime.get('complete'):
         raise ValueError(f'{path}: incomplete capture-off timing run')
     veg = runtime['vegetation']
+    measure_from = None
     if target == 'mac-metal':
         samples = [
             {'submission': s['submission_id'], 'frame_ns': s['timed_pass_span_ns'],
@@ -298,6 +299,9 @@ def _extract_timing_arm(path, target, identity):
             for s in runtime['cost']['frames'] if s.get('frame_gpu_ns') and s.get('pass_gpu_ns')
         ]
         load_1m = [manifest[f'load_{k}'][0] for k in ('before', 'after')]
+        measure_from = runtime.get('measure_from_submission')
+        if not isinstance(measure_from, int):
+            raise ValueError(f'{path}: Chrome timing run has no measurement window')
         adapter = {'devices': manifest['gpu']['gpu']['devices'],
                    'renderer': manifest['gpu']['gpu']['auxAttributes']['glRenderer']}
         extent = runtime['cloud_view']['extent']
@@ -313,6 +317,7 @@ def _extract_timing_arm(path, target, identity):
         'draws': veg.get('draws'),
         'coverage': veg.get('coverage'),
         'submitted_mirrors': veg.get('submitted_mirrors'),
+        **({'measure_from_submission': measure_from} if target != 'mac-metal' else {}),
     }
 
 
@@ -335,9 +340,8 @@ def pack(args):
             en = _extract_timing_arm(tdir / f'cost-{w}-enabled', target, ident)
             off = _extract_timing_arm(tdir / f'cost-{w}-off', target, ident)
             cov_run = read(tdir / f'cover-{w}' / 'runtime.json')
-            en['coverage'] = cov_run['vegetation'].get('coverage') or {
-                'extent': VIEWPORT, 'unique_pixels': 0, 'shaded_fragments': 0, 'raster_fragments': 0,
-            }
+            # A missing observation stays missing: the checker refuses it.
+            en['coverage'] = cov_run['vegetation'].get('coverage')
             adapter = en['adapter']
             workloads[w] = {'enabled': en, 'off': off}
         record['targets'][target] = {
