@@ -118,11 +118,15 @@
     {
       "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-10T22:18:13Z"
+    },
+    {
+      "task": "The owner has approved the game AI design (NPC, NAVIGATION, ANIMATION and GAME-SDK; recorded as human accept 'Fold in, then unpark' on 10 December 2026). Return every work package of NPC, NAVIGATION and ANIMATION that was parked waiting for that approval to the build queue, in each plan's existing order. Change nothing else in the designs.",
+      "at": "2026-12-10T22:46:15Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T22:18:13Z"
+    "at": "2026-12-10T22:46:15Z"
   },
   "design_history": [
     {
