@@ -18,7 +18,10 @@
       "output": 58548,
       "turns": 1
     },
-    "at": "2026-12-09T04:50:08Z"
+    "at": "2026-12-09T04:50:08Z",
+    "items_owed": [
+      "WP15"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1856,6 +1859,15 @@
         "checked": "ec4022500e195124d10452057dcd1804d6f49b74",
         "at": "2026-12-09T07:23:49Z"
       }
+    },
+    "WP15": {
+      "definitions": "1bd6b64ebedc75687f84e6b6c194b85f08bc2d0f6a8055fde1b06b8e619fc6de",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Main check gpu-tests repeatedly flakes on water-scene::river_controls_gpu river_controls_preserve_pipelines_resources_an",
+        "at": "2026-12-10T02:25:34Z"
+      }
     }
   },
   "tasks": [
@@ -2021,11 +2033,15 @@
       "work_packages": {
         "WP14": "1b0a95790cc5561002265ff80a7fd21d8680288eb906c0b53628963e48cdebe4"
       }
+    },
+    {
+      "task": "Main check gpu-tests repeatedly flakes on water-scene::river_controls_gpu river_controls_preserve_pipelines_resources_and_foam: 5.3 s alone, 29-36 s under builder load, and it hit the 60 s timeout on e359ed41a (log .git/orchestrate/main-checks/gpu-tests/logs/20261210-004730-e359ed41a6d1-79818-723.stderr). It is a timing flake, not a wrong answer. Make the test prove the same thing with far less GPU work (smaller world, fewer frames, shared setup), so it stays well under the timeout on a loaded machine; do not raise the timeout. Prove it with the gpu-tests check.",
+      "at": "2026-12-10T02:25:34Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T04:39:24Z"
+    "at": "2026-12-10T02:25:34Z"
   },
   "design_history": [
     {
