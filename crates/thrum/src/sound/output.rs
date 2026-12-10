@@ -193,17 +193,95 @@ use web_time::Instant;
 struct Timing {
     #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
     last: Option<Instant>,
-    /// The gaps between the last five seconds of pictures, in milliseconds.
-    gaps: std::collections::VecDeque<f32>,
+    /// The gaps between the last pictures, in milliseconds, each marked when it borders a picture
+    /// that received products, so a proof can judge a load against the gaps around it.
+    gaps: std::collections::VecDeque<(f32, bool)>,
     /// The longest time one picture spent receiving products, in milliseconds.
     longest_receive: f32,
+    /// The last pictures that received products: their number, the gaps before and after them and
+    /// the time spent receiving, in milliseconds.
+    loads: std::collections::VecDeque<Load>,
+    /// How many pictures have received products.
+    loaded: u64,
+}
+
+#[derive(Clone, Copy)]
+#[cfg_attr(
+    all(target_arch = "wasm32", not(feature = "play")),
+    expect(dead_code, reason = "a page without play makes no pictures")
+)]
+struct Load {
+    number: u64,
+    before: f32,
+    after: Option<f32>,
+    receive: f32,
 }
 
 impl Timing {
     const KEPT: usize = 300;
+    const KEPT_LOADS: usize = 16;
 
     fn longest_gap(&self) -> f32 {
-        self.gaps.iter().copied().fold(0.0, f32::max)
+        self.gaps.iter().map(|&(gap, _)| gap).fold(0.0, f32::max)
+    }
+
+    /// The longest gap that borders no load: what this machine does without sound loading.
+    fn quiet_longest_gap(&self) -> f32 {
+        self.gaps
+            .iter()
+            .filter(|&&(_, load)| !load)
+            .map(|&(gap, _)| gap)
+            .fold(0.0, f32::max)
+    }
+
+    #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
+    fn picture(&mut self, start: Instant, received: f32, loaded: bool) {
+        self.longest_receive = self.longest_receive.max(received);
+        let gap = self
+            .last
+            .replace(start)
+            .map(|last| (start - last).as_secs_f32() * 1000.0);
+        // The gap after the last load's picture is this one.
+        let after_load = self.loads.back().is_some_and(|load| load.after.is_none());
+        if let Some(gap) = gap {
+            if self.gaps.len() == Self::KEPT {
+                self.gaps.pop_front();
+            }
+            self.gaps.push_back((gap, loaded || after_load));
+            if after_load && let Some(load) = self.loads.back_mut() {
+                load.after = Some(gap);
+            }
+        }
+        if loaded {
+            self.loaded += 1;
+            if self.loads.len() == Self::KEPT_LOADS {
+                self.loads.pop_front();
+            }
+            self.loads.push_back(Load {
+                number: self.loaded,
+                before: gap.unwrap_or(0.0),
+                after: None,
+                receive: received,
+            });
+        }
+    }
+
+    /// The loads as `[[number, gap before, gap after or -1, receive], ...]`.
+    fn loads(&self) -> String {
+        let entries: Vec<String> = self
+            .loads
+            .iter()
+            .map(|load| {
+                format!(
+                    "[{},{},{},{}]",
+                    load.number,
+                    load.before,
+                    load.after.unwrap_or(-1.0),
+                    load.receive
+                )
+            })
+            .collect();
+        format!("[{}]", entries.join(","))
     }
 }
 
@@ -248,9 +326,11 @@ impl Output {
         self.waiting.extend(products);
     }
 
-    fn receive(&mut self) {
+    /// Hands saved products to AUDIO, and says whether there were any.
+    fn receive(&mut self) -> bool {
         let mut products = std::mem::take(&mut self.waiting);
         products.extend(self.products.poll());
+        let loaded = !products.is_empty();
         for product in products {
             let id = schema_id(&product.name, &[]);
             self.names.insert(id, product.name.clone());
@@ -290,24 +370,18 @@ impl Output {
                 }
             }
         }
+        loaded
     }
 
     pub(crate) fn picture(&mut self, said: &Said<'_>) {
         #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
         let start = Instant::now();
-        self.receive();
+        let loaded = self.receive();
         #[cfg(any(feature = "play", not(target_arch = "wasm32")))]
-        {
-            let timing = &mut self.timing;
-            let received = start.elapsed().as_secs_f32() * 1000.0;
-            timing.longest_receive = timing.longest_receive.max(received);
-            if let Some(last) = timing.last.replace(start) {
-                if timing.gaps.len() == Timing::KEPT {
-                    timing.gaps.pop_front();
-                }
-                timing.gaps.push_back((start - last).as_secs_f32() * 1000.0);
-            }
-        }
+        self.timing
+            .picture(start, start.elapsed().as_secs_f32() * 1000.0, loaded);
+        #[cfg(not(any(feature = "play", not(target_arch = "wasm32"))))]
+        let _ = loaded;
         for (event, play) in said.plays {
             let Some(&sound) = self.sounds.get(&play.sound.id) else {
                 continue;
@@ -366,7 +440,8 @@ impl Output {
                 "{{\"pid\":{},\"started\":{},\"limited\":{},\"voices\":{},\"peak_voices\":{},",
                 "\"voiced_emitters\":{},\"emitters\":{},\"track\":{:?},\"layers\":{:?},\"gains\":{:?},",
                 "\"music_position\":{},\"frames\":{},\"clipped_frames\":{},\"sounds\":{:?},",
-                "\"volumes\":{:?},\"longest_gap_ms\":{},\"longest_receive_ms\":{},\"findings\":{:?}}}"
+                "\"volumes\":{:?},\"longest_gap_ms\":{},\"quiet_longest_gap_ms\":{},",
+                "\"longest_receive_ms\":{},\"loads\":{},\"findings\":{:?}}}"
             ),
             process(),
             heard.started,
@@ -384,7 +459,9 @@ impl Output {
             sounds,
             self.surroundings.map_or([0.0; 3], |s| s.volumes),
             self.timing.longest_gap(),
+            self.timing.quiet_longest_gap(),
             self.timing.longest_receive,
+            self.timing.loads(),
             self.findings,
         )
     }
@@ -792,3 +869,36 @@ pub(crate) use apple::Tap;
 pub(crate) mod store;
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(crate) mod web;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::{Instant, Timing};
+    use std::time::Duration;
+
+    /// A load's picture records the gaps on both sides of it, and those gaps leave the quiet
+    /// baseline, so a proof judges a load against the pictures that border none.
+    #[test]
+    fn a_load_keeps_its_gaps_apart_from_the_quiet_ones() {
+        let mut timing = Timing::default();
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        timing.picture(at(0), 0.0, true);
+        timing.picture(at(20), 0.0, false);
+        timing.picture(at(40), 0.0, false);
+        timing.picture(at(340), 0.5, true);
+        assert_eq!(timing.loads.back().map(|load| load.after), Some(None));
+        timing.picture(at(500), 0.0, false);
+        timing.picture(at(520), 0.0, false);
+        let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+        let loads: Vec<_> = timing.loads.iter().collect();
+        assert_eq!(loads.len(), 2);
+        assert_eq!((loads[0].number, loads[1].number), (1, 2));
+        assert!(near(loads[0].before, 0.0) && near(loads[0].after.unwrap_or(-1.0), 20.0));
+        assert!(near(loads[1].before, 300.0) && near(loads[1].after.unwrap_or(-1.0), 160.0));
+        assert!(near(loads[1].receive, 0.5));
+        assert!(timing.loads().starts_with("[[1,0,20"), "{}", timing.loads());
+        assert!((timing.longest_gap() - 300.0).abs() < 0.01);
+        assert!((timing.quiet_longest_gap() - 20.0).abs() < 0.01);
+        assert!((timing.longest_receive - 0.5).abs() < 0.001);
+    }
+}
