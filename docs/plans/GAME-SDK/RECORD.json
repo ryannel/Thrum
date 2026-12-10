@@ -21,7 +21,10 @@
       "cost_usd": 0.654534,
       "turns": 1
     },
-    "at": "2026-12-10T12:05:23Z"
+    "at": "2026-12-10T12:05:23Z",
+    "items_owed": [
+      "WP43"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4795,6 +4798,15 @@
         "task": "Main-branch check cross-target fails on 1da1c5b9dc98 (last pass 10f91fd6942f): GAME-SDK WP18 added crates/thrum/src/soun",
         "at": "2026-12-10T11:53:46Z"
       }
+    },
+    "WP43": {
+      "definitions": "5dd9d41b2956528d35cf91dd1bc2d54fdb59f8247d2a2d19433bedbcbd0bc15f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check long-tests fails since commit 44775c8737ca (GAME-SDK WP31: ignore unauthoritative guest in-game pa",
+        "at": "2026-12-10T12:56:24Z"
+      }
     }
   },
   "tasks": [
@@ -5022,11 +5034,15 @@
     {
       "task": "Main-branch check cross-target fails on 1da1c5b9dc98 (last pass 10f91fd6942f): GAME-SDK WP18 added crates/thrum/src/sound/output/store.rs, which imports thrum_asset, but that dependency exists only for macos, ios and wasm32 (crates/thrum/Cargo.toml target table), while the module is gated cfg(all(feature = \"play\", not(target_arch = \"wasm32\"))) in sound/output.rs, so Linux and Windows builds fail with E0432/E0433. Log: .git/orchestrate/main-checks/cross-target/logs/20261210-122752-1da1c5b9dc98-58603-039.stderr. Plan the smallest fix that makes bash scripts/check_cross_target.sh pass again, with the store gated to the targets that have thrum_asset and its callers degrading cleanly elsewhere.",
       "at": "2026-12-10T11:53:46Z"
+    },
+    {
+      "task": "The main-branch check long-tests fails since commit 44775c8737ca (GAME-SDK WP31: ignore unauthoritative guest in-game panel edits and cap host actions per tick). The test thrum-engine game::multiplayer::tests::dev_authority::host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_shared_edit (features multiplayer,dev) fails deterministically in 0.03-0.06 s on both attempts at load 41 and 66, so it is not load. Record: .git/orchestrate/main-checks/long-tests/runs/1796852528672-3c8efc12d10b.json. Decide whether the code or the test is wrong, and plan the smallest fix before the first unfinished work package in GAME-SDK.",
+      "at": "2026-12-10T12:56:24Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T11:53:46Z"
+    "at": "2026-12-10T12:56:24Z"
   },
   "design_history": [
     {
