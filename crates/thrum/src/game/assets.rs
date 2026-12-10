@@ -356,7 +356,10 @@ mod tests {
         assert_eq!(assets.sounds, ["sounds/hit"]);
         assert_eq!(
             assets.tracks,
-            [("music/night".to_owned(), vec!["calm".to_owned(), "boss".to_owned()])]
+            [(
+                "music/night".to_owned(),
+                vec!["calm".to_owned(), "boss".to_owned()]
+            )]
         );
     }
 }
