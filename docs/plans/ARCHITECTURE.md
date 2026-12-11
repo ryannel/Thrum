@@ -177,7 +177,7 @@ judge for the showcase, and it is not `CULLING`.
 - **`PLATFORM-RUNTIME-MAC`** owns the Mac's surface, present and cadence path, qualified on the cooked valley in
   its WP2 and WP3. [WP6](PLATFORM-RUNTIME-MAC/DESIGN.md#background-windows-for-automated-runs-wp6) and
   [WP7](PLATFORM-RUNTIME-MAC/DESIGN.md#virtual-display-leases-under-screen-sharing-wp7) own Mac
-  window activation, display selection and temporary virtual-display leasing (including under Screen Sharing) for builders, SDK tools and unattended checks. Physical-display
+  window activation, display selection and temporary virtual-display leasing (including under Screen Sharing) for builders, SDK tools and unattended checks. Its [WP9](PLATFORM-RUNTIME-MAC/DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9) bounds every lease and moves checks that test no window off-screen, so the display can sleep. Physical-display
   qualification still uses an attended sitting. **`APPLE-PRESENTATION`** owns the governor, which holds the rate when a frame costs too much.
 - **`CULLING`** owns what culling adds to a frame, recorded as paired rows and tripwires, as milestone G3c requires.
   Its items judge which geometry each submitted frame holds, and none judges cadence or takes a sitting

@@ -10,6 +10,11 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 - Assumption: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion
   cadence, in place of the Instruments display-swap table, which is empty on this Mac. It is not the kernel's
   swap record or photons. Overturning it means finding why the display source is silent before WP2 can close.
+- Assumption: a virtual-display lease lasts 30 minutes unless its caller names a limit, which may be at most two
+  hours, and only while the lease holds no display-sleep assertion. The owner asked for a bounded lifetime and
+  gave no number.
+- Assumption: "the launching run is gone" means any process that was an ancestor of the launcher when the lease
+  began has exited, so a window launched and deliberately detached from its shell ends with that shell.
 
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
@@ -117,3 +122,13 @@ The [design](DESIGN.md#background-windows-for-automated-runs-wp6) covers the lau
   before its virtual display does.
 - WP6.6 exercises an unavailable private API and verifies that the tool reports the remedy before
   it opens any game window.
+
+## WP9 A background window never outlives its run or keeps the display awake
+
+Build [bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
+in `scripts/background_launch.py` and `scripts/virtual_display.m`. Take the sleep measurement first, because its
+result decides whether the assertion code stays and whether a caller may raise its limit. The measurement blanks
+the built-in panel for about a minute, so take it when the panel is already asleep if you can, hold nothing
+awake around it, and do not repeat it once the three arms are recorded. Moving a caller off-screen changes how
+another module's proof launches, never what it asserts; a proof you cannot move without rewording its owner's
+item stays leased and goes in the log.

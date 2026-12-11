@@ -316,3 +316,9 @@ loss after the present call. Times are relative to the measured arm's start.
   WP6.3 launchers and WP6.5 lifetime passed. The SDK mac-metal release proof first failed on main's new
   `thrum-build-id` crate, which lacked the internal README the archive check requires; `8ad97e23f` adds it, and the full mac-metal release proof then passed there.
   [Proofs](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/dec9/)
+
+- 2026-12-11 Owner, through the lead: "the Mac display must be able to sleep", with "short display holds only,
+  never long ones; the Mac never locks." An orphaned `background_launch.py` run held a lease and its sleep
+  assertion for 36 hours. Planned WP9: bounded leases, callers that test no window moved off-screen, and one
+  measurement of whether the assertion is needed. It adds no panel-hold tool, unlike the removed WP8. Two
+  assumptions are open in the plan. [Design](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)

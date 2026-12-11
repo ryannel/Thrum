@@ -39,7 +39,7 @@
         {
           "id": "WP1.2",
           "statement": "All 2,073,600 paused pixels match before/after recovery and the same binary's arm-disabled control; independent normal-speed review identifies composited camera response after replacement submit/present in both loss rows.",
-          "inspect": "Review the original arm-disabled, paused-loss and running-loss recordings at 1\u00d7 beside the proposed Ground E noon reference. Inspect the pre-loss valley, recovery transition and post-replacement E response in both loss rows, using decoded transition frames as well as the complete motion. Confirm intact composition and an actual composited camera shift while the control holds framing; record capture gaps without treating recording PTS as panel cadence.",
+          "inspect": "Review the original arm-disabled, paused-loss and running-loss recordings at 1× beside the proposed Ground E noon reference. Inspect the pre-loss valley, recovery transition and post-replacement E response in both loss rows, using decoded transition frames as well as the complete motion. Confirm intact composition and an actual composited camera shift while the control holds framing; record capture gaps without treating recording PTS as panel cadence.",
           "ask": "Do the raw readbacks and audit establish equality of all 8,294,400 RGBA bytes across pre-loss, post-loss and arm-disabled paused endpoints, with matching acknowledged state and build identity?",
           "target": "mac-metal",
           "evidence": ".orchestrate/evidence/render/mac-m1-recovery/README.md",
@@ -195,14 +195,14 @@
       "id": "WP5",
       "name": "The Mac window admits numbered frames while completed renders await timing readback",
       "status": "done",
-      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback\u2019s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
+      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback’s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
       "depends_on": [
         "APPLE-PRESENTATION:WP21"
       ],
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor\u2019s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
+          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor’s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib --no-tests=fail -E \"test(numbered_window_admission)\"",
           "ask": "Do the ordinary render actor and the admission tests exercise a free target with two pending reports, a fourth prospective report, an expired or served target, and resumption after a drain? Does each request retire its own target with the correct reason, with tick-only work progressing and the encode reserve observed?",
@@ -334,6 +334,71 @@
       ],
       "failed_reviews": 3,
       "failed_reviews_with_repeat": 2
+    },
+    {
+      "id": "WP9",
+      "name": "A background window never outlives its run or keeps the display awake",
+      "status": "not_started",
+      "quality_bar": "No unattended window run can hold a virtual display or keep the Mac's display awake past its limit or past the run that launched it, whatever the game does. A check that does not test a real window, presentation, cadence or screen recording adds no display at all and works while the display sleeps. The display-sleep assertion stays only if one measurement on this Mac shows it is needed. Existing proofs keep their assertions, and WP6's and WP7's teardown and Screen Sharing behaviour are unchanged.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "In `scripts/background_launch.py`, with the helper faked: (1) a lease started with no limit carries the 30-minute default to the helper, a caller's limit of two hours or less is carried as given, and a limit above two hours or of zero or less is refused before any display is allocated; (2) a nested call under an existing lease allocates nothing and cannot extend the outer deadline; (3) the launcher passes the helper its ancestor processes, excluding `launchd`; (4) when the helper reports that it ended the lease for `limit` or `run_gone`, the launcher stops the wrapped command, prints a release receipt naming that reason and exits nonzero; (5) when the helper dies while the wrapped command runs, the launcher stops the command and exits nonzero; (6) WP7's existing cases in the same file still pass.",
+          "check": "python3 scripts/test_background_launch.py LeaseLifetimeTests VirtualDisplayPolicyTests ScreenSharingKernelLockTests",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/background_launch.py",
+            "scripts/virtual_display.m",
+            "scripts/test_background_launch.py"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "On the live Mac, four runs each open an ordinary game window on a leased display, seen by an observer outside the run: (1) a game that ignores `SIGTERM` and never exits, under a lease limit of a few seconds; (2) the same hung game whose launcher's parent process is killed while the launcher stays alive; (3) the same hung game whose launcher is stopped with `SIGSTOP`, under a limit of a few seconds; (4) an ordinary game that exits by itself well inside its limit. In (1) to (3), within 30 seconds of the limit or the parent's death, the game, the launcher and the helper are gone, none of the run's windows is on any display, the display ID has left the OS display list and `pmset -g assertions` lists no assertion owned by the helper. In (4) the wrapped command's exit status is returned and the release receipt names no forced end. In all four, displays that existed before the run keep their IDs and arrangement, and no later run or manual cleanup is needed.",
+          "check": "python3 scripts/check_background_windows.py bounded",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "ask": "Does the helper, not the launcher, enforce the limit and the watch on the launching run, so that neither a hung game nor a stopped or orphaned launcher can hold the lease? Does a process ID reused by an unrelated process fail to keep a lease alive? Does the helper exit within its bound even when the drain reports failure?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.3",
+          "statement": "A tracked record under `tests/fixtures/platform-runtime-mac/` lists each of the thirteen lease sites the design names, and any site added since, with what its proof asserts and one of two outcomes: it keeps its lease because it asserts on a real window, surface presentation, cadence or screen recording, or it now renders off-screen. The test fails when a script under `scripts/` other than `background_launch.py`, `check_background_windows.py` and `test_background_launch.py` calls `virtual_display` or `native_entry` to allocate a display at a site the record does not list as keeping its lease, and when the record lists a site that no longer exists. `docs/CAPTURE.md` and AGENTS.md state the rule for ad hoc runs: a game run that does not test its window runs off-screen, and `background_launch.py` is for runs that need the real window.",
+          "check": "python3 scripts/test_background_launch.py LeaseCallerTests",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Going through the record's rows: does each site that keeps its lease make an assertion that needs a real window, surface presentation, cadence or screen recording, and does each site moved off-screen still make every assertion it made before, with no assertion weakened, skipped or deleted? Was each moved site's own command run once after the move, with its result retained?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.4",
+          "statement": "A tracked record under `tests/fixtures/platform-runtime-mac/` holds one measurement on this Mac with Screen Sharing disconnected, in the design's three arms: control (panel awake, assertion held), panel asleep before the lease with no assertion, and panel falling asleep during the run with no assertion. Each arm has the built-in panel's sleep state sampled through at least ten seconds of measurement, the game's surface submission and display-link callback counts, and whether a window capture taken in the interval produced its output. The record states the decision by the design's rule: the assertion goes when both no-assertion arms kept the panel asleep throughout, submitted at least 90% of the control's frames and produced the capture; otherwise it stays, and no lease may name a limit above the default. The helper's ready receipt says whether it holds the assertion, the test fails when that disagrees with the recorded decision, and when the decision is to drop it the helper's source no longer references the IOKit power assertion API.",
+          "check": "python3 scripts/test_background_launch.py SleepAssertionTests",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/background_launch.py",
+            "scripts/virtual_display.m",
+            "scripts/test_background_launch.py",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Do the record's raw samples show the built-in panel asleep through the whole measured interval of both no-assertion arms, and do the counts and capture results in them give the recorded decision under the design's rule? Does no check or script repeat the measurement or sleep or wake the display?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

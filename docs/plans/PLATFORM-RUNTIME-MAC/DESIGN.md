@@ -48,7 +48,8 @@ operation, macOS version and remedy (rerun on a macOS build supporting the helpe
 repository helper for this version). A rendering or placement fault on a created display is a failure.
 
 Tie the helper's lifetime to the launcher, including abrupt launcher death, for example through a pipe
-whose only writer is the launcher. Drain the run's windowed children before releasing the display so
+whose only writer is the launcher. [WP9](#bounded-leases-and-a-display-that-can-sleep-wp9) adds a limit and a
+watch on the launching run, so a live launcher cannot hold a lease for ever. Drain the run's windowed children before releasing the display so
 their windows cannot migrate onto the owner's screen. A supervisor outside a killed process must be
 able to reap the run after failure. Confirm removal from the OS display list within a bounded wait.
 In the launcher SIGKILL case, an observer outside the run first identifies the live game window on
@@ -181,6 +182,94 @@ while Screen Sharing is connected.
   receipt without raising `RuntimeError`, preserving the wrapped command's exit status and `DisplayDeferred` exit
   `75`. Keep `WP6`'s attended physical-panel items and assertions unchanged, and document the Screen Sharing lease
   behavior in `docs/CAPTURE.md`.
+
+### Bounded leases and a display that can sleep (WP9)
+
+Owner, 11 December 2026: the Mac display must be able to sleep. A Game SDK proof game launched through
+`scripts/background_launch.py` never exited after its builder ended. Its orphaned launcher sat in
+`subprocess.call`, so the helper's pipe never closed, the lease lasted 36 hours, and the helper's
+`NoDisplaySleep` assertion kept the screen on throughout. Launcher death was the only end a lease had. Owner
+rules: short display holds only, never long ones; the Mac never locks.
+
+**Every lease ends.** The `virtual-display` helper is the lease's watchdog, because it is the one process outside
+the launcher and the game. It ends the lease on the first of four conditions:
+
+1. The launcher closes the pipe or dies (today's behaviour).
+2. The lease's limit passes. The limit is fixed when the lease starts: 30 minutes by default, and a caller may
+   name another limit up to two hours for a run known to need it. No lease is unbounded, and a nested call
+   inherits its outer lease's deadline.
+3. The launching run is gone. At lease entry the launcher records its ancestor processes up to, but not
+   including, `launchd`, and passes them to the helper. When any of them exits, the run that asked for the window
+   no longer exists. A launch deliberately detached from its shell therefore ends with that shell; an unattended
+   window lives no longer than the command that asked for it.
+4. The wrapped command exits (today's behaviour, through condition 1).
+
+The watch must not poll in a way that keeps the helper busy, and it identifies each watched process so a reused
+process ID cannot keep a lease alive.
+
+On any end the helper does the same teardown as today, in the same order: stop the run's processes (`SIGTERM`,
+then `SIGKILL`, so a hung game cannot hold the lease), confirm its windows are gone, release the display, and
+exit, which releases any power assertion. When the helper ended the lease itself (conditions 2 and 3), it also
+stops the launcher, which otherwise waits for ever on a command that no longer exists. The launcher gets the
+chance to print a release receipt naming the reason (`limit` or `run_gone`) and exit nonzero, and is killed if it
+does not. The helper exits within 30 seconds of the end condition whatever the drain reported, so a failed drain
+cannot extend a lease. The reverse also holds: a launcher whose helper has died stops its command rather than
+leave a game running with no display. WP6's and WP7's teardown order, receipts and Screen Sharing slot lock stay
+as they are.
+
+**Checks that do not test a window render off-screen.** A lease adds and removes a display, which rearranges the
+owner's screen, and it needs WindowServer to keep drawing. A proof needs a lease only when it asserts on a real
+window, surface presentation, cadence or screen recording. Everything else uses the existing off-screen paths
+(`thrum-app`'s off-screen adapter, the SDK tool's off-screen mode and MCP target, T2 engine capture), which need
+no display and run while the display sleeps. Thirteen sites outside this module's own check script lease a
+display today:
+
+| Script | Lease site |
+| --- | --- |
+| `scripts/apple_presentation.py` | `native_entry` for windowed checks |
+| `scripts/game_sdk_proof.py` | `native_entry` unless an activator is given |
+| `scripts/game_ui.py` | `native_entry` for `second-app` on the Mac |
+| `scripts/game_ui.py` | `native_entry` for menu and `window` modes |
+| `scripts/mesh_stage_proof.py` | `virtual_display` around the launch cases |
+| `scripts/ray_tracing_proof.py` | `virtual_display` around the launch cases |
+| `scripts/sdk_crowd_match.py` | `native_entry` for every mode but `template` |
+| `scripts/sdk_mcp.py` | `native_entry` for the native target |
+| `scripts/sdk_outside_game.py` | `native_entry` for `mac-metal` and `restart` |
+| `scripts/sdk_publish_ready.py` | `native_entry` for `mac-metal` |
+| `scripts/sdk_tools_page.py` | `native_entry` for `mac-metal` |
+| `scripts/session_match.py` | `native_entry` for the windowed action |
+| `scripts/showcase_frames.py` | `virtual_display` around the Mac window |
+
+WP9 reads what each site's proof asserts and records, for each, whether it keeps its lease and why, or moves
+off-screen. A site moves only when every assertion it makes survives unchanged without a window. A site whose
+owning module's item names a window, a surface submission or presentation keeps its lease; if moving it would
+need that item reworded, leave the site, and note it in the log for that module's planner. A site with both
+kinds of assertion leases only around the part that needs the window. The record is test data under
+`tests/fixtures/platform-runtime-mac/`, and a CPU test fails when a script under `scripts/` leases a display without a row in it, so a new
+caller is classified when it is written. `docs/CAPTURE.md` and AGENTS.md tell builders the same rule for ad hoc
+runs: a game run that does not test its window, such as a sound or simulation proof, runs off-screen, and the
+wrapper is for runs that need the real window. The incident's game was one of these.
+
+**The sleep assertion is measured once.** Nobody has measured whether a virtual display keeps rendering and
+capturing while the built-in panel is asleep. WP9 measures it once on this Mac, with Screen Sharing
+disconnected, in three arms that each run one ordinary windowed game on a leased display for at least ten
+seconds of measurement:
+
+| Arm | Built-in panel | Assertion |
+| --- | --- | --- |
+| Control | awake | held, as today |
+| Asleep before the lease | asleep before allocation and throughout | none |
+| Falls asleep during the run | awake at allocation, asleep for the measured interval | none |
+
+Each arm records the panel's sleep state sampled through the interval, the game's surface submissions and
+display-link callbacks, and the output of a window capture taken during the interval. Prefer a time when the
+panel is already asleep; otherwise `pmset displaysleepnow` may blank it for the measurement, and nothing wakes
+it afterwards. The decision is mechanical. If both no-assertion arms keep the panel asleep throughout, submit at
+least 90% of the control's frames and produce the capture, the helper stops taking the assertion and its IOKit
+power code goes. Otherwise the helper keeps the assertion, the record says which arm failed and how, and no
+lease may then name a limit above the default, because every lease is a display hold. The measurement is not
+repeated by any check; a record under `tests/fixtures/platform-runtime-mac/` holds the three arms and the decision, and the helper's ready receipt
+states whether it holds the assertion so a test can compare the two.
 
 ## Ownership and lifetime
 
