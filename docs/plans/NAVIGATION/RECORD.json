@@ -104,7 +104,7 @@
         {
           "verdict": "fail",
           "commit": "e106a94bae59b1e17b57ff753386431d6fbc234d",
-          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -146,6 +146,40 @@
             "turns": 1
           },
           "at": "2026-12-11T06:30:22Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "6cbff04e86013cb7d7bb370b49d4236f157cb0c0",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "pass",
+            "WP2.10": "pass"
+          },
+          "summary": "WP2 passes. The one earlier Must Fix is resolved on both targets: each usable tile's edge is now drawn once, in the tile colour at mesh height, with no portal line beside it. The draped grid is limited to tiles with no mesh and runs before the solids, so nothing paints the posts, the log or the walker. The other lines and items I judged hold as before. The fix touched only `thrum-nav-overlay` and the capture routes, and the mesh, walk, gate reroute and tiles on demand look the same as they did in the first review.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 147161,
+            "cached": 4272998,
+            "output": 21286,
+            "cost_usd": 2.457256,
+            "turns": 1
+          },
+          "at": "2026-12-11T08:47:02Z"
         }
       ],
       "authorised": {
@@ -190,6 +224,13 @@
           "cost_usd": 61.39585,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "6cbff04e86013cb7d7bb370b49d4236f157cb0c0",
+        "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md",
+        "checked": "5fa7c1b432660fe0272c2d104d0532cafca0c3cc",
+        "at": "2026-12-11T08:47:02Z"
       }
     },
     "WP3": {

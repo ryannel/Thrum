@@ -239,7 +239,7 @@
     {
       "id": "WP2",
       "name": "See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "TERRAIN:WP2"
       ],
@@ -252,7 +252,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/inspect-mac.md (stills, crops and walk takes in WP2/mac/ at cd12124fd; line 3 judged at walking height, from above and at the gate close up)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
@@ -262,7 +262,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/inspect-chrome.md (stills, crops and walk takes in WP2/chrome/ at cd12124fd; line 3 judged at walking height, from above and at the gate close up)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
@@ -436,19 +436,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Mac tile edges drawn twice: the draped tile outline runs beside the portal and paints onto posts, the log and the walker",
-          "item": "WP2.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome tile edges drawn twice: the draped tile outline runs beside the portal and paints onto posts, the log and the walker",
-          "item": "WP2.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
