@@ -88,6 +88,13 @@ fn nearer_step(centre: vec4<f32>, before: vec4<f32>, after: vec4<f32>) -> vec3<f
     return select(back, ahead, dot(ahead, ahead) < dot(back, back));
 }
 
+/// A square's state word; squares beyond the grid read as unlisted.
+fn state_at(square: vec2<i32>) -> u32 {
+    let count = vec2<i32>(tiles.header.count);
+    if any(square < vec2(0)) || any(square >= count) { return 3u; }
+    return tiles.states[u32(square.y * count.x + square.x)];
+}
+
 @fragment fn grid_fragment(input: GridOut) -> @location(0) vec4<f32> {
     let pixel = vec2<i32>(input.position.xy);
     let centre = world_at(pixel);
@@ -96,14 +103,20 @@ fn nearer_step(centre: vec4<f32>, before: vec4<f32>, after: vec4<f32>) -> vec3<f
     let grid = (centre.xz - tiles.header.origin) / tiles.header.size;
     let cell = floor(grid);
     if any(cell < vec2(0.0)) || any(cell >= vec2<f32>(tiles.header.count)) { discard; }
-    let square = vec2<u32>(cell);
-    let state = tiles.states[square.y * tiles.header.count.x + square.x];
-    if state > 2u { discard; }
+    let square = vec2<i32>(cell);
+    let state = state_at(square);
+    // A usable tile's edges are its mesh's tile edges, drawn at mesh height: the drape shows only
+    // tiles without a mesh, so it never doubles them or lands on solids standing on the mesh.
+    if state == 0u || state > 2u { discard; }
     // World movement across one pixel, from whichever neighbour lies on the same surface.
     let dx = nearer_step(centre, world_at(pixel - vec2(1, 0)), world_at(pixel + vec2(1, 0)));
     let dy = nearer_step(centre, world_at(pixel - vec2(0, 1)), world_at(pixel + vec2(0, 1)));
     let along = grid - cell;
-    let edge = min(along, 1.0 - along) * tiles.header.size;
+    var edge = min(along, 1.0 - along) * tiles.header.size;
+    // The side shared with a usable tile belongs to that tile's mesh edge.
+    let side = select(vec2(1), vec2(-1), along < vec2(0.5));
+    if state_at(square + vec2(side.x, 0)) == 0u { edge.x = 1e9; }
+    if state_at(square + vec2(0, side.y)) == 0u { edge.y = 1e9; }
     let x_pixels = edge.x / max(length(vec2(dx.x, dy.x)), 1e-6);
     let z_pixels = edge.y / max(length(vec2(dx.z, dy.z)), 1e-6);
     let distance = min(x_pixels, z_pixels);

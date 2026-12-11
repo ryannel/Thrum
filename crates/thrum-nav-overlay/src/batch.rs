@@ -52,8 +52,9 @@ pub(crate) const MAX_TILE_SQUARES: u64 = 1 << 20;
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Payload {
     pub(crate) bytes: Vec<u8>,
-    /// Mesh: fill vertices, outline instances, portal instances. Path: segments, markers, unused.
-    pub(crate) counts: [u32; 3],
+    /// Mesh: fill vertices, outline instances, tile-edge instances, portal instances. Path:
+    /// segments, markers. Tiles: squares. Solids: vertices. Unused ranges are zero.
+    pub(crate) counts: [u32; 4],
 }
 
 impl Payload {
@@ -106,17 +107,112 @@ fn edge_key(a: Vector3, b: Vector3) -> [u32; 6] {
     [low[0], low[1], low[2], high[0], high[1], high[2]]
 }
 
-/// Polygons as triangle fans with their outlines, then the portals.
+/// The lines of the tile grid in the horizontal plane, for telling a polygon edge that runs along a
+/// tile boundary from one inside a tile.
+#[derive(Clone, Copy, Debug)]
+struct TileLines {
+    origin: [f32; 2],
+    size: [f32; 2],
+    /// How far from a grid line a corner may lie and still be on it.
+    tolerance: f32,
+}
+
+impl TileLines {
+    fn new(tiles: &[OverlayTile]) -> Option<Self> {
+        let first = tiles.first()?;
+        let float = |value: thrum_core::profile::Number| f32::from_bits(value.to_bits());
+        let origin = [float(first.min[0]), float(first.min[1])];
+        let size = [
+            float(first.max[0]) - origin[0],
+            float(first.max[1]) - origin[1],
+        ];
+        (size.iter().all(|value| value.is_finite() && *value > 0.0)
+            && origin.iter().all(|value| value.is_finite()))
+        .then(|| Self {
+            origin,
+            size,
+            // Tile corners come from one cell grid; a millimetre a metre absorbs their rounding.
+            tolerance: (size[0].min(size[1]) * 1.0e-3).max(1.0e-4),
+        })
+    }
+
+    fn on_line(&self, value: f32, axis: usize) -> bool {
+        let steps = (value - self.origin[axis]) / self.size[axis];
+        ((steps - steps.round()) * self.size[axis]).abs() <= self.tolerance
+    }
+
+    /// Whether the segment lies along one tile boundary line.
+    fn along(&self, a: [f32; 3], b: [f32; 3]) -> bool {
+        (self.on_line(a[0], 0) && self.on_line(b[0], 0) && (a[0] - b[0]).abs() <= self.tolerance)
+            || (self.on_line(a[2], 1)
+                && self.on_line(b[2], 1)
+                && (a[2] - b[2]).abs() <= self.tolerance)
+    }
+
+    /// The segment's ends in the horizontal plane, snapped to the tolerance and in a fixed order, so
+    /// both tiles' copies of a boundary edge share a key whatever their heights.
+    fn key(&self, a: [f32; 3], b: [f32; 3]) -> [i64; 4] {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "world coordinates over the tolerance stay far inside i64"
+        )]
+        let snap = |value: f32| (value / self.tolerance).round() as i64;
+        let a = [snap(a[0]), snap(a[2])];
+        let b = [snap(b[0]), snap(b[2])];
+        let (low, high) = if a <= b { (a, b) } else { (b, a) };
+        [low[0], low[1], high[0], high[1]]
+    }
+}
+
+/// What the tile edges depend on in a tile list: its grid's square size and the grid lines' offset.
+/// Lists with one key give the mesh the same tile edges.
+pub(crate) fn grid_key(tiles: &[OverlayTile]) -> Option<[u32; 4]> {
+    TileLines::new(tiles).map(|grid| {
+        // Adding zero folds a negative zero remainder into the positive one.
+        let offset = |axis: usize| (grid.origin[axis].rem_euclid(grid.size[axis]) + 0.0).to_bits();
+        [
+            grid.size[0].to_bits(),
+            grid.size[1].to_bits(),
+            offset(0),
+            offset(1),
+        ]
+    })
+}
+
+/// Polygons as triangle fans with their outlines, then the tile edges, then the portals.
+///
+/// A polygon edge or portal that runs along a tile boundary is drawn once, as a tile edge in the
+/// usable tile colour at mesh height, and not again as an outline or a portal. Tile edges therefore
+/// follow the mesh's own heights, and only tiles with a mesh have them.
 pub(crate) fn mesh(
     polygons: &[OverlayPolygon],
     portals: &[[Vector3; 2]],
+    tiles: &[OverlayTile],
     style: &OverlayStyle,
 ) -> Payload {
+    let grid = TileLines::new(tiles);
+    let on_boundary = |a: [f32; 3], b: [f32; 3]| grid.is_some_and(|grid| grid.along(a, b));
     let mut fills = Vec::new();
     let mut lines = Vec::new();
+    let mut boundary = Vec::new();
     let mut edges = HashSet::new();
+    let mut boundary_edges = HashSet::new();
     let outline = rgba(style.outline);
     let outline_widths = widths(style.outline_half_px, 0.0);
+    let tile_colour = rgba(style.tile_usable);
+    let tile_widths = widths(style.tile_half_px, 0.0);
+    let mut tile_edge = |a: [f32; 3], b: [f32; 3], boundary: &mut Vec<LineInstance>| {
+        if let Some(grid) = grid
+            && boundary_edges.insert(grid.key(a, b))
+        {
+            boundary.push(LineInstance {
+                a,
+                colour: tile_colour,
+                b,
+                widths: tile_widths,
+            });
+        }
+    };
     for polygon in polygons {
         let corners = &polygon.corners;
         let Some(points) = corners
@@ -140,7 +236,13 @@ pub(crate) fn mesh(
             if a == b || !edges.insert(edge_key(a, b)) {
                 continue;
             }
-            if let (Some(a), Some(b)) = (point(a, style.line_lift_m), point(b, style.line_lift_m)) {
+            let (Some(a), Some(b)) = (point(a, style.line_lift_m), point(b, style.line_lift_m))
+            else {
+                continue;
+            };
+            if on_boundary(a, b) {
+                tile_edge(a, b, &mut boundary);
+            } else {
                 lines.push(LineInstance {
                     a,
                     colour: outline,
@@ -153,19 +255,37 @@ pub(crate) fn mesh(
     let outlines = lines.len();
     let portal = rgba(style.portal);
     let portal_widths = widths(style.portal_half_px, 0.0);
-    lines.extend(portals.iter().filter_map(|&[a, b]| {
-        Some(LineInstance {
-            a: point(a, style.line_lift_m + 0.005)?,
-            colour: portal,
-            b: point(b, style.line_lift_m + 0.005)?,
-            widths: portal_widths,
-        })
-    }));
+    let mut inner_portals = Vec::new();
+    for &[a, b] in portals {
+        let (Some(a), Some(b)) = (
+            point(a, style.line_lift_m + 0.005),
+            point(b, style.line_lift_m + 0.005),
+        ) else {
+            continue;
+        };
+        if on_boundary(a, b) {
+            // Its polygon edges are the tile edge already; one that is not adds the missing span.
+            let lowered = |p: [f32; 3]| [p[0], p[1] - 0.005, p[2]];
+            tile_edge(lowered(a), lowered(b), &mut boundary);
+        } else {
+            inner_portals.push(LineInstance {
+                a,
+                colour: portal,
+                b,
+                widths: portal_widths,
+            });
+        }
+    }
+    let tile_edges = boundary.len();
+    lines.append(&mut boundary);
+    let portal_count = inner_portals.len();
+    lines.append(&mut inner_portals);
     let count = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
     let counts = [
         count(fills.len()),
         count(outlines),
-        count(lines.len() - outlines),
+        count(tile_edges),
+        count(portal_count),
     ];
     let mut bytes = Vec::with_capacity(
         fills.len() * size_of::<FillVertex>() + lines.len() * size_of::<LineInstance>(),
@@ -212,7 +332,7 @@ pub(crate) fn path(corners: &[Vector3], style: &OverlayStyle) -> Payload {
     let count = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
     Payload {
         bytes: bytemuck::cast_slice(&instances).to_vec(),
-        counts: [count(segments), count(instances.len() - segments), 0],
+        counts: [count(segments), count(instances.len() - segments), 0, 0],
     }
 }
 
@@ -231,7 +351,7 @@ pub(crate) fn tile_state(state: OverlayTileState) -> u32 {
 pub(crate) fn tiles(tiles: &[OverlayTile]) -> Payload {
     let header_only = |header: TileHeader| Payload {
         bytes: bytemuck::bytes_of(&header).to_vec(),
-        counts: [0; 3],
+        counts: [0; 4],
     };
     let Some(first) = tiles.first() else {
         return header_only(TileHeader::default());
@@ -287,7 +407,7 @@ pub(crate) fn tiles(tiles: &[OverlayTile]) -> Payload {
     bytes.extend_from_slice(bytemuck::cast_slice(&states));
     Payload {
         bytes,
-        counts: [count[0].saturating_mul(count[1]), 0, 0],
+        counts: [count[0].saturating_mul(count[1]), 0, 0, 0],
     }
 }
 

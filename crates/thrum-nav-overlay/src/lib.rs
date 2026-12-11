@@ -5,21 +5,25 @@
 //! late scene pass, an [`AfterOpaqueKind::Render`](thrum_render::contribution::AfterOpaqueKind::Render) pass of
 //! a [`SceneContribution`](thrum_render::contribution::SceneContribution), drawn after the opaque scene, sky and
 //! stars and before temporal reconstruction and tone. It reads scene depth, so terrain and obstacles in front
-//! hide it, and it writes only scene colour. In draw order it shows:
+//! hide it, and it writes only scene colour. In draw order it shows (the tile grid in a pass of its own, below):
 //!
-//! 1. the **tile grid**, draped on the ground the scene drew: each tile's square outlined in its state's colour
-//!    (usable, queued or absent), with a faint wash over the tiles that are not usable;
+//! 1. the **tile grid** of tiles with no mesh, draped on the ground the scene drew: each queued or absent
+//!    tile's square outlined in its state's colour with a faint wash, except a side it shares with a usable
+//!    tile;
 //! 2. the **polygons**, translucent and lifted a few centimetres, each with its own colour slot;
-//! 3. every polygon edge once as a thin dark **outline**;
-//! 4. the **portals** in a lighter colour over the outlines, so the mesh's boundary stays dark;
-//! 5. the **path** as a bright ribbon with a marker at each corner.
+//! 3. every polygon edge inside a tile once as a thin dark **outline**;
+//! 4. every polygon edge or portal along a tile boundary once as a **tile edge** in the usable tile colour,
+//!    at mesh height, so a usable tile's outline follows its mesh and never lands on what stands on it;
+//! 5. the **portals** inside tiles in a lighter colour over the outlines, so the mesh's boundary stays dark;
+//! 6. the **path** as a bright ribbon with a marker at each corner.
 //!
 //! Lines keep a minimum width in pixels, so they stay visible at a distance, and a path ribbon also keeps a
 //! world width, so it reads at walking height.
 //!
-//! A sibling pass, [`SOLIDS_PASS`], runs first and draws simple **solids** ([`OverlaySolid`]: oriented boxes
-//! and upright capsules, such as obstacles and an agent). They are opaque, lit by a fixed overhead light and
-//! an ambient term, and write scene depth, so they hide each other and the overlay behind them.
+//! Two sibling passes run first. [`GRID_PASS`] draws the tile grid (item 1) on the scene's depth alone. Then
+//! [`SOLIDS_PASS`] draws simple **solids** ([`OverlaySolid`]: oriented boxes and upright capsules, such as
+//! obstacles and an agent). They are opaque, lit by a fixed overhead light and an ambient term, and write scene
+//! depth, so they hide each other and the overlay behind them, and the grid's drape never lands on them.
 //!
 //! A game creates a [`NavOverlay`], keeps its [`OverlayFeed`] and adds the overlay to the scene, alone or in a
 //! [`SceneContributions`](thrum_render::contribution::SceneContributions) list. Each frame it hands the feed
@@ -59,6 +63,6 @@ mod solid;
 mod style;
 
 pub use feed::{OverlayFeed, OverlayStats};
-pub use gpu::{NavOverlay, PASS, SOLIDS_PASS};
+pub use gpu::{GRID_PASS, NavOverlay, PASS, SOLIDS_PASS};
 pub use solid::OverlaySolid;
 pub use style::{OverlayLayers, OverlayStyle};

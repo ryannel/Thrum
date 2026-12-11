@@ -175,7 +175,7 @@ pub(crate) fn solids(list: &[OverlaySolid]) -> Payload {
     }
     Payload {
         bytes: bytemuck::cast_slice(&vertices).to_vec(),
-        counts: [u32::try_from(vertices.len()).unwrap_or(u32::MAX), 0, 0],
+        counts: [u32::try_from(vertices.len()).unwrap_or(u32::MAX), 0, 0, 0],
     }
 }
 

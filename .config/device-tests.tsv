@@ -3090,3 +3090,8 @@ thrum-nav-overlay	gpu::tests::vertex_layouts_cover_their_records	cpu	workspace	c
 thrum-nav-overlay	solid::tests::an_oriented_box_is_twelve_triangles_on_its_corners_with_face_normals	cpu	workspace	crates/thrum-nav-overlay/src/solid/tests.rs
 thrum-nav-overlay	solid::tests::an_upright_capsule_stands_on_its_base_and_reaches_its_height	cpu	workspace	crates/thrum-nav-overlay/src/solid/tests.rs
 thrum-nav-overlay	solid::tests::non_finite_or_flat_solids_draw_nothing	cpu	workspace	crates/thrum-nav-overlay/src/solid/tests.rs
+
+thrum-nav-overlay	batch::tests::edges_on_tile_boundaries_are_one_tile_coloured_line_at_mesh_height_and_inner_edges_keep_theirs	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
+thrum-nav-overlay	batch::tests::a_boundary_portal_with_no_polygon_edge_under_it_still_draws_its_tile_edge_once	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
+thrum-nav-overlay	batch::tests::the_grid_key_follows_square_size_and_line_offset_not_states_or_extent	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
+thrum-nav-overlay	feed::tests::a_new_tile_grid_redraws_the_mesh_tile_edges_but_a_state_change_does_not	cpu	workspace	crates/thrum-nav-overlay/src/feed/tests.rs

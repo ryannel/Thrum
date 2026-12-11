@@ -80,7 +80,7 @@ impl OverlayFeed {
             path: Vec::new(),
             solids: Vec::new(),
             parts: [
-                empty(batch::mesh(&[], &[], &style)),
+                empty(batch::mesh(&[], &[], &[], &style)),
                 empty(batch::tiles(&[])),
                 empty(batch::path(&[], &style)),
                 empty(solid::solids(&[])),
@@ -99,34 +99,59 @@ impl OverlayFeed {
     /// Show the whole geometry: its polygons and portals, its tiles and its path. Returns whether
     /// anything changed.
     pub fn set(&self, geometry: &OverlayGeometry) -> bool {
-        let mesh = self.set_mesh(&geometry.polygons, &geometry.portals);
-        let tiles = self.set_tiles(&geometry.tiles);
+        let shown = {
+            let mut shared = self.lock();
+            Self::show(
+                &mut shared,
+                Some((&geometry.polygons, &geometry.portals)),
+                Some(&geometry.tiles),
+            )
+        };
         let path = self.set_path(&geometry.path);
-        mesh || tiles || path
+        shown || path
     }
 
     /// Show these polygons and portals. Returns whether they differ from the ones shown.
     pub fn set_mesh(&self, polygons: &[OverlayPolygon], portals: &[[Vector3; 2]]) -> bool {
-        let mut shared = self.lock();
-        if shared.polygons == polygons && shared.portals == portals {
-            return false;
-        }
-        let payload = batch::mesh(polygons, portals, &shared.style);
-        shared.polygons = polygons.to_vec();
-        shared.portals = portals.to_vec();
-        Self::replace(&mut shared.parts[MESH], payload);
-        true
+        Self::show(&mut self.lock(), Some((polygons, portals)), None)
     }
 
     /// Show these tiles. Returns whether they differ from the ones shown.
     pub fn set_tiles(&self, tiles: &[OverlayTile]) -> bool {
-        let mut shared = self.lock();
-        if shared.tiles == tiles {
-            return false;
+        Self::show(&mut self.lock(), None, Some(tiles))
+    }
+
+    /// Replace the mesh, the tiles or both, rebuilding each part at most once. The mesh draws its tile
+    /// edges along the tile grid's lines, so it is rebuilt when those lines move too.
+    fn show(
+        shared: &mut Shared,
+        mesh: Option<(&[OverlayPolygon], &[[Vector3; 2]])>,
+        tiles: Option<&[OverlayTile]>,
+    ) -> bool {
+        let new_tiles = tiles.filter(|tiles| shared.tiles != *tiles);
+        let new_mesh = mesh.filter(|(polygons, portals)| {
+            shared.polygons != *polygons || shared.portals != *portals
+        });
+        let regrid =
+            new_tiles.is_some_and(|tiles| batch::grid_key(&shared.tiles) != batch::grid_key(tiles));
+        if let Some(tiles) = new_tiles {
+            shared.tiles = tiles.to_vec();
+            Self::replace(&mut shared.parts[TILES], batch::tiles(tiles));
         }
-        shared.tiles = tiles.to_vec();
-        Self::replace(&mut shared.parts[TILES], batch::tiles(tiles));
-        true
+        if let Some((polygons, portals)) = new_mesh {
+            shared.polygons = polygons.to_vec();
+            shared.portals = portals.to_vec();
+        }
+        if new_mesh.is_some() || regrid {
+            let payload = batch::mesh(
+                &shared.polygons,
+                &shared.portals,
+                &shared.tiles,
+                &shared.style,
+            );
+            Self::replace(&mut shared.parts[MESH], payload);
+        }
+        new_tiles.is_some() || new_mesh.is_some()
     }
 
     /// Show a path through these corners, or none for an empty list. Returns whether it differs.

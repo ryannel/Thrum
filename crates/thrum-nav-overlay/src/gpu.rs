@@ -18,10 +18,14 @@ use crate::{OverlayFeed, OverlayLayers, OverlayStyle};
 
 /// The overlay pass's name in the frame graph and its timings.
 pub const PASS: &str = "navigation overlay";
-/// The solids pass's name: it draws first and writes scene depth, so the overlay hides behind solids.
+/// The solids pass's name: it draws after the grid and writes scene depth, so the overlay hides behind solids.
 pub const SOLIDS_PASS: &str = "navigation solids";
-/// The solids pass's index in the contribution's after-opaque list; the overlay pass follows.
-const SOLIDS_INDEX: usize = 0;
+/// The tile grid pass's name: it drapes the tiles with no mesh on the scene's depth, before the solids
+/// write theirs, so the drape lands on the ground the scene drew and never on a solid.
+pub const GRID_PASS: &str = "navigation tile grid";
+/// The passes' indices in the contribution's after-opaque list: the grid, the solids, then the overlay.
+const GRID_INDEX: usize = 0;
+const SOLIDS_INDEX: usize = 1;
 
 const SHADER: &str = include_str!("overlay.wgsl");
 /// The smallest buffer of a part, which also holds an empty tile grid's header and one word.
@@ -154,6 +158,13 @@ impl NavOverlay {
             write_depth: false,
             refraction: false,
             images: AfterOpaqueImages::None,
+        }
+    }
+
+    fn grid_declaration() -> AfterOpaquePass {
+        AfterOpaquePass {
+            name: GRID_PASS.into(),
+            ..Self::declaration()
         }
     }
 
@@ -582,7 +593,11 @@ impl SceneContribution for NavOverlay {
 
     fn effect_graph(&self) -> EffectGraph {
         EffectGraph {
-            after_opaque: vec![Self::solids_declaration(), Self::declaration()],
+            after_opaque: vec![
+                Self::grid_declaration(),
+                Self::solids_declaration(),
+                Self::declaration(),
+            ],
             ..EffectGraph::default()
         }
     }
@@ -643,8 +658,11 @@ impl SceneContribution for NavOverlay {
             return false;
         };
         view.visible
-            && (index != SOLIDS_INDEX
-                || (view.layers.solids && gpu.parts[SOLIDS].payload().counts[0] > 0))
+            && match index {
+                GRID_INDEX => view.layers.tiles && gpu.parts[TILES].payload().counts[0] > 0,
+                SOLIDS_INDEX => view.layers.solids && gpu.parts[SOLIDS].payload().counts[0] > 0,
+                _ => true,
+            }
     }
 
     fn draw_after_opaque(
@@ -675,14 +693,17 @@ impl SceneContribution for NavOverlay {
             return;
         };
         pass.set_bind_group(3, &tile_groups[tiles.front], &[]);
-        if view.layers.tiles && tiles.payload().counts[0] > 0 {
-            pass.set_pipeline(&gpu.grid);
-            pass.draw(0..3, 0..1);
+        if index == GRID_INDEX {
+            if view.layers.tiles && tiles.payload().counts[0] > 0 {
+                pass.set_pipeline(&gpu.grid);
+                pass.draw(0..3, 0..1);
+            }
+            return;
         }
         let mesh = &gpu.parts[MESH];
         let payload = mesh.payload();
         let buffer = &mesh.buffers[mesh.front];
-        let [fills, outlines, portals] = payload.counts;
+        let [fills, outlines, tile_edges, portals] = payload.counts;
         if view.layers.mesh && fills > 0 {
             pass.set_pipeline(&gpu.fill);
             pass.set_vertex_buffer(0, buffer.slice(..payload.instance_offset()));
@@ -694,13 +715,19 @@ impl SceneContribution for NavOverlay {
             pass.set_vertex_buffer(0, buffer.slice(instances..));
             pass.draw(0..6, 0..outlines);
         }
-        if view.layers.portals && portals > 0 {
+        if view.layers.tiles && tile_edges > 0 {
             pass.set_pipeline(&gpu.line);
             pass.set_vertex_buffer(0, buffer.slice(instances..));
-            pass.draw(0..6, outlines..outlines + portals);
+            pass.draw(0..6, outlines..outlines + tile_edges);
+        }
+        if view.layers.portals && portals > 0 {
+            let first = outlines + tile_edges;
+            pass.set_pipeline(&gpu.line);
+            pass.set_vertex_buffer(0, buffer.slice(instances..));
+            pass.draw(0..6, first..first + portals);
         }
         let path = &gpu.parts[PATH];
-        let [segments, markers, _] = path.payload().counts;
+        let [segments, markers, ..] = path.payload().counts;
         if view.layers.path && segments + markers > 0 {
             let buffer = &path.buffers[path.front];
             pass.set_vertex_buffer(0, buffer.slice(..));

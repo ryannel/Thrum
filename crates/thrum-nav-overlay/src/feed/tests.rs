@@ -60,10 +60,42 @@ fn only_the_part_that_changed_is_rebuilt() {
     feed.clear();
     assert_eq!(feed.revisions(), [3, 3, 3, 2]);
     let parts = feed.try_snapshot().expect("uncontended").parts;
-    assert_eq!(parts[MESH].payload.counts, [0; 3]);
-    assert_eq!(parts[PATH].payload.counts, [0; 3]);
-    assert_eq!(parts[TILES].payload.counts, [0; 3]);
-    assert_eq!(parts[SOLIDS].payload.counts, [0; 3]);
+    assert_eq!(parts[MESH].payload.counts, [0; 4]);
+    assert_eq!(parts[PATH].payload.counts, [0; 4]);
+    assert_eq!(parts[TILES].payload.counts, [0; 4]);
+    assert_eq!(parts[SOLIDS].payload.counts, [0; 4]);
+}
+
+#[test]
+fn a_new_tile_grid_redraws_the_mesh_tile_edges_but_a_state_change_does_not() {
+    let feed = OverlayFeed::new(OverlayStyle::default());
+    let mut shown = geometry();
+    // The mesh arrives before any tiles: it has no tile edges yet.
+    assert!(feed.set_mesh(&shown.polygons, &shown.portals));
+    let mesh = |feed: &OverlayFeed| feed.try_snapshot().expect("uncontended").parts[MESH].clone();
+    assert_eq!(mesh(&feed).payload.counts[2], 0);
+    assert!(feed.set_tiles(&shown.tiles));
+    assert_eq!(feed.revisions()[MESH], 2, "the grid's lines arrived");
+    let edged = mesh(&feed);
+    assert_eq!(
+        edged.payload.counts[1..],
+        [1, 2, 0],
+        "the triangle's edges on the tile's x = 0 and z = 0 lines are tile edges, its diagonal an outline, \
+         and the portal along z = 0 is the tile edge already drawn"
+    );
+    shown.tiles[0].state = OverlayTileState::Queued;
+    shown
+        .tiles
+        .push(tile([1, 0], 8.0, OverlayTileState::Absent));
+    assert!(feed.set_tiles(&shown.tiles));
+    assert_eq!(feed.revisions()[MESH], 2, "same lines, same tile edges");
+    assert!(std::sync::Arc::ptr_eq(&edged.payload, &mesh(&feed).payload));
+    assert!(feed.set_tiles(&[tile([0, 0], 4.0, OverlayTileState::Usable)]));
+    assert_eq!(
+        feed.revisions()[MESH],
+        3,
+        "a new square size moves the lines"
+    );
 }
 
 #[test]

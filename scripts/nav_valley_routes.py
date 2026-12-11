@@ -3,12 +3,12 @@
 
 Each route holds one camera pose over the walk from the ridge to the riverbank, in the moving-route format the
 forest captures read, pinned to the binding's cooked publication. `nav-above` and `nav-walking-height` are fixed
-views, captured with THRUM_NAVIGATION_FROM=1500 (after the gate closed and the path was redrawn round it), since a
+views (with `nav-above-low` and the `nav-gate-close` close-up of the fallen log), captured with THRUM_NAVIGATION_FROM=1500 (after the gate closed and the path was redrawn round it), since a
 fixed forest take holds its first frames. The realtime take of the walk comes in two parts under the route frame
 cap: `nav-walk-start` from the ridge past the gate's closing, and `nav-walk-finish`, captured with
 THRUM_NAVIGATION_FROM=1200, on to the riverbank. A route's first eye
 must be its approach's camera, so OUTPUT/binding is the binding again, its packets linked, with a valley.json that
-adds the three views as approaches; capture with THRUM_FOREST_BINDING=OUTPUT/binding.
+adds the views as approaches; capture with THRUM_FOREST_BINDING=OUTPUT/binding.
 """
 
 import argparse
@@ -67,6 +67,8 @@ def main():
         "nav-above": ((13.0, 62.0, 30.0), (12.0, 10.0, 4.0), 60, 20),
         "nav-above-low": ((13.0, 40.0, 22.0), (12.0, 12.0, 4.0), 60, 20),
         "nav-walking-height": (walk_eye, (24.0, ground_height(args.binding, 24.0, 8.0) + 0.5, 8.0), 60, 20),
+        "nav-gate-close": ((13.0, ground_height(args.binding, 13.0, 9.0) + 5.0, 9.0),
+                           (7.5, ground_height(args.binding, 7.5, 2.0), 2.0), 60, 20),
         "nav-walk-start": ((22.0, 40.0, 50.0), (11.0, 10.0, 4.0), START_END, START_END // 2),
         "nav-walk-finish": ((22.0, 40.0, 50.0), (11.0, 10.0, 4.0), FINISH_END, FINISH_END // 2),
     }

@@ -2,7 +2,9 @@ use thrum_core::profile::Number;
 use thrum_nav::{OverlayPolygon, OverlayTile, OverlayTileState, PolyRef};
 use thrum_sim3d::Vector3;
 
-use super::{FillVertex, LineInstance, TILE_NONE, TileHeader, mesh, path, rgba, tiles, widths};
+use super::{
+    FillVertex, LineInstance, TILE_NONE, TileHeader, grid_key, mesh, path, rgba, tiles, widths,
+};
 use crate::OverlayStyle;
 
 pub(crate) fn v(x: f32, y: f32, z: f32) -> Vector3 {
@@ -56,7 +58,7 @@ fn a_polygon_is_a_fan_of_lifted_triangles_from_its_first_corner() {
             [-1.0, 1.5, 2.0],
         ],
     );
-    let payload = mesh(&[pentagon], &[], &style);
+    let payload = mesh(&[pentagon], &[], &[], &style);
     let vertices = fills(&payload);
     assert_eq!(payload.counts[0], 9, "three triangles");
     assert_eq!(vertices.len(), 9);
@@ -82,9 +84,10 @@ fn degenerate_and_non_finite_polygons_draw_nothing() {
             polygon(1, &[[0.0, 0.0, 0.0], [f32::NAN, 0.0, 0.0], [0.0, 0.0, 1.0]]),
         ],
         &[],
+        &[],
         &style,
     );
-    assert_eq!(payload.counts, [0, 0, 0]);
+    assert_eq!(payload.counts, [0; 4]);
     assert_eq!(payload.bytes.len(), 0);
 }
 
@@ -111,8 +114,8 @@ fn a_shared_edge_is_outlined_once_and_portals_follow_in_their_own_colour() {
         ],
     );
     let portal = [v(1.0, 0.0, 0.0), v(1.0, 0.0, 1.0)];
-    let payload = mesh(&[left, right], &[portal], &style);
-    assert_eq!(payload.counts, [12, 7, 1]);
+    let payload = mesh(&[left, right], &[portal], &[], &style);
+    assert_eq!(payload.counts, [12, 7, 0, 1], "no tiles, so no tile edges");
     let lines = instances(&payload, payload.instance_offset());
     assert_eq!(lines.len(), 8);
     assert!(lines[..7].iter().all(|line| {
@@ -147,7 +150,7 @@ fn a_path_is_a_ribbon_with_a_marker_at_each_corner_and_larger_ends() {
     let payload = path(&corners, &style);
     assert_eq!(
         payload.counts,
-        [2, 4, 0],
+        [2, 4, 0, 0],
         "the repeated corner gives no segment"
     );
     let all = instances(&payload, 0);
@@ -163,7 +166,7 @@ fn a_path_is_a_ribbon_with_a_marker_at_each_corner_and_larger_ends() {
     let radius = |marker: &LineInstance| marker.widths & 0xffff;
     assert!(radius(&markers[0]) > radius(&markers[1]));
     assert_eq!(radius(&markers[0]), radius(&markers[3]));
-    assert_eq!(path(&[], &style).counts, [0, 0, 0]);
+    assert_eq!(path(&[], &style).counts, [0; 4]);
 }
 
 #[test]
@@ -249,4 +252,139 @@ fn neighbouring_polygons_vary_in_brightness_but_keep_their_alpha() {
                 .contains(&scale)
         );
     }
+}
+
+fn square(index: u16, x: [f32; 2], z: [f32; 2], heights: [f32; 4]) -> OverlayPolygon {
+    polygon(
+        index,
+        &[
+            [x[0], heights[0], z[0]],
+            [x[1], heights[1], z[0]],
+            [x[1], heights[2], z[1]],
+            [x[0], heights[3], z[1]],
+        ],
+    )
+}
+
+#[test]
+fn edges_on_tile_boundaries_are_one_tile_coloured_line_at_mesh_height_and_inner_edges_keep_theirs()
+{
+    let style = OverlayStyle::default();
+    // Two tiles of 2 m along x. Each holds two polygons split at its middle, on sloping ground.
+    let grid = [
+        tile([0, 0], 2.0, OverlayTileState::Usable),
+        tile([1, 0], 2.0, OverlayTileState::Usable),
+    ];
+    let polygons = [
+        square(0, [0.0, 1.0], [0.0, 2.0], [0.0, 0.5, 0.5, 0.0]),
+        square(1, [1.0, 2.0], [0.0, 2.0], [0.5, 1.0, 1.0, 0.5]),
+        // The neighbouring tile's copy of the x = 2 boundary: its corners are a hair apart in x
+        // and height, as two tiles' rasterisations give.
+        square(2, [2.000_1, 3.0], [0.0, 2.0], [1.002, 1.5, 1.5, 1.002]),
+        square(3, [3.0, 4.0], [0.0, 2.0], [1.5, 2.0, 2.0, 1.5]),
+    ];
+    let portals = [
+        // Inside the first tile.
+        [v(1.0, 0.5, 0.0), v(1.0, 0.5, 2.0)],
+        // Across the tile boundary.
+        [v(2.0, 1.0, 0.0), v(2.0, 1.0, 2.0)],
+        // Inside the second tile.
+        [v(3.0, 1.5, 0.0), v(3.0, 1.5, 2.0)],
+    ];
+    let payload = mesh(&polygons, &portals, &grid, &style);
+    let [_, outlines, tile_edges, inner] = payload.counts;
+    assert_eq!(
+        outlines, 2,
+        "the two edges at x = 1 and x = 3 lie inside a tile"
+    );
+    assert_eq!(
+        tile_edges, 11,
+        "x = 0, x = 2 once for both tiles, x = 4, and each of four polygons' edges on z = 0 and z = 2"
+    );
+    assert_eq!(
+        inner, 2,
+        "the boundary portal is the tile edge, not a second line"
+    );
+    let lines = instances(&payload, payload.instance_offset());
+    let (outline_lines, rest) = lines.split_at(2);
+    let (edge_lines, portal_lines) = rest.split_at(11);
+    assert!(outline_lines.iter().all(|line| {
+        line.colour == rgba(style.outline)
+            && [line.a[0], line.b[0]]
+                .iter()
+                .all(|x| [1.0, 3.0].contains(x))
+    }));
+    assert!(
+        edge_lines
+            .iter()
+            .all(|line| line.colour == rgba(style.tile_usable)
+                && line.widths == widths(style.tile_half_px, 0.0))
+    );
+    assert!(
+        portal_lines
+            .iter()
+            .all(|line| line.colour == rgba(style.portal) && [1.0, 3.0].contains(&line.a[0]))
+    );
+    let on_x = |x: f32| {
+        edge_lines
+            .iter()
+            .filter(|line| (line.a[0] - x).abs() < 0.01 && (line.b[0] - x).abs() < 0.01)
+            .count()
+    };
+    assert_eq!(
+        [on_x(0.0), on_x(2.0), on_x(4.0)],
+        [1, 1, 1],
+        "no boundary drawn twice"
+    );
+    // Every tile edge sits at its own corners' height plus the line lift: it follows the mesh,
+    // so a slope or a solid standing on the mesh cannot pull it off.
+    let corner_heights: Vec<[f32; 2]> = polygons
+        .iter()
+        .flat_map(|polygon| polygon.corners.iter())
+        .map(|corner| {
+            let float = |n: Number| f32::from_bits(n.to_bits());
+            [float(corner.x), float(corner.y)]
+        })
+        .collect();
+    for line in edge_lines {
+        for end in [line.a, line.b] {
+            assert!(
+                corner_heights
+                    .iter()
+                    .any(|&[x, y]| (x - end[0]).abs() < 1e-6
+                        && (y + style.line_lift_m - end[1]).abs() < 1e-6),
+                "tile edge end {end:?} is not a lifted mesh corner"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_boundary_portal_with_no_polygon_edge_under_it_still_draws_its_tile_edge_once() {
+    let style = OverlayStyle::default();
+    let grid = [tile([0, 0], 2.0, OverlayTileState::Usable)];
+    let portals = [
+        [v(2.0, 0.3, 0.5), v(2.0, 0.3, 1.5)],
+        [v(2.0, 0.3, 1.5), v(2.0, 0.3, 0.5)],
+    ];
+    let payload = mesh(&[], &portals, &grid, &style);
+    assert_eq!(payload.counts, [0, 0, 1, 0]);
+    let line = instances(&payload, payload.instance_offset())[0];
+    assert_eq!(line.colour, rgba(style.tile_usable));
+    assert!((line.a[1] - (0.3 + style.line_lift_m)).abs() < 1e-6);
+}
+
+#[test]
+fn the_grid_key_follows_square_size_and_line_offset_not_states_or_extent() {
+    let base = [tile([0, 0], 8.0, OverlayTileState::Usable)];
+    let more = [
+        tile([3, -2], 8.0, OverlayTileState::Queued),
+        tile([0, 0], 8.0, OverlayTileState::Absent),
+    ];
+    assert_eq!(grid_key(&base), grid_key(&more));
+    assert_ne!(
+        grid_key(&base),
+        grid_key(&[tile([0, 0], 4.0, OverlayTileState::Usable)])
+    );
+    assert_eq!(grid_key(&[]), None);
 }
