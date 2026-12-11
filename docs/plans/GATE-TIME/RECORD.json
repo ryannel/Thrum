@@ -3694,7 +3694,35 @@
     },
     "WP35": {
       "definitions": "461d579cb885c10843ea0e4930123291c0a8813ce84e88d5648f136a813edf63",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d120ffb3dab086a4308d4ada2770438fb25af80f",
+          "review": ".orchestrate/evidence/GATE-TIME/WP35-review.md",
+          "items": {
+            "WP35.1": "pass",
+            "WP35.2": "pass",
+            "WP35.3": "pass"
+          },
+          "summary": "WP35 passes. `./dev check` runs every test process with `RAYON_NUM_THREADS=1` on both passes and under the merge's check, while check-all, long-tests and gpu-tests keep the machine's width. When the retry measures more runnable work outside the case than the Mac has processors, a serial retry continues to 30 s and names the measured value. The builder's five replay logs meet every line of WP35.3. My own runs on today's busy Mac show the change at work: two `./dev check --replay` runs on an unloaded checkout passed only because the busy retry measured 47\u201386 runnable threads. One Suggestion: under about twice the item's load, the rain case still hits the settled 30 s stop.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 104695,
+            "cached": 2698901,
+            "output": 17762,
+            "cost_usd": 1.7323,
+            "turns": 1
+          },
+          "at": "2026-12-11T19:53:43Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "[check-failure:722a0ac8b974ee3e] The main branch fails its test command `THRUM_MERGE_VERIFY=1 ./dev check` at efefc00c9d",
@@ -3726,6 +3754,13 @@
           "cost_usd": 7.870316,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d120ffb3dab086a4308d4ada2770438fb25af80f",
+        "review": ".orchestrate/evidence/GATE-TIME/WP35-review.md",
+        "checked": "bf72b34e169aa6c73b77e21febaa9b700a707d10",
+        "at": "2026-12-11T19:53:43Z"
       }
     }
   },
