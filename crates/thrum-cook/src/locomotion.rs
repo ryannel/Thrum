@@ -6,8 +6,8 @@ use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
 use thrum_asset::animation::{
     Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet, LookJoint,
-    LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, NAME_BYTES,
-    pack_name,
+    LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_LOOK_JOINTS, MAX_LOOK_LIMIT,
+    NAME_BYTES, pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
 
