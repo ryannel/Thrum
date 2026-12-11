@@ -4529,7 +4529,34 @@
     },
     "WP45": {
       "definitions": "dc74b626760c6bead9728242b5ae45ba1042227164603f845d44702eb15364b2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "4244bea765d1637dc2cd99670c6312f085659737",
+          "review": ".orchestrate/evidence/CLOUDS/WP45-review.md",
+          "items": {
+            "WP45.1": "pass",
+            "WP45.2": "pass"
+          },
+          "summary": "WP45 passes. I re-ran both items on Metal from 4244bea76. The seven tests that had failed pass, and so does the full `thrum-clouds` + `v1-game` device suite (214/214, under `gpu.alone`). The cloud test files and graph baselines are unchanged from `17b48cdf8`. The repair restores the production march, lighting and overlay shaders (it is `10a48f581`, the same patch ID) and adds a test-side exclusion that leaves out exactly the two profile textures `1d593233c` added. No test-only setting is involved.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 68939,
+            "cached": 1646269,
+            "output": 12586,
+            "cost_usd": 1.132262,
+            "turns": 1
+          },
+          "at": "2026-12-11T03:28:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check gpu-tests fails on main since 24f97675e (SHOWCASE WP15: keep Ground weather receivers inside WebGP",
@@ -4561,6 +4588,13 @@
           "cost_usd": 4.676731,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4244bea765d1637dc2cd99670c6312f085659737",
+        "review": ".orchestrate/evidence/CLOUDS/WP45-review.md",
+        "checked": "67c196257bdbc62bb27910b8c3c1444947f5e937",
+        "at": "2026-12-11T03:28:29Z"
       }
     }
   },

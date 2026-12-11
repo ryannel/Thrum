@@ -2382,7 +2382,7 @@
     {
       "id": "WP45",
       "name": "The proving ground's cloud and frame-graph device tests pass on main again",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "The accepted WP39 sky at `17b48cdf8` is the reference. The repair restores what its device tests assert and brings no look or cost change of its own.",
       "items": [
@@ -2395,8 +2395,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP45/wp45.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP45-review.md"
         },
         {
           "id": "WP45.2",
@@ -2405,7 +2405,9 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP45/wp45.2-gpu-tests.log"
+          "evidence": ".orchestrate/evidence/CLOUDS/WP45/wp45.2-gpu-tests.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP45-review.md"
         }
       ],
       "failed_reviews": 0,
