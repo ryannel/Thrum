@@ -35,12 +35,13 @@ fn field_colour(field:u32,uv:vec2<f32>)->vec4<f32> {
         }
         case 7u: {
             let pixel=vec2<i32>(uv*vec2<f32>(cloud.active_extent));
-            let metadata=textureLoad(front,pixel,0,0).w;
+            let stored=textureLoad(front,pixel,0,0);
+            let metadata=stored.w;
             var age=metadata;
             if cloud.sparse_stops!=0u {
-                // All-sky blocks encode age below zero. Mixed blocks are traced
-                // every frame and store the exact stop distance instead.
-                age=max(0.0,-1.0-metadata);
+                // All-sky blocks encode age below zero. Mixed blocks store the
+                // exact stop distance there and their age in the reactive word.
+                age=select(floor(max(stored.z,0.0)),-1.0-metadata,metadata<0.0);
             } else if cloud.per_pixel_stops!=0u {
                 age=0.0;
             }

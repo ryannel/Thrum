@@ -10,6 +10,7 @@ pub(super) const SUN: [&str; 3] = [
 pub(super) const REFRESH: &str = "cloud refresh exponent";
 pub(super) const LIGHT: &str = "cloud local light samples";
 pub(super) const READER: &str = "cloud heaped density reader";
+pub(super) const ATTRIBUTION: &str = "cloud cost attribution";
 /// Ticks each reader holds when the diagnostic selection alternates them.
 const ALTERNATE_TICKS: u64 = 120;
 const SCALE: &str = "cloud layer scale";
@@ -58,10 +59,21 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
             QualityInvalidation::None,
         )
     });
+    // The in-run cost attribution is a diagnostic too (`attribution.rs`).
+    let attribution = coarse_levels.then(|| {
+        knob(
+            ATTRIBUTION,
+            "Diagnostic: 1 switches one cloud source off at a time, 60 ticks each",
+            0,
+            0..=1,
+            QualityInvalidation::None,
+        )
+    });
     settings(
         std::iter::once(age(WEATHER))
             .chain(SUN.map(age))
             .chain(reader)
+            .chain(attribution)
             .collect(),
     )
 }

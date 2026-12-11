@@ -117,6 +117,8 @@ pub(crate) struct Uniform {
     previous_raster: [[f32; 4]; 4],
     volume: [f32; 4],
     puff_noise: [f32; 4],
+    /// The camera of the history's submission, for matching retained surface stops.
+    previous_camera: [f32; 4],
 }
 
 #[derive(Clone, Copy)]
@@ -128,6 +130,7 @@ struct LayerSample {
     environment: thrum_render::atmosphere::EnvironmentEpoch,
     history_valid: bool,
     raster: [[f32; 4]; 4],
+    camera: [f32; 3],
     trace_stride: u32,
     active_extent: [u32; 2],
 }
@@ -158,6 +161,7 @@ pub(crate) struct Layer {
     field_pipeline: wgpu::RenderPipeline,
     field_overlay: crate::FieldOverlay,
     trace_group: wgpu::BindGroup,
+    cost_arm: crate::shade::CostArm,
     #[cfg(not(target_arch = "wasm32"))]
     resize_bindings: resize::Bindings,
     compose_group: wgpu::BindGroup,
@@ -315,6 +319,24 @@ impl Layer {
             first,
             buffer_access(params, self.params.size(), AccessKind::UniformRead),
         );
+        if self.stops == Stops::SparseSky {
+            // Land blocks keep their retained stops between refreshes, so the
+            // trace reads the previous history and its storage scale.
+            let retained = (history..history + 2)
+                .map(|i| stop_access(i, AccessKind::SampledRead))
+                .chain(std::iter::once(buffer_access(
+                    history + 2,
+                    temporal::SCALE_BYTES,
+                    AccessKind::StorageRead,
+                )))
+                .map(|mut read| {
+                    read.history = Some(HistoryBinding::Previous);
+                    read
+                });
+            if let Some(trace) = graph.after_opaque.iter_mut().rev().find(|pass| pass.name == TRACE) {
+                trace.accesses.extend(retained);
+            }
+        }
         graph.after_opaque.push(declaration(
             COMPOSE,
             AfterOpaqueKind::Render,
@@ -353,6 +375,12 @@ impl Layer {
         ));
     }
 
+    /// Select the diagnostic cost-attribution arm for the next upload and trace.
+    pub(crate) fn set_cost_arm(&mut self, arm: crate::shade::CostArm) -> &mut Self {
+        self.cost_arm = arm;
+        self
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "physical data narrows relative to the cloud anchor"
@@ -385,6 +413,7 @@ impl Layer {
                 .is_none_or(|old| old.environment != environment.epoch);
         let previous = self.committed.map_or(travel, |old| old.travel);
         let previous_raster = self.committed.map_or(frame.view_proj, |old| old.raster);
+        let previous_camera = self.committed.map_or(frame.camera, |old| old.camera);
         let inverse_raster = Mat4::from_cols_array_2d(&frame.view_proj).inverse();
         // Preserve the air lattice at long travel without subtracting large
         // rounded floats in the shader. Noise keeps the anchor's wrapped phase.
@@ -456,6 +485,7 @@ impl Layer {
             environment: environment.epoch,
             history_valid,
             raster: frame.view_proj,
+            camera: frame.camera,
             trace_stride: self.trace_stride,
             active_extent,
         });
@@ -531,9 +561,26 @@ impl Layer {
                 0.0,
             ],
             puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),
+            // The fourth word is the cost attribution's land arm: 0 production,
+            // 1 land traced in every frame, 2 no land rays.
+            previous_camera: [
+                previous_camera[0],
+                previous_camera[1],
+                previous_camera[2],
+                if !self.cost_arm.traces_land() {
+                    2.0
+                } else if self.cost_arm.keeps_land_history() {
+                    0.0
+                } else {
+                    1.0
+                },
+            ],
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
+        if let Some(rejected) = self.temporal.rejected() {
+            self.queue.write_buffer(rejected, 0, &[0; 4]);
+        }
         self.field_overlay = field_overlay;
         if let Some(overlay) = &mut self.overlay {
             overlay.upload(&self.queue, frame, environment, reset);
@@ -595,17 +642,25 @@ impl Layer {
         pass.set_bind_group(2, &self.trace_group, &[]);
         if let Some(shapes) = shapes {
             pass.set_bind_group(3, &shapes.group, &[]);
+        } else if let Some(land) = self.temporal.land_group() {
+            pass.set_bind_group(3, land, &[]);
         }
         let [width, height] = self.active_extent();
         if self.stops == Stops::SparseSky
             && self.trace_stride > 1
             && let Some([sky, surface]) = &self.trace_sparse
         {
+            // The surface pass keeps or lists each off-phase land block; the
+            // phase dispatch then traces the lattice and, in the rows after it,
+            // the listed blocks.
+            if self.cost_arm.traces_land() {
+                pass.set_pipeline(surface);
+                pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+            }
             pass.set_pipeline(sky);
-            let sky_dispatch = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
-            pass.dispatch_workgroups(sky_dispatch[0], sky_dispatch[1], 1);
-            pass.set_pipeline(surface);
-            pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+            let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+            let listed_rows = (width * height).div_ceil(64 * columns);
+            pass.dispatch_workgroups(columns, rows + listed_rows, 1);
             return;
         }
         pass.set_pipeline(&self.trace);

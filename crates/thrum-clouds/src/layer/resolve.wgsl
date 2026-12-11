@@ -125,8 +125,9 @@ fn ground_sky_reactive(texel: vec2<u32>, transmittance: f32, front: f32) -> f32 
     return opacity * abs(transmittance - old.a);
 }
 
-// The mixed block has a current sample at each exact surface stop. Only
-// all-sky blocks carry temporal history, with age encoded below zero.
+// The mixed block has a sample at each exact surface stop, traced on its
+// refresh phase or kept by the trace from history. All-sky blocks encode their
+// age below zero; mixed blocks keep it in the whole part of the reactive word.
 fn resolve_sparse_sky(texel: vec2<u32>) {
     let at = vec2<i32>(texel);
     let depths = cloud_block_depths(scene_depth, texel);
@@ -134,15 +135,20 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
         if all(depths > vec4(0.0)) {
             let m0 = textureLoad(fresh_front, at, 0, 0);
             if m0.y == 0.0 && m0.w == 0.0 {
-                textureStore(next_front, at, 0, vec4(0.0));
+                // Land in front of the cloud and the ground medium took identity
+                // without a march. Mark every stop so none is carried later.
+                for (var slot = 0; slot < 4; slot++) {
+                    textureStore(next_front, at, slot, vec4(-1.0, 0.0, 0.0, 0.0));
+                }
                 return;
             }
         }
         for (var slot = 0; slot < 4; slot++) {
             let value = textureLoad(fresh, at, slot, 0);
             let metadata = textureLoad(fresh_front, at, slot, 0);
+            let age = select(0.0, -metadata.z, metadata.z < 0.0);
             textureStore(next, at, slot, value);
-            textureStore(next_front, at, slot, vec4(metadata.xy, metadata.y, metadata.w));
+            textureStore(next_front, at, slot, vec4(metadata.xy, age + min(metadata.y, 0.999), metadata.w));
         }
         return;
     }

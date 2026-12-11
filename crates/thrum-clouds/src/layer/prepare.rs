@@ -247,8 +247,13 @@ impl Layer {
         });
         let input = declaration(TRACE, AfterOpaqueKind::Compute, Vec::new()).input_layout(device);
         let mut layouts = vec![Some(&environment.layout), Some(&input), Some(&trace_layout)];
+        // Sparse stops never draw placed shapes, so their trace takes the
+        // fourth group for the retained stops that land blocks keep.
+        let land_layout = (stops == Stops::SparseSky).then(|| super::temporal::land_layout(device));
         if let Some(shapes) = shapes {
             layouts.push(Some(&shapes.layout));
+        } else if let Some(land) = &land_layout {
+            layouts.push(Some(land));
         }
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(TRACE),
@@ -300,6 +305,7 @@ impl Layer {
             &compose_layout,
             environment.exposure_buffers(),
             retained.map(|layer| &layer.temporal),
+            land_layout.as_ref(),
         );
         #[cfg(not(target_arch = "wasm32"))]
         let resize_bindings = super::resize::Bindings {
@@ -335,6 +341,7 @@ impl Layer {
                 field_pipeline,
                 field_overlay: crate::FieldOverlay::Off,
                 trace_group,
+                cost_arm: crate::shade::CostArm::Production,
                 #[cfg(not(target_arch = "wasm32"))]
                 resize_bindings,
                 compose_group,
@@ -414,7 +421,15 @@ pub(super) fn trace_shader(
         use_textures,
     );
     let surface = stops != Stops::Centre;
-    format!("{source}\nconst SURFACE_STOPS: bool = {surface};")
+    let land = if stops == Stops::SparseSky {
+        include_str!("land_history.wgsl")
+    } else {
+        "fn cloud_land_carry(texel: vec2<u32>, depths: vec4<f32>, distances: vec4<f32>,
+                            camera: vec3<f32>) -> bool { return false; }
+         fn cloud_land_defer(texel: vec2<u32>) {}
+         fn cloud_land_listed(index: u32) -> vec2<u32> { return vec2(0xffffffffu); }"
+    };
+    format!("{source}\n{land}\nconst SURFACE_STOPS: bool = {surface};")
 }
 
 #[expect(

@@ -14,6 +14,8 @@ use thrum_render::{
     runtime::FrameError,
 };
 
+mod attribution;
+pub(crate) use attribution::CostArm;
 mod graph;
 #[cfg(target_arch = "wasm32")]
 mod observation;
@@ -540,6 +542,7 @@ impl SceneContribution for Shade {
     }
     fn encode_upload(&mut self, _encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         self.valid_recording = false;
+        let arm = self.cost_arm(frame);
         let Some(gpu) = &mut self.gpu else {
             return;
         };
@@ -647,6 +650,7 @@ impl SceneContribution for Shade {
             self.valid_recording = true;
             if let Some(sky) = &mut gpu.sky
                 && sky
+                    .set_cost_arm(arm)
                     .upload(
                         &gpu.weather,
                         &state,
@@ -671,11 +675,17 @@ impl SceneContribution for Shade {
             }
         }
     }
-    fn effect_runs(&self, index: usize, _frame: &ContributionFrame) -> bool {
+    fn effect_runs(&self, index: usize, frame: &ContributionFrame) -> bool {
+
+        let arm = self.cost_arm(frame);
+        let all_off = arm == CostArm::NoCloudPasses;
         self.valid_recording
             && self.gpu.as_ref().is_some_and(|gpu| {
                 if index == 1 {
-                    return gpu.weather.volume.runs();
+                    return !all_off && arm != CostArm::NoVolumeFill && gpu.weather.volume.runs();
+                }
+                if all_off {
+                    return false;
                 }
                 let index = index - usize::from(index > 1);
                 let index = match (&gpu.ground, index) {
@@ -685,7 +695,7 @@ impl SceneContribution for Shade {
                     _ => index,
                 };
                 match index {
-                    0 => gpu.weather.runs(),
+                    0 => arm != CostArm::HeldWeatherMap && gpu.weather.runs(),
                     6 if gpu
                         .sky
                         .as_ref()
@@ -699,7 +709,7 @@ impl SceneContribution for Shade {
                         .placed_map
                         .as_ref()
                         .is_some_and(crate::shapes::map::ShapeMap::runs),
-                    _ => gpu.sun.runs(index - 1),
+                    _ => arm != CostArm::HeldSunPath && gpu.sun.runs(index - 1),
                 }
             })
     }
@@ -754,10 +764,14 @@ impl SceneContribution for Shade {
         let Some(sky) = self.gpu.as_ref().and_then(|gpu| gpu.sky.as_ref()) else {
             return false;
         };
+        let arm = self.cost_arm(frame);
         match index + usize::from(sky.has_overlay()) {
-            2 => !frame.time.capture,
+            2 => !frame.time.capture && !matches!(
+                arm,
+                CostArm::NoResolve | CostArm::NoCloudPasses
+            ),
             4 => self.valid_recording && sky.field_runs(),
-            _ => true,
+            _ => arm != CostArm::NoCloudPasses,
         }
     }
     fn encode_after_opaque(
@@ -787,7 +801,16 @@ impl SceneContribution for Shade {
         if self.valid_recording
             && let Some(sky) = self.gpu.as_ref().and_then(|gpu| gpu.sky.as_ref())
         {
-            sky.draw(pass, frame, index + usize::from(sky.has_overlay()) == 4);
+            let field = index + usize::from(sky.has_overlay()) == 4;
+            let arm = self.cost_arm(frame);
+            if field
+                || !matches!(
+                    arm,
+                    CostArm::NoCompose | CostArm::NoCloudPasses
+                )
+            {
+                sky.draw(pass, frame, field);
+            }
         }
     }
     fn submitted(&mut self, history_advanced: bool) {
