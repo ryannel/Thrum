@@ -472,6 +472,7 @@ class BoundTest(unittest.TestCase):
 
             def __exit__(self, *_):
                 self.sentinel.unlink()
+                self.process.wait(timeout=60)
                 self.process.wait()
 
         return Running()
