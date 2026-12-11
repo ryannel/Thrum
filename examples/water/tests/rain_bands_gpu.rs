@@ -599,27 +599,50 @@ fn direct_disc(
             (local && drop.weight > 0.0).then_some((drop, offset))
         })
         .collect();
-    let mut sum = [0.0; 4];
+    // Four bounded jobs over angle bands, summed in band order so the result is deterministic.
     let radial = 256;
     let angles = 512;
-    for j in 0..angles {
-        let angle = std::f64::consts::TAU * (f64::from(j) + 0.5) / f64::from(angles);
-        let (sin, cos) = angle.sin_cos();
-        for i in 0..radial {
-            let fraction = (f64::from(i) + 0.5) / f64::from(radial);
-            let r = radius * fraction;
-            for &(drop, offset) in &drops {
-                let dx = offset[0] + r * cos;
-                let dz = offset[1] + r * sin;
-                let distance = (dx * dx + dz * dz).sqrt();
-                let [height, slope, rate] = table.ring(drop.class, distance, time - drop.time);
-                for (total, value) in
-                    sum.iter_mut()
-                        .zip([height, slope * dx / distance, slope * dz / distance, rate])
-                {
-                    *total += value * (drop.weight * 2.0 * fraction);
+    let jobs = 4;
+    let band = |first: u32, last: u32| {
+        let mut sum = [0.0; 4];
+        for j in first..last {
+            let angle = std::f64::consts::TAU * (f64::from(j) + 0.5) / f64::from(angles);
+            let (sin, cos) = angle.sin_cos();
+            for i in 0..radial {
+                let fraction = (f64::from(i) + 0.5) / f64::from(radial);
+                let r = radius * fraction;
+                for &(drop, offset) in &drops {
+                    let dx = offset[0] + r * cos;
+                    let dz = offset[1] + r * sin;
+                    let distance = (dx * dx + dz * dz).sqrt();
+                    let [height, slope, rate] = table.ring(drop.class, distance, time - drop.time);
+                    for (total, value) in sum.iter_mut().zip([
+                        height,
+                        slope * dx / distance,
+                        slope * dz / distance,
+                        rate,
+                    ]) {
+                        *total += value * (drop.weight * 2.0 * fraction);
+                    }
                 }
             }
+        }
+        sum
+    };
+    let partials: Vec<[f64; 4]> = std::thread::scope(|scope| {
+        let band = &band;
+        let handles: Vec<_> = (0..jobs)
+            .map(|job| scope.spawn(move || band(job * angles / jobs, (job + 1) * angles / jobs)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("disc band"))
+            .collect()
+    });
+    let mut sum = [0.0; 4];
+    for partial in partials {
+        for (total, value) in sum.iter_mut().zip(partial) {
+            *total += value;
         }
     }
     sum.map(|total| total / f64::from(angles * radial))
