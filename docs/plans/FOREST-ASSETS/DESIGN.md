@@ -49,8 +49,17 @@ Prefer CC0 scans for the materials and the library's 28 understory forms and Ble
 Audition it in the proving ground on both targets as one hand-placed patch of forest floor, about 12 m across,
 with each material and every form at its auditioned density, a kit rock and a trunk in it, in morning and grazing
 light and from standing height looking down and along. The existing foliage batches draw a patch this size; the
-running carpet is VEGETATION WP4's. The reference is Red Dead Redemption 2's forest floor in Tall Trees and on the
-Mount Shann approach.
+running carpet is VEGETATION WP4's.
+
+The audition judges what the kit owns: each material and each form reading as what it is when seen close, the
+granite on a cut face, the plants distinct from each other and agreeing in colour with the material at their roots,
+and their form in grazing light. The reference for those is Red Dead Redemption 2's forest floor in Tall Trees and
+on the Mount Shann approach. The patch can't show whether the whole floor reads as that reference, because it has
+no foliage shadows on the ground, no conifer stand over it and plain ground round it. That judgement, including
+whether the litter knits with its cover from 2 to 10 m, is made first in the full scene: question 1 of VEGETATION
+WP4.1 and WP4.2, on the TERRAIN WP3 valley with this kit under the proving ground's conifers, and again on SHOWCASE
+WP15's walk. The bar is the same there. When that judgement names something the kit must change, such as a
+material's contrast at distance or small debris geometry, the lead commissions it as the next numbered package here.
 
 ## Close crowns on the climb (WP8)
 

@@ -24,6 +24,13 @@ Deliver one versioned walking publication per target containing the accepted WP4
 
 SHOWCASE WP15 is blocked on this through TERRAIN WP3 and VEGETATION WP4, so it comes before any other queued family. [Ground kit](DESIGN.md#ground-kit-wp7) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
 
+The kit is built. Continue from the unmerged branch `build/forest-assets-ff03e040` at `0bf625184481`, whose
+round 12 root (`3401b176f2f4`, commit `7f05e0dc1`) strictly restores on both targets, and keep its materials, forms
+and layout. WP7.1 and WP7.2 now judge only what the kit owns, so tune the layout no further for how the whole floor
+reads; VEGETATION WP4 judges that in the full scene. What is left is the audition of the pinned root on both targets
+against the new questions, and `WP7/inspection.md`, which still describes the first audition and is rewritten for
+the root that passes. [WP7 handoff](../../../.orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md)
+
 ## WP8 Pass under a spruce and a fir on the climb and see boughs, not cards
 
 SHOWCASE WP15 is blocked on this. It needs nothing from WP7 and can build beside it. Start from the climb frames in the [WP15 takes](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md), ticks 800 to 1350, which show the defect. [Close crowns on the climb](DESIGN.md#close-crowns-on-the-climb-wp8)
