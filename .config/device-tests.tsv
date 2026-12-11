@@ -2951,6 +2951,15 @@ xtask::bin/xtask	merge_capacity::tests::merge_test_capacity_reserves_released_sl
 xtask::bin/xtask	merge_capacity::tests::merge_test_capacity_uses_execution_time_for_timeout_and_keeps_assertions_hard	cpu	workspace	tools/xtask/src/merge_capacity/tests.rs
 xtask::bin/xtask	merge_capacity::tests::merge_timeout_policy_reserves_capacity_for_the_exact_retry_until_it_finishes	cpu	workspace	tools/xtask/src/merge_capacity/tests.rs
 xtask::bin/xtask	merge_capacity::tests::setup_scripts_do_not_require_a_test_wrapper_execution_report	cpu	workspace	tools/xtask/src/merge_capacity/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_counts_runnable_threads_outside_the_case_only	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_fails_an_assertion_at_three_seconds_without_another_run	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_keeps_wp17_when_quiet_but_another_run_tests	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_measurement_of_an_earlier_case_does_not_extend_the_next	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_passes_a_case_measured_busy_at_fourteen_seconds_and_names_the_value	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_report_rejects_a_quiet_or_late_value	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_stops_a_busy_case_still_running_at_thirty_seconds	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_stops_a_case_measured_quiet_at_ten_seconds	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
+xtask::bin/xtask	merge_retry::tests::busy_retry_takes_no_measurement_on_a_first_pass_without_a_timeout	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
 xtask::bin/xtask	merge_retry::tests::merge_timeout_policy_drains_each_case_once_and_uses_the_live_deadline	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
 xtask::bin/xtask	merge_retry::tests::merge_timeout_policy_observes_only_other_runs_executing_a_test	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
 xtask::bin/xtask	merge_retry::tests::merge_timeout_policy_rejects_missing_or_over_limit_results_and_runner_errors	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
@@ -2970,6 +2979,8 @@ xtask::bin/xtask	selection::tests::selection_runs_the_whole_workspace_for_a_path
 xtask::bin/xtask	selection::tests::selection_runs_the_whole_workspace_for_each_shared_input	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_takes_a_dev_dependency_edge_in_the_graph	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_takes_no_rust_test_for_documents_scripts_and_guard_data	cpu	workspace	tools/xtask/src/selection.rs
+xtask::bin/xtask	tests::check_pool_width_is_one_for_both_passes_of_dev_check_and_the_merge_check	cpu	workspace	tools/xtask/src/main.rs
+xtask::bin/xtask	tests::check_pool_width_is_the_machine_s_for_check_all_long_tests_and_gpu_tests	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::excluded_script_suites_are_reported_once_and_not_dispatched	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::feature_tests_run_through_nextest	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::junit_times_reads_each_case_and_marks_timeouts	cpu	workspace	tools/xtask/src/main.rs
