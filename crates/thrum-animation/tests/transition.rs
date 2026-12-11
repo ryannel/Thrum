@@ -6,7 +6,7 @@
     reason = "short positive tick counts"
 )]
 use glam::Vec3;
-use thrum_animation::{Pose, TRANSITION_SECONDS};
+use thrum_animation::{LONGEST_TRANSITION_SECONDS, Pose, TRANSITION_SECONDS};
 
 use crate::rig::{self, DT, IDLE, Route, TROT_LOOP, TURN_LEFT, WALK_LOOP, hold, ramp};
 
@@ -98,7 +98,12 @@ fn every_change_is_continuous_decays_by_its_end_and_evaluates_one_pose_a_frame()
         );
         // Through the transition one locomotion pose is evaluated for each drawn frame, and
         // the difference has decayed to nothing by its end.
-        let end_tick = k + (TRANSITION_SECONDS / DT).ceil() as u64;
+        let seconds = animator.at(k).change_seconds().expect("a change decays");
+        assert!(
+            (TRANSITION_SECONDS..=LONGEST_TRANSITION_SECONDS).contains(&seconds),
+            "a change takes {seconds} s"
+        );
+        let end_tick = k + (seconds / DT).ceil() as u64;
         for tick in k..end_tick + 2 {
             let body = animator.at(tick + 1);
             let remaining = body.remaining_change(0.5);

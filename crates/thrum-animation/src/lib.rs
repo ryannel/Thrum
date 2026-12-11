@@ -44,7 +44,9 @@ pub use ground::{
     GroundHit, LANDING_HORIZON, MAX_DROP_SHARE, MAX_PITCH, MAX_ROLL, REACH_SHARE, RISE_HALF_LIFE,
     RISE_RATE, ROLL_SHARE, SWING_AHEAD, ground_queries_made,
 };
-pub use inertial::TRANSITION_SECONDS;
+pub use inertial::{
+    LARGE_CHANGE, LONGEST_TRANSITION_SECONDS, SMALL_CHANGE, TRANSITION_SECONDS, transition_seconds,
+};
 pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
 pub use look::{LOOK_HALF_LIFE, LOOK_SIDE_MARGIN};
 pub(crate) use sample::ONCE_END;

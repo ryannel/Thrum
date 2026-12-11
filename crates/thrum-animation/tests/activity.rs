@@ -12,7 +12,8 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 use thrum_animation::{
-    Animator, Label, Pose, Published, Support, TRANSITION_SECONDS, loop_poses_evaluated,
+    Animator, LONGEST_TRANSITION_SECONDS, Label, Pose, Published, Support, TRANSITION_SECONDS,
+    loop_poses_evaluated,
 };
 
 use crate::ground::{Terrain, on, up_of};
@@ -139,7 +140,12 @@ pub(crate) fn continuous<F: Fn(u64) -> Published>(animator: &mut Animator<F>, k:
         "{what} at {k}: joint velocity changes {change} m/s"
     );
     let mut pose = Pose::default();
-    let end_tick = k + (TRANSITION_SECONDS / DT).ceil() as u64;
+    let seconds = animator.at(k).change_seconds().expect("a change decays");
+    assert!(
+        (TRANSITION_SECONDS..=LONGEST_TRANSITION_SECONDS).contains(&seconds),
+        "a change takes {seconds} s"
+    );
+    let end_tick = k + (seconds / DT).ceil() as u64;
     for tick in k..end_tick + 2 {
         // Bring the body to the tick first: a change measures what it records then.
         let remaining = animator.at(tick + 1).remaining_change(0.5);
@@ -514,4 +520,121 @@ fn the_same_motion_and_activity_give_the_same_pose_at_another_draw_cadence() {
         .map(|(_, _, to)| to)
         .collect();
     assert!(played.contains(&WALK_LOOP) && played.contains(&LIE_DOWN) && played.contains(&GET_UP));
+}
+
+/// The share of a whole-body change's movement a change may show by [`EARLY_SECONDS`] after it.
+/// A change decayed over 0.3 s from rest shows about half; one carrying its weight far less.
+const EARLY_SHARE: f32 = 0.35;
+/// How soon after a change [`EARLY_SHARE`] is measured, in seconds.
+const EARLY_SECONDS: f32 = 0.15;
+/// A change moving some joint further than this, in metres, is a whole-body change.
+const WHOLE_BODY: f32 = 0.4;
+/// The fastest a whole-body change may move any joint, per metre of its movement, in metres per
+/// second: a change decayed over 0.3 s from rest peaks near seven.
+const FASTEST_PER_METRE: f32 = 4.5;
+
+/// For each change in `animator` over `ticks`: how far its joints move over it, the share of that
+/// shown [`EARLY_SECONDS`] after it, the fastest any joint moves through it, and its seconds.
+fn weights<F: Fn(u64) -> Published>(
+    animator: &mut Animator<F>,
+    ticks: u64,
+) -> Vec<(usize, usize, f32, f32, f32, f32)> {
+    let mut out = Vec::new();
+    for (k, from, to) in changes(animator, ticks) {
+        let seconds = animator.at(k).change_seconds().expect("a change decays");
+        let start = shown(animator, k, 0.0);
+        let settled = shown(animator, k + (seconds / DT).ceil() as u64, 0.0);
+        let moved = largest(&start, &settled);
+        let early = shown(animator, k + (EARLY_SECONDS / DT) as u64, 0.0);
+        let share = largest(&start, &early) / moved.max(1e-6);
+        let mut fastest = 0.0_f32;
+        let mut last = start;
+        let steps = 4;
+        for i in 1..=(seconds / DT).ceil() as u64 * steps {
+            let at = shown(animator, k + i / steps, (i % steps) as f32 / steps as f32);
+            fastest = fastest.max(largest(&last, &at) / (DT / steps as f32));
+            last = at;
+        }
+        out.push((from, to, moved, share, fastest, seconds));
+    }
+    out
+}
+
+#[test]
+fn a_whole_body_change_carries_its_weight() {
+    // How long a change takes follows the largest joint rotation it records, the shortest time
+    // for a small change and the longest for a whole-body one.
+    assert_eq!(thrum_animation::transition_seconds(0.0), TRANSITION_SECONDS);
+    assert_eq!(
+        thrum_animation::transition_seconds(thrum_animation::SMALL_CHANGE),
+        TRANSITION_SECONDS
+    );
+    assert_eq!(
+        thrum_animation::transition_seconds(thrum_animation::LARGE_CHANGE),
+        LONGEST_TRANSITION_SECONDS
+    );
+    assert_eq!(
+        thrum_animation::transition_seconds(3.0),
+        LONGEST_TRANSITION_SECONDS
+    );
+    let mut last = 0.0;
+    for i in 0..=40 {
+        let seconds = thrum_animation::transition_seconds(i as f32 * 0.05);
+        assert!(seconds >= last, "longer for a larger change");
+        last = seconds;
+    }
+    // Out of an activity, from one to another, out of the idle into one, a stance changed while
+    // standing, and the body made to walk off in the middle of a loop: every change whose joints
+    // move a long way shows little of its movement in its first 0.15 s and moves no joint
+    // quickly for the distance it covers.
+    let drink = written(&standing(10.5), {
+        let marks = [ticks(0.8), ticks(3.0), ticks(6.5), ticks(9.0)];
+        move |tick| {
+            let activity = match tick {
+                t if t < marks[0] => None,
+                t if t < marks[1] => Some(DRINKING),
+                t if t < marks[2] => Some(LYING_DOWN),
+                t if t < marks[3] => Some(GETTING_UP),
+                _ => None,
+            };
+            (activity, None, Support::Ground)
+        }
+    });
+    let walk_off = Route::new(hold(3.0, 0.0, 0.0).chain(ramp(1.0, (0.0, 0.0), (0.6, 0.0))));
+    let walk_off = written(&walk_off, between(DRINKING, ticks(0.5), ticks(4.0)));
+    let crouch = written(&Route::new(hold(4.0, 0.0, 0.0)), |tick| {
+        (
+            None,
+            (ticks(1.0)..ticks(2.5))
+                .contains(&tick)
+                .then_some(Label::new("crouched")),
+            Support::Ground,
+        )
+    });
+    let mut whole = 0;
+    for (name, route, entity) in [
+        ("activities", &drink, 6),
+        ("walk off", &walk_off, 7),
+        ("stance", &crouch, 8),
+    ] {
+        let mut animator = rig::rig_animator(route, entity, Mat4::IDENTITY);
+        for (from, to, moved, share, fastest, seconds) in weights(&mut animator, route.ticks()) {
+            eprintln!(
+                "{name}: {from} to {to} moves {moved:.3} m over {seconds:.2} s, \
+                 {share:.2} of it by {EARLY_SECONDS} s, fastest {fastest:.2} m/s"
+            );
+            if moved > WHOLE_BODY {
+                whole += 1;
+                assert!(
+                    share <= EARLY_SHARE,
+                    "{name}: {from} to {to} shows {share} of {moved} m by {EARLY_SECONDS} s"
+                );
+                assert!(
+                    fastest <= FASTEST_PER_METRE * moved,
+                    "{name}: {from} to {to} moves a joint at {fastest} m/s over {moved} m"
+                );
+            }
+        }
+    }
+    assert!(whole >= 3, "the scenarios hold whole-body changes: {whole}");
 }

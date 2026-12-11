@@ -7,8 +7,24 @@ use glam::{Quat, Vec3};
 
 use crate::Pose;
 
-/// How long a change takes to decay, in seconds.
+/// How long a change takes to decay, in seconds, when no joint turns further than
+/// [`SMALL_CHANGE`]: a change of gait or a step into a loop.
 pub const TRANSITION_SECONDS: f32 = 0.3;
+/// How long a change takes when some joint turns by [`LARGE_CHANGE`] or more: a whole-body change
+/// such as kneeling to standing, which carries the body's weight rather than snapping.
+pub const LONGEST_TRANSITION_SECONDS: f32 = 0.8;
+/// The largest joint rotation, in radians, a change of [`TRANSITION_SECONDS`] covers.
+pub const SMALL_CHANGE: f32 = 0.5;
+/// The joint rotation, in radians, from which a change takes [`LONGEST_TRANSITION_SECONDS`].
+pub const LARGE_CHANGE: f32 = 1.2;
+
+/// How long a change takes whose largest joint rotation is `angle` radians: the shortest time
+/// for a small change, the longest for a whole-body one, and in proportion between.
+#[must_use]
+pub fn transition_seconds(angle: f32) -> f32 {
+    let share = ((angle - SMALL_CHANGE) / (LARGE_CHANGE - SMALL_CHANGE)).clamp(0.0, 1.0);
+    TRANSITION_SECONDS + share * (LONGEST_TRANSITION_SECONDS - TRANSITION_SECONDS)
+}
 
 /// One scalar's decay: its value at `t` seconds after the change.
 #[derive(Clone, Copy, Debug, Default)]
@@ -79,6 +95,8 @@ struct JointOffset {
 pub(crate) struct Transition {
     /// Tick the change took effect at.
     pub(crate) start: u64,
+    /// Seconds the difference takes to decay, from its largest joint rotation.
+    seconds: f32,
     joints: Vec<JointOffset>,
 }
 
@@ -114,6 +132,10 @@ impl Transition {
         new: &Pose,
         new_before: &Pose,
     ) -> Self {
+        let angle = (0..new.rotations.len())
+            .map(|j| log(old.rotations[j] * new.rotations[j].inverse()).length())
+            .fold(0.0, f32::max);
+        let seconds = transition_seconds(angle);
         let joints = (0..new.rotations.len())
             .map(|j| {
                 let x_rot = log(old.rotations[j] * new.rotations[j].inverse());
@@ -126,46 +148,49 @@ impl Transition {
                     - (new.translations[j] - new_before.translations[j]))
                     / dt;
                 JointOffset {
-                    rotation: [0, 1, 2]
-                        .map(|i| Quintic::new(x_rot[i], v_rot[i], TRANSITION_SECONDS)),
-                    translation: [0, 1, 2]
-                        .map(|i| Quintic::new(x_pos[i], v_pos[i], TRANSITION_SECONDS)),
+                    rotation: [0, 1, 2].map(|i| Quintic::new(x_rot[i], v_rot[i], seconds)),
+                    translation: [0, 1, 2].map(|i| Quintic::new(x_pos[i], v_pos[i], seconds)),
                 }
             })
             .collect();
-        Self { start, joints }
+        Self {
+            start,
+            seconds,
+            joints,
+        }
     }
 
     /// Whether the difference has decayed to nothing by `seconds` after the change.
-    pub(crate) fn finished(seconds: f32) -> bool {
-        seconds >= TRANSITION_SECONDS
+    pub(crate) fn finished(&self, seconds: f32) -> bool {
+        seconds >= self.seconds
+    }
+
+    /// Seconds the difference takes to decay.
+    pub(crate) fn seconds(&self) -> f32 {
+        self.seconds
     }
 
     /// The largest rotation (radians) or translation (model units) left of the difference
     /// `seconds` after the change.
     pub(crate) fn remaining(&self, seconds: f32) -> f32 {
-        if Self::finished(seconds) {
+        if self.finished(seconds) {
             return 0.0;
         }
         self.joints
             .iter()
             .flat_map(|o| o.rotation.iter().chain(&o.translation))
-            .map(|q| q.at(seconds, TRANSITION_SECONDS).abs())
+            .map(|q| q.at(seconds, self.seconds).abs())
             .fold(0.0, f32::max)
     }
 
     /// Add the difference left `seconds` after the change on top of `pose`.
     pub(crate) fn apply(&self, seconds: f32, pose: &mut Pose) {
-        if Self::finished(seconds) {
+        if self.finished(seconds) {
             return;
         }
         for (j, offset) in self.joints.iter().enumerate() {
-            let r = Vec3::from(offset.rotation.map(|q| q.at(seconds, TRANSITION_SECONDS)));
-            let p = Vec3::from(
-                offset
-                    .translation
-                    .map(|q| q.at(seconds, TRANSITION_SECONDS)),
-            );
+            let r = Vec3::from(offset.rotation.map(|q| q.at(seconds, self.seconds)));
+            let p = Vec3::from(offset.translation.map(|q| q.at(seconds, self.seconds)));
             pose.rotations[j] = (exp(r) * pose.rotations[j]).normalize();
             pose.translations[j] += p;
         }

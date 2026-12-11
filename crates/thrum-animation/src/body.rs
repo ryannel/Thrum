@@ -355,12 +355,22 @@ impl Body {
         self.current.doing.filter(|d| !d.ended).map(|d| d.activity)
     }
 
+    /// Seconds the change last recorded takes to decay, if one is still decaying at the current
+    /// tick: longer for a larger difference.
+    #[must_use]
+    pub fn change_seconds(&self) -> Option<f32> {
+        self.changing()
+            .then(|| self.current.transition.as_ref().map(|t| t.seconds()))
+            .flatten()
+    }
+
     /// Whether a change is still decaying at the current tick.
     #[must_use]
     pub fn changing(&self) -> bool {
-        self.current.transition.as_ref().is_some_and(|t| {
-            !Transition::finished(self.ticks_since(t.start, self.current.tick, 0.0))
-        })
+        self.current
+            .transition
+            .as_ref()
+            .is_some_and(|t| !t.finished(self.ticks_since(t.start, self.current.tick, 0.0)))
     }
 
     /// Where and how `leg`'s foot is held at the current tick, in world space, if it is.
@@ -621,7 +631,7 @@ impl Body {
         let mut transition = now
             .transition
             .clone()
-            .filter(|t| !Transition::finished(self.ticks_since(t.start, tick, 0.0)));
+            .filter(|t| !t.finished(self.ticks_since(t.start, tick, 0.0)));
         let started = |d: Option<Doing>| d.filter(|d| !d.ended).map(|d| d.start);
         let phase = if playing == now.playing && started(clip) == started(now.doing) {
             match (set.loops()[playing].role(), clip) {
@@ -798,7 +808,7 @@ impl Body {
             let settled = at
                 .transition
                 .as_ref()
-                .is_none_or(|t| Transition::finished(self.ticks_since(t.start, at.tick, 0.0)));
+                .is_none_or(|t| t.finished(self.ticks_since(t.start, at.tick, 0.0)));
             // Reaching the floor is a landing after the change, not at it, so the change itself
             // keeps the foot's rate.
             let touched = !changed && heights[i] - floors[i] < LAND_HEIGHT * self.scale;

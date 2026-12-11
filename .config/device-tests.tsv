@@ -3108,6 +3108,7 @@ thrum-animation::it	activity::a_standing_body_plays_its_activitys_clip_by_game_t
 thrum-animation::it	activity::a_clip_played_once_is_followed_by_its_loop_from_the_tick_it_ends	cpu	workspace	crates/thrum-animation/tests/activity.rs
 thrum-animation::it	activity::a_clip_played_once_with_none_to_follow_gives_way_to_the_idle	cpu	workspace	crates/thrum-animation/tests/activity.rs
 thrum-animation::it	activity::each_change_into_between_and_out_of_activities_is_inertialised	cpu	workspace	crates/thrum-animation/tests/activity.rs
+thrum-animation::it	activity::a_whole_body_change_carries_its_weight	cpu	workspace	crates/thrum-animation/tests/activity.rs
 thrum-animation::it	activity::an_activity_given_while_travelling_starts_from_its_beginning_when_the_body_stands	cpu	workspace	crates/thrum-animation/tests/activity.rs
 thrum-animation::it	activity::a_body_that_starts_to_travel_or_turn_during_an_activity_plays_its_gait_from_that_tick	cpu	workspace	crates/thrum-animation/tests/activity.rs
 thrum-animation::it	activity::a_foot_the_activitys_clip_has_down_holds_where_it_stood	cpu	workspace	crates/thrum-animation/tests/activity.rs
