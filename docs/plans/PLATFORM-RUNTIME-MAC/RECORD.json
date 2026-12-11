@@ -22,7 +22,10 @@
       "cost_usd": 0.443358,
       "turns": 1
     },
-    "at": "2026-12-09T20:47:56Z"
+    "at": "2026-12-09T20:47:56Z",
+    "items_owed": [
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -668,6 +671,16 @@
         "checked": "6bb1aa28bd10c9558978de94bd72ca52e15b1378",
         "at": "2026-12-08T07:12:38Z"
       }
+    },
+    "WP9": {
+      "definitions": "005adae9abb4c05076e0f71173c07b6faaf45061a419f543b6fb5567b79ae5ff",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner request (11 Dec): the Mac display must be able to sleep. A Game SDK proof game (wp18-sound-game, launched through ",
+        "at": "2026-12-11T20:04:46Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -722,11 +735,15 @@
     {
       "task": "Owner (9 Dec) said the display-sleep work package is overthinking it. The lead fixed it directly on main in f8f41aedf: AGENTS.md now says let the display sleep and wake it only for built-in panel work or a stalled run, and background_launch.py no longer wakes the display. Remove WP8 (\"The built-in panel sleeps while builders capture...\") from PLATFORM-RUNTIME-MAC entirely: its PLAN, DONE and DESIGN entries. No replacement work package.",
       "at": "2026-12-09T20:43:01Z"
+    },
+    {
+      "task": "Owner request (11 Dec): the Mac display must be able to sleep. A Game SDK proof game (wp18-sound-game, launched through scripts/background_launch.py) never exited after its builder ended; its orphaned launcher kept the temporary virtual display leased for 36 hours, and the helper in scripts/virtual_display.m holds a NoDisplaySleep assertion for the whole lease, so the screen never slept. Plan the fix as a work package in this module: (1) every virtual-display lease and background launch has a bounded lifetime: when it ends, or the launching run is gone, the game is stopped, the display removed and the assertion released, even when the game hangs; (2) checks that do not test real windows, presentation, cadence or screen recording render off-screen with no display at all, so they work while the display sleeps; find which callers still lease a display and move those that need not; (3) measure, once, whether a virtual display keeps rendering and capturing while the built-in panel is asleep without the assertion, and keep the assertion only if it is needed. Fewer display add and remove events also cut the screen rearranging the owner sees. Owner rules: short display holds only, never long ones; the Mac never locks.",
+      "at": "2026-12-11T20:04:46Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-09T20:43:01Z"
+    "at": "2026-12-11T20:04:46Z"
   },
   "design_history": [
     {
