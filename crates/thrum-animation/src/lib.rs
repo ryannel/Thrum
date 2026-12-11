@@ -37,7 +37,7 @@ pub use body::{
 pub use ground::{
     BODY_HALF_LIFE, DROP_HALF_LIFE, EXTENSION_SHARE, FOOT_TILT_LIMIT, GROUND_HALF_LIFE, Ground,
     GroundHit, LANDING_HORIZON, MAX_DROP_SHARE, MAX_PITCH, MAX_ROLL, REACH_SHARE, RISE_HALF_LIFE,
-    RISE_RATE, ROLL_SHARE, ground_queries_made,
+    RISE_RATE, ROLL_SHARE, SWING_AHEAD, ground_queries_made,
 };
 pub use inertial::TRANSITION_SECONDS;
 pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
@@ -120,6 +120,7 @@ pub struct Locomotion {
     stance: ground::Stance,
     reach: f32,
     landings: Vec<Vec3>,
+    hinges: Vec<Vec3>,
 }
 
 /// Phases each loop is sampled at to find where its feet meet the ground.
@@ -147,11 +148,58 @@ impl Locomotion {
             stance: ground::Stance::default(),
             reach: 0.0,
             landings: Vec::new(),
+            hinges: Vec::new(),
         };
         locomotion.grounds = locomotion.find_grounds();
+        locomotion.hinges = locomotion.find_hinges();
         locomotion.stance = locomotion.find_stance();
         locomotion.landings = locomotion.find_landings();
         Ok(locomotion)
+    }
+
+    /// Each leg's knee hinge in its top joint's frame: the axis it bends about where its clips
+    /// bend it most. A leg the clips hold straight bends about the body's lateral axis.
+    fn find_hinges(&self) -> Vec<Vec3> {
+        let legs = self.set.legs();
+        let lateral = self.forward.cross(Vec3::Y);
+        let mut best = vec![(0.0_f32, None); legs.len()];
+        let mut pose = Pose::default();
+        for index in 0..self.set.loops().len() {
+            for k in 0..GROUND_SAMPLES {
+                sample::sample(
+                    self,
+                    index,
+                    f32::from(k) / f32::from(GROUND_SAMPLES),
+                    &mut pose,
+                );
+                pose.globals(&self.parents);
+                for ((sine, hinge), l) in best.iter_mut().zip(legs) {
+                    let (bend, top) = leg::bend(&pose, l);
+                    if bend.length() > *sine {
+                        *sine = bend.length();
+                        *hinge = Some(top.inverse() * bend.normalize());
+                    }
+                }
+            }
+        }
+        legs.iter()
+            .zip(best)
+            .map(|(l, (sine, hinge))| {
+                hinge
+                    .filter(|_| sine > leg::STRAIGHT_SINE)
+                    .unwrap_or_else(|| {
+                        // Straight in every clip: the lateral axis, in the rest pose's top frame.
+                        sample::sample(self, 0, 0.0, &mut pose);
+                        pose.globals(&self.parents);
+                        pose.model_rotation(l.chain()[0] as usize).inverse() * lateral
+                    })
+            })
+            .collect()
+    }
+
+    /// Each leg's knee hinge in its top joint's frame, in leg order.
+    pub(crate) fn hinges(&self) -> &[Vec3] {
+        &self.hinges
     }
 
     /// Each foot's lowest height over every loop: where the clips have it stand on flat ground.

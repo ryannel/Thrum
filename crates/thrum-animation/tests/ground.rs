@@ -17,6 +17,12 @@ const FLAT_TOLERANCE: f32 = 1e-3;
 /// A held foot lands this close above the ground under it: the clips find contact within 5 mm
 /// of a foot's lowest height.
 const SOLE_TOLERANCE: f32 = 6e-3;
+/// A drawn sole goes no further into the ground than this, in metres: a hoof lifting from the foot
+/// of a riser may graze its face by this much, as may a tilted sole on a slope.
+const SWING_DEPTH: f32 = 0.01;
+/// A held sole goes no further into the ground than this, in metres: rounding on a plane, and on
+/// ground steeper than the foot tilts, the sole's downhill edge.
+const SOLE_DEPTH: f32 = 2e-3;
 /// A held foot is drawn within this distance of where it landed, in metres.
 const HOLD_TOLERANCE: f32 = 1e-3;
 /// A planted foot's up axis is within this angle of the ground's limited normal, in radians.
@@ -48,6 +54,16 @@ enum Terrain {
 }
 
 impl Terrain {
+    /// How far `point` is inside the ground: the shortest way out, which past a step's riser
+    /// may be sideways through the riser's face rather than up.
+    fn depth(self, point: Vec3) -> f32 {
+        let up = self.at(point.x, point.z).height - point.y;
+        match self {
+            Self::Step(h) if up > 0.0 && (h > 0.0) == (point.x >= 0.0) => up.min(point.x.abs()),
+            _ => up,
+        }
+    }
+
     fn at(self, x: f32, z: f32) -> GroundHit {
         let level = |height| GroundHit {
             height,
@@ -124,7 +140,7 @@ fn up_of(rotation: Quat) -> Vec3 {
 }
 
 #[test]
-fn on_flat_ground_at_the_clips_height_the_layer_returns_the_pose_it_was_given() {
+fn on_flat_ground_where_the_move_stands_the_body_the_layer_returns_the_pose_it_was_given() {
     let route = Route::new(
         hold(0.5, 0.0, 0.0)
             .chain(ramp(1.0, (0.0, 0.0), (0.45, 0.0)))
@@ -136,9 +152,10 @@ fn on_flat_ground_at_the_clips_height_the_layer_returns_the_pose_it_was_given() 
             .chain(hold(1.0, 0.0, -0.8)),
     );
     let mut plain = rig::animator(&route, 21);
-    // The clips stand their feet at this height in model space, which is the body's origin.
-    let height = rig::locomotion().grounds()[0];
-    let mut layered = grounded(&route, Terrain::Flat(height), 21);
+    // The ground a committed move stands the body on: at its origin, the floor its clips stand
+    // their soles on, with each foot joint `SOLE` above it.
+    assert!((rig::locomotion().grounds()[0] - rig::SOLE).abs() < 1e-3);
+    let mut layered = grounded(&route, Terrain::Flat(0.0), 21);
     let (mut a, mut b) = (Pose::default(), Pose::default());
     let mut worst: f32 = 0.0;
     for tick in 0..route.ticks() - 1 {
@@ -174,11 +191,14 @@ fn planted_feet_meet(name: &str, route: &Route, terrain: Terrain) -> usize {
             let Some((position, rotation)) = *h else {
                 continue;
             };
-            let under = terrain.at(position.x, position.z);
-            let above = position.y - under.height;
+            // The sole, `SOLE` under the foot joint along the foot's up, meets the ground: not
+            // the joint, which would bury a hoof by its own height.
+            let sole = position - up_of(rotation) * rig::SOLE;
+            let under = terrain.at(sole.x, sole.z);
+            let above = sole.y - under.height;
             assert!(
-                (-1e-4..SOLE_TOLERANCE).contains(&above),
-                "{name}, tick {tick}: leg {leg} held {above} m above the ground"
+                (-SOLE_DEPTH..SOLE_TOLERANCE).contains(&above),
+                "{name}, tick {tick}: leg {leg}'s sole held {above} m above the ground"
             );
             let normal = limited(under.normal);
             let off = up_of(rotation).angle_between(normal);
@@ -190,6 +210,16 @@ fn planted_feet_meet(name: &str, route: &Route, terrain: Terrain) -> usize {
         for alpha in [0.0, 0.4, 0.8] {
             let (at, _) = animator.sample(tick, alpha, &mut pose);
             assert!(pose.model.iter().all(Mat4::is_finite));
+            // No drawn sole, planted or swinging, goes into the ground: not past a riser's edge,
+            // and not by a hoof's height on any ground.
+            for leg in 0..4 {
+                let sole = rig::world(at, &pose, foot(leg)) - Vec3::Y * rig::SOLE;
+                let depth = terrain.depth(sole);
+                assert!(
+                    depth < SWING_DEPTH,
+                    "{name}, tick {tick} alpha {alpha}: leg {leg}'s sole {depth} m into the ground"
+                );
+            }
             for (leg, h) in held.iter().enumerate() {
                 let Some((position, _)) = *h else { continue };
                 let shown = rig::world(at, &pose, foot(leg));
@@ -299,7 +329,8 @@ fn a_target_beyond_reach_lowers_the_hips_and_past_their_limit_the_foot_lets_go()
     assert!(level_body.y - lowered.y <= MAX_DROP_SHARE * reach + 1e-4);
     let body = animator.at(100);
     let (held, _) = body.held(0).expect("the foot over the hole is held");
-    assert!((held.y + 0.3).abs() < SOLE_TOLERANCE, "held at {}", held.y);
+    let sole = held.y - rig::SOLE;
+    assert!((sole + 0.3).abs() < SOLE_TOLERANCE, "sole held at {sole}");
     // Far lower: the hips stop at their limit, the leg stops short of straight and lets go.
     let pit = Terrain::Hole(1.5);
     let mut animator = grounded(&standing, pit, 4);

@@ -19,11 +19,42 @@ pub(crate) fn reach(pose: &Pose, leg: &Leg) -> f32 {
     a.distance(b) + b.distance(c)
 }
 
+/// Below this sine of the angle between its two bones a leg is too straight for its pose to say
+/// which way its knee bends: rounding sets the direction, and can turn it from one frame to the
+/// next.
+pub(crate) const STRAIGHT_SINE: f32 = 0.02;
+
+/// The knee's bend in `pose`, top-to-foot crossed with top-to-knee, whose length is the
+/// sine-weighted bend, and the top joint's model rotation.
+pub(crate) fn bend(pose: &Pose, leg: &Leg) -> (Vec3, Quat) {
+    let chain = leg.chain();
+    let a = pose.model_position(chain[0] as usize);
+    let b = pose.model_position(chain[1] as usize);
+    let c = pose.model_position(leg.foot() as usize);
+    let cross = (c - a)
+        .normalize_or_zero()
+        .cross((b - a).normalize_or_zero());
+    (cross, pose.model_rotation(chain[0] as usize))
+}
+
 /// Solve `leg` in `pose` so its foot reaches `target` (model space) and turns to `rotation`
 /// (model space), then refresh the model matrices. A target out of reach leaves the leg
 /// [`STRAIGHT_SHARE`] of its length towards it, short of straight. A third segment keeps the
-/// angle it had.
+/// angle it had. A leg posed straight bends about the model's lateral axis.
 pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3, rotation: Quat) {
+    solve_about(pose, parents, leg, target, rotation, None);
+}
+
+/// [`solve`], with a leg posed too straight to say which way its knee bends bending about
+/// `hinge`, an axis in its top joint's frame.
+pub(crate) fn solve_about(
+    pose: &mut Pose,
+    parents: &[Option<usize>],
+    leg: &Leg,
+    target: Vec3,
+    rotation: Quat,
+    hinge: Option<Vec3>,
+) {
     let chain = leg.chain();
     let (top, knee, foot) = (chain[0] as usize, chain[1] as usize, leg.foot() as usize);
     let a = pose.model_position(top);
@@ -43,9 +74,17 @@ pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3
     let ac_at_0 = between(c - a, target - a);
     let ac_ab_1 = acos((lcb * lcb - lab * lab - lat * lat) / (-2.0 * lab * lat));
     let ba_bc_1 = acos((lat * lat - lab * lab - lcb * lcb) / (-2.0 * lab * lcb));
-    let bend_axis = dir((c - a).cross(b - a));
-    let bend_axis = if bend_axis == Vec3::ZERO {
+    let (bent, top_rotation) = bend(pose, leg);
+    let bend_axis = if bent.length() > STRAIGHT_SINE {
+        bent.normalize()
+    } else if let Some(hinge) = hinge {
+        // Too straight for the pose to say: the leg's own hinge, turned with its top joint.
+        dir(top_rotation * hinge)
+    } else {
         // A straight leg bends about the model's lateral axis.
+        Vec3::Z
+    };
+    let bend_axis = if bend_axis == Vec3::ZERO {
         Vec3::Z
     } else {
         bend_axis
@@ -67,5 +106,83 @@ pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3
         let above = pose.model_rotation(parent);
         pose.rotations[foot] = (above.inverse() * rotation).normalize();
         pose.globals(parents);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::{Quat, Vec3};
+    use thrum_asset::animation::{Leg, pack_name};
+
+    use super::{solve, solve_about};
+    use crate::Pose;
+
+    /// A leg posed dead straight, as a standing clip may hold it, with the rounding a sampled
+    /// pose carries: a tiny turn of the knee about `axis`.
+    fn straight(axis: Vec3) -> (Pose, Vec<Option<usize>>, Leg) {
+        let parents = vec![None, Some(0), Some(1)];
+        let mut pose = Pose::default();
+        pose.resize(3);
+        pose.translations[1] = Vec3::new(0.0, -0.35, 0.0);
+        pose.translations[2] = Vec3::new(0.0, -0.35, 0.0);
+        pose.rotations[1] = Quat::from_axis_angle(axis.normalize(), 1e-6);
+        pose.globals(&parents);
+        let leg = Leg {
+            name: pack_name("leg").expect("short"),
+            joints: [0, 1, 2, 0],
+            segments: 2,
+        };
+        (pose, parents, leg)
+    }
+
+    #[test]
+    fn a_leg_posed_straight_bends_about_its_hinge_whatever_rounding_its_pose_carries() {
+        let target = Vec3::new(0.05, -0.6, 0.0);
+        let mut knees = Vec::new();
+        for axis in [
+            Vec3::Z,
+            -Vec3::Z,
+            Vec3::X,
+            Vec3::Y,
+            Vec3::new(1.0, -1.0, 1.0),
+        ] {
+            for hinge in [Vec3::Z, -Vec3::Z] {
+                let (mut pose, parents, leg) = straight(axis);
+                solve_about(
+                    &mut pose,
+                    &parents,
+                    &leg,
+                    target,
+                    Quat::IDENTITY,
+                    Some(hinge),
+                );
+                let reached = pose.model_position(2).distance(target);
+                assert!(reached < 1e-4, "about {axis}: the foot is {reached} m off");
+                knees.push((hinge, pose.model_position(1)));
+            }
+        }
+        // The hinge, not the rounding, says which way the knee goes, and an opposite hinge
+        // bends it the other way.
+        for (hinge, knee) in &knees {
+            let (_, first) = knees.iter().find(|(h, _)| h == hinge).expect("one");
+            assert!(knee.distance(*first) < 1e-4, "{knees:?}");
+        }
+        let (forward, backward) = (knees[0].1, knees[1].1);
+        assert!(forward.distance(backward) > 0.05, "{knees:?}");
+        // The pose's own bend still wins once the leg is bent enough to say.
+        let (mut pose, parents, leg) = straight(Vec3::Z);
+        pose.rotations[1] = Quat::from_rotation_z(0.3);
+        pose.globals(&parents);
+        let mut plain = pose.clone();
+        solve_about(
+            &mut pose,
+            &parents,
+            &leg,
+            target,
+            Quat::IDENTITY,
+            Some(-Vec3::Z),
+        );
+        solve(&mut plain, &parents, &leg, target, Quat::IDENTITY);
+        assert!(pose.model_position(1).distance(plain.model_position(1)) < 1e-5);
     }
 }

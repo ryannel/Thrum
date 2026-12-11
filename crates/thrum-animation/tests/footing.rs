@@ -132,7 +132,8 @@ fn every_foot_in_contact_is_held(route: &Route, entity: u64) -> (usize, f32) {
         // Drawn at the start of the interval after `tick`, where `tick`'s feet are shown.
         let (at, _) = animator.sample(tick, 0.0, &mut pose);
         for leg in 0..4 {
-            let shown = rig::world(at, &pose, foot(leg));
+            // The sole, which the clips stand on the floor: the foot joint is `SOLE` above it.
+            let shown = rig::world(at, &pose, foot(leg)) - Vec3::Y * rig::SOLE;
             assert!(
                 shown.y > -FLOOR_TOLERANCE,
                 "entity {entity} tick {tick}: leg {leg} of loop {playing} drawn {} m under the floor",
@@ -428,7 +429,10 @@ fn with_the_bend_and_lean_of_a_turn_every_planted_foot_stays_at_the_floors_heigh
                 "leg {l} at {y}, floor contact {}",
                 landed.y
             );
-            assert!(landed.y.abs() < 0.01, "the foot landed on the floor");
+            assert!(
+                (landed.y - rig::SOLE).abs() < 0.01,
+                "the foot landed on the floor"
+            );
         }
     }
     assert!(leaned > 100, "the arc leans the body: {leaned}");

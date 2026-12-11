@@ -67,6 +67,8 @@ pub const FOOT_TILT_LIMIT: f32 = 0.6;
 pub const GROUND_HALF_LIFE: f32 = 0.03;
 /// A swinging foot's landing is foreseen at most this many seconds ahead.
 pub const LANDING_HORIZON: f32 = 1.0;
+/// A swinging foot clears the ground this far ahead of it along its travel, in seconds.
+pub const SWING_AHEAD: f32 = 0.07;
 /// The body's pitch and roll follow the ground's plane with this half-life, in seconds.
 pub const BODY_HALF_LIFE: f32 = 0.1;
 /// Largest pitch of the body, in radians.

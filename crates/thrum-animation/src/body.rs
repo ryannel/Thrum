@@ -648,7 +648,7 @@ impl Body {
             let left_ground = |position: Vec3| {
                 self.ground.as_ref().and_then(|g| {
                     g.probe(position.x, position.z, position.y + self.scale)
-                        .map(|h| h.height)
+                        .map(|h| self.joint_over(locomotion, i, h))
                 })
             };
             if let Some(r) = state.release
@@ -685,7 +685,10 @@ impl Body {
                     // difference shows it; one still easing out of a release lands that far off.
                     // On the ground it lands on the ground under it, turned to its normal.
                     let (landing, turn) = exact[i].map_or((offset, turn), |hit| {
-                        (hit.height - flat, ground::tilt(ground::limited(hit.normal)))
+                        (
+                            self.joint_over(locomotion, i, hit) - flat,
+                            ground::tilt(ground::limited(hit.normal)),
+                        )
                     });
                     let floor = world.transform_point3(Vec3::new(leaned.x, floors[i], leaned.z))
                         + Vec3::Y * landing;
@@ -781,8 +784,9 @@ impl Body {
             tops[i] = top;
             let hit = ground.probe(position.x, position.z, top.y);
             exact[i] = hit;
-            let under = hit.map_or(flat, |h| h.height);
+            let under = hit.map_or(flat, |h| self.joint_over(locomotion, i, h));
             let mut goal = under;
+            let mut lowest = f32::NEG_INFINITY;
             let contact = set.contact(at.playing, i);
             if at.feet[i].held.is_none() && !contact.down(at.phase) {
                 // A swinging foot travels from the ground it left to the ground where it will
@@ -793,9 +797,28 @@ impl Body {
                 let landing = self.landing(locomotion, at, i, left, top.y, ground);
                 let from = at.feet[i].left_ground.unwrap_or(under);
                 let lift = ((heights[i] - locomotion.grounds()[i]) * self.scale).max(0.0);
-                goal = (from + (landing.unwrap_or(under) - from) * progress).max(under - lift);
+                // Where the foot will be shortly, at the rate its clip carries it: a foot about
+                // to cross a riser's edge rises before it rather than at it.
+                let step = at.feet[i].clip.map(|last| (position - last).with_y(0.0));
+                let over = |ticks: f32| {
+                    step.and_then(|step| {
+                        let place = position + step * ticks;
+                        ground
+                            .probe(place.x, place.z, top.y)
+                            .map(|h| self.joint_over(locomotion, i, h))
+                    })
+                    .map_or(under, |h| h.max(under))
+                };
+                // Above the ground under it and where it will be at the next tick, so a frame
+                // drawn between the two is too.
+                lowest = over(1.0) - lift;
+                goal = (from + (landing.unwrap_or(under) - from) * progress)
+                    .max(over(ground::SWING_AHEAD / self.dt) - lift);
             }
             fit.grounds[i] = settle(fit.grounds[i], goal, ground::GROUND_HALF_LIFE, first);
+            // The easing never carries a swinging foot into the ground under it, as it could
+            // past a riser's edge, where the ground under the foot rises a step at once.
+            fit.grounds[i].value = fit.grounds[i].value.max(lowest);
             let normal = ground::limited(hit.map_or(Vec3::Y, |h| h.normal));
             fit.normals[i] = if first || fit.normals[i] == Vec3::ZERO {
                 normal
@@ -812,7 +835,7 @@ impl Body {
             let most = 0.5 * locomotion.leg_reach() * self.scale;
             under[i] = ground
                 .probe(place.x, place.z, tops[i].y)
-                .map_or(place.y, |h| h.height)
+                .map_or(place.y, |h| self.joint_over(locomotion, i, h))
                 .clamp(place.y - most, place.y + most);
         }
         let (pitch, roll) = ground::plane(stance, &under[..stance.homes.len()], self.scale);
@@ -903,7 +926,21 @@ impl Body {
         let place = then
             .world(self.base)
             .transform_point3(locomotion.landing(at.playing, leg));
-        ground.probe(place.x, place.z, top).map(|h| h.height)
+        ground
+            .probe(place.x, place.z, top)
+            .map(|h| self.joint_over(locomotion, leg, h))
+    }
+
+    /// Where `leg`'s foot joint stands over the ground `hit`. The committed move stands the
+    /// body's origin on the ground, and its clips stand the foot joint `grounds[leg]` above the
+    /// floor at the origin, so a planted foot's sole, not its joint, meets the ground. The joint
+    /// is that far from its sole along the foot's up, which turns to the ground's limited
+    /// normal; the height above the ground under the joint that puts the sole on the ground's
+    /// plane is that distance times the cosine between the two over the normal's upright share.
+    fn joint_over(&self, locomotion: &Locomotion, leg: usize, hit: GroundHit) -> f32 {
+        let normal = hit.normal.normalize_or(Vec3::Y);
+        let up = ground::limited(normal);
+        hit.height + locomotion.grounds()[leg] * self.scale * normal.dot(up) / normal.y.max(0.2)
     }
 
     /// Turn the look chain towards what the body watches at `at`'s tick, or back when it
@@ -1068,7 +1105,8 @@ impl Body {
                 } else {
                     Vec3::new(target.x, target.y.max(floor), target.z)
                 };
-                leg::solve(pose, parents, l, target, rotation);
+                let hinge = locomotion.hinges().get(i).copied();
+                leg::solve_about(pose, parents, l, target, rotation, hinge);
                 report.legs_solved += 1;
             }
         }

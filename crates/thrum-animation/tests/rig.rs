@@ -154,9 +154,13 @@ fn frame(bones: &[Bone], body_y: f32, neck: f32, feet: [(Vec3, f32); 4]) -> Vec<
     out
 }
 
+/// Height of each foot joint above its sole, which the clips stand on the floor at the body's
+/// origin: a hoof's joint sits above the hoof, as the clearing's roe's does (7 cm).
+pub(crate) const SOLE: f32 = 0.07;
+
 fn rest_foot(bones: &[Bone], i: usize) -> Vec3 {
     let o = bones[4 + 3 * i].offset;
-    Vec3::new(o.x, 0.0, o.z)
+    Vec3::new(o.x, SOLE, o.z)
 }
 
 /// Ahead of the hip and lift, through one travelling cycle with this stance and step.
