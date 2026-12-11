@@ -79,6 +79,10 @@ pub const MAX_ROLL: f32 = 0.3;
 /// The hips lower until every target is within this share of its leg's length, or within what
 /// the clip itself reaches if that is further.
 pub const REACH_SHARE: f32 = 0.98;
+/// Share of the extension the ground asks beyond the clip's own that the legs take; the hips
+/// lower for the rest, so a leg reaching down a bank or off a step keeps some of its bend rather
+/// than straightening to a pole.
+pub const EXTENSION_SHARE: f32 = 0.35;
 /// The hips lower at most this share of the longest leg.
 pub const MAX_DROP_SHARE: f32 = 0.3;
 /// The hips' lowering follows what is needed with this half-life, in seconds.

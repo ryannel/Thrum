@@ -855,7 +855,8 @@ impl Body {
                 (level + Vec3::Y * (fit.grounds[i].value - flat), level)
             };
             let level_distance = top.distance(level);
-            let mut limit = level_distance.max(reach * ground::REACH_SHARE);
+            let room = (reach * ground::REACH_SHARE - level_distance).max(0.0);
+            let mut limit = level_distance + room * ground::EXTENSION_SHARE;
             if top.distance(target) > level_distance + 1e-4 * self.scale {
                 // Where the ground asks for more, keep the target within what the leg solve can
                 // reach, so a held foot is drawn where it is held.
