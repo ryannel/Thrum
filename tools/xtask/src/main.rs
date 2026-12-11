@@ -20,7 +20,7 @@ mod nextest;
 mod selection;
 
 use nextest::{
-    Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, first_pass_times, junit_times,
+    PoolWidth, Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, first_pass_times, junit_times,
     passes_after_reruns, rerun_filter, rerun_lines, reruns, run_nextest, serial_args,
 };
 
@@ -467,6 +467,8 @@ fn lint_feature_tests() -> TaskResult {
 
 fn main_tier_cargo() -> Command {
     let mut command = cargo_command();
+    // The main tier exercises Rayon's default pool at the machine's width (GATE-TIME WP35).
+    PoolWidth::Machine.apply(&mut command);
     command
         .env_remove("THRUM_FORBID_GPU")
         .env("THRUM_REQUIRE_GPU", "1")
@@ -628,9 +630,23 @@ impl CheckRecord {
     /// the limit stopped is run once more after the others, alone, with the same build and the
     /// command's serial limit. The pass fails unless each such test passes then.
     fn nextest(&mut self, store: &Path, probe: bool, args: &[&str]) -> TaskResult {
-        let (ran, xml) = run_nextest(store, self.first_profile(), args, false)?;
+        let (ran, xml) = run_nextest(store, self.first_profile(), args, false, self.pool_width())?;
         let times = first_pass_times(&xml, self.admit_first_pass)?;
         self.finish_nextest(store, probe, args, ran, times)
+    }
+
+    /// The record of `./dev check` (`all` false) or `./dev check-all` (`all` true). A merge's check
+    /// admits its first pass when the merge verification supplies a capacity directory.
+    fn for_command(all: bool, mac: bool, capacity: bool) -> Self {
+        Self {
+            admit_first_pass: !all && mac && capacity,
+            rerun_limit: if all {
+                RerunLimit::Workspace
+            } else {
+                RerunLimit::merge(mac)
+            },
+            ..Self::default()
+        }
     }
 
     fn first_profile(&self) -> &'static str {
@@ -638,6 +654,24 @@ impl CheckRecord {
             "merge-first"
         } else {
             "default"
+        }
+    }
+
+    /// The admitted profile supplies the weights and covers the queue wait. The supervisor uses
+    /// the same observed execution limits as the unadmitted retry.
+    fn retry_profile(&self) -> &'static str {
+        if self.admit_first_pass {
+            self.first_profile()
+        } else {
+            self.rerun_limit.profile()
+        }
+    }
+
+    /// One thread wide for `./dev check` on both passes; `./dev check-all` keeps the machine's.
+    fn pool_width(&self) -> PoolWidth {
+        match self.rerun_limit {
+            RerunLimit::Workspace => PoolWidth::Machine,
+            RerunLimit::Merge | RerunLimit::ObservedMerge => PoolWidth::One,
         }
     }
 
@@ -649,7 +683,15 @@ impl CheckRecord {
         ran: TaskResult,
         times: Vec<TestTime>,
     ) -> TaskResult {
-        self.finish_nextest_with(store, probe, args, ran, times, run_nextest)
+        let width = self.pool_width();
+        self.finish_nextest_with(
+            store,
+            probe,
+            args,
+            ran,
+            times,
+            |store, profile, args, admitted| run_nextest(store, profile, args, admitted, width),
+        )
     }
 
     fn finish_nextest_with(
@@ -661,7 +703,6 @@ impl CheckRecord {
         mut times: Vec<TestTime>,
         run_serial: impl FnOnce(&Path, &str, &[&str], bool) -> nextest::NextestResult,
     ) -> TaskResult {
-        let profile = self.first_profile();
         for test in &mut times {
             test.probe = probe;
         }
@@ -684,13 +725,7 @@ impl CheckRecord {
             let filter = rerun_filter(&stopped);
             let alone = serial_args(args, &filter);
             let serial_start = std::time::Instant::now();
-            // The admitted profile supplies the weights and covers the queue wait. The
-            // supervisor uses the same observed execution limits as the unadmitted retry.
-            let retry_profile = if self.admit_first_pass {
-                profile
-            } else {
-                self.rerun_limit.profile()
-            };
+            let retry_profile = self.retry_profile();
             let alone_times = match run_serial(store, retry_profile, &alone, self.admit_first_pass)
             {
                 Ok((ran, xml)) => {
@@ -910,15 +945,11 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         requirements: TestRequirements::from_inventory(&std::fs::read_to_string(
             root.join(".config/device-tests.tsv"),
         )?),
-        admit_first_pass: !all
-            && cfg!(target_os = "macos")
-            && env::var_os("THRUM_MERGE_CAPACITY_DIR").is_some(),
-        rerun_limit: if all {
-            RerunLimit::Workspace
-        } else {
-            RerunLimit::merge(cfg!(target_os = "macos"))
-        },
-        ..CheckRecord::default()
+        ..CheckRecord::for_command(
+            all,
+            cfg!(target_os = "macos"),
+            env::var_os("THRUM_MERGE_CAPACITY_DIR").is_some(),
+        )
     };
     if let Some(filter) = replay {
         let result = record.step("tests, side by side", |record| {
@@ -1356,6 +1387,108 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
+    use super::{CheckRecord, FeatureTests, Path, PoolWidth, main_tier_cargo, nextest};
+
+    /// The Rayon width each test command gives its test processes: `=1` set, `removed`, or `inherited`.
+    fn pool_width(command: &std::process::Command) -> String {
+        command
+            .get_envs()
+            .find(|(key, _)| *key == nextest::POOL_WIDTH_VARIABLE)
+            .map_or_else(
+                || "inherited".to_owned(),
+                |(_, value)| {
+                    value.map_or_else(
+                        || "removed".to_owned(),
+                        |value| format!("={}", value.to_string_lossy()),
+                    )
+                },
+            )
+    }
+
+    #[test]
+    fn check_pool_width_is_one_for_both_passes_of_dev_check_and_the_merge_check() {
+        let store = Path::new("target/nextest");
+        let args = ["--workspace"];
+        // (who runs it, capacity directory supplied, first-pass profile, retry profile, admitted retry)
+        for (runner, capacity, first, retry, admitted) in [
+            ("builder checkout", false, "default", "merge-rerun", false),
+            (
+                "THRUM_MERGE_VERIFY=1",
+                true,
+                "merge-first",
+                "merge-first",
+                true,
+            ),
+        ] {
+            let record = CheckRecord::for_command(false, true, capacity);
+            assert_eq!(
+                (
+                    record.first_profile(),
+                    record.retry_profile(),
+                    record.admit_first_pass
+                ),
+                (first, retry, admitted),
+                "{runner}"
+            );
+            for (pass, profile, admitted) in [
+                ("first pass", first, false),
+                ("serial retry", retry, admitted),
+            ] {
+                let command =
+                    nextest::nextest_command(store, profile, &args, admitted, record.pool_width())
+                        .unwrap();
+                assert_eq!(pool_width(&command), "=1", "{runner} {pass}");
+            }
+        }
+        // Off the Mac the retry runs under the default profile, still one wide.
+        let record = CheckRecord::for_command(false, false, false);
+        let command = nextest::nextest_command(
+            store,
+            record.retry_profile(),
+            &args,
+            false,
+            record.pool_width(),
+        )
+        .unwrap();
+        assert_eq!(pool_width(&command), "=1");
+    }
+
+    #[test]
+    fn check_pool_width_is_the_machine_s_for_check_all_long_tests_and_gpu_tests() {
+        let store = Path::new("target/nextest");
+        let args = ["--workspace"];
+        let record = CheckRecord::for_command(true, true, true);
+        assert!(!record.admit_first_pass);
+        for profile in [record.first_profile(), record.retry_profile()] {
+            let command =
+                nextest::nextest_command(store, profile, &args, false, record.pool_width())
+                    .unwrap();
+            assert_eq!(pool_width(&command), "removed", "check-all {profile}");
+        }
+        // `./dev long-tests`: the ignored binaries and the feature lines.
+        assert_eq!(
+            pool_width(&main_tier_cargo()),
+            "removed",
+            "long-tests binaries"
+        );
+        let entry = FeatureTests {
+            package: "thrum-water".into(),
+            features: vec!["long".into()],
+            binaries: Vec::new(),
+        };
+        assert_eq!(
+            pool_width(&feature_test_command(&entry)),
+            "removed",
+            "long-tests features"
+        );
+        // `./dev gpu-tests` keeps the machine's width whatever its caller passes.
+        for width in [PoolWidth::One, PoolWidth::Machine] {
+            let command =
+                nextest::nextest_command(store, "gpu-tests", &args, false, width).unwrap();
+            assert_eq!(pool_width(&command), "removed", "gpu-tests");
+        }
+    }
+
     #[test]
     fn excluded_script_suites_are_reported_once_and_not_dispatched() {
         let mut files: Vec<_> = super::EXCLUDED_SCRIPT_SUITES
@@ -1431,7 +1564,7 @@ mod tests {
     fn the_runner_configuration_names_the_store_the_check_reads() {
         // xtask is the repository's own tool, run from the root; its test reads the root's file.
         let config = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/nextest.toml"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/nextest.toml"),
         )
         .expect(".config/nextest.toml");
         let store = config

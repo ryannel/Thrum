@@ -298,9 +298,15 @@ before. The two rules for how a test is written need nothing built: they bind a 
   - *The limit on one test.* A test still running at ten seconds is stopped (`GATE-TIME` WP13), and the check
     runs it once more, alone, after the others. The retry has ten seconds. On the Mac, an observation of
     another run executing a test during that retry's first ten seconds grants the same attempt thirty seconds
-    total (GATE-TIME WP17). In `./dev check-all` every serial retry has thirty seconds. The closing lines give
-    both durations, the applicable limit, the verdict and any qualifying overlap. An assertion or runner
-    error fails the check.
+    total (GATE-TIME WP17), and so does a busy Mac: more runnable threads outside the case than processors,
+    as the mean of the retry's samples in its first ten seconds, whatever runs them (WP35). A quiet Mac
+    keeps the ten-second retry. In `./dev check-all` every serial retry has thirty seconds. The closing lines
+    give both durations, the applicable limit, the verdict and any qualifying overlap or busy measurement. An
+    assertion or runner error fails the check.
+  - *One thread wide*, from `GATE-TIME` WP35. `./dev check` runs every test process, on both passes and as
+    the merge's check, with Rayon's default pool one thread wide (`RAYON_NUM_THREADS=1`). A test that proves a
+    many-thread route asks for its width itself and declares that weight in `.config/nextest.toml`.
+    `./dev check-all`, `./dev long-tests` and `./dev gpu-tests` keep the machine's width.
   - *The exempt list only shrinks*, from WP12. A test is exempt from the limit only by its exact name in
     `.config/nextest.toml`. `GATE-TIME` empties the list, and no landing adds a name or loosens the limit.
   - *A main-tier test is added only by a plan*, from WP12. The entries of the main-tier list and the tests marked

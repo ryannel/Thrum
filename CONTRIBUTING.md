@@ -229,9 +229,18 @@ their usual scheduling.
 **A test takes about ten seconds or less, or is a long test.** Ten seconds is measured with the test run alone,
 in the build the check uses. The check stops a test still running at ten seconds, runs each stopped test once
 more alone after the others, and requires a pass within ten seconds. On the Mac, observing another run
-executing a test during that retry's first ten seconds extends the same attempt to thirty seconds.
+executing a test during that retry's first ten seconds extends the same attempt to thirty seconds, and so
+does measuring the Mac busy then: a mean of more runnable threads outside the case than it has processors,
+whatever runs them, compilers included. A quiet Mac keeps ten seconds, so a test slow alone still fails.
 In `./dev check-all`, the initial limit is also ten seconds and every serial rerun has thirty seconds.
-The report gives both attempt times, the retry limit and any observation that extended it. A test that can't be made fast
+The report gives both attempt times, the retry limit and any observation or busy measurement that extended it.
+
+**A test in `./dev check` runs one thread wide.** The check starts every test process with Rayon's default
+pool one thread wide (`RAYON_NUM_THREADS=1`), on both passes, so a loaded Mac does not stall a pool's joins on
+workers it has not scheduled. A test that proves a route across threads builds its own pool of an explicit
+width and declares that weight in `.config/nextest.toml`, in both the default and `merge-first` profiles.
+`./dev check-all`, `./dev long-tests` and `./dev gpu-tests` keep the machine's width, so main still runs the
+default pool. A test that can't be made fast
 is a long test: it is marked `#[ignore = "long: …"]`, its binary is listed in `.config/long-tests.txt` with the
 fault it leaves unguarded before a merge written beside it, and only `./dev long-tests` runs it. A new long test
 needs a plan's done-when item that asks for it, and no shortened copy of it stays in the merge tier.

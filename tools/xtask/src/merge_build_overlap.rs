@@ -283,7 +283,8 @@ fn pass(
     if let Some(threads) = threads {
         args.extend(["--test-threads", threads]);
     }
-    let (status, xml, expected) = nextest::run_first_batch(store, record.first_profile(), &args)?;
+    let (status, xml, expected) =
+        nextest::run_first_batch(store, record.first_profile(), &args, record.pool_width())?;
     let end = now();
     interval(phase, begin, end)?;
     if let Some(started) = nextest::first_execution_start(&xml) {

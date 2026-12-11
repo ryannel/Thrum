@@ -90,6 +90,8 @@ image = { version = "=0.25.10", default-features = false, features = ["png"] }
 thrum-test-support = { path = "../../crates/thrum-test-support", features = ["render-registry", "creation-trace"] }
 thrum-cook = { path = "../../crates/thrum-cook", features = ["fault-probe"] }
 thrum-river-model = { path = "../../crates/thrum-river-model" }
+# Tests that prove a route across threads ask for a pool of their own width (GATE-TIME WP35).
+rayon = "=1.12.0"
 
 [[bench]]
 name = "cooked_edit"

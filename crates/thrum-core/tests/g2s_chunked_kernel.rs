@@ -367,23 +367,26 @@ fn replay_refusal_reports_the_tick_and_game_sources() {
 
 #[test]
 fn forced_rayon_runs_independent_chunks_at_the_same_time() {
-    let mut forced = fixture(ExecutionMode::RayonForced);
-    forced.rules.probe.enabled.store(true, Ordering::SeqCst);
-    forced.step().expect("forced tick");
-    assert!(
-        forced.rules.probe.peak.load(Ordering::SeqCst) >= 2,
-        "forced Rayon never overlapped two chunk callbacks"
-    );
-    let mut serial = fixture(ExecutionMode::Serial);
-    serial.rules.probe.enabled.store(true, Ordering::SeqCst);
-    serial.step().expect("serial tick");
-    assert_eq!(serial.rules.probe.peak.load(Ordering::SeqCst), 1);
-    assert!(
-        forced.candidate.dispatched >= 2,
-        "forced Rayon dispatched its chunks"
-    );
-    assert_eq!(serial.candidate.dispatched, 0, "serial dispatches nothing");
-    assert_eq!(forced.heights(), serial.heights());
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    crate::four_wide(|| {
+        let mut forced = fixture(ExecutionMode::RayonForced);
+        forced.rules.probe.enabled.store(true, Ordering::SeqCst);
+        forced.step().expect("forced tick");
+        assert!(
+            forced.rules.probe.peak.load(Ordering::SeqCst) >= 2,
+            "forced Rayon never overlapped two chunk callbacks"
+        );
+        let mut serial = fixture(ExecutionMode::Serial);
+        serial.rules.probe.enabled.store(true, Ordering::SeqCst);
+        serial.step().expect("serial tick");
+        assert_eq!(serial.rules.probe.peak.load(Ordering::SeqCst), 1);
+        assert!(
+            forced.candidate.dispatched >= 2,
+            "forced Rayon dispatched its chunks"
+        );
+        assert_eq!(serial.candidate.dispatched, 0, "serial dispatches nothing");
+        assert_eq!(forced.heights(), serial.heights());
+    });
 }
 
 fn run(mode: ExecutionMode) -> (Vec<u64>, usize) {
@@ -448,13 +451,16 @@ fn run(mode: ExecutionMode) -> (Vec<u64>, usize) {
 
 #[test]
 fn serial_rayon_and_forced_chunks_commit_refuse_and_rewind_identically() {
-    let serial = run(ExecutionMode::Serial);
-    let movers = (0..CAPACITY)
-        .filter(|index| !index.is_multiple_of(3))
-        .count();
-    assert_eq!(serial.1, movers - 1, "every mover except the excluded one");
-    assert_eq!(run(ExecutionMode::Rayon), serial);
-    assert_eq!(run(ExecutionMode::RayonForced), serial);
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    crate::four_wide(|| {
+        let serial = run(ExecutionMode::Serial);
+        let movers = (0..CAPACITY)
+            .filter(|index| !index.is_multiple_of(3))
+            .count();
+        assert_eq!(serial.1, movers - 1, "every mover except the excluded one");
+        assert_eq!(run(ExecutionMode::Rayon), serial);
+        assert_eq!(run(ExecutionMode::RayonForced), serial);
+    });
 }
 
 #[test]
@@ -556,19 +562,22 @@ fn earlier_writer_and_unchanged_rows(mode: ExecutionMode) -> (Vec<u64>, usize) {
 
 #[test]
 fn earlier_writers_and_unchanged_rows_restore_exactly_in_every_mode() {
-    let serial = earlier_writer_and_unchanged_rows(ExecutionMode::Serial);
-    let expected = (0..u32::try_from(CAPACITY).expect("capacity"))
-        .filter(|index| is_mover(*index) && *index != EXCLUDED && !index.is_multiple_of(5))
-        .count();
-    assert_eq!(serial.1, expected, "unchanged rows are not counted");
-    assert_eq!(
-        earlier_writer_and_unchanged_rows(ExecutionMode::Rayon),
-        serial
-    );
-    assert_eq!(
-        earlier_writer_and_unchanged_rows(ExecutionMode::RayonForced),
-        serial
-    );
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    crate::four_wide(|| {
+        let serial = earlier_writer_and_unchanged_rows(ExecutionMode::Serial);
+        let expected = (0..u32::try_from(CAPACITY).expect("capacity"))
+            .filter(|index| is_mover(*index) && *index != EXCLUDED && !index.is_multiple_of(5))
+            .count();
+        assert_eq!(serial.1, expected, "unchanged rows are not counted");
+        assert_eq!(
+            earlier_writer_and_unchanged_rows(ExecutionMode::Rayon),
+            serial
+        );
+        assert_eq!(
+            earlier_writer_and_unchanged_rows(ExecutionMode::RayonForced),
+            serial
+        );
+    });
 }
 
 /// A panic inside one chunk still merges every chunk's preimages, so the
@@ -593,10 +602,13 @@ fn kernel_panic(mode: ExecutionMode) -> Vec<u64> {
 
 #[test]
 fn a_kernel_panic_restores_every_chunk_in_every_mode() {
-    let mut straight = fixture(ExecutionMode::Serial);
-    straight.step().expect("tick one");
-    straight.step().expect("tick two");
-    let expected = straight.heights();
-    assert_eq!(kernel_panic(ExecutionMode::Serial), expected);
-    assert_eq!(kernel_panic(ExecutionMode::RayonForced), expected);
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    crate::four_wide(|| {
+        let mut straight = fixture(ExecutionMode::Serial);
+        straight.step().expect("tick one");
+        straight.step().expect("tick two");
+        let expected = straight.heights();
+        assert_eq!(kernel_panic(ExecutionMode::Serial), expected);
+        assert_eq!(kernel_panic(ExecutionMode::RayonForced), expected);
+    });
 }

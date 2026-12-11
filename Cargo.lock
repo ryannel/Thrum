@@ -4175,6 +4175,7 @@ dependencies = [
  "image",
  "js-sys",
  "pollster",
+ "rayon",
  "serde",
  "serde_json",
  "sha2",

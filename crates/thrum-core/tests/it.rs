@@ -20,3 +20,14 @@ mod support {
 }
 mod world_image;
 mod world_lifecycle;
+
+/// Runs `op` on a Rayon pool four threads wide. `./dev check` runs tests with the default pool one
+/// thread wide (GATE-TIME WP35), so a test that proves a route across threads asks for its width
+/// here and declares weight four in `.config/nextest.toml`.
+fn four_wide<R: Send>(op: impl FnOnce() -> R + Send) -> R {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .expect("four-wide test pool")
+        .install(op)
+}

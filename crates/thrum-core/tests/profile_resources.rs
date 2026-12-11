@@ -206,53 +206,56 @@ fn digest(runtime: &GameRuntime<Rules>, game: &Rules) -> u64 {
 
 #[test]
 fn nonfinite_resources_refuse_atomically_after_merges_and_recover() {
-    for in_place in [false, true] {
-        for mode in [ExecutionMode::Serial, ExecutionMode::RayonForced] {
-            let (mut runtime, mut game, mut candidate) = setup(in_place);
-            runtime.set_execution_mode(mode);
-            // First commit establishes a nonzero endpoint.
-            assert_eq!(runtime.step(&mut game, &mut candidate), Ok(1));
-            let before = digest(&runtime, &game);
-            let endpoint = runtime.endpoint();
-            let resources = game.resources.clone();
-            let page = runtime.latest().expect("published page");
-            let page_id = page.id();
-            let applies = game.applies;
-            for invalid in [
-                Number::ONE / Number::ZERO,
-                -Number::ONE / Number::ZERO,
-                Number::ZERO / Number::ZERO,
-            ] {
-                game.next = invalid;
-                assert_eq!(
-                    runtime.step(&mut game, &mut candidate),
-                    Err(TickError::Edit(EditError::World(
-                        RegisteredWorldError::NonFiniteResource
-                    )))
-                );
-                assert_eq!(runtime.endpoint(), endpoint);
-                assert_eq!(game.resources, resources);
-                assert_eq!(game.applies, applies);
-                assert_eq!(digest(&runtime, &game), before);
-                assert_eq!(runtime.latest().expect("same publication").id(), page_id);
-                assert_eq!(
-                    *page.component::<Scalar>(game.handle).expect("component"),
-                    Scalar(Number::from_i32(7))
-                );
-                assert_eq!(
-                    runtime.capture().tick(),
-                    1,
-                    "a capture after refusal names the committed tick"
-                );
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    crate::four_wide(|| {
+        for in_place in [false, true] {
+            for mode in [ExecutionMode::Serial, ExecutionMode::RayonForced] {
+                let (mut runtime, mut game, mut candidate) = setup(in_place);
+                runtime.set_execution_mode(mode);
+                // First commit establishes a nonzero endpoint.
+                assert_eq!(runtime.step(&mut game, &mut candidate), Ok(1));
+                let before = digest(&runtime, &game);
+                let endpoint = runtime.endpoint();
+                let resources = game.resources.clone();
+                let page = runtime.latest().expect("published page");
+                let page_id = page.id();
+                let applies = game.applies;
+                for invalid in [
+                    Number::ONE / Number::ZERO,
+                    -Number::ONE / Number::ZERO,
+                    Number::ZERO / Number::ZERO,
+                ] {
+                    game.next = invalid;
+                    assert_eq!(
+                        runtime.step(&mut game, &mut candidate),
+                        Err(TickError::Edit(EditError::World(
+                            RegisteredWorldError::NonFiniteResource
+                        )))
+                    );
+                    assert_eq!(runtime.endpoint(), endpoint);
+                    assert_eq!(game.resources, resources);
+                    assert_eq!(game.applies, applies);
+                    assert_eq!(digest(&runtime, &game), before);
+                    assert_eq!(runtime.latest().expect("same publication").id(), page_id);
+                    assert_eq!(
+                        *page.component::<Scalar>(game.handle).expect("component"),
+                        Scalar(Number::from_i32(7))
+                    );
+                    assert_eq!(
+                        runtime.capture().tick(),
+                        1,
+                        "a capture after refusal names the committed tick"
+                    );
+                }
+                game.next = Number::from_i32(3);
+                assert_eq!(runtime.step(&mut game, &mut candidate), Ok(2));
+                assert_eq!(game.resources.0[1][1], game.next);
+                assert_eq!(game.applies, applies + 1);
+                assert_ne!(digest(&runtime, &game), before);
+                assert_eq!(runtime.latest().expect("new page").id().tick, 2);
             }
-            game.next = Number::from_i32(3);
-            assert_eq!(runtime.step(&mut game, &mut candidate), Ok(2));
-            assert_eq!(game.resources.0[1][1], game.next);
-            assert_eq!(game.applies, applies + 1);
-            assert_ne!(digest(&runtime, &game), before);
-            assert_eq!(runtime.latest().expect("new page").id().tick, 2);
         }
-    }
+    });
 }
 
 #[test]

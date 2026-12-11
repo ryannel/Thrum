@@ -11,8 +11,29 @@ use std::{
 
 use crate::{
     NEXTEST_STORE, TaskResult,
-    merge_retry::{Overlap, RetryReport},
+    merge_retry::{Load, Overlap, RetryReport},
 };
+
+/// Rayon's default pool width for a test process. `./dev check` runs every test one thread wide on
+/// both passes, so a loaded Mac does not stall a pool's joins on workers it has not scheduled; a
+/// test that proves a many-thread route asks for its width itself (GATE-TIME WP35). The other test
+/// commands keep the machine's width, so main still exercises the default pool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PoolWidth {
+    One,
+    Machine,
+}
+
+pub(crate) const POOL_WIDTH_VARIABLE: &str = "RAYON_NUM_THREADS";
+
+impl PoolWidth {
+    pub(crate) fn apply(self, command: &mut Command) {
+        match self {
+            Self::One => command.env(POOL_WIDTH_VARIABLE, "1"),
+            Self::Machine => command.env_remove(POOL_WIDTH_VARIABLE),
+        };
+    }
+}
 
 /// One test's result from cargo-nextest's JUnit report.
 pub(crate) struct TestTime {
@@ -204,6 +225,7 @@ pub(crate) struct Rerun {
     pub(crate) alone: Option<f64>,
     pub(crate) limit: f64,
     pub(crate) overlap: Option<Overlap>,
+    pub(crate) busy: Option<Load>,
     pub(crate) queued: Option<Duration>,
     pub(crate) passed: bool,
     pub(crate) probe: bool,
@@ -252,6 +274,7 @@ pub(crate) fn reruns(stopped: &[&TestTime], alone: &[TestTime], limit: RerunLimi
                 alone: seconds,
                 limit: applicable,
                 overlap: report.and_then(|report| report.overlap),
+                busy: report.and_then(|report| report.busy),
                 queued: report.and_then(|report| report.queued),
                 passed: again.is_some_and(|again| !again.failed && again.seconds.is_finite())
                     && (!observed || report.is_some_and(RetryReport::passed))
@@ -307,8 +330,9 @@ pub(crate) fn run_nextest(
     profile: &str,
     args: &[&str],
     admitted_retry: bool,
+    width: PoolWidth,
 ) -> NextestResult {
-    let (result, xml, _) = run_with_plan_count(store, profile, args, admitted_retry, false)?;
+    let (result, xml, _) = run_with_plan_count(store, profile, args, admitted_retry, false, width)?;
     Ok((result, xml))
 }
 
@@ -324,7 +348,15 @@ pub(crate) fn run_gpu_nextest_env(
     args: &[&str],
     extra_env: &[(&str, &str)],
 ) -> NextestResult {
-    let (result, xml, _) = run_with_plan_count_env(store, profile, args, false, false, extra_env)?;
+    let (result, xml, _) = run_with_plan_count_env(
+        store,
+        profile,
+        args,
+        false,
+        false,
+        PoolWidth::Machine,
+        extra_env,
+    )?;
     Ok((result, xml))
 }
 
@@ -350,8 +382,9 @@ pub(crate) fn run_first_batch(
     store: &Path,
     profile: &str,
     args: &[&str],
+    width: PoolWidth,
 ) -> Result<(TaskResult, String, usize), Box<dyn Error>> {
-    let (result, xml, planned) = run_with_plan_count(store, profile, args, false, true)?;
+    let (result, xml, planned) = run_with_plan_count(store, profile, args, false, true, width)?;
     Ok((
         result,
         xml,
@@ -359,11 +392,12 @@ pub(crate) fn run_first_batch(
     ))
 }
 
-fn nextest_command(
+pub(crate) fn nextest_command(
     store: &Path,
     profile: &str,
     args: &[&str],
     admitted_retry: bool,
+    width: PoolWidth,
 ) -> Result<Command, io::Error> {
     let reuse = args.contains(&"--binaries-metadata");
     let mut full = vec!["nextest", "run"];
@@ -404,6 +438,13 @@ fn nextest_command(
             .env_remove("THRUM_REQUIRE_GPU")
             .env("THRUM_FORBID_GPU", "1");
     }
+    // The device tier, the main tier and `./dev check-all`'s serial pass always keep the machine's width.
+    let width = if matches!(profile, "gpu-tests" | "main-tier" | "workspace-rerun") {
+        PoolWidth::Machine
+    } else {
+        width
+    };
+    width.apply(&mut command);
     Ok(command)
 }
 
@@ -415,8 +456,9 @@ fn run_with_plan_count(
     args: &[&str],
     admitted_retry: bool,
     count: bool,
+    width: PoolWidth,
 ) -> CountedResult {
-    run_with_plan_count_env(store, profile, args, admitted_retry, count, &[])
+    run_with_plan_count_env(store, profile, args, admitted_retry, count, width, &[])
 }
 
 fn run_with_plan_count_env(
@@ -425,6 +467,7 @@ fn run_with_plan_count_env(
     args: &[&str],
     admitted_retry: bool,
     count: bool,
+    width: PoolWidth,
     extra_env: &[(&str, &str)],
 ) -> CountedResult {
     let junit = store.join(profile).join("junit.xml");
@@ -434,7 +477,7 @@ fn run_with_plan_count_env(
         _ => {}
     }
 
-    let mut command = nextest_command(store, profile, args, admitted_retry)?;
+    let mut command = nextest_command(store, profile, args, admitted_retry, width)?;
     for (key, value) in extra_env {
         command.env(key, value);
     }
@@ -547,6 +590,16 @@ pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
                 overlap.elapsed.as_secs_f64()
             ));
         }
+        if let Some(load) = rerun.busy {
+            lines.push(format!(
+                "    busy Mac: {:.1} runnable threads outside the case on {} processors, \
+                 mean of {} samples to {:.3} s into the retry",
+                load.runnable,
+                load.processors,
+                load.samples,
+                load.elapsed.as_secs_f64()
+            ));
+        }
         if rerun.passed
             && rerun
                 .alone
@@ -583,7 +636,8 @@ mod tests {
             ("merge-first", &["--workspace"], false, false),
             ("merge-rerun", &["--workspace"], true, false),
         ] {
-            let command = nextest_command(store, profile, args, retry).unwrap();
+            let command =
+                nextest_command(store, profile, args, retry, super::PoolWidth::One).unwrap();
             for name in ["CARGO_BUILD_BUILD_DIR", "CARGO_TARGET_DIR"] {
                 let expected =
                     expected.then_some(Some(Path::new("workspace/target/nextest-cargo")));

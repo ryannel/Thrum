@@ -6,6 +6,11 @@
 # A test relies on no other test of its binary having run and on no static it shares with one. A
 # test that needs a device to itself joins a group below, and one that starts a thread pool is
 # counted as heavy, in the landing that adds it.
+# `./dev check` starts every test process with Rayon's default pool one thread wide
+# (`RAYON_NUM_THREADS=1`, GATE-TIME WP35), on both passes and as the merge's check; `./dev check-all`,
+# `./dev long-tests` and `./dev gpu-tests` keep the machine's width. A test that proves a many-thread
+# route builds its own pool of an explicit width and declares that weight in both the default and
+# `merge-first` profiles below.
 
 # Both commands use this minimum version and check it before starting any test binary.
 nextest-version = { required = "0.9.150" }
@@ -77,7 +82,9 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 
 [profile.merge-rerun]
 # Only the Mac merge's serial pass. The wrapper stops a test at 10 s or, after observing
-# another run testing in the first 10 s, at 30 s. Nextest's outer limit catches a stuck wrapper.
+# another run testing in the first 10 s (WP17) or measuring the Mac busy then (WP35: a mean of more
+# runnable threads outside the case than processors), at 30 s. Nextest's outer limit catches a
+# stuck wrapper.
 slow-timeout = { period = "35s", terminate-after = 1, grace-period = "0s" }
 
 [profile.merge-rerun.junit]
@@ -162,13 +169,19 @@ filter = 'package(thrum-water) & (binary(=interaction_gpu) | binary(=fine_level_
 test-group = 'water-interaction'
 
 [[profile.default.overrides]]
-# Every river solve starts a thread pool as wide as the machine.
-filter = 'package(thrum-river-model)'
+# A river solve's pool is as wide as the default pool, one thread in `./dev check` (WP35). This case
+# asks for eight threads to prove the parallel rows give the same bytes.
+filter = 'package(thrum-river-model) & binary(=it) & test(=report::the_same_input_gives_the_same_bytes_on_one_thread_and_on_eight)'
 threads-required = 4
 
 [[profile.default.overrides]]
-# The forced mover route starts a Rayon pool to exercise multi-chunk rollback.
-filter = 'package(=v1-game) & binary(=simulation) & test(=parallel_movers_match_the_straight_corrected_run_in_a_small_world)'
+# The forced Rayon routes run on a pool of their own, four wide, to exercise chunks and systems
+# across threads (WP35).
+filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
+threads-required = 4
+
+[[profile.default.overrides]]
+filter = 'package(=thrum-core) & ((binary(=it) & test(/^(g2s_chunked_kernel::(forced_rayon_runs_independent_chunks_at_the_same_time|serial_rayon_and_forced_chunks_commit_refuse_and_rewind_identically|earlier_writers_and_unchanged_rows_restore_exactly_in_every_mode|a_kernel_panic_restores_every_chunk_in_every_mode)|profile_resources::nonfinite_resources_refuse_atomically_after_merges_and_recover|g2_edit_ownership::ordered_parallel_merge_cannot_append_another_systems_structural_edit)$/)) | (kind(lib) & test(=sim::publication::page_tests::parallel_warm_capture_matches_serial_for_endpoint_and_temporal_columns_without_a_directory)))'
 threads-required = 4
 
 [[profile.default.overrides]]
@@ -204,11 +217,15 @@ threads-required = 4
 # same weight to the Mac admission wrapper. The merge verification suite checks the pairing.
 
 [[profile.merge-first.overrides]]
-filter = 'package(thrum-river-model)'
+filter = 'package(thrum-river-model) & binary(=it) & test(=report::the_same_input_gives_the_same_bytes_on_one_thread_and_on_eight)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
-filter = 'package(=v1-game) & binary(=simulation) & test(=parallel_movers_match_the_straight_corrected_run_in_a_small_world)'
+filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(=thrum-core) & ((binary(=it) & test(/^(g2s_chunked_kernel::(forced_rayon_runs_independent_chunks_at_the_same_time|serial_rayon_and_forced_chunks_commit_refuse_and_rewind_identically|earlier_writers_and_unchanged_rows_restore_exactly_in_every_mode|a_kernel_panic_restores_every_chunk_in_every_mode)|profile_resources::nonfinite_resources_refuse_atomically_after_merges_and_recover|g2_edit_ownership::ordered_parallel_merge_cannot_append_another_systems_structural_edit)$/)) | (kind(lib) & test(=sim::publication::page_tests::parallel_warm_capture_matches_serial_for_endpoint_and_temporal_columns_without_a_directory)))'
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]

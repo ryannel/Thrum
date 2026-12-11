@@ -182,34 +182,40 @@ fn randomized_replay_hashes(mode: ExecutionMode) -> Vec<u64> {
 
 #[test]
 fn thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon() {
-    assert_eq!(
-        randomized_replay_hashes(ExecutionMode::Serial),
-        randomized_replay_hashes(ExecutionMode::RayonForced),
-    );
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        assert_eq!(
+            randomized_replay_hashes(ExecutionMode::Serial),
+            randomized_replay_hashes(ExecutionMode::RayonForced),
+        );
+    });
 }
 
 #[test]
 fn repeated_mover_preimages_restore_the_first_state_and_replay() {
-    for mode in [ExecutionMode::Serial, ExecutionMode::RayonForced] {
-        let mut sim = simulation_with_count(256).expect("game");
-        sim.set_execution_mode(mode);
-        let ids = (0..256_u128).map(StableId).collect::<Vec<_>>();
-        let before = whole_world_hash(&sim, &ids);
-        let mut history = sim
-            .begin_history(NonZeroUsize::new(16).expect("window"))
-            .expect("history");
-        for _ in 0..8 {
-            history.step(&mut sim, &[]).expect("moving tick");
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        for mode in [ExecutionMode::Serial, ExecutionMode::RayonForced] {
+            let mut sim = simulation_with_count(256).expect("game");
+            sim.set_execution_mode(mode);
+            let ids = (0..256_u128).map(StableId).collect::<Vec<_>>();
+            let before = whole_world_hash(&sim, &ids);
+            let mut history = sim
+                .begin_history(NonZeroUsize::new(16).expect("window"))
+                .expect("history");
+            for _ in 0..8 {
+                history.step(&mut sim, &[]).expect("moving tick");
+            }
+            let after = whole_world_hash(&sim, &ids);
+            assert_ne!(before, after, "mode {mode:?} did not exercise movement");
+            history.rewind(&mut sim, 8).expect("eight-tick rewind");
+            assert_eq!(whole_world_hash(&sim, &ids), before, "mode {mode:?}");
+            for _ in 0..8 {
+                assert!(history.replay_next(&mut sim).expect("retained tick"));
+            }
+            assert_eq!(whole_world_hash(&sim, &ids), after, "mode {mode:?}");
         }
-        let after = whole_world_hash(&sim, &ids);
-        assert_ne!(before, after, "mode {mode:?} did not exercise movement");
-        history.rewind(&mut sim, 8).expect("eight-tick rewind");
-        assert_eq!(whole_world_hash(&sim, &ids), before, "mode {mode:?}");
-        for _ in 0..8 {
-            assert!(history.replay_next(&mut sim).expect("retained tick"));
-        }
-        assert_eq!(whole_world_hash(&sim, &ids), after, "mode {mode:?}");
-    }
+    });
 }
 
 #[test]
@@ -346,102 +352,105 @@ fn correction_frame(peer: u64, tick: u64, corrected: bool) -> InputFrame<SimActi
 
 #[test]
 fn ten_thousand_entity_retained_correction_matches_the_straight_complete_world() {
-    let ids = (0..10_000_u128).map(StableId).collect::<Vec<_>>();
-    let mut reversed_ids = ids.clone();
-    reversed_ids.reverse();
-    for mode in [ExecutionMode::Serial, ExecutionMode::RayonForced] {
-        let mut predicted = simulation_with_count(10_000).expect("predicted 10k game");
-        let mut straight = simulation_with_count(10_000).expect("straight corrected 10k game");
-        predicted.set_execution_mode(mode);
-        straight.set_execution_mode(mode);
-        let mut history = predicted
-            .begin_history(NonZeroUsize::new(16).expect("retained window"))
-            .expect("history");
-        for tick in 1..=12 {
-            for peer in 1..=4 {
-                predicted
-                    .admit_frame(correction_frame(peer, tick, false))
-                    .expect("predicted peer input");
-                straight
-                    .admit_frame(correction_frame(peer, tick, true))
-                    .expect("straight corrected peer input");
-            }
-            let health = 80 + u16::try_from(tick).expect("bounded tick");
-            let velocity = Velocity([if tick % 2 == 0 { 0.0 } else { 0.5 }, 0.0, 0.0]);
-            // A non-peer health row and an initially static mover exercise
-            // unrelated values and Velocity insertion/removal during replay.
-            let predicted_commands = [
-                Command::SetHealth(predicted.handle(StableId(7)).expect("health row"), health),
-                Command::SetVelocity(
-                    predicted.handle(StableId(1_700)).expect("static row"),
-                    velocity,
-                ),
-            ];
-            let straight_commands = [
-                Command::SetHealth(straight.handle(StableId(7)).expect("health row"), health),
-                Command::SetVelocity(
-                    straight.handle(StableId(1_700)).expect("static row"),
-                    velocity,
-                ),
-            ];
-            history
-                .step(&mut predicted, &predicted_commands)
-                .expect("retained complete tick");
-            straight
-                .step(&straight_commands)
-                .expect("straight complete tick");
-        }
-        assert_ne!(
-            whole_world_hash(&predicted, &ids),
-            whole_world_hash(&straight, &reversed_ids),
-            "correction must change the endpoint in {mode:?}"
-        );
-        history
-            .rewind(&mut predicted, 8)
-            .expect("retain and rewind exactly eight ticks");
-        assert_eq!(predicted.tick(), 4);
-        history
-            .amend_input(&predicted, correction_frame(2, 5, true))
-            .expect("amend one retained peer input");
-        for _ in 0..8 {
-            assert!(
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        let ids = (0..10_000_u128).map(StableId).collect::<Vec<_>>();
+        let mut reversed_ids = ids.clone();
+        reversed_ids.reverse();
+        for mode in [ExecutionMode::Serial, ExecutionMode::RayonForced] {
+            let mut predicted = simulation_with_count(10_000).expect("predicted 10k game");
+            let mut straight = simulation_with_count(10_000).expect("straight corrected 10k game");
+            predicted.set_execution_mode(mode);
+            straight.set_execution_mode(mode);
+            let mut history = predicted
+                .begin_history(NonZeroUsize::new(16).expect("retained window"))
+                .expect("history");
+            for tick in 1..=12 {
+                for peer in 1..=4 {
+                    predicted
+                        .admit_frame(correction_frame(peer, tick, false))
+                        .expect("predicted peer input");
+                    straight
+                        .admit_frame(correction_frame(peer, tick, true))
+                        .expect("straight corrected peer input");
+                }
+                let health = 80 + u16::try_from(tick).expect("bounded tick");
+                let velocity = Velocity([if tick % 2 == 0 { 0.0 } else { 0.5 }, 0.0, 0.0]);
+                // A non-peer health row and an initially static mover exercise
+                // unrelated values and Velocity insertion/removal during replay.
+                let predicted_commands = [
+                    Command::SetHealth(predicted.handle(StableId(7)).expect("health row"), health),
+                    Command::SetVelocity(
+                        predicted.handle(StableId(1_700)).expect("static row"),
+                        velocity,
+                    ),
+                ];
+                let straight_commands = [
+                    Command::SetHealth(straight.handle(StableId(7)).expect("health row"), health),
+                    Command::SetVelocity(
+                        straight.handle(StableId(1_700)).expect("static row"),
+                        velocity,
+                    ),
+                ];
                 history
-                    .replay_next(&mut predicted)
-                    .expect("corrected retained replay")
+                    .step(&mut predicted, &predicted_commands)
+                    .expect("retained complete tick");
+                straight
+                    .step(&straight_commands)
+                    .expect("straight complete tick");
+            }
+            assert_ne!(
+                whole_world_hash(&predicted, &ids),
+                whole_world_hash(&straight, &reversed_ids),
+                "correction must change the endpoint in {mode:?}"
             );
+            history
+                .rewind(&mut predicted, 8)
+                .expect("retain and rewind exactly eight ticks");
+            assert_eq!(predicted.tick(), 4);
+            history
+                .amend_input(&predicted, correction_frame(2, 5, true))
+                .expect("amend one retained peer input");
+            for _ in 0..8 {
+                assert!(
+                    history
+                        .replay_next(&mut predicted)
+                        .expect("corrected retained replay")
+                );
+            }
+            assert!(
+                !history
+                    .replay_next(&mut predicted)
+                    .expect("future exhausted")
+            );
+            assert_eq!(
+                (predicted.tick(), straight.tick(), predicted.len()),
+                (12, 12, 10_000)
+            );
+            assert_eq!(
+                whole_world_hash(&predicted, &ids),
+                whole_world_hash(&straight, &reversed_ids),
+                "10k corrected world differs in component values/presence, identities or authority metadata in {mode:?}"
+            );
+            let corrected_page = predicted
+                .published_page()
+                .expect("final reconstructed publication");
+            let straight_page = straight.published_page().expect("straight publication");
+            assert_eq!(corrected_page.id(), straight_page.id());
+            assert_eq!(corrected_page.len(), 10_000);
+            assert_ne!(
+                corrected_page.timeline(),
+                straight_page.timeline(),
+                "replay branch identity remains distinct"
+            );
+            corrected_page.visit(|handle, id, position, visual| {
+                assert_eq!(straight_page.handle(handle.slot), Some(handle));
+                assert_eq!(straight_page.stable_id(handle.slot), Some(id));
+                assert_eq!(straight_page.position(handle), Some(position));
+                assert_eq!(straight_page.visual(handle), visual);
+            });
         }
-        assert!(
-            !history
-                .replay_next(&mut predicted)
-                .expect("future exhausted")
-        );
-        assert_eq!(
-            (predicted.tick(), straight.tick(), predicted.len()),
-            (12, 12, 10_000)
-        );
-        assert_eq!(
-            whole_world_hash(&predicted, &ids),
-            whole_world_hash(&straight, &reversed_ids),
-            "10k corrected world differs in component values/presence, identities or authority metadata in {mode:?}"
-        );
-        let corrected_page = predicted
-            .published_page()
-            .expect("final reconstructed publication");
-        let straight_page = straight.published_page().expect("straight publication");
-        assert_eq!(corrected_page.id(), straight_page.id());
-        assert_eq!(corrected_page.len(), 10_000);
-        assert_ne!(
-            corrected_page.timeline(),
-            straight_page.timeline(),
-            "replay branch identity remains distinct"
-        );
-        corrected_page.visit(|handle, id, position, visual| {
-            assert_eq!(straight_page.handle(handle.slot), Some(handle));
-            assert_eq!(straight_page.stable_id(handle.slot), Some(id));
-            assert_eq!(straight_page.position(handle), Some(position));
-            assert_eq!(straight_page.visual(handle), visual);
-        });
-    }
+    });
 }
 
 #[test]
@@ -700,63 +709,66 @@ fn ten_thousand_recorded_churn_ticks_reuse_undo_and_page_storage() {
 
 #[test]
 fn capture_after_churn_replays_input_and_structure_to_the_same_endpoint() {
-    let mut sim = Simulation::new(WorldEpoch(12), config(3)).expect("game");
-    let owned = Ownership {
-        peer: PeerId(5),
-        connection_epoch: 2,
-        actor: ActorId(9),
-    };
-    let mut player = entity(1, 0.0);
-    player.ownership = Some(owned);
-    let player_handle = sim.seed(player).expect("player");
-    let old = sim.seed(entity(2, 1.0)).expect("mover");
-    sim.register_peer(owned, player_handle).expect("binding");
-    sim.step(&[Command::Despawn(old), Command::Spawn(entity(3, 2.0))])
-        .expect("churn before capture");
-    let replacement = sim.handle(StableId(3)).expect("replacement");
-    let capture = sim.capture();
-    let mut input = InputFrame::new(
-        Origin {
-            peer: owned.peer,
-            connection_epoch: owned.connection_epoch,
-            sequence: 8,
-        },
-        owned.actor,
-        2,
-        [1.0, 0.0, 0.0],
-    );
-    input.actions.push(SimAction::Damage(11));
-    let replay = |sim: &mut Simulation| {
-        sim.admit_frame(input.clone()).expect("same admitted input");
-        sim.step(&[Command::SetVelocity(replacement, Velocity([3.0, 0.0, 0.0]))])
-            .expect("resolved velocity");
-        sim.step(&[
-            Command::Despawn(replacement),
-            Command::Spawn(entity(4, 4.0)),
-        ])
-        .expect("second churn");
-        let page = sim.published_page().expect("endpoint");
-        let mut rows = Vec::new();
-        page.visit(|handle, id, position, visual| {
-            rows.push((id, handle, position, page.health(handle), visual));
-        });
-        (
-            page.id(),
-            rows,
-            page.dirty().position().to_vec(),
-            page.dirty().velocity().to_vec(),
-            page.dirty().health().to_vec(),
-            page.dirty().structural().to_vec(),
-            page.structural_events().to_vec(),
-        )
-    };
-    let expected = replay(&mut sim);
-    sim.restore(&capture).expect("compatible committed capture");
-    sim.set_execution_mode(ExecutionMode::RayonForced);
-    assert_eq!(sim.tick(), 1);
-    assert_eq!(sim.handle(StableId(3)), Some(replacement));
-    assert_eq!(sim.get(old), Err(SimError::InvalidHandle));
-    assert_eq!(replay(&mut sim), expected);
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        let mut sim = Simulation::new(WorldEpoch(12), config(3)).expect("game");
+        let owned = Ownership {
+            peer: PeerId(5),
+            connection_epoch: 2,
+            actor: ActorId(9),
+        };
+        let mut player = entity(1, 0.0);
+        player.ownership = Some(owned);
+        let player_handle = sim.seed(player).expect("player");
+        let old = sim.seed(entity(2, 1.0)).expect("mover");
+        sim.register_peer(owned, player_handle).expect("binding");
+        sim.step(&[Command::Despawn(old), Command::Spawn(entity(3, 2.0))])
+            .expect("churn before capture");
+        let replacement = sim.handle(StableId(3)).expect("replacement");
+        let capture = sim.capture();
+        let mut input = InputFrame::new(
+            Origin {
+                peer: owned.peer,
+                connection_epoch: owned.connection_epoch,
+                sequence: 8,
+            },
+            owned.actor,
+            2,
+            [1.0, 0.0, 0.0],
+        );
+        input.actions.push(SimAction::Damage(11));
+        let replay = |sim: &mut Simulation| {
+            sim.admit_frame(input.clone()).expect("same admitted input");
+            sim.step(&[Command::SetVelocity(replacement, Velocity([3.0, 0.0, 0.0]))])
+                .expect("resolved velocity");
+            sim.step(&[
+                Command::Despawn(replacement),
+                Command::Spawn(entity(4, 4.0)),
+            ])
+            .expect("second churn");
+            let page = sim.published_page().expect("endpoint");
+            let mut rows = Vec::new();
+            page.visit(|handle, id, position, visual| {
+                rows.push((id, handle, position, page.health(handle), visual));
+            });
+            (
+                page.id(),
+                rows,
+                page.dirty().position().to_vec(),
+                page.dirty().velocity().to_vec(),
+                page.dirty().health().to_vec(),
+                page.dirty().structural().to_vec(),
+                page.structural_events().to_vec(),
+            )
+        };
+        let expected = replay(&mut sim);
+        sim.restore(&capture).expect("compatible committed capture");
+        sim.set_execution_mode(ExecutionMode::RayonForced);
+        assert_eq!(sim.tick(), 1);
+        assert_eq!(sim.handle(StableId(3)), Some(replacement));
+        assert_eq!(sim.get(old), Err(SimError::InvalidHandle));
+        assert_eq!(replay(&mut sim), expected);
+    });
 }
 
 #[test]
@@ -1400,70 +1412,73 @@ fn held_control_reasserts_after_a_game_velocity_command() {
 
 #[test]
 fn four_peer_ten_thousand_entity_serial_and_rayon_replay_match() {
-    let mut sim = simulation_with_count(10_000).expect("running game fixture");
-    let old = sim.handle(StableId(9_995)).expect("static body");
-    let capture = sim.capture();
-    let run = |sim: &mut Simulation| {
-        for peer_number in 1..=4u64 {
-            let mut frame = InputFrame::new(
-                Origin {
-                    peer: PeerId(peer_number),
-                    connection_epoch: 1,
-                    sequence: 1,
-                },
-                ActorId(peer_number),
-                1,
-                [0.25, 0.0, 0.0],
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        let mut sim = simulation_with_count(10_000).expect("running game fixture");
+        let old = sim.handle(StableId(9_995)).expect("static body");
+        let capture = sim.capture();
+        let run = |sim: &mut Simulation| {
+            for peer_number in 1..=4u64 {
+                let mut frame = InputFrame::new(
+                    Origin {
+                        peer: PeerId(peer_number),
+                        connection_epoch: 1,
+                        sequence: 1,
+                    },
+                    ActorId(peer_number),
+                    1,
+                    [0.25, 0.0, 0.0],
+                );
+                frame.actions.push(SimAction::Damage(1));
+                sim.admit_frame(frame).expect("one frame per peer");
+            }
+            assert_eq!(
+                sim.step(&[Command::SetVelocity(old, Velocity([f64::NAN, 0.0, 0.0]))]),
+                Err(SimError::NonFinite)
             );
-            frame.actions.push(SimAction::Damage(1));
-            sim.admit_frame(frame).expect("one frame per peer");
-        }
-        assert_eq!(
-            sim.step(&[Command::SetVelocity(old, Velocity([f64::NAN, 0.0, 0.0]))]),
-            Err(SimError::NonFinite)
-        );
-        let first = sim
-            .step(&[Command::Despawn(old), Command::Spawn(entity(20_000, 1.0))])
-            .expect("whole churn tick");
-        let origins = first.committed_inputs.to_vec();
-        sim.step(&[]).expect("held controls tick");
-        let page = sim.published_page().expect("complete endpoint");
-        let mut rows = Vec::with_capacity(10_000);
-        page.visit(|handle, id, position, visual| {
-            rows.push((
-                id,
-                handle,
-                position.0.map(f64::to_bits),
-                page.velocity(handle)
-                    .map(|velocity| velocity.0.map(f64::to_bits)),
-                page.health(handle),
-                page.ownership(handle),
-                visual,
-            ));
-        });
-        let positions = page.dirty().position().to_vec();
-        assert!(positions.windows(2).all(|slots| slots[0] < slots[1]));
-        let velocities = page.dirty().velocity().to_vec();
-        assert!(velocities.windows(2).all(|slots| slots[0] < slots[1]));
-        let health = page.dirty().health().to_vec();
-        assert!(health.windows(2).all(|slots| slots[0] < slots[1]));
-        let structural = page.dirty().structural().to_vec();
-        assert!(structural.windows(2).all(|slots| slots[0] < slots[1]));
-        (
-            page.id(),
-            origins,
-            rows,
-            positions,
-            velocities,
-            health,
-            structural,
-            page.structural_events().to_vec(),
-        )
-    };
-    let serial = run(&mut sim);
-    sim.restore(&capture).expect("tick-zero capture");
-    sim.set_execution_mode(ExecutionMode::RayonForced);
-    assert_eq!(run(&mut sim), serial);
+            let first = sim
+                .step(&[Command::Despawn(old), Command::Spawn(entity(20_000, 1.0))])
+                .expect("whole churn tick");
+            let origins = first.committed_inputs.to_vec();
+            sim.step(&[]).expect("held controls tick");
+            let page = sim.published_page().expect("complete endpoint");
+            let mut rows = Vec::with_capacity(10_000);
+            page.visit(|handle, id, position, visual| {
+                rows.push((
+                    id,
+                    handle,
+                    position.0.map(f64::to_bits),
+                    page.velocity(handle)
+                        .map(|velocity| velocity.0.map(f64::to_bits)),
+                    page.health(handle),
+                    page.ownership(handle),
+                    visual,
+                ));
+            });
+            let positions = page.dirty().position().to_vec();
+            assert!(positions.windows(2).all(|slots| slots[0] < slots[1]));
+            let velocities = page.dirty().velocity().to_vec();
+            assert!(velocities.windows(2).all(|slots| slots[0] < slots[1]));
+            let health = page.dirty().health().to_vec();
+            assert!(health.windows(2).all(|slots| slots[0] < slots[1]));
+            let structural = page.dirty().structural().to_vec();
+            assert!(structural.windows(2).all(|slots| slots[0] < slots[1]));
+            (
+                page.id(),
+                origins,
+                rows,
+                positions,
+                velocities,
+                health,
+                structural,
+                page.structural_events().to_vec(),
+            )
+        };
+        let serial = run(&mut sim);
+        sim.restore(&capture).expect("tick-zero capture");
+        sim.set_execution_mode(ExecutionMode::RayonForced);
+        assert_eq!(run(&mut sim), serial);
+    });
 }
 
 #[test]
@@ -1907,148 +1922,152 @@ fn nonfinite_velocity(sim: &Simulation) -> [Command; 1] {
 
 #[test]
 fn parallel_movers_match_the_straight_corrected_run_in_a_small_world() {
-    const OVERFLOW_TICK: u64 = 3;
-    const REPLAY_REFUSAL_TICK: u64 = 8;
-    // One full production chunk and one partial chunk, even after slot reuse.
-    for (mode, expected_dispatches) in [
-        (ExecutionMode::Serial, 0),
-        (ExecutionMode::Rayon, 0), // the requested path falls back to serial
-        (ExecutionMode::RayonForced, 20), // 12 forward ticks and 8 replayed ticks
-    ] {
-        let mut predicted = compact_replay_world();
-        let mut straight = compact_replay_world();
-        predicted.set_execution_mode(mode);
-        let mut history = predicted
-            .begin_history(NonZeroUsize::new(16).expect("retained window"))
-            .expect("history");
-        let mut ids = (0..COMPACT_REPLAY_MOVERS as u128)
-            .map(StableId)
-            .collect::<Vec<_>>();
-        let mut replay_refusal_ids = Vec::new();
-        for tick in 1..=12_u64 {
-            for peer in 1..=4 {
-                predicted
-                    .admit_frame(correction_frame(peer, tick, false))
-                    .expect("predicted input");
-                straight
-                    .admit_frame(correction_frame(peer, tick, true))
-                    .expect("straight corrected input");
-            }
-            if tick == OVERFLOW_TICK + 1 {
-                // The replacement appended at tick 3 overflows in the second chunk.
-                assert_replay_refusal_preserves_authority(
-                    &mut predicted,
-                    &mut history,
-                    &ids,
-                    &[],
-                    "kernel",
-                );
-            }
-            if tick == 7 {
-                // Resolve rejects the command after the mover kernel wrote tentatively.
-                let nan = nonfinite_velocity(&predicted);
-                assert_replay_refusal_preserves_authority(
-                    &mut predicted,
-                    &mut history,
-                    &ids,
-                    &nan,
-                    "Resolve",
-                );
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        const OVERFLOW_TICK: u64 = 3;
+        const REPLAY_REFUSAL_TICK: u64 = 8;
+        // One full production chunk and one partial chunk, even after slot reuse.
+        for (mode, expected_dispatches) in [
+            (ExecutionMode::Serial, 0),
+            (ExecutionMode::Rayon, 0), // the requested path falls back to serial
+            (ExecutionMode::RayonForced, 20), // 12 forward ticks and 8 replayed ticks
+        ] {
+            let mut predicted = compact_replay_world();
+            let mut straight = compact_replay_world();
+            predicted.set_execution_mode(mode);
+            let mut history = predicted
+                .begin_history(NonZeroUsize::new(16).expect("retained window"))
+                .expect("history");
+            let mut ids = (0..COMPACT_REPLAY_MOVERS as u128)
+                .map(StableId)
+                .collect::<Vec<_>>();
+            let mut replay_refusal_ids = Vec::new();
+            for tick in 1..=12_u64 {
+                for peer in 1..=4 {
+                    predicted
+                        .admit_frame(correction_frame(peer, tick, false))
+                        .expect("predicted input");
+                    straight
+                        .admit_frame(correction_frame(peer, tick, true))
+                        .expect("straight corrected input");
+                }
+                if tick == OVERFLOW_TICK + 1 {
+                    // The replacement appended at tick 3 overflows in the second chunk.
+                    assert_replay_refusal_preserves_authority(
+                        &mut predicted,
+                        &mut history,
+                        &ids,
+                        &[],
+                        "kernel",
+                    );
+                }
+                if tick == 7 {
+                    // Resolve rejects the command after the mover kernel wrote tentatively.
+                    let nan = nonfinite_velocity(&predicted);
+                    assert_replay_refusal_preserves_authority(
+                        &mut predicted,
+                        &mut history,
+                        &ids,
+                        &nan,
+                        "Resolve",
+                    );
+                }
+
+                // Tick 4 retires the overflowing mover before it can integrate again.
+                let victim_tick = if tick == OVERFLOW_TICK + 1 {
+                    OVERFLOW_TICK
+                } else {
+                    tick
+                };
+                let slot = 32 + usize::try_from(victim_tick).expect("small tick");
+                let victim = ids[slot];
+                let mut replacement =
+                    entity(COMPACT_REPLAY_MOVERS as u128 + u128::from(tick), 0.05);
+                replacement.visual = Some(tick);
+                if tick == OVERFLOW_TICK {
+                    replacement.position = Position([f64::MAX, 0.0, 0.0]);
+                    replacement.velocity = Velocity([f64::MAX, 0.0, 0.0]);
+                }
+                let commands = |sim: &Simulation| {
+                    [
+                        Command::Despawn(sim.handle(victim).expect("live victim")),
+                        Command::Spawn(replacement),
+                    ]
+                };
+                let old_handle = predicted.handle(victim).expect("live victim");
+                let predicted_commands = commands(&predicted);
+                history
+                    .step(&mut predicted, &predicted_commands)
+                    .expect("retained tick");
+                straight.step(&commands(&straight)).expect("straight tick");
+                let new_handle = predicted.handle(replacement.id).expect("replacement");
+                assert_eq!(new_handle.slot, old_handle.slot);
+                assert_ne!(new_handle, old_handle, "reuse advances the slot generation");
+                assert_eq!(predicted.handle(victim), None);
+                ids[slot] = replacement.id;
+                if tick == REPLAY_REFUSAL_TICK {
+                    replay_refusal_ids.clone_from(&ids);
+                }
             }
 
-            // Tick 4 retires the overflowing mover before it can integrate again.
-            let victim_tick = if tick == OVERFLOW_TICK + 1 {
-                OVERFLOW_TICK
-            } else {
-                tick
-            };
-            let slot = 32 + usize::try_from(victim_tick).expect("small tick");
-            let victim = ids[slot];
-            let mut replacement = entity(COMPACT_REPLAY_MOVERS as u128 + u128::from(tick), 0.05);
-            replacement.visual = Some(tick);
-            if tick == OVERFLOW_TICK {
-                replacement.position = Position([f64::MAX, 0.0, 0.0]);
-                replacement.velocity = Velocity([f64::MAX, 0.0, 0.0]);
-            }
-            let commands = |sim: &Simulation| {
-                [
-                    Command::Despawn(sim.handle(victim).expect("live victim")),
-                    Command::Spawn(replacement),
-                ]
-            };
-            let old_handle = predicted.handle(victim).expect("live victim");
-            let predicted_commands = commands(&predicted);
+            let reference = whole_world_hash(&straight, &ids);
+            assert_ne!(
+                whole_world_hash(&predicted, &ids),
+                reference,
+                "correction must change the endpoint in {mode:?}"
+            );
             history
-                .step(&mut predicted, &predicted_commands)
-                .expect("retained tick");
-            straight.step(&commands(&straight)).expect("straight tick");
-            let new_handle = predicted.handle(replacement.id).expect("replacement");
-            assert_eq!(new_handle.slot, old_handle.slot);
-            assert_ne!(new_handle, old_handle, "reuse advances the slot generation");
-            assert_eq!(predicted.handle(victim), None);
-            ids[slot] = replacement.id;
-            if tick == REPLAY_REFUSAL_TICK {
-                replay_refusal_ids.clone_from(&ids);
-            }
-        }
-
-        let reference = whole_world_hash(&straight, &ids);
-        assert_ne!(
-            whole_world_hash(&predicted, &ids),
-            reference,
-            "correction must change the endpoint in {mode:?}"
-        );
-        history
-            .rewind(&mut predicted, 8)
-            .expect("rewind eight ticks");
-        history
-            .amend_input(&predicted, correction_frame(2, 5, true))
-            .expect("amend retained input");
-        for tick in 4..12 {
-            assert_eq!(predicted.tick(), tick);
-            if tick == REPLAY_REFUSAL_TICK {
-                let nan = nonfinite_velocity(&predicted);
-                assert_replay_refusal_preserves_authority(
-                    &mut predicted,
-                    &mut history,
-                    &replay_refusal_ids,
-                    &nan,
-                    "corrected replay",
+                .rewind(&mut predicted, 8)
+                .expect("rewind eight ticks");
+            history
+                .amend_input(&predicted, correction_frame(2, 5, true))
+                .expect("amend retained input");
+            for tick in 4..12 {
+                assert_eq!(predicted.tick(), tick);
+                if tick == REPLAY_REFUSAL_TICK {
+                    let nan = nonfinite_velocity(&predicted);
+                    assert_replay_refusal_preserves_authority(
+                        &mut predicted,
+                        &mut history,
+                        &replay_refusal_ids,
+                        &nan,
+                        "corrected replay",
+                    );
+                }
+                assert!(
+                    history
+                        .replay_next(&mut predicted)
+                        .expect("corrected replay")
                 );
             }
             assert!(
-                history
+                !history
                     .replay_next(&mut predicted)
-                    .expect("corrected replay")
+                    .expect("future exhausted")
             );
-        }
-        assert!(
-            !history
-                .replay_next(&mut predicted)
-                .expect("future exhausted")
-        );
-        assert_eq!(predicted.tick(), 12);
-        assert_eq!(
-            predicted.kernel_dispatches(),
-            expected_dispatches,
-            "{mode:?}"
-        );
-        assert_eq!(whole_world_hash(&predicted, &ids), reference, "{mode:?}");
-        let corrected_page = predicted.published_page().expect("corrected page");
-        let straight_page = straight.published_page().expect("straight page");
-        assert_eq!(corrected_page.id(), straight_page.id());
-        assert_eq!(corrected_page.len(), COMPACT_REPLAY_MOVERS);
-        assert_eq!(straight_page.len(), corrected_page.len());
-        corrected_page.visit(|handle, id, position, visual| {
-            assert_eq!(straight_page.stable_id(handle.slot), Some(id));
-            assert_eq!(straight_page.position(handle), Some(position));
+            assert_eq!(predicted.tick(), 12);
             assert_eq!(
-                straight_page.velocity(handle),
-                corrected_page.velocity(handle)
+                predicted.kernel_dispatches(),
+                expected_dispatches,
+                "{mode:?}"
             );
-            assert_eq!(straight_page.visual(handle), visual);
-        });
-    }
+            assert_eq!(whole_world_hash(&predicted, &ids), reference, "{mode:?}");
+            let corrected_page = predicted.published_page().expect("corrected page");
+            let straight_page = straight.published_page().expect("straight page");
+            assert_eq!(corrected_page.id(), straight_page.id());
+            assert_eq!(corrected_page.len(), COMPACT_REPLAY_MOVERS);
+            assert_eq!(straight_page.len(), corrected_page.len());
+            corrected_page.visit(|handle, id, position, visual| {
+                assert_eq!(straight_page.stable_id(handle.slot), Some(id));
+                assert_eq!(straight_page.position(handle), Some(position));
+                assert_eq!(
+                    straight_page.velocity(handle),
+                    corrected_page.velocity(handle)
+                );
+                assert_eq!(straight_page.visual(handle), visual);
+            });
+        }
+    });
 }
 
 #[test]
@@ -2130,94 +2149,108 @@ fn page_signature(page: &PublishedPage, capacity: u32) -> PageSignature {
 
 #[test]
 fn parallel_page_capture_publishes_identical_pages_in_every_mode() {
-    // 40k page rows: ten 4,096-row capture chunks, the last one partial, and
-    // about 6,000 movers, past the forced-dispatch candidate floor.
-    const COUNT: usize = 40_000;
-    let capacity = u32::try_from(COUNT).expect("slot range");
-    let modes = [
-        ExecutionMode::Serial,
-        ExecutionMode::Rayon,
-        ExecutionMode::RayonForced,
-    ];
-    let mut worlds = modes.map(|mode| {
-        let mut sim = simulation_with_count(COUNT).expect("fixture");
-        sim.set_execution_mode(mode);
-        let history = sim
-            .begin_history(NonZeroUsize::new(8).expect("window"))
-            .expect("committed endpoint");
-        (sim, history, Vec::new())
-    });
-    let commands = |sim: &Simulation, tick: u64, speed: f64| {
-        let victim = StableId(u128::from(tick * 3_917 % 39_000));
-        let moved = sim.handle(StableId(u128::from(tick * 1_231 % 39_000 + 1)));
-        let mut commands = vec![Command::Spawn(entity(u128::from(1_000_000 + tick), speed))];
-        if let Some(victim) = sim.handle(victim) {
-            commands.insert(0, Command::Despawn(victim));
-        }
-        if let Some(moved) = moved {
-            commands.push(Command::SetPosition(moved, Position([0.25, 0.5, 0.0])));
-        }
-        commands
-    };
-    let compare = |worlds: &mut [(Simulation, SimulationHistory, Vec<PublishedPage>); 3],
-                   what: &str,
-                   dispatched: &mut [usize; 3]| {
-        let serial = worlds[0].0.published_page().expect("serial page");
-        dispatched[0] += serial.parallel_capture_columns();
-        let expected = page_signature(&serial, capacity);
-        for (index, (sim, _, _)) in worlds.iter_mut().enumerate().skip(1) {
-            let page = sim.published_page().expect("page");
-            dispatched[index] += page.parallel_capture_columns();
-            let actual = page_signature(&page, capacity);
-            assert!(
-                actual == expected,
-                "{what}: {:?} page differs from Serial",
-                modes[index]
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        // 40k page rows: ten 4,096-row capture chunks, the last one partial, and
+        // about 6,000 movers, past the forced-dispatch candidate floor.
+        const COUNT: usize = 40_000;
+        let capacity = u32::try_from(COUNT).expect("slot range");
+        let modes = [
+            ExecutionMode::Serial,
+            ExecutionMode::Rayon,
+            ExecutionMode::RayonForced,
+        ];
+        let mut worlds = modes.map(|mode| {
+            let mut sim = simulation_with_count(COUNT).expect("fixture");
+            sim.set_execution_mode(mode);
+            let history = sim
+                .begin_history(NonZeroUsize::new(8).expect("window"))
+                .expect("committed endpoint");
+            (sim, history, Vec::new())
+        });
+        let commands = |sim: &Simulation, tick: u64, speed: f64| {
+            let victim = StableId(u128::from(tick * 3_917 % 39_000));
+            let moved = sim.handle(StableId(u128::from(tick * 1_231 % 39_000 + 1)));
+            let mut commands = vec![Command::Spawn(entity(u128::from(1_000_000 + tick), speed))];
+            if let Some(victim) = sim.handle(victim) {
+                commands.insert(0, Command::Despawn(victim));
+            }
+            if let Some(moved) = moved {
+                commands.push(Command::SetPosition(moved, Position([0.25, 0.5, 0.0])));
+            }
+            commands
+        };
+        let compare = |worlds: &mut [(Simulation, SimulationHistory, Vec<PublishedPage>); 3],
+                       what: &str,
+                       dispatched: &mut [usize; 3]| {
+            let serial = worlds[0].0.published_page().expect("serial page");
+            dispatched[0] += serial.parallel_capture_columns();
+            let expected = page_signature(&serial, capacity);
+            for (index, (sim, _, _)) in worlds.iter_mut().enumerate().skip(1) {
+                let page = sim.published_page().expect("page");
+                dispatched[index] += page.parallel_capture_columns();
+                let actual = page_signature(&page, capacity);
+                assert!(
+                    actual == expected,
+                    "{what}: {:?} page differs from Serial",
+                    modes[index]
+                );
+            }
+        };
+        let mut dispatched = [0; 3];
+        compare(&mut worlds, "tick zero", &mut dispatched);
+        for tick in 1..=12 {
+            for (sim, history, held) in &mut worlds {
+                let commands = commands(sim, tick, 1.5);
+                history.step(sim, &commands).expect("churn tick");
+                if tick % 4 == 1 {
+                    held.push(sim.published_page().expect("held page"));
+                }
+                if tick == 7 {
+                    held.clear();
+                }
+            }
+            compare(
+                &mut worlds,
+                &format!("forward tick {tick}"),
+                &mut dispatched,
             );
         }
-    };
-    let mut dispatched = [0; 3];
-    compare(&mut worlds, "tick zero", &mut dispatched);
-    for tick in 1..=12 {
-        for (sim, history, held) in &mut worlds {
-            let commands = commands(sim, tick, 1.5);
-            history.step(sim, &commands).expect("churn tick");
-            if tick % 4 == 1 {
-                held.push(sim.published_page().expect("held page"));
-            }
-            if tick == 7 {
-                held.clear();
-            }
-        }
-        compare(
-            &mut worlds,
-            &format!("forward tick {tick}"),
-            &mut dispatched,
-        );
-    }
-    for (sim, history, _) in &mut worlds {
-        history.rewind(sim, 5).expect("retained rewind");
-    }
-    compare(&mut worlds, "rewind patch", &mut dispatched);
-    let forward = dispatched;
-    for tick in 8..=12 {
         for (sim, history, _) in &mut worlds {
-            let commands = commands(sim, tick, -2.0);
-            history.step(sim, &commands).expect("amended replay");
+            history.rewind(sim, 5).expect("retained rewind");
         }
-        compare(
-            &mut worlds,
-            &format!("amended tick {tick}"),
-            &mut dispatched,
+        compare(&mut worlds, "rewind patch", &mut dispatched);
+        let forward = dispatched;
+        for tick in 8..=12 {
+            for (sim, history, _) in &mut worlds {
+                let commands = commands(sim, tick, -2.0);
+                history.step(sim, &commands).expect("amended replay");
+            }
+            compare(
+                &mut worlds,
+                &format!("amended tick {tick}"),
+                &mut dispatched,
+            );
+        }
+        // The comparison above proves nothing unless the parallel path ran:
+        // Serial and requested Rayon (serial fallback) never dispatch capture,
+        // RayonForced dispatches on warm forward ticks and on the amended replay.
+        assert_eq!((dispatched[0], dispatched[1]), (0, 0));
+        assert!(forward[2] >= 8, "forward capture dispatches {}", forward[2]);
+        assert!(
+            dispatched[2] > forward[2],
+            "amended replay never captured in parallel"
         );
-    }
-    // The comparison above proves nothing unless the parallel path ran:
-    // Serial and requested Rayon (serial fallback) never dispatch capture,
-    // RayonForced dispatches on warm forward ticks and on the amended replay.
-    assert_eq!((dispatched[0], dispatched[1]), (0, 0));
-    assert!(forward[2] >= 8, "forward capture dispatches {}", forward[2]);
-    assert!(
-        dispatched[2] > forward[2],
-        "amended replay never captured in parallel"
-    );
+    });
+}
+
+/// Runs `op` on a Rayon pool four threads wide. `./dev check` runs tests with the default pool one
+/// thread wide (GATE-TIME WP35), so a test that proves a route across threads asks for its width
+/// here and declares weight four in `.config/nextest.toml`.
+fn four_wide<R: Send>(op: impl FnOnce() -> R + Send) -> R {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .expect("four-wide test pool")
+        .install(op)
 }

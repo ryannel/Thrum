@@ -603,51 +603,65 @@ fn page_view(page: &PublicationPage) -> impl PartialEq + std::fmt::Debug {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn parallel_warm_capture_matches_serial_for_endpoint_and_temporal_columns_without_a_directory() {
-    // Three 4,096-row chunks, the last partial; no activity partition, so
-    // page, source and world share the identity layout.
-    const CAPACITY: usize = 9_000;
-    let (mut world, mut serial) = fixture(CAPACITY);
-    let (_, mut parallel) = fixture(CAPACITY);
-    for id in 2..CAPACITY as u128 {
-        world
-            .spawn(StableId(id), |entity| {
-                entity.add(1_u32)?.add(10_u64)?;
-                Ok(())
-            })
-            .expect("full fixture");
-    }
-    publish_in(&mut serial, &world, (0, 0), None, &[], false);
-    publish_in(&mut parallel, &world, (0, 0), None, &[], true);
-    let slots = u32::try_from(CAPACITY).expect("small capacity");
-    let mut dispatched = 0;
-    for tick in 1..=6_u64 {
-        let mut undo = world.empty_undo();
-        // Ticks 1-4 move every row except each seventh; ticks 5-6 stop them,
-        // so pairs change without endpoints.
-        if tick <= 4 {
-            for slot in (0..slots).filter(|slot| slot % 7 != 0) {
-                let value = u32::try_from(tick).expect("small tick") * 10 + slot % 5;
-                let before = world.replace_prevalidated(0, slot, value);
-                undo.record_component(0, slot, tick - 1, Some(before));
-                let health = world.replace_prevalidated(1, slot, u64::from(value));
-                undo.record_component(1, slot, tick - 1, Some(health));
-                for pages in [&mut serial, &mut parallel] {
-                    pages.mark_component(0, slot);
-                    pages.mark_component(1, slot);
+    // Proves a route across threads, so it asks for its own width (GATE-TIME WP35).
+    four_wide(|| {
+        // Three 4,096-row chunks, the last partial; no activity partition, so
+        // page, source and world share the identity layout.
+        const CAPACITY: usize = 9_000;
+        let (mut world, mut serial) = fixture(CAPACITY);
+        let (_, mut parallel) = fixture(CAPACITY);
+        for id in 2..CAPACITY as u128 {
+            world
+                .spawn(StableId(id), |entity| {
+                    entity.add(1_u32)?.add(10_u64)?;
+                    Ok(())
+                })
+                .expect("full fixture");
+        }
+        publish_in(&mut serial, &world, (0, 0), None, &[], false);
+        publish_in(&mut parallel, &world, (0, 0), None, &[], true);
+        let slots = u32::try_from(CAPACITY).expect("small capacity");
+        let mut dispatched = 0;
+        for tick in 1..=6_u64 {
+            let mut undo = world.empty_undo();
+            // Ticks 1-4 move every row except each seventh; ticks 5-6 stop them,
+            // so pairs change without endpoints.
+            if tick <= 4 {
+                for slot in (0..slots).filter(|slot| slot % 7 != 0) {
+                    let value = u32::try_from(tick).expect("small tick") * 10 + slot % 5;
+                    let before = world.replace_prevalidated(0, slot, value);
+                    undo.record_component(0, slot, tick - 1, Some(before));
+                    let health = world.replace_prevalidated(1, slot, u64::from(value));
+                    undo.record_component(1, slot, tick - 1, Some(health));
+                    for pages in [&mut serial, &mut parallel] {
+                        pages.mark_component(0, slot);
+                        pages.mark_component(1, slot);
+                    }
                 }
             }
+            publish_in(&mut serial, &world, (tick, 0), Some(&undo), &[], false);
+            publish_in(&mut parallel, &world, (tick, 0), Some(&undo), &[], true);
+            let (expected, actual) = (
+                serial.latest().expect("serial page"),
+                parallel.latest().expect("parallel page"),
+            );
+            assert_eq!(expected.parallel_capture_columns(), 0);
+            dispatched += actual.parallel_capture_columns();
+            assert_eq!(page_view(&actual), page_view(&expected), "tick {tick}");
         }
-        publish_in(&mut serial, &world, (tick, 0), Some(&undo), &[], false);
-        publish_in(&mut parallel, &world, (tick, 0), Some(&undo), &[], true);
-        let (expected, actual) = (
-            serial.latest().expect("serial page"),
-            parallel.latest().expect("parallel page"),
-        );
-        assert_eq!(expected.parallel_capture_columns(), 0);
-        dispatched += actual.parallel_capture_columns();
-        assert_eq!(page_view(&actual), page_view(&expected), "tick {tick}");
-    }
-    // Both the temporal u32 and the endpoint-only u64 column ran on the pool
-    // on warm moving ticks.
-    assert!(dispatched >= 4, "parallel capture dispatches {dispatched}");
+        // Both the temporal u32 and the endpoint-only u64 column ran on the pool
+        // on warm moving ticks.
+        assert!(dispatched >= 4, "parallel capture dispatches {dispatched}");
+    });
+}
+
+/// Runs `op` on a Rayon pool four threads wide. `./dev check` runs tests with the default pool one
+/// thread wide (GATE-TIME WP35), so a test that proves a route across threads asks for its width
+/// here and declares weight four in `.config/nextest.toml`.
+fn four_wide<R: Send>(op: impl FnOnce() -> R + Send) -> R {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .expect("four-wide test pool")
+        .install(op)
 }
