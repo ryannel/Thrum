@@ -1575,10 +1575,14 @@ that its builder runs reuse. Orchestrate's `Build output:` settings line names t
 **What Cargo allows.** Measured on the pinned Cargo 1.100 with two checkouts of a toy workspace sharing one
 target directory, the second with different sources and older modification times: the second ran the first's
 test binary, the first's build-script output and the first's `CARGO_MANIFEST_DIR`, and Cargo compiled nothing.
-Cargo judges a path package fresh by modification time, and a compiled workspace crate carries the path of the
-checkout it was built in. So two checkouts never use one target directory at the same time, and no output of a
-workspace package passes from one checkout to another. Output of registry and Git dependencies holds no
-checkout path, and Cargo's own fingerprints keep it right, so that is what passes between checkouts.
+Cargo judges a path package fresh by modification time, and a compiled path package carries the path of the
+checkout it was built in. A path package is one Cargo builds from a folder of the checkout: each workspace
+member, and each crate `Cargo.toml` patches to a folder under `vendor/`, today `wgpu-core` and `wgpu-hal`. So
+two checkouts never use one target directory at the same time, and no output of a path package passes from one
+checkout to another. Cargo rebuilds a package whenever one it depends on is rebuilt, so a registry or Git
+package that depends on a path package, directly or through others, is compiled again as well: today `wgpu`
+and `wgpu-core-deps-apple`. Output of every other registry and Git package holds no checkout path, and Cargo's
+own fingerprints keep it right, so that is what passes between checkouts.
 
 **The cache is the checkout's `target`.** In a builder's checkout, `target` is a link to the module's cache.
 Plain `cargo`, `cargo nextest`, every `./dev` command and every tool that builds under `target/` (among them
@@ -1608,10 +1612,11 @@ names the variable, apart from the helper, its suite, Markdown files and the pla
 **One checkout owns a module's cache.** The cache records the checkout that owns it. The owner builds with
 Cargo's ordinary freshness and reuses everything. A builder's turn in another checkout of the module takes the
 cache over, which is the usual case: the next run's new worktree. A takeover removes the old checkout's link,
-so the old checkout builds in a plain `target/` if it is used again, and it leaves no workspace-package output
+so the old checkout builds in a plain `target/` if it is used again, and it leaves no path-package output
 from the old checkout usable in any output folder of the cache: each profile's folder and each separate target
 directory under `target/`, such as `target/v1-game-proving`. A saved worktree that orchestrate resumes has
-files older than the cache's last build, so output left in any one folder would be run as fresh. Third-party output stays. A takeover never
+files older than the cache's last build, so output left in any one folder would be run as fresh. Output of
+registry and Git packages that depend on no path package stays. A takeover never
 happens while Cargo holds a build lock in the cache or a process started from a file in it is still running:
 the second checkout then builds in its own `target/`, as today, and says so. Nothing waits.
 
@@ -1625,8 +1630,9 @@ a worktree leaves the cache and `git clean` cannot reach it. The lead may delete
 while no builder of that module is running: the next attach starts cold.
 
 **What a run reuses.** A turn in the same checkout reuses everything, as it did. A run that starts in a new
-worktree reuses third-party output and compiles the workspace crates once. Those cannot pass between paths
-safely, and sccache keys them by path for the same reason.
+worktree reuses the output of registry and Git packages that depend on no path package, and compiles the path
+packages and their dependents once. Path packages cannot pass between paths safely, and sccache keys them by
+path for the same reason.
 
 ## Interfaces
 

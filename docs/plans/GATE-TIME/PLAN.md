@@ -128,7 +128,7 @@ Route confirmed incidents through the lead. Use the existing archives for the fo
 
 Build first. Read [the design](DESIGN.md#module-build-cache-for-builder-checkouts): the link, the one owner and
 the takeover rule are settled, and the helper's shape, the command's name and how a takeover clears
-workspace-package output are yours. `.gitignore` ignores `**/target/`, which does not match a link, and an
+path-package output are yours. `.gitignore` ignores `**/target/`, which does not match a link, and an
 untracked `target` would send every merge check of an attached checkout to the slow fallback. Set the
 `Build output:` line only after WP34.1 and WP34.2 pass, and tell the lead to fast-forward the main checkout.
 Before that line is set, point `scripts/match_hosting_linux.py` at its checkout's `target/`: it is the one tool
