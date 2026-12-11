@@ -246,7 +246,8 @@ impl Shot {
 
 /// The camera of `shot`, following the animals drawn at `animals`. The flat-floor shots follow
 /// their midpoint on the floor; the ground shots follow it over the course: from the side, from
-/// ahead looking back along the slope, and close on the first animal's feet.
+/// ahead looking back along the slope, close on the first animal's feet from the side slope's
+/// downhill side, and on the first animal as it watches.
 fn camera(shot: Shot, animals: [[f32; 3]; 2]) -> Camera {
     let [a, b] = animals;
     let mid = [
@@ -277,7 +278,7 @@ fn camera(shot: Shot, animals: [[f32; 3]; 2]) -> Camera {
         Shot::Above => floor([0.0, 9.0, 0.9], [0.0, 0.0, 0.0], 42.0),
         Shot::GroundSide => follow(mid, [0.0, 1.5, 7.2], [0.0, 0.55, 0.0], 39.0, 0.6),
         Shot::GroundFront => follow(mid, [4.4, 0.95, 3.0], [-0.2, 0.45, 0.0], 38.0, 1.0),
-        Shot::Feet => follow(a, [1.1, 0.38, 2.9], [0.1, 0.22, 0.0], 34.0, 0.3),
+        Shot::Feet => follow(a, [1.1, 0.38, -2.9], [0.1, 0.22, 0.0], 34.0, 0.3),
         Shot::Watch => follow(a, [2.6, 1.7, 3.4], [0.2, 0.85, 0.0], 40.0, 0.6),
         Shot::Mirror | Shot::Far => fixed_camera(shot),
     }
