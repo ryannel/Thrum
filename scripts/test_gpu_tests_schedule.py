@@ -70,7 +70,7 @@ class GpuTestsScheduleTest(unittest.TestCase):
         self.assertEqual(len(dp_cpu), 0)
         self.assertEqual({case for _, case in dp_gpu}, device_tests.draw_tests(ROOT))
 
-    def test_orchestrate_md_declares_hourly_gpu_and_cpu_partition(self):
+    def test_orchestrate_md_declares_the_gpu_and_cpu_partition(self):
         text = (ROOT / "ORCHESTRATE.md").read_text()
         self.assertIn("**Main-branch check gpu-tests:**", text)
         self.assertIn("./dev gpu-tests --workspace", text)
@@ -88,13 +88,16 @@ class GpuTestsScheduleTest(unittest.TestCase):
 
         gpu = checks["gpu-tests"]
         cpu = checks["workspace-tests"]
-        self.assertEqual(gpu["every_s"], 3600.0)
+        # The cadence is the lead's to tune for load (ORCHESTRATE.md); the device suite and its
+        # complementary CPU partition run on the same one, no longer apart than two hours.
+        self.assertGreater(gpu["every_s"], 0.0)
+        self.assertLessEqual(gpu["every_s"], 7200.0)
         self.assertEqual(gpu["locks"], ["gpu"])
         self.assertGreaterEqual(gpu["timeout_s"], 1800.0)
         self.assertIn("./dev gpu-tests --workspace", gpu["command"])
         self.assertIn("exit 75", gpu["command"])
 
-        self.assertEqual(cpu["every_s"], 3600.0)
+        self.assertEqual(cpu["every_s"], gpu["every_s"])
         self.assertEqual(cpu["locks"], [])
         self.assertEqual(cpu["command"], "./dev check-all")
 
