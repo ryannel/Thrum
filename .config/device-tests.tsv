@@ -1215,6 +1215,7 @@ thrum-npc::it	neighbours::three_d_lists_equal_a_brute_force_search_with_one_work
 thrum-npc::it	neighbours::two_d_lists_equal_a_brute_force_search_and_leave_the_member_out	cpu	workspace	crates/thrum-npc/tests/neighbours.rs
 thrum-npc::it	steering::a_body_stays_inside_its_region	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::a_flyer_stays_in_its_altitude_band_above_a_heightfield	cpu	workspace	crates/thrum-npc/tests/steering.rs
+thrum-npc::it	steering::arrive_settles_from_any_start_under_the_turn_limit	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::arrive_stops_at_its_target_without_passing_it	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::each_limit_binds_and_holds	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::flee_opens_the_distance	cpu	workspace	crates/thrum-npc/tests/steering.rs
@@ -1223,6 +1224,7 @@ thrum-npc::it	steering::keep_apart_turns_away_from_close_neighbours	cpu	workspac
 thrum-npc::it	steering::keep_together_turns_toward_the_neighbours_centre	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::match_heading_turns_toward_the_neighbours_heading	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::seek_closes_on_its_target	cpu	workspace	crates/thrum-npc/tests/steering.rs
+thrum-npc::it	steering::the_limits_hold_for_any_previous_and_wanted_velocity	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::wander_replays_from_its_seed_and_differs_between_entities	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-rain-model	tree::equality::tests::negative_zero_differs_from_zero_as_its_bytes_do	cpu	workspace	crates/thrum-rain-model/src/tree/equality.rs
 thrum-rain-model::it	account::a_puddle_on_ground_that_passes_the_rain_down_does_not_grow	cpu	workspace	crates/thrum-rain-model/tests/account.rs
