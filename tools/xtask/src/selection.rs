@@ -203,7 +203,7 @@ impl Graph {
 
     /// Runs `cargo metadata` in the checkout.
     pub(crate) fn read() -> Result<Self, String> {
-        let output = Command::new(env!("CARGO"))
+        let output = crate::cargo_command()
             .args([
                 "metadata",
                 "--format-version",

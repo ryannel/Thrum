@@ -33,7 +33,7 @@ pub(crate) fn cargo_adapter(args: &[String], messages: &Path) -> TaskResult {
         io::copy(&mut File::open(messages)?, &mut io::stdout().lock())?;
         return Ok(());
     }
-    let mut command = Command::new(env!("CARGO"));
+    let mut command = crate::cargo_command();
     command
         .args(args)
         .env_remove(ADAPTER)
@@ -131,7 +131,7 @@ fn metadata_command(cargo_metadata: &Path, messages: &Path, replay: bool) -> Tas
     else {
         return Err("cargo-nextest disappeared after the version check".into());
     };
-    let mut command = Command::new(path);
+    let mut command = crate::command(path);
     command
         .args([
             "nextest",
@@ -467,7 +467,7 @@ pub(crate) fn run(
     let messages = path.join("live.jsonl");
     let begin = now();
     let host = format!("{}-apple-darwin", std::env::consts::ARCH);
-    let status = Command::new(env!("CARGO"))
+    let status = crate::cargo_command()
         .args([
             "metadata",
             "--locked",

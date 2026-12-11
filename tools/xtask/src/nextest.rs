@@ -333,7 +333,7 @@ pub(crate) fn run_gpu_nextest_env(
 pub(crate) fn build_gpu_nextest(args: &[&str]) -> TaskResult {
     let mut full = vec!["nextest", "run", "--locked", "--offline", "--no-run"];
     full.extend_from_slice(args);
-    let status = Command::new(env!("CARGO"))
+    let status = crate::cargo_command()
         .args(&full)
         .env("CARGO_INCREMENTAL", "0")
         .status()?;
@@ -372,7 +372,7 @@ fn nextest_command(
     }
     full.extend(["--profile", profile, "--retries", "0", "--no-fail-fast"]);
     full.extend_from_slice(args);
-    let mut command = Command::new(env!("CARGO"));
+    let mut command = crate::cargo_command();
     command.args(&full);
     if reuse {
         // These runs execute Cargo's existing inventory but can still start

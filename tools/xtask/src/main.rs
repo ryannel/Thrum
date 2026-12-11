@@ -30,8 +30,24 @@ type TaskResult = Result<(), Box<dyn Error>>;
 /// partition (GATE-TIME WP32). `./dev gpu-tests` covers device cases on main and before review.
 const CPU_ONLY_CHECK_DEFAULT: bool = true;
 
+/// A command that does not inherit the manifest variables `cargo run` gives xtask. A nested Cargo passes
+/// them on, and a build script that tracks one (ring's tracks CARGO_MANIFEST_DIR) would rerun in every new
+/// worktree of a module build cache, with everything built on it (GATE-TIME WP34).
+pub(crate) fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut command = Command::new(program);
+    command
+        .env_remove("CARGO_MANIFEST_DIR")
+        .env_remove("CARGO_MANIFEST_PATH");
+    command
+}
+
+/// Cargo, through [`command`].
+pub(crate) fn cargo_command() -> Command {
+    command(env!("CARGO"))
+}
+
 fn run(program: &str, args: &[&str]) -> TaskResult {
-    let status = Command::new(program).args(args).status()?;
+    let status = command(program).args(args).status()?;
     if !status.success() {
         return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
     }
@@ -39,7 +55,7 @@ fn run(program: &str, args: &[&str]) -> TaskResult {
 }
 
 fn run_cpu_only(program: &str, args: &[&str]) -> TaskResult {
-    let status = Command::new(program)
+    let status = command(program)
         .args(args)
         .env_remove("THRUM_REQUIRE_GPU")
         .env("THRUM_FORBID_GPU", "1")
@@ -450,7 +466,7 @@ fn lint_feature_tests() -> TaskResult {
 }
 
 fn main_tier_cargo() -> Command {
-    let mut command = Command::new(env!("CARGO"));
+    let mut command = cargo_command();
     command
         .env_remove("THRUM_FORBID_GPU")
         .env("THRUM_REQUIRE_GPU", "1")
@@ -553,7 +569,7 @@ fn require_nextest() -> TaskResult {
         "./dev check and ./dev long-tests require cargo-nextest {major}.{minor}.{patch} or newer; \
          install it with `cargo install --locked cargo-nextest`"
     );
-    let found = Command::new(env!("CARGO"))
+    let found = cargo_command()
         .args(["nextest", "--version"])
         .output()
         .ok()
