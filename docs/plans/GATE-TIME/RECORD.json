@@ -21,7 +21,10 @@
       "cost_usd": 0.48016,
       "turns": 1
     },
-    "at": "2026-12-11T16:17:01Z"
+    "at": "2026-12-11T16:17:01Z",
+    "items_owed": [
+      "WP35"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3667,6 +3670,15 @@
           "cost_usd": 12.982822
         }
       }
+    },
+    "WP35": {
+      "definitions": "461d579cb885c10843ea0e4930123291c0a8813ce84e88d5648f136a813edf63",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "[check-failure:722a0ac8b974ee3e] The main branch fails its test command `THRUM_MERGE_VERIFY=1 ./dev check` at efefc00c9d",
+        "at": "2026-12-11T16:54:54Z"
+      }
     }
   },
   "tasks": [
@@ -3829,11 +3841,18 @@
     {
       "task": "Diagnose GATE-TIME WP34. Its last review found something only a planner can settle: Takeover Compiling list holds registry dependents of vendored wgpu crates (WP34.3): The item requires no registry package on the takeover run's Compiling lines, but wgpu and wgpu-core-deps-apple are registry packages that depend on wgpu-core and wgpu-hal, which Cargo.toml patches to path packages under vendor/. The design forbids passing any path package's output between checkouts, and Cargo rebuilds a dependent whenever its dependency is rebuilt, so no implementation that keeps the design can meet the line. Only a planner can restate it, for example: no registry or Git package except those that depend on a path package.. Its reviews, oldest first: .orchestrate/evidence/GATE-TIME/WP34-review.md. What failed in each review: review 1 (2026-12-11): Takeover Compiling list holds registry dependents of vendored wgpu crates (WP34.3), new. A plan you keep ends with `KEEP GATE-TIME WP34: ...`.",
       "at": "2026-12-11T16:15:11Z"
+    },
+    {
+      "task": "[check-failure:722a0ac8b974ee3e] The main branch fails its test command `THRUM_MERGE_VERIFY=1 ./dev check` at efefc00c9d70 on its own, and the script couldn't tell which commit broke it. Find what breaks it, taking what the script measured as evidence rather than a verdict. Plan the fix before the first unfinished work package in the module that owns the code.\nThe check output reported these failing tests:\n- \"FAIL match-proof::it steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link\"\n- \"FAIL thrum-river-model::it closed_forms::a_fast_flow_with_friction_holds_its_made_depth_and_converges\"\n- \"FAIL thrum-river-model::it conformance::the_harness_reports_nothing_for_the_model_and_the_middle_sample_alone_by_points_and_difference\"\n- \"FAIL thrum-river-model::it falls::the_reach_below_carries_the_discharge_of_the_reach_above\"\n- \"FAIL thrum-river-model::it falls::the_river_is_cut_into_reaches_at_its_fall_and_the_lower_reach_can_bank_on_the_rock\"\n- \"FAIL thrum-river-model::it gauge::the_waterline_moves_at_most_a_cell_for_each_centimetre_of_gauge\"\n- \"FAIL thrum-river-model::it samples::a_lake_s_outlet_is_solved_across_its_range_and_its_discharge_follows_the_head\"\n- \"FAIL: test_legacy_capture_cleanup (test_exact_baselines.CaptureTiers.test_legacy_capture_cleanup)\"\nLead notes: every Rust failure is at exactly 10.0x s, the nextest default limit, and the same river-model and match-proof tests also hit 10 s when retried alone (the 9-test rerun), so they are now consistently over the limit, not just under load. thrum-river-model has not changed since 30 Nov, so look at what they share that changed recently (dependencies, test profile, build flags) and measure them on a quiet machine. If they are simply heavy, the fix may be a longer-limit test group rather than code. test_legacy_capture_cleanup failed on a cleanup signal not arriving, which may be load too; judge it separately.",
+      "at": "2026-12-11T16:54:54Z",
+      "work_packages": {
+        "WP35": "461d579cb885c10843ea0e4930123291c0a8813ce84e88d5648f136a813edf63"
+      }
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-11T16:15:11Z"
+    "at": "2026-12-11T16:54:54Z"
   },
   "design_history": [
     {
