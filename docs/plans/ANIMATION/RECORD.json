@@ -10,7 +10,57 @@
   "work_packages": {
     "WP1": {
       "definitions": "c1f69ae9f4e3124368ef0f86dd134b40175f4638f83cd197463928fe8e956be4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "5619d827bb41b2c5db42042f7c847e8a1e896448",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "fail",
+            "WP1.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "A hoof in contact never relocks after a stop and skates in the next turn on the spot",
+              "item": "WP1.7",
+              "repeat": false
+            },
+            {
+              "name": "Hooves skate 5-20 cm in the turn on the spot after a stop, on the Mac",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Hooves skate 5-20 cm in the turn on the spot after a stop, in Chrome",
+              "item": "WP1.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails. Gait choice, stride matching, the walk\u2194trot change, the inertialised transitions, the cooker and the cost record all work, and the walking and trotting animals look good. But planted hooves slip a long way in the turn on the spot: if a hoof is mid-swing when the animal stops, it never locks again while the animal stands. When the next turn on the spot starts, that hoof skates 5\u201325 cm across the floor while its contact says it is down. This happens on the clearing's own fixture and on the footing tests' own rig. It fails WP1.7's statement and question 2 and question 5 of WP1.1 and WP1.2.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 173665,
+            "cached": 6532762,
+            "output": 37852,
+            "cost_usd": 3.452464,
+            "turns": 1
+          },
+          "at": "2026-12-11T03:38:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",

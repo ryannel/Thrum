@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "FAUNA:WP2"
       ],
@@ -15,20 +15,20 @@
           "statement": "Two fixture animals in the clearing stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
           "inspect": "Run the clearing on the Mac with the pace take: two fixture animals on a flat floor that stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot to each side, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed, while the speed is changing, in the arc and in the turn on the spot? 3. Does the change between walk and trot pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground or lifting off it? 5. In the turn on the spot, do the feet step round at the pace the body turns, with none dragged or spun in place? 6. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 7. Are the two animals out of step with each other throughout?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.1.md; .orchestrate/evidence/ANIMATION/WP1/mac-metal/ (67c196257)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.2",
           "statement": "Two fixture animals in the clearing stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot, driven only by the motion the world committed for them, with no pose driver in the example.",
           "inspect": "Run the clearing in hardware Chrome with the pace take: two fixture animals on a flat floor that stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the spot to each side, at different speeds from each other. Inspect T2 fixed and realtime sequences at normal size from the side, from above and in silhouette. 1. Seen whole, do the animals change pace and turn with the weight of the wildlife reference, as one continuous motion? 2. Does every foot on the ground stay where it landed, at each steady speed, while the speed is changing, in the arc and in the turn on the spot? 3. Does the change between walk and trot pass without a pop, a crossed limb or a foot landing twice? 4. In the arc, do the spine and neck bend into the turn and the body lean, with no foot swivelling on the ground or lifting off it? 5. In the turn on the spot, do the feet step round at the pace the body turns, with none dragged or spun in place? 6. From standing to moving and back, does weight shift before the first step and settle after the last, with no snap? 7. Are the two animals out of step with each other throughout?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.2.md; .orchestrate/evidence/ANIMATION/WP1/chrome-webgpu/ (67c196257)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -47,8 +47,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.3-check.txt (9 passed, 67c196257)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -69,8 +69,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.4-check.txt (7 passed, 67c196257)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -90,8 +90,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.5-check.txt (2 passed); .orchestrate/evidence/ANIMATION/WP1/WP1.5-trace.md (67c196257)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.6",
@@ -100,8 +100,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.6-check.txt; .orchestrate/evidence/ANIMATION/WP1/cost/summary.json (67c196257 beside FAUNA at de63d3740)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.7",
@@ -119,10 +119,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.7-check.txt (8 passed); .orchestrate/evidence/ANIMATION/WP1/WP1.7-trace.md (67c196257)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         },
         {
           "id": "WP1.8",
@@ -143,12 +143,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP1/WP1.8-check.txt (8 passed, 67c196257)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "A hoof in contact never relocks after a stop and skates in the next turn on the spot",
+          "item": "WP1.7",
+          "repeat": false
+        },
+        {
+          "name": "Hooves skate 5-20 cm in the turn on the spot after a stop, on the Mac",
+          "item": "WP1.1",
+          "repeat": false
+        },
+        {
+          "name": "Hooves skate 5-20 cm in the turn on the spot after a stop, in Chrome",
+          "item": "WP1.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
