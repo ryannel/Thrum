@@ -11,6 +11,11 @@
 //! it and turns to its normal, the hips lower to keep every target in reach, a four-footed body
 //! pitches and rolls to the ground's plane, and a look target turns the neck and head.
 //!
+//! Each tick also publishes what the game chose for the body (mechanisms 1 and 8): its activity,
+//! which plays the clip the rig maps it to in place of the gait while the body stands, its
+//! stance, which chooses the locomotion set whose gaits play, and its support. A held body, and
+//! one in the air, plays its activity or its idle and advances no gait.
+//!
 //! Everything a body remembers advances once for each published tick. A pose is a pure function
 //! of the last two ticks and the presentation fraction, so a pause holds it and a second run at
 //! another draw cadence shows the same pose at the same tick and fraction. Nothing here writes or
@@ -43,8 +48,45 @@ pub use inertial::TRANSITION_SECONDS;
 pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
 pub use look::{LOOK_HALF_LIFE, LOOK_SIDE_MARGIN};
 pub use sample::loop_poses_evaluated;
+pub(crate) use sample::ONCE_END;
 
-/// An entity's committed transform as one published tick gave it.
+/// A name a rule writes for a body, as a rig names its stances and activities. It is compared
+/// by a hash of the name, so it is a small copyable value a tick can carry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Label(u64);
+
+impl Label {
+    /// The label of `name`.
+    #[must_use]
+    pub const fn new(name: &str) -> Self {
+        // FNV-1a, 64 bits.
+        let bytes = name.as_bytes();
+        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+        let mut i = 0;
+        while i < bytes.len() {
+            hash ^= bytes[i] as u64;
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+            i += 1;
+        }
+        Self(hash)
+    }
+}
+
+/// What holds a body up on a tick (ANIMATION mechanism 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Support {
+    /// It stands or travels on the ground.
+    #[default]
+    Ground,
+    /// It is in the air.
+    Air,
+    /// A rule says it neither stands nor flies: a bird on a perch, a character on a ladder or
+    /// carried.
+    Held,
+}
+
+/// An entity's committed transform as one published tick gave it, with what the game chose for
+/// the body on that tick.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Published {
     /// World position of the entity's origin.
@@ -53,6 +95,12 @@ pub struct Published {
     pub yaw: f32,
     /// What the entity watches, in world space, if anything: its look target.
     pub look: Option<Vec3>,
+    /// What the body is doing, if anything: its activity.
+    pub activity: Option<Label>,
+    /// The body's stance, if any: it chooses the locomotion set whose gaits play.
+    pub stance: Option<Label>,
+    /// What holds the body up.
+    pub support: Support,
 }
 
 impl Published {
@@ -63,7 +111,31 @@ impl Published {
             position,
             yaw,
             look: None,
+            activity: None,
+            stance: None,
+            support: Support::Ground,
         }
+    }
+
+    /// The same transform, doing `activity`.
+    #[must_use]
+    pub const fn doing(mut self, activity: Option<Label>) -> Self {
+        self.activity = activity;
+        self
+    }
+
+    /// The same transform, in `stance`.
+    #[must_use]
+    pub const fn in_stance(mut self, stance: Option<Label>) -> Self {
+        self.stance = stance;
+        self
+    }
+
+    /// The same transform, held up by `support`.
+    #[must_use]
+    pub const fn supported(mut self, support: Support) -> Self {
+        self.support = support;
+        self
     }
 
     /// The same transform, watching `target`.
@@ -100,7 +172,7 @@ impl Published {
         Self {
             position: self.position.lerp(to.position, alpha),
             yaw: self.yaw + wrap(to.yaw - self.yaw) * alpha,
-            look: to.look,
+            ..to
         }
     }
 }
@@ -121,6 +193,8 @@ pub struct Locomotion {
     reach: f32,
     landings: Vec<Vec3>,
     hinges: Vec<Vec3>,
+    stances: Vec<Label>,
+    activities: Vec<Label>,
 }
 
 /// Phases each loop is sampled at to find where its feet meet the ground.
@@ -149,7 +223,21 @@ impl Locomotion {
             reach: 0.0,
             landings: Vec::new(),
             hinges: Vec::new(),
+            stances: Vec::new(),
+            activities: Vec::new(),
         };
+        locomotion.stances = locomotion
+            .set
+            .stances()
+            .iter()
+            .map(|s| Label::new(s.name()))
+            .collect();
+        locomotion.activities = locomotion
+            .set
+            .activities()
+            .iter()
+            .map(|a| Label::new(a.name()))
+            .collect();
         locomotion.grounds = locomotion.find_grounds();
         locomotion.hinges = locomotion.find_hinges();
         locomotion.stance = locomotion.find_stance();
@@ -278,6 +366,21 @@ impl Locomotion {
     #[must_use]
     pub fn grounds(&self) -> &[f32] {
         &self.grounds
+    }
+
+    /// The locomotion set `stance` chooses: the stance's own when the rig names it, otherwise
+    /// the default set, 0.
+    #[must_use]
+    pub fn set_for(&self, stance: Option<Label>) -> usize {
+        stance
+            .and_then(|s| self.stances.iter().position(|&l| l == s))
+            .map_or(0, |n| n + 1)
+    }
+
+    /// The activity the rig maps `activity` to, by its index, if it names it.
+    #[must_use]
+    pub fn activity_for(&self, activity: Option<Label>) -> Option<usize> {
+        activity.and_then(|a| self.activities.iter().position(|&l| l == a))
     }
 
     /// The set.

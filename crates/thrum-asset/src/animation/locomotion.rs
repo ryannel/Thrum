@@ -1,6 +1,7 @@
 //! The cooked locomotion set: one skeleton's idle, travelling gaits and turns on the spot, with
 //! what the cooker derived from each loop, and the legs, bending joints and look chain its body
-//! names.
+//! names. A rig's set may also hold further sets of gaits, each under a named stance, and clips
+//! mapped to named activities, played as a loop or once (ANIMATION mechanism 8).
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
@@ -23,6 +24,8 @@ pub const MAX_BEND_LIMIT: f32 = std::f32::consts::FRAC_PI_2;
 pub const MAX_LOOK_LIMIT: f32 = std::f32::consts::FRAC_PI_2;
 /// Most joints a look chain may name.
 pub const MAX_LOOK_JOINTS: usize = 8;
+/// A stored loop index that names no loop.
+pub const NO_LOOP: u32 = u32::MAX;
 
 /// What a loop of the set is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +36,19 @@ pub enum LoopRole {
     Travel,
     /// Advanced by achieved heading over its turn angle.
     Turn,
+    /// An activity's clip, played as a loop by committed game time from the tick it started.
+    Activity,
+    /// An activity's clip played once by committed game time from the tick it started: its last
+    /// frame is its end, and it does not wrap.
+    Once,
+}
+
+impl LoopRole {
+    /// Whether this is an activity's clip, played as a loop or once.
+    #[must_use]
+    pub fn is_activity(self) -> bool {
+        matches!(self, Self::Activity | Self::Once)
+    }
 }
 
 /// One loop of the set and what the cooker found in it.
@@ -41,7 +57,8 @@ pub enum LoopRole {
 pub struct LoopRecord {
     /// Name as authored, zero padded.
     pub name: [u8; NAME_BYTES],
-    /// 0 idle, 1 travelling gait, 2 turn on the spot.
+    /// 0 idle, 1 travelling gait, 2 turn on the spot, 3 an activity's clip played as a loop, 4
+    /// an activity's clip played once.
     pub role: u32,
     /// Evenly spaced frames in the cycle. The cycle wraps from the last to the first.
     pub frames: u32,
@@ -66,6 +83,8 @@ impl LoopRecord {
         match self.role {
             1 => LoopRole::Travel,
             2 => LoopRole::Turn,
+            3 => LoopRole::Activity,
+            4 => LoopRole::Once,
             _ => LoopRole::Idle,
         }
     }
@@ -187,6 +206,64 @@ pub struct LookJoint {
     pub limit: f32,
 }
 
+/// Where one loop belongs in a rig: the locomotion set it is a gait of, and for a clip played
+/// once, the clip that follows it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
+pub struct LoopLink {
+    /// The locomotion set: 0 the default, `n` the set of the `n`th stance. Zero for an
+    /// activity's clip, which belongs to no set.
+    pub set: u32,
+    /// The loop that follows this clip played once, or [`NO_LOOP`].
+    pub then: u32,
+}
+
+impl Default for LoopLink {
+    fn default() -> Self {
+        Self {
+            set: 0,
+            then: NO_LOOP,
+        }
+    }
+}
+
+/// A named stance and the idle of its locomotion set. Its set's gaits and turns are the loops
+/// whose [`LoopLink::set`] names it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct StanceRecord {
+    /// Name as authored, zero padded.
+    pub name: [u8; NAME_BYTES],
+    /// The set's idle loop, or [`NO_LOOP`].
+    pub idle: u32,
+}
+
+impl StanceRecord {
+    /// The authored name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        name(&self.name)
+    }
+}
+
+/// A named activity and the loop of the clip it plays.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct ActivityRecord {
+    /// Name as authored, zero padded.
+    pub name: [u8; NAME_BYTES],
+    /// The activity's clip: a loop whose role is [`LoopRole::Activity`] or [`LoopRole::Once`].
+    pub clip: u32,
+}
+
+impl ActivityRecord {
+    /// The authored name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        name(&self.name)
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct Meta {
@@ -229,8 +306,9 @@ pub struct LocomotionParts {
     pub poses: Vec<JointTransform>,
     /// For each loop, one contact for each leg in leg order.
     pub contacts: Vec<Contact>,
-    /// For each ordered pair of travelling gaits (in loop order, skipping equal pairs), the
-    /// matching phase of the second for [`MATCH_SAMPLES`] evenly spaced phases of the first.
+    /// For each ordered pair of travelling gaits of every set (in loop order, skipping equal
+    /// pairs), the matching phase of the second for [`MATCH_SAMPLES`] evenly spaced phases of the
+    /// first.
     pub matching: Vec<f32>,
     /// Named feet.
     pub legs: Vec<Leg>,
@@ -239,6 +317,12 @@ pub struct LocomotionParts {
     /// The look chain, a parent-to-child run from the neck to the head. Empty when the skeleton
     /// names none.
     pub look: Vec<LookJoint>,
+    /// One link for each loop, or none when every loop is a gait of the default set.
+    pub links: Vec<LoopLink>,
+    /// The named stances, the `n`th naming set `n`.
+    pub stances: Vec<StanceRecord>,
+    /// The named activities.
+    pub activities: Vec<ActivityRecord>,
 }
 
 /// An admitted locomotion set.
@@ -255,6 +339,18 @@ pub struct LocomotionSet {
     legs: Range<usize>,
     bends: Range<usize>,
     look: Option<Range<usize>>,
+    links: Vec<LoopLink>,
+    stances: Option<Range<usize>>,
+    activities: Option<Range<usize>>,
+    /// Each set's idle and travelling gaits, slowest first; the default set first.
+    sets: Vec<SetLoops>,
+    /// Every travelling gait of every set, in loop order: the matching table's order.
+    travel: Vec<usize>,
+}
+
+#[derive(Debug, Default)]
+struct SetLoops {
+    idle: Option<usize>,
     travel: Vec<usize>,
 }
 
@@ -276,6 +372,9 @@ impl LocomotionSet {
         let legs = c.slice::<Leg>(*b"LEGS")?;
         let bends = c.slice::<Bend>(*b"BEND")?;
         let look = c.slice_or_empty::<LookJoint>(*b"LOOK")?;
+        let links = c.slice_or_empty::<LoopLink>(*b"LINK")?;
+        let stances = c.slice_or_empty::<StanceRecord>(*b"STAN")?;
+        let activities = c.slice_or_empty::<ActivityRecord>(*b"ACTV")?;
         if !(1..=MAX_JOINTS).contains(&joints)
             || loops.is_empty()
             || loops.len() != meta.loops as usize
@@ -298,7 +397,7 @@ impl LocomotionSet {
                 || end > poses.len()
                 || !(l.duration.is_finite() && l.duration > 0.0)
                 || !l.cover.is_finite()
-                || (l.role() != LoopRole::Idle && l.cover <= 0.0)
+                || (matches!(l.role(), LoopRole::Travel | LoopRole::Turn) && l.cover <= 0.0)
                 || !(l.band_low.is_finite() && l.band_high.is_finite() && l.band_low <= l.band_high)
             {
                 return Err(bad("locomotion loop"));
@@ -313,6 +412,12 @@ impl LocomotionSet {
         {
             return Err(bad("locomotion contacts"));
         }
+        let links: Vec<LoopLink> = if links.is_empty() {
+            vec![LoopLink::default(); loops.len()]
+        } else {
+            links.to_vec()
+        };
+        let sets = Self::check_rig(meta.idle, loops, &links, stances, activities)?;
         let travel: Vec<usize> = loops
             .iter()
             .enumerate()
@@ -357,6 +462,8 @@ impl LocomotionSet {
         ];
         let [loops, poses, contacts, matching, legs, bends] = ranges;
         let look = c.range_or_empty::<LookJoint>(*b"LOOK")?;
+        let stances = c.range_or_empty::<StanceRecord>(*b"STAN")?;
+        let activities = c.range_or_empty::<ActivityRecord>(*b"ACTV")?;
         Ok(Self {
             bytes,
             binding,
@@ -369,8 +476,78 @@ impl LocomotionSet {
             legs,
             bends,
             look,
+            links,
+            stances,
+            activities,
+            sets,
             travel,
         })
+    }
+
+    /// Check the rig's links, stances and activities against its loops, and list each set's
+    /// idle and travelling gaits.
+    fn check_rig(
+        idle: u32,
+        loops: &[LoopRecord],
+        links: &[LoopLink],
+        stances: &[StanceRecord],
+        activities: &[ActivityRecord],
+    ) -> Result<Vec<SetLoops>, AssetError> {
+        let bad = AssetError::Malformed;
+        if links.len() != loops.len() {
+            return Err(bad("locomotion links"));
+        }
+        let mut sets: Vec<SetLoops> = (0..=stances.len()).map(|_| SetLoops::default()).collect();
+        sets[0].idle = (idle != NO_LOOP).then_some(idle as usize);
+        for (i, (l, link)) in loops.iter().zip(links).enumerate() {
+            let set = sets
+                .get_mut(link.set as usize)
+                .ok_or(bad("locomotion link set"))?;
+            if l.role().is_activity() && link.set != 0 {
+                return Err(bad("locomotion link set"));
+            }
+            if link.then != NO_LOOP
+                && (l.role() != LoopRole::Once
+                    || loops
+                        .get(link.then as usize)
+                        .is_none_or(|t| !t.role().is_activity()))
+            {
+                return Err(bad("locomotion following clip"));
+            }
+            if l.role() == LoopRole::Travel {
+                set.travel.push(i);
+            }
+        }
+        for (n, stance) in stances.iter().enumerate() {
+            if stance.idle != NO_LOOP {
+                let index = stance.idle as usize;
+                if loops.get(index).is_none_or(|l| l.role() != LoopRole::Idle)
+                    || links[index].set as usize != n + 1
+                {
+                    return Err(bad("locomotion stance idle"));
+                }
+                sets[n + 1].idle = Some(index);
+            }
+        }
+        if sets[0].idle.is_some_and(|i| links[i].set != 0) {
+            return Err(bad("locomotion idle"));
+        }
+        if activities.iter().any(|a| {
+            loops
+                .get(a.clip as usize)
+                .is_none_or(|l| !l.role().is_activity())
+        }) {
+            return Err(bad("locomotion activity clip"));
+        }
+        let mut names = std::collections::HashSet::new();
+        if !stances.iter().all(|s| names.insert(s.name)) {
+            return Err(bad("locomotion stance named twice"));
+        }
+        names.clear();
+        if !activities.iter().all(|a| names.insert(a.name)) {
+            return Err(bad("locomotion activity named twice"));
+        }
+        Ok(sets)
     }
 
     /// Lay `parts` out as a locomotion set container. The cooker writes sets this way, and a
@@ -396,6 +573,9 @@ impl LocomotionSet {
                 section(*b"LEGS", &parts.legs),
                 section(*b"BEND", &parts.bends),
                 section(*b"LOOK", &parts.look),
+                section(*b"LINK", &parts.links),
+                section(*b"STAN", &parts.stances),
+                section(*b"ACTV", &parts.activities),
             ],
         )
     }
@@ -435,18 +615,87 @@ impl LocomotionSet {
         self.idle
     }
 
-    /// Indices of the travelling gaits, in authored order, slowest first.
+    /// Indices of the default set's travelling gaits, slowest first.
     #[must_use]
     pub fn travel(&self) -> &[usize] {
-        &self.travel
+        &self.sets[0].travel
     }
 
-    /// The turn on the spot to `side` (+1 left, -1 right), if the set has one.
+    /// The turn on the spot to `side` (+1 left, -1 right) of the default set, if it has one.
     #[must_use]
     pub fn turn(&self, side: f32) -> Option<usize> {
-        self.loops()
+        self.turn_in(0, side)
+    }
+
+    /// How many locomotion sets the rig has: the default and one for each stance.
+    #[must_use]
+    pub fn set_count(&self) -> usize {
+        self.sets.len()
+    }
+
+    /// The idle of set `set`, if it has one.
+    #[must_use]
+    pub fn idle_in(&self, set: usize) -> Option<usize> {
+        self.sets.get(set).and_then(|s| s.idle)
+    }
+
+    /// Indices of set `set`'s travelling gaits, slowest first.
+    #[must_use]
+    pub fn travel_in(&self, set: usize) -> &[usize] {
+        self.sets.get(set).map_or(&[], |s| &s.travel)
+    }
+
+    /// Set `set`'s turn on the spot to `side` (+1 left, -1 right), if it has one.
+    #[must_use]
+    pub fn turn_in(&self, set: usize, side: f32) -> Option<usize> {
+        self.loops().iter().zip(&self.links).position(|(l, link)| {
+            l.role() == LoopRole::Turn && link.set as usize == set && l.side * side > 0.0
+        })
+    }
+
+    /// The set loop `index` is a gait of: 0 for the default set and for an activity's clip.
+    #[must_use]
+    pub fn set_of(&self, index: usize) -> usize {
+        self.links.get(index).map_or(0, |l| l.set as usize)
+    }
+
+    /// The clip that follows loop `index`, played once, when it ends, if any.
+    #[must_use]
+    pub fn follows(&self, index: usize) -> Option<usize> {
+        self.links
+            .get(index)
+            .and_then(|l| (l.then != NO_LOOP).then_some(l.then as usize))
+    }
+
+    /// The named stances; the `n`th names set `n + 1`.
+    #[must_use]
+    pub fn stances(&self) -> &[StanceRecord] {
+        self.stances
+            .clone()
+            .map_or(&[], |range| bytemuck::cast_slice(&self.bytes[range]))
+    }
+
+    /// The set of the stance named `name`, if the rig names it.
+    #[must_use]
+    pub fn stance(&self, name: &str) -> Option<usize> {
+        self.stances()
             .iter()
-            .position(|l| l.role() == LoopRole::Turn && l.side * side > 0.0)
+            .position(|s| s.name() == name)
+            .map(|n| n + 1)
+    }
+
+    /// The named activities.
+    #[must_use]
+    pub fn activities(&self) -> &[ActivityRecord] {
+        self.activities
+            .clone()
+            .map_or(&[], |range| bytemuck::cast_slice(&self.bytes[range]))
+    }
+
+    /// The activity named `name`, if the rig names it.
+    #[must_use]
+    pub fn activity(&self, name: &str) -> Option<usize> {
+        self.activities().iter().position(|a| a.name() == name)
     }
 
     /// Frames of loop `index`, each a full palette of local transforms.
@@ -485,8 +734,8 @@ impl LocomotionSet {
             .map_or(&[], |range| bytemuck::cast_slice(&self.bytes[range]))
     }
 
-    /// The phase of travelling gait `to` matching `phase` of travelling gait `from`, or `None`
-    /// when either is not a travelling gait or they are the same.
+    /// The phase of travelling gait `to` matching `phase` of travelling gait `from`, of the same
+    /// set or another, or `None` when either is not a travelling gait or they are the same.
     #[must_use]
     #[expect(
         clippy::cast_possible_truncation,

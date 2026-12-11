@@ -369,6 +369,7 @@ pub(crate) fn parts() -> (Vec<Joint>, LocomotionParts) {
             },
         ],
         look: look_chain(),
+        ..LocomotionParts::default()
     };
     (joints, parts)
 }

@@ -649,9 +649,9 @@ mod locomotion;
 mod reach;
 
 pub use locomotion::{
-    Bend, Contact, LOCOMOTION_MAGIC, Leg, LocomotionParts, LocomotionSet, LookJoint, LoopRecord,
-    LoopRole, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, NAME_BYTES,
-    pack_name,
+    ActivityRecord, Bend, Contact, LOCOMOTION_MAGIC, Leg, LocomotionParts, LocomotionSet,
+    LookJoint, LoopLink, LoopRecord, LoopRole, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET,
+    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, NAME_BYTES, NO_LOOP, StanceRecord, pack_name,
 };
 
 pub use reach::{LimbReach, MAX_BODY_DROP, MAX_REACH_CORRECTION, MAX_REACHES};

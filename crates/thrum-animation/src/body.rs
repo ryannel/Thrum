@@ -7,7 +7,9 @@ use thrum_asset::animation::{LoopRole, MAX_FEET};
 
 use crate::ground::{self, GroundHit, Shared};
 use crate::inertial::{Decay, Transition};
-use crate::{Ground, Locomotion, Pose, Published, leg, look, sample::sample, wrap};
+use crate::{
+    Ground, Locomotion, ONCE_END, Pose, Published, Support, leg, look, sample::sample, wrap,
+};
 
 /// Above this share of a gait's band edge, the faster gait takes over; below the same share
 /// under the slower edge, the slower one does. The gap keeps a speed held on an edge from
@@ -159,11 +161,29 @@ struct Fit {
     normals: [Vec3; MAX_FEET],
 }
 
+/// An activity a body is doing: the clip of it that plays and the tick that clip took the
+/// gait's place or followed the one before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Doing {
+    /// The rig's activity.
+    activity: usize,
+    /// The loop of the clip playing: the activity's own, or a clip that follows one played once.
+    clip: usize,
+    /// The tick the clip started at.
+    start: u64,
+    /// A clip played once with none to follow has ended, and the idle has taken its place.
+    ended: bool,
+}
+
 /// What a body remembers at one published tick.
 #[derive(Clone, Debug)]
 struct Snapshot {
     tick: u64,
     at: Published,
+    /// The locomotion set the body's stance chose.
+    set: usize,
+    /// The activity the body is doing, while it stands.
+    doing: Option<Doing>,
     playing: usize,
     /// Cycle phase of `playing`, unwrapped within this tick's interval.
     phase: f32,
@@ -236,10 +256,20 @@ impl Body {
     ) -> Self {
         let offset = entity_offset(entity);
         let set = locomotion.set();
-        let playing = set
-            .idle()
+        let set_index = locomotion.set_for(at.stance);
+        let doing = locomotion.activity_for(at.activity).map(|activity| Doing {
+            activity,
+            clip: set.activities()[activity].clip as usize,
+            start: tick,
+            ended: false,
+        });
+        let gait = set
+            .idle_in(set_index)
+            .or_else(|| set.travel_in(set_index).first().copied())
+            .or_else(|| set.idle())
             .or_else(|| set.travel().first().copied())
             .unwrap_or(0);
+        let playing = doing.map_or(gait, |d| d.clip);
         let mut body = Self {
             dt,
             offset,
@@ -249,6 +279,8 @@ impl Body {
             previous: Snapshot {
                 tick,
                 at,
+                set: set_index,
+                doing,
                 playing,
                 phase: 0.0,
                 reached: 0.0,
@@ -263,6 +295,8 @@ impl Body {
             current: Snapshot {
                 tick,
                 at,
+                set: set_index,
+                doing,
                 playing,
                 phase: 0.0,
                 reached: 0.0,
@@ -277,7 +311,11 @@ impl Body {
             scratch: Default::default(),
             ground: ground.map(Shared),
         };
-        let phase = body.idle_phase(locomotion, playing, tick);
+        let phase = if doing.is_some() {
+            0.0
+        } else {
+            body.idle_phase(locomotion, playing, tick)
+        };
         body.current.phase = phase;
         body.current.reached = phase;
         (body.current.feet, body.current.fit) = body.plant(locomotion, &body.current.clone());
@@ -297,10 +335,27 @@ impl Body {
         self.current.playing
     }
 
-    /// The playing loop's cycle phase at the current tick, in `[0, 1)`.
+    /// The playing loop's cycle phase at the current tick, in `[0, 1)`. A clip played once
+    /// runs from 0 at its start to just short of 1 at its end.
     #[must_use]
     pub fn phase(&self) -> f32 {
         self.current.phase.rem_euclid(1.0)
+    }
+
+    /// The locomotion set the body's stance chose at the current tick.
+    #[must_use]
+    pub fn set(&self) -> usize {
+        self.current.set
+    }
+
+    /// The rig's activity whose clip plays at the current tick, if one does: a clip played once
+    /// with none to follow plays no longer once it has ended.
+    #[must_use]
+    pub fn activity(&self) -> Option<usize> {
+        self.current
+            .doing
+            .filter(|d| !d.ended)
+            .map(|d| d.activity)
     }
 
     /// Whether a change is still decaying at the current tick.
@@ -391,66 +446,141 @@ impl Body {
     fn advance_of(&self, locomotion: &Locomotion, index: usize, distance: f32, turn: f32) -> f32 {
         let l = locomotion.set().loops()[index];
         match l.role() {
-            LoopRole::Idle => self.dt / l.duration,
+            LoopRole::Idle | LoopRole::Activity | LoopRole::Once => self.dt / l.duration,
             LoopRole::Travel => distance / (l.cover * self.scale),
             LoopRole::Turn => turn.abs() / l.cover,
         }
     }
 
-    /// What plays at the next tick, from what plays now and this tick's achieved motion.
-    fn choose(&self, locomotion: &Locomotion, playing: usize, speed: f32, rate: f32) -> usize {
+    /// The gait of set `set_index` that plays at the next tick, from what plays now and this
+    /// tick's achieved motion. What plays now may be another set's gait, after a change of
+    /// stance, or an activity's clip.
+    fn choose(
+        &self,
+        locomotion: &Locomotion,
+        set_index: usize,
+        playing: usize,
+        speed: f32,
+        rate: f32,
+    ) -> usize {
         let set = locomotion.set();
         let loops = set.loops();
-        let travel = set.travel();
+        let travel = set.travel_in(set_index);
         let Some(&slowest) = travel.first() else {
-            return playing;
+            return Self::standing(locomotion, set_index, playing, rate);
         };
         let low = loops[slowest].band_low * self.scale;
-        match loops[playing].role() {
-            LoopRole::Travel => {
-                if speed < low * START_SHARE * 0.5 {
-                    return Self::standing(locomotion, playing, rate);
-                }
-                let position = travel.iter().position(|&i| i == playing).unwrap_or(0);
-                let l = loops[playing];
-                if speed > l.band_high * self.scale * (1.0 + HYSTERESIS)
-                    && let Some(&faster) = travel.get(position + 1)
-                {
-                    return faster;
-                }
-                if position > 0 && speed < l.band_low * self.scale * (1.0 - HYSTERESIS) {
-                    return travel[position - 1];
-                }
-                playing
+        let role = loops[playing].role();
+        let own = !role.is_activity() && set.set_of(playing) == set_index;
+        // The gait whose band holds this speed, or the fastest.
+        let starting = || {
+            travel
+                .iter()
+                .copied()
+                .find(|&i| speed <= loops[i].band_high * self.scale)
+                .unwrap_or(*travel.last().unwrap_or(&slowest))
+        };
+        if role == LoopRole::Travel {
+            if speed < low * START_SHARE * 0.5 {
+                return Self::standing(locomotion, set_index, playing, rate);
             }
-            LoopRole::Idle | LoopRole::Turn => {
-                if speed > low * START_SHARE {
-                    // Start the gait whose band holds this speed.
-                    return travel
-                        .iter()
-                        .copied()
-                        .find(|&i| speed <= loops[i].band_high * self.scale)
-                        .unwrap_or(*travel.last().unwrap_or(&slowest));
-                }
-                Self::standing(locomotion, playing, rate)
+            let Some(position) = travel.iter().position(|&i| i == playing).filter(|_| own) else {
+                return starting();
+            };
+            let l = loops[playing];
+            if speed > l.band_high * self.scale * (1.0 + HYSTERESIS)
+                && let Some(&faster) = travel.get(position + 1)
+            {
+                return faster;
             }
+            if position > 0 && speed < l.band_low * self.scale * (1.0 - HYSTERESIS) {
+                return travel[position - 1];
+            }
+            return playing;
         }
+        if speed > low * START_SHARE {
+            return starting();
+        }
+        Self::standing(locomotion, set_index, playing, rate)
     }
 
-    fn standing(locomotion: &Locomotion, playing: usize, rate: f32) -> usize {
+    /// What set `set_index` plays while the body stands: a turn on the spot while it turns,
+    /// otherwise the idle.
+    fn standing(locomotion: &Locomotion, set_index: usize, playing: usize, rate: f32) -> usize {
         let set = locomotion.set();
-        let turning = set.loops()[playing].role() == LoopRole::Turn;
+        let turning = set.loops()[playing].role() == LoopRole::Turn
+            && set.set_of(playing) == set_index;
         let threshold = if turning {
             TURN_START / 3.0
         } else {
             TURN_START
         };
         if rate.abs() > threshold
-            && let Some(turn) = set.turn(rate.signum())
+            && let Some(turn) = set.turn_in(set_index, rate.signum())
         {
             return turn;
         }
-        set.idle().unwrap_or(playing)
+        set.idle_in(set_index)
+            .or_else(|| set.travel_in(set_index).first().copied())
+            .unwrap_or(playing)
+    }
+
+    /// The activity `activity` at `tick`, carried on from `now` when it is the same one: a clip
+    /// played once that has reached its end gives way to the clip that follows it, from the tick
+    /// it ends, or, with none to follow, to the idle.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a clip's length in ticks is small and positive"
+    )]
+    fn doing(
+        &self,
+        locomotion: &Locomotion,
+        now: Option<Doing>,
+        activity: usize,
+        tick: u64,
+    ) -> Doing {
+        let set = locomotion.set();
+        let mut doing = match now {
+            Some(d) if d.activity == activity => d,
+            _ => Doing {
+                activity,
+                clip: set.activities()[activity].clip as usize,
+                start: tick,
+                ended: false,
+            },
+        };
+        while !doing.ended && set.loops()[doing.clip].role() == LoopRole::Once {
+            // The first tick at which the clip's time has reached its length.
+            let length = set.loops()[doing.clip].duration / self.dt;
+            let end = doing.start + ((length - 1e-3).ceil() as u64).max(1);
+            if tick < end {
+                break;
+            }
+            match set.follows(doing.clip) {
+                Some(next) => {
+                    doing.clip = next;
+                    doing.start = end;
+                }
+                None => doing.ended = true,
+            }
+        }
+        doing
+    }
+
+    /// The phase of activity clip `doing` at `tick`, by committed game time from its start.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "tick counts within one clip are small"
+    )]
+    fn clip_phase(&self, locomotion: &Locomotion, doing: Doing, tick: u64) -> f32 {
+        let l = locomotion.set().loops()[doing.clip];
+        let phase = tick.saturating_sub(doing.start) as f32 * self.dt / l.duration;
+        if l.role() == LoopRole::Once {
+            phase.min(ONCE_END)
+        } else {
+            phase.rem_euclid(1.0)
+        }
     }
 
     /// Advance by one published tick to `next`.
@@ -458,32 +588,58 @@ impl Body {
         let set = locomotion.set();
         let now = self.current.clone();
         let tick = now.tick + 1;
+        // A held body, and one in the air, advances no gait whatever distance it achieves.
+        let grounded = next.support == Support::Ground;
         let step = next.position - now.at.position;
-        let distance = Vec3::new(step.x, 0.0, step.z).length();
-        let turn = wrap(next.yaw - now.at.yaw);
+        let (distance, turn) = if grounded {
+            (
+                Vec3::new(step.x, 0.0, step.z).length(),
+                wrap(next.yaw - now.at.yaw),
+            )
+        } else {
+            (0.0, 0.0)
+        };
         let speed = distance / self.dt;
         let rate = turn / self.dt;
         let reached = now.phase + self.advance_of(locomotion, now.playing, distance, turn);
         let pace = now.pace.step(speed, self.dt, PACE_HALF_LIFE);
         let swing = now.swing.step(rate, self.dt, PACE_HALF_LIFE);
-        let playing = self.choose(locomotion, now.playing, pace.value, swing.value);
+        let set_index = locomotion.set_for(next.stance);
+        let gait = self.choose(locomotion, set_index, now.playing, pace.value, swing.value);
+        // An activity takes the gait's place while the body stands; a body that starts to travel
+        // or turn plays its gait from that tick, and one given an activity while it travels
+        // starts the clip when it stands.
+        let stands = !grounded || set.loops()[gait].role() == LoopRole::Idle;
+        let doing = locomotion
+            .activity_for(next.activity)
+            .filter(|_| stands)
+            .map(|activity| self.doing(locomotion, now.doing, activity, tick));
+        let clip = doing.filter(|d| !d.ended);
+        let gait = if grounded {
+            gait
+        } else {
+            set.idle_in(set_index).unwrap_or(gait)
+        };
+        let playing = clip.map_or(gait, |d| d.clip);
         let mut transition = now
             .transition
             .clone()
             .filter(|t| !Transition::finished(self.ticks_since(t.start, tick, 0.0)));
-        let phase = if playing == now.playing {
-            if set.loops()[playing].role() == LoopRole::Idle {
-                self.idle_phase(locomotion, playing, tick)
-            } else {
-                reached.rem_euclid(1.0)
+        let started = |d: Option<Doing>| d.filter(|d| !d.ended).map(|d| d.start);
+        let phase = if playing == now.playing && started(clip) == started(now.doing) {
+            match (set.loops()[playing].role(), clip) {
+                (_, Some(d)) => self.clip_phase(locomotion, d, tick),
+                (LoopRole::Idle, None) => self.idle_phase(locomotion, playing, tick),
+                _ => reached.rem_euclid(1.0),
             }
         } else {
-            let phase = match set.loops()[playing].role() {
-                LoopRole::Idle => self.idle_phase(locomotion, playing, tick),
-                LoopRole::Travel => set
+            let phase = match (set.loops()[playing].role(), clip) {
+                (_, Some(d)) => self.clip_phase(locomotion, d, tick),
+                (LoopRole::Travel, None) => set
                     .matching_phase(now.playing, playing, reached)
                     .unwrap_or(self.offset),
-                LoopRole::Turn => self.offset,
+                (LoopRole::Idle, None) => self.idle_phase(locomotion, playing, tick),
+                _ => self.offset,
             };
             // Record the difference between the pose shown at this tick and the new loop's.
             // Each rate is measured over the last part of a tick, so it is the rate shown at
@@ -523,6 +679,8 @@ impl Body {
         let mut snapshot = Snapshot {
             tick,
             at: next,
+            set: set_index,
+            doing,
             playing,
             phase,
             reached,
@@ -585,7 +743,8 @@ impl Body {
             clip_feet[i] = (pose.model_position(foot), pose.model_rotation(foot));
         }
         let mut fit = at.fit;
-        let exact = if let Some(ground) = self.ground.clone() {
+        let grounded = at.at.support == Support::Ground;
+        let exact = if let Some(ground) = self.ground.clone().filter(|_| grounded) {
             self.fit(
                 locomotion, &ground, at, &mut pose, &clip_feet, &heights, &mut fit,
             )
@@ -593,9 +752,25 @@ impl Body {
             [None; MAX_FEET]
         };
         self.watch(locomotion, at, &pose, &mut fit);
+        if at.at.support != Support::Ground {
+            // Nothing holds a held body's feet, and the ground under it says nothing of them.
+            let fit = Fit {
+                look_yaw: fit.look_yaw,
+                look_pitch: fit.look_pitch,
+                ..Fit::default()
+            };
+            self.scratch[0] = pose;
+            return ([Foot::default(); MAX_FEET], fit);
+        }
         let mut feet = at.feet;
         let mut landed = [None; MAX_FEET];
         let changed = self.current.playing != at.playing;
+        // Where the loop played before reached at this tick: a clip played once stops at its end.
+        let shown_phase = if set.loops()[self.current.playing].role() == LoopRole::Once {
+            at.reached.min(ONCE_END)
+        } else {
+            at.reached
+        };
         for (i, l) in set.legs().iter().enumerate() {
             let (leaned, clip_model_rotation) = clip_feet[i];
             let flat = world
@@ -612,7 +787,7 @@ impl Body {
             let clip_rotation = turn * world_rotation * clip_model_rotation;
             let down = set.contact(at.playing, i).down(at.phase);
             let state = &mut feet[i];
-            if changed && down && !set.contact(self.current.playing, i).down(at.reached) {
+            if changed && down && !set.contact(self.current.playing, i).down(shown_phase) {
                 state.wait = true;
             }
             let clip_rate = state
@@ -1022,7 +1197,7 @@ impl Body {
             let foot = l.foot() as usize;
             clip_feet[i] = (pose.model_position(foot), pose.model_rotation(foot));
         }
-        let grounded = self.ground.is_some();
+        let grounded = self.ground.is_some() && from.at.support == Support::Ground;
         let mut fitted = false;
         if grounded {
             let (a, b) = (&from.fit, &to.fit);

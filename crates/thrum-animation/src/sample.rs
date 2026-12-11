@@ -1,7 +1,13 @@
 //! Sampling one loop of the set at a cycle phase.
 use glam::{Quat, Vec3};
 
+use thrum_asset::animation::LoopRole;
+
 use crate::{Locomotion, Pose};
+
+/// The last phase a clip played once is shown at: just short of one, so a phase that wraps
+/// still names its end.
+pub(crate) const ONCE_END: f32 = 1.0 - 1e-6;
 
 thread_local! {
     static SAMPLED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -14,7 +20,8 @@ pub fn loop_poses_evaluated() -> u64 {
 }
 
 /// Write loop `index` at cycle `phase` into `pose`'s local transforms. Frames are evenly spaced
-/// over the cycle and the last wraps to the first.
+/// over the cycle and the last wraps to the first. A clip played once does not wrap: its frames
+/// run from its start to its end, and a phase outside them shows the nearer.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -28,9 +35,18 @@ pub(crate) fn sample(locomotion: &Locomotion, index: usize, phase: f32, pose: &m
     pose.resize(joints);
     let frames = set.frames(index);
     let count = frames.len() / joints;
-    let at = phase.rem_euclid(1.0) * count as f32;
+    let once = set.loops()[index].role() == LoopRole::Once;
+    let at = if once {
+        phase.clamp(0.0, 1.0) * (count - 1) as f32
+    } else {
+        phase.rem_euclid(1.0) * count as f32
+    };
     let first = (at as usize).min(count - 1);
-    let next = (first + 1) % count;
+    let next = if once {
+        (first + 1).min(count - 1)
+    } else {
+        (first + 1) % count
+    };
     let t = at - first as f32;
     for j in 0..joints {
         let a = frames[first * joints + j];
