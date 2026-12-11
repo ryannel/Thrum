@@ -613,3 +613,7 @@
   `cargo metadata`, a path package or a package that depends on one, and its record line reads "against the
   cap". Left with the lead: the 24 GiB cap.
   [Detail](../../../.orchestrate/evidence/GATE-TIME/WP34-diagnosis.md).
+- 2026-12-11 WP34 rebuilt against the restated WP34.3 (Claude Opus 5.5). Run 9's `Compiling` list, checked
+  against `cargo metadata`: 51 packages, all path packages or their dependents (`wgpu`, `wgpu-core-deps-apple`).
+  `release` now says the link returns at the next `./dev`. The cap stays 24 GiB for the lead.
+  [Record](../../../.orchestrate/evidence/GATE-TIME/WP34/record.md).

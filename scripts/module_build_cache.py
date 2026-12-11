@@ -490,7 +490,7 @@ def release(root, cache):
             return 1
         unlink_owner(cache, owner)
         write_owner(cache, None, owner)
-    say(f"{root} released {cache}; its {TARGET}/ is plain from now on")
+    say(f"{root} released {cache}; its {TARGET}/ is plain until its next ./dev")
     return 0
 
 

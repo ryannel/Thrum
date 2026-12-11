@@ -1502,8 +1502,8 @@
           "statement": "On a fixture workspace with one registry dependency, a build script that writes an input file's text into OUT_DIR and a crate that embeds CARGO_MANIFEST_DIR, checked out at two paths with different sources and the second's files older than the first's build, real Cargo shows seven things. (1) A builder's turn in the first checkout attaches and builds into three output folders: the default profile's, the release profile's and a separate target directory under `target/`. A second build there compiles nothing in any of the three. (2) A builder's turn in the second checkout takes the cache over, and in each of the three folders its test prints its own source value, its own OUT_DIR value and its own path, while Cargo compiles the registry dependency zero times. (3) The first checkout's `target` no longer leads to the cache, and a build there is correct. (4) While a Cargo build lock is held in the cache, and again while a process started from a file in it is running, the second checkout does not take over, builds correctly in its own `target/`, and the owner's output is unchanged. (5) With the variable unset, with ORCHESTRATE_ROLE review or plan, in the repository's main checkout, and in a checkout laid out as the merge cache's or a main-branch check's, `./dev` leaves `target/` plain and writes nothing under the root. (6) An attached checkout with no other change reads as clean to `git status --porcelain`. (7) In this repository, no tracked file names `ORCHESTRATE_BUILD_OUTPUT` but the build-cache helper, its suite, Markdown files and the plans folder. Guard: the suite runs in `./dev check` when its inputs change. It builds only toy crates, and only Cargo itself can show what Cargo treats as fresh.",
           "check": "cd scripts && python3 -m unittest test_module_build_cache",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP34/WP34.1-2-suite-r2.log (11 tests pass with real Cargo, after the release-message change; first pass WP34.1-2-suite.log at 08736cdb6). TakeoverTest covers (1)-(4) and (6), OtherCallersTest (5), ReaderTest (7); record.md",
           "verdict": "",
           "review": ""
         },
@@ -1512,8 +1512,8 @@
           "statement": "With the cap, the idle period and the free-space floor set small for the fixture: a cache over its cap is brought under it at the next attach and at the next `./dev` start, by whole output folders, least recently used first; a module's cache unused past the idle period is removed when another module's checkout attaches; under the free-space floor, idle caches of other modules are removed oldest first; nothing is removed from a cache while a build lock is held in it or a process started from it is running; and each reclaim prints what it removed, the bytes kept and the free space. Guard: the same suite.",
           "check": "cd scripts && python3 -m unittest test_module_build_cache",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP34/WP34.1-2-suite-r2.log (BoundTest: cap at attach and at ./dev start by whole folders oldest first, whole cache, refusal while locked or a process runs, idle removal, free-space floor oldest first and stopping when met, each reclaim's report line); record.md",
           "verdict": "",
           "review": ""
         },
@@ -1522,8 +1522,8 @@
           "statement": "On this Mac with the `Build output:` line set, a builder's turn in one worktree passes `./dev check-all` with `target` a link to the module's cache, and the outputs `v1-game-proving`, `rules-check`, `sdk-rustdoc` and `wp28-fixture` are each made by their own command and land in the cache. A builder's turn of the same module in a second worktree at another path then takes over and passes `./dev check` for a change to one crate. Every package on that run's Cargo `Compiling` lines is, by `cargo metadata`, a path package (a workspace member or a crate under `vendor/`) or a package that depends on one. `THRUM_MERGE_VERIFY=1 ./dev check` from the attached worktree is admitted to the merge cache as it was before, and the main-branch check and merge checkouts hold plain target directories. The record gives the cache's size after both runs, the working set by output folder against the cap, what a reviewer's checkout of the module holds, and each run's build time and load. `CONTRIBUTING.md` says where the cache is, who attaches, what a new worktree reuses, the cap and idle removal, and how the lead turns it off or clears a module. Record: the two runs and their logs, in the evidence folder.",
           "ask": "From the logs: is `target` a link in both worktrees, did each of the four named outputs land in the cache from its own command, and is every package on the second run's `Compiling` list, checked against `cargo metadata`, a path package or a package that depends on one? Does the merge-verification log show the cache admitted, not a fallback caused by the link? Follow the guide's lines for reporting and clearing a module's cache: does each do what it says? Does `scripts/match_hosting_linux.py` build under the checkout's `target/` and no longer read `ORCHESTRATE_BUILD_OUTPUT`? Is there any path by which a checkout other than the owner can build into a module's cache?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP34/record.md: run1-check-all.log (check-all through the link), output-*.log (four outputs from their own commands), run9-first-worktree-takeover-check.log (takeover at another path, one-crate change, ./dev check exit 0) with run9-compiling-vs-metadata.log (51 packages, all path packages or their dependents by cargo metadata), run7-merge-verify-from-attached.log (admitted, warm), sizes against the cap, reviewer-checkout.log, guide-lines.log, CONTRIBUTING.md 'Module build cache'",
           "verdict": "",
           "review": ""
         }
