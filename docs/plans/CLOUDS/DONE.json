@@ -2416,7 +2416,7 @@
     {
       "id": "WP43",
       "name": "Distant cloud banks cost one read a sample and keep their form",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
