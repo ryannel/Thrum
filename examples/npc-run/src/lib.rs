@@ -43,3 +43,38 @@ pub fn herd(straight: bool, parallel: bool) -> String {
     })
     .to_string()
 }
+
+/// Run the recorded crowd and return per-tick world digests and witness counts.
+///
+/// # Panics
+/// If the runtime refuses the trace or its history.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn crowd(straight: bool, parallel: bool) -> String {
+    let result = herd_3d::run_crowd(straight, parallel);
+    let timeline: Vec<String> = result
+        .timeline
+        .iter()
+        .map(|digest| format!("{digest:016x}"))
+        .collect();
+    let float = |value: thrum_core::profile::Number| f32::from_bits(value.to_bits());
+    json!({
+        "timeline": timeline,
+        "overlaps": result.overlaps,
+        "closest": float(result.closest),
+        "wall_breaches": result.wall_breaches,
+        "wall_closest": float(result.wall_closest),
+        "beyond": result.beyond,
+        "members": result.members,
+        "all_beyond_at": result.all_beyond_at,
+        "first_overlap": result.first_overlap.map(|(tick, pair, gap)| json!([tick, pair, float(gap)])),
+        "changed_rewinds": result.changed_rewinds,
+        "stepped": result.stepped,
+        "one_query_each": result.one_query_each,
+        "neighbours": result.work[0],
+        "edges": result.work[1],
+        "steps": result.work[2],
+        "slip": float(result.slip),
+        "parallel_jobs": result.parallel_jobs,
+    })
+    .to_string()
+}

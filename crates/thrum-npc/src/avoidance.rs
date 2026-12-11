@@ -126,24 +126,18 @@ fn epsilon() -> Number {
 
 /// Solve one body.
 ///
-/// The answer depends only on the arguments: the body's committed state, the velocity steering
-/// wanted, its speed limit, its neighbours in the order given and the edges in the order given.
-/// A body with no neighbour and no edge gets exactly the wanted velocity, scaled down to the
-/// speed when it is faster.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the kernel reads each input it depends on and no other"
-)]
+/// The answer depends only on the arguments: the request (the body's committed state, the
+/// velocity steering wanted and its speed limit), its neighbours in the order given and the
+/// edges of this kind in the order given. A body with no neighbour and no edge gets exactly the
+/// wanted velocity, scaled down to the speed when it is faster.
 pub fn avoid(
-    me: Avoider,
-    wanted: Vector,
-    speed: Number,
+    request: AvoidRequest,
     neighbours: &[Avoider],
-    edges: &[Edge],
-    kind: EdgeKind,
+    (edges, kind): (&[Edge], EdgeKind),
     settings: AvoidSettings,
     scratch: &mut AvoidScratch,
 ) -> Avoided {
+    let AvoidRequest { me, wanted, speed } = request;
     let wanted = P::from(wanted);
     let mut steps = 0;
     let lines = &mut scratch.lines;
@@ -208,16 +202,19 @@ pub fn avoid(
         let (failed, mut result) = program2(lines, speed, optimum, false, &mut steps);
         if failed < lines.len() {
             // Keep as many of the hard half-planes as can be met together: the edges' and the
-            // gaps', else the edges' alone, else none.
-            let hard = if failed >= fixed {
-                fixed
+            // gaps', breaking the bodies' look-ahead by the least amount. When the hard ones
+            // cannot all be met, as a body pressed out of an edge against a neighbour, the
+            // look-ahead is set aside and the gaps' are broken by the least amount, keeping the
+            // edges' if they can be met.
+            let (hard, considered) = if failed >= fixed {
+                (fixed, lines.len())
             } else if failed >= edge_lines {
-                edge_lines
+                (edge_lines, fixed)
             } else {
-                0
+                (0, fixed)
             };
             program3(
-                lines,
+                &lines[..considered],
                 hard,
                 failed,
                 speed,
@@ -241,10 +238,12 @@ pub fn avoid(
 /// neighbour that takes no share does at its committed velocity. Two bodies that each keep it
 /// cannot overlap after the tick, because the distance between centres is never less than its
 /// part along the old line of centres. It is kept, with the edges, when the bodies' half-planes
-/// cannot all be met.
+/// cannot all be met. A gap rounding has taken below zero counts as none, so standing still
+/// always meets every gap's half-plane and a body wedged among others is not forced to break
+/// them; the bodies' own half-planes part an overlap.
 fn gap_line(me: Avoider, other: Avoider, share: Number, dt: Number) -> Line {
     let offset = P::from(other.position) - P::from(me.position);
-    let gap = offset.length() - me.radius - other.radius;
+    let gap = (offset.length() - me.radius - other.radius).max(Number::ZERO);
     let normal = offset.unit().unwrap_or(P::new(Number::ONE, Number::ZERO));
     let mut limit = gap * share / dt;
     if share == Number::ONE {
@@ -366,25 +365,36 @@ fn edge_line(
     let edge_vector = second - first;
     let s = (-relative1).dot(edge_vector) / edge_vector.abs_sq();
     let distance_line = (-relative1 - edge_vector * s).abs_sq();
-    let at_rest = |direction: P| Line {
-        point: P::ZERO,
-        direction,
+    // Touching: the centre must not close on the edge, and a centre already nearer than its
+    // radius, as a kinematic move's slide on a slope can leave it, goes back out within a tick.
+    let touching = |direction: P, distance_sq: Number| {
+        let inside = (radius - distance_sq.sqrt()).max(Number::ZERO);
+        Line {
+            point: direction.left() * (inside / settings.dt),
+            direction,
+        }
     };
     if s < Number::ZERO && distance1 <= radius_sq {
         // Touching the first end.
-        lines.push(at_rest(relative1.left().unit().unwrap_or(-unit)));
+        lines.push(touching(
+            relative1.left().unit().unwrap_or(-unit),
+            distance1,
+        ));
         return;
     }
     if s > Number::ONE && distance2 <= radius_sq {
         // Touching the second end.
         if relative2.det(-unit) >= Number::ZERO {
-            lines.push(at_rest(relative2.left().unit().unwrap_or(-unit)));
+            lines.push(touching(
+                relative2.left().unit().unwrap_or(-unit),
+                distance2,
+            ));
         }
         return;
     }
     if s >= Number::ZERO && s <= Number::ONE && distance_line <= radius_sq {
         // Touching the edge between its ends.
-        lines.push(at_rest(-unit));
+        lines.push(touching(-unit, distance_line));
         return;
     }
     let tangent_left = |relative: P, distance: Number| {
@@ -739,12 +749,9 @@ impl AvoidancePass {
             );
             row.asked = true;
             row.answer = avoid(
-                request.me,
-                request.wanted,
-                request.speed,
+                request,
                 &row.neighbours,
-                &row.edges,
-                kind,
+                (&row.edges, kind),
                 settings,
                 &mut row.scratch,
             );

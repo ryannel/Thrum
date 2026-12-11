@@ -3,7 +3,10 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use thrum_core::profile::{Number as N, Vector};
+use thrum_core::{
+    profile::{Number as N, Vector},
+    sim::Executor,
+};
 use thrum_npc::{
     AvoidRequest, AvoidSettings, AvoidancePass, Avoider, Edge, EdgeKind, EdgeList, EdgeSource,
     Group, Limits, Mover, Neighbour, NeighbourPass, Pace, SteeringWant, Want, edge_distance,
@@ -198,11 +201,101 @@ fn space(v: Vector) -> V {
     V::new(v.x, N::ZERO, v.y)
 }
 
+/// Gather each member's list over its own layer and the named layer 1; layer 2 is named by
+/// no group.
+fn gather(
+    level: &Level,
+    walkers: &[Walker],
+    members: &[usize],
+    pass: &mut NeighbourPass,
+    executor: Executor,
+) {
+    let count = walkers.len();
+    let layer = |l: u16| -> Vec<usize> { (0..count).filter(|&i| walkers[i].layer == l).collect() };
+    let named = layer(1);
+    let unnamed = layer(2);
+    let slot = |i: usize| u32::try_from(i).expect("small");
+    if level.three_d {
+        let index = |of: &[usize]| {
+            let colliders: Vec<Collider> = of
+                .iter()
+                .map(|&i| Collider {
+                    slot: slot(i),
+                    shape: Shape::Sphere {
+                        center: space(walkers[i].position) + V::AXES[1] * walkers[i].radius,
+                        radius: walkers[i].radius,
+                    },
+                })
+                .collect();
+            let mut index = ColliderIndex::default();
+            index.build(&colliders).expect("3D index");
+            index
+        };
+        let (own, second, third) = (index(members), index(&named), index(&unnamed));
+        let centres: Vec<(u32, V)> = members
+            .iter()
+            .map(|&i| {
+                (
+                    slot(i),
+                    space(walkers[i].position) + V::AXES[1] * walkers[i].radius,
+                )
+            })
+            .collect();
+        let _ = &third;
+        pass.gather_3d_layers(level.group, &own, &[&second], &centres, executor)
+            .expect("gather");
+    } else {
+        let index = |of: &[usize]| {
+            let circles: Vec<Circle> = of
+                .iter()
+                .map(|&i| Circle {
+                    slot: slot(i),
+                    centre: walkers[i].position,
+                    radius: walkers[i].radius,
+                })
+                .collect();
+            let mut index = CircleIndex::new(n(2)).expect("grid");
+            index.build(&circles).expect("2D index");
+            index
+        };
+        let (own, second) = (index(members), index(&named));
+        let centres: Vec<(u32, Vector)> = members
+            .iter()
+            .map(|&i| (slot(i), walkers[i].position))
+            .collect();
+        pass.gather_2d_layers(level.group, &own, &[&second], &centres, executor)
+            .expect("gather");
+    }
+}
+
+/// Count the gaps between bodies and the distances to edges after a tick.
+fn observe(level: &Level, tick: usize, result: &mut Run) {
+    let count = level.walkers.len();
+    let walkers = &level.walkers;
+    for a in 0..count {
+        for b in a + 1..count {
+            if walkers[a].layer == 2 || walkers[b].layer == 2 {
+                continue;
+            }
+            let gap = length(minus(walkers[a].position, walkers[b].position))
+                - walkers[a].radius
+                - walkers[b].radius;
+            if gap < result.closest.0 {
+                result.closest = (gap, tick, a, b);
+            }
+        }
+        let allowance = match level.source.kind() {
+            EdgeKind::Wall => walkers[a].radius,
+            EdgeKind::Boundary => N::ZERO,
+        };
+        for &e in level.source.list.edges() {
+            let d = edge_distance(walkers[a].position, e) - allowance;
+            result.edge_closest = result.edge_closest.min(d);
+        }
+    }
+}
+
 /// Step the level `ticks` times on one worker or on many.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one fixture loop, read top to bottom"
-)]
 pub(crate) fn run(level: &mut Level, ticks: usize, many: bool) -> Run {
     let executor = executor(many);
     let settings = settings();
@@ -225,62 +318,7 @@ pub(crate) fn run(level: &mut Level, ticks: usize, many: bool) -> Run {
     for tick in 0..ticks {
         let walkers = level.walkers.clone();
         let members: Vec<usize> = (0..count).filter(|&i| walkers[i].layer == 0).collect();
-        let layer =
-            |l: u16| -> Vec<usize> { (0..count).filter(|&i| walkers[i].layer == l).collect() };
-        let named = layer(1);
-        let unnamed = layer(2);
-        let slot = |i: usize| u32::try_from(i).expect("small");
-        if level.three_d {
-            let index = |of: &[usize]| {
-                let colliders: Vec<Collider> = of
-                    .iter()
-                    .map(|&i| Collider {
-                        slot: slot(i),
-                        shape: Shape::Sphere {
-                            center: space(walkers[i].position) + V::AXES[1] * walkers[i].radius,
-                            radius: walkers[i].radius,
-                        },
-                    })
-                    .collect();
-                let mut index = ColliderIndex::default();
-                index.build(&colliders).expect("3D index");
-                index
-            };
-            let (own, second, third) = (index(&members), index(&named), index(&unnamed));
-            let centres: Vec<(u32, V)> = members
-                .iter()
-                .map(|&i| {
-                    (
-                        slot(i),
-                        space(walkers[i].position) + V::AXES[1] * walkers[i].radius,
-                    )
-                })
-                .collect();
-            let _ = &third;
-            pass.gather_3d_layers(level.group, &own, &[&second], &centres, executor)
-                .expect("gather");
-        } else {
-            let index = |of: &[usize]| {
-                let circles: Vec<Circle> = of
-                    .iter()
-                    .map(|&i| Circle {
-                        slot: slot(i),
-                        centre: walkers[i].position,
-                        radius: walkers[i].radius,
-                    })
-                    .collect();
-                let mut index = CircleIndex::new(n(2)).expect("grid");
-                index.build(&circles).expect("2D index");
-                index
-            };
-            let (own, second) = (index(&members), index(&named));
-            let centres: Vec<(u32, Vector)> = members
-                .iter()
-                .map(|&i| (slot(i), walkers[i].position))
-                .collect();
-            pass.gather_2d_layers(level.group, &own, &[&second], &centres, executor)
-                .expect("gather");
-        }
+        gather(level, &walkers, &members, &mut pass, executor);
         let avoider = |w: &Walker, i: usize| Avoider {
             order: u32::try_from(i).expect("small"),
             position: w.position,
@@ -380,31 +418,10 @@ pub(crate) fn run(level: &mut Level, ticks: usize, many: bool) -> Run {
             }
         }
         level.walkers = next;
-        let walkers = &level.walkers;
-        for a in 0..count {
-            for b in a + 1..count {
-                if walkers[a].layer == 2 || walkers[b].layer == 2 {
-                    continue;
-                }
-                let gap = length(minus(walkers[a].position, walkers[b].position))
-                    - walkers[a].radius
-                    - walkers[b].radius;
-                if gap < result.closest.0 {
-                    result.closest = (gap, tick, a, b);
-                }
-            }
-            let allowance = match level.source.kind() {
-                EdgeKind::Wall => walkers[a].radius,
-                EdgeKind::Boundary => N::ZERO,
-            };
-            for &e in level.source.list.edges() {
-                let d = edge_distance(walkers[a].position, e) - allowance;
-                result.edge_closest = result.edge_closest.min(d);
-            }
-        }
+        observe(level, tick, &mut result);
         result
             .places
-            .push(walkers.iter().map(|w| w.position).collect());
+            .push(level.walkers.iter().map(|w| w.position).collect());
     }
     result
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Reproduce the reference herd and flock's retained digests on a target, and record or check
-the neighbour pass's and steering kernels' costs on the Mac."""
+"""Reproduce the reference herd and flock's, or the reference crowd's, retained digests on a target,
+and record or check the neighbour pass's, steering's and avoidance's costs on the Mac."""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ from sim2d_conformance import ROOT, command, device_command, identity, load_cost
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/npc"
-RETAINED = ROOT / "examples/npc-run/tests/fixtures/herd-digests.txt"
+RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd")}
 SIM2D_COSTS = ROOT / "tests/fixtures/sim-2d/costs-mac-metal.json"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
@@ -53,17 +53,17 @@ def build(target, profile, *, costs=False):
     return directory / ("npc_run.wasm" if target == "chrome-webgpu" else "npc-run")
 
 
-def runs(target, artifact, scratch, modes):
-    """Return one report for each mode, with the device's details."""
+def runs(target, artifact, scratch, modes, scene="herd"):
+    """Return one report for each mode of a scene, with the device's details."""
     if target == "mac-metal":
-        return [(json.loads(command([artifact, "herd", *([] if mode == "rewind" else [mode])])), {})
+        return [(json.loads(command([artifact, scene, *([] if mode == "rewind" else [mode])])), {})
                 for mode in modes]
     if target == "ios-sim":
         reports = []
         for mode in modes:
             lifecycle = scratch / f"simulator-{mode}.jsonl"
             output = simulator_lifecycle.run_case(
-                [artifact, "herd", *([] if mode == "rewind" else [mode])], record=lifecycle)
+                [artifact, scene, *([] if mode == "rewind" else [mode])], record=lifecycle)
             events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
             reports.append((json.loads(output), {"lifecycle": events, "scope": "function"}))
         return reports
@@ -72,7 +72,7 @@ def runs(target, artifact, scratch, modes):
     binding = Path.home() / ".cargo/bin/wasm-bindgen"
     subprocess.run([binding, "--target", "web", "--out-name", "npc_run", "--out-dir", scratch, artifact],
                    cwd=ROOT, check=True)
-    request = json.dumps([{"method": "herd", "args": [mode == "straight", mode == "parallel"]}
+    request = json.dumps([{"method": scene, "args": [mode == "straight", mode == "parallel"]}
                           for mode in modes])
     result = json.loads(device_command("chrome", ["node", "scripts/sim2d_browser.mjs", scratch, request, "npc_run"]))
     details = {"user_agent": result["userAgent"], "cross_origin_isolated": result["crossOriginIsolated"],
@@ -85,10 +85,10 @@ def rows(report):
     return [f"{tick} {word}" for tick, word in enumerate(report["timeline"], 1)]
 
 
-def compare(expected, report):
+def compare(expected, report, scene="herd"):
     for tick, (want, got) in enumerate(itertools.zip_longest(expected, rows(report)), 1):
         if want != got:
-            raise ValueError(f"herd tick {tick}: retained {want!r}, got {got!r}")
+            raise ValueError(f"{scene} tick {tick}: retained {want!r}, got {got!r}")
 
 
 def validate(report, mode, target):
@@ -118,7 +118,33 @@ def validate(report, mode, target):
         raise ValueError(f"{target} {mode}: " + "; ".join(problems))
 
 
-def herd(target, reference):
+def validate_crowd(report, mode, target):
+    """The crowd's witnesses: no touching, no wall breach, everyone through, one query each."""
+    problems = []
+    if report["overlaps"] or report["first_overlap"] is not None:
+        problems.append(f"{report['overlaps']} overlaps, first {report['first_overlap']}")
+    if report["wall_breaches"]:
+        problems.append(f"{report['wall_breaches']} wall breaches, closest {report['wall_closest']}")
+    if report["members"] < 50 or report["beyond"] != [report["members"]] * 2:
+        problems.append(f"members beyond the gap {report['beyond']} of {report['members']} each")
+    if (report["changed_rewinds"] > 0) != (mode != "straight"):
+        problems.append(f"changed rewinds {report['changed_rewinds']}")
+    if report["stepped"] <= 0 or report["one_query_each"] != report["stepped"]:
+        problems.append(f"one query for each member to each layer in {report['one_query_each']} of "
+                        f"{report['stepped']} ticks")
+    if min(report["neighbours"], report["edges"], report["steps"]) <= 0:
+        problems.append("neighbours, edges or steps missing")
+    native = target != "chrome-webgpu"
+    if (report["parallel_jobs"] > 0) != (mode == "parallel" and native):
+        problems.append(f"parallel jobs {report['parallel_jobs']}")
+    if problems:
+        raise ValueError(f"{target} crowd {mode}: " + "; ".join(problems))
+
+
+VALIDATE = {"herd": validate, "crowd": validate_crowd}
+
+
+def conform(target, reference, scene="herd"):
     source = identity()
     expected = reference.read_text().splitlines()
     report_runs = []
@@ -128,11 +154,11 @@ def herd(target, reference):
     with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
         for profile in profiles:
             artifact = build(target, profile)
-            for mode, (report, details) in zip(modes, runs(target, artifact, Path(temp), modes)):
-                compare(expected, report)
-                validate(report, mode, target)
+            for mode, (report, details) in zip(modes, runs(target, artifact, Path(temp), modes, scene)):
+                compare(expected, report, scene)
+                VALIDATE[scene](report, mode, target)
                 timeline = report.pop("timeline")
-                report_runs.append({"target": target, "profile": profile, "mode": mode, "result": "pass",
+                report_runs.append({"scene": scene, "target": target, "profile": profile, "mode": mode, "result": "pass",
                                     "ticks": len(timeline), "artifact_sha256": digest(artifact),
                                     "timeline_sha256": hashlib.sha256("\n".join(timeline).encode()).hexdigest(),
                                     **report, **details})
@@ -143,24 +169,24 @@ def herd(target, reference):
         tick, word = changed[99].split()
         changed[99] = f"{tick} {int(word, 16) ^ 1:016x}"
         try:
-            compare(changed, {"timeline": [row.split()[1] for row in expected]})
+            compare(changed, {"timeline": [row.split()[1] for row in expected]}, scene)
         except ValueError as error:
-            if not str(error).startswith("herd tick 100:"):
+            if not str(error).startswith(f"{scene} tick 100:"):
                 raise
             control = str(error)
         else:
-            raise ValueError("a changed herd digest was accepted")
+            raise ValueError(f"a changed {scene} digest was accepted")
     return {"source": source, "reference": str(reference.relative_to(ROOT)), "reference_sha256": digest(reference),
             "runs": report_runs, "changed_digest_control": control}
 
 
-def retain():
+def retain(scene):
     artifact = build("mac-metal", "release")
-    [(report, _)] = runs("mac-metal", artifact, None, ("straight",))
-    validate(report, "straight", "mac-metal")
-    RETAINED.write_text("\n".join(rows(report)) + "\n")
-    return {"source": identity(), "profile": "release", "mode": "straight",
-            "artifact_sha256": digest(artifact), "reference_sha256": digest(RETAINED)}
+    [(report, _)] = runs("mac-metal", artifact, None, ("straight",), scene)
+    VALIDATE[scene](report, "straight", "mac-metal")
+    RETAINED[scene].write_text("\n".join(rows(report)) + "\n")
+    return {"scene": scene, "source": identity(), "profile": "release", "mode": "straight",
+            "artifact_sha256": digest(artifact), "reference_sha256": digest(RETAINED[scene])}
 
 
 LEVELS = {"3d": 2_000, "2d": 10_000}
@@ -189,9 +215,10 @@ def performance_cores():
     return int(command(["sysctl", "-n", "hw.perflevel0.logicalcpu"]).strip())
 
 
-def measure(output):
+def measure(output, work_package="WP1"):
     cores = performance_cores()
     artifact = build("mac-metal", "release", costs=True)
+    rows_argument = [] if work_package == "WP1" else ["avoidance"]
     environment = dict(os.environ, RAYON_NUM_THREADS=str(cores))
     record_runs = []
     for repeat in REPEATS:
@@ -200,27 +227,67 @@ def measure(output):
             time.sleep(15)
         source = identity()
         load_before = list(os.getloadavg())
-        measured = json.loads(subprocess.check_output([artifact], cwd=ROOT, env=environment, text=True))
+        measured = json.loads(subprocess.check_output([artifact, *rows_argument], cwd=ROOT, env=environment,
+                                                      text=True))
         load_after = list(os.getloadavg())
         record_runs.append({"repeat": repeat, "profile": "release", "commit": source["commit"],
                             "dirty": source["dirty"], "utc": source["utc"], "load_before": load_before,
                             "load_after": load_after, "rows": measured})
-    sim2d = sim2d_crowd_tick()
-    for run in record_runs:
-        for row in run["rows"]:
-            if row["level"] == "2d":
-                row["sim2d_crowd_tick"] = sim2d
-    record = {"target": "mac-metal", "machine": identity()["machine"], "rustc": identity()["rustc"],
+    if work_package == "WP1":
+        sim2d = sim2d_crowd_tick()
+        for run in record_runs:
+            for row in run["rows"]:
+                if row["level"] == "2d":
+                    row["sim2d_crowd_tick"] = sim2d
+    record = {**({} if work_package == "WP1" else {"work_package": work_package}), "target": "mac-metal", "machine": identity()["machine"], "rustc": identity()["rustc"],
               "performance_cores": cores, "artifact_sha256": digest(artifact),
               "load_scope": "taken while other builders work; a record, with no claim about speed or scaling",
               "workers": {"one": "the serial executor on the tick caller",
                           "all": "the engine's query-row dispatch: up to seven persistent workers and the caller, "
                                  "with the Rayon pool set to the performance cores"},
               "runs": record_runs}
+    if work_package == "WP2":
+        record["density_scope"] = ("opposing groups through one doorway two bodies wide; a locked row is a finding "
+                                   "for the design's mechanism 7, not a failure")
     check_costs(record)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(record, indent=2) + "\n")
     return record
+
+
+DENSITY_GROUPS = (4, 16, 64)
+
+
+def check_avoidance_rows(label, rows_):
+    """WP2's rows: the avoidance kernel at both levels and worker counts, and the doorway record."""
+    kernel = {(row.get("level"), row.get("workers")) for row in rows_ if row.get("kind") == "avoidance"}
+    wanted = set(itertools.product(LEVELS, WORKERS))
+    groups = sorted(row.get("group") for row in rows_ if row.get("kind") == "density")
+    if kernel != wanted or groups != list(DENSITY_GROUPS) or len(rows_) != len(wanted) + len(DENSITY_GROUPS):
+        raise ValueError(f"{label}: avoidance rows {sorted(kernel, key=str)}, density groups {groups}")
+    for row in rows_:
+        if row["kind"] == "avoidance":
+            where = f"{label} avoidance {row['level']} {row['workers']}"
+            if row.get("bodies") != LEVELS[row["level"]]:
+                raise ValueError(f"{where}: expected {LEVELS[row['level']]} bodies")
+            if not isinstance(row.get("ms"), (int, float)):
+                raise ValueError(f"{where}: missing time")
+            counts = row.get("counts") or {}
+            if counts.get("solved") != row["bodies"] or counts.get("sources_asked") != row["bodies"]:
+                raise ValueError(f"{where}: missing bodies solved or edge-source questions")
+            for name in ("neighbours", "edges", "steps"):
+                if not (isinstance(counts.get(name), int) and counts[name] > 0):
+                    raise ValueError(f"{where}: missing {name}")
+        else:
+            where = f"{label} density {row['group']}"
+            if row.get("bodies") != 2 * row["group"] or row.get("doorway_width") != 2:
+                raise ValueError(f"{where}: expected two groups of {row['group']} and a doorway two bodies wide")
+            passed, locked, ticks = row.get("passed"), row.get("locked"), row.get("ticks_until_through")
+            if not isinstance(passed, int) or not isinstance(locked, bool):
+                raise ValueError(f"{where}: missing how many passed or whether the groups were locked")
+            # A locked row is a finding, not a failure; it must say how many had passed.
+            if locked != (ticks is None) or (not locked and (not isinstance(ticks, int) or passed != row["bodies"])):
+                raise ValueError(f"{where}: ticks until through {ticks}, locked {locked}, passed {passed}")
 
 
 def check_costs(record):
@@ -240,6 +307,11 @@ def check_costs(record):
             if not isinstance(load, list) or len(load) != 3 or not all(
                     isinstance(x, (int, float)) and math.isfinite(x) for x in load):
                 raise ValueError(f"{label}: missing machine load {name}")
+        if record.get("work_package", "WP1") == "WP2":
+            check_avoidance_rows(label, run.get("rows", []))
+            continue
+        if record.get("work_package", "WP1") != "WP1":
+            raise ValueError(f"no cost rows are defined for {record['work_package']}")
         keys = {(row.get("kind"), row.get("level"), row.get("workers")) for row in run.get("rows", [])}
         wanted = set(itertools.product(KINDS, LEVELS, WORKERS))
         if keys != wanted or len(run["rows"]) != len(wanted):
@@ -265,36 +337,41 @@ def check_costs(record):
                 beside = row.get("sim2d_crowd_tick") or {}
                 if not beside.get("figures") or not beside.get("differs"):
                     raise ValueError(f"{where}: SIM-2D's crowd-tick figure and what differs must stand beside it")
-    return {"result": "pass", "revisions": [run["commit"] for run in runs_]}
+    return {"result": "pass", "work_package": record.get("work_package", "WP1"),
+            "revisions": [run["commit"] for run in runs_]}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("herd", help="compare the recorded herd and flock with the retained digests")
-    run.add_argument("--target", required=True, choices=TARGETS)
-    run.add_argument("--reference", default=RETAINED, type=Path)
-    run.add_argument("--output", type=Path, help="also write the report here")
-    commands.add_parser("retain", help="retain a straight, corrected Mac release run's digests")
+    for scene, what in (("herd", "the recorded herd and flock"), ("crowd", "the recorded crowd")):
+        run = commands.add_parser(scene, help=f"compare {what} with the retained digests")
+        run.add_argument("--target", required=True, choices=TARGETS)
+        run.add_argument("--reference", default=RETAINED[scene], type=Path)
+        run.add_argument("--output", type=Path, help="also write the report here")
+    keep = commands.add_parser("retain", help="retain a straight, corrected Mac release run's digests")
+    keep.add_argument("--scene", default="herd", choices=tuple(RETAINED))
     costs = commands.add_parser("costs", help="record two Mac release cost runs, or check a record")
     mode = costs.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="measure and write the record here")
     mode.add_argument("--check", type=Path, help="check a retained record")
+    costs.add_argument("--work-package", default="WP1", choices=("WP1", "WP2"),
+                       help="the rows to measure: WP1's neighbour pass and steering, or WP2's avoidance")
     args = parser.parse_args()
     try:
-        if args.command == "herd":
-            report = herd(args.target, args.reference.resolve())
+        if args.command in RETAINED:
+            report = conform(args.target, args.reference.resolve(), args.command)
         elif args.command == "retain":
-            report = retain()
+            report = retain(args.scene)
         elif args.check:
             report = check_costs(json.loads(args.check.read_text()))
         else:
-            report = measure(args.output)
+            report = measure(args.output, args.work_package)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError, RuntimeError) as error:
         print(error, file=sys.stderr)
         return 1
     text = json.dumps(report, indent=2)
-    if getattr(args, "output", None) and args.command == "herd":
+    if getattr(args, "output", None) and args.command in RETAINED:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text + "\n")
     print(text)

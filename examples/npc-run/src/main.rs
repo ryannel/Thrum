@@ -14,6 +14,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             npc_run::herd(straight, parallel) + "\n"
         }
+        Some("crowd") => {
+            let (straight, parallel) = match arguments.next().as_deref() {
+                None => (false, false),
+                Some("straight") => (true, false),
+                Some("parallel") => (false, true),
+                Some(mode) => return Err(format!("unknown crowd mode {mode}").into()),
+            };
+            npc_run::crowd(straight, parallel) + "\n"
+        }
         Some(command) => return Err(format!("unknown runner command {command}").into()),
     };
     io::stdout().lock().write_all(output.as_bytes())?;

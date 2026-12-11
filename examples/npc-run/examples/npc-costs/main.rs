@@ -1,7 +1,11 @@
-//! Release cost rows for the neighbour pass and the steering kernels, each timed alone, for 2,000
-//! bodies in a 3D level and 10,000 in a 2D level, on one worker and on every worker the native
-//! pool has. The pool's size comes from `RAYON_NUM_THREADS`, which the conformance command sets to
-//! the performance cores.
+//! Release cost rows for the neighbour pass and the steering kernels (WP1), or with the argument
+//! `avoidance` for the avoidance kernel and the doorway density record (WP2), each timed alone,
+//! for 2,000 bodies in a 3D level and 10,000 in a 2D level, on one worker and on every worker the
+//! native pool has. The pool's size comes from `RAYON_NUM_THREADS`, which the conformance command
+//! sets to the performance cores.
+
+#[cfg(not(target_arch = "wasm32"))]
+mod avoidance;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
@@ -66,7 +70,7 @@ mod native {
     }
 
     /// The executor the registered runtime hands a rule.
-    fn executor(all: bool) -> Executor {
+    pub(crate) fn executor(all: bool) -> Executor {
         let mut runtime = GameRuntime::new_published(
             WorldEpoch(1),
             1,
@@ -94,11 +98,11 @@ mod native {
         candidate.expect("the rule ran")
     }
 
-    fn n(value: i32) -> N {
+    pub(crate) fn n(value: i32) -> N {
         N::from_i32(value)
     }
 
-    fn milliseconds(mut work: impl FnMut()) -> (f64, Vec<f64>) {
+    pub(crate) fn milliseconds(mut work: impl FnMut()) -> (f64, Vec<f64>) {
         for _ in 0..WARM {
             work();
         }
@@ -264,7 +268,14 @@ mod native {
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> std::io::Result<()> {
     use std::io::Write;
-    writeln!(std::io::stdout().lock(), "{}", native::costs())
+    let rows = match std::env::args().nth(1).as_deref() {
+        None => native::costs(),
+        Some("avoidance") => avoidance::costs(),
+        Some(other) => {
+            return Err(std::io::Error::other(format!("unknown cost rows {other}")));
+        }
+    };
+    writeln!(std::io::stdout().lock(), "{rows}")
 }
 
 #[cfg(target_arch = "wasm32")]
