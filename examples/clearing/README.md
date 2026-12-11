@@ -47,7 +47,8 @@ forward and its heading is measured in the Y-up XZ plane relative to rest.
 Run the native binary with `THRUM_ASSET_STORE` and `THRUM_CLEARING_INSPECT` for the T2 fixed and
 realtime submissions at 1280×720 (`TAKES` in `src/inspection.rs`; `THRUM_CLEARING_TAKES`, a
 comma-separated list of take names, captures only those), then
-`examples/clearing/package_inspection.py metal …` to package them. Use
+`examples/clearing/package_inspection.py metal <runs…> <output>` to package them (several runs
+when a capture is split by take, as Chrome's 4 GiB output allowance needs for the ground takes). Use
 `scripts/check_mirror_browser.mjs --case clearing` for the same takes in Chrome. Use
 `scripts/animation_cost.py capture WP1 --binary … --store …` under the shared GPU lock for the
 near and far cost pair, and `scripts/animation_cost.py capture WP2 --store …` for the ground

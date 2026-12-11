@@ -38,10 +38,20 @@ def chrome(source):
         yield name, elapsed, raw, row
 
 
-def packet(kind, source, output):
+def frames(kind, sources):
+    """Every source's frames; a take comes whole from one source, so a capture too large for one
+    run (Chrome's output allowance) is split across runs by THRUM_CLEARING_TAKES."""
+    owner = {}
+    for source in sources:
+        for name, elapsed, raw, row in (metal if kind == "metal" else chrome)(source):
+            assert owner.setdefault(name, source) == source, f"{name} is in more than one source"
+            yield name, elapsed, raw, row
+
+
+def packet(kind, sources, output):
     output.mkdir(parents=True)
     records = defaultdict(list)
-    for name, elapsed, raw, row in (metal if kind == "metal" else chrome)(source):
+    for name, elapsed, raw, row in frames(kind, sources):
         assert len(raw) == EXTENT[0] * EXTENT[1] * 4
         folder = output / name
         folder.mkdir(exist_ok=True)
@@ -50,9 +60,13 @@ def packet(kind, source, output):
         records[name].append({**row, "payload": path.name, "elapsed_ms": elapsed,
                               "sha256": hashlib.sha256(raw).hexdigest()})
     # The takes of `TAKES` in src/inspection.rs and of scripts/check_mirror_browser.mjs.
-    fixed = {f"{shot}-fixed" for shot in ("side", "silhouette", "above", "stop", "turn", "mirror")}
-    realtime = {f"{shot}-realtime" for shot in ("side", "silhouette", "above", "mirror")}
-    assert set(records) == fixed | realtime and all(len(rows) >= 13 for rows in records.values())
+    # A packet holds the pace takes, the ground takes (THRUM_CLEARING_TAKES), or both.
+    pace = {f"{shot}-fixed" for shot in ("side", "silhouette", "above", "stop", "turn", "mirror")}
+    pace |= {f"{shot}-realtime" for shot in ("side", "silhouette", "above", "mirror")}
+    ground = {f"{shot}-{mode}" for shot in ("ground-side", "ground-front", "feet", "watch")
+              for mode in ("fixed", "realtime")}
+    assert set(records) in (pace, ground, pace | ground), sorted(records)
+    assert all(len(rows) >= 13 for rows in records.values())
     for name, rows in records.items():
         folder = output / name
         (folder / "frames.json").write_text(json.dumps(rows, indent=2) + "\n")
@@ -61,10 +75,12 @@ def packet(kind, source, output):
         else:
             for i in range(len(rows)):
                 convert(gzip.decompress((folder / rows[i]["payload"]).read_bytes()), folder / f"{i:03}.png")
-    if kind == "metal":
-        (output / "adapter.txt").write_text((source / "adapter.txt").read_text())
-    else:
-        (output / "browser.json").write_text((source / "browser.json").read_text())
+    for i, source in enumerate(sources):
+        suffix = "" if i == 0 else f"-{i + 1}"
+        if kind == "metal":
+            (output / f"adapter{suffix}.txt").write_text((source / "adapter.txt").read_text())
+        else:
+            (output / f"browser{suffix}.json").write_text((source / "browser.json").read_text())
 
 
 def convert(raw, out):
@@ -113,7 +129,7 @@ def encode(folder, rows, extent=EXTENT):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("target", choices=["metal", "chrome"])
-    cli.add_argument("source", type=Path)
-    cli.add_argument("output", type=Path)
+    cli.add_argument("sources", type=Path, nargs="+", help="capture runs, then the output folder")
     args = cli.parse_args()
-    packet(args.target, args.source, args.output)
+    assert len(args.sources) >= 2, "give at least one source and the output folder"
+    packet(args.target, args.sources[:-1], args.sources[-1])
