@@ -172,7 +172,44 @@ def blend(materials, x, z):
     return colour, normal, hgt, rough, w
 
 
-def bake_tile(materials, x0, z0, output, name):
+OCC_CELL = .02  # metres a cell of the cover's contact-occlusion field
+
+
+def occlusion_field(cover, instances):
+    """Soft ground darkening under the planted cover: each plant shades the duff below its footprint."""
+    n = int(round(2*HALF/OCC_CELL))
+    field = np.zeros((n, n))
+    for name, rows in instances.items():
+        if not rows:
+            continue
+        a = np.asarray(rows, dtype=np.float64)
+        weight = min(1., cover[name]['height_m']/.3)*a[:, 3]
+        ix = np.floor((a[:, 0]+HALF)/OCC_CELL).astype(int)
+        iz = np.floor((a[:, 2]+HALF)/OCC_CELL).astype(int)
+        inside = (ix >= 0)&(ix < n)&(iz >= 0)&(iz < n)
+        np.add.at(field, (iz[inside], ix[inside]), weight[inside])
+    # Separable Gaussian, about a footprint wide.
+    sigma = .14/OCC_CELL
+    k = np.arange(-int(3*sigma), int(3*sigma)+1)
+    kernel = np.exp(-.5*(k/sigma)**2)
+    kernel /= kernel.sum()
+    field = np.apply_along_axis(lambda r: np.convolve(r, kernel, mode='same'), 1, field)
+    field = np.apply_along_axis(lambda c: np.convolve(c, kernel, mode='same'), 0, field)
+    density = field/(OCC_CELL**2)  # weighted plants a square metre
+    return 1-.42*(1-np.exp(-density/9.))
+
+
+def sample_field(field, x, z):
+    n = field.shape[0]
+    fx = np.clip((x+HALF)/OCC_CELL-.5, 0, n-1.001)
+    fz = np.clip((z+HALF)/OCC_CELL-.5, 0, n-1.001)
+    x0, z0 = np.floor(fx).astype(int), np.floor(fz).astype(int)
+    tx, tz = fx-x0, fz-z0
+    return ((field[z0, x0]*(1-tx)+field[z0, x0+1]*tx)*(1-tz)
+            + (field[z0+1, x0]*(1-tx)+field[z0+1, x0+1]*tx)*tz)
+
+
+def bake_tile(materials, x0, z0, output, name, occlusion):
     """Bake one tile on the level world chart: texel (column, row) <-> frac(x/4), frac(-z/4)."""
     colour = np.empty((TILE_PX, TILE_PX, 4), dtype=np.uint8)
     surface = np.empty((TILE_PX, TILE_PX, 4), dtype=np.uint8)
@@ -186,6 +223,9 @@ def bake_tile(materials, x0, z0, output, name):
     for top in range(0, TILE_PX, strip):
         x, z = np.meshgrid(xs, zs[top:top+strip])
         c, n, h, r, w = blend(materials, x, z)
+        # The darkening fades with the other materials toward the border, where the plain litter skirt takes over.
+        border = smoothstep(HALF, HALF-.9, np.maximum(np.abs(x), np.abs(z)))
+        c = c*(1-(1-sample_field(occlusion, x, z))*border)[..., None]
         colour[top:top+strip, :, :3] = imageio.to_u8(imageio.linear_to_srgb(c))
         colour[top:top+strip, :, 3] = 255
         surface[top:top+strip, :, :2] = np.clip(np.rint(128+127*n), 1, 255).astype(np.uint8)
@@ -468,6 +508,9 @@ def main():
     # sky's reflection wherever one tile's mean differed from its neighbour's.
     ground_roughness = materials[0].stats['roughness_mean']
     coverage_total = np.zeros(len(MATERIALS))
+    cover = json.loads((kit/'cover.json').read_text())
+    instances, planted = plant(cover, SEED+1)
+    occlusion = occlusion_field(cover, instances)
     for i in range(3):
         for j in range(3):
             x0, z0 = -HALF+TILE*i, -HALF+TILE*j
@@ -475,7 +518,7 @@ def main():
             positions, normals, uvs, indices = grid_mesh(
                 x0, x0+TILE, z0, z0+TILE, .1, height, lambda x, z: (x/TILE, -z/TILE))
             tris = write_gltf(output/'meshes', name, positions, normals, uvs, indices)
-            roughness, coverage = bake_tile(materials, x0, z0, output, name)
+            roughness, coverage = bake_tile(materials, x0, z0, output, name, occlusion)
             coverage_total += coverage/9
             tiles[name] = {'triangles': tris, 'roughness_mean': round(roughness, 4),
                            'coverage': {m: round(float(c), 4) for m, c in zip(MATERIALS, coverage)}}
@@ -504,8 +547,6 @@ def main():
     draws.append({'mesh': 'meshes/litter-skirt', 'texture': 'textures/needle-litter-colour',
                   'detail': 'textures/needle-litter-surface', 'repeat_m': REPEAT, 'strength': RELIEF,
                   'roughness': litter.stats['roughness_mean'], 'at': [0, 0, 0], 'scale': 1, 'yaw': 0})
-    cover = json.loads((kit/'cover.json').read_text())
-    instances, planted = plant(cover, SEED+1)
     plants = [{'form': name, 'mesh': f'meshes/{name}', 'texture': f'textures/{name}',
                'mask': f'textures/{name}-wind', 'instances': instances[name]} for name in cover]
     scene = {
