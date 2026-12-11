@@ -4618,7 +4618,36 @@
     },
     "WP44": {
       "definitions": "b301298d670c80ba41937c6fc388a48180e008c446785645abe6ac4912dedf87",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "4e6cbb5c3d82aa309eba26c0d2374294e912530e",
+          "review": ".orchestrate/evidence/CLOUDS/WP44-review.md",
+          "items": {
+            "WP44.1": "pass",
+            "WP44.2": "pass",
+            "WP44.3": "pass",
+            "WP44.4": "pass"
+          },
+          "summary": "WP44 passes. The land carry does what the design asks: land and mixed blocks refresh on the sky's lattice phase, keep their stops between refreshes and send only rejected blocks out of turn, and land in front of the cloud and ground medium still takes identity before any march. My own release takes from 4e6cbb5c3, on Metal and in Chrome WebGPU, show a single, clean ridge through the turn, the pans and both cuts, and the in-run record shows land rays falling from 11.25 ms to 1.20 ms of whole frame. Nothing I found is a Must Fix. The Suggestions below concern how the cost record is measured and some wording in the items.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 144969,
+            "cached": 6318356,
+            "output": 33725,
+            "cost_usd": 3.097411,
+            "turns": 1
+          },
+          "at": "2026-12-11T23:17:48Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
@@ -4652,6 +4681,13 @@
           "turns": 13,
           "incomplete_turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4e6cbb5c3d82aa309eba26c0d2374294e912530e",
+        "review": ".orchestrate/evidence/CLOUDS/WP44-review.md",
+        "checked": "5aa389b1e2fb178fe66067a3fca4b81aba78d429",
+        "at": "2026-12-11T23:17:48Z"
       }
     },
     "WP45": {
