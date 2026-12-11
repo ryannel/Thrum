@@ -1,6 +1,6 @@
 //! The tiles of one nav agent, their generations and the queue of tiles waiting.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
@@ -8,7 +8,9 @@ use thrum_sim3d::Vector3;
 use crate::{
     NavAgent, NavLevel, NavTile, TILE_CELLS, TileBuilder,
     agent::Grid,
+    input::{Primitive, TileId, TilePrice, price},
     n,
+    state::{NavState, Queued, TileSlot, TileStatus},
     tile::{Polygon, world},
 };
 
@@ -40,20 +42,131 @@ pub(crate) struct Loaded {
     /// Whether polygon corners run anticlockwise in (x, z).
     pub(crate) anticlockwise: Vec<bool>,
     pub(crate) sides: [Vec<SideEdge>; 4],
+    /// Each polygon's component: polygons joined through inner edges share one.
+    pub(crate) component: Vec<u16>,
 }
 
-struct Slot {
+/// A point of interest: tiles whose square lies within its radius across the
+/// ground are wanted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Interest {
+    /// Where it stands.
+    pub at: Vector3,
+    /// How far round it tiles are wanted.
+    pub radius: Number,
+}
+
+/// How tiles on demand are paid for and dropped.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Demand {
+    /// Credit added each tick, in admitted cost.
+    pub allowance: u64,
+    /// A tile further than this beyond every radius is dropped.
+    pub margin: Number,
+}
+
+/// What one step of the nav state did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StepReport {
+    /// Tiles that became usable at the start of this tick.
+    pub usable: Vec<[i32; 2]>,
+    /// Tiles admitted this tick, in queue order, with their costs.
+    pub admitted: Vec<([i32; 2], u64)>,
+    /// Tiles dropped because they left every radius by more than the margin.
+    pub dropped: Vec<[i32; 2]>,
+    /// Tiles newly queued.
+    pub queued: Vec<[i32; 2]>,
+    /// Credit after this tick's admissions.
+    pub credit: u64,
+}
+
+/// Where a tile's bytes come from when the cache lacks them.
+pub trait TileStore {
+    /// The bytes held under an identity, or nothing.
+    fn fetch(&self, identity: TileId) -> Option<Vec<u8>>;
+}
+
+/// A tile store held in memory.
+#[derive(Debug, Clone, Default)]
+pub struct MemoryStore {
+    tiles: BTreeMap<TileId, Vec<u8>>,
+}
+
+impl MemoryStore {
+    /// Hold bytes under an identity.
+    pub fn put(&mut self, identity: TileId, bytes: Vec<u8>) {
+        self.tiles.insert(identity, bytes);
+    }
+
+    /// Identities held.
+    pub fn len(&self) -> usize {
+        self.tiles.len()
+    }
+
+    /// Whether nothing is held.
+    pub fn is_empty(&self) -> bool {
+        self.tiles.is_empty()
+    }
+}
+
+impl TileStore for MemoryStore {
+    fn fetch(&self, identity: TileId) -> Option<Vec<u8>> {
+        self.tiles.get(&identity).cloned()
+    }
+}
+
+/// A store that holds nothing.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoStore;
+
+impl TileStore for NoStore {
+    fn fetch(&self, _: TileId) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// A tile to build or fetch before the tick's first query.
+#[derive(Debug)]
+pub struct BuildJob {
+    /// The tile.
+    pub coord: [i32; 2],
+    /// Its identity.
+    pub identity: TileId,
+    /// The built tile, once built.
+    pub tile: Option<NavTile>,
+}
+
+/// Where the bytes of the tiles readied in one call came from. Not world state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReadyCounts {
+    /// Taken from the cache by identity.
+    pub cached: usize,
+    /// Taken from the store.
+    pub stored: usize,
+    /// Built.
+    pub built: usize,
+    /// Store bytes refused and built instead.
+    pub refused: usize,
+}
+
+struct Resident {
     generation: u32,
-    loaded: Option<Loaded>,
+    loaded: Arc<Loaded>,
 }
 
-/// The nav tiles of one nav agent. A tile that has changed answers as absent
+/// The nav tiles of one nav agent: the nav state, which is authority, and the
+/// tile cache, which is derived. A tile that has changed answers as absent
 /// until it is rebuilt.
 pub struct NavMesh {
     pub(crate) agent: NavAgent,
     pub(crate) grid: Grid,
-    slots: BTreeMap<[i32; 2], Slot>,
-    pending: Vec<[i32; 2]>,
+    state: NavState,
+    /// Bytes the queries read, by tile, at the generation they were readied for.
+    resident: BTreeMap<[i32; 2], Resident>,
+    /// Built tiles by identity, kept after their tile is dropped.
+    cache: BTreeMap<TileId, Arc<Loaded>>,
+    scratch: Vec<Primitive>,
+    totals: ReadyCounts,
 }
 
 impl NavMesh {
@@ -62,8 +175,11 @@ impl NavMesh {
         Self {
             grid: Grid::new(&agent),
             agent,
-            slots: BTreeMap::new(),
-            pending: Vec::new(),
+            state: NavState::default(),
+            resident: BTreeMap::new(),
+            cache: BTreeMap::new(),
+            scratch: Vec::new(),
+            totals: ReadyCounts::default(),
         }
     }
 
@@ -81,44 +197,86 @@ impl NavMesh {
         &self.agent
     }
 
+    /// The nav state, for a world's digest and history.
+    pub fn state(&self) -> &NavState {
+        &self.state
+    }
+
+    /// Put back a nav state from history. The cache is kept, and the tiles
+    /// the state calls usable are readied again by [`Self::ready`].
+    pub fn restore(&mut self, state: &NavState) {
+        self.state.clone_from(state);
+        self.resident.clear();
+    }
+
+    /// Empty the tile cache. Answers do not change once [`Self::ready`] has run.
+    pub fn empty_cache(&mut self) {
+        self.resident.clear();
+        self.cache.clear();
+    }
+
+    /// Where readied bytes have come from since the mesh was made.
+    pub fn ready_totals(&self) -> ReadyCounts {
+        self.totals
+    }
+
     /// Queue tiles to be built, in the order given, skipping known ones.
     pub fn want(&mut self, tiles: impl IntoIterator<Item = [i32; 2]>) {
         for coord in tiles {
-            if let std::collections::btree_map::Entry::Vacant(entry) = self.slots.entry(coord) {
-                entry.insert(Slot {
+            if let std::collections::btree_map::Entry::Vacant(entry) = self.state.slots.entry(coord)
+            {
+                entry.insert(TileSlot {
                     generation: 0,
-                    loaded: None,
+                    status: TileStatus::Queued,
                 });
-                self.pending.push(coord);
+                self.state.queue.push(Queued {
+                    coord,
+                    cost: None,
+                    front: false,
+                });
             }
         }
     }
 
     /// Tiles waiting to be built, in queue order.
-    pub fn pending(&self) -> &[[i32; 2]] {
-        &self.pending
+    pub fn pending(&self) -> Vec<[i32; 2]> {
+        self.state.queue.iter().map(|q| q.coord).collect()
     }
 
-    /// Build every waiting tile in queue order, returning how many were built.
+    /// Build every waiting tile in queue order, ignoring the allowance, as a
+    /// level built whole does, returning how many were built.
     pub fn build_pending(&mut self, level: NavLevel<'_>, builder: &mut TileBuilder) -> usize {
-        let pending = std::mem::take(&mut self.pending);
-        for &coord in &pending {
-            let tile = builder.build(level, &self.agent, coord);
-            self.insert(tile);
+        let pending = std::mem::take(&mut self.state.queue);
+        self.state.credit = 0;
+        for entry in &pending {
+            let price = price(level, &self.agent, entry.coord, &mut self.scratch);
+            let tile = builder.build(level, &self.agent, entry.coord);
+            self.place(entry.coord, price.identity, tile);
+            if let Some(slot) = self.state.slots.get_mut(&entry.coord) {
+                slot.status = TileStatus::Usable;
+            }
         }
         pending.len()
     }
 
-    /// Make a built tile usable, at the generation its slot holds.
-    pub fn insert(&mut self, tile: NavTile) {
+    /// Make a built tile usable now, at the generation its slot holds.
+    pub fn insert(&mut self, level: NavLevel<'_>, tile: NavTile) {
         let coord = tile.coord;
-        let loaded = self.load(tile);
-        let slot = self.slots.entry(coord).or_insert(Slot {
+        let price = price(level, &self.agent, coord, &mut self.scratch);
+        let slot = self.state.slots.entry(coord).or_insert(TileSlot {
             generation: 0,
-            loaded: None,
+            status: TileStatus::Usable,
         });
-        slot.loaded = Some(loaded);
-        self.pending.retain(|&c| c != coord);
+        slot.status = TileStatus::Usable;
+        self.state.queue.retain(|q| q.coord != coord);
+        self.place(coord, price.identity, tile);
+    }
+
+    fn place(&mut self, coord: [i32; 2], identity: TileId, tile: NavTile) {
+        let loaded = Arc::new(self.load(tile));
+        self.cache.insert(identity, Arc::clone(&loaded));
+        let generation = self.state.slots.get(&coord).map_or(0, |s| s.generation);
+        self.resident.insert(coord, Resident { generation, loaded });
     }
 
     /// The level changed inside a box: each tile whose padded bounds the box
@@ -126,24 +284,214 @@ impl NavMesh {
     /// rebuilt. Returns the tiles changed, in grid order.
     pub fn level_changed(&mut self, min: Vector3, max: Vector3) -> Vec<[i32; 2]> {
         let mut changed = Vec::new();
-        for (&coord, slot) in &mut self.slots {
+        for (&coord, slot) in &mut self.state.slots {
             let ([lx, lz], [hx, hz]) = self.agent.padded_bounds(coord);
             if min.x <= hx && max.x >= lx && min.z <= hz && max.z >= lz {
                 slot.generation = slot.generation.wrapping_add(1);
-                slot.loaded = None;
+                self.state.high = self.state.high.max(slot.generation);
+                slot.status = TileStatus::Queued;
                 changed.push(coord);
             }
         }
-        self.pending.retain(|c| !changed.contains(c));
-        let rest = std::mem::take(&mut self.pending);
-        self.pending.extend(changed.iter().copied());
-        self.pending.extend(rest);
+        for coord in &changed {
+            self.resident.remove(coord);
+        }
+        self.state.queue.retain(|q| !changed.contains(&q.coord));
+        let rest = std::mem::take(&mut self.state.queue);
+        self.state
+            .queue
+            .extend(changed.iter().map(|&coord| Queued {
+                coord,
+                cost: None,
+                front: true,
+            }));
+        self.state.queue.extend(rest);
         changed
+    }
+
+    /// Advance the nav state one tick round the points of interest: tiles
+    /// admitted last tick become usable, tiles that left every radius by more
+    /// than the margin are dropped, wanted tiles are queued by distance from
+    /// the nearest point of interest and then by grid position, behind any
+    /// changed tile, and the credit grows by the allowance and pays for tiles
+    /// from the front of the queue.
+    pub fn step(&mut self, level: NavLevel<'_>, interests: &[Interest], demand: Demand) -> StepReport {
+        let mut report = StepReport::default();
+        for (&coord, slot) in &mut self.state.slots {
+            if slot.status == TileStatus::Admitted {
+                slot.status = TileStatus::Usable;
+                report.usable.push(coord);
+            }
+        }
+        let size = self.agent.tile_size();
+        let distance = |coord: [i32; 2]| -> Option<Number> {
+            interests
+                .iter()
+                .map(|interest| square_distance(coord, size, interest) - interest.radius)
+                .reduce(Number::min)
+        };
+        let far: Vec<[i32; 2]> = self
+            .state
+            .slots
+            .keys()
+            .copied()
+            .filter(|&coord| distance(coord).is_none_or(|d| d > demand.margin))
+            .collect();
+        for coord in &far {
+            self.state.slots.remove(coord);
+            self.resident.remove(coord);
+        }
+        self.state.queue.retain(|q| !far.contains(&q.coord));
+        report.dropped = far;
+        for interest in interests {
+            let [x0, z0] = self
+                .agent
+                .tile_of(interest.at.x - interest.radius, interest.at.z - interest.radius);
+            let [x1, z1] = self
+                .agent
+                .tile_of(interest.at.x + interest.radius, interest.at.z + interest.radius);
+            for z in z0..=z1 {
+                for x in x0..=x1 {
+                    let coord = [x, z];
+                    if self.state.slots.contains_key(&coord)
+                        || square_distance(coord, size, interest) > interest.radius
+                    {
+                        continue;
+                    }
+                    self.state.high = self.state.high.wrapping_add(1);
+                    self.state.slots.insert(
+                        coord,
+                        TileSlot {
+                            generation: self.state.high,
+                            status: TileStatus::Queued,
+                        },
+                    );
+                    self.state.queue.push(Queued {
+                        coord,
+                        cost: None,
+                        front: false,
+                    });
+                    report.queued.push(coord);
+                }
+            }
+        }
+        for entry in &mut self.state.queue {
+            if entry.cost.is_none() {
+                entry.cost = Some(price(level, &self.agent, entry.coord, &mut self.scratch).cost);
+            }
+        }
+        let order = |entry: &Queued| {
+            (
+                !entry.front,
+                if entry.front {
+                    0
+                } else {
+                    distance(entry.coord).map_or(u32::MAX, order_key)
+                },
+                entry.coord[1],
+                entry.coord[0],
+            )
+        };
+        self.state.queue.sort_by_key(order);
+        self.state.credit = self.state.credit.saturating_add(demand.allowance);
+        let mut admitted = 0;
+        for entry in &self.state.queue {
+            let cost = entry.cost.unwrap_or(0);
+            if cost > self.state.credit {
+                break;
+            }
+            self.state.credit -= cost;
+            if let Some(slot) = self.state.slots.get_mut(&entry.coord) {
+                slot.status = TileStatus::Admitted;
+            }
+            report.admitted.push((entry.coord, cost));
+            admitted += 1;
+        }
+        self.state.queue.drain(..admitted);
+        if self.state.queue.is_empty() {
+            self.state.credit = 0;
+        }
+        report.credit = self.state.credit;
+        report
+    }
+
+    /// Ready the bytes of every tile the nav state calls admitted or usable
+    /// that the cache lacks: from the cache by identity, then the store, then
+    /// by building. `run` executes the builds, side by side if it likes; they
+    /// are joined in grid order. Call it before the tick's first query.
+    pub fn ready<R>(&mut self, level: NavLevel<'_>, store: &dyn TileStore, run: R) -> ReadyCounts
+    where
+        R: FnOnce(&mut [BuildJob], &(dyn Fn(&mut BuildJob) + Sync)),
+    {
+        let mut counts = ReadyCounts::default();
+        let mut jobs = Vec::new();
+        let wanted: Vec<([i32; 2], u32)> = self
+            .state
+            .slots
+            .iter()
+            .filter(|(coord, slot)| {
+                slot.status != TileStatus::Queued
+                    && self
+                        .resident
+                        .get(*coord)
+                        .is_none_or(|r| r.generation != slot.generation)
+            })
+            .map(|(coord, slot)| (*coord, slot.generation))
+            .collect();
+        for (coord, generation) in wanted {
+            let identity = price(level, &self.agent, coord, &mut self.scratch).identity;
+            if let Some(loaded) = self.cache.get(&identity) {
+                let loaded = Arc::clone(loaded);
+                self.resident.insert(coord, Resident { generation, loaded });
+                counts.cached += 1;
+                continue;
+            }
+            if let Some(bytes) = store.fetch(identity) {
+                if let Ok(tile) = NavTile::from_bytes(coord, &bytes) {
+                    self.place(coord, identity, tile);
+                    counts.stored += 1;
+                    continue;
+                }
+                counts.refused += 1;
+            }
+            jobs.push(BuildJob {
+                coord,
+                identity,
+                tile: None,
+            });
+        }
+        let agent = self.agent;
+        run(&mut jobs, &|job: &mut BuildJob| {
+            job.tile = Some(TileBuilder::default().build(level, &agent, job.coord));
+        });
+        for job in jobs {
+            let tile = job
+                .tile
+                .unwrap_or_else(|| TileBuilder::default().build(level, &agent, job.coord));
+            self.place(job.coord, job.identity, tile);
+            counts.built += 1;
+        }
+        let referenced: std::collections::BTreeSet<*const Loaded> =
+            self.resident.values().map(|r| Arc::as_ptr(&r.loaded)).collect();
+        if self.cache.len() > 2 * self.resident.len() + 64 {
+            self.cache
+                .retain(|_, loaded| referenced.contains(&Arc::as_ptr(loaded)));
+        }
+        self.totals.cached += counts.cached;
+        self.totals.stored += counts.stored;
+        self.totals.built += counts.built;
+        self.totals.refused += counts.refused;
+        counts
+    }
+
+    /// The admitted cost and identity of a tile, from the level alone.
+    pub fn price(&mut self, level: NavLevel<'_>, coord: [i32; 2]) -> TilePrice {
+        price(level, &self.agent, coord, &mut self.scratch)
     }
 
     /// A tile's generation, if the mesh knows the tile.
     pub fn generation(&self, coord: [i32; 2]) -> Option<u32> {
-        self.slots.get(&coord).map(|slot| slot.generation)
+        self.state.slots.get(&coord).map(|slot| slot.generation)
     }
 
     /// A usable tile.
@@ -153,9 +501,10 @@ impl NavMesh {
 
     /// Usable tiles in grid order.
     pub fn tiles(&self) -> impl Iterator<Item = &NavTile> {
-        self.slots
-            .values()
-            .filter_map(|slot| slot.loaded.as_ref().map(|l| &l.tile))
+        self.state
+            .slots
+            .keys()
+            .filter_map(|&coord| self.loaded(coord).map(|l| &l.tile))
     }
 
     /// A polygon's corners in world space.
@@ -166,9 +515,13 @@ impl NavMesh {
     }
 
     pub(crate) fn loaded(&self, coord: [i32; 2]) -> Option<&Loaded> {
-        self.slots.get(&coord).and_then(|slot| slot.loaded.as_ref())
+        let slot = self.state.slots.get(&coord)?;
+        if slot.status != TileStatus::Usable {
+            return None;
+        }
+        let resident = self.resident.get(&coord)?;
+        (resident.generation == slot.generation).then_some(&*resident.loaded)
     }
-
     fn load(&self, tile: NavTile) -> Loaded {
         let scale = (self.grid.cs, self.grid.ch);
         let world: Vec<Vector3> = tile
@@ -217,12 +570,14 @@ impl NavMesh {
             }
             anticlockwise.push(twice_area > 0);
         }
+        let component = crate::coarse::components(&tile);
         Loaded {
             tile,
             world,
             bounds,
             anticlockwise,
             sides,
+            component,
         }
     }
 
@@ -328,7 +683,7 @@ impl NavMesh {
 
     /// Where two side edges overlap by a positive length with floors within a
     /// step, as fractions along the first.
-    fn overlap(&self, mine: SideEdge, theirs: SideEdge) -> Option<(Number, Number)> {
+    pub(crate) fn overlap(&self, mine: SideEdge, theirs: SideEdge) -> Option<(Number, Number)> {
         let (a0, a1) = (mine.along[0], mine.along[1]);
         let (lo, hi) = (a0.min(a1), a0.max(a1));
         let (b_lo, b_hi) = (
@@ -389,4 +744,31 @@ pub fn level_tiles(level: NavLevel<'_>, agent: &NavAgent) -> Vec<[i32; 2]> {
     (z0..=z1)
         .flat_map(|z| (x0..=x1).map(move |x| [x, z]))
         .collect()
+}
+
+/// Distance across the ground from a point of interest to a tile's square.
+fn square_distance(coord: [i32; 2], size: Number, interest: &Interest) -> Number {
+    let gap = |at: Number, low: Number| {
+        let high = low + size;
+        if at < low {
+            low - at
+        } else if at > high {
+            at - high
+        } else {
+            Number::ZERO
+        }
+    };
+    let dx = gap(interest.at.x, n(coord[0]) * size);
+    let dz = gap(interest.at.z, n(coord[1]) * size);
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// Order key of a number: its bits order like the number, both zeros alike.
+fn order_key(value: Number) -> u32 {
+    let bits = if value == Number::ZERO { 0 } else { value.to_bits() };
+    if bits & 0x8000_0000 == 0 {
+        bits | 0x8000_0000
+    } else {
+        !bits
+    }
 }

@@ -6,19 +6,27 @@
 //! `docs/provenance/NAVIGATION.md` records.
 
 mod agent;
+mod coarse;
 mod contour;
 mod field;
 mod input;
 mod mesh;
+mod overlay;
 mod poly;
 mod query;
 mod raster;
 mod region;
+mod state;
 mod tile;
 
 pub use agent::{AgentError, BORDER_CELLS, CELL_DIVISIONS, HEIGHT_DIVISIONS, NavAgent, TILE_CELLS};
-pub use input::{NavBox, NavLevel};
-pub use mesh::{NavMesh, PolyRef, level_tiles};
+pub use input::{NavBox, NavLevel, TileId, TilePrice};
+pub use mesh::{
+    BuildJob, Demand, Interest, MemoryStore, NavMesh, NoStore, PolyRef, ReadyCounts, StepReport,
+    TileStore, level_tiles,
+};
+pub use state::{NavState, Queued, TileSlot, TileStatus};
+pub use overlay::{OverlayGeometry, OverlayPolygon, OverlayTile, OverlayTileState};
 pub use query::{NavPath, NavPoint, NextCorner, PathOutcome, Stale};
 pub use tile::{BUILDER_VERSION, BuildCounts, MAX_VERTS, NavTile, Polygon, TileBuilder, TileError};
 

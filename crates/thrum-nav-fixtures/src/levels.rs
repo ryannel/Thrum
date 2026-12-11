@@ -509,3 +509,113 @@ pub fn gate_box(which: usize) -> (Vector3, Vector3) {
     let x = gate_walls()[which];
     (v(x[0], n(-1), n(10)), v(x[1], n(3), n(12)))
 }
+
+/// A strip of country 80 by 24 units, ten tiles by three for the walker: a
+/// heightfield of low hills, a mesh ramp up onto a terrace, a stand of boxes
+/// and a wall with a gap, for tiles on demand round a moving point of interest.
+///
+/// # Panics
+/// Never: the pieces are valid.
+pub fn strip() -> FixedLevel {
+    let mut b = PieceBuilder::default();
+    let (width, depth) = (81, 25);
+    let heights = (0..width * depth)
+        .map(|i| {
+            let (x, z) = (i % width, i / width);
+            let hill = |cx: i32, cz: i32, top: i32, spread: i32| {
+                let d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+                (n(top) - n(d) / n(spread)).max(Number::ZERO)
+            };
+            hill(14, 6, 2, 60).max(hill(58, 18, 1, 40))
+        })
+        .collect();
+    let mut pieces = vec![
+        b.heightfield(
+            0,
+            thrum_sim3d::Heightfield::new(width, depth, Number::ONE, Vector3::ZERO, heights)
+                .expect("a valid grid"),
+        )
+        .expect("a valid layer"),
+    ];
+    // A mesh ramp up to a terrace.
+    pieces.push(quad(
+        &mut b,
+        [
+            v(n(30), ratio(1, 50), n(3)),
+            v(n(30), ratio(1, 50), n(7)),
+            v(n(38), ratio(6, 5), n(7)),
+            v(n(38), ratio(6, 5), n(3)),
+        ],
+    ));
+    pieces.push(solid(&mut b, v(n(38), n(-1), n(2)), v(n(44), ratio(6, 5), n(8))));
+    // A stand of posts.
+    for (x, z) in [(20, 14), (23, 17), (21, 20), (26, 13), (25, 21), (28, 16)] {
+        pieces.push(solid(
+            &mut b,
+            v(n(x) - ratio(1, 4), n(-1), n(z) - ratio(1, 4)),
+            v(n(x) + ratio(1, 4), n(3), n(z) + ratio(1, 4)),
+        ));
+    }
+    // A wall across the strip with a gap from z 10 to 13.
+    pieces.push(solid(&mut b, v(n(50), n(-1), n(0)), v(ratio(101, 2), n(3), n(10))));
+    pieces.push(solid(&mut b, v(n(50), n(-1), n(13)), v(ratio(101, 2), n(3), n(24))));
+    FixedLevel::assemble(&pieces)
+}
+
+/// Where the strip's gate stands, closing the wall's gap.
+pub fn strip_gate() -> (Vector3, Vector3) {
+    (v(n(50), n(-1), n(10)), v(ratio(101, 2), n(3), n(13)))
+}
+
+/// The strip with its gate closed.
+///
+/// # Panics
+/// Never: the pieces are valid.
+pub fn strip_closed() -> FixedLevel {
+    let open = strip();
+    let mut b = PieceBuilder::default();
+    let (min, max) = strip_gate();
+    let mut pieces: Vec<Piece> = open.pieces().to_vec();
+    pieces.push(solid(&mut b, min, max));
+    FixedLevel::assemble(&pieces)
+}
+
+/// Ground 96 by 48 scattered with posts, with a lake from x 16 to 80 and z 6
+/// to 42 that only navigation sees, between a start at x 8 and a goal at x 88.
+///
+/// # Panics
+/// Never: the pieces are valid.
+pub fn lake() -> (FixedLevel, Vec<NavBox>) {
+    let mut b = PieceBuilder::default();
+    let mut pieces = vec![solid(&mut b, v(n(0), n(-1), n(0)), v(n(96), Number::ZERO, n(48)))];
+    let water = NavBox {
+        min: v(n(16), n(-2), n(6)),
+        max: v(n(80), n(1), n(42)),
+    };
+    // Posts on a staggered three-unit lattice break the land into many polygons.
+    for row in 0..16 {
+        for column in 0..32 {
+            let x = n(column * 3) + ratio(3 * (row % 2), 2) + ratio(3, 4);
+            let z = n(row * 3) + ratio(3, 4);
+            let inside = x > n(15) && x < n(81) && z > n(5) && z < n(43);
+            if !inside && x < n(95) {
+                let half = ratio(1, 5);
+                pieces.push(solid(
+                    &mut b,
+                    v(x - half, n(-1), z - half),
+                    v(x + half, n(2), z + half),
+                ));
+            }
+        }
+    }
+    (FixedLevel::assemble(&pieces), vec![water])
+}
+
+/// Plain ground 96 by 24.
+///
+/// # Panics
+/// Never: the pieces are valid.
+pub fn plain() -> FixedLevel {
+    let mut b = PieceBuilder::default();
+    FixedLevel::assemble(&[solid(&mut b, v(n(0), n(-1), n(0)), v(n(96), Number::ZERO, n(24)))])
+}

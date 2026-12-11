@@ -7,6 +7,7 @@ use thrum_sim3d::Vector3;
 
 use crate::{
     NavMesh, PolyRef,
+    coarse::Coarse,
     mesh::{Loaded, corners},
     n,
 };
@@ -49,6 +50,9 @@ pub struct NavPath {
     pub outcome: PathOutcome,
     /// Polygons the search took from its open list.
     pub visited: usize,
+    /// Nodes of the coarse graph a long search settled first, zero for a path
+    /// found without it.
+    pub coarse: usize,
     /// Each tile crossed, with its generation when the path was found.
     pub generations: Vec<([i32; 2], u32)>,
 }
@@ -166,10 +170,32 @@ impl NavMesh {
     /// most `limit` polygons, then pull the corridor into corners. None when
     /// the start has no nearest point.
     pub fn path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
+        self.path_with(start, goal, limit, false)
+    }
+
+    /// A path whose search first runs on the coarse graph of tile components
+    /// from the goal backwards and uses that as its estimate, so it does not
+    /// flood the mesh to get round a lake. The estimate never exceeds the
+    /// search's own remaining cost, so it finds as cheap a way as
+    /// [`Self::path`].
+    pub fn long_path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
+        self.path_with(start, goal, limit, true)
+    }
+
+    fn path_with(
+        &self,
+        start: Vector3,
+        goal: Vector3,
+        limit: usize,
+        long: bool,
+    ) -> Option<NavPath> {
         let from = self.nearest_point(start)?;
         let to = self.nearest_point(goal);
         let target = to.map_or(goal, |point| point.at);
-        let (nodes, last, outcome, visited) = self.search(from, to, target, limit);
+        let coarse = if long { to.and_then(|to| self.coarse(to)) } else { None };
+        let beyond = to.is_none() && self.loaded(self.agent.tile_of(target.x, target.z)).is_none();
+        let (nodes, last, outcome, visited) =
+            self.search(from, to, target, limit, coarse.as_ref(), beyond);
         let mut corridor = Vec::new();
         let mut at = Some(last);
         while let Some(index) = at {
@@ -197,6 +223,7 @@ impl NavMesh {
             corners,
             outcome,
             visited,
+            coarse: coarse.map_or(0, |c| c.settled),
             generations,
         })
     }
@@ -207,13 +234,18 @@ impl NavMesh {
         to: Option<NavPoint>,
         target: Vector3,
         limit: usize,
+        coarse: Option<&Coarse>,
+        beyond: bool,
     ) -> (Vec<Node>, usize, PathOutcome, usize) {
         let h = heuristic_scale();
+        let start_estimate = coarse.and_then(|c| c.estimate(self, from.poly, from.at));
+        // Prune by the coarse graph only when it joins the start to the goal.
+        let coarse = coarse.filter(|_| start_estimate.is_some());
         let mut nodes = vec![Node {
             poly: from.poly,
             position: from.at,
             cost: Number::ZERO,
-            total: (target - from.at).length() * h,
+            total: start_estimate.unwrap_or_else(|| (target - from.at).length()) * h,
             parent: None,
             closed: false,
         }];
@@ -249,6 +281,11 @@ impl NavMesh {
                 let heuristic = if Some(next) == goal_poly {
                     cost = cost + (target - middle).length();
                     Number::ZERO
+                } else if let Some(coarse) = coarse {
+                    let Some(estimate) = coarse.estimate(self, next, middle) else {
+                        continue;
+                    };
+                    estimate * h
                 } else {
                     (target - middle).length() * h
                 };
@@ -287,6 +324,22 @@ impl NavMesh {
         }
         if goal_poly.is_none() {
             outcome = PathOutcome::Incomplete;
+        }
+        if beyond {
+            // The goal lies beyond the built tiles: end on the polygon whose
+            // own closest point to the goal is nearest, the built frontier.
+            let mut nearest: Option<(Number, usize)> = None;
+            for (index, node) in nodes.iter().enumerate() {
+                let points = self.polygon(node.poly).unwrap_or_default();
+                let at = closest_on_polygon(&points, target);
+                let distance = flat_distance_squared(at, target);
+                if nearest.is_none_or(|(d, _)| distance < d) {
+                    nearest = Some((distance, index));
+                }
+            }
+            if let Some((_, index)) = nearest {
+                best.1 = index;
+            }
         }
         (nodes, best.1, outcome, visited)
     }
