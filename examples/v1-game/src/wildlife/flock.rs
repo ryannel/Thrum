@@ -53,7 +53,7 @@ impl FlockPlan {
             count: 56,
             centre: [24.0, 8.0],
             radius: 17.0,
-            period: 26.0,
+            period: 16.0,
             canopy: [[9.0, -3.0], [32.0, 20.0]],
             canopy_height: 4.0,
             band: [7.0, 14.0],
@@ -93,6 +93,57 @@ pub struct FlockCounts {
     pub ground_questions: u64,
     /// Birds the floor guard lifted this tick.
     pub guarded: u64,
+}
+
+/// The least part of its own pace a bird flies at across the ground.
+const LEAST_PACE: f32 = 0.5;
+
+/// The level part of a bird's next velocity. The change towards the wanted
+/// velocity is capped at `change`, as `Limits` caps it, so the steering terms'
+/// tick-to-tick scatter in a dense flock smooths out. Its part along the
+/// heading sets the pace, held between [`LEAST_PACE`] of `speed` and `speed`;
+/// its part across turns the bird. When the target is behind, braking the
+/// least pace holds back turns the bird towards the wanted side instead, so a bird whose target is behind
+/// wheels round rather than slowing to a hover and snapping about.
+fn fly_level(previous: Vector3, wanted: Vector3, speed: Number, change: Number) -> Vector3 {
+    let least = speed * num(LEAST_PACE);
+    let was = Vector3::new(previous.x, Number::ZERO, previous.z);
+    let mut goal = Vector3::new(wanted.x, Number::ZERO, wanted.z);
+    if goal.length() > speed {
+        goal = goal / goal.length() * speed;
+    }
+    let tiny = Number::ONE / n(100);
+    if was.length() <= tiny {
+        return if goal.length() > tiny {
+            goal / goal.length() * least
+        } else {
+            Vector3::new(least, Number::ZERO, Number::ZERO)
+        };
+    }
+    let pace = was.length();
+    let heading = was / pace;
+    let left = Vector3::new(-heading.z, Number::ZERO, heading.x);
+    let mut step = goal - was;
+    if step.length() > change {
+        step = step / step.length() * change;
+    }
+    let free = pace + step.dot(heading);
+    let next = free.max(least).min(speed);
+    // Only a target behind turns the held braking across; a bird that only
+    // wants to go slower keeps its least pace.
+    let held = if goal.dot(heading) < Number::ZERO {
+        (next - free).max(Number::ZERO)
+    } else {
+        Number::ZERO
+    };
+    let side = if goal.dot(left) < Number::ZERO {
+        -Number::ONE
+    } else {
+        Number::ONE
+    };
+    let across = step.dot(left) + held * side;
+    let turned = heading * next + left * across;
+    turned / turned.length() * next
 }
 
 /// The flock and its passes' scratch.
@@ -279,27 +330,14 @@ impl Flock {
                 },
             ];
             let limits = Limits::new(speed, n(10), Number::ONE / n(3), dt()).expect("flock limits");
-            // A bird flies on: below two thirds of its pace across the
-            // ground it keeps its level heading at that pace, its climb or
-            // descent unchanged, so it never hovers and snaps round.
-            let flown = limits.apply(me.velocity, combine(&terms));
-            let least = speed * n(2) / n(3);
-            let level = Vector3::new(flown.x, Number::ZERO, flown.z);
-            let was = Vector3::new(me.velocity.x, Number::ZERO, me.velocity.z);
-            let tiny = Number::ONE / n(100);
-            let along = if level.length() > tiny {
-                Some(level / level.length())
-            } else if was.length() > tiny {
-                Some(was / was.length())
-            } else {
-                None
-            };
-            let flown = match along {
-                Some(along) if level.length() < least => {
-                    along * least + Vector3::new(Number::ZERO, flown.y, Number::ZERO)
-                }
-                _ => flown,
-            };
+            // A bird flies on: Limits sets its climb or descent, and across
+            // the ground it turns its heading by at most the turn limit at a
+            // pace no lower than half its own, so it never hovers,
+            // brakes to reverse or snaps round.
+            let wanted = combine(&terms);
+            let climb = limits.apply(me.velocity, wanted).y;
+            let flown = fly_level(me.velocity, wanted, speed, n(10) * dt())
+                + Vector3::new(Number::ZERO, climb, Number::ZERO);
             self.wanted.push(flown);
         }
         let mut birds = std::mem::take(&mut self.birds);

@@ -299,12 +299,35 @@ fn the_flock_keeps_above_the_ground_and_the_canopy_over_the_stand() {
     let fixed = valley.fixed(false);
     let mut low = Vec::new();
     let mut guarded = 0;
-    // One circuit of the stand: 26 s at 60 ticks a second.
-    let ticks = 26 * 60;
-    assert_eq!(plan.period, 26.0);
+    // One circuit of the stand: 16 s at 60 ticks a second.
+    let ticks = 16 * 60;
+    assert_eq!(plan.period, 16.0);
     for tick in 1..=ticks {
         flock.tick(fixed);
         guarded += flock.counts().guarded;
+        // One body: every bird within 30 m of the flock's middle, which
+        // stays within 10 m of the circuit.
+        let birds = flock.birds();
+        let middle = birds.iter().fold(Vector3::ZERO, |sum, b| {
+            sum + Vector3::new(b.position.x, Number::ZERO, b.position.z)
+        }) / Number::from_i32(i32::try_from(birds.len()).expect("a small flock"));
+        let off = middle
+            - Vector3::new(
+                Number::literal(plan.centre[0]),
+                Number::ZERO,
+                Number::literal(plan.centre[1]),
+            );
+        assert!(
+            off.length() < Number::literal(plan.radius + 10.0),
+            "the flock left its circuit at tick {tick}"
+        );
+        assert!(
+            birds.iter().all(|b| {
+                (Vector3::new(b.position.x, Number::ZERO, b.position.z) - middle).length()
+                    < Number::literal(30.0)
+            }),
+            "a bird left the flock at tick {tick}"
+        );
         for (i, bird) in flock.birds().iter().enumerate() {
             // The floor is the ground, or the canopy's top over the stand.
             let floor = flock.floor_at(fixed, bird.position.x, bird.position.z);
