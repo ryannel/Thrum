@@ -25,9 +25,9 @@ pub use mesh::{
     BuildJob, Demand, Interest, MemoryStore, NavMesh, NoStore, PolyRef, ReadyCounts, StepReport,
     TileStore, level_tiles,
 };
-pub use state::{NavState, Queued, TileSlot, TileStatus};
 pub use overlay::{OverlayGeometry, OverlayPolygon, OverlayTile, OverlayTileState};
 pub use query::{NavPath, NavPoint, NextCorner, PathOutcome, Stale};
+pub use state::{NavState, Queued, TileSlot, TileStatus};
 pub use tile::{BUILDER_VERSION, BuildCounts, MAX_VERTS, NavTile, Polygon, TileBuilder, TileError};
 
 use thrum_core::profile::Number;

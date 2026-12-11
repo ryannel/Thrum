@@ -192,8 +192,15 @@ impl NavMesh {
         let from = self.nearest_point(start)?;
         let to = self.nearest_point(goal);
         let target = to.map_or(goal, |point| point.at);
-        let coarse = if long { to.and_then(|to| self.coarse(to)) } else { None };
-        let beyond = to.is_none() && self.loaded(self.agent.tile_of(target.x, target.z)).is_none();
+        let coarse = if long {
+            to.and_then(|to| self.coarse(to))
+        } else {
+            None
+        };
+        let beyond = to.is_none()
+            && self
+                .loaded(self.agent.tile_of(target.x, target.z))
+                .is_none();
         let (nodes, last, outcome, visited) =
             self.search(from, to, target, limit, coarse.as_ref(), beyond);
         let mut corridor = Vec::new();

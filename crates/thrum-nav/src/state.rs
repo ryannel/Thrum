@@ -136,14 +136,17 @@ impl StateDecode for NavState {
         }
         let count = u64::decode(reader)?;
         let count = usize::try_from(count).map_err(|_| StateDecodeError::Limit)?;
-        reader.charge_allocation(count.saturating_mul(std::mem::size_of::<Queued>()))?;
+        reader.charge_allocation(count.saturating_mul(size_of::<Queued>()))?;
         let mut queue = Vec::with_capacity(count);
         for _ in 0..count {
             let coord = [i32::decode(reader)?, i32::decode(reader)?];
             let known = bool::decode(reader)?;
             let cost = u64::decode(reader)?;
             let front = bool::decode(reader)?;
-            if slots.get(&coord).is_none_or(|s| s.status != TileStatus::Queued) {
+            if slots
+                .get(&coord)
+                .is_none_or(|s| s.status != TileStatus::Queued)
+            {
                 return Err(StateDecodeError::Invalid);
             }
             queue.push(Queued {

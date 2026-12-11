@@ -269,6 +269,32 @@ impl SurfaceFields {
     }
 }
 
+/// One granite boulder of the valley's bank kit, as the binding places it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BankBoulder {
+    /// World translation in metres, local y = 0 seated on the ground.
+    pub translation: [f32; 3],
+    /// Turn about +y in degrees, as the cooked draw applies it.
+    pub yaw_degrees: f32,
+    /// Scale on each local axis.
+    pub scale: [f32; 3],
+}
+
+/// The solved river's still depth and level on its bed lattice.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RiverDepths {
+    /// World x and z of node (0, 0).
+    pub origin: [f64; 2],
+    /// Metres between nodes.
+    pub spacing: f64,
+    /// Nodes along x and z.
+    pub size: [usize; 2],
+    /// Still depth in metres at each node, x fastest; zero where dry.
+    pub depth: Vec<f32>,
+    /// Water level in metres at each wet node; NaN where dry.
+    pub level: Vec<f32>,
+}
+
 /// The pinned patch set, fine collision, surface fields, river and saved views of the bounded valley.
 pub struct ForestValley {
     binding: Binding,
@@ -527,6 +553,68 @@ impl ForestValley {
     #[must_use]
     pub fn collision(&self) -> &FixedLevel {
         &self.level
+    }
+
+    /// The valley's heightfield piece, the one piece of its collision.
+    #[must_use]
+    pub fn ground_piece(&self) -> &thrum_sim3d::Piece {
+        &self.level.pieces()[0]
+    }
+
+    /// Placements of the bank kit's granite boulders, in binding order. Empty
+    /// for a bare binding.
+    #[must_use]
+    pub fn bank_boulders(&self) -> Vec<BankBoulder> {
+        self.binding
+            .bank_kit
+            .as_ref()
+            .map(|kit| {
+                kit.placements
+                    .iter()
+                    .filter(|prop| prop.role == "granite")
+                    .map(|prop| BankBoulder {
+                        translation: prop.translation_m,
+                        yaw_degrees: prop.yaw_degrees,
+                        scale: prop.scale,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The solved river's still depth and water level at every node of its
+    /// bed lattice, if a river is bound.
+    ///
+    /// # Errors
+    /// Refuses what [`Self::prepare_river_map`] refuses.
+    pub fn river_depths(&self) -> Result<Option<RiverDepths>, ForestValleyError> {
+        let (Some(meta), Some(map)) = (&self.binding.river, self.prepare_river_map()?) else {
+            return Ok(None);
+        };
+        let [nx, nz] = meta.bed_size;
+        let mut depth = Vec::with_capacity(nx * nz);
+        let mut level = Vec::with_capacity(nx * nz);
+        for iz in 0..nz {
+            for ix in 0..nx {
+                let x = meta.bed_origin[0] + ix as f64 * meta.bed_spacing;
+                let z = meta.bed_origin[1] + iz as f64 * meta.bed_spacing;
+                let sample = map
+                    .sample([x, z])
+                    .filter(|s| s.depth.is_finite() && s.depth > 0.0);
+                #[expect(clippy::cast_possible_truncation, reason = "metres within the valley")]
+                {
+                    depth.push(sample.as_ref().map_or(0.0, |s| s.depth as f32));
+                    level.push(sample.as_ref().map_or(f32::NAN, |s| s.row.level as f32));
+                }
+            }
+        }
+        Ok(Some(RiverDepths {
+            origin: meta.bed_origin,
+            spacing: meta.bed_spacing,
+            size: meta.bed_size,
+            depth,
+            level,
+        }))
     }
 
     /// Named world-space landmark `[x, z]` from the C05 binding, if present.

@@ -59,7 +59,12 @@ pub struct OverlayGeometry {
 impl NavMesh {
     /// The overlay geometry of the tiles from `low` to `high` on the grid,
     /// both included, and of a path if one is given.
-    pub fn overlay(&self, low: [i32; 2], high: [i32; 2], path: Option<&NavPath>) -> OverlayGeometry {
+    pub fn overlay(
+        &self,
+        low: [i32; 2],
+        high: [i32; 2],
+        path: Option<&NavPath>,
+    ) -> OverlayGeometry {
         let mut out = OverlayGeometry {
             path: path.map(|p| p.corners.clone()).unwrap_or_default(),
             ..OverlayGeometry::default()

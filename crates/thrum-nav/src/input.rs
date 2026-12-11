@@ -215,7 +215,12 @@ pub(crate) fn price(
         for word in coord {
             digest.bytes(&word.to_le_bytes());
         }
-        for value in [agent.radius, agent.height, agent.step_height, agent.slope_limit] {
+        for value in [
+            agent.radius,
+            agent.height,
+            agent.step_height,
+            agent.slope_limit,
+        ] {
             digest.bytes(&key(value).to_le_bytes());
         }
         digest.bytes(&agent.layers.to_le_bytes());

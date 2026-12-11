@@ -298,13 +298,11 @@ impl NavMesh {
         }
         self.state.queue.retain(|q| !changed.contains(&q.coord));
         let rest = std::mem::take(&mut self.state.queue);
-        self.state
-            .queue
-            .extend(changed.iter().map(|&coord| Queued {
-                coord,
-                cost: None,
-                front: true,
-            }));
+        self.state.queue.extend(changed.iter().map(|&coord| Queued {
+            coord,
+            cost: None,
+            front: true,
+        }));
         self.state.queue.extend(rest);
         changed
     }
@@ -315,7 +313,12 @@ impl NavMesh {
     /// the nearest point of interest and then by grid position, behind any
     /// changed tile, and the credit grows by the allowance and pays for tiles
     /// from the front of the queue.
-    pub fn step(&mut self, level: NavLevel<'_>, interests: &[Interest], demand: Demand) -> StepReport {
+    pub fn step(
+        &mut self,
+        level: NavLevel<'_>,
+        interests: &[Interest],
+        demand: Demand,
+    ) -> StepReport {
         let mut report = StepReport::default();
         for (&coord, slot) in &mut self.state.slots {
             if slot.status == TileStatus::Admitted {
@@ -344,12 +347,14 @@ impl NavMesh {
         self.state.queue.retain(|q| !far.contains(&q.coord));
         report.dropped = far;
         for interest in interests {
-            let [x0, z0] = self
-                .agent
-                .tile_of(interest.at.x - interest.radius, interest.at.z - interest.radius);
-            let [x1, z1] = self
-                .agent
-                .tile_of(interest.at.x + interest.radius, interest.at.z + interest.radius);
+            let [x0, z0] = self.agent.tile_of(
+                interest.at.x - interest.radius,
+                interest.at.z - interest.radius,
+            );
+            let [x1, z1] = self.agent.tile_of(
+                interest.at.x + interest.radius,
+                interest.at.z + interest.radius,
+            );
             for z in z0..=z1 {
                 for x in x0..=x1 {
                     let coord = [x, z];
@@ -471,8 +476,11 @@ impl NavMesh {
             self.place(job.coord, job.identity, tile);
             counts.built += 1;
         }
-        let referenced: std::collections::BTreeSet<*const Loaded> =
-            self.resident.values().map(|r| Arc::as_ptr(&r.loaded)).collect();
+        let referenced: std::collections::BTreeSet<*const Loaded> = self
+            .resident
+            .values()
+            .map(|r| Arc::as_ptr(&r.loaded))
+            .collect();
         if self.cache.len() > 2 * self.resident.len() + 64 {
             self.cache
                 .retain(|_, loaded| referenced.contains(&Arc::as_ptr(loaded)));
@@ -765,7 +773,11 @@ fn square_distance(coord: [i32; 2], size: Number, interest: &Interest) -> Number
 
 /// Order key of a number: its bits order like the number, both zeros alike.
 fn order_key(value: Number) -> u32 {
-    let bits = if value == Number::ZERO { 0 } else { value.to_bits() };
+    let bits = if value == Number::ZERO {
+        0
+    } else {
+        value.to_bits()
+    };
     if bits & 0x8000_0000 == 0 {
         bits | 0x8000_0000
     } else {

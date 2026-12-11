@@ -48,6 +48,7 @@ pub mod mobile_interface;
 pub use interface_text::InterfaceText;
 #[cfg(feature = "proving")]
 pub mod lent;
+pub mod navigation;
 mod rain;
 pub use rain::{
     FOREST_CLASS, FOREST_DRYING_FLUX, FOREST_RAIN_FLUX, ForestRain, RainSelection, RainValleyError,
@@ -146,5 +147,6 @@ pub use window::{WindowGovernor, run_window};
 
 #[doc(hidden)]
 pub use forest_terrain::{
-    DrainagePatch, ForestValley, ForestValleyError, GroundClass, GroundSample,
+    BankBoulder, DrainagePatch, ForestValley, ForestValleyError, GroundClass, GroundSample,
+    RiverDepths,
 };

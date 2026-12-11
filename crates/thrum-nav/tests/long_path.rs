@@ -76,8 +76,16 @@ fn a_goal_beyond_the_built_tiles_ends_at_the_frontier_nearest_it() {
         assert_eq!(path.outcome, PathOutcome::Incomplete);
         let end = *path.corners.last().expect("an end");
         let cell = agent.cell_size();
-        assert!((end.x - n(24)).abs() <= cell, "ends at the frontier x 24, not {:?}", end.x);
-        assert!((end.z - n(14)).abs() <= cell, "nearest the goal's z, not {:?}", end.z);
+        assert!(
+            (end.x - n(24)).abs() <= cell,
+            "ends at the frontier x 24, not {:?}",
+            end.x
+        );
+        assert!(
+            (end.z - n(14)).abs() <= cell,
+            "nearest the goal's z, not {:?}",
+            end.z
+        );
         straight_walks(&mesh, &path.corners);
     }
 }

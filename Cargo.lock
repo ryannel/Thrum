@@ -4150,6 +4150,7 @@ dependencies = [
  "thrum-cook",
  "thrum-core",
  "thrum-fixtures",
+ "thrum-nav",
  "thrum-rain-model",
  "thrum-render",
  "thrum-river-model",

@@ -23,8 +23,12 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
     let agent = walker();
     let mut mesh = NavMesh::build_whole(level, agent, &mut TileBuilder::default());
     let tiles = level_tiles(level, &agent);
-    let low = tiles.iter().fold([i32::MAX; 2], |m, c| [m[0].min(c[0]), m[1].min(c[1])]);
-    let high = tiles.iter().fold([i32::MIN; 2], |m, c| [m[0].max(c[0]), m[1].max(c[1])]);
+    let low = tiles
+        .iter()
+        .fold([i32::MAX; 2], |m, c| [m[0].min(c[0]), m[1].min(c[1])]);
+    let high = tiles
+        .iter()
+        .fold([i32::MIN; 2], |m, c| [m[0].max(c[0]), m[1].max(c[1])]);
     // One changed tile waits in the queue, and the range reaches one tile
     // beyond the level, which is absent.
     let changed = mesh.level_changed(v(n(20), n(0), n(6)), v(n(20), n(1), n(6)));
@@ -35,8 +39,15 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
     let digests: Vec<u64> = mesh.tiles().map(|t| t.digest()).collect();
     let range_high = [high[0] + 1, high[1]];
     let geometry = mesh.overlay(low, range_high, path.as_ref());
-    assert_eq!(mesh.state(), &state, "reading the overlay changes no nav state");
-    assert_eq!(mesh.tiles().map(|t| t.digest()).collect::<Vec<_>>(), digests);
+    assert_eq!(
+        mesh.state(),
+        &state,
+        "reading the overlay changes no nav state"
+    );
+    assert_eq!(
+        mesh.tiles().map(|t| t.digest()).collect::<Vec<_>>(),
+        digests
+    );
 
     // Every polygon of every usable tile, once.
     let mut expected = BTreeSet::new();
@@ -60,12 +71,19 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
     // segments once, whichever side they are read from.
     let mut seen = BTreeSet::new();
     for portal in &geometry.portals {
-        assert!(seen.insert(key(portal[0], portal[1])), "portal listed twice");
+        assert!(
+            seen.insert(key(portal[0], portal[1])),
+            "portal listed twice"
+        );
     }
     let mut both_ways = BTreeSet::new();
     for poly in &expected {
         for other in mesh.joined(*poly) {
-            both_ways.insert(if *poly < other { (*poly, other) } else { (other, *poly) });
+            both_ways.insert(if *poly < other {
+                (*poly, other)
+            } else {
+                (other, *poly)
+            });
         }
     }
     assert!(geometry.portals.len() >= both_ways.len());
@@ -86,7 +104,12 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
         assert_eq!(tile.state, want, "{:?}", tile.coord);
         assert_eq!(tile.max[0] - tile.min[0], agent.tile_size());
     }
-    assert!(geometry.tiles.iter().any(|t| t.state == OverlayTileState::Absent));
+    assert!(
+        geometry
+            .tiles
+            .iter()
+            .any(|t| t.state == OverlayTileState::Absent)
+    );
 
     // The corners of the path asked for.
     let path = path.expect("a path");

@@ -26,7 +26,11 @@ fn demand() -> Demand {
 /// back, so tiles behind it are dropped and rebuilt on its return.
 fn interest(tick: i32) -> Interest {
     let leg = TICKS / 2;
-    let x = if tick < leg { 4 + 2 * tick } else { 4 + 2 * (TICKS - tick) };
+    let x = if tick < leg {
+        4 + 2 * tick
+    } else {
+        4 + 2 * (TICKS - tick)
+    };
     Interest {
         at: v(n(x), Number::ZERO, n(12)),
         radius: n(10),
@@ -74,7 +78,10 @@ fn run(fixed: &FixedLevel, mut options: Run<'_>) -> (Record, usize) {
         }
         let report = mesh.step(level, &[interest(tick)], demand());
         let spent: u64 = report.admitted.iter().map(|(_, cost)| cost).sum();
-        assert!(spent <= credit + ALLOWANCE, "tick {tick}: spent {spent} of {credit} + allowance");
+        assert!(
+            spent <= credit + ALLOWANCE,
+            "tick {tick}: spent {spent} of {credit} + allowance"
+        );
         if !mesh.state().queue().is_empty() {
             assert_eq!(report.credit, credit + ALLOWANCE - spent, "tick {tick}");
         } else {
@@ -133,7 +140,11 @@ fn every_run_admits_the_same_tiles_on_the_same_ticks_at_the_same_cost() {
             keep: Some(&mut warm),
         },
     );
-    assert!(cold.tiles.len() >= 20, "{} tiles became usable", cold.tiles.len());
+    assert!(
+        cold.tiles.len() >= 20,
+        "{} tiles became usable",
+        cold.tiles.len()
+    );
     assert!(cold_built > 0);
     assert!(!warm.is_empty());
     let (warmed, warm_built) = run(
@@ -252,7 +263,10 @@ fn a_dropped_tile_is_rebuilt_to_the_same_bytes_on_return() {
     assert!(!first.is_empty());
     let report = mesh.step(level, &[away], rule);
     for coord in first.keys() {
-        assert!(report.dropped.contains(coord), "{coord:?} left by more than the margin");
+        assert!(
+            report.dropped.contains(coord),
+            "{coord:?} left by more than the margin"
+        );
         assert!(mesh.tile(*coord).is_none());
     }
     mesh.ready(level, &NoStore, serial);
@@ -265,7 +279,10 @@ fn a_dropped_tile_is_rebuilt_to_the_same_bytes_on_return() {
     for (coord, (digest, generation)) in &first {
         let tile = mesh.tile(*coord).expect("rebuilt on return");
         assert_eq!(tile.digest(), *digest, "{coord:?} has the same bytes");
-        assert!(mesh.generation(*coord) > *generation, "a returning tile has a new generation");
+        assert!(
+            mesh.generation(*coord) > *generation,
+            "a returning tile has a new generation"
+        );
     }
 }
 
@@ -309,8 +326,12 @@ fn a_small_level_builds_every_tile_before_its_first_tick() {
         assert!(mesh.tile(coord).is_some());
     }
     assert!(
-        mesh.path(v(n(4), Number::ZERO, n(4)), v(n(30), Number::ZERO, n(4)), 10_000)
-            .is_some_and(|p| p.is_complete())
+        mesh.path(
+            v(n(4), Number::ZERO, n(4)),
+            v(n(30), Number::ZERO, n(4)),
+            10_000
+        )
+        .is_some_and(|p| p.is_complete())
     );
 }
 
