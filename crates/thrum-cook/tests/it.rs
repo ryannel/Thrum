@@ -12,6 +12,7 @@ mod look_chain;
 mod music_layers;
 mod music_layers_hostile;
 mod preview_saves;
+mod rig_activities;
 mod serve_and_watch;
 mod sound_codec;
 mod sound_hostile;

@@ -1,4 +1,4 @@
-"""Regenerate the original Thrum clearing and its in-place, four-beat fixture."""
+"""Regenerate the original Thrum clearing, its in-place, four-beat fixture and its two-legged fixture."""
 import json
 import math
 from pathlib import Path
@@ -415,6 +415,104 @@ def turn(side):
     return frames
 
 
+# Activities (ANIMATION WP8). Every hoof stays where it stands through each of them: the body
+# is set by its fore and hind hips' heights over hooves that do not move, so the legs fold under
+# it and unfold in one motion.
+HIP_SPAN = .85
+STAND_HIP = .762
+LIE_HIP = .08
+# Lying, the body sits this far back over its hooves: a folded leg cannot bring its hoof nearer
+# its hip than the difference of its segments.
+LIE_SHIFT = -.07
+# Drinking: the body pitched forward over bent forelegs, the neck down and the head turned to
+# put the muzzle at the water 0.69 m ahead of the root.
+DRINK = dict(front=.403, hind=.75, neck=-1.55, head=.75)
+DRINK_START, DRINKING, LIE_DOWN, LYING, GET_UP = 1.3, 2.0, 2.6, 3.0, 2.2
+
+
+def hip_pose(front, hind, neck, head, shift=0.0):
+    """The body over its standing hooves with its fore and hind hips at these heights, moved
+    `shift` along its length."""
+    pitch = math.asin(max(-1, min(1, (front - hind) / HIP_SPAN)))
+    body_y = hind + .45 * math.sin(pitch) + .158 * math.cos(pitch)
+    body, body_rot = [shift, body_y, 0], quat(pitch)
+    pose = [j["rest"] for j in J]
+    pose[BODY] = [body, body_rot, ONE]
+    pose[NECK] = [J[NECK]["rest"][0], quat(neck), ONE]
+    pose[HEAD] = [J[HEAD]["rest"][0], quat(head), ONE]
+    for i in range(4):
+        x, z = hoof_rest(i)
+        leg_solve(pose, body, body_rot, i, [x, .070, z], 0, 0)
+    return pose
+
+
+def ease(u, a, b):
+    """0 before `a`, 1 after `b`, smooth between."""
+    return smooth((u - a) / (b - a))
+
+
+def blend(a, b, w):
+    return a + (b - a) * w
+
+
+def once_frames(seconds, at):
+    """A clip played once: its first frame its start and its last its end."""
+    n = round(KEY_RATE * seconds)
+    return [at(k / n) for k in range(n + 1)]
+
+
+def loop_frames(seconds, at):
+    n = round(KEY_RATE * seconds)
+    return [at(k / n) for k in range(n)]
+
+
+def drink_start():
+    def at(u):
+        w, lead = smooth(u), ease(u, 0, .75)
+        return hip_pose(blend(STAND_HIP, DRINK["front"], w), blend(STAND_HIP, DRINK["hind"], w),
+                        blend(0, DRINK["neck"], lead), blend(0, DRINK["head"], lead))
+    return once_frames(DRINK_START, at)
+
+
+def drinking():
+    def at(u):
+        t = math.tau * u
+        sip = math.sin(2 * t)
+        return hip_pose(DRINK["front"] + .004 * math.sin(t), DRINK["hind"],
+                        DRINK["neck"] + .025 * sip, DRINK["head"] - .05 * sip + .02 * math.sin(t))
+    return loop_frames(DRINKING, at)
+
+
+def lie_down():
+    # The fore end kneels first, then the hind end folds and the body settles on its legs.
+    def at(u):
+        front = blend(blend(STAND_HIP, .30, ease(u, 0, .42)), LIE_HIP, ease(u, .42, .86))
+        hind = blend(STAND_HIP, LIE_HIP, ease(u, .3, .86))
+        dip = math.sin(math.pi * ease(u, 0, .8))
+        return hip_pose(front, hind, -.35 * dip, .25 * dip - .1 * ease(u, .7, 1),
+                        LIE_SHIFT * ease(u, .4, .86))
+    return once_frames(LIE_DOWN, at)
+
+
+def lying():
+    def at(u):
+        t = math.tau * u
+        return hip_pose(LIE_HIP + .003 * math.sin(t), LIE_HIP + .003 * math.sin(t),
+                        .03 * math.sin(t + .4), -.1 + .02 * math.sin(2 * t), LIE_SHIFT)
+    return loop_frames(LYING, at)
+
+
+def get_up():
+    # The hind end rises first, the head thrown forward for balance, then the fore end.
+    def at(u):
+        hind = blend(blend(LIE_HIP, .45, ease(u, 0, .42)), STAND_HIP, ease(u, .42, .8))
+        front = blend(LIE_HIP, STAND_HIP, ease(u, .3, .92))
+        dip = math.sin(math.pi * ease(u, .05, 1))
+        return hip_pose(front, hind, -.4 * dip, -.1 * (1 - ease(u, .6, 1)) + .2 * dip,
+                        LIE_SHIFT * (1 - ease(u, .25, .8)))
+    return once_frames(GET_UP, at)
+
+
 def contacts_of(phases, stance):
     return {name: [round((1-phase) % 1, 6), round((1-phase+stance) % 1, 6)]
             for name, phase in zip(FOOT_NAMES, phases, strict=True)}
@@ -426,8 +524,14 @@ def locomotion(walk, idle):
     feet = [dict(name=name, chain=[J[i]["name"] for i in leg[:3]]) for name, leg in zip(FOOT_NAMES, FEET, strict=True)]
     source = dict(
         clips=dict(idle=clip(IDLE_CYCLE, idle), walk=clip(CYCLE, walk), trot=clip(TROT_CYCLE, trot()),
-                   **{"turn-left": clip(TURN_CYCLE, turn(1)), "turn-right": clip(TURN_CYCLE, turn(-1))}),
+                   **{"turn-left": clip(TURN_CYCLE, turn(1)), "turn-right": clip(TURN_CYCLE, turn(-1)),
+                      "drink-start": clip(DRINK_START, drink_start()), "drinking": clip(DRINKING, drinking()),
+                      "lie-down": clip(LIE_DOWN, lie_down()), "lying": clip(LYING, lying()),
+                      "get-up": clip(GET_UP, get_up())}),
         idle="idle", gaits=[dict(clip="walk"), dict(clip="trot")], turns=["turn-left", "turn-right"],
+        activities=[dict(name="drink", clip="drink-start", play="once", then="drinking"),
+                    dict(name="lie-down", clip="lie-down", play="once", then="lying"),
+                    dict(name="get-up", clip="get-up", play="once")],
         feet=feet, bend=[dict(joint=j, share=share, limit=limit) for j, share, limit in BENDS],
         look=[dict(joint=j, share=share, limit=limit) for j, share, limit in LOOK])
     authored = dict(
@@ -570,6 +674,32 @@ def course():
     gltf("course", positions, indices, .38)
 
 
+# The shore beside the pool (ANIMATION WP8): a slope rising north towards the bank, east of the
+# water, where an animal lies down. `src/ground.rs` reads its triangles from `shore.bin` too.
+SHORE_ORIGIN = (15.0, -3.2)
+SHORE_CELL = .1
+SHORE_SIZE = (41, 51)
+SHORE_RISE = (1.6, -1.4, .5)
+
+
+def shore_height(x, z):
+    ramp = clamp01((SHORE_RISE[0] - z) / (SHORE_RISE[0] - SHORE_RISE[1]))
+    edge = smooth(clamp01((x - 15.2) / .5)) * smooth(clamp01((18.8 - x) / .5))
+    return LIFT + SHORE_RISE[2] * ramp * edge
+
+
+def shore():
+    (w, d), (x0, z0) = SHORE_SIZE, SHORE_ORIGIN
+    positions = [(round(x0 + i*SHORE_CELL, 4), 0.0, round(z0 + j*SHORE_CELL, 4)) for j in range(d) for i in range(w)]
+    positions = [(x, shore_height(x, z), z) for x, _, z in positions]
+    indices = []
+    for j in range(d-1):
+        for i in range(w-1):
+            a = j*w + i
+            indices.extend([a, a+w, a+w+1, a, a+w+1, a+1])
+    gltf("shore", positions, indices, .38)
+
+
 def soil(x, y):
     a,b = x*math.tau/128, y*math.tau/128
     coarse = math.sin(2*a+3*b) + math.cos(5*a-b)*.5 + math.sin(a-3*b)*.6
@@ -586,8 +716,11 @@ if __name__ == "__main__":
     source, authored = locomotion(rig["poses"][:walk_keys], rig["poses"][idle_start:idle_start+88])
     (ROOT/"roe.thloco").write_text(json.dumps(source, separators=(",", ":"), default=float)+"\n")
     (Path(__file__).parent/"roe-authored.json").write_text(json.dumps(authored, indent=1)+"\n")
+    import walker
+    walker.write(ROOT, Path(__file__).parent)
     png(ROOT/"coat.png",64,32,lambda x,y: tuple(max(0,min(255,c + round(1.6*math.sin(y*.97+x*.19)))) for c in COAT[x//8]))
     png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
     png(ROOT/"soil.png",128,128,soil)
     landscape()
     course()
+    shore()
