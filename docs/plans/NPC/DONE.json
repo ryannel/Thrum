@@ -219,7 +219,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "Check passes at 516ac8eb7: 8 avoid:: tests (.orchestrate/evidence/NPC/WP2/WP2.1-check.log). Head-on, exact head-on (same sides every run by entity order), crossing, overtaking, standing, another layer, alone gets exactly its want, four bodies; no answer over its speed; one and many workers give the same bits. The ask is answered in .orchestrate/evidence/NPC/WP2/notes.md#wp21s-question-answered-from-the-code: yes, order-independent; it writes only its own answer.",
+          "evidence": "Check passes at 459f743ee: 8 avoid:: tests (.orchestrate/evidence/NPC/WP2/WP2.1-check.log). Head-on, exact head-on (each turns to its own right, the same sides every run), crossing, overtaking, standing, another layer, alone gets exactly its want, four bodies; no answer over its speed (the exact branch now clamps too); one and many workers give the same bits. The ask is answered in .orchestrate/evidence/NPC/WP2/notes.md#wp21s-question-answered-from-the-code: yes, order-independent; it writes only its own answer.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -240,8 +240,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes at 459f743ee: 10 edges:: tests (.orchestrate/evidence/NPC/WP2/WP2.2-check.log), with the corridor restored to exactly 2.0 and new tests: a corridor exactly 2.0 from offset starts at different paces (2D and 3D), one body through a wall gap exactly its width, twelve through wall gaps 0.5-7/8 and boundary gaps 1/20-3/20 from shifted starts that locked before. Each fix is required: removing it fails these tests (.orchestrate/evidence/NPC/WP2/notes.md#rework-after-the-review). Sweep: 0 jams in corridors 2.0-2.2 and in 216 jittered gap runs at 4,000 ticks; least gap and edge above -4.9e-4 (tolerance 1e-3) (.orchestrate/evidence/NPC/WP2/after-review/sweep-final.txt). thrum-npc depends only on thrum-core and the two simulations.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -263,7 +263,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "Check passes at 516ac8eb7: 3 layers:: tests (.orchestrate/evidence/NPC/WP2/WP2.3-check.log): merged lists equal brute force in 3D and 2D with one worker and many, one query per member per layer, counts summed, unnamed layer absent, no-layer group unchanged.",
+          "evidence": "Check passes at 459f743ee: 3 layers:: tests (.orchestrate/evidence/NPC/WP2/WP2.3-check.log): merged lists equal brute force in 3D and 2D with one worker and many, one query per member per layer, counts summed, unnamed layer absent, no-layer group unchanged.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -292,7 +292,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "Check passes at 516ac8eb7 (.orchestrate/evidence/NPC/WP2/WP2.4-check.log): 3 crowd:: tests, and Mac release and debug each straight, rewind and parallel reproduce all 660 retained digests; changed digest refused at 'crowd tick 100'. 0 overlaps (least gap -1.2e-4, tolerance 1e-3), 0 wall breaches, all 50+50 beyond the gap, rewind replay changed a digest, one query per member per layer every tick. Herd tests still match their retained digests. Each crowd test under 2.5 s in ./dev check.",
+          "evidence": "Check passes at 459f743ee (.orchestrate/evidence/NPC/WP2/WP2.4-check.log): 3 crowd:: tests, and Mac release and debug each straight, rewind and parallel reproduce every retained digest (re-retained for the reworked kernel). 0 overlaps (least gap -4.9e-4, tolerance 1e-3), 0 wall breaches (nearest -7.2e-4), all beyond the gap by tick 581, rewind replay changed a digest. Herd tests still match their retained digests. Each crowd test under 2 s.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -321,7 +321,7 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": "Check passes at 516ac8eb7 (.orchestrate/evidence/NPC/WP2/WP2.5-check.log): Chrome Wasm reproduces every retained crowd digest, rewind and straight.",
+          "evidence": "Check passes at 459f743ee (.orchestrate/evidence/NPC/WP2/WP2.5-check.log): Chrome Wasm reproduces every retained crowd digest, rewind and straight.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -350,7 +350,7 @@
           ],
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": "Check passes at 516ac8eb7 (.orchestrate/evidence/NPC/WP2/WP2.6-check.log): the iPhone simulator reproduces every retained crowd digest, rewind and straight; function only.",
+          "evidence": "Check passes at 459f743ee (.orchestrate/evidence/NPC/WP2/WP2.6-check.log): the iPhone simulator reproduces every retained crowd digest, rewind and straight; function only.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -373,7 +373,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "Check passes (.orchestrate/evidence/NPC/WP2/WP2.7-check.log) on .orchestrate/evidence/NPC/WP2/costs.json: two release runs at 516ac8eb7 (clean), loads 51-59; avoidance kernel 2,000 3D and 10,000 2D, one and all workers, with neighbours, edges, steps; doorway two bodies wide: groups of 4 and 16 through in 408 and 2,271 ticks, 64 locked with 8 of 128 passed (finding for mechanism 7), no overlaps. WP1's record still passes its check.",
+          "evidence": "Check passes (.orchestrate/evidence/NPC/WP2/WP2.7-check.log) on .orchestrate/evidence/NPC/WP2/costs.json taken at 459f743ee while other builders worked: avoidance kernel 2,000 3D and 10,000 2D, one and all workers, with neighbours, edges, steps; doorway exactly two bodies wide, retaken after the fix: groups of 4 and 16 through in 245 and 2,921 ticks, 64 locked with 10 of 128 passed (finding for mechanism 7, suspected opposing streams, not the exact-width fit), no overlaps.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
@@ -395,7 +395,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "Check passes at 516ac8eb7: 7 limits:: tests (.orchestrate/evidence/NPC/WP2/WP2.8-check.log): each pace reached and never exceeded, defaults walk/run, nearest slower pace, falling paces refused, higher priority given exactly its want while the lower turns with no overlap, equal priorities equal none said, same bits on one and many workers.",
+          "evidence": "Check passes at 459f743ee: 6 limits:: tests (.orchestrate/evidence/NPC/WP2/WP2.8-check.log): each pace reached and never exceeded, defaults walk/run, nearest slower pace, falling paces refused, higher priority given exactly its want while the lower turns with no overlap, equal priorities equal none said, same bits on one and many workers.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         }

@@ -79,3 +79,14 @@
     - The cost record has two clean runs. WP1's record still passes its check.
   - Found, not a failure: in the doorway record, opposing groups of 64 stay locked with 8 of 128 through after 3,000 ticks, while groups of 4 and 16 pass in 408 and 2,271 ticks, all with no overlap. That is mechanism 7's question for flow fields or lane forming.
   - Probably true, not measured: the cost times were taken under load averages of 51 to 59, so they are high. The crowd's wall breaches came from SIM-3D's kinematic move slipping up to 0.0012 from the velocity it was given on the slopes.
+- 2026-12-11 WP2 after its [review](../../../.orchestrate/evidence/NPC/WP2-review.md) failed WP2.2 (a corridor exactly two bodies wide locked the pair; the test had widened it to 2.2) ([notes](../../../.orchestrate/evidence/NPC/WP2/notes.md#rework-after-the-review)).
+  - Verified, cause: the hard gap and touching wall lines allowed exact fits only in the limit. Hard lines now allow closing to within 1/2048 of contact, and a touching band of 1/64 keeps edge lines well conditioned near contact.
+  - Verified, two further defects found beyond the reported example and fixed:
+    - the keep-right lean held bodies against walls beside an opening; it now leans only for body conflicts, with no push along a broken edge;
+    - the entity-order yield could crush a body between two earlier ones, locking 11 of 216 jittered gap runs. Right of way now goes to the body with less distance left, then entity order.
+  - Verified at `459f743ee`: every WP2 item's check passes, and `./dev check` passes.
+    - The corridor is back to exactly 2.0. New tests cover offset starts and paces, an exact-width wall gap, and gap starts that locked before. Removing any one fix fails at least one of them.
+    - Sweeps: 0 jams in corridors 2.0 to 2.2 and in 216 jittered gap runs.
+    - The crowd digests were re-retained; Chrome and the simulator reproduce them. The doorway rows were retaken.
+  - Suspected, not proved: the 64-per-group doorway lock (10 of 128 through) is opposing streams, not the exact-width fit.
+  - Suggestions 1 to 3 taken; 4 (when an arriving character becomes standing) left for WP3.
