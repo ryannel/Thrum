@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "FAUNA:WP2"
       ],
