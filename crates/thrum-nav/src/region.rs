@@ -56,9 +56,9 @@ impl Regions {
                     }
                     let mut run = 0;
                     if span.con[0] != NONE {
-                        let left = field.spans[span.con[0] as usize].region;
-                        if left & BORDER_REGION == 0 {
-                            run = left;
+                        let other = field.spans[span.con[0] as usize];
+                        if other.region & BORDER_REGION == 0 && other.key() == span.key() {
+                            run = other.region;
                         }
                     }
                     if run == 0 {
@@ -66,7 +66,12 @@ impl Regions {
                         self.sweeps.push(Sweep::default());
                     }
                     if span.con[3] != NONE {
-                        let below = field.spans[span.con[3] as usize].region;
+                        let other = field.spans[span.con[3] as usize];
+                        let below = if other.key() == span.key() {
+                            other.region
+                        } else {
+                            0
+                        };
                         if below != 0 && below & BORDER_REGION == 0 {
                             let sweep = &mut self.sweeps[run as usize];
                             if sweep.neighbor == 0 || sweep.neighbor == below {
@@ -130,6 +135,10 @@ fn remove_specks(field: &mut Field, min_area: usize) {
             continue;
         }
         *area.entry(region).or_default() += 1;
+        if span.gate != crate::field::NO_GATE {
+            // A gate's ground is never dropped for being small.
+            touches_border.insert(region, true);
+        }
         for con in span.con {
             if con == NONE {
                 continue;

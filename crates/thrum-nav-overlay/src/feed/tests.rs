@@ -13,6 +13,7 @@ fn geometry() -> OverlayGeometry {
         portals: vec![[v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0)]],
         tiles: vec![tile([0, 0], 8.0, OverlayTileState::Usable)],
         path: vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 1.0)],
+        ..OverlayGeometry::default()
     }
 }
 

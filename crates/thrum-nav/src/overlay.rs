@@ -1,10 +1,10 @@
 //! Mechanism 7's overlay geometry: plain lists in the profile's numbers that
 //! a renderer draws and a headless test reads. Reading it changes nothing.
 
-use thrum_core::profile::Number;
+use thrum_core::{StableId, profile::Number};
 use thrum_sim3d::Vector3;
 
-use crate::{NavMesh, NavPath, PolyRef, TileStatus, mesh::corners, n};
+use crate::{NavLevel, NavMesh, NavPath, Next, PolyRef, TileStatus, mesh::corners, n};
 
 /// One polygon of the mesh.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +43,36 @@ pub struct OverlayTile {
     pub state: OverlayTileState,
 }
 
+/// One nav gate, as the level places it and the nav state holds it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OverlayGate {
+    /// Its identity.
+    pub id: u16,
+    /// Lowest corner of its box.
+    pub min: Vector3,
+    /// Highest corner of its box.
+    pub max: Vector3,
+    /// Its kind, as last set.
+    pub kind: u32,
+    /// Its lock number, as last set; zero for none.
+    pub lock: u32,
+    /// Whether it is open.
+    pub open: bool,
+}
+
+/// A named character's route, or none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OverlayRoute {
+    /// The character.
+    pub id: StableId,
+    /// Its goal, with no route none.
+    pub goal: Option<Vector3>,
+    /// Its route's status, which is its next step; with no route none.
+    pub next: Option<Next>,
+    /// The corners left on the path its route holds.
+    pub corners: Vec<Vector3>,
+}
+
 /// What the overlay draws.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OverlayGeometry {
@@ -54,6 +84,10 @@ pub struct OverlayGeometry {
     pub tiles: Vec<OverlayTile>,
     /// The corners of the path asked for.
     pub path: Vec<Vector3>,
+    /// Every nav gate of the level once, in identity order.
+    pub gates: Vec<OverlayGate>,
+    /// The routes of the characters asked for, in the order asked.
+    pub routes: Vec<OverlayRoute>,
 }
 
 impl NavMesh {
@@ -108,6 +142,54 @@ impl NavMesh {
                 }
             }
         }
+        out
+    }
+
+    /// The overlay geometry of [`NavMesh::overlay`], with the level's nav
+    /// gates in their state and the routes of the named characters.
+    pub fn overlay_with(
+        &self,
+        level: NavLevel<'_>,
+        low: [i32; 2],
+        high: [i32; 2],
+        path: Option<&NavPath>,
+        characters: &[StableId],
+    ) -> OverlayGeometry {
+        let mut out = self.overlay(low, high, path);
+        let mut gates: Vec<_> = level.gates.iter().collect();
+        gates.sort_by_key(|gate| gate.id);
+        gates.dedup_by_key(|gate| gate.id);
+        out.gates = gates
+            .into_iter()
+            .map(|gate| {
+                let state = self.state().gate(gate.id);
+                OverlayGate {
+                    id: gate.id,
+                    min: gate.min(),
+                    max: gate.max(),
+                    kind: state.map_or(gate.kind, |s| s.kind),
+                    lock: state.map_or(gate.lock, |s| s.lock),
+                    open: state.map_or(gate.open, |s| s.open),
+                }
+            })
+            .collect();
+        out.routes = characters
+            .iter()
+            .map(|&id| match self.route(id) {
+                Some(view) => OverlayRoute {
+                    id,
+                    goal: Some(view.request.goal),
+                    next: Some(view.next),
+                    corners: view.corners_left,
+                },
+                None => OverlayRoute {
+                    id,
+                    goal: None,
+                    next: None,
+                    corners: Vec::new(),
+                },
+            })
+            .collect();
         out
     }
 }

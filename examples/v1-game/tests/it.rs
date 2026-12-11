@@ -22,6 +22,7 @@ mod forest_rain_commit;
 mod host_gpu;
 mod lent_products_gpu;
 mod nav_valley;
+mod nav_valley_routes;
 mod sprite_launch;
 mod sprite_scene_3d_control;
 mod surface_gpu;

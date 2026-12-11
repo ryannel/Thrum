@@ -10,6 +10,8 @@ use crate::{
 
 const REGION_MASK: u32 = 0xffff;
 const BORDER_VERTEX: u32 = 0x1_0000;
+/// The span beyond the edge has another nav area or nav gate.
+const AREA_BORDER: u32 = 0x2_0000;
 
 /// A contour vertex: x and z in field cells, y in global vertical cells, and
 /// the region beyond the edge that starts at it.
@@ -31,6 +33,8 @@ pub(crate) struct Contours {
     pub(crate) vertices: Vec<Vertex>,
     /// End of each contour in `vertices`.
     pub(crate) ends: Vec<usize>,
+    /// Each contour's nav area and nav gate, from its region's spans.
+    pub(crate) keys: Vec<(u8, u16)>,
 }
 
 impl Contours {
@@ -38,6 +42,7 @@ impl Contours {
         let w = field.width;
         self.vertices.clear();
         self.ends.clear();
+        self.keys.clear();
         self.flags.clear();
         self.flags.resize(field.spans.len(), 0);
         for z in 0..w {
@@ -65,6 +70,7 @@ impl Contours {
                     if self.flags[i] == 0 {
                         continue;
                     }
+                    let key = field.spans[i].key();
                     self.walk(field, x, z, i);
                     self.simplify(max_error, [border, w - border]);
                     self.simple
@@ -81,6 +87,7 @@ impl Contours {
                     if self.simple.len() >= 3 {
                         self.vertices.extend(self.simple.iter().map(|(v, _)| *v));
                         self.ends.push(self.vertices.len());
+                        self.keys.push(key);
                     }
                 }
             }
@@ -111,7 +118,13 @@ impl Contours {
                 let mut r = if con == NONE {
                     0
                 } else {
-                    field.spans[con as usize].region
+                    let beyond = field.spans[con as usize];
+                    let region = beyond.region;
+                    if region != 0 && beyond.key() != field.spans[i].key() {
+                        region | AREA_BORDER
+                    } else {
+                        region
+                    }
                 };
                 if border {
                     r |= BORDER_VERTEX;
@@ -148,7 +161,9 @@ impl Contours {
         if raw.iter().any(|v| v.r & REGION_MASK != 0) {
             for i in 0..count {
                 let next = (i + 1) % count;
-                if raw[i].r & REGION_MASK != raw[next].r & REGION_MASK {
+                let regions = raw[i].r & REGION_MASK != raw[next].r & REGION_MASK;
+                let areas = raw[i].r & AREA_BORDER != raw[next].r & AREA_BORDER;
+                if regions || areas {
                     self.simple.push((raw[i], i));
                 }
             }
@@ -182,8 +197,8 @@ impl Contours {
             };
             let mut worst = Number::ZERO;
             let mut worst_index = None;
-            // Only outer edges are tessellated.
-            if raw[c].r & REGION_MASK == 0 {
+            // Only outer edges and edges between nav areas or gates are tessellated.
+            if raw[c].r & REGION_MASK == 0 || raw[c].r & AREA_BORDER != 0 {
                 while c != end {
                     let d = distance_to_segment(raw[c], a, b);
                     if d > worst {

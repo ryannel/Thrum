@@ -10,7 +10,7 @@ use crate::{
     agent::Grid,
     input::{Primitive, TileId, TilePrice, price},
     n,
-    state::{NavState, Queued, TileSlot, TileStatus},
+    state::{GateState, NavState, Queued, TileSlot, TileStatus},
     tile::{Polygon, world},
 };
 
@@ -160,7 +160,7 @@ struct Resident {
 pub struct NavMesh {
     pub(crate) agent: NavAgent,
     pub(crate) grid: Grid,
-    state: NavState,
+    pub(crate) state: NavState,
     /// Bytes the queries read, by tile, at the generation they were readied for.
     resident: BTreeMap<[i32; 2], Resident>,
     /// Built tiles by identity, kept after their tile is dropped.
@@ -187,6 +187,7 @@ impl NavMesh {
     /// the bounds of a piece on the agent's layers or of a box only navigation sees.
     pub fn build_whole(level: NavLevel<'_>, agent: NavAgent, builder: &mut TileBuilder) -> Self {
         let mut mesh = Self::new(agent);
+        mesh.declare_gates(level);
         mesh.want(level_tiles(level, &agent));
         mesh.build_pending(level, builder);
         mesh
@@ -246,6 +247,7 @@ impl NavMesh {
     /// Build every waiting tile in queue order, ignoring the allowance, as a
     /// level built whole does, returning how many were built.
     pub fn build_pending(&mut self, level: NavLevel<'_>, builder: &mut TileBuilder) -> usize {
+        self.declare_gates(level);
         let pending = std::mem::take(&mut self.state.queue);
         self.state.credit = 0;
         for entry in &pending {
@@ -277,6 +279,71 @@ impl NavMesh {
         self.cache.insert(identity, Arc::clone(&loaded));
         let generation = self.state.slots.get(&coord).map_or(0, |s| s.generation);
         self.resident.insert(coord, Resident { generation, loaded });
+    }
+
+    /// Hold the state of every nav gate the level declares: a gate new to the
+    /// nav state starts with its declared lock and whether it is open, and a
+    /// gate the level no longer declares leaves it.
+    pub fn declare_gates(&mut self, level: NavLevel<'_>) {
+        let state = &mut self.state;
+        state.gates.retain(|id, _| level.gate(*id).is_some());
+        for gate in level.gates {
+            state.gates.entry(gate.id).or_insert_with(|| {
+                state.gate_high = state.gate_high.wrapping_add(1);
+                GateState {
+                    kind: gate.kind,
+                    lock: gate.lock,
+                    open: gate.open,
+                    generation: state.gate_high,
+                }
+            });
+        }
+    }
+
+    /// Open or shut a nav gate. A change raises its generation and changes no
+    /// tile. Returns whether the gate is known.
+    pub fn set_gate_open(&mut self, id: u16, open: bool) -> bool {
+        self.change_gate(id, |gate| {
+            let changed = gate.open != open;
+            gate.open = open;
+            changed
+        })
+    }
+
+    /// Change a nav gate's lock number, zero for none. A change raises its
+    /// generation and changes no tile. Returns whether the gate is known.
+    pub fn set_gate_lock(&mut self, id: u16, lock: u32) -> bool {
+        self.change_gate(id, |gate| {
+            let changed = gate.lock != lock;
+            gate.lock = lock;
+            changed
+        })
+    }
+
+    fn change_gate(&mut self, id: u16, change: impl FnOnce(&mut GateState) -> bool) -> bool {
+        let Some(gate) = self.state.gates.get_mut(&id) else {
+            return false;
+        };
+        if change(gate) {
+            self.state.gate_high = self.state.gate_high.wrapping_add(1);
+            gate.generation = self.state.gate_high;
+        }
+        true
+    }
+
+    /// A piece of the level with these bounds was added, removed or moved:
+    /// as [`Self::level_changed`], except that collision wholly inside a nav
+    /// gate's box is the gate's leaf and changes no tile.
+    pub fn piece_changed(
+        &mut self,
+        level: NavLevel<'_>,
+        min: Vector3,
+        max: Vector3,
+    ) -> Vec<[i32; 2]> {
+        if level.is_leaf(min, max) {
+            return Vec::new();
+        }
+        self.level_changed(min, max)
     }
 
     /// The level changed inside a box: each tile whose padded bounds the box
@@ -319,6 +386,7 @@ impl NavMesh {
         interests: &[Interest],
         demand: Demand,
     ) -> StepReport {
+        self.declare_gates(level);
         let mut report = StepReport::default();
         for (&coord, slot) in &mut self.state.slots {
             if slot.status == TileStatus::Admitted {

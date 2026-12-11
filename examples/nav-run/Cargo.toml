@@ -19,6 +19,7 @@ thrum-sim3d = { path = "../../crates/thrum-sim3d" }
 thrum-nav = { path = "../../crates/thrum-nav" }
 thrum-nav-fixtures = { path = "../../crates/thrum-nav-fixtures" }
 trek-3d = { path = "../trek-3d" }
+trek-routes = { path = "../trek-routes" }
 serde_json = "=1.0.154"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

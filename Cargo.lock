@@ -1822,6 +1822,7 @@ dependencies = [
  "thrum-nav-fixtures",
  "thrum-sim3d",
  "trek-3d",
+ "trek-routes",
  "wasm-bindgen",
 ]
 
@@ -4067,6 +4068,16 @@ dependencies = [
 
 [[package]]
 name = "trek-3d"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-nav",
+ "thrum-nav-fixtures",
+ "thrum-sim3d",
+]
+
+[[package]]
+name = "trek-routes"
 version = "0.1.0"
 dependencies = [
  "thrum-core",

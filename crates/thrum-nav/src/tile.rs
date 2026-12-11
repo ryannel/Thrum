@@ -10,7 +10,7 @@ use crate::{
     input::{Primitive, tile_input},
     n,
     poly::{PolyBuilder, PolyMesh},
-    raster::{Frame, Raster, RawSpan, Removal},
+    raster::{Frame, Mark, Raster, RawSpan, Removal},
     region::Regions,
 };
 
@@ -260,6 +260,7 @@ pub struct TileBuilder {
     raster: Raster,
     raw: Vec<RawSpan>,
     removals: Vec<Removal>,
+    marks: Vec<Mark>,
     field: Field,
     regions: Regions,
     contours: Contours,
@@ -302,9 +303,15 @@ impl TileBuilder {
         };
         self.raw.clear();
         self.removals.clear();
+        self.marks.clear();
         for primitive in &self.input {
-            self.raster
-                .primitive(frame, primitive, &mut self.raw, &mut self.removals);
+            self.raster.primitive(
+                frame,
+                primitive,
+                &mut self.raw,
+                &mut self.removals,
+                &mut self.marks,
+            );
         }
         let cells = self.raw.len();
         done(BuildStep::Rasterise);
@@ -313,6 +320,7 @@ impl TileBuilder {
         let open_spans = self.field.spans.len();
         done(BuildStep::Walkable);
         self.field.erode(grid.radius);
+        self.field.mark(origin, &self.marks);
         done(BuildStep::Erode);
         let min_area = usize::try_from(4 * grid.radius * grid.radius).unwrap_or(0);
         self.regions.build(&mut self.field, grid.border, min_area);

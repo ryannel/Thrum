@@ -12,8 +12,13 @@ use thrum_sim3d::{FixedLevel, Heightfield, Piece, PieceBuilder, Vector3};
 
 use crate::{BankBoulder, RiverDepths};
 
+mod routes;
 mod walk;
-pub use walk::{ALLOWANCE, NavWalkDriver, prepare};
+pub use routes::{
+    FENCE_GATE, FROM, KEEPER, LEAF_LAYER, MARSH_AREA, ROUTE_ALLOWANCE, RouteCounts, RouteValley,
+    RouteWalker, RouteWalkers, SET_OFF, STRAY, TILE_ALLOWANCE, TO, keeper_filter, stray_filter,
+};
+pub use walk::{ALLOWANCE, NavWalkDriver, prepare, prepare_routes};
 
 /// The bank kit's granite boulder mesh bounds, from
 /// `assets/riverbank-kit-source/delivery.json` (`geometry.rock`), local y = 0
@@ -423,10 +428,7 @@ impl NavValley {
     /// The level a nav build reads, with the gate open or closed.
     #[must_use]
     pub fn level(&self, gate_closed: bool) -> NavLevel<'_> {
-        NavLevel {
-            fixed: self.fixed(gate_closed),
-            nav_boxes: &self.river,
-        }
+        NavLevel::new(self.fixed(gate_closed)).with_nav_boxes(&self.river)
     }
 
     /// The selection's fixed collision, with the gate open or closed.

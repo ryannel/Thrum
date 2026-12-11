@@ -20,10 +20,7 @@ fn straight_walks(mesh: &NavMesh, corners: &[thrum_sim3d::Vector3]) {
 #[test]
 fn the_coarse_graph_takes_a_search_round_a_lake_with_fewer_polygons() {
     let (fixed, water) = lake();
-    let level = NavLevel {
-        fixed: &fixed,
-        nav_boxes: &water,
-    };
+    let level = NavLevel::new(&fixed).with_nav_boxes(&water);
     let mesh = NavMesh::build_whole(level, walker(), &mut TileBuilder::default());
     for (start, goal) in [
         (v(n(8), Number::ZERO, n(24)), v(n(88), Number::ZERO, n(24))),

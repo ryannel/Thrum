@@ -82,10 +82,15 @@ allowed_workspace_dependencies = ["thrum-nav", "thrum-render", "thrum-core", "th
 
 [packages.nav-run]
 manifest = "examples/nav-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures", "trek-3d"]
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures", "trek-3d", "trek-routes"]
 
 [packages.trek-3d]
 manifest = "examples/trek-3d/Cargo.toml"
+rule_package = true
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures"]
+
+[packages.trek-routes]
+manifest = "examples/trek-routes/Cargo.toml"
 rule_package = true
 allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures"]
 

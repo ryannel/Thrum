@@ -6,7 +6,7 @@ use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
 
 use crate::{
-    NavMesh, PolyRef,
+    NavFilter, NavMesh, PolyRef,
     coarse::Coarse,
     mesh::{Loaded, corners},
     n,
@@ -55,6 +55,33 @@ pub struct NavPath {
     pub coarse: usize,
     /// Each tile crossed, with its generation when the path was found.
     pub generations: Vec<([i32; 2], u32)>,
+    /// The search's cost to the end of the path: each stretch's length times
+    /// its area's multiplier, plus each shut gate's added cost.
+    pub cost: Number,
+    /// Each nav gate the path enters, in path order.
+    pub crossings: Vec<GateCrossing>,
+    /// The filter the path was found under.
+    pub filter: NavFilter,
+}
+
+/// A nav gate a path enters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GateCrossing {
+    /// The gate.
+    pub gate: u16,
+    /// Its generation when the path was found.
+    pub generation: u32,
+    /// The gate stop: where the path enters the gate's ground.
+    pub stop: Vector3,
+    /// Index in the path's corners of the first corner after the stop.
+    /// While the gate was shut when the path was found, the stop is a corner
+    /// itself, just before this one.
+    pub corner: usize,
+    /// Whether the stop is one of the path's corners, because the gate was
+    /// shut when the path was found.
+    pub in_corners: bool,
+    /// Index in the corridor of the first polygon of the gate's ground.
+    pub entry: usize,
 }
 
 impl NavPath {
@@ -115,6 +142,29 @@ impl NavMesh {
         self.grid.cs / n(64)
     }
 
+    /// A polygon's nav area and nav gate.
+    pub(crate) fn tags(&self, poly: PolyRef) -> (u8, Option<u16>) {
+        self.loaded(poly.tile)
+            .and_then(|loaded| loaded.tile.polygons.get(usize::from(poly.poly)))
+            .map_or((0, None), |polygon| (polygon.area, polygon.gate))
+    }
+
+    /// Whether a search under the filter may step from one polygon into the
+    /// next, and the cost a shut gate adds there.
+    fn admits(&self, filter: &NavFilter, from: PolyRef, to: PolyRef) -> Option<Number> {
+        let (area, gate) = self.tags(to);
+        if filter.refuses(area) {
+            return None;
+        }
+        match gate {
+            Some(gate) if self.tags(from).1 != Some(gate) => match self.state().gate(gate) {
+                Some(state) => filter.crosses(state.open, state.lock),
+                None => Some(Number::ZERO),
+            },
+            _ => Some(Number::ZERO),
+        }
+    }
+
     /// The closest point on the mesh no further than the nav agent's height
     /// above or below the position, nor further than that across the ground.
     pub fn nearest_point(&self, position: Vector3) -> Option<NavPoint> {
@@ -170,7 +220,30 @@ impl NavMesh {
     /// most `limit` polygons, then pull the corridor into corners. None when
     /// the start has no nearest point.
     pub fn path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
-        self.path_with(start, goal, limit, false)
+        self.path_with(start, goal, limit, false, &NavFilter::new())
+    }
+
+    /// A path under a query filter.
+    pub fn path_filtered(
+        &self,
+        start: Vector3,
+        goal: Vector3,
+        limit: usize,
+        filter: &NavFilter,
+    ) -> Option<NavPath> {
+        self.path_with(start, goal, limit, false, filter)
+    }
+
+    /// A long path under a query filter, its estimate scaled by the lowest
+    /// multiplier the filter holds so it stays a lower bound.
+    pub fn long_path_filtered(
+        &self,
+        start: Vector3,
+        goal: Vector3,
+        limit: usize,
+        filter: &NavFilter,
+    ) -> Option<NavPath> {
+        self.path_with(start, goal, limit, true, filter)
     }
 
     /// A path whose search first runs on the coarse graph of tile components
@@ -180,15 +253,16 @@ impl NavMesh {
     /// [`Self::path`]. A goal within two tiles across the ground is searched
     /// as [`Self::path`] searches it.
     pub fn long_path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
-        self.path_with(start, goal, limit, true)
+        self.path_with(start, goal, limit, true, &NavFilter::new())
     }
 
-    fn path_with(
+    pub(crate) fn path_with(
         &self,
         start: Vector3,
         goal: Vector3,
         limit: usize,
         long: bool,
+        filter: &NavFilter,
     ) -> Option<NavPath> {
         let from = self.nearest_point(start)?;
         let to = self.nearest_point(goal);
@@ -209,7 +283,7 @@ impl NavMesh {
                 .loaded(self.agent.tile_of(target.x, target.z))
                 .is_none();
         let (nodes, last, outcome, visited) =
-            self.search(from, to, target, limit, coarse.as_ref(), beyond);
+            self.search(from, to, target, limit, coarse.as_ref(), beyond, filter);
         let mut corridor = Vec::new();
         let mut at = Some(last);
         while let Some(index) = at {
@@ -224,7 +298,8 @@ impl NavMesh {
             let points = self.polygon(poly).unwrap_or_default();
             closest_on_polygon(&points, target)
         };
-        let corners = self.funnel(&corridor, from.at, end);
+        let mut corners = self.funnel(&corridor, from.at, end);
+        let crossings = self.crossings(&corridor, &mut corners);
         let mut tiles: Vec<[i32; 2]> = corridor.iter().map(|p| p.tile).collect();
         tiles.sort_unstable();
         tiles.dedup();
@@ -239,7 +314,63 @@ impl NavMesh {
             visited,
             coarse: coarse.map_or(0, |c| c.settled),
             generations,
+            cost: nodes[last].cost,
+            crossings,
+            filter: filter.clone(),
         })
+    }
+
+    /// Each nav gate the corridor enters, with its gate stop where the
+    /// corners cross the portal into the gate's ground. The stop of a gate
+    /// shut now is put in the corners.
+    fn crossings(&self, corridor: &[PolyRef], corners: &mut Vec<Vector3>) -> Vec<GateCrossing> {
+        let mut out: Vec<GateCrossing> = Vec::new();
+        let mut segment = 0;
+        for (entry, pair) in corridor.windows(2).enumerate() {
+            let (from, to) = (pair[0], pair[1]);
+            let Some(gate) = self.tags(to).1 else {
+                continue;
+            };
+            if self.tags(from).1 == Some(gate) {
+                continue;
+            }
+            let Some((l, r)) = self.portal(from, to) else {
+                continue;
+            };
+            let Some(state) = self.state().gate(gate) else {
+                continue;
+            };
+            // The first stretch at or after the last stop that crosses the portal.
+            let mut found = None;
+            for j in segment..corners.len().saturating_sub(1) {
+                if let Some(point) = crossing_point(corners[j], corners[j + 1], l, r) {
+                    found = Some((j, point));
+                    break;
+                }
+            }
+            let (j, stop) = found.unwrap_or_else(|| {
+                let j = segment.min(corners.len().saturating_sub(2));
+                let middle = (l + r) / n(2);
+                let (_, point) = closest_on_segment(corners[j], corners[j + 1], middle);
+                (j, point)
+            });
+            let shut = !state.open;
+            let mut corner = j + 1;
+            if shut {
+                corners.insert(corner, stop);
+                corner += 1;
+            }
+            segment = corner - 1;
+            out.push(GateCrossing {
+                gate,
+                generation: state.generation,
+                stop,
+                corner,
+                in_corners: shut,
+                entry: entry + 1,
+            });
+        }
+        out
     }
 
     fn search(
@@ -250,8 +381,9 @@ impl NavMesh {
         limit: usize,
         coarse: Option<&Coarse>,
         beyond: bool,
+        filter: &NavFilter,
     ) -> (Vec<Node>, usize, PathOutcome, usize) {
-        let h = heuristic_scale();
+        let h = heuristic_scale() * filter.lowest();
         let start_estimate = coarse.and_then(|c| c.estimate(self, from.poly, from.at));
         // Prune by the coarse graph only when it joins the start to the goal.
         let coarse = coarse.filter(|_| start_estimate.is_some());
@@ -286,14 +418,22 @@ impl NavMesh {
             let parent_poly = node.parent.map(|p| nodes[p].poly);
             let mut found = Vec::new();
             self.neighbors(poly, |next, l, r| found.push((next, l, r)));
+            let here = filter.multiplier(self.tags(poly).0).unwrap_or(Number::ONE);
             for (next, l, r) in found {
                 if Some(next) == parent_poly {
                     continue;
                 }
+                let Some(gate_cost) = self.admits(filter, poly, next) else {
+                    continue;
+                };
                 let middle = (l + r) / n(2);
-                let mut cost = node.cost + (middle - node.position).length();
+                let mut cost = node.cost + (middle - node.position).length() * here;
+                if gate_cost > Number::ZERO {
+                    cost = cost + gate_cost;
+                }
                 let heuristic = if Some(next) == goal_poly {
-                    cost = cost + (target - middle).length();
+                    let there = filter.multiplier(self.tags(next).0).unwrap_or(Number::ONE);
+                    cost = cost + (target - middle).length() * there;
                     Number::ZERO
                 } else if let Some(coarse) = coarse {
                     let Some(estimate) = coarse.estimate(self, next, middle) else {
@@ -469,6 +609,9 @@ impl NavMesh {
                 return Err(Stale);
             }
         }
+        if self.gate_refuses(path).is_some() {
+            return Err(Stale);
+        }
         let corners = &path.corners;
         if corners.len() < 2 {
             return Ok(NextCorner::Arrived);
@@ -494,8 +637,120 @@ impl NavMesh {
         })
     }
 
+    /// The first gate the path enters whose change since the path was found
+    /// leaves it refusing the path's filter, as an index into its crossings.
+    /// A gate that opens, or that shuts on a filter that may open it, makes
+    /// no path stale.
+    pub(crate) fn gate_refuses(&self, path: &NavPath) -> Option<usize> {
+        path.crossings
+            .iter()
+            .position(|crossing| match self.state().gate(crossing.gate) {
+                Some(state) if state.generation == crossing.generation => false,
+                Some(state) => path.filter.crosses(state.open, state.lock).is_none(),
+                None => true,
+            })
+    }
+
+    /// A point on the mesh within `radius` across the ground of `place`,
+    /// reachable from it under the filter without leaving that circle, chosen
+    /// by a keyed random draw so the same key gives the same point. None when
+    /// `place` has no nearest point.
+    pub fn random_point(
+        &self,
+        place: Vector3,
+        radius: Number,
+        filter: &NavFilter,
+        key: u64,
+    ) -> Option<NavPoint> {
+        let from = self.nearest_point(place)?;
+        let near = |a: Vector3, b: Vector3| {
+            let (_, point) = closest_on_segment(a, b, place);
+            flat_distance_squared(point, place) <= radius * radius
+        };
+        let mut seen = BTreeSet::from([from.poly]);
+        let mut queue = vec![from.poly];
+        while let Some(poly) = queue.pop() {
+            self.neighbors(poly, |next, l, r| {
+                if !seen.contains(&next) && near(l, r) && self.admits(filter, poly, next).is_some()
+                {
+                    seen.insert(next);
+                    queue.push(next);
+                }
+            });
+        }
+        // Each reached polygon weighted by its area on the ground.
+        let polygons: Vec<(PolyRef, Vec<Vector3>, Number)> = seen
+            .into_iter()
+            .filter_map(|poly| {
+                let points = self.polygon(poly)?;
+                let area = (1..points.len().saturating_sub(1))
+                    .map(|i| cross2(points[0], points[i], points[i + 1]).abs())
+                    .fold(Number::ZERO, |sum, a| sum + a);
+                Some((poly, points, area))
+            })
+            .collect();
+        let total = polygons
+            .iter()
+            .fold(Number::ZERO, |sum, (_, _, area)| sum + *area);
+        let draw = |stream: u32| thrum_core::profile::random(key, 0, 0, stream);
+        let mut chosen = 0;
+        for attempt in 0..16u32 {
+            let mut pick = draw(attempt * 4) * total;
+            chosen = polygons.len() - 1;
+            for (index, (_, _, area)) in polygons.iter().enumerate() {
+                if pick < *area {
+                    chosen = index;
+                    break;
+                }
+                pick = pick - *area;
+            }
+            let (poly, points, area) = &polygons[chosen];
+            let mut pick = draw(attempt * 4 + 1) * *area;
+            let mut triangle = points.len().saturating_sub(3);
+            for i in 1..points.len().saturating_sub(1) {
+                let part = cross2(points[0], points[i], points[i + 1]).abs();
+                if pick < part {
+                    triangle = i - 1;
+                    break;
+                }
+                pick = pick - part;
+            }
+            let (a, b, c) = (points[0], points[triangle + 1], points[triangle + 2]);
+            let (mut u, mut v) = (draw(attempt * 4 + 2), draw(attempt * 4 + 3));
+            if u + v > Number::ONE {
+                (u, v) = (Number::ONE - u, Number::ONE - v);
+            }
+            let at = a + (b - a) * u + (c - a) * v;
+            if flat_distance_squared(at, place) <= radius * radius {
+                let (area, gate) = self.tags(*poly);
+                return Some(NavPoint {
+                    at,
+                    poly: *poly,
+                    area,
+                    gate,
+                });
+            }
+        }
+        // Every draw fell outside the circle: the chosen polygon's point
+        // nearest the place, which a polygon reached inside the circle has.
+        let (poly, points, _) = &polygons[chosen];
+        let at = closest_on_polygon(points, place);
+        let (area, gate) = self.tags(*poly);
+        Some(NavPoint {
+            at,
+            poly: *poly,
+            area,
+            gate,
+        })
+    }
+
     /// Whether the mesh joins the two positions' nearest points.
     pub fn reachable(&self, a: Vector3, b: Vector3) -> bool {
+        self.reachable_filtered(a, b, &NavFilter::new())
+    }
+
+    /// Whether the mesh joins the two positions' nearest points under a filter.
+    pub fn reachable_filtered(&self, a: Vector3, b: Vector3, filter: &NavFilter) -> bool {
         let (Some(from), Some(to)) = (self.nearest_point(a), self.nearest_point(b)) else {
             return false;
         };
@@ -506,7 +761,7 @@ impl NavMesh {
                 return true;
             }
             self.neighbors(poly, |next, _, _| {
-                if seen.insert(next) {
+                if self.admits(filter, poly, next).is_some() && seen.insert(next) {
                     queue.push(next);
                 }
             });
@@ -517,6 +772,12 @@ impl NavMesh {
     /// Whether a walker can go straight from one position's nearest point to
     /// the other's without leaving the mesh.
     pub fn straight_walk(&self, a: Vector3, b: Vector3) -> bool {
+        self.straight_walk_filtered(a, b, &NavFilter::new())
+    }
+
+    /// Whether a walker can go straight between two positions' nearest
+    /// points without leaving the mesh or crossing what the filter refuses.
+    pub fn straight_walk_filtered(&self, a: Vector3, b: Vector3, filter: &NavFilter) -> bool {
         let (Some(from), Some(to)) = (self.nearest_point(a), self.nearest_point(b)) else {
             return false;
         };
@@ -536,7 +797,7 @@ impl NavMesh {
                 }
             }
             self.neighbors(poly, |next, _, _| {
-                if seen.contains(&next) {
+                if seen.contains(&next) || self.admits(filter, poly, next).is_none() {
                     return;
                 }
                 if let Some([s0, s1]) = self.interval(next, a, b, eps)
@@ -657,6 +918,23 @@ impl NavMesh {
             }
         }
     }
+}
+
+/// Where the stretch from `a` to `b` crosses the portal from `l` to `r` on
+/// the ground, lifted onto the stretch, if it does.
+fn crossing_point(a: Vector3, b: Vector3, l: Vector3, r: Vector3) -> Option<Vector3> {
+    let (dx, dz) = (b.x - a.x, b.z - a.z);
+    let (ex, ez) = (r.x - l.x, r.z - l.z);
+    let denominator = dx * ez - dz * ex;
+    if denominator == Number::ZERO {
+        return None;
+    }
+    let (fx, fz) = (l.x - a.x, l.z - a.z);
+    let t = (fx * ez - fz * ex) / denominator;
+    let u = (fx * dz - fz * dx) / denominator;
+    let slack = n(1) / n(1 << 10);
+    let inside = |v: Number| v >= -slack && v <= Number::ONE + slack;
+    (inside(t) && inside(u)).then(|| a + (b - a) * t.clamp(Number::ZERO, Number::ONE))
 }
 
 /// Twice the signed area of (a, b, c) on the ground: positive when c lies to

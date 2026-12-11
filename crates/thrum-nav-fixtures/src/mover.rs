@@ -101,3 +101,47 @@ fn shape_anchor(shape: Shape) -> Vector3 {
 fn translate(shape: Shape, delta: Vector3) -> Shape {
     shape.translated(delta)
 }
+
+/// One tick of a walker carried by SIM-3D's kinematic move: up to `stride`
+/// across the ground towards `target`, colliding with the layers given,
+/// then down to the ground if the move left it off. Returns the new foot.
+///
+/// # Panics
+/// Panics if the move is refused, which a valid fixture never is.
+pub fn step_toward(
+    level: &FixedLevel,
+    agent: &NavAgent,
+    layers: u64,
+    foot: Vector3,
+    target: Vector3,
+    stride: Number,
+) -> Vector3 {
+    let offset = v(target.x - foot.x, Number::ZERO, target.z - foot.z);
+    let distance = offset.length();
+    if distance <= Number::ZERO {
+        return foot;
+    }
+    let motion = offset * (stride.min(distance) / distance);
+    let lift = agent.radius + ratio(1, 64);
+    let shape = body(agent, foot);
+    let scene = MoveScene {
+        fixed: Some((level, layers)),
+        indexes: &[],
+    };
+    let settings = agent.move_settings();
+    let moved = move_shape(shape, motion, motion, scene, settings).expect("a valid move");
+    let mut end = moved.end;
+    if moved.resting.floor.is_none() {
+        let fall = v(Number::ZERO, -stride, Number::ZERO);
+        end = move_shape(
+            shape.translated(end - shape_anchor(shape)),
+            fall,
+            fall,
+            scene,
+            settings,
+        )
+        .expect("a valid fall")
+        .end;
+    }
+    end - v(Number::ZERO, lift, Number::ZERO)
+}

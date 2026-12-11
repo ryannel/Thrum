@@ -21,6 +21,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             nav_run::trek(straight, parallel) + "\n"
         }
+        Some("route-trek") => {
+            let (straight, parallel) = match arguments.next().as_deref() {
+                None | Some("rewind") => (false, false),
+                Some("straight") => (true, false),
+                Some("parallel") => (false, true),
+                Some(mode) => return Err(format!("unknown route trek mode {mode}").into()),
+            };
+            nav_run::route_trek(straight, parallel) + "\n"
+        }
         Some(command) => return Err(format!("unknown runner command {command}").into()),
     };
     io::stdout().lock().write_all(output.as_bytes())?;

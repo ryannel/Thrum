@@ -1,0 +1,1008 @@
+//! Mechanism 11's routes: a character's standing wish to reach a place, held
+//! in the nav state under the entity, and the route pass that follows each
+//! route, rations its searches and gives its next step.
+//!
+//! Nav links come in WP4, which adds a Link step beside a gate's: a link is
+//! two corners in a row of the held path, and the step is given once the
+//! character stands at the near end.
+
+use thrum_core::{
+    StableId,
+    profile::{Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader},
+};
+use thrum_sim3d::Vector3;
+
+use crate::{NavFilter, NavMesh, NavPath, PathOutcome, PolyRef, TileStatus, n};
+
+/// The per-tick route allowance a host starts from, in polygons the served
+/// searches visit. From the route cost record (WP7.10): on the proving
+/// ground's selection it serves a crowd of 2,000 routes that all want a
+/// search in 20 ticks, a third of a second at 60 ticks a second, about 100
+/// searches a tick; four times as much shortens that to 5 ticks but makes a
+/// serving pass about twice as long, longer than a 60 Hz tick on its own.
+pub const DEFAULT_ROUTE_ALLOWANCE: u64 = 8_000;
+
+/// A route's search work limit when the game gives none, in polygons visited.
+pub const DEFAULT_SEARCH_LIMIT: u32 = 4_096;
+
+/// What the game asks of a route.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteRequest {
+    /// Where to go.
+    pub goal: Vector3,
+    /// How near the goal, across the ground, counts as arrived.
+    pub arrival: Number,
+    /// How far the goal may move before the route searches again.
+    pub tolerance: Number,
+    /// Who may go where.
+    pub filter: NavFilter,
+    /// The most polygons one search may visit.
+    pub search_limit: u32,
+}
+
+impl RouteRequest {
+    /// A route to a goal under the default filter, searching again once the
+    /// goal moves by more than the arrival distance.
+    pub fn to(goal: Vector3, arrival: Number) -> Self {
+        Self {
+            goal,
+            arrival,
+            tolerance: arrival,
+            filter: NavFilter::new(),
+            search_limit: DEFAULT_SEARCH_LIMIT,
+        }
+    }
+
+    /// The same request under a filter.
+    #[must_use]
+    pub fn with_filter(self, filter: NavFilter) -> Self {
+        Self { filter, ..self }
+    }
+
+    /// The same request with another goal tolerance.
+    #[must_use]
+    pub fn with_tolerance(self, tolerance: Number) -> Self {
+        Self { tolerance, ..self }
+    }
+
+    /// The same request with another search work limit.
+    #[must_use]
+    pub fn with_search_limit(self, search_limit: u32) -> Self {
+        Self {
+            search_limit,
+            ..self
+        }
+    }
+}
+
+/// What a character does now, which is all a game reads of its route.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Next {
+    /// Walk to this point. `last` says no corner follows it.
+    Corner {
+        /// The point.
+        at: Vector3,
+        /// Whether it ends the path.
+        last: bool,
+    },
+    /// The character stands at the gate stop of a shut nav gate next on its
+    /// path. The game opens it.
+    Gate {
+        /// The gate.
+        gate: u16,
+        /// The gate stop it stands at.
+        stop: Vector3,
+    },
+    /// The character is within the arrival distance of the goal.
+    Arrived,
+    /// Waiting for a search or for a tile. No corner this tick.
+    Searching,
+    /// A finished search found the goal cannot be reached under the filter,
+    /// and the character stands at the reachable point nearest it.
+    NoWay {
+        /// That point.
+        nearest: Vector3,
+    },
+}
+
+/// A nav gate a held path enters, measured against the path's own corners,
+/// which hold no gate stop.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Crossing {
+    gate: u16,
+    generation: u32,
+    stop: Vector3,
+    /// The first corner after the stop.
+    index: u32,
+    /// The first polygon of the gate's ground in the corridor.
+    entry: u32,
+}
+
+/// The path a route holds.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Held {
+    /// The goal it was found for.
+    goal: Vector3,
+    corridor: Vec<PolyRef>,
+    /// Corners from the start to the end, with no gate stop.
+    corners: Vec<Vector3>,
+    outcome: PathOutcome,
+    generations: Vec<([i32; 2], u32)>,
+    crossings: Vec<Crossing>,
+}
+
+impl Held {
+    fn new(goal: Vector3, path: NavPath) -> Self {
+        let mut corners = path.corners;
+        let mut crossings = Vec::with_capacity(path.crossings.len());
+        let mut removed = 0;
+        for crossing in &path.crossings {
+            let mut index = crossing.corner - removed;
+            if crossing.in_corners {
+                corners.remove(index - 1);
+                removed += 1;
+                index -= 1;
+            }
+            crossings.push(Crossing {
+                gate: crossing.gate,
+                generation: crossing.generation,
+                stop: crossing.stop,
+                index: count(index),
+                entry: count(crossing.entry),
+            });
+        }
+        Self {
+            goal,
+            corridor: path.corridor,
+            corners,
+            outcome: path.outcome,
+            generations: path.generations,
+            crossings,
+        }
+    }
+}
+
+/// A route as the nav state holds it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Route {
+    request: RouteRequest,
+    suspended: bool,
+    held: Option<Held>,
+    /// The next of the held path's corners to walk to.
+    progress: u32,
+    /// The held path's crossings the character has passed.
+    passed: u32,
+    next: Next,
+}
+
+/// A route as a caller reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteView {
+    /// What the game asked.
+    pub request: RouteRequest,
+    /// The step given on the last route pass.
+    pub next: Next,
+    /// Whether the host has suspended it.
+    pub suspended: bool,
+    /// How the held path's search ended, if it holds one.
+    pub outcome: Option<PathOutcome>,
+    /// The points left to walk to on the held path, gate stops of shut gates
+    /// included, as far as where a stale path stops.
+    pub corners_left: Vec<Vector3>,
+}
+
+/// What one route pass did. The counts are the same on every machine.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoutePassReport {
+    /// Searches served.
+    pub served: usize,
+    /// The routes served, in the order served.
+    pub served_routes: Vec<StableId>,
+    /// Searches served for a route whose held path had gone stale.
+    pub stale: usize,
+    /// Routes that wanted a search and were left waiting for their turn.
+    pub waiting: usize,
+    /// Polygons the served searches visited.
+    pub visited: usize,
+}
+
+/// One search the route pass may serve. Its result is a pure function of
+/// the committed mesh and the route, so it may run on any worker.
+#[derive(Debug)]
+pub struct RouteSearch {
+    /// The character.
+    pub id: StableId,
+    start: Vector3,
+    goal: Vector3,
+    limit: u32,
+    filter: NavFilter,
+    path: Option<NavPath>,
+    ran: bool,
+}
+
+/// Where a stale held path stops: a point on the stretch before corner
+/// `index`, at a fraction `t` along it.
+#[derive(Debug, Clone, Copy)]
+struct Cut {
+    index: u32,
+    t: Number,
+    point: Vector3,
+}
+
+/// One point of the effective way ahead.
+#[derive(Debug, Clone, Copy)]
+enum Ahead {
+    Corner(u32),
+    Stop(u32),
+    Cut,
+}
+
+fn count(value: usize) -> u32 {
+    u32::try_from(value).unwrap_or(u32::MAX)
+}
+
+fn flat(a: Vector3, b: Vector3) -> Number {
+    let (dx, dz) = (a.x - b.x, a.z - b.z);
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// The fraction along the stretch from `a` to `b` nearest `p` on the ground.
+fn fraction(a: Vector3, b: Vector3, p: Vector3) -> Number {
+    let (dx, dz) = (b.x - a.x, b.z - a.z);
+    let length = dx * dx + dz * dz;
+    if length == Number::ZERO {
+        return Number::ONE;
+    }
+    (((p.x - a.x) * dx + (p.z - a.z) * dz) / length).clamp(Number::ZERO, Number::ONE)
+}
+
+/// The fraction at which the stretch from `a` to `b`, from `from` on, first
+/// enters a square on the ground.
+fn entry(
+    a: Vector3,
+    b: Vector3,
+    from: Number,
+    low: [Number; 2],
+    high: [Number; 2],
+) -> Option<Number> {
+    let (mut t0, mut t1) = (from, Number::ONE);
+    for (start, delta, lo, hi) in [
+        (a.x, b.x - a.x, low[0], high[0]),
+        (a.z, b.z - a.z, low[1], high[1]),
+    ] {
+        if delta == Number::ZERO {
+            if start < lo || start > hi {
+                return None;
+            }
+            continue;
+        }
+        let (mut s0, mut s1) = ((lo - start) / delta, (hi - start) / delta);
+        if s0 > s1 {
+            std::mem::swap(&mut s0, &mut s1);
+        }
+        t0 = t0.max(s0);
+        t1 = t1.min(s1);
+    }
+    (t0 <= t1).then_some(t0)
+}
+
+impl NavMesh {
+    /// Set a character's route, replacing any it had. It gives Searching
+    /// until the route pass has served its first search.
+    pub fn set_route(&mut self, id: StableId, request: RouteRequest) {
+        self.state.routes.insert(
+            id,
+            Route {
+                request,
+                suspended: false,
+                held: None,
+                progress: 0,
+                passed: 0,
+                next: Next::Searching,
+            },
+        );
+    }
+
+    /// Move a character's goal. The route searches again only once the goal
+    /// lies further than its tolerance from the goal its path was found for.
+    pub fn set_route_goal(&mut self, id: StableId, goal: Vector3) -> bool {
+        self.state
+            .routes
+            .get_mut(&id)
+            .map(|route| route.request.goal = goal)
+            .is_some()
+    }
+
+    /// Clear a character's route, leaving nothing of it in the nav state.
+    pub fn clear_route(&mut self, id: StableId) -> bool {
+        let found = self.state.routes.remove(&id).is_some();
+        if self.state.routes.is_empty() {
+            self.state.cursor = None;
+        }
+        found
+    }
+
+    /// Suspend or resume a route. A suspended route is not advanced and asks
+    /// for no search.
+    pub fn suspend_route(&mut self, id: StableId, suspended: bool) -> bool {
+        self.state
+            .routes
+            .get_mut(&id)
+            .map(|route| route.suspended = suspended)
+            .is_some()
+    }
+
+    /// A character's route.
+    pub fn route(&self, id: StableId) -> Option<RouteView> {
+        let route = self.state.routes.get(&id)?;
+        Some(RouteView {
+            request: route.request.clone(),
+            next: route.next,
+            suspended: route.suspended,
+            outcome: route.held.as_ref().map(|held| held.outcome),
+            corners_left: self.corners_left(route),
+        })
+    }
+
+    /// A character's next step, as the last route pass gave it.
+    pub fn next_step(&self, id: StableId) -> Option<Next> {
+        self.state.routes.get(&id).map(|route| route.next)
+    }
+
+    /// Run the route pass over every route in entity order. `place` gives
+    /// each character's committed place; a character with none is passed
+    /// over as a suspended route is. Each route that is not suspended is
+    /// moved along its held path and given its next step, from the path it
+    /// held when the pass began. Then searches are served round robin in
+    /// entity order, from the route after the last one served, while the
+    /// polygons the tick's searches visited are fewer than `allowance`. A
+    /// path served now is followed from the next pass. `run` executes the
+    /// searches, side by side if it likes; the results are taken in order.
+    pub fn route_pass<R>(
+        &mut self,
+        place: &dyn Fn(StableId) -> Option<Vector3>,
+        allowance: u64,
+        mut run: R,
+    ) -> RoutePassReport
+    where
+        R: FnMut(&mut [RouteSearch], &(dyn Fn(&mut RouteSearch) + Sync)),
+    {
+        let mut steps = Vec::with_capacity(self.state.routes.len());
+        let mut wanting = Vec::new();
+        for (&id, route) in &self.state.routes {
+            if route.suspended {
+                continue;
+            }
+            let Some(at) = place(id) else { continue };
+            let (next, progress, passed, wants) = self.advance(route, at);
+            steps.push((id, next, progress, passed));
+            if wants {
+                let stale = route.held.as_ref().is_some_and(|held| {
+                    self.route_cut(route, held, Some(at))
+                        .is_some_and(|(_, ready)| ready)
+                });
+                wanting.push((id, at, stale));
+            }
+        }
+        for (id, next, progress, passed) in steps {
+            if let Some(route) = self.state.routes.get_mut(&id) {
+                route.next = next;
+                route.progress = progress;
+                route.passed = passed;
+            }
+        }
+        // Round robin: from the first route after the last one served.
+        let split = self.state.cursor.map_or(0, |cursor| {
+            wanting.partition_point(|(id, _, _)| *id <= cursor)
+        });
+        wanting.rotate_left(split);
+        let mut report = RoutePassReport::default();
+        let mut spent = 0u64;
+        let mut batch = 8usize;
+        let mut at = 0;
+        let mut served = Vec::new();
+        'serve: while at < wanting.len() && spent < allowance {
+            let end = (at + batch).min(wanting.len());
+            let mut jobs: Vec<RouteSearch> = wanting[at..end]
+                .iter()
+                .map(|&(id, start, _)| {
+                    let request = &self.state.routes[&id].request;
+                    RouteSearch {
+                        id,
+                        start,
+                        goal: request.goal,
+                        limit: request.search_limit,
+                        filter: request.filter.clone(),
+                        path: None,
+                        ran: false,
+                    }
+                })
+                .collect();
+            let mesh = &*self;
+            run(&mut jobs, &|job: &mut RouteSearch| {
+                job.path = mesh.route_search(job);
+                job.ran = true;
+            });
+            for mut job in jobs {
+                if spent >= allowance {
+                    break 'serve;
+                }
+                let path = if job.ran {
+                    job.path.take()
+                } else {
+                    self.route_search(&job)
+                };
+                let visited = path.as_ref().map_or(0, |p| p.visited);
+                spent = spent.saturating_add(visited as u64);
+                report.visited += visited;
+                report.served += 1;
+                report.stale += usize::from(wanting[at].2);
+                report.served_routes.push(job.id);
+                served.push((job.id, job.goal, path));
+                at += 1;
+            }
+            batch = batch.saturating_mul(2);
+        }
+        report.waiting = wanting.len() - report.served;
+        for (id, goal, path) in served {
+            self.state.cursor = Some(id);
+            if let Some(route) = self.state.routes.get_mut(&id) {
+                route.held = path.map(|path| Held::new(goal, path));
+                route.progress = 1;
+                route.passed = 0;
+            }
+        }
+        report
+    }
+
+    fn route_search(&self, job: &RouteSearch) -> Option<NavPath> {
+        let limit = usize::try_from(job.limit).unwrap_or(usize::MAX);
+        self.path_with(job.start, job.goal, limit, true, &job.filter)
+    }
+
+    /// Where a stale held path stops, if it is stale, and whether the
+    /// change that made it stale has settled so a search may serve it.
+    fn cut(&self, held: &Held, at: Vector3, progress: u32) -> Option<(Cut, bool)> {
+        let mut best: Option<(Cut, bool)> = None;
+        let mut take = |cut: Cut, ready: bool| {
+            if best.is_none_or(|(b, _)| (cut.index, cut.t) < (b.index, b.t)) {
+                best = Some((cut, ready));
+            }
+        };
+        let changed = |tile: [i32; 2], generation: u32| {
+            self.generation(tile) != Some(generation) || self.loaded(tile).is_none()
+        };
+        // Most ticks no tile of the path has changed: look at its tiles
+        // once before looking along its corridor.
+        let stale: Vec<[i32; 2]> = held
+            .generations
+            .iter()
+            .filter(|&&(tile, generation)| changed(tile, generation))
+            .map(|&(tile, _)| tile)
+            .collect();
+        if let Some(k) = (!stale.is_empty())
+            .then(|| {
+                held.corridor
+                    .iter()
+                    .position(|poly| stale.contains(&poly.tile))
+            })
+            .flatten()
+        {
+            let ready = held.generations.iter().all(|&(tile, generation)| {
+                !changed(tile, generation)
+                    || self.state.slots.get(&tile).is_none_or(|slot| {
+                        slot.status == TileStatus::Usable && self.loaded(tile).is_some()
+                    })
+            });
+            let tile = held.corridor[k].tile;
+            let size = self.agent.tile_size();
+            let low = [n(tile[0]) * size, n(tile[1]) * size];
+            let high = [low[0] + size, low[1] + size];
+            let inside = at.x >= low[0] && at.x <= high[0] && at.z >= low[1] && at.z <= high[1];
+            let last = held.corners.len().saturating_sub(1);
+            let first = usize::try_from(progress.max(1))
+                .unwrap_or(1)
+                .min(last.max(1));
+            let mut cut = None;
+            if inside || held.corners.len() < 2 {
+                cut = Some(Cut {
+                    index: count(first),
+                    t: Number::ZERO,
+                    point: at,
+                });
+            } else {
+                for j in first - 1..last {
+                    let (a, b) = (held.corners[j], held.corners[j + 1]);
+                    let from = if j + 1 == first {
+                        fraction(a, b, at)
+                    } else {
+                        Number::ZERO
+                    };
+                    if let Some(t) = entry(a, b, from, low, high) {
+                        cut = Some(Cut {
+                            index: count(j + 1),
+                            t,
+                            point: a + (b - a) * t,
+                        });
+                        break;
+                    }
+                }
+            }
+            if let Some(cut) = cut {
+                take(cut, ready);
+            }
+        }
+        best
+    }
+
+    /// The first crossing whose gate now refuses the route's filter after a
+    /// change since the path was found.
+    fn refused_crossing(&self, route: &Route, held: &Held) -> Option<usize> {
+        held.crossings
+            .iter()
+            .position(|crossing| match self.state.gates.get(&crossing.gate) {
+                Some(state) if state.generation == crossing.generation => false,
+                Some(state) => route
+                    .request
+                    .filter
+                    .crosses(state.open, state.lock)
+                    .is_none(),
+                None => true,
+            })
+    }
+
+    /// The way ahead of a held path from a corner on: each corner, the gate
+    /// stop of each crossing not yet passed whose gate is shut, and the
+    /// point where a stale path stops, in order.
+    fn ahead(
+        &self,
+        held: &Held,
+        progress: u32,
+        passed: u32,
+        cut: Option<Cut>,
+    ) -> Vec<(Ahead, Vector3)> {
+        let mut out = Vec::new();
+        let last = held.corners.len().saturating_sub(1);
+        let start = usize::try_from(progress).unwrap_or(0).min(last);
+        for i in start..=last {
+            let index = count(i);
+            let mut here: Vec<(Number, Ahead, Vector3)> = Vec::new();
+            for (c, crossing) in held.crossings.iter().enumerate().skip(passed as usize) {
+                if crossing.index != index || i == 0 {
+                    continue;
+                }
+                let shut = self
+                    .state
+                    .gates
+                    .get(&crossing.gate)
+                    .is_some_and(|g| !g.open);
+                if shut {
+                    let t = fraction(held.corners[i - 1], held.corners[i], crossing.stop);
+                    here.push((t, Ahead::Stop(count(c)), crossing.stop));
+                }
+            }
+            let cut_here = cut.filter(|cut| cut.index == index);
+            if let Some(cut) = cut_here {
+                here.push((cut.t, Ahead::Cut, cut.point));
+            }
+            here.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+            for (_, what, point) in here {
+                out.push((what, point));
+                if matches!(what, Ahead::Cut) {
+                    return out;
+                }
+            }
+            out.push((Ahead::Corner(index), held.corners[i]));
+        }
+        out
+    }
+
+    fn corners_left(&self, route: &Route) -> Vec<Vector3> {
+        let Some(held) = &route.held else {
+            return Vec::new();
+        };
+        let cut = self.route_cut(route, held, None).map(|(cut, _)| cut);
+        self.ahead(held, route.progress, route.passed, cut)
+            .into_iter()
+            .map(|(_, point)| point)
+            .collect()
+    }
+
+    /// The stop of a stale held path, from a changed tile or a gate that now
+    /// refuses the route's filter, whichever comes first.
+    fn route_cut(&self, route: &Route, held: &Held, at: Option<Vector3>) -> Option<(Cut, bool)> {
+        let at = at.unwrap_or_else(|| {
+            let i = usize::try_from(route.progress)
+                .unwrap_or(0)
+                .saturating_sub(1);
+            held.corners.get(i).copied().unwrap_or(held.goal)
+        });
+        let mut best = self.cut(held, at, route.progress);
+        if let Some(c) = self.refused_crossing(route, held) {
+            let crossing = held.crossings[c];
+            let i = crossing.index as usize;
+            let t = if i == 0 {
+                Number::ZERO
+            } else {
+                fraction(held.corners[i - 1], held.corners[i], crossing.stop)
+            };
+            let cut = Cut {
+                index: crossing.index,
+                t,
+                point: crossing.stop,
+            };
+            if best.is_none_or(|(b, _)| (cut.index, cut.t) < (b.index, b.t)) {
+                best = Some((cut, true));
+            }
+        }
+        best
+    }
+
+    /// Move a route along its held path from the character's committed
+    /// place: its next step, its progress and crossings passed, and whether
+    /// it wants a search.
+    fn advance(&self, route: &Route, at: Vector3) -> (Next, u32, u32, bool) {
+        let request = &route.request;
+        let Some(held) = &route.held else {
+            return (Next::Searching, 0, 0, true);
+        };
+        let moved = (request.goal - held.goal).length() > request.tolerance;
+        let (mut progress, mut passed) = (route.progress, route.passed);
+        if flat(at, request.goal) <= request.arrival
+            && (at.y - request.goal.y).abs() <= self.agent.height
+        {
+            return (Next::Arrived, progress, passed, false);
+        }
+        let mut wants = moved;
+        let cut = self.route_cut(route, held, Some(at));
+        if let Some((_, ready)) = cut {
+            wants |= ready;
+        }
+        let cut = cut.map(|(cut, _)| cut);
+        let reach = self.agent.radius;
+        let last = count(held.corners.len().saturating_sub(1));
+        // Crossings behind the character are passed: those before its next
+        // corner, and those of open gates whose stop it has walked by.
+        while let Some(crossing) = held.crossings.get(passed as usize) {
+            let behind = crossing.index < progress;
+            let walked_by = crossing.index == progress
+                && progress >= 1
+                && self.state.gates.get(&crossing.gate).is_some_and(|g| g.open)
+                && {
+                    let i = progress as usize;
+                    let (a, b) = (held.corners[i - 1], held.corners[i]);
+                    fraction(a, b, at) >= fraction(a, b, crossing.stop)
+                };
+            if behind || walked_by {
+                passed += 1;
+            } else {
+                break;
+            }
+        }
+        let ahead = self.ahead(held, progress, passed, cut);
+        for (what, point) in ahead {
+            let stands = flat(at, point) <= reach;
+            match what {
+                Ahead::Stop(c) => {
+                    let crossing = held.crossings[c as usize];
+                    return if stands {
+                        (
+                            Next::Gate {
+                                gate: crossing.gate,
+                                stop: crossing.stop,
+                            },
+                            progress,
+                            passed,
+                            wants,
+                        )
+                    } else {
+                        (
+                            Next::Corner {
+                                at: point,
+                                last: false,
+                            },
+                            progress,
+                            passed,
+                            wants,
+                        )
+                    };
+                }
+                Ahead::Cut => {
+                    return if stands {
+                        (Next::Searching, progress, passed, wants)
+                    } else {
+                        (
+                            Next::Corner {
+                                at: point,
+                                last: false,
+                            },
+                            progress,
+                            passed,
+                            wants,
+                        )
+                    };
+                }
+                Ahead::Corner(i) if i < last => {
+                    if stands {
+                        progress = i + 1;
+                        continue;
+                    }
+                    return (
+                        Next::Corner {
+                            at: point,
+                            last: false,
+                        },
+                        progress,
+                        passed,
+                        wants,
+                    );
+                }
+                Ahead::Corner(_) => {
+                    if !stands {
+                        return (
+                            Next::Corner {
+                                at: point,
+                                last: true,
+                            },
+                            progress,
+                            passed,
+                            wants,
+                        );
+                    }
+                    return match held.outcome {
+                        PathOutcome::Complete => {
+                            if flat(at, point) <= request.arrival {
+                                (Next::Arrived, progress, passed, wants)
+                            } else {
+                                (
+                                    Next::Corner {
+                                        at: point,
+                                        last: true,
+                                    },
+                                    progress,
+                                    passed,
+                                    wants,
+                                )
+                            }
+                        }
+                        PathOutcome::Incomplete => (Next::Searching, progress, passed, true),
+                        PathOutcome::NoWay => {
+                            (Next::NoWay { nearest: point }, progress, passed, wants)
+                        }
+                    };
+                }
+            }
+        }
+        (Next::Searching, progress, passed, true)
+    }
+}
+
+fn encode_vector(value: Vector3, digest: &mut Digest<'_>) {
+    [value.x, value.y, value.z].encode(digest);
+}
+
+fn decode_vector(reader: &mut StateReader<'_>) -> Result<Vector3, StateDecodeError> {
+    let [x, y, z] = <[Number; 3]>::decode(reader)?;
+    Ok(Vector3::new(x, y, z))
+}
+
+fn finite(value: Vector3) -> bool {
+    [value.x, value.y, value.z].is_finite()
+}
+
+fn decode_count(reader: &mut StateReader<'_>, each: usize) -> Result<usize, StateDecodeError> {
+    let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+    reader.charge_allocation(count.saturating_mul(each))?;
+    Ok(count)
+}
+
+fn outcome_code(outcome: PathOutcome) -> u8 {
+    match outcome {
+        PathOutcome::Complete => 0,
+        PathOutcome::Incomplete => 1,
+        PathOutcome::NoWay => 2,
+    }
+}
+
+impl StateEncode for Next {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        match *self {
+            Self::Corner { at, last } => {
+                0u8.encode(digest);
+                encode_vector(at, digest);
+                last.encode(digest);
+            }
+            Self::Gate { gate, stop } => {
+                1u8.encode(digest);
+                gate.encode(digest);
+                encode_vector(stop, digest);
+            }
+            Self::Arrived => 2u8.encode(digest),
+            Self::Searching => 3u8.encode(digest),
+            Self::NoWay { nearest } => {
+                4u8.encode(digest);
+                encode_vector(nearest, digest);
+            }
+        }
+    }
+
+    fn is_finite(&self) -> bool {
+        match *self {
+            Self::Corner { at, .. } => finite(at),
+            Self::Gate { stop, .. } => finite(stop),
+            Self::NoWay { nearest } => finite(nearest),
+            Self::Arrived | Self::Searching => true,
+        }
+    }
+}
+
+impl StateDecode for Next {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(match u8::decode(reader)? {
+            0 => Self::Corner {
+                at: decode_vector(reader)?,
+                last: bool::decode(reader)?,
+            },
+            1 => Self::Gate {
+                gate: u16::decode(reader)?,
+                stop: decode_vector(reader)?,
+            },
+            2 => Self::Arrived,
+            3 => Self::Searching,
+            4 => Self::NoWay {
+                nearest: decode_vector(reader)?,
+            },
+            _ => return Err(StateDecodeError::Invalid),
+        })
+    }
+}
+
+impl StateEncode for Held {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        encode_vector(self.goal, digest);
+        (self.corridor.len() as u64).encode(digest);
+        for poly in &self.corridor {
+            poly.tile.encode(digest);
+            poly.poly.encode(digest);
+        }
+        (self.corners.len() as u64).encode(digest);
+        for corner in &self.corners {
+            encode_vector(*corner, digest);
+        }
+        outcome_code(self.outcome).encode(digest);
+        (self.generations.len() as u64).encode(digest);
+        for (tile, generation) in &self.generations {
+            tile.encode(digest);
+            generation.encode(digest);
+        }
+        (self.crossings.len() as u64).encode(digest);
+        for crossing in &self.crossings {
+            crossing.gate.encode(digest);
+            crossing.generation.encode(digest);
+            encode_vector(crossing.stop, digest);
+            crossing.index.encode(digest);
+            crossing.entry.encode(digest);
+        }
+    }
+
+    fn is_finite(&self) -> bool {
+        finite(self.goal)
+            && self.corners.iter().all(|c| finite(*c))
+            && self.crossings.iter().all(|c| finite(c.stop))
+    }
+}
+
+impl StateDecode for Held {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let goal = decode_vector(reader)?;
+        let count = decode_count(reader, size_of::<PolyRef>())?;
+        let mut corridor = Vec::with_capacity(count);
+        for _ in 0..count {
+            corridor.push(PolyRef {
+                tile: <[i32; 2]>::decode(reader)?,
+                poly: u16::decode(reader)?,
+            });
+        }
+        let count = decode_count(reader, size_of::<Vector3>())?;
+        let mut corners = Vec::with_capacity(count);
+        for _ in 0..count {
+            corners.push(decode_vector(reader)?);
+        }
+        let outcome = match u8::decode(reader)? {
+            0 => PathOutcome::Complete,
+            1 => PathOutcome::Incomplete,
+            2 => PathOutcome::NoWay,
+            _ => return Err(StateDecodeError::Invalid),
+        };
+        let count = decode_count(reader, size_of::<([i32; 2], u32)>())?;
+        let mut generations = Vec::with_capacity(count);
+        for _ in 0..count {
+            generations.push((<[i32; 2]>::decode(reader)?, u32::decode(reader)?));
+        }
+        let count = decode_count(reader, size_of::<Crossing>())?;
+        let mut crossings = Vec::with_capacity(count);
+        for _ in 0..count {
+            let crossing = Crossing {
+                gate: u16::decode(reader)?,
+                generation: u32::decode(reader)?,
+                stop: decode_vector(reader)?,
+                index: u32::decode(reader)?,
+                entry: u32::decode(reader)?,
+            };
+            if crossing.index as usize >= corners.len().max(1) {
+                return Err(StateDecodeError::Invalid);
+            }
+            crossings.push(crossing);
+        }
+        Ok(Self {
+            goal,
+            corridor,
+            corners,
+            outcome,
+            generations,
+            crossings,
+        })
+    }
+}
+
+impl StateEncode for Route {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        let request = &self.request;
+        encode_vector(request.goal, digest);
+        request.arrival.encode(digest);
+        request.tolerance.encode(digest);
+        request.filter.encode(digest);
+        request.search_limit.encode(digest);
+        self.suspended.encode(digest);
+        self.held.is_some().encode(digest);
+        if let Some(held) = &self.held {
+            held.encode(digest);
+        }
+        self.progress.encode(digest);
+        self.passed.encode(digest);
+        self.next.encode(digest);
+    }
+
+    fn is_finite(&self) -> bool {
+        let request = &self.request;
+        finite(request.goal)
+            && [request.arrival, request.tolerance].is_finite()
+            && request.filter.is_finite()
+            && self.held.as_ref().is_none_or(StateEncode::is_finite)
+            && self.next.is_finite()
+    }
+}
+
+impl StateDecode for Route {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let request = RouteRequest {
+            goal: decode_vector(reader)?,
+            arrival: Number::decode(reader)?,
+            tolerance: Number::decode(reader)?,
+            filter: NavFilter::decode(reader)?,
+            search_limit: u32::decode(reader)?,
+        };
+        let suspended = bool::decode(reader)?;
+        let held = if bool::decode(reader)? {
+            Some(Held::decode(reader)?)
+        } else {
+            None
+        };
+        let progress = u32::decode(reader)?;
+        let passed = u32::decode(reader)?;
+        let next = Next::decode(reader)?;
+        if let Some(held) = &held
+            && (progress as usize > held.corners.len() || passed as usize > held.crossings.len())
+        {
+            return Err(StateDecodeError::Invalid);
+        }
+        Ok(Self {
+            request,
+            suspended,
+            held,
+            progress,
+            passed,
+            next,
+        })
+    }
+}

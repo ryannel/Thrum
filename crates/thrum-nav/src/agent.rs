@@ -26,7 +26,12 @@ pub enum AgentError {
     Size,
     /// The slope limit is outside zero through one.
     Slope,
+    /// A layer area names a layer of 64 or more or an area above [`MAX_AREA`].
+    Area,
 }
+
+/// The highest nav area. Zero is plain ground.
+pub const MAX_AREA: u8 = 63;
 
 /// The body a mesh is built for. Its numbers are the ones its kinematic move is given.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,6 +48,9 @@ pub struct NavAgent {
     pub layers: u64,
     /// Cells per radius. The cell size is the radius divided by this.
     pub cell_divisions: i32,
+    /// The nav area of the ground on each collision layer, zero for plain
+    /// ground, with entry zero for layer zero.
+    pub layer_areas: [u8; 64],
 }
 
 impl NavAgent {
@@ -65,8 +73,33 @@ impl NavAgent {
             slope_limit,
             layers,
             cell_divisions: CELL_DIVISIONS,
+            layer_areas: [0; 64],
         }
         .validated()
+    }
+
+    /// The same agent with the ground on one collision layer given a nav area.
+    ///
+    /// # Errors
+    /// Refuses a layer of 64 or more and an area above [`MAX_AREA`].
+    pub fn with_layer_area(self, layer: u8, area: u8) -> Result<Self, AgentError> {
+        if layer >= 64 || area > MAX_AREA {
+            return Err(AgentError::Area);
+        }
+        let mut layer_areas = self.layer_areas;
+        layer_areas[usize::from(layer)] = area;
+        Ok(Self {
+            layer_areas,
+            ..self
+        })
+    }
+
+    /// The nav area of the ground on a collision layer.
+    pub fn layer_area(&self, layer: u8) -> u8 {
+        self.layer_areas
+            .get(usize::from(layer))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// The same agent with another cell fraction, as the cell comparison uses.
@@ -95,6 +128,9 @@ impl NavAgent {
         }
         if self.slope_limit < Number::ZERO || self.slope_limit > Number::ONE {
             return Err(AgentError::Slope);
+        }
+        if self.layer_areas.iter().any(|&area| area > MAX_AREA) {
+            return Err(AgentError::Area);
         }
         Ok(self)
     }
@@ -154,6 +190,8 @@ pub(crate) struct Grid {
     pub(crate) climb: i32,
     pub(crate) lift: i32,
     pub(crate) slope: Number,
+    /// Step height in world units.
+    pub(crate) step: Number,
 }
 
 impl Grid {
@@ -172,6 +210,7 @@ impl Grid {
             climb: (agent.step_height / ch).floor().to_i32(),
             lift: (agent.step_height / ch).ceil().to_i32(),
             slope: agent.slope_limit,
+            step: agent.step_height,
         }
     }
 }

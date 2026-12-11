@@ -33,14 +33,26 @@ impl Default for OverlayLayers {
     }
 }
 
+/// The fills of nav areas other than plain ground: area `n` takes entry `(n - 1) % 6`, so each area
+/// class a level uses has its own colour, apart from the plain fill's blue and the gate fill's red.
+const AREA_FILLS: [[f32; 4]; 6] = [
+    [0.95, 0.45, 0.05, 0.45],
+    [0.20, 0.85, 0.30, 0.40],
+    [0.85, 0.25, 0.75, 0.42],
+    [0.95, 0.85, 0.15, 0.42],
+    [0.15, 0.85, 0.85, 0.40],
+    [0.60, 0.35, 0.15, 0.45],
+];
+
 /// Colours, widths and placement. Colours are linear RGB with straight alpha, as they should look on
 /// screen after exposure: the pass divides out the scene's exposure, so the overlay reads the same in
 /// a bright noon and a dark dusk.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OverlayStyle {
-    /// A polygon's fill. Every nav area and nav gate shares it for now; each polygon has its own
-    /// colour slot, so per-area colours change only [`Self::polygon_colour`].
+    /// The fill of a polygon of plain ground, nav area 0.
     pub fill: [f32; 4],
+    /// The fill of a nav gate's ground, whatever its area.
+    pub gate_fill: [f32; 4],
     /// How much a polygon's fill brightness varies with its identity, so neighbours can be told apart.
     pub fill_variation: f32,
     /// A polygon edge.
@@ -91,6 +103,7 @@ impl Default for OverlayStyle {
     fn default() -> Self {
         Self {
             fill: [0.10, 0.55, 0.95, 0.38],
+            gate_fill: [0.95, 0.10, 0.20, 0.55],
             fill_variation: 0.22,
             outline: [0.01, 0.04, 0.10, 0.85],
             outline_half_px: 1.0,
@@ -117,7 +130,8 @@ impl Default for OverlayStyle {
 }
 
 impl OverlayStyle {
-    /// The colour of one polygon's fill: its slot, from its nav area, nav gate and identity.
+    /// The colour of one polygon's fill: a nav gate's ground in the gate fill, other ground in its nav
+    /// area's colour, varied in brightness by its identity so neighbours can be told apart.
     #[must_use]
     pub fn polygon_colour(&self, polygon: &OverlayPolygon) -> [f32; 4] {
         let key = polygon.poly.tile[0]
@@ -129,7 +143,11 @@ impl OverlayStyle {
         // From -1 to 1, in 256 steps.
         let unit = f32::from(u8::try_from(hashed).unwrap_or(u8::MAX)) / 127.5 - 1.0;
         let scale = 1.0 + self.fill_variation * unit;
-        let [r, g, b, a] = self.fill;
+        let [r, g, b, a] = match (polygon.gate, polygon.area) {
+            (Some(_), _) => self.gate_fill,
+            (None, 0) => self.fill,
+            (None, area) => AREA_FILLS[usize::from(area - 1) % AREA_FILLS.len()],
+        };
         [r * scale, g * scale, b * scale, a]
     }
 
@@ -140,6 +158,48 @@ impl OverlayStyle {
             OverlayTileState::Usable => self.tile_usable,
             OverlayTileState::Queued => self.tile_queued,
             OverlayTileState::Absent => self.tile_absent,
+        }
+    }
+}
+
+#[cfg(test)]
+mod area_tests {
+    use thrum_nav::{OverlayPolygon, PolyRef};
+
+    use super::OverlayStyle;
+
+    fn polygon(area: u8, gate: Option<u16>) -> OverlayPolygon {
+        OverlayPolygon {
+            poly: PolyRef {
+                tile: [0, 0],
+                poly: 0,
+            },
+            corners: Vec::new(),
+            area,
+            gate,
+        }
+    }
+
+    #[test]
+    fn each_area_class_and_gate_ground_has_its_own_fill() {
+        let style = OverlayStyle::default();
+        let hue = |c: [f32; 4]| {
+            let m = c[0].max(c[1]).max(c[2]);
+            [c[0] / m, c[1] / m, c[2] / m]
+        };
+        let fills: Vec<[f32; 3]> = [
+            polygon(0, None),
+            polygon(4, None),
+            polygon(5, None),
+            polygon(4, Some(1)),
+        ]
+        .iter()
+        .map(|p| hue(style.polygon_colour(p)))
+        .collect();
+        for (i, a) in fills.iter().enumerate() {
+            for b in &fills[i + 1..] {
+                assert_ne!(a, b);
+            }
         }
     }
 }

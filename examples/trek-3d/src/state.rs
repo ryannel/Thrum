@@ -98,6 +98,9 @@ impl HeldPath {
             visited: 0,
             coarse: 0,
             generations: self.generations.clone(),
+            cost: N::ZERO,
+            crossings: Vec::new(),
+            filter: thrum_nav::NavFilter::new(),
         }
     }
 

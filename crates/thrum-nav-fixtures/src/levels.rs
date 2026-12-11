@@ -310,10 +310,7 @@ pub fn named_ground(agent: &NavAgent) -> Vec<Case> {
 /// Build a case's mesh whole.
 pub fn mesh_of(case: &Case, agent: NavAgent, builder: &mut TileBuilder) -> NavMesh {
     let level = case.level();
-    let nav = NavLevel {
-        fixed: &level,
-        nav_boxes: &case.nav_boxes,
-    };
+    let nav = NavLevel::new(&level).with_nav_boxes(&case.nav_boxes);
     NavMesh::build_whole(nav, agent, builder)
 }
 

@@ -14,6 +14,26 @@ pub(crate) struct RawSpan {
     pub(crate) min: i32,
     pub(crate) max: i32,
     pub(crate) walkable: bool,
+    /// Nav area of the ground on top, from the layer the primitive is on.
+    pub(crate) area: u8,
+}
+
+/// What an area box or a nav gate marks, in global cells: walkable spans of
+/// columns from `x` and `z` up to but excluding their ends whose floors lie
+/// from `y[0]` through `y[1]`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Mark {
+    pub(crate) x: [i32; 2],
+    pub(crate) z: [i32; 2],
+    pub(crate) y: [i32; 2],
+    pub(crate) what: Marked,
+}
+
+/// What a mark gives the spans it reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Marked {
+    Area(u8),
+    Gate(u16),
 }
 
 /// A box only navigation sees, in global cells: columns from `x` and `z` up
@@ -56,19 +76,54 @@ impl Raster {
         primitive: &Primitive,
         out: &mut Vec<RawSpan>,
         removals: &mut Vec<Removal>,
+        marks: &mut Vec<Mark>,
     ) {
+        let cs = frame.grid.cs;
+        let ch = frame.grid.ch;
+        let cells = |low: Number, high: Number| {
+            let first = (low / cs).floor().to_i32();
+            [first, (high / cs).ceil().to_i32()]
+        };
         match *primitive {
-            Primitive::Triangle(corners) => self.triangle(frame, corners, out),
-            Primitive::Cell([a, b, c, d]) => {
-                self.triangle(frame, [a, b, c], out);
-                self.triangle(frame, [a, c, d], out);
+            Primitive::Triangle(corners, area) => self.triangle(frame, corners, area, out),
+            Primitive::Cell([a, b, c, d], area) => {
+                self.triangle(frame, [a, b, c], area, out);
+                self.triangle(frame, [a, c, d], area, out);
             }
-            Primitive::Solid { center, half_edges } => {
-                self.solid(frame, center, half_edges, out);
+            Primitive::Solid {
+                center,
+                half_edges,
+                area,
+            } => {
+                self.solid(frame, center, half_edges, area, out);
+            }
+            Primitive::Area(area_box) => marks.push(Mark {
+                x: cells(area_box.min.x, area_box.max.x),
+                z: cells(area_box.min.z, area_box.max.z),
+                y: [
+                    (area_box.min.y / ch).floor().to_i32(),
+                    (area_box.max.y / ch).ceil().to_i32(),
+                ],
+                what: Marked::Area(area_box.area),
+            }),
+            Primitive::Gate { id, min, max } => {
+                // The outline marks every cell it reaches by however little,
+                // so a box thinner than a cell marks a strip a cell thick.
+                let reach = |low: Number, high: Number| {
+                    let [first, end] = cells(low, high);
+                    [first, end.max(first.saturating_add(1))]
+                };
+                marks.push(Mark {
+                    x: reach(min.x, max.x),
+                    z: reach(min.z, max.z),
+                    y: [
+                        ((min.y - frame.grid.step) / ch).floor().to_i32(),
+                        (max.y / ch).ceil().to_i32(),
+                    ],
+                    what: Marked::Gate(id),
+                });
             }
             Primitive::Removed(nav_box) => {
-                let cs = frame.grid.cs;
-                let ch = frame.grid.ch;
                 removals.push(Removal {
                     x: [
                         (nav_box.min.x / cs).floor().to_i32(),
@@ -94,6 +149,7 @@ impl Raster {
         frame: Frame,
         center: Vector3,
         half_edges: [Vector3; 3],
+        area: u8,
         out: &mut Vec<RawSpan>,
     ) {
         // Faces as corner bits: -a, +a, -b, +b, -c, +c.
@@ -114,8 +170,8 @@ impl Raster {
         solid.clear();
         for face in FACES {
             let [p, q, r, s] = face.map(corner);
-            self.triangle(frame, [p, q, r], &mut solid);
-            self.triangle(frame, [p, r, s], &mut solid);
+            self.triangle(frame, [p, q, r], area, &mut solid);
+            self.triangle(frame, [p, r, s], area, &mut solid);
         }
         solid.sort_unstable();
         let climb = frame.grid.climb;
@@ -138,6 +194,7 @@ impl Raster {
                 min,
                 max,
                 walkable,
+                area,
             });
             start = end;
         }
@@ -145,7 +202,13 @@ impl Raster {
     }
 
     /// Rasterise one triangle, clipping it to each column's square.
-    pub(crate) fn triangle(&mut self, frame: Frame, corners: [Vector3; 3], out: &mut Vec<RawSpan>) {
+    pub(crate) fn triangle(
+        &mut self,
+        frame: Frame,
+        corners: [Vector3; 3],
+        area: u8,
+        out: &mut Vec<RawSpan>,
+    ) {
         let walkable = walkable(corners, frame.grid.slope);
         let [ox, oz] = frame.origin;
         let w = frame.width;
@@ -186,6 +249,7 @@ impl Raster {
                     min,
                     max,
                     walkable,
+                    area,
                 });
             }
             self.row = row;

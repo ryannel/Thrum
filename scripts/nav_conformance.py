@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run navigation vectors and the reference trek on their targets, and make or check the cell-size comparison."""
+"""Run navigation vectors and the recorded treks on their targets, and make or check the cell-size comparison, the cost record and the route cost record."""
 
 import argparse
 import hashlib
@@ -28,6 +28,17 @@ AGENTS = ("walker", "small")
 TREK_WITNESSES = ("built_on_demand", "stale_replaced", "incomplete_extended")
 REWIND_WITNESSES = ("changed_rewinds", "abandoned_usable", "abandoned_generation")
 TREK_MODES = ("straight", "rewind", "parallel")
+ROUTE_TREK_RETAINED = ROOT / "examples/nav-run/tests/fixtures/route-trek-digests.txt"
+ROUTE_WITNESSES = ("arrived", "no_way", "walked_on", "stale_searched", "waiting_ticks")
+ROUTE_REWIND_WITNESSES = ("changed_rewinds", "abandoned_shut", "abandoned_served")
+# Each recorded trace: the runner's command and browser export, its retained
+# digests, the witnesses every run counts, those only a rewind gives, and the
+# label a refused tick is named with.
+TRACES = {
+    "reference": ("trek", "trek", TREK_RETAINED, TREK_WITNESSES, REWIND_WITNESSES, "trek"),
+    "routes": ("route-trek", "route_trek", ROUTE_TREK_RETAINED, ROUTE_WITNESSES,
+               ROUTE_REWIND_WITNESSES, "route trek"),
+}
 # The fields every cell row must carry; times are recorded and never judged.
 CELL_FIELDS = ("fraction", "divisions", "agent", "cell_size", "named_right", "named_wrong",
                "narrowest_gap_body_widths", "tile", "tile_cells", "tile_ms_median")
@@ -138,21 +149,23 @@ def vectors(target):
     return {"source": source, "reference_sha256": digest(RETAINED), "runs": report}
 
 
-def trek_report(target, artifact, scratch, mode):
+def trek_report(target, artifact, scratch, mode, trace="reference"):
     """One trek run: the browser takes (straight, parallel); the executable takes the mode."""
+    command_name, export, *_ = TRACES[trace]
     if target == "chrome-webgpu":
         # The browser driver has already parsed the returned JSON.
-        return execute(target, artifact, scratch, "trek", mode == "straight", mode == "parallel")
-    output, details = execute(target, artifact, scratch, "trek", mode)
+        return execute(target, artifact, scratch, export, mode == "straight", mode == "parallel")
+    output, details = execute(target, artifact, scratch, command_name, mode)
     return json.loads(output), details
 
 
-def validate_trek(report, mode):
+def validate_trek(report, mode, trace="reference"):
+    _, _, _, counted, rewound, label = TRACES[trace]
     witnesses = report["witnesses"]
-    for name in TREK_WITNESSES:
+    for name in counted:
         if witnesses[name] <= 0:
-            raise ValueError(f"{mode}: no trek witness {name}: {witnesses}")
-    for name in REWIND_WITNESSES:
+            raise ValueError(f"{mode}: no {label} witness {name}: {witnesses}")
+    for name in rewound:
         if (witnesses[name] > 0) != (mode != "straight"):
             raise ValueError(f"{mode}: unexpected {name} count {witnesses[name]}")
     if (report["parallel_jobs"] > 0) != (mode == "parallel"):
@@ -163,23 +176,26 @@ def trek_rows(report):
     return [f"{tick} {word}" for tick, word in enumerate(report["timeline"], 1)]
 
 
-def compare_trek(expected, report):
+def compare_trek(expected, report, label="trek"):
     for tick, (want, got) in enumerate(itertools.zip_longest(expected, trek_rows(report)), 1):
         if want != got:
-            raise ValueError(f"trek tick {tick}: retained {want!r}, got {got!r}")
+            raise ValueError(f"{label} tick {tick}: retained {want!r}, got {got!r}")
 
 
-def retain_trek():
+def retain_trek(trace="reference"):
+    retained = TRACES[trace][2]
     artifact = build("mac-metal", "release")
-    report, _ = trek_report("mac-metal", artifact, None, "straight")
-    validate_trek(report, "straight")
-    TREK_RETAINED.write_text("\n".join(trek_rows(report)) + "\n")
-    return {"source": identity(), "profile": "release", "mode": "straight",
-            "artifact_sha256": digest(artifact), "reference_sha256": digest(TREK_RETAINED),
+    report, _ = trek_report("mac-metal", artifact, None, "straight", trace)
+    validate_trek(report, "straight", trace)
+    retained.write_text("\n".join(trek_rows(report)) + "\n")
+    return {"source": identity(), "trace": trace, "profile": "release", "mode": "straight",
+            "artifact_sha256": digest(artifact), "reference_sha256": digest(retained),
             "ticks": len(report["timeline"]), "witnesses": report["witnesses"]}
 
 
-def trek(target, reference=TREK_RETAINED):
+def trek(target, reference=None, trace="reference"):
+    label = TRACES[trace][5]
+    reference = reference or TRACES[trace][2]
     source = identity()
     expected = reference.read_text().splitlines()
     if not expected:
@@ -192,10 +208,11 @@ def trek(target, reference=TREK_RETAINED):
         for profile in profiles:
             artifact = build(target, profile)
             for mode in modes:
-                report, details = trek_report(target, artifact, Path(temp), mode)
-                compare_trek(expected, report)
-                validate_trek(report, mode)
-                runs.append({"target": target, "profile": profile, "mode": mode, "result": "pass",
+                report, details = trek_report(target, artifact, Path(temp), mode, trace)
+                compare_trek(expected, report, label)
+                validate_trek(report, mode, trace)
+                runs.append({"target": target, "trace": trace, "profile": profile, "mode": mode,
+                             "result": "pass",
                              "ticks": len(report["timeline"]), "witnesses": report["witnesses"],
                              "parallel_jobs": report["parallel_jobs"],
                              "artifact_sha256": digest(artifact), **details})
@@ -206,14 +223,15 @@ def trek(target, reference=TREK_RETAINED):
                 number, word = changed[tick - 1].split()
                 changed[tick - 1] = f"{number} {int(word, 16) ^ 1:016x}"
                 try:
-                    compare_trek(changed, report)
+                    compare_trek(changed, report, label)
                 except ValueError as error:
-                    if not str(error).startswith(f"trek tick {tick}:"):
+                    if not str(error).startswith(f"{label} tick {tick}:"):
                         raise
                     control = str(error)
                 else:
                     raise ValueError("a changed trek digest was accepted")
-    return {"source": source, "reference_sha256": digest(reference), "ticks": len(expected),
+    return {"source": source, "trace": trace, "reference_sha256": digest(reference),
+            "ticks": len(expected),
             "runs": runs, "changed_digest_control": control if target == "mac-metal" else None}
 
 
@@ -368,21 +386,111 @@ def check_costs(path):
     return {"record": str(path), "runs": len(runs), "result": "pass"}
 
 
+ROUTE_RANGES = ("short", "middle", "valley_long")
+ROUTE_PHASES = ("set", "new_goal")
+ROUTE_PHASE_FIELDS = ("ticks_until_all", "per_tick", "pass_ms_serving_median", "pass_ms_idle_median")
+ROUTE_TICK_FIELDS = ("tick", "served", "waiting", "visited")
+ROUTE_COUNT = 2000
+
+
+def route_cost_run():
+    args = [*CARGO, "build", "--locked", "--offline", "--release", "-p", "v1-game",
+            "--example", "nav_valley_routes_cost"]
+    subprocess.run(args, cwd=ROOT, env=cargo_environment(), check=True)
+    artifact = ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release/examples/nav_valley_routes_cost"
+    load = os.getloadavg()
+    output = subprocess.run([str(artifact)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    run = json.loads(output)
+    run["build"] = {"profile": "release", "artifact_sha256": digest(artifact), "cpu_count": os.cpu_count()}
+    run["machine_load"] = {"loadavg_1_5_15_before": load, "loadavg_1_5_15_after": os.getloadavg()}
+    return run
+
+
+def make_route_costs(output, quiet, default, why):
+    record = {"source": identity(), "level": "the navigation selection's mesh over the valley crop in "
+              "examples/v1-game/tests/fixtures/navigation", "quiet": quiet,
+              "note": "one release run; times are a tripwire, never a gate",
+              "default_allowance": default, "why": why, "run": route_cost_run()}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(record, indent=2) + "\n")
+    return check_route_costs(output)
+
+
+def check_route_costs(path):
+    """Fail on a missing row or count, never on a time."""
+    record = json.loads(path.read_text())
+    for field in ("source", "why"):
+        if not record.get(field):
+            raise ValueError(f"the route cost record has no {field}")
+    run = record.get("run") or {}
+    for field in ("build", "machine_load"):
+        if not run.get(field):
+            raise ValueError(f"the route cost record's run has no {field}")
+    if run["build"].get("profile") != "release":
+        raise ValueError("the route cost record's run is not a release build")
+    if run.get("routes") != ROUTE_COUNT:
+        raise ValueError(f"the run set {run.get('routes')} routes, not {ROUTE_COUNT}")
+    ranges = run.get("ranges") or {}
+    if any(not ranges.get(name) for name in ROUTE_RANGES) or sum(ranges.values()) != ROUTE_COUNT:
+        raise ValueError(f"the routes' ranges are incomplete: {ranges}")
+    rows = run.get("allowances") or []
+    if len(rows) < 3:
+        raise ValueError(f"the record has {len(rows)} allowances; it needs at least three")
+    allowances = [row.get("allowance") for row in rows]
+    if record.get("default_allowance") not in allowances:
+        raise ValueError(f"the default allowance {record.get('default_allowance')} is not one measured")
+    for row in rows:
+        label = f"allowance {row.get('allowance')}"
+        phases = {phase.get("phase"): phase for phase in row.get("phases") or []}
+        for name in ROUTE_PHASES:
+            phase = phases.get(name)
+            if phase is None:
+                raise ValueError(f"{label} has no {name} phase")
+            missing = [field for field in ROUTE_PHASE_FIELDS if field not in phase]
+            if missing:
+                raise ValueError(f"{label} {name} lacks {missing}")
+            if not isinstance(phase["ticks_until_all"], int):
+                raise ValueError(f"{label} {name}: not every route got its path")
+            ticks = phase["per_tick"]
+            if len(ticks) < phase["ticks_until_all"]:
+                raise ValueError(f"{label} {name} has {len(ticks)} tick rows")
+            for number, tick in enumerate(ticks, 1):
+                missing = [field for field in ROUTE_TICK_FIELDS if not isinstance(tick.get(field), int)]
+                if missing or tick["tick"] != number:
+                    raise ValueError(f"{label} {name} tick {number} lacks {missing or ['tick']}")
+            if sum(tick["served"] for tick in ticks) < ROUTE_COUNT:
+                raise ValueError(f"{label} {name} served fewer searches than routes")
+            if phase["pass_ms_serving_median"] is None or phase["pass_ms_idle_median"] is None:
+                raise ValueError(f"{label} {name} lacks a pass time")
+    return {"record": str(path), "allowances": allowances,
+            "default_allowance": record["default_allowance"], "result": "pass"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("retain", help="regenerate the retained vectors from a Mac release build")
     run = commands.add_parser("vectors", help="compare a target with the retained vectors")
     run.add_argument("--target", required=True, choices=TARGETS)
-    commands.add_parser("retain-trek", help="retain the trek's digests from a straight, corrected Mac release run")
+    retain_parser = commands.add_parser(
+        "retain-trek", help="retain a trace's digests from a straight, corrected Mac release run")
+    retain_parser.add_argument("--trace", default="reference", choices=tuple(TRACES))
     trek_parser = commands.add_parser("trek", help="compare a target's trek with the retained digests")
     trek_parser.add_argument("--target", required=True, choices=TARGETS)
-    trek_parser.add_argument("--reference", default=TREK_RETAINED, type=Path)
+    trek_parser.add_argument("--trace", default="reference", choices=tuple(TRACES))
+    trek_parser.add_argument("--reference", type=Path, help="retained digests; the trace's own by default")
     costs = commands.add_parser("costs", help="make or check the navigation selection's cost record")
     costs_mode = costs.add_mutually_exclusive_group(required=True)
     costs_mode.add_argument("--output", type=Path, help="run two release runs and write the record")
     costs_mode.add_argument("--check", type=Path, help="check a record for every row and count")
     costs.add_argument("--quiet", action="store_true", help="the runs were taken under lock quiet")
+    routes = commands.add_parser("routes", help="make or check the route cost record")
+    routes_mode = routes.add_mutually_exclusive_group(required=True)
+    routes_mode.add_argument("--output", type=Path, help="run a release run and write the record")
+    routes_mode.add_argument("--check", type=Path, help="check a record for every row and count")
+    routes.add_argument("--quiet", action="store_true", help="the run was taken under lock quiet")
+    routes.add_argument("--default", type=int, help="the allowance chosen as the default, for --output")
+    routes.add_argument("--why", default="", help="why that allowance, for --output")
     cells = commands.add_parser("cells", help="make or check the cell-size comparison")
     mode = cells.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="run the comparison and write the record")
@@ -396,9 +504,14 @@ def main():
         elif args.command == "vectors":
             report = vectors(args.target)
         elif args.command == "retain-trek":
-            report = retain_trek()
+            report = retain_trek(args.trace)
         elif args.command == "trek":
-            report = trek(args.target, args.reference)
+            report = trek(args.target, args.reference, args.trace)
+        elif args.command == "routes":
+            if args.output and (args.default is None or not args.why):
+                parser.error("--output needs --default and --why")
+            report = (make_route_costs(args.output, args.quiet, args.default, args.why) if args.output
+                      else check_route_costs(args.check))
         elif args.command == "costs":
             report = make_costs(args.output, args.quiet) if args.output else check_costs(args.check)
         elif args.output:

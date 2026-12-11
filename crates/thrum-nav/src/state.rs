@@ -1,10 +1,29 @@
 //! Mechanism 3's nav state: which tiles are usable, their generations, the
-//! queue of tiles waiting and its credit. It is authority state, a few whole
-//! numbers for each tile and no geometry.
+//! queue of tiles waiting and its credit, with mechanism 13's nav gates and
+//! mechanism 11's routes. It is authority state: a few whole numbers for each
+//! tile and gate and no tile geometry.
 
 use std::collections::BTreeMap;
 
-use thrum_core::profile::{Digest, StateDecode, StateDecodeError, StateEncode, StateReader};
+use thrum_core::{
+    StableId,
+    profile::{Digest, StateDecode, StateDecodeError, StateEncode, StateReader},
+};
+
+use crate::route::Route;
+
+/// A nav gate as the nav state holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GateState {
+    /// What sort of gate it is, the game's number.
+    pub kind: u32,
+    /// The lock number a filter must hold to pass it shut, zero for none.
+    pub lock: u32,
+    /// Whether it is open.
+    pub open: bool,
+    /// Rises on each change to whether it is open or to its lock number.
+    pub generation: u32,
+}
 
 /// Where a tile known to the nav state stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +57,7 @@ pub struct Queued {
 }
 
 /// The nav state of one nav agent.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct NavState {
     pub(crate) slots: BTreeMap<[i32; 2], TileSlot>,
     pub(crate) queue: Vec<Queued>,
@@ -46,6 +65,14 @@ pub struct NavState {
     /// Highest generation any tile has had, so a tile that returns after
     /// being dropped never takes a generation a held path remembers.
     pub(crate) high: u32,
+    /// Each nav gate the level declares, by identity.
+    pub(crate) gates: BTreeMap<u16, GateState>,
+    /// Highest generation any gate has had.
+    pub(crate) gate_high: u32,
+    /// Each route, by the character that holds it, in entity order.
+    pub(crate) routes: BTreeMap<StableId, Route>,
+    /// The last route the route pass served a search for.
+    pub(crate) cursor: Option<StableId>,
 }
 
 impl NavState {
@@ -67,6 +94,26 @@ impl NavState {
     /// Work admitted but not yet spent.
     pub fn credit(&self) -> u64 {
         self.credit
+    }
+
+    /// A nav gate's state.
+    pub fn gate(&self, id: u16) -> Option<GateState> {
+        self.gates.get(&id).copied()
+    }
+
+    /// Every nav gate, by identity.
+    pub fn gates(&self) -> impl Iterator<Item = (u16, GateState)> + '_ {
+        self.gates.iter().map(|(id, gate)| (*id, *gate))
+    }
+
+    /// Characters that hold a route, in entity order.
+    pub fn routed(&self) -> impl Iterator<Item = StableId> + '_ {
+        self.routes.keys().copied()
+    }
+
+    /// The last route the route pass served a search for.
+    pub fn cursor(&self) -> Option<StableId> {
+        self.cursor
     }
 
     /// Tiles that answer queries.
@@ -105,10 +152,26 @@ impl StateEncode for NavState {
         }
         self.credit.encode(digest);
         self.high.encode(digest);
+        (self.gates.len() as u64).encode(digest);
+        for (id, gate) in &self.gates {
+            id.encode(digest);
+            gate.kind.encode(digest);
+            gate.lock.encode(digest);
+            gate.open.encode(digest);
+            gate.generation.encode(digest);
+        }
+        self.gate_high.encode(digest);
+        (self.routes.len() as u64).encode(digest);
+        for (id, route) in &self.routes {
+            id.0.encode(digest);
+            route.encode(digest);
+        }
+        self.cursor.is_some().encode(digest);
+        self.cursor.map_or(0, |id| id.0).encode(digest);
     }
 
     fn is_finite(&self) -> bool {
-        true
+        self.routes.values().all(StateEncode::is_finite)
     }
 }
 
@@ -157,11 +220,45 @@ impl StateDecode for NavState {
         }
         let credit = u64::decode(reader)?;
         let high = u32::decode(reader)?;
+        let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+        reader.charge_allocation(count.saturating_mul(48))?;
+        let mut gates = BTreeMap::new();
+        for _ in 0..count {
+            let id = u16::decode(reader)?;
+            let gate = GateState {
+                kind: u32::decode(reader)?,
+                lock: u32::decode(reader)?,
+                open: bool::decode(reader)?,
+                generation: u32::decode(reader)?,
+            };
+            if gates.insert(id, gate).is_some() {
+                return Err(StateDecodeError::Invalid);
+            }
+        }
+        let gate_high = u32::decode(reader)?;
+        let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+        reader.charge_allocation(count.saturating_mul(256))?;
+        let mut routes = BTreeMap::new();
+        for _ in 0..count {
+            let id = StableId(u128::decode(reader)?);
+            if routes.insert(id, Route::decode(reader)?).is_some() {
+                return Err(StateDecodeError::Invalid);
+            }
+        }
+        let known = bool::decode(reader)?;
+        let cursor = u128::decode(reader)?;
+        if !known && cursor != 0 {
+            return Err(StateDecodeError::Invalid);
+        }
         Ok(Self {
             slots,
             queue,
             credit,
             high,
+            gates,
+            gate_high,
+            routes,
+            cursor: known.then_some(StableId(cursor)),
         })
     }
 }

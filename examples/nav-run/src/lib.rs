@@ -4,7 +4,9 @@
 
 use thrum_nav_fixtures::{levels, mover};
 
+mod route_trek;
 mod trek;
+pub use route_trek::route_trek;
 pub use trek::trek;
 
 #[cfg(not(target_arch = "wasm32"))]

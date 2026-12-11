@@ -2,10 +2,12 @@
 
 use crate::{
     agent::Grid,
-    raster::{RawSpan, Removal},
+    raster::{Mark, Marked, RawSpan, Removal},
 };
 
 pub(crate) const NONE: u32 = u32::MAX;
+/// A span that is no gate's ground.
+pub(crate) const NO_GATE: u16 = u16::MAX;
 
 /// Column offsets of the four directions: -x, +z, +x, -z.
 pub(crate) const DX: [i32; 4] = [-1, 0, 1, 0];
@@ -21,6 +23,18 @@ pub(crate) struct Span {
     /// Region, or zero once the span is pulled back from an edge.
     pub(crate) region: u32,
     pub(crate) open: bool,
+    /// Nav area of the ground.
+    pub(crate) area: u8,
+    /// Nav gate whose ground this is, or `NO_GATE`.
+    pub(crate) gate: u16,
+}
+
+impl Span {
+    /// What a polygon over the span carries: its nav area and its nav gate.
+    /// Regions never join spans whose keys differ.
+    pub(crate) fn key(&self) -> (u8, u16) {
+        (self.area, self.gate)
+    }
 }
 
 /// Walkable open spans of a tile's padded bounds, column by column.
@@ -83,6 +97,8 @@ impl Field {
                         con: [NONE; 4],
                         region: 0,
                         open: true,
+                        area: span.area,
+                        gate: NO_GATE,
                     });
                 }
                 solid += 1;
@@ -106,13 +122,18 @@ impl Field {
                 end += 1;
             }
             let members = &raw[start..end];
+            // The ground on top takes the area of the highest walkable
+            // member within a step of the top, the larger area on a tie.
+            let top = members
+                .iter()
+                .filter(|s| s.walkable && s.max >= max.saturating_sub(climb))
+                .max_by_key(|s| (s.max, s.area));
             self.solids.push(RawSpan {
                 column,
                 min: raw[start].min,
                 max,
-                walkable: members
-                    .iter()
-                    .any(|s| s.walkable && s.max >= max.saturating_sub(climb)),
+                walkable: top.is_some(),
+                area: top.map_or(0, |s| s.area),
             });
             start = end;
         }
@@ -146,6 +167,37 @@ impl Field {
                                     >= i64::from(grid.height)
                         });
                         self.spans[i].con[dir] = found.map_or(NONE, count);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Give the spans each area box and nav gate reaches its area or its
+    /// gate, area boxes first and each in the tile input's order. A gate's
+    /// ground keeps the area it has without the gate.
+    pub(crate) fn mark(&mut self, origin: [i32; 2], marks: &[Mark]) {
+        let w = self.width;
+        let ordered = marks
+            .iter()
+            .filter(|m| matches!(m.what, Marked::Area(_)))
+            .chain(marks.iter().filter(|m| matches!(m.what, Marked::Gate(_))));
+        for mark in ordered {
+            let x0 = (mark.x[0] - origin[0]).max(0);
+            let x1 = (mark.x[1] - origin[0]).min(w);
+            let z0 = (mark.z[0] - origin[1]).max(0);
+            let z1 = (mark.z[1] - origin[1]).min(w);
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    for i in self.column(x, z) {
+                        let span = &mut self.spans[i];
+                        if !(mark.y[0]..=mark.y[1]).contains(&span.floor) {
+                            continue;
+                        }
+                        match mark.what {
+                            Marked::Area(area) => span.area = area,
+                            Marked::Gate(gate) => span.gate = gate,
+                        }
                     }
                 }
             }

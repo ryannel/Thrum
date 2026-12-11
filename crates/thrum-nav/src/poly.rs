@@ -35,14 +35,14 @@ impl PolyBuilder {
         out.vertices.clear();
         out.polygons.clear();
         let mut start = 0;
-        for &end in &contours.ends {
+        for (&end, &key) in contours.ends.iter().zip(&contours.keys) {
             let source = &contours.vertices[start..end];
             let contour: Vec<[i32; 3]> = source
                 .iter()
                 .map(|v: &Vertex| [v.x - border, v.y, v.z - border])
                 .collect();
             start = end;
-            if let Some(ids) = self.contour(&contour, out) {
+            if let Some(ids) = self.contour(&contour, key, out) {
                 for (i, vertex) in source.iter().enumerate() {
                     if vertex.r & BORDER_REGION != 0 {
                         let (a, b) = (ids[i], ids[(i + 1) % ids.len()]);
@@ -55,7 +55,12 @@ impl PolyBuilder {
         portals(&out.vertices, &mut out.polygons, &self.border_edges);
     }
 
-    fn contour(&mut self, contour: &[[i32; 3]], out: &mut PolyMesh) -> Option<Vec<u16>> {
+    fn contour(
+        &mut self,
+        contour: &[[i32; 3]],
+        (area, gate): (u8, u16),
+        out: &mut PolyMesh,
+    ) -> Option<Vec<u16>> {
         self.triangles.clear();
         if !self.triangulate(contour) {
             return None;
@@ -80,8 +85,8 @@ impl PolyBuilder {
                 vertices: [0; MAX_VERTS],
                 neighbors: [NO_NEIGHBOR; MAX_VERTS],
                 count: u8::try_from(count).unwrap_or_else(|_| unreachable!("at most six")),
-                area: 0,
-                gate: None,
+                area,
+                gate: (gate != crate::field::NO_GATE).then_some(gate),
             };
             polygon.vertices[..count].copy_from_slice(&poly[..count]);
             out.polygons.push(polygon);

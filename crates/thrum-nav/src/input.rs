@@ -14,14 +14,75 @@ pub struct NavBox {
     pub max: Vector3,
 }
 
+/// A box that only navigation sees, which gives the ground inside it a nav area.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AreaBox {
+    /// Lowest corner.
+    pub min: Vector3,
+    /// Highest corner.
+    pub max: Vector3,
+    /// The nav area of the walkable ground whose surface lies inside, from 1
+    /// through [`crate::MAX_AREA`].
+    pub area: u8,
+}
+
+/// A doorway whose state is nav state: a box along the level's axes across a
+/// passage. The ground inside it becomes polygons of the gate's own, and
+/// collision wholly inside it is its leaf, which no tile reads.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NavGate {
+    /// The gate's identity, which its polygons carry.
+    pub id: u16,
+    /// Centre of the box.
+    pub center: Vector3,
+    /// Edge lengths of the box along x, y and z.
+    pub size: Vector3,
+    /// What sort of gate it is, the game's number, which the engine carries
+    /// and never reads.
+    pub kind: u32,
+    /// The lock number a filter must hold to pass it shut, zero for none,
+    /// when the gate is declared. A rule may change it while the game runs.
+    pub lock: u32,
+    /// Whether it is open when declared.
+    pub open: bool,
+}
+
+impl NavGate {
+    /// Lowest corner of the box.
+    pub fn min(&self) -> Vector3 {
+        self.center - self.size * Number::literal(0.5)
+    }
+
+    /// Highest corner of the box.
+    pub fn max(&self) -> Vector3 {
+        self.center + self.size * Number::literal(0.5)
+    }
+
+    /// Whether bounds lie wholly inside the box, faces on its faces included,
+    /// with no tolerance.
+    pub fn holds(&self, min: Vector3, max: Vector3) -> bool {
+        let (low, high) = (self.min(), self.max());
+        min.x >= low.x
+            && min.y >= low.y
+            && min.z >= low.z
+            && max.x <= high.x
+            && max.y <= high.y
+            && max.z <= high.z
+    }
+}
+
 /// What a nav build reads: a fixed level's collision and the pieces only
 /// navigation sees.
 #[derive(Clone, Copy)]
 pub struct NavLevel<'a> {
     /// Fixed collision, read through its visitor.
     pub fixed: &'a FixedLevel,
-    /// Boxes only navigation sees.
+    /// Boxes only navigation sees, which remove ground.
     pub nav_boxes: &'a [NavBox],
+    /// Boxes only navigation sees, which give ground a nav area.
+    pub area_boxes: &'a [AreaBox],
+    /// Nav gates, in any order.
+    pub gates: &'a [NavGate],
 }
 
 impl<'a> NavLevel<'a> {
@@ -30,29 +91,83 @@ impl<'a> NavLevel<'a> {
         Self {
             fixed,
             nav_boxes: &[],
+            area_boxes: &[],
+            gates: &[],
         }
+    }
+
+    /// The same level with these boxes that remove ground.
+    #[must_use]
+    pub fn with_nav_boxes(self, nav_boxes: &'a [NavBox]) -> Self {
+        Self { nav_boxes, ..self }
+    }
+
+    /// The same level with these area boxes.
+    #[must_use]
+    pub fn with_area_boxes(self, area_boxes: &'a [AreaBox]) -> Self {
+        Self { area_boxes, ..self }
+    }
+
+    /// The same level with these nav gates.
+    #[must_use]
+    pub fn with_gates(self, gates: &'a [NavGate]) -> Self {
+        Self { gates, ..self }
+    }
+
+    /// The gate with an identity.
+    pub fn gate(&self, id: u16) -> Option<&NavGate> {
+        self.gates.iter().find(|gate| gate.id == id)
+    }
+
+    /// Whether collision with these bounds is a gate's leaf.
+    pub fn is_leaf(&self, min: Vector3, max: Vector3) -> bool {
+        self.gates.iter().any(|gate| gate.holds(min, max))
     }
 }
 
 /// One primitive of a tile input.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Primitive {
-    Triangle([Vector3; 3]),
-    Cell([Vector3; 4]),
+    Triangle([Vector3; 3], u8),
+    Cell([Vector3; 4], u8),
     Solid {
         center: Vector3,
         half_edges: [Vector3; 3],
+        area: u8,
     },
     Removed(NavBox),
+    Area(AreaBox),
+    Gate {
+        id: u16,
+        min: Vector3,
+        max: Vector3,
+    },
 }
 
 impl Primitive {
     fn kind(&self) -> u8 {
         match self {
-            Self::Triangle(_) => 0,
-            Self::Cell(_) => 1,
+            Self::Triangle(..) => 0,
+            Self::Cell(..) => 1,
             Self::Solid { .. } => 2,
             Self::Removed(_) => 3,
+            Self::Area(_) => 4,
+            Self::Gate { .. } => 5,
+        }
+    }
+
+    /// The whole numbers a primitive carries besides its geometry: the nav
+    /// area of collision on a mapped layer, an area box's area or a gate's
+    /// identity. Plain ground carries none, so a level with no areas or
+    /// gates keeps the identities it had before they existed.
+    fn tags(&self) -> Option<u32> {
+        match *self {
+            Self::Triangle(_, area) | Self::Cell(_, area) | Self::Solid { area, .. } => {
+                (area != 0).then_some(u32::from(area))
+            }
+            Self::Removed(_) => None,
+            Self::Area(area_box) => Some(u32::from(area_box.area)),
+            Self::Gate { id, .. } => Some(u32::from(id)),
         }
     }
 
@@ -64,12 +179,14 @@ impl Primitive {
                 .collect::<Vec<_>>()
         };
         match self {
-            Self::Triangle(corners) => flat(corners),
-            Self::Cell(corners) => flat(corners),
-            Self::Solid { center, half_edges } => {
-                flat(&[*center, half_edges[0], half_edges[1], half_edges[2]])
-            }
+            Self::Triangle(corners, _) => flat(corners),
+            Self::Cell(corners, _) => flat(corners),
+            Self::Solid {
+                center, half_edges, ..
+            } => flat(&[*center, half_edges[0], half_edges[1], half_edges[2]]),
             Self::Removed(nav_box) => flat(&[nav_box.min, nav_box.max]),
+            Self::Area(area_box) => flat(&[area_box.min, area_box.max]),
+            Self::Gate { min, max, .. } => flat(&[*min, *max]),
         }
     }
 }
@@ -89,10 +206,41 @@ fn key(value: Number) -> u32 {
 }
 
 fn compare(a: &Primitive, b: &Primitive) -> Ordering {
-    a.kind().cmp(&b.kind()).then_with(|| {
-        let (a, b) = (a.numbers(), b.numbers());
-        a.iter().map(|v| key(*v)).cmp(b.iter().map(|v| key(*v)))
-    })
+    a.kind()
+        .cmp(&b.kind())
+        .then_with(|| {
+            let (a, b) = (a.numbers(), b.numbers());
+            a.iter().map(|v| key(*v)).cmp(b.iter().map(|v| key(*v)))
+        })
+        .then_with(|| a.tags().cmp(&b.tags()))
+}
+
+/// Lowest and highest corners of a primitive's own bounds.
+fn bounds(primitive: &FixedPrimitive) -> (Vector3, Vector3) {
+    let fold = |points: &[Vector3]| {
+        points
+            .iter()
+            .skip(1)
+            .fold((points[0], points[0]), |(lo, hi), p| {
+                (
+                    Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)),
+                    Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)),
+                )
+            })
+    };
+    match primitive {
+        FixedPrimitive::Triangle(corners) => fold(corners),
+        FixedPrimitive::TerrainCell(corners) => fold(corners),
+        FixedPrimitive::Box { center, half_edges } => {
+            let reach = |axis: fn(&Vector3) -> Number| {
+                half_edges
+                    .iter()
+                    .fold(Number::ZERO, |sum, edge| sum + axis(edge).abs())
+            };
+            let half = Vector3::new(reach(|v| v.x), reach(|v| v.y), reach(|v| v.z));
+            (*center - half, *center + half)
+        }
+    }
 }
 
 /// Collect a tile's input: every primitive whose own bounds reach the tile's
@@ -108,24 +256,50 @@ pub(crate) fn tile_input(
     let bound = n(DOMAIN_BOUND);
     let min = Vector3::new(min_x, -bound, min_z);
     let max = Vector3::new(max_x, bound, max_z);
+    let pieces = level.fixed.pieces();
     level
         .fixed
-        .visit_primitives(min, max, agent.layers, |_, primitive| {
-            out.push(match primitive {
-                FixedPrimitive::Triangle(corners) => Primitive::Triangle(corners),
-                FixedPrimitive::TerrainCell(corners) => Primitive::Cell(corners),
-                FixedPrimitive::Box { center, half_edges } => {
-                    Primitive::Solid { center, half_edges }
+        .visit_primitives(min, max, agent.layers, |id, primitive| {
+            if !level.gates.is_empty() {
+                let (low, high) = bounds(&primitive);
+                if level.is_leaf(low, high) {
+                    return;
                 }
+            }
+            let area = pieces
+                .get(id.piece)
+                .map_or(0, |piece| agent.layer_area(piece.layer()));
+            out.push(match primitive {
+                FixedPrimitive::Triangle(corners) => Primitive::Triangle(corners, area),
+                FixedPrimitive::TerrainCell(corners) => Primitive::Cell(corners, area),
+                FixedPrimitive::Box { center, half_edges } => Primitive::Solid {
+                    center,
+                    half_edges,
+                    area,
+                },
             });
         });
+    let reaches = |low: Vector3, high: Vector3| {
+        low.x <= max_x && high.x >= min_x && low.z <= max_z && high.z >= min_z
+    };
     for nav_box in level.nav_boxes {
-        if nav_box.min.x <= max_x
-            && nav_box.max.x >= min_x
-            && nav_box.min.z <= max_z
-            && nav_box.max.z >= min_z
-        {
+        if reaches(nav_box.min, nav_box.max) {
             out.push(Primitive::Removed(*nav_box));
+        }
+    }
+    for area_box in level.area_boxes {
+        if reaches(area_box.min, area_box.max) {
+            out.push(Primitive::Area(*area_box));
+        }
+    }
+    for gate in level.gates {
+        let (low, high) = (gate.min(), gate.max());
+        if reaches(low, high) {
+            out.push(Primitive::Gate {
+                id: gate.id,
+                min: low,
+                max: high,
+            });
         }
     }
     out.sort_by(compare);
@@ -144,9 +318,11 @@ impl Primitive {
             }));
         };
         match self {
-            Self::Triangle(corners) => corners.iter().copied().for_each(&mut take),
-            Self::Cell(corners) => corners.iter().copied().for_each(&mut take),
-            Self::Solid { center, half_edges } => {
+            Self::Triangle(corners, _) => corners.iter().copied().for_each(&mut take),
+            Self::Cell(corners, _) => corners.iter().copied().for_each(&mut take),
+            Self::Solid {
+                center, half_edges, ..
+            } => {
                 let reach = |axis: fn(&Vector3) -> Number| {
                     half_edges
                         .iter()
@@ -160,6 +336,14 @@ impl Primitive {
                 take(nav_box.min);
                 take(nav_box.max);
             }
+            Self::Area(area_box) => {
+                take(area_box.min);
+                take(area_box.max);
+            }
+            Self::Gate { min, max, .. } => {
+                take(*min);
+                take(*max);
+            }
         }
         bounds.unwrap_or(([Number::ZERO; 2], [Number::ZERO; 2]))
     }
@@ -168,6 +352,9 @@ impl Primitive {
         digest.bytes(&[self.kind()]);
         for value in self.numbers() {
             digest.bytes(&key(value).to_le_bytes());
+        }
+        if let Some(tag) = self.tags() {
+            digest.bytes(&tag.to_le_bytes());
         }
     }
 }
@@ -225,6 +412,12 @@ pub(crate) fn price(
         }
         digest.bytes(&agent.layers.to_le_bytes());
         digest.bytes(&agent.cell_divisions.to_le_bytes());
+        // Layer areas join the identity only when one is set, so a nav agent
+        // with none keeps the identities it had before they existed.
+        if agent.layer_areas.iter().any(|&area| area != 0) {
+            digest.bytes(b"layer areas");
+            digest.bytes(&agent.layer_areas);
+        }
         digest.bytes(&(scratch.len() as u64).to_le_bytes());
     }
     for primitive in scratch.iter() {
