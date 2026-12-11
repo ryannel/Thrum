@@ -565,20 +565,17 @@ impl ForestValley {
     /// for a bare binding.
     #[must_use]
     pub fn bank_boulders(&self) -> Vec<BankBoulder> {
-        self.binding
-            .bank_kit
-            .as_ref()
-            .map_or_else(Vec::new, |kit| {
-                kit.placements
-                    .iter()
-                    .filter(|prop| prop.role == "granite")
-                    .map(|prop| BankBoulder {
-                        translation: prop.translation_m,
-                        yaw_degrees: prop.yaw_degrees,
-                        scale: prop.scale,
-                    })
-                    .collect()
-            })
+        self.binding.bank_kit.as_ref().map_or_else(Vec::new, |kit| {
+            kit.placements
+                .iter()
+                .filter(|prop| prop.role == "granite")
+                .map(|prop| BankBoulder {
+                    translation: prop.translation_m,
+                    yaw_degrees: prop.yaw_degrees,
+                    scale: prop.scale,
+                })
+                .collect()
+        })
     }
 
     /// The solved river's still depth and water level at every node of its
