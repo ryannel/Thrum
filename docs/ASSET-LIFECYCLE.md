@@ -8,6 +8,9 @@ peak disk use, selected inputs, intended retained output and expiry/closeout con
 space before bulk work. Keep candidate outputs and temporary build caches there; never scatter them
 through runtime asset directories. Do not retain entire chats as evidence.
 
+When you make assets with AI generators, image models or Blender, [the AI asset tools guide](asset-tools/README.md)
+says what each tool can do and where it falls short. It is context for your own choice of method.
+
 At selection, keep the chosen editable source/recipe, exact input/tool versions, license/provenance,
 selected runtime outputs and compact quality evidence. Give the asset a stable package ID; record exact
 dependency hashes. Keep quality tiers, skins, fitting options and collision products distinguishable.

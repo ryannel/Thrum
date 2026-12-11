@@ -88,6 +88,8 @@ handoff. The reference is the on-foot approach to Mount Shann.
 
 ## Sources and tools
 
+For what the current AI asset tools can do, where they fall short and what people do about it, see [the AI asset tools guide](../../asset-tools/README.md). It is context, not a method: the choice of tools and route is the builder's.
+
 Use procedural or hand-authored branches and crown structure for trees. Recover characteristic leaders, irregular branching, gaps and old and young silhouettes from multiple angles. Produce the full and reduced meshes and bake the octahedral impostor views once from the selected crown. Deliver them together in the plant family format below. In the proving ground, select each representation individually at the same projected size. Hold the skyline or overlook camera fixed and light the crown from opposite sides with the scene Sun. Its lit side should move as it does on the full geometry while the leader, silhouette and branch gaps hold.
 
 Stage the selected understory alongside the crowns for a walking-distance inspection. Restore the selected masters by pin into clean staging, run the Blender recipes and cooker, and compare the resulting native and web deliveries with their pins.

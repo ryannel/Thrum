@@ -13,6 +13,7 @@
 | `docs/plans/` | The orchestrate plans: the status page, the brief, the module list, and a folder per module with its design, plan, log and done-when file |
 | `docs/design/` | Canonical engine requirements, contracts, specifications and maturity |
 | `docs/evidence/` | Frozen: the merge refuses a new or changed file here. It holds the last records a script still reads until they move to fixtures, and copies `evidence_store.py restore` writes, which Git ignores. Run records and reviews go in the working folder, `.orchestrate/evidence/<MODULE>/` |
+| `docs/asset-tools/` | Context for agents that make assets: what the AI asset tools can do and where they fall short, with the research behind it. Read when making assets; not a method or a gate |
 | `docs/provenance/` | Import origins and historical context, not working dependencies, and each module's record of what it copied or translated, from where and under what licence, as `<MODULE>.md` |
 | `tmp/<task>/` | Ignored, owned disposable work with a bounded lifetime |
 | `target/` | Ignored reproducible Cargo output |
