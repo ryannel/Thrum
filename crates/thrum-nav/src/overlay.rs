@@ -66,7 +66,7 @@ impl NavMesh {
         path: Option<&NavPath>,
     ) -> OverlayGeometry {
         let mut out = OverlayGeometry {
-            path: path.map(|p| p.corners.clone()).unwrap_or_default(),
+            path: path.map_or_else(Vec::new, |p| p.corners.clone()),
             ..OverlayGeometry::default()
         };
         let size = self.agent.tile_size();
