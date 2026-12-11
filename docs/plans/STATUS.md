@@ -447,7 +447,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Look down at a forest floor of litter, moss, grass and seedlings (FOREST-ASSETS WP7): In Progress · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP7-review.md)
 - A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it (NAVIGATION WP7): Not Started · [plan](NAVIGATION/PLAN.md)
-- Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching (NPC WP2): In Progress · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP2-review.md)
+- Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching (NPC WP2): Ready for Review · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP2-review.md)
 - Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches (ANIMATION WP2): In Progress · [plan](ANIMATION/PLAN.md) · [latest review](../../.orchestrate/evidence/ANIMATION/WP2-review.md)
 
 ### Recently done
@@ -458,40 +458,40 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator (NPC WP1), 11 Dec · [review](../../.orchestrate/evidence/NPC/WP1-review.md)
 - The proving ground's cloud and frame-graph device tests pass on main again (CLOUDS WP45), 11 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP45-review.md)
 - A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end (NAVIGATION WP1), 11 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP1-review.md)
-- Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6), 10 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md)
-- A game has sound on the Mac and in Chrome, with music in layers that follow the fight (GAME-SDK WP18), 10 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
+- Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6), 10 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md` (cleared)
+- A game has sound on the Mac and in Chrome, with music in layers that follow the fight (GAME-SDK WP18), 10 Dec · review `.orchestrate/evidence/GAME-SDK/WP18-review.md` (cleared)
 - Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome (SHOWCASE WP18), 10 Dec
 - The workspace type-checks on Linux and Windows again with sound in the SDK (GAME-SDK WP42), 10 Dec
 - The guest's in-game panel test passes with a screen built in (GAME-SDK WP43), 10 Dec
-- Travel from the forest floor to an unbroken distant canopy (VEGETATION WP2), 10 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP2-review.md)
-- The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it (RIVERS WP15), 10 Dec · [review](../../.orchestrate/evidence/RIVERS/WP15-review.md)
-- A game is played with a gamepad on the Mac and in Chrome (GAME-SDK WP15), 10 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
-- Watch deer visit the river and birds take flight (FAUNA WP2), 10 Dec · [review](../../.orchestrate/evidence/FAUNA/WP2-review.md)
+- Travel from the forest floor to an unbroken distant canopy (VEGETATION WP2), 10 Dec · review `.orchestrate/evidence/VEGETATION/WP2-review.md` (cleared)
+- The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it (RIVERS WP15), 10 Dec · review `.orchestrate/evidence/RIVERS/WP15-review.md` (cleared)
+- A game is played with a gamepad on the Mac and in Chrome (GAME-SDK WP15), 10 Dec · review `.orchestrate/evidence/GAME-SDK/WP15-review.md` (cleared)
+- Watch deer visit the river and birds take flight (FAUNA WP2), 10 Dec · review `.orchestrate/evidence/FAUNA/WP2-review.md` (cleared)
 - The proving ground builds for Linux and Windows again with the forest wildlife in it (FAUNA WP4), 10 Dec
-- A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb (GAME-SDK WP7), 9 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
-- The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there (GAME-SPLIT WP4), 9 Dec · [review](../../.orchestrate/evidence/GAME-SPLIT/WP4-review.md)
+- A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb (GAME-SDK WP7), 9 Dec · review `.orchestrate/evidence/GAME-SDK/WP7-review.md` (cleared)
+- The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there (GAME-SPLIT WP4), 9 Dec · review `.orchestrate/evidence/GAME-SPLIT/WP4-review.md` (cleared)
 - Sunlight picks out crowns, rims and sheltered cores over the valley (CLOUDS WP39), 9 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP39-review.md)
-- A game's tools work in a match, and set its network conditions (GAME-SDK WP31), 9 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
+- A game's tools work in a match, and set its network conditions (GAME-SDK WP31), 9 Dec · review `.orchestrate/evidence/GAME-SDK/WP31-review.md` (cleared)
 - Banks, clearings and wisps keep their shape as the player turns and walks (CLOUDS WP38), 9 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP38-review.md)
-- Follow a small running river through the dressed valley (TERRAIN WP2), 9 Dec · [review](../../.orchestrate/evidence/TERRAIN/WP2-review.md)
+- Follow a small running river through the dressed valley (TERRAIN WP2), 9 Dec · review `.orchestrate/evidence/TERRAIN/WP2-review.md` (cleared)
 - Control forest weather, hour and time-lapse from either viewer (CREATOR WP6), 9 Dec · review `.orchestrate/evidence/CREATOR/WP6-review.md` (cleared)
 - Watch rain cross the ground and leave it wet (ENVIRONMENT WP2), 9 Dec · review `.orchestrate/evidence/ENVIRONMENT/WP2-review.md` (cleared)
-- From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14), 9 Dec · [review](../../.orchestrate/evidence/RIVERS/WP14-review.md)
-- A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3), 9 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP3-review.md)
-- The valley GPU tail has a measured repair target at 67% output (V1-FRAME-COST WP9), 8 Dec · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP9-review.md)
-- A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7), 8 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
-- Repeat failures reach their owners with evidence and the queue cost is measured (GATE-TIME WP33), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP33-review.md)
+- From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14), 9 Dec · review `.orchestrate/evidence/RIVERS/WP14-review.md` (cleared)
+- A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3), 9 Dec · review `.orchestrate/evidence/MESH-SHADING/WP3-review.md` (cleared)
+- The valley GPU tail has a measured repair target at 67% output (V1-FRAME-COST WP9), 8 Dec · review `.orchestrate/evidence/V1-FRAME-COST/WP9-review.md` (cleared)
+- A match keeps its invite and its players through a service restart with a local stand-in for Google Cloud (MATCH-HOSTING WP7), 8 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP7-review.md` (cleared)
+- Repeat failures reach their owners with evidence and the queue cost is measured (GATE-TIME WP33), 8 Dec · review `.orchestrate/evidence/GATE-TIME/WP33-review.md` (cleared)
 - At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them (CLOUDS WP41), 8 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP41-review.md)
-- Merge and builder checks finish without acquiring or waiting for the GPU (GATE-TIME WP32), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP32-review.md)
-- The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5), 8 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
-- A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome (RIVERS WP7), 8 Dec · [review](../../.orchestrate/evidence/RIVERS/WP7-review.md)
-- The channel keeps the reflected bank as it meets the sea (WATERS WP34), 8 Dec · [review](../../.orchestrate/evidence/WATERS/WP34-review.md)
-- The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written (SHOWCASE WP8), 8 Dec · [review](../../.orchestrate/evidence/SHOWCASE/WP8-review.md)
-- Walk from the riverbed to a mountain overlook (TERRAIN WP1), 8 Dec · [review](../../.orchestrate/evidence/TERRAIN/WP1-review.md)
-- Shared render contracts fail on CPU in a small world (GATE-TIME WP31), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP31-review.md)
+- Merge and builder checks finish without acquiring or waiting for the GPU (GATE-TIME WP32), 8 Dec · review `.orchestrate/evidence/GATE-TIME/WP32-review.md` (cleared)
+- The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5), 8 Dec · review `.orchestrate/evidence/GAME-SDK/WP5-review.md` (cleared)
+- A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome (RIVERS WP7), 8 Dec · review `.orchestrate/evidence/RIVERS/WP7-review.md` (cleared)
+- The channel keeps the reflected bank as it meets the sea (WATERS WP34), 8 Dec · review `.orchestrate/evidence/WATERS/WP34-review.md` (cleared)
+- The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written (SHOWCASE WP8), 8 Dec · review `.orchestrate/evidence/SHOWCASE/WP8-review.md` (cleared)
+- Walk from the riverbed to a mountain overlook (TERRAIN WP1), 8 Dec · review `.orchestrate/evidence/TERRAIN/WP1-review.md` (cleared)
+- Shared render contracts fail on CPU in a small world (GATE-TIME WP31), 8 Dec · review `.orchestrate/evidence/GATE-TIME/WP31-review.md` (cleared)
 - Unattended Mac window launches and checks succeed while Screen Sharing is connected (PLATFORM-RUNTIME-MAC WP7), 8 Dec
 - See a deer and bird move under the valley light (FOREST-ASSETS WP3), 8 Dec · review `.orchestrate/evidence/FOREST-ASSETS/WP3-review.md` (cleared)
-- Shared render changes get a GPU check under one minute before review (GATE-TIME WP30), 8 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP30-review.md)
+- Shared render changes get a GPU check under one minute before review (GATE-TIME WP30), 8 Dec · review `.orchestrate/evidence/GATE-TIME/WP30-review.md` (cleared)
 - Hold a sunset, change the weather and watch midnight pass (ENVIRONMENT WP1), 8 Dec · review `.orchestrate/evidence/ENVIRONMENT/WP1-review.md` (cleared)
 - The reviewed exit lighting and SDR highlights ship with verified references (APPLE-TILE WP18), 7 Dec · review `.orchestrate/evidence/APPLE-TILE/WP18-review.md` (cleared)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42), 7 Dec · review `.orchestrate/evidence/CLOUDS/WP42-review.md` (cleared)
@@ -542,7 +542,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - An agent sees into a running game and drives it through `thrum mcp`, with pictures (GAME-SDK WP32), 4 Dec
 - The metered clear Sun retains its scene-linear detail from bright sky to shaded ground (ATMOSPHERE WP19), 4 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP19-review.md` (cleared)
 - Numbered Mac submissions can deliver three ordered timing reports across two render slots (APPLE-PRESENTATION WP21), 4 Dec · review `.orchestrate/evidence/APPLE-PRESENTATION/WP21-review.md` (cleared)
-- A key press opens a running game's tools beside it: entities, profiles and settings (GAME-SDK WP29), 4 Dec · review `.orchestrate/evidence/GAME-SDK/WP29-review.md` (cleared)
 
 ## All modules
 
@@ -595,5 +594,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP7 of 8 · In Progress |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP7 of 7 · Not Started |
-| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP2 of 12 · In Progress |
+| 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP2 of 12 · Ready for Review |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP2 of 10 · In Progress |
