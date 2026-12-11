@@ -448,7 +448,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Look down at a forest floor of litter, moss, grass and seedlings (FOREST-ASSETS WP7): In Progress · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP7-review.md)
 - A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it (NAVIGATION WP7): Not Started · [plan](NAVIGATION/PLAN.md)
 - Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching (NPC WP2): In Progress · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP2-review.md)
-- Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches (ANIMATION WP2): Ready for Review · [plan](ANIMATION/PLAN.md)
+- Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches (ANIMATION WP2): In Progress · [plan](ANIMATION/PLAN.md) · [latest review](../../.orchestrate/evidence/ANIMATION/WP2-review.md)
 
 ### Recently done
 
@@ -474,8 +474,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A game's tools work in a match, and set its network conditions (GAME-SDK WP31), 9 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
 - Banks, clearings and wisps keep their shape as the player turns and walks (CLOUDS WP38), 9 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP38-review.md)
 - Follow a small running river through the dressed valley (TERRAIN WP2), 9 Dec · [review](../../.orchestrate/evidence/TERRAIN/WP2-review.md)
-- Control forest weather, hour and time-lapse from either viewer (CREATOR WP6), 9 Dec · [review](../../.orchestrate/evidence/CREATOR/WP6-review.md)
-- Watch rain cross the ground and leave it wet (ENVIRONMENT WP2), 9 Dec · [review](../../.orchestrate/evidence/ENVIRONMENT/WP2-review.md)
+- Control forest weather, hour and time-lapse from either viewer (CREATOR WP6), 9 Dec · review `.orchestrate/evidence/CREATOR/WP6-review.md` (cleared)
+- Watch rain cross the ground and leave it wet (ENVIRONMENT WP2), 9 Dec · review `.orchestrate/evidence/ENVIRONMENT/WP2-review.md` (cleared)
 - From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again (RIVERS WP14), 9 Dec · [review](../../.orchestrate/evidence/RIVERS/WP14-review.md)
 - A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces (MESH-SHADING WP3), 9 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP3-review.md)
 - The valley GPU tail has a measured repair target at 67% output (V1-FRAME-COST WP9), 8 Dec · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP9-review.md)
@@ -596,4 +596,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP7 of 7 · Not Started |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP2 of 12 · In Progress |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP2 of 10 · Ready for Review |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP2 of 10 · In Progress |
