@@ -9,8 +9,10 @@ pub enum NpcError {
     Member(thrum_sim3d::QueryError),
     /// A member's place in a 2D level is not finite.
     Member2d(thrum_sim2d::QueryError),
-    /// A limit is negative or not finite.
+    /// A limit is negative or not finite, or the paces' speeds do not rise with their ranks.
     Limits,
+    /// An avoidance setting or request is invalid, or the requests do not match the gather.
+    Avoidance,
 }
 
 impl fmt::Display for NpcError {
@@ -23,7 +25,13 @@ impl fmt::Display for NpcError {
             Self::Member2d(error) => {
                 write!(f, "a member's 2D neighbour query was refused: {error:?}")
             }
-            Self::Limits => f.write_str("steering limits must be finite and not negative"),
+            Self::Limits => f.write_str(
+                "steering limits must be finite and not negative, with speeds rising with pace",
+            ),
+            Self::Avoidance => f.write_str(
+                "avoidance settings must be finite, with horizons of at least one tick, and its \
+                 requests must match the neighbour gather",
+            ),
         }
     }
 }

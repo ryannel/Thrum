@@ -83,12 +83,45 @@ pub fn combine(terms: &[Weighted]) -> Vector3 {
         .fold(Vector3::ZERO, |sum, term| sum + term.velocity * term.weight)
 }
 
-/// A member's speed, acceleration and turn-rate limits over one tick.
+/// How fast a want is meant to go, ordered from slowest to fastest.
+///
+/// Walk and run are the engine's. A game names its own between, before or after them, such as a
+/// deer's amble or trot, by a rank that places it among them.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct Pace(u16);
+
+impl Pace {
+    /// The engine's walk: the pace of a want that says none.
+    pub const WALK: Self = Self(1_000);
+    /// The engine's run: the pace of flee, evade and pursue when they say none.
+    pub const RUN: Self = Self(3_000);
+
+    /// A game's own pace, placed among the others by its rank: the walk is 1,000 and the run
+    /// 3,000, so a trot might be 2,000.
+    pub const fn new(rank: u16) -> Self {
+        Self(rank)
+    }
+
+    /// Where the pace stands among the others.
+    pub const fn rank(self) -> u16 {
+        self.0
+    }
+}
+
+/// Most paces one body's limits hold.
+pub const PACES: usize = 8;
+
+/// A member's speed for each pace, acceleration, turn-rate limits over one tick, and avoidance
+/// priority.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Limits {
     speed: Number,
     change: Number,
     turn: Option<(Number, Number)>,
+    /// Paces held, ascending by rank, and their speeds, ascending too.
+    paces: [(Pace, Number); PACES],
+    held: usize,
+    priority: u8,
 }
 
 impl Limits {
@@ -120,14 +153,89 @@ impl Limits {
             );
             (x, y)
         });
+        let mut paces = [(Pace::WALK, Number::ZERO); PACES];
+        paces[0] = (Pace::WALK, speed);
         Ok(Self {
             speed,
             change: acceleration * dt,
             turn,
+            paces,
+            held: 1,
+            priority: 0,
         })
     }
 
-    /// Top speed.
+    /// These limits with a speed for one more pace, or a new speed for one they hold. The speed
+    /// given to [`Limits::new`] is the walk's.
+    ///
+    /// # Errors
+    /// Refuses a negative or non-finite speed, a faster pace with a lower speed than a slower
+    /// one or the reverse, or more than [`PACES`] paces.
+    pub fn with_pace(mut self, pace: Pace, speed: Number) -> Result<Self, NpcError> {
+        if !speed.is_finite() || speed < Number::ZERO {
+            return Err(NpcError::Limits);
+        }
+        let held = &self.paces[..self.held];
+        match held.binary_search_by_key(&pace, |&(held, _)| held) {
+            Ok(at) => self.paces[at].1 = speed,
+            Err(at) => {
+                if self.held == PACES {
+                    return Err(NpcError::Limits);
+                }
+                self.paces.copy_within(at..self.held, at + 1);
+                self.paces[at] = (pace, speed);
+                self.held += 1;
+            }
+        }
+        let held = &self.paces[..self.held];
+        if held.windows(2).any(|pair| pair[1].1 < pair[0].1) {
+            return Err(NpcError::Limits);
+        }
+        self.speed = held[self.held - 1].1;
+        Ok(self)
+    }
+
+    /// These limits with an avoidance priority, zero unless the game says.
+    #[must_use]
+    pub fn with_priority(mut self, priority: u8) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// Avoidance priority: of two neighbours that both avoid, the lower takes the whole
+    /// responsibility.
+    pub fn priority(self) -> u8 {
+        self.priority
+    }
+
+    /// The pace these limits move a want at: the one asked for when held, else the nearest
+    /// slower one held, else the slowest held.
+    pub fn held_pace(self, pace: Pace) -> Pace {
+        let held = &self.paces[..self.held];
+        match held.binary_search_by_key(&pace, |&(held, _)| held) {
+            Ok(at) => held[at].0,
+            Err(0) => held[0].0,
+            Err(at) => held[at - 1].0,
+        }
+    }
+
+    /// The speed of the pace these limits move a want at, by [`Limits::held_pace`].
+    pub fn pace_speed(self, pace: Pace) -> Number {
+        let pace = self.held_pace(pace);
+        self.paces[..self.held]
+            .iter()
+            .find(|&&(held, _)| held == pace)
+            .map_or(self.speed, |&(_, speed)| speed)
+    }
+
+    /// These limits for a want at this pace: the top speed is that pace's.
+    #[must_use]
+    pub fn at(mut self, pace: Pace) -> Self {
+        self.speed = self.pace_speed(pace);
+        self
+    }
+
+    /// Top speed: the fastest pace's, or the pace's after [`Limits::at`].
     pub fn speed(self) -> Number {
         self.speed
     }
@@ -181,6 +289,94 @@ impl Limits {
         // to reverse brakes toward rest, from where it may set off in any direction.
         let heading = from * cosine + side * sine;
         heading * heading.dot(target).max(Number::ZERO)
+    }
+}
+
+/// What a character is told to do: one term with its target.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Want {
+    /// Close on a place.
+    Seek(Vector3),
+    /// Open the distance from a place.
+    Flee(Vector3),
+    /// Seek where a moving body will be, looking no more than `horizon` seconds ahead.
+    Pursue {
+        /// The body pursued.
+        quarry: Mover,
+        /// Seconds looked ahead at most.
+        horizon: Number,
+    },
+    /// Flee from where a moving body will be, looking no more than `horizon` seconds ahead.
+    Evade {
+        /// The body evaded.
+        threat: Mover,
+        /// Seconds looked ahead at most.
+        horizon: Number,
+    },
+    /// Close on a place and stop on it, braking by `deceleration`.
+    Arrive {
+        /// The place.
+        target: Vector3,
+        /// Braking in units per second per second.
+        deceleration: Number,
+    },
+}
+
+impl Want {
+    /// The pace of this want when it says none: the run for flee, evade and pursue, else the walk.
+    pub fn default_pace(self) -> Pace {
+        match self {
+            Self::Flee(_) | Self::Pursue { .. } | Self::Evade { .. } => Pace::RUN,
+            Self::Seek(_) | Self::Arrive { .. } => Pace::WALK,
+        }
+    }
+}
+
+/// A character's steering want: one term and its target at one pace. Whatever sets the want sets
+/// the pace, and whatever gives it back gives the pace back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SteeringWant {
+    /// The term and its target.
+    pub want: Want,
+    /// The pace said, or none for the want's own default.
+    pub pace: Option<Pace>,
+}
+
+impl SteeringWant {
+    /// A want at its default pace.
+    pub fn new(want: Want) -> Self {
+        Self { want, pace: None }
+    }
+
+    /// A want at a pace.
+    pub fn at(want: Want, pace: Pace) -> Self {
+        Self {
+            want,
+            pace: Some(pace),
+        }
+    }
+
+    /// The pace the want asks for.
+    pub fn pace(self) -> Pace {
+        self.pace.unwrap_or(self.want.default_pace())
+    }
+
+    /// The wanted velocity at the pace the limits hold for this want, and the limits at that pace,
+    /// which the velocity is then limited by.
+    pub fn wanted(self, me: Mover, limits: Limits, dt: Number) -> (Vector3, Limits) {
+        let limits = limits.at(self.pace());
+        let speed = limits.speed();
+        let velocity = match self.want {
+            Want::Seek(target) => seek(me.position, target, speed),
+            Want::Flee(threat) => flee(me.position, threat, speed),
+            Want::Pursue { quarry, horizon } => pursue(me, quarry, speed, horizon),
+            Want::Evade { threat, horizon } => evade(me, threat, speed, horizon),
+            Want::Arrive {
+                target,
+                deceleration,
+            } => arrive(me.position, target, speed, deceleration, dt),
+        };
+        (velocity, limits)
     }
 }
 

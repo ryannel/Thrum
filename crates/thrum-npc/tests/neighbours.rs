@@ -43,6 +43,7 @@ fn brute(
     let mut list: Vec<Neighbour> = (0..members.len())
         .filter(|&other| other != me)
         .map(|other| Neighbour {
+            layer: 0,
             slot: members[other].0,
             distance_squared: square(me, other),
         })

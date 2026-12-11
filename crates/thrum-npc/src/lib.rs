@@ -1,19 +1,27 @@
-//! Neighbour pass and steering kernels for non-player characters, in the portable rules profile.
+//! Neighbour pass, steering and local avoidance kernels for non-player characters, in the portable rules profile.
 //!
 //! Every kernel reads state committed before it runs and writes only the output of the member it is
 //! working on, so members may be processed in any order on any number of workers. No kernel moves a
 //! body: steering ends at an [`Intent`], a wanted velocity and facing, that the game's movement
 //! rule gives to SIM-3D's kinematic move or integrates itself.
 
+mod avoidance;
+mod edges;
 mod error;
 mod neighbours;
+mod plane;
 mod steering;
 
+pub use avoidance::{
+    AvoidCounts, AvoidRequest, AvoidScratch, AvoidSettings, AvoidancePass, Avoided, Avoider, avoid,
+};
+pub use edges::{Edge, EdgeKind, EdgeList, EdgeSource, edge_distance};
 pub use error::NpcError;
 pub use neighbours::{GatherCounts, Group, Neighbour, NeighbourPass};
 pub use steering::{
-    Band, Intent, Limits, Mover, Region, Weighted, altitude_band, arrive, combine, evade, flee,
-    follow_leader, keep_apart, keep_together, match_heading, pursue, seek, stay_inside, wander,
+    Band, Intent, Limits, Mover, PACES, Pace, Region, SteeringWant, Want, Weighted, altitude_band,
+    arrive, combine, evade, flee, follow_leader, keep_apart, keep_together, match_heading, pursue,
+    seek, stay_inside, wander,
 };
 
 use thrum_core::profile::{Number, StateEncode};

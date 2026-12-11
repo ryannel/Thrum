@@ -30,7 +30,10 @@ impl Group {
 /// One entry of a member's list.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Neighbour {
-    /// The neighbour's slot in the index the group was gathered from.
+    /// Which index the neighbour came from: zero for the group's own members, then one for each
+    /// layer the group names, in the order it names them.
+    pub layer: u16,
+    /// The neighbour's slot in that index.
     pub slot: u32,
     /// Squared distance between the member's centre and the neighbour's.
     pub distance_squared: Number,
@@ -39,7 +42,8 @@ pub struct Neighbour {
 /// The work one gather did, summed over a group's members.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct GatherCounts {
-    /// Index queries made, counted at each call to the index: one for each member.
+    /// Index queries made, counted at each call to the index: one for each member to each index
+    /// the group reads, its own and each layer it names.
     pub queries: u64,
     /// Neighbours returned over every list.
     pub neighbours: u64,
@@ -57,65 +61,104 @@ struct Row {
     list: Vec<Neighbour>,
     found3: Vec<thrum_sim3d::Neighbor>,
     found2: Vec<(Number, u32)>,
-    queries: u64,
+    /// Queries made to each index the group reads, its own first.
+    queries: Vec<u64>,
     boxes_examined: usize,
     pair_tests: usize,
     error: Option<NpcError>,
 }
 
+/// Squared distances are never negative, so their bits order as the numbers do.
+fn order(entry: &Neighbour) -> (u32, u16, u32) {
+    (entry.distance_squared.to_bits(), entry.layer, entry.slot)
+}
+
 impl Row {
-    fn gather_3d(&mut self, group: Group, index: &ColliderIndex) {
+    fn begin(&mut self, indexes: usize) {
         self.list.clear();
         self.error = None;
-        self.queries = 0;
-        // Counted beside the call, so a second query for a row would show in the sums.
-        self.queries += 1;
-        match index.nearest(
-            self.centre,
-            group.radius,
-            group.count,
-            Some(self.slot),
-            &mut self.found3,
-        ) {
-            Ok(counts) => {
-                self.boxes_examined = counts.boxes_examined;
-                self.pair_tests = counts.pair_tests;
-                self.list.extend(self.found3.iter().map(|found| Neighbour {
-                    slot: found.slot,
-                    distance_squared: found.distance_squared,
-                }));
-            }
-            Err(error) => self.error = Some(NpcError::Member(error)),
+        self.queries.clear();
+        self.queries.resize(indexes, 0);
+        self.boxes_examined = 0;
+        self.pair_tests = 0;
+    }
+
+    /// Merge the layers' answers into one order and cut it to the count. A group that names no
+    /// layer keeps its own index's order, which is already this one.
+    fn merge(&mut self, group: Group, layers: usize) {
+        if layers > 0 {
+            self.list.sort_unstable_by_key(order);
+            self.list.truncate(group.count);
         }
     }
 
-    fn gather_2d(&mut self, group: Group, index: &CircleIndex) {
-        self.list.clear();
-        self.error = None;
-        self.queries = 0;
-        // The hashed grid cannot leave the member out, so ask for one more and drop it here.
-        // The member lies at distance zero, so it is within the first count + 1 unless more
-        // than count bodies at distance zero precede it by slot, when the cut removes it anyway.
-        self.queries += 1;
-        if let Err(error) = index.nearest(
-            self.plane,
-            group.radius,
-            group.count.saturating_add(1),
-            &mut self.found2,
-        ) {
-            self.error = Some(NpcError::Member2d(error));
-            return;
+    fn gather_3d(&mut self, group: Group, own: &ColliderIndex, layers: &[&ColliderIndex]) {
+        self.begin(layers.len() + 1);
+        for (layer, index) in std::iter::once(own)
+            .chain(layers.iter().copied())
+            .enumerate()
+        {
+            // Counted beside the call, so a second query for a row would show in the sums.
+            self.queries[layer] += 1;
+            let leave_out = (layer == 0).then_some(self.slot);
+            match index.nearest(
+                self.centre,
+                group.radius,
+                group.count,
+                leave_out,
+                &mut self.found3,
+            ) {
+                Ok(counts) => {
+                    self.boxes_examined += counts.boxes_examined;
+                    self.pair_tests += counts.pair_tests;
+                    let layer = u16::try_from(layer).unwrap_or(u16::MAX);
+                    self.list.extend(self.found3.iter().map(|found| Neighbour {
+                        layer,
+                        slot: found.slot,
+                        distance_squared: found.distance_squared,
+                    }));
+                }
+                Err(error) => {
+                    self.error = Some(NpcError::Member(error));
+                    return;
+                }
+            }
         }
-        self.list.extend(
-            self.found2
-                .iter()
-                .filter(|&&(_, slot)| slot != self.slot)
-                .take(group.count)
-                .map(|&(distance_squared, slot)| Neighbour {
-                    slot,
-                    distance_squared,
-                }),
-        );
+        self.merge(group, layers.len());
+    }
+
+    fn gather_2d(&mut self, group: Group, own: &CircleIndex, layers: &[&CircleIndex]) {
+        self.begin(layers.len() + 1);
+        for (layer, index) in std::iter::once(own)
+            .chain(layers.iter().copied())
+            .enumerate()
+        {
+            self.queries[layer] += 1;
+            // The hashed grid cannot leave the member out, so ask its own index for one more
+            // and drop it here. The member lies at distance zero, so it is within the first
+            // count + 1 unless more than count bodies at distance zero precede it by slot, when
+            // the cut removes it anyway. It is in no other layer's index.
+            let own_index = layer == 0;
+            let asked = group.count.saturating_add(usize::from(own_index));
+            if let Err(error) = index.nearest(self.plane, group.radius, asked, &mut self.found2) {
+                self.error = Some(NpcError::Member2d(error));
+                return;
+            }
+            let slot = self.slot;
+            let layer = u16::try_from(layer).unwrap_or(u16::MAX);
+            self.list.extend(
+                self.found2
+                    .iter()
+                    .filter(|&&(_, found)| !own_index || found != slot)
+                    .take(group.count)
+                    .map(|&(distance_squared, slot)| Neighbour {
+                        layer,
+                        slot,
+                        distance_squared,
+                    }),
+            );
+        }
+        self.merge(group, layers.len());
     }
 }
 
@@ -125,9 +168,15 @@ impl Row {
 /// first by squared distance between centres, equal distances by ascending slot, cut to the
 /// group's count and leaving out the member itself. Every member's query reads only the index
 /// and writes only its own row, so the answer is the same with one worker and with many.
+///
+/// A group may also name other layers of bodies, each in an index of its own. Each member then
+/// makes one query to each, and the answers merge into one list: nearest first by squared
+/// distance, equal distances by the order the group named the layers in, then by ascending slot,
+/// cut to the count. A body on a layer the group did not name is in no list.
 #[derive(Default)]
 pub struct NeighbourPass {
     rows: Vec<Row>,
+    layer_queries: Vec<u64>,
 }
 
 impl NeighbourPass {
@@ -144,14 +193,30 @@ impl NeighbourPass {
         members: &[(u32, Vector3)],
         executor: Executor,
     ) -> Result<GatherCounts, NpcError> {
+        self.gather_3d_layers(group, index, &[], members, executor)
+    }
+
+    /// Gather every member's list from SIM-3D's index of the group's own bodies and from the
+    /// index of each layer the group names, in the order it names them.
+    ///
+    /// # Errors
+    /// Refuses an invalid group, or the first member whose query an index refused.
+    pub fn gather_3d_layers(
+        &mut self,
+        group: Group,
+        index: &ColliderIndex,
+        layers: &[&ColliderIndex],
+        members: &[(u32, Vector3)],
+        executor: Executor,
+    ) -> Result<GatherCounts, NpcError> {
         group.validate()?;
         self.prepare(members.len());
         for (row, &(slot, centre)) in self.rows.iter_mut().zip(members) {
             row.slot = slot;
             row.centre = centre;
         }
-        executor.for_each_query_row(&mut self.rows, |row| row.gather_3d(group, index));
-        let mut counts = self.sum()?;
+        executor.for_each_query_row(&mut self.rows, |row| row.gather_3d(group, index, layers));
+        let mut counts = self.sum(layers.len())?;
         counts.boxes_examined = Some(self.rows.iter().map(|row| row.boxes_examined as u64).sum());
         counts.pair_tests = Some(self.rows.iter().map(|row| row.pair_tests as u64).sum());
         Ok(counts)
@@ -171,14 +236,30 @@ impl NeighbourPass {
         members: &[(u32, Vector)],
         executor: Executor,
     ) -> Result<GatherCounts, NpcError> {
+        self.gather_2d_layers(group, index, &[], members, executor)
+    }
+
+    /// Gather every member's list from SIM-2D's index of the group's own bodies and from the
+    /// index of each layer the group names, in the order it names them.
+    ///
+    /// # Errors
+    /// Refuses an invalid group, or the first member whose query an index refused.
+    pub fn gather_2d_layers(
+        &mut self,
+        group: Group,
+        index: &CircleIndex,
+        layers: &[&CircleIndex],
+        members: &[(u32, Vector)],
+        executor: Executor,
+    ) -> Result<GatherCounts, NpcError> {
         group.validate()?;
         self.prepare(members.len());
         for (row, &(slot, plane)) in self.rows.iter_mut().zip(members) {
             row.slot = slot;
             row.plane = plane;
         }
-        executor.for_each_query_row(&mut self.rows, |row| row.gather_2d(group, index));
-        self.sum()
+        executor.for_each_query_row(&mut self.rows, |row| row.gather_2d(group, index, layers));
+        self.sum(layers.len())
     }
 
     /// Members in the last gather.
@@ -204,12 +285,25 @@ impl NeighbourPass {
         self.rows.resize_with(members, Row::default);
     }
 
-    fn sum(&self) -> Result<GatherCounts, NpcError> {
+    /// Queries the last gather made to each index the group reads, its own first, summed over
+    /// the members.
+    pub fn layer_queries(&self) -> &[u64] {
+        &self.layer_queries
+    }
+
+    fn sum(&mut self, layers: usize) -> Result<GatherCounts, NpcError> {
         if let Some(error) = self.rows.iter().find_map(|row| row.error) {
             return Err(error);
         }
+        self.layer_queries.clear();
+        self.layer_queries.resize(layers + 1, 0);
+        for row in &self.rows {
+            for (sum, queries) in self.layer_queries.iter_mut().zip(&row.queries) {
+                *sum += queries;
+            }
+        }
         Ok(GatherCounts {
-            queries: self.rows.iter().map(|row| row.queries).sum(),
+            queries: self.layer_queries.iter().sum(),
             neighbours: self.rows.iter().map(|row| row.list.len() as u64).sum(),
             boxes_examined: None,
             pair_tests: None,
