@@ -3162,6 +3162,8 @@ thrum-nav::it	gates::a_path_goes_stale_only_when_its_gate_refuses_its_filter	cpu
 thrum-nav::it	gates::a_route_waits_at_the_gate_stop_until_a_rule_opens_the_gate	cpu	workspace	crates/thrum-nav/tests/gates.rs
 thrum-nav::it	gates::an_open_gate_adds_no_corner	cpu	workspace	crates/thrum-nav/tests/gates.rs
 thrum-nav::it	gates::a_gates_box_is_ground_of_its_own_and_changes_only_the_tiles_it_reaches	cpu	workspace	crates/thrum-nav/tests/gates.rs
+thrum-nav::it	gates::a_goal_moved_within_the_tolerance_past_a_shut_gate_still_stops_at_it	cpu	workspace	crates/thrum-nav/tests/gates.rs
+thrum-nav::it	gates::a_gate_that_shuts_on_the_straight_way_to_a_moved_goal_is_stopped_at	cpu	workspace	crates/thrum-nav/tests/gates.rs
 thrum-nav::it	ground::the_nearest_point_gives_the_area_of_the_strip_the_road_and_plain_ground	cpu	workspace	crates/thrum-nav/tests/ground.rs
 thrum-nav::it	ground::the_nearest_point_over_a_gates_ground_names_the_gate_open_or_shut	cpu	workspace	crates/thrum-nav/tests/ground.rs
 thrum-nav::it	ground::two_callers_read_one_route_and_a_second_route_replaces_the_first	cpu	workspace	crates/thrum-nav/tests/ground.rs
@@ -3192,3 +3194,4 @@ thrum-nav::it	route::a_goal_nudged_every_tick_is_arrived_at_where_it_stops	cpu	w
 thrum-nav::it	route::a_goal_following_a_moving_target_searches_only_as_its_drift_passes_the_tolerance	cpu	workspace	crates/thrum-nav/tests/route.rs
 thrum-nav::it	route::a_goal_moved_within_the_tolerance_behind_a_wall_searches_and_arrives_round_it	cpu	workspace	crates/thrum-nav/tests/route.rs
 thrum-nav::it	route::an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits	cpu	workspace	crates/thrum-nav/tests/route.rs
+thrum-nav::it	route::a_no_way_goal_nudged_within_the_tolerance_keeps_no_way_and_searches_no_more	cpu	workspace	crates/thrum-nav/tests/route.rs

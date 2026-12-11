@@ -599,6 +599,11 @@ fn a_no_way_goal_nudged_within_the_tolerance_keeps_no_way_and_searches_no_more()
     // A move past the tolerance asks again.
     let goal = room_goal() + Vector3::new(Number::ZERO, Number::ZERO, n(2));
     assert!(world.mesh.set_route_goal(ID, goal));
+    assert_eq!(
+        world.tick(),
+        Next::Searching,
+        "a move past the tolerance kept the old No way"
+    );
     for _ in 0..5 {
         world.tick();
     }

@@ -331,9 +331,12 @@ struct Moved {
 /// the gate after five ticks of Nav gate. With `leaf`, the shut gate's leaf
 /// stands as a solid box the walker cannot pass. With `shut_at`, the gate
 /// starts open and shuts once the walker passes that x after the move.
-#[allow(clippy::too_many_arguments)]
-fn goal_moved_past_a_gate(
-    gate: &NavGate,
+/// A goal-moved gate case: the gate, whether the rooms have the third
+/// doorway, whether the shut gate's leaf stands, the walker's start, the
+/// first and moved goals, the tolerance, when the goal moves, and the x past
+/// which an open gate shuts.
+struct Case {
+    gate: NavGate,
     third: bool,
     leaf: bool,
     start: Vector3,
@@ -342,7 +345,20 @@ fn goal_moved_past_a_gate(
     tolerance: Number,
     when: Move,
     shut_at: Option<Number>,
-) -> Moved {
+}
+
+fn goal_moved_past_a_gate(case: &Case) -> Moved {
+    let Case {
+        ref gate,
+        third,
+        leaf,
+        start,
+        near,
+        far,
+        tolerance,
+        when,
+        shut_at,
+    } = *case;
     let mut gates = room_gates();
     if !gates.iter().any(|g| g.id == gate.id) {
         gates.push(*gate);
@@ -456,31 +472,31 @@ fn a_goal_moved_within_the_tolerance_past_a_shut_gate_still_stops_at_it() {
     let at = |x: Number, z: Number| Vector3::new(x, Number::ZERO, z);
     for when in [Move::Passing(n(14)), Move::AfterArrived] {
         // The open-filter door, its goal moved 5 m within a 6 m tolerance.
-        let out = goal_moved_past_a_gate(
-            &door,
-            false,
-            false,
-            at(n(8), n(6)),
-            at(n(18), n(6)),
-            at(n(23), n(6)),
-            n(6),
+        let out = goal_moved_past_a_gate(&Case {
+            gate: door,
+            third: false,
+            leaf: false,
+            start: at(n(8), n(6)),
+            near: at(n(18), n(6)),
+            far: at(n(23), n(6)),
+            tolerance: n(6),
             when,
-            None,
-        );
+            shut_at: None,
+        });
         assert_stops_then_goes_through(&format!("door {when:?}"), &out);
         // The thin gate with its leaf standing, its goal moved 1.8 m from
         // just in front of the doorway to just beyond, within 2 m.
-        let out = goal_moved_past_a_gate(
-            &thin,
-            true,
-            true,
-            at(n(8), n(27)),
-            at(ratio(96, 5), n(27)),
-            at(n(21), n(27)),
-            n(2),
+        let out = goal_moved_past_a_gate(&Case {
+            gate: thin,
+            third: true,
+            leaf: true,
+            start: at(n(8), n(27)),
+            near: at(ratio(96, 5), n(27)),
+            far: at(n(21), n(27)),
+            tolerance: n(2),
             when,
-            None,
-        );
+            shut_at: None,
+        });
         assert_stops_then_goes_through(&format!("thin {when:?}"), &out);
     }
     // Goals nudged across the door at angles and from both sides.
@@ -496,17 +512,17 @@ fn a_goal_moved_within_the_tolerance_past_a_shut_gate_still_stops_at_it() {
             at(n(18), n(6) + ratio(1, 2)),
         ),
     ] {
-        let out = goal_moved_past_a_gate(
-            &door,
-            false,
-            false,
+        let out = goal_moved_past_a_gate(&Case {
+            gate: door,
+            third: false,
+            leaf: false,
             start,
             near,
             far,
-            n(8),
-            Move::AfterArrived,
-            None,
-        );
+            tolerance: n(8),
+            when: Move::AfterArrived,
+            shut_at: None,
+        });
         assert_stops_then_goes_through(&format!("door {near:?} to {far:?}"), &out);
     }
 }
@@ -517,16 +533,16 @@ fn a_gate_that_shuts_on_the_straight_way_to_a_moved_goal_is_stopped_at() {
     let at = |x: Number, z: Number| Vector3::new(x, Number::ZERO, z);
     // The door is open when the goal moves past it, so the walker heads
     // straight for the moved goal; the door shuts before it gets there.
-    let out = goal_moved_past_a_gate(
-        &door,
-        false,
-        false,
-        at(n(8), n(6)),
-        at(n(18), n(6)),
-        at(n(23), n(6)),
-        n(6),
-        Move::Passing(n(14)),
-        Some(n(16)),
-    );
+    let out = goal_moved_past_a_gate(&Case {
+        gate: door,
+        third: false,
+        leaf: false,
+        start: at(n(8), n(6)),
+        near: at(n(18), n(6)),
+        far: at(n(23), n(6)),
+        tolerance: n(6),
+        when: Move::Passing(n(14)),
+        shut_at: Some(n(16)),
+    });
     assert_stops_then_goes_through("door shut on the way", &out);
 }

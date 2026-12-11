@@ -691,7 +691,7 @@ impl NavMesh {
         // A finished search that found no way keeps its answer while the
         // goal stays within the tolerance of the goal it searched for:
         // the goal is still in ground the character cannot reach.
-        let no_way_held = held.outcome == PathOutcome::NoWay;
+        let no_way_held = held.outcome == PathOutcome::NoWay && !moved;
         if end_misses_goal
             && !no_way_held
             && progress >= last
