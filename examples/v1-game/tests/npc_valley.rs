@@ -298,12 +298,13 @@ fn the_flock_keeps_above_the_ground_and_the_canopy_over_the_stand() {
     assert!(flock.birds().len() >= 20);
     let fixed = valley.fixed(false);
     let mut low = Vec::new();
-    // One circuit of the stand.
-    // One circuit: 26 s at 60 ticks a second.
+    let mut guarded = 0;
+    // One circuit of the stand: 26 s at 60 ticks a second.
     let ticks = 26 * 60;
     assert_eq!(plan.period, 26.0);
     for tick in 1..=ticks {
         flock.tick(fixed);
+        guarded += flock.counts().guarded;
         for (i, bird) in flock.birds().iter().enumerate() {
             // The floor is the ground, or the canopy's top over the stand.
             let floor = flock.floor_at(fixed, bird.position.x, bird.position.z);
@@ -316,6 +317,12 @@ fn the_flock_keeps_above_the_ground_and_the_canopy_over_the_stand() {
         low.is_empty(),
         "birds below the ground or canopy: {:?}",
         &low[..low.len().min(8)]
+    );
+    // The floor guard is a backstop, not how the flock keeps its height.
+    let bird_ticks = ticks * flock.birds().len() as u64;
+    assert!(
+        guarded * 100 < bird_ticks,
+        "the floor guard lifted {guarded} of {bird_ticks} bird-ticks"
     );
 }
 

@@ -91,6 +91,8 @@ pub struct FlockCounts {
     pub gather: GatherCounts,
     /// Ground questions the look ahead asked this tick.
     pub ground_questions: u64,
+    /// Birds the floor guard lifted this tick.
+    pub guarded: u64,
 }
 
 /// The flock and its passes' scratch.
@@ -277,12 +279,46 @@ impl Flock {
                 },
             ];
             let limits = Limits::new(speed, n(10), Number::ONE / n(3), dt()).expect("flock limits");
-            self.wanted.push(limits.apply(me.velocity, combine(&terms)));
+            // A bird flies on: below two thirds of its pace across the
+            // ground it keeps its level heading at that pace, its climb or
+            // descent unchanged, so it never hovers and snaps round.
+            let flown = limits.apply(me.velocity, combine(&terms));
+            let least = speed * n(2) / n(3);
+            let level = Vector3::new(flown.x, Number::ZERO, flown.z);
+            let was = Vector3::new(me.velocity.x, Number::ZERO, me.velocity.z);
+            let tiny = Number::ONE / n(100);
+            let along = if level.length() > tiny {
+                Some(level / level.length())
+            } else if was.length() > tiny {
+                Some(was / was.length())
+            } else {
+                None
+            };
+            let flown = match along {
+                Some(along) if level.length() < least => {
+                    along * least + Vector3::new(Number::ZERO, flown.y, Number::ZERO)
+                }
+                _ => flown,
+            };
+            self.wanted.push(flown);
         }
-        for (bird, velocity) in self.birds.iter_mut().zip(&self.wanted) {
-            bird.position = bird.position + *velocity * dt();
-            bird.velocity = *velocity;
+        let mut birds = std::mem::take(&mut self.birds);
+        for (bird, velocity) in birds.iter_mut().zip(&self.wanted) {
+            let mut velocity = *velocity;
+            let mut position = bird.position + velocity * dt();
+            // The floor guard: steering looks ahead for rising ground, and a
+            // bird it was too slow for is lifted to the guard height, its
+            // descent stopped, rather than flying into a hillside.
+            let guard = self.surface(level, position.x, position.z) + n(2);
+            if position.y < guard {
+                position.y = guard;
+                velocity.y = velocity.y.max(Number::ZERO);
+                counts.guarded += 1;
+            }
+            bird.position = position;
+            bird.velocity = velocity;
         }
+        self.birds = birds;
         self.counts = counts;
     }
 

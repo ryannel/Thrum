@@ -326,6 +326,22 @@ fn walk(level: &FixedLevel, foot: Vector3, motion: Vector3) -> Vector3 {
     end - Vector3::new(Number::ZERO, lift, Number::ZERO)
 }
 
+/// Share of the way a body turns towards its heading each tick: the body
+/// follows its velocity's direction over about a sixth of a second, so the
+/// tick-to-tick sway avoidance leaves in a velocity never shows as a shake.
+const FACING_FOLLOW: f32 = 0.1;
+
+/// A facing turned part of the way towards `heading`, both level unit vectors.
+fn turn_towards(facing: Vector3, heading: Vector3) -> Vector3 {
+    let mut mixed = facing * (Number::ONE - num(FACING_FOLLOW)) + heading * num(FACING_FOLLOW);
+    if mixed.length() < Number::ONE / n(2) {
+        // Turning right round: swing through the side rather than shrink.
+        let side = Vector3::new(-facing.z, Number::ZERO, facing.x);
+        mixed = facing + side * num(FACING_FOLLOW * 2.0);
+    }
+    mixed / mixed.length()
+}
+
 /// How far from the goal the bank's places may lie, and a little more.
 fn bank_reach(plan: &HerdPlan) -> Number {
     num(plan.bank[0]).max(num(plan.bank[1])) + n(4)
@@ -677,7 +693,7 @@ impl Herd {
             animal.velocity = flat(end - start) / dt();
             let speed = animal.velocity.length();
             if speed > num(0.2) {
-                animal.facing = animal.velocity / speed;
+                animal.facing = turn_towards(animal.facing, animal.velocity / speed);
             }
             let walking = matches!(animal.next, Some(Next::Corner { .. }));
             animal.held = if walking && speed < num(HELD_SPEED) {
