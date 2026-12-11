@@ -311,6 +311,33 @@
         "by": "plan",
         "task": "Plan the next work packages of module ANIMATION, up to WP8: write their items in its done-when file. Its plan names them",
         "at": "2026-12-09T21:58:11Z"
+      },
+      "ready_for_review": {
+        "commit": "a029fba74dce2243768b66982d333f176db876ee",
+        "checked": "94b6909ab8870a74eec193e9a83ed63706b6cee6",
+        "at": "2026-12-11T15:14:31Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 8270,
+          "cached": 2563803,
+          "output": 5036,
+          "cost_usd": 17.070587,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 8270,
+          "cached": 2563803,
+          "output": 5036,
+          "cost_usd": 17.070587,
+          "turns": 2
+        }
       }
     },
     "WP9": {
