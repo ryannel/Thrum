@@ -351,7 +351,8 @@ fn nudge(eighth: usize, length: Number) -> Vector3 {
 /// whatever the arrival distance, the tolerance (the default, equal to the
 /// arrival distance, and larger), the direction and length of the move, and
 /// whether it moves as the walker sets out, on the last stretch, or after it
-/// has arrived. It costs at most one search.
+/// has arrived. Every moved goal here lies in open ground the held end can
+/// walk straight to, so it costs no search.
 #[test]
 fn a_goal_moved_within_the_tolerance_is_arrived_at_where_it_is_now() {
     // One mesh for every case: the level never changes, and each case starts
@@ -400,7 +401,7 @@ fn a_goal_moved_within_the_tolerance_is_arrived_at_where_it_is_now() {
                         assert!(world.mesh.set_route_goal(ID, moved));
                         arrive_checked(&mut world, moved, arrival, &what);
                         let searches = world.served - served;
-                        assert!(searches <= 1, "{what}: searched {searches} times");
+                        assert_eq!(searches, 0, "{what}: searched {searches} times");
                         cases += 1;
                     }
                 }
@@ -465,4 +466,104 @@ fn an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits()
         );
     }
     arrive_checked(&mut world, far, arrival, "moved goal");
+}
+
+/// A game follows a moving target by setting the route's goal on every tick,
+/// each move far below the tolerance. The route searches only as often as the
+/// target's drift passes the tolerance, the walker stands on no more ticks
+/// than it searches, it closes on a target slower than itself, and it is
+/// never Arrived outside the arrival distance. Arrival distances at, below
+/// and above the walker's radius, tolerances from the default to four times
+/// the arrival distance, two speeds, and a target that keeps turning.
+#[test]
+fn a_goal_following_a_moving_target_searches_only_as_its_drift_passes_the_tolerance() {
+    let mut world = World::new();
+    let west = Vector3::new(n(-1), Number::ZERO, Number::ZERO);
+    let north = Vector3::new(Number::ZERO, Number::ZERO, n(1));
+    let north_west = nudge(3, n(1));
+    let ticks = 100;
+    let mut cases = 0;
+    for (arrival, tolerance) in [
+        (ratio(1, 4), ratio(1, 4)),
+        (ratio(1, 4), n(1)),
+        (ratio(1, 2), n(2)),
+        (n(1), n(1)),
+    ] {
+        for speed in [ratio(1, 20), ratio(1, 10)] {
+            for (course, way) in [
+                ("west", [west, west]),
+                ("north-west", [north_west, north_west]),
+                ("north", [north, north]),
+                ("zigzag", [west, north]),
+            ] {
+                let what =
+                    format!("arrival {arrival:?} tolerance {tolerance:?} speed {speed:?} {course}");
+                world.mesh.clear_route(ID);
+                world.foot = route_start();
+                world.mesh.set_route(
+                    ID,
+                    RouteRequest::to(route_goal(), arrival).with_tolerance(tolerance),
+                );
+                arrive_checked(&mut world, route_goal(), arrival, &what);
+                let served = world.served;
+                let (mut goal, mut drift, mut standing) = (route_goal(), Number::ZERO, 0);
+                for tick in 0..ticks {
+                    goal = goal + way[(tick / 25) % 2] * speed;
+                    drift = drift + speed;
+                    assert!(world.mesh.set_route_goal(ID, goal));
+                    match world.tick() {
+                        Next::Arrived => {
+                            let off = flat(world.foot, goal);
+                            assert!(off <= arrival, "{what}: Arrived {off:?} from the goal");
+                        }
+                        Next::Searching => standing += 1,
+                        Next::Corner { .. } => {}
+                        other => panic!("{what}: {other:?}"),
+                    }
+                }
+                let searches = world.served - served;
+                let most = usize::try_from((drift / tolerance).floor().to_i32())
+                    .expect("a small count")
+                    + 1;
+                assert!(
+                    searches <= most,
+                    "{what}: {searches} searches, at most {most}"
+                );
+                assert!(
+                    standing <= searches,
+                    "{what}: stood {standing} ticks for {searches} searches"
+                );
+                let gap = flat(world.foot, goal);
+                assert!(
+                    gap <= arrival + speed * n(2),
+                    "{what}: {gap:?} behind a target slower than the walker"
+                );
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 4 * 2 * 4);
+}
+
+/// A goal moved within the tolerance to ground the held end cannot walk
+/// straight to, across the wall: the route searches for the goal's own way,
+/// round through the doorway, and arrives there.
+#[test]
+fn a_goal_moved_within_the_tolerance_behind_a_wall_searches_and_arrives_round_it() {
+    let arrival = ratio(1, 4);
+    let mut world = World::new();
+    let near = Vector3::new(n(27), Number::ZERO, n(10));
+    let behind = Vector3::new(n(22), Number::ZERO, n(10));
+    world
+        .mesh
+        .set_route(ID, RouteRequest::to(near, arrival).with_tolerance(n(6)));
+    while !matches!(world.tick(), Next::Corner { last: true, .. }) {}
+    let served = world.served;
+    assert!(world.mesh.set_route_goal(ID, behind));
+    arrive_checked(&mut world, behind, arrival, "behind the wall");
+    assert_eq!(
+        world.served - served,
+        1,
+        "one search for the goal's own way"
+    );
 }

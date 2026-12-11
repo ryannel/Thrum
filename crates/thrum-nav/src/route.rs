@@ -638,6 +638,14 @@ impl NavMesh {
         best
     }
 
+    /// The nearest point of a route's goal, where a walker at `from` can go
+    /// straight to it under the route's filter.
+    fn straight_to_goal(&self, from: Vector3, request: &RouteRequest) -> Option<Vector3> {
+        let goal = self.nearest_point(request.goal)?.at;
+        self.straight_walk_filtered(from, goal, &request.filter)
+            .then_some(goal)
+    }
+
     /// Move a route along its held path from the character's committed
     /// place: its next step, its progress and crossings passed, and whether
     /// it wants a search.
@@ -662,16 +670,31 @@ impl NavMesh {
         let reach = self.agent.radius;
         let last = count(held.corners.len().saturating_sub(1));
         // A goal moved within the tolerance keeps the held path, but its last
-        // corner was found for the old goal. Once the character is on the last
-        // stretch, a last corner beyond the arrival distance of the goal as it
-        // is now asks for a search early, so the character need not stand at
-        // the old end waiting for one.
-        let end_misses_goal = held.goal != request.goal
+        // corner was found for the old goal. On the last stretch the
+        // character walks straight to the goal as it is now wherever that way
+        // is open under the filter, with no search. Only where it is refused
+        // from both the character and the held end does a last corner beyond
+        // the arrival distance ask for a search early, so the character need
+        // not stand at the old end waiting for one.
+        let goal_moved = held.goal != request.goal;
+        let direct = if goal_moved && progress >= last {
+            self.straight_to_goal(at, request)
+        } else {
+            None
+        };
+        let end_misses_goal = goal_moved
             && held
                 .corners
                 .last()
                 .is_some_and(|end| flat(*end, request.goal) > request.arrival);
-        if end_misses_goal && progress >= last {
+        if end_misses_goal
+            && progress >= last
+            && direct.is_none()
+            && held
+                .corners
+                .last()
+                .is_none_or(|end| self.straight_to_goal(*end, request).is_none())
+        {
             wants = true;
         }
         // Crossings behind the character are passed: those before its next
@@ -751,6 +774,25 @@ impl NavMesh {
                     );
                 }
                 Ahead::Corner(_) => {
+                    if let Some(goal) = direct {
+                        // The goal's nearest point, reached in a straight
+                        // walk. Standing there and still not arrived (a goal
+                        // off the mesh or above it) asks for the goal's own
+                        // path.
+                        return if flat(at, goal) <= request.arrival {
+                            (Next::Searching, progress, passed, true)
+                        } else {
+                            (
+                                Next::Corner {
+                                    at: goal,
+                                    last: true,
+                                },
+                                progress,
+                                passed,
+                                wants,
+                            )
+                        };
+                    }
                     if !stands {
                         return (
                             Next::Corner {
@@ -767,7 +809,7 @@ impl NavMesh {
                         // has not arrived at the goal as it is now, and a
                         // finished search has not been asked about it, so it
                         // asks for the goal's own path.
-                        _ if held.goal != request.goal => (Next::Searching, progress, passed, true),
+                        _ if goal_moved => (Next::Searching, progress, passed, true),
                         PathOutcome::Complete => {
                             // The goal's own path: its last corner is the
                             // goal's nearest point, the goal itself when the
