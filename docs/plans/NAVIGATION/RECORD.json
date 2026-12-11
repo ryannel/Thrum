@@ -276,7 +276,7 @@
         {
           "verdict": "fail",
           "commit": "a64c244f23b5e1b8fd581e25f2dec893088049e6",
-          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review-1.md",
           "items": {
             "WP7.1": "fail",
             "WP7.2": "pass",
@@ -331,6 +331,51 @@
             "turns": 1
           },
           "at": "2026-12-11T14:02:32Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "df73a9481e89ba8d4fa1cef0fdc802012b10a323",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "items": {
+            "WP7.1": "fail",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass",
+            "WP7.11": "pass",
+            "WP7.12": "pass",
+            "WP7.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "A goal that moves a little every tick makes the route search almost every tick, and the walker stands",
+              "item": "WP7.1",
+              "different": "The earlier WP7.1 defect (Arrived given outside the arrival distance) is fixed. This is a new one that the fix brought in: once the walker reaches the end of a path whose goal moved within the tolerance, the route searches again, so a goal nudged every tick searches on most ticks, which the item says a move within the tolerance must not do.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails on WP7.1 alone. The earlier Arrived defect is fixed, but the fix brought in a new one. When a game sets a route's goal every tick to a target that moves only a little, the route searches on most ticks: 146 searches in 200 ticks, against a tolerance meant to stop exactly that, and the walker stands on three ticks in four. All four earlier WP7.11 findings are resolved: my own T2 captures answer all seven inspection questions Yes, and the other items pass.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 149519,
+            "cached": 5361409,
+            "output": 33322,
+            "cost_usd": 2.93445,
+            "turns": 1
+          },
+          "at": "2026-12-11T15:48:46Z"
         }
       ],
       "authorised": {

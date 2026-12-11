@@ -441,7 +441,7 @@
     {
       "id": "WP7",
       "name": "A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for routes, nav areas, the query filter and nav gates: each answers as the design's mechanisms 11 to 13 say, the same on every device. The walks read as a guided animal crossing country in Red Dead Redemption 2, and at the nav gate as a townsperson there who walks up to a door, opens it and goes through without circling or stalling. The navigation overlay reads as clearly as Unreal Engine's navigation mesh view, where each area class has its own colour and a path's state can be read at a glance.",
       "items": [
         {
@@ -461,8 +461,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "After the review, the check passed on 0b2b7df0d (Mac): `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.1.log`, 10 route tests. Established cause: at the last corner of its held path, the route judged Arrived against that corner, which was found for the goal as it was when searched. Fixed in `NavMesh::advance`: Arrived holds only within the arrival distance of the goal as it is now, and a held path found for a goal since moved asks for a search at its end, early on its last stretch. Three new tests fail on the old code and pass on the new. `a_goal_moved_within_the_tolerance_is_arrived_at_where_it_is_now` sweeps 96 cases: two arrival distances, the default and a large tolerance, eight directions, two lengths, and moves as the walker sets out, on the last stretch and after arrival. Every tick that gives Arrived is checked to be within the arrival distance, at most one search each. `a_goal_nudged_every_tick_is_arrived_at_where_it_stops` and `an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits` cover the second form: Arrived at the old goal while a search waits. The review's own probe now arrives 0.099 m from the goal, against its 0.908 m: `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/review-probe.log`.",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
@@ -674,7 +674,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "After the review, the check passed on 0b2b7df0d (Mac): `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.11.log`, 5 valley route tests. The keeper's goal now moves once, 7 m south, 4 m past the gate. The overlay draws a badge for each route's next step, from `OverlayGeometry.routes`, a post at each goal and a plate over the gate. The start and the marsh are laid so the stray wades the marsh's body while the keeper skirts it. The tests now measure: at least 7 m of the stray's path more than 2 m inside the marsh, at least 240 ticks of its walk there, and none of the keeper's path in the marsh's box. After the goal move the keeper stood at most 6 ticks with no corner, walked no way back, and was at least 0.5 m nearer the new goal half a second on. The gate stop held 45 ticks, and the walkers end apart. Inspection of the item's seven questions, all Yes: `.orchestrate/evidence/NAVIGATION/WP7/round2/valley/inspect-mac.md`, over T2 stills (`routes-above-700`, `routes-marsh-low-700`, `routes-gate-low-1400`/`1440`, `routes-goal-1665`/`1720`/`2200`, all `*-fixed.png`) and two realtime takes (`routes-walk-start-100-realtime.mp4`, `routes-walk-finish-1350-realtime.mp4`, with contact sheets) in `.orchestrate/evidence/NAVIGATION/WP7/round2/valley/`, with manifests. The captures' binary (sha256 25b92418\u2026) is the one a release build of 0b2b7df0d gives. Views from `python3 scripts/nav_valley_routes.py BINDING OUTPUT --routes`.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
         {
@@ -721,27 +721,13 @@
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Arrived is given outside the arrival distance after a goal moves within the tolerance",
+          "name": "A goal that moves a little every tick makes the route search almost every tick, and the walker stands",
           "item": "WP7.1",
-          "repeat": false
-        },
-        {
-          "name": "The keeper's goal can't be moved in the valley selection, so inspection question 6 can't be answered",
-          "item": "WP7.11",
-          "repeat": false
-        },
-        {
-          "name": "The overlay never shows a route's status, so arrival can't be read",
-          "item": "WP7.11",
-          "repeat": false
-        },
-        {
-          "name": "The stray clips the marsh's corner rather than walking across it",
-          "item": "WP7.11",
+          "different": "The earlier WP7.1 defect (Arrived given outside the arrival distance) is fixed. This is a new one that the fix brought in: once the walker reaches the end of a path whose goal moved within the tolerance, the route searches again, so a goal nudged every tick searches on most ticks, which the item says a move within the tolerance must not do.",
           "repeat": false
         }
       ]
