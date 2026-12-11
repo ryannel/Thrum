@@ -47,6 +47,24 @@ It compiles only `thrum-core`; app packages, native activity/UI, devices and lif
 `THRUM_PYTHON` can select the Python executable. Build products use `target/`, or an explicitly
 owned `CARGO_TARGET_DIR`. `cargo clean` affects that build directory; inspect ownership before cleanup.
 
+**Module build cache.** Orchestrate's `Build output:` line in `ORCHESTRATE.md` names the cache root,
+`.git/orchestrate/build-output` in the main checkout, with one folder per module. In a builder's turn
+(`ORCHESTRATE_ROLE=build` with a module folder set) in a builder worktree, `./dev` makes the checkout's
+`target` a link to `<root>/<MODULE>/target` before it runs any command, so plain `cargo` and every tool that builds
+under `target/` use the cache; `./dev build-cache` does the same by hand. The main checkout, reviewers' and
+planners' turns, merge verification's cache, merged batches and main-branch checks keep a plain `target/`. One
+checkout owns a module's cache. The next run's new worktree takes it over: the old checkout's link goes, and only
+registry and Git dependency output stays, because Cargo would run another checkout's workspace output as fresh.
+So a new worktree reuses the third-party build and compiles the workspace crates once; a turn in the same
+worktree reuses everything. A held Cargo lock or a running program from the cache refuses a takeover, and that
+checkout builds in its own `target/`. Each cache is capped at 24 GiB, trimmed by whole output folders, least
+recently built first, and a cache unused for 48 hours goes when another module attaches; under 30 GB free, idle
+caches of other modules go oldest first. `./dev build-cache report` lists the caches, their owners and output
+folders, and `./dev build-cache release` gives up this checkout's link until its next `./dev`. To clear a module, delete
+`<root>/<MODULE>` while none of its builders runs; the next attach starts cold. To turn the cache off, set the
+`Build output:` line to `none` and fast-forward the main checkout; attached worktrees keep their links until
+released or removed.
+
 From an engine checkout, run `python3 scripts/game_rules.py /path/to/game` to check an external game's
 portable rule sources. The command builds the rules in isolation and reports a conflicting root declaration
 or a profile violation at its source line.

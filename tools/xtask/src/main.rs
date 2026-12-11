@@ -1177,6 +1177,7 @@ const HELP: &[&str] = &[
     "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
     "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required; the main-branch check long-tests runs it",
     "  check-docs             Links, metadata, design hashes and crate policy",
+    "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
     "  check-web              Lint/compile the V1 game and starter for wasm32-unknown-unknown",
     "  check-mobile-core      Compile the portable core for ARM64 iOS, iOS simulator and Android",
     "  fmt                    Apply rustfmt",

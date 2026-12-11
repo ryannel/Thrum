@@ -13,6 +13,7 @@ import tempfile
 import tomllib
 
 import verification_admission
+import module_build_cache
 import merge_check_archive
 
 
@@ -142,6 +143,8 @@ def ignored_output(root, common, path):
     full = root / path
     if path.parts[0] in ("target", "tmp") and not (root / path.parts[0]).is_symlink():
         return True
+    if path == Path("target") and module_build_cache.attached(root):
+        return True  # The checkout's link to its module build cache: build output too.
     if "__pycache__" in path.parts and not full.is_symlink():
         return True
     return (path == Path(".orchestrate/evidence") and full.is_symlink()

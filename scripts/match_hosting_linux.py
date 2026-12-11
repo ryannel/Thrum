@@ -205,8 +205,7 @@ def assemble(image, scratch, package, evidence):
 
 
 def mac_build(scratch):
-    base = Path(os.environ.get("ORCHESTRATE_BUILD_OUTPUT", ROOT / "target")).resolve()
-    target = base / "match-hosting-wp2"
+    target = ROOT / "target" / "match-hosting-wp2"
     rustc = output("rustup", "which", "--toolchain", "stable", "rustc")
     env = os.environ | {"RUSTC": rustc}
     cargo = [*CARGO, "build", "--locked", "--offline", "--release", "--target-dir", target,

@@ -28,6 +28,7 @@ and `build` commands with the project settings below.
 - **Claude reviewer:** high  *(loop: owner, 10 Nov 2026; Opus 5.5; used only when a review is sent to Claude by hand)*
 - **Codex sandbox:** danger-full-access  *(owner, 14 Nov 2026: agents get full access; the Mac stays unlocked)*
 - **Writable roots:** ~/.cargo  *(loop)*
+- **Build output:** .git/orchestrate/build-output  *(loop: GATE-TIME WP34; a builder's `./dev` links its checkout's `target` to its module's folder, see CONTRIBUTING.md)*
 
 ## Starting from a clean clone
 `./dev help` lists the commands; `./dev check` builds and tests the workspace. Builders work in their own worktree on

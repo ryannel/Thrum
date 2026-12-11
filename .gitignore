@@ -1,5 +1,7 @@
 # Rust build products. Keep Cargo.lock for reproducible engine builds.
 **/target/
+# A builder checkout's link to its module build cache (scripts/module_build_cache.py).
+/target
 *.profraw
 *.profdata
 

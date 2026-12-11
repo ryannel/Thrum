@@ -62,6 +62,13 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
+        "test_module_build_cache.py",
+        Inputs {
+            paths: &["dev", ".gitignore"],
+            packages: &[],
+        },
+    ),
+    (
         "test_merge_verify.py",
         Inputs {
             paths: &[".config/nextest.toml"],
