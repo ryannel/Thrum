@@ -49,6 +49,10 @@ fn serial(jobs: &mut [BuildJob], run: &(dyn Fn(&mut BuildJob) + Sync)) {
     jobs.iter_mut().for_each(run);
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test builds on threads to prove the results do not depend on them"
+)]
 fn threaded(jobs: &mut [BuildJob], run: &(dyn Fn(&mut BuildJob) + Sync)) {
     let chunk = jobs.len().div_ceil(4).max(1);
     std::thread::scope(|scope| {
@@ -82,10 +86,10 @@ fn run(fixed: &FixedLevel, mut options: Run<'_>) -> (Record, usize) {
             spent <= credit + ALLOWANCE,
             "tick {tick}: spent {spent} of {credit} + allowance"
         );
-        if !mesh.state().queue().is_empty() {
-            assert_eq!(report.credit, credit + ALLOWANCE - spent, "tick {tick}");
-        } else {
+        if mesh.state().queue().is_empty() {
             assert_eq!(report.credit, 0, "an empty queue keeps no credit");
+        } else {
+            assert_eq!(report.credit, credit + ALLOWANCE - spent, "tick {tick}");
         }
         credit = report.credit;
         for (coord, cost) in &report.admitted {
@@ -146,7 +150,7 @@ fn every_run_admits_the_same_tiles_on_the_same_ticks_at_the_same_cost() {
         cold.tiles.len()
     );
     assert!(cold_built > 0);
-    assert!(!warm.is_empty());
+    assert_ne!(warm.len(), 0);
     let (warmed, warm_built) = run(
         &fixed,
         Run {
@@ -260,7 +264,7 @@ fn a_dropped_tile_is_rebuilt_to_the_same_bytes_on_return() {
     for tile in mesh.tiles() {
         first.insert(tile.coord, (tile.digest(), mesh.generation(tile.coord)));
     }
-    assert!(!first.is_empty());
+    assert_ne!(first.len(), 0);
     let report = mesh.step(level, &[away], rule);
     for coord in first.keys() {
         assert!(
@@ -304,7 +308,7 @@ fn a_tile_within_the_margin_is_kept() {
     let held: Vec<[i32; 2]> = mesh.state().slots().map(|(c, _)| c).collect();
     // Four units on, every held tile is within the radius plus the margin.
     let report = mesh.step(level, &[at(8)], rule);
-    assert!(report.dropped.is_empty());
+    assert_eq!(report.dropped.len(), 0);
     for coord in held {
         assert!(mesh.state().slot(coord).is_some());
     }
@@ -317,7 +321,7 @@ fn a_small_level_builds_every_tile_before_its_first_tick() {
     let mesh = NavMesh::build_whole(level, walker(), &mut TileBuilder::default());
     let tiles = level_tiles(level, &walker());
     assert!(tiles.len() >= 6);
-    assert!(mesh.state().queue().is_empty());
+    assert_eq!(mesh.state().queue().len(), 0);
     for coord in tiles {
         assert_eq!(
             mesh.state().slot(coord).map(|s| s.status),
@@ -350,7 +354,11 @@ fn the_nav_state_round_trips_and_a_restore_readies_the_same_tiles() {
         mesh.step(level, &[interest(tick)], demand());
         mesh.ready(level, &NoStore, serial);
         if tick >= 10 {
-            later.push(mesh.tiles().map(|t| t.digest()).collect::<Vec<_>>());
+            later.push(
+                mesh.tiles()
+                    .map(thrum_nav::NavTile::digest)
+                    .collect::<Vec<_>>(),
+            );
         }
     }
     let saved = saved.expect("saved");
@@ -364,7 +372,7 @@ fn the_nav_state_round_trips_and_a_restore_readies_the_same_tiles() {
     for (index, tick) in (10..30).enumerate() {
         mesh.step(level, &[interest(tick)], demand());
         mesh.ready(level, &NoStore, serial);
-        let digests: Vec<u64> = mesh.tiles().map(|t| t.digest()).collect();
+        let digests: Vec<u64> = mesh.tiles().map(thrum_nav::NavTile::digest).collect();
         assert_eq!(digests, later[index], "tick {tick} after the restore");
     }
 }

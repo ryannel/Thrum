@@ -32,11 +32,11 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
     // One changed tile waits in the queue, and the range reaches one tile
     // beyond the level, which is absent.
     let changed = mesh.level_changed(v(n(20), n(0), n(6)), v(n(20), n(1), n(6)));
-    assert!(!changed.is_empty());
+    assert_ne!(changed.len(), 0);
     let (west, east) = (query_points()[0].1, query_points()[2].1);
     let path = mesh.path(west, east, 100_000);
     let state = mesh.state().clone();
-    let digests: Vec<u64> = mesh.tiles().map(|t| t.digest()).collect();
+    let digests: Vec<u64> = mesh.tiles().map(thrum_nav::NavTile::digest).collect();
     let range_high = [high[0] + 1, high[1]];
     let geometry = mesh.overlay(low, range_high, path.as_ref());
     assert_eq!(
@@ -45,7 +45,9 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
         "reading the overlay changes no nav state"
     );
     assert_eq!(
-        mesh.tiles().map(|t| t.digest()).collect::<Vec<_>>(),
+        mesh.tiles()
+            .map(thrum_nav::NavTile::digest)
+            .collect::<Vec<_>>(),
         digests
     );
 
@@ -87,7 +89,7 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
         }
     }
     assert!(geometry.portals.len() >= both_ways.len());
-    assert!(!geometry.portals.is_empty());
+    assert_ne!(geometry.portals.len(), 0);
 
     // Every tile of the range with its state.
     let count = usize::try_from((range_high[0] - low[0] + 1) * (range_high[1] - low[1] + 1))
@@ -114,6 +116,6 @@ fn the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path() {
     // The corners of the path asked for.
     let path = path.expect("a path");
     assert_eq!(geometry.path, path.corners);
-    assert!(mesh.overlay(low, high, None).path.is_empty());
+    assert_eq!(mesh.overlay(low, high, None).path.len(), 0);
     mesh.build_pending(level, &mut TileBuilder::default());
 }
