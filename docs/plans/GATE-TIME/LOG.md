@@ -601,3 +601,19 @@
   `scripts/match_hosting_linux.py` under `target/`, and WP34.1(7) fails any other tracked reader. Also taken:
   a builder's turn in the main checkout does not attach.
   [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-wp34.md).
+- 2026-12-11 WP34 built (Claude Opus 5.5). `scripts/module_build_cache.py` makes a builder turn's `target` a link
+  to its module's folder under the `Build output:` root, set in `ORCHESTRATE.md` as `.git/orchestrate/build-output`.
+  `./dev` attaches on start, and `./dev build-cache attach|report|release` does it by hand. A takeover removes the
+  old owner's link and keeps only units whose dep-info names registry or Git sources. Merge verification counts
+  the owner's link as build output, `match_hosting_linux.py` builds under `target/`, and xtask's child commands
+  drop `CARGO_MANIFEST_DIR`, which made ring rerun in every new worktree. The owner record keeps recent
+  owners, because a dependency's dep-info names its OUT_DIR file under the link of whichever checkout built it.
+  Verified: the suite (11 tests, real Cargo) passes. `check-all` passes through the link, and the four named
+  outputs each land in the cache from their own command. Takeover runs of `./dev check` pass, merge verification
+  admits an attached worktree, and a takeover recompiles only workspace packages plus `wgpu` and
+  `wgpu-core-deps-apple`, which depend on the vendored path crates.
+  Judged, not measured over time: the 24 GiB cap is too close. One `./dev check` holds about 21 GB, and a fallback
+  check under merge verification's settings adds about 9 GB, which made whole-folder trimming empty the cache
+  once. About 40 GiB is advised. Sibling builder worktrees still fall back from the merge cache because of the
+  main checkout's inherited `.cargo/config.toml`, as before WP34.
+  [Record](../../../.orchestrate/evidence/GATE-TIME/WP34/record.md).

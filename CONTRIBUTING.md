@@ -61,7 +61,8 @@ checkout builds in its own `target/`. Each cache is capped at 24 GiB, trimmed by
 recently built first, and a cache unused for 48 hours goes when another module attaches; under 30 GB free, idle
 caches of other modules go oldest first. `./dev build-cache report` lists the caches, their owners and output
 folders, and `./dev build-cache release` gives up this checkout's link until its next `./dev`. To clear a module, delete
-`<root>/<MODULE>` while none of its builders runs; the next attach starts cold. To turn the cache off, set the
+`<root>/<MODULE>` while none of its builders runs; the next attach starts cold, and an attached worktree's
+link leads nowhere until its next `./dev`. To turn the cache off, set the
 `Build output:` line to `none` and fast-forward the main checkout; attached worktrees keep their links until
 released or removed.
 
