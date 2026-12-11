@@ -613,7 +613,57 @@
     },
     "WP7": {
       "definitions": "f5b84009a62c1a436296a3b0750885087a13ae8960f37e0393b76a97bb9cb641",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "eba24d9a1653de09b3c607ccadd51b90549dc843",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP7-review.md",
+          "items": {
+            "WP7.1": "fail",
+            "WP7.2": "fail",
+            "WP7.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Metal ground kit patch reads as sparse scrub on bare soil, not a conifer forest floor",
+              "item": "WP7.1",
+              "repeat": false
+            },
+            {
+              "name": "Metal granite outcrop cut face smears into horizontal streaks",
+              "item": "WP7.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome ground kit patch reads as sparse scrub on bare soil, not a conifer forest floor",
+              "item": "WP7.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome granite outcrop cut face smears into horizontal streaks",
+              "item": "WP7.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails. The kit is real, cleared and restores strictly (WP7.3 passes), but the audition patch it draws does not read as a Red Dead Redemption 2 forest floor on either target. At walking distance the needle litter reads as smooth bare brown earth with plants standing apart on it like a sparse scrub, and the granite outcrop's vertical cut face smears into horizontal streaks. The builder's own four fresh-eyes reviews rejected the bar in every round, and the round-11 patch it passed on was never re-reviewed; I agree with those rejections.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 118252,
+            "cached": 4842542,
+            "output": 23116,
+            "cost_usd": 2.376396,
+            "turns": 1
+          },
+          "at": "2026-12-11T05:42:13Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
