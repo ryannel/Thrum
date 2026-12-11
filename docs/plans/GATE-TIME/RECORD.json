@@ -3593,7 +3593,43 @@
     },
     "WP34": {
       "definitions": "307542f7577c0ee0aa27e4d6ee3166412ca68b8002e86f3a2d636c5dd9a76f4e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "1dc219290d3a504ff371370ccd4b976106cb82e5",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "items": {
+            "WP34.1": "pass",
+            "WP34.2": "pass",
+            "WP34.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Takeover Compiling list holds registry dependents of vendored wgpu crates",
+              "item": "WP34.3",
+              "planner": "The item requires no registry package on the takeover run's Compiling lines, but wgpu and wgpu-core-deps-apple are registry packages that depend on wgpu-core and wgpu-hal, which Cargo.toml patches to path packages under vendor/. The design forbids passing any path package's output between checkouts, and Cargo rebuilds a dependent whenever its dependency is rebuilt, so no implementation that keeps the design can meet the line. Only a planner can restate it, for example: no registry or Git package except those that depend on a path package.",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL, and the fault is in the item wording, not the build. The module build cache is safe and does what the design asks: the suite (rerun here) passes with real Cargo, and my own takeover probe in this repository found Cargo recompiling only workspace packages plus the four wgpu crates. WP34.3 fails because it says a takeover compiles no registry package. `wgpu` and `wgpu-core-deps-apple` are registry packages built on the vendored path crates, so Cargo must rebuild them, and only a planner can restate the line. Separately, the 24 GiB cap needs the lead's attention now (Suggestion 1).",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 139582,
+            "cached": 4328277,
+            "output": 39375,
+            "cost_usd": 2.769459,
+            "turns": 1
+          },
+          "at": "2026-12-11T16:07:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fi",
