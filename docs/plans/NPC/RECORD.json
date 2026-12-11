@@ -149,7 +149,47 @@
     },
     "WP2": {
       "definitions": "5115b8ae0fbd79ba6073225068a5a86b005358d50860322a57d39ca3763001ad",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "63ff689b755f3c5478c8e33e5db3222432dba259",
+          "review": ".orchestrate/evidence/NPC/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Two bodies meeting head on in a corridor exactly two bodies wide stop face to face and never pass; the test widened the corridor to 2.2",
+              "item": "WP2.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails on one item. Avoidance, layers, the reference crowd and its digests on the Mac and in Chrome, the cost record, and paces and priority all hold up when I run them and probe them. But WP2.2 asks that two bodies meeting head on in a corridor two bodies wide pass each other. In a corridor exactly 2.0 wide (radius 0.5) the kernel stops the pair face to face for good. The test passes only because it widened the corridor to 2.2. A corridor 2.002 wide already passes, so the kernel handles only the exact contact case wrongly.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 133026,
+            "cached": 3386926,
+            "output": 26967,
+            "cost_usd": 2.280661,
+            "turns": 1
+          },
+          "at": "2026-12-11T06:47:26Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
