@@ -114,7 +114,7 @@ def masks(x, z):
     slab = smoothstep(.75, .5, sd)
     trunk_r = np.hypot(x-TRUNK[0], z-TRUNK[2])
     # Moss colonies with ragged fringes: fine noise breaks the colony outline.
-    moss = smoothstep(.47, .6, fbm(x, z, 2.2, SEED+3)+.22*(fbm(x, z, .14, SEED+5)-.5))
+    moss = smoothstep(.40, .55, fbm(x, z, 2.2, SEED+3)+.22*(fbm(x, z, .14, SEED+5)-.5))
     moss = np.maximum(moss, smoothstep(1.4, .5, trunk_r))
     moss = np.maximum(moss, .9*smoothstep(-1.2, -.2, face)*smoothstep(.2, -.2, face)*near_face)
     # Moss creeps from the litter over the slab's rim.
@@ -376,8 +376,8 @@ RELIEF = 1.6
 GAIN = {'moss': 2.2}  # moss cushions: the scan's normals deepened further than the litter's
 SCALE = {'spruce-seedling': (1.3, 2.0)}  # seedlings of a few years, knee-high at most
 DENSITY = {  # plants a square metre where the form's materials are fully present
-    'hair-grass': 5.0, 'woodrush': 2.0, 'fescue': 10.0, 'wood-sorrel': 8.0, 'bilberry': 4.0,
-    'spruce-seedling': .4, 'twig-cone-litter': 3.0,
+    'hair-grass': 2.0, 'woodrush': 1.0, 'fescue': 3.0, 'wood-sorrel': 9.0, 'bilberry': 5.5,
+    'spruce-seedling': .4, 'twig-cone-litter': 1.5,
 }
 
 
@@ -423,7 +423,7 @@ def plant(cover, output_seed):
         clear = (np.hypot(x-TRUNK[0], z-TRUNK[2]) > .45)&~((face < .15)&(np.abs(along) < 1.9))
         for tx, _, tz, *_ in context_trees():
             clear &= np.hypot(x-tx, z-tz) > .5
-        clear &= w[3]/total < .25
+        clear &= w[3]/total < .08  # nothing on the runnel's cobbles, cones included
         clear &= w[4]/total < .08  # nothing roots in the bare granite slab
         keep = rng.uniform(0, 1, count) < np.clip(home, 0, 1)*cluster*(1/1.8)*2.2
         keep &= clear
