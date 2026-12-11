@@ -124,6 +124,16 @@ and follow the core-only and shared sea edits through the ordinary builder workf
 
 Route confirmed incidents through the lead. Use the existing archives for the four-day follow-up.
 
+## WP35 A merge's check passes on a Mac loaded by compilers: tests that are fast alone are no longer stopped for the time the load took
+
+Build first, before WP34: the test command fails about two runs in five on the loaded Mac until this lands.
+Read [the design](DESIGN.md#thread-pools-and-retries-when-the-mac-has-more-work-than-processors), which holds
+the 11 December measurements. The width of one and the thirty-second stop are settled; how the runner passes
+the width, the measure of a busy Mac and its threshold are yours. Once the river cases run one thread wide
+their weight of four reserves capacity they no longer use, so lower it if the replay shows the check gains by
+it, in both profiles together. `test_exact_baselines.CaptureTiers.test_legacy_capture_cleanup` missed its
+15-second wait once in 17 logged runs that day; it is `BASELINE-GUARD`'s suite and is not part of this.
+
 ## WP34 A builder run reuses its module's build cache, and each module's build output stays under a fixed size
 
 Build first. Read [the design](DESIGN.md#module-build-cache-for-builder-checkouts): the link, the one owner and

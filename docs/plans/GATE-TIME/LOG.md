@@ -613,6 +613,13 @@
   `cargo metadata`, a path package or a package that depends on one, and its record line reads "against the
   cap". Left with the lead: the 24 GiB cap.
   [Detail](../../../.orchestrate/evidence/GATE-TIME/WP34-diagnosis.md).
+- 2026-12-11 Planner, main branch failing its test command at `efefc00c9d70` (check-failure 722a0ac8b974ee3e): no commit
+  broke it. 16 of the day's 38 logged runs failed on tests stopped at ten seconds twice that take one to five seconds alone, with the
+  load average 13 to 109 on 14 processors, mostly compilers. Default-width Rayon pools take ten times their
+  processor time when the Mac has more work than processors (the gauge case: 14 to 25 s at 14 threads, 10 s at
+  4, 1.7 s at 1, measured at load 40), and WP17's thirty-second retry does not count compiler load. Added WP35
+  before WP34: `./dev check` runs tests one pool thread wide, and a retry on a measurably busy Mac may run to
+  thirty seconds. `test_legacy_capture_cleanup` missed a 15 s wait once in 17 runs; left to `BASELINE-GUARD`.
 - 2026-12-11 WP34 rebuilt against the restated WP34.3 (Claude Opus 5.5). Run 9's `Compiling` list, checked
   against `cargo metadata`: 51 packages, all path packages or their dependents (`wgpu`, `wgpu-core-deps-apple`).
   `release` now says the link returns at the next `./dev`. The cap stays 24 GiB for the lead.

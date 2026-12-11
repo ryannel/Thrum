@@ -11,6 +11,8 @@ window missed: [WP24](#wp24-select-test-data-and-script-suites-by-what-reads-the
 post-WP25 window opens. Revised 4 December after that window missed both bounds.
 [WP26](#wp26-overlap-the-workspace-test-build-and-test-execution) qualifies a change to the test runner
 before the post-WP26 window opens. The [7 December GPU-free merge decision](#gpu-free-merge-check) sets the next change to these tiers.
+Revised 11 December after the merge's check failed about two runs in five on a Mac loaded by compilers:
+[WP35](#thread-pools-and-retries-when-the-mac-has-more-work-than-processors) goes before WP34.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -916,6 +918,8 @@ observation allows the same attempt to continue up to thirty seconds total, even
 after dispatch or has since finished. Each retry begins with a fresh observation window. The gate's own
 workers, an idle launcher, a compiler and observations from earlier cases do not qualify. A clean first
 pass finishes without querying other processes, taking a lock or starting another run.
+From WP35 a second observation qualifies as well, more runnable work than the Mac has processors, whoever runs
+it: [the rule](#thread-pools-and-retries-when-the-mac-has-more-work-than-processors).
 
 The dispatched command must allow the live deadline to take effect. For example, the runner can launch the
 exact case with WP14's thirty-second profile and stop the running test at ten seconds if it has observed
@@ -1634,6 +1638,59 @@ worktree reuses the output of registry and Git packages that depend on no path p
 packages and their dependents once. Path packages cannot pass between paths safely, and sccache keys them by
 path for the same reason.
 
+## Thread pools and retries when the Mac has more work than processors
+
+On 11 December 16 of the 38 runs of the configured command whose logs were kept (10:29 to 17:40) failed on
+a test stopped at ten seconds twice, each a test that passes alone in one to five seconds. The one-minute load average at each run's start was 13 to 109 on
+14 processors, most of it compilers: builders' builds, main-branch checks and the check's own overlapped
+build. No commit caused it. `thrum-river-model` last changed on 30 November, and the same cases passed and
+failed on one commit as the load moved. Two things turn that load into failures, and WP35 changes both.
+
+**A default thread pool is as wide as the machine.** A river solve builds a Rayon pool of the default width, 14
+threads here, and joins it once for every step of its march. With more runnable threads than processors, each
+join waits for workers the scheduler has not run yet. Measured on this Mac at a load average of about 40, the
+same binary and case each time (`gauge::the_waterline_moves_at_most_a_cell_for_each_centimetre_of_gauge`, about
+1.4 s of processor time at every width):
+
+| `RAYON_NUM_THREADS` | Wall time of four runs |
+|---|---|
+| unset (14) | 14.3 s, 15.5 s, 21.2 s, 25.0 s |
+| 4 | 9.9 s, 10.0 s, 10.4 s, 11.4 s |
+| 1 | 1.65 s, 1.66 s, 1.70 s, 1.93 s |
+
+`closed_forms::a_fast_flow_with_friction_holds_its_made_depth_and_converges` took 1.0 s to 13.3 s unset and
+0.8 s at four and at one. The declared weight of four reserves capacity inside the check and does nothing about
+load outside it, and a pool of four still ran at the limit.
+
+From WP35, `./dev check` starts every test process with Rayon's default width set to one, from a builder's
+checkout and as the merge's check, on the first pass and on the serial retry. A test that proves a route
+across threads asks for its width itself and declares that weight, as `v1-game`'s forced mover route and
+`match-proof`'s pools of four already do. The packages that use Rayon are `thrum-cook`, `thrum-core`,
+`thrum-river-model`, `match-proof` and `v1-game`; WP35 finds each of their tests in the merge tier that relied
+on the default width to reach a many-thread route and gives it its own width. `./dev check-all`,
+`./dev long-tests` and `./dev gpu-tests` keep the machine's width, so the default pool is still exercised on
+main after each merge. The tests that size plain threads from the processor count (`thrum-water-model`'s cut,
+`thrum-core`'s scoped workers) are not changed by this and rely on the retry below.
+
+**The serial retry counts only another run's tests as load.** WP17 lets a retry run to thirty seconds when
+another run was seen executing a test, and says a compiler does not qualify. Today's load was compilers. The
+`match-proof` steady case takes 1.8 s alone with about 3 s of processor time on two threads, and
+`thrum-rain-model`'s conformance case is one busy thread; both were stopped at ten seconds on the retry in
+runs where they later passed in 6.5 s and 9.0 s, and retries that were allowed thirty seconds passed at 11.7 s
+to 20.8 s.
+
+From WP35 a retry still running at ten seconds also continues to thirty when, during its first ten seconds,
+the runner measured more runnable work than the Mac has processors, whatever runs it: a compiler, another
+checkout's build, the check's own overlapped build or another run's tests. The builder chooses the measure and
+its threshold from the 11 December logs and a quiet control, and the retry's report records the value that
+allowed the longer limit. WP17's own observation still qualifies. Everything else stands: the ten-second first
+pass, one exact retry, a stop at thirty seconds in every case, failure on an assertion or a second timeout,
+and a first pass that passes clean without measuring anything. A quiet Mac keeps the ten-second retry, so a
+test that is slow alone still fails, and the check's closing lines still name every pass above ten seconds.
+
+Proof is a fast fixture that supplies the clock and both observations, and one loaded replay on the Mac of the
+cases that failed on 11 December, with a quiet control.
+
 ## Interfaces
 
 | Interface | For |
@@ -1648,6 +1705,7 @@ path for the same reason.
 | The check's closing lines, from WP8 and WP12: the time of each step, the ten slowest tests, the summed time of the tests and of the GPU tests. Reports, never a gate | The lead and every builder, and WP5's record |
 | The orchestrate test command, from WP15: `THRUM_MERGE_VERIFY=1 ./dev check`, with a bounded local Cargo cache for equivalent committed inputs and the ordinary check verdict in the caller's worktree otherwise. Pre-M15 launchers run their ordinary `./dev check`. | Orchestrate singleton and batch verification, builder checks, broken-main diagnosis, `REPO-RULES`, the lead who manages free disk, and WP5's record |
 | One test binary a package, from WP11: a test file under a package's `tests/` folder is a module of the package's `it` target, and runs as `cargo test -p <package> --test it <file>::`. The repository guards fail a file there that no target compiles. A file is a target of its own only while something [mechanism 10](#one-test-binary-a-package) lists holds it | Every module that adds a test file, and every planner who writes a check that runs one |
+| The check's thread width and busy retry, from WP35: `./dev check` runs each test with Rayon's default pool one thread wide, and a serial retry may run to thirty seconds when the Mac was measured with more runnable work than processors ([design](#thread-pools-and-retries-when-the-mac-has-more-work-than-processors)) | Every module with a test that uses a thread pool: one that proves a many-thread route asks for its width itself and declares that weight |
 | The module build cache: in a builder's turn the checkout's `target` is a link to the module's folder under the settings' `Build output:` root. One checkout owns it at a time, workspace-package output never passes between checkouts, and the cap and idle removal bound it. Only the build-cache helper reads `ORCHESTRATE_BUILD_OUTPUT` ([design](#module-build-cache-for-builder-checkouts)) | Every builder, and any module whose tool builds under `target/`. A tool builds under its checkout's `target/` and never under the variable. A tool that needs a real directory at `target`, or resolves the link and walks out of it, is repaired by its owner. The lead sets the settings line and may delete a module's folder while that module has no builder |
 
 ## Whose code this is built in
@@ -1708,6 +1766,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP31 | `crates/thrum-render/tests/extract.rs`, `wgsl_records.rs` beside it, their existing test support, and affected test-selection edges in xtask | WP30 | Exercise C02/C07 and the renderer's host/shader ABI through existing APIs |
 | WP32 | `dev`, xtask check scheduling, admission, selection and reports, their verification fixtures, test-kit device admission, check/guard scripts and their selectors, the WP18 collector and window tests, and the proof rules and contributor guide | WP31 | WP27 checkout and capacity rules apply. Change device-running script dispatch at the tier boundary |
 | WP33 | Tier metadata, affected case annotations and main-tier list, local reproducers and fixtures, merge archive/window reader and tests, incident and measurement records in the evidence folder | WP32 | The lead assigns repair packages to the owning modules |
+| WP35 | The check's test runner, its retry policy, reports, help and tests in `tools/xtask/src/`; the retry and weight comments and weights in `.config/nextest.toml`; the timeout guidance in `ORCHESTRATE.md` and `CONTRIBUTING.md`; a test's own pool width in `thrum-cook`, `thrum-core`, `thrum-river-model`, `match-proof` or `v1-game` where it relied on the default; the replay record in the working folder | Nothing; built before WP34 | `.config/nextest.toml` is a shared input, so this landing's own check runs the whole workspace. A test keeps its assertions: only the width it asks for changes. `RIVERS`, `GAME-SDK` and `COOK` builders see no change to their crates' code |
 | WP34 | `dev` and a new build-cache helper with its suite under `scripts/`, the named command and help text in `tools/xtask/src/` if it is given there, the ignore rule for the link in `.gitignore`, the `Build output:` line in `ORCHESTRATE.md`, the build-products paragraph of `CONTRIBUTING.md`, `MATCH-HOSTING`'s `scripts/match_hosting_linux.py` where it chooses its Mac build folder, and any tool that fails through the link, where it resolves the path | Nothing. It is first in the queue | `dev` and `tools/xtask` are shared inputs, so this landing's own check runs the whole workspace. Merge verification, the main-branch checks and `scripts/merge_verify.py` keep their target directories and admission rules. The lead fast-forwards the main checkout after the settings line lands, and removes old worktrees' plain `target/` folders as before |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
