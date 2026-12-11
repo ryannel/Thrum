@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/FOREST-ASSETS/design-review.md",
-    "commit": "c96b55bb4e7577d2db0bcb34cef11a02dae13b4f",
-    "hash": "45c0cb1309a267064aaa733fd6f99f709cd179d08802aefb4f9f8095f101cccd",
+    "commit": "371bfa9489d571ddef3869f82ba0ba056f9023b8",
+    "hash": "1a784d576fa51c35afeded8b8afdd031ac82b3a693d11883a3143671e05cd38a",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,13 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 40693,
-      "cached": 214549,
-      "output": 5327,
-      "cost_usd": 0.474946,
+      "input": 36487,
+      "cached": 246485,
+      "output": 3174,
+      "cost_usd": 0.404617,
       "turns": 1
     },
-    "at": "2026-12-11T19:29:07Z"
+    "at": "2026-12-11T23:33:22Z"
   },
   "work_packages": {
     "WP1": {
@@ -951,6 +951,29 @@
         "turns": 1
       },
       "at": "2026-12-10T22:36:46Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/FOREST-ASSETS/design-review-4.md",
+      "commit": "c96b55bb4e7577d2db0bcb34cef11a02dae13b4f",
+      "hash": "45c0cb1309a267064aaa733fd6f99f709cd179d08802aefb4f9f8095f101cccd",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 40693,
+        "cached": 214549,
+        "output": 5327,
+        "cost_usd": 0.474946,
+        "turns": 1
+      },
+      "at": "2026-12-11T19:29:07Z"
     }
   ]
 }
