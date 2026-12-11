@@ -286,6 +286,88 @@ def check_cells(path):
             "chosen": chosen["fraction"], "result": "pass"}
 
 
+COST_TILES = ("open_ground", "post_stand", "boulder_bank")
+COST_STEPS = ("rasterise", "walkable", "erode", "outline", "polygons")
+COST_TILE_FIELDS = ("coord", "admitted_cost", "cells", "step_ms", "total_ms")
+COST_PACES = ("walking", "running")
+COST_WAIT_FIELDS = ("arrived", "ticks", "wait_ticks", "metres_per_tick")
+COST_RANGES = ("short", "middle", "valley_long")
+COST_QUESTION_FIELDS = ("questions", "complete", "visited_total", "visited_mean", "visited_max", "tick_ms")
+COST_QUESTIONS = 2000
+
+
+def cost_run():
+    args = [*CARGO, "build", "--locked", "--offline", "--release", "-p", "v1-game", "--example", "nav_valley_cost"]
+    subprocess.run(args, cwd=ROOT, env=cargo_environment(), check=True)
+    artifact = ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release/examples/nav_valley_cost"
+    load = os.getloadavg()
+    output = subprocess.run([str(artifact)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    run = json.loads(output)
+    run["build"] = {"profile": "release", "artifact_sha256": digest(artifact), "cpu_count": os.cpu_count()}
+    run["machine_load"] = {"loadavg_1_5_15_before": load, "loadavg_1_5_15_after": os.getloadavg()}
+    return run
+
+
+def make_costs(output, quiet):
+    runs = [cost_run(), cost_run()]
+    record = {"source": identity(), "level": "the navigation selection over the valley crop in "
+              "examples/v1-game/tests/fixtures/navigation", "quiet": quiet,
+              "note": "two separate release runs; times are a tripwire, never a gate", "runs": runs}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(record, indent=2) + "\n")
+    return check_costs(output)
+
+
+def check_costs(path):
+    """Fail on a missing row or count, never on a time."""
+    record = json.loads(path.read_text())
+    runs = record.get("runs") or []
+    if len(runs) < 2:
+        raise ValueError(f"the cost record has {len(runs)} runs; it needs two separate release runs")
+    for field in ("source",):
+        if not record.get(field):
+            raise ValueError(f"the cost record has no {field}")
+    for number, run in enumerate(runs, 1):
+        label = f"run {number}"
+        for field in ("build", "machine_load"):
+            if not run.get(field):
+                raise ValueError(f"{label} has no {field}")
+        if run["build"].get("profile") != "release":
+            raise ValueError(f"{label} is not a release build")
+        tiles = {row.get("tile"): row for row in run.get("tiles") or []}
+        for name in COST_TILES:
+            row = tiles.get(name)
+            if row is None:
+                raise ValueError(f"{label} has no {name} tile")
+            missing = [field for field in COST_TILE_FIELDS if field not in row]
+            missing += [f"step_ms.{step}" for step in COST_STEPS if step not in (row.get("step_ms") or {})]
+            if missing:
+                raise ValueError(f"{label} {name} lacks {missing}")
+        if not isinstance(run.get("allowance"), int) or run["allowance"] <= 0:
+            raise ValueError(f"{label} names no allowance")
+        waits = {row.get("pace"): row for row in run.get("waits") or []}
+        for pace in COST_PACES:
+            row = waits.get(pace)
+            if row is None:
+                raise ValueError(f"{label} has no wait row at {pace} pace")
+            missing = [field for field in COST_WAIT_FIELDS if field not in row]
+            if missing:
+                raise ValueError(f"{label} {pace} lacks {missing}")
+            if not row["arrived"]:
+                raise ValueError(f"{label}: the walker at {pace} pace did not arrive")
+        questions = {row.get("range"): row for row in run.get("questions") or []}
+        for name in COST_RANGES:
+            row = questions.get(name)
+            if row is None:
+                raise ValueError(f"{label} has no {name} path questions")
+            missing = [field for field in COST_QUESTION_FIELDS if field not in row]
+            if missing:
+                raise ValueError(f"{label} {name} lacks {missing}")
+            if row["questions"] != COST_QUESTIONS:
+                raise ValueError(f"{label} {name} asked {row['questions']} questions, not {COST_QUESTIONS}")
+    return {"record": str(path), "runs": len(runs), "result": "pass"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -296,6 +378,11 @@ def main():
     trek_parser = commands.add_parser("trek", help="compare a target's trek with the retained digests")
     trek_parser.add_argument("--target", required=True, choices=TARGETS)
     trek_parser.add_argument("--reference", default=TREK_RETAINED, type=Path)
+    costs = commands.add_parser("costs", help="make or check the navigation selection's cost record")
+    costs_mode = costs.add_mutually_exclusive_group(required=True)
+    costs_mode.add_argument("--output", type=Path, help="run two release runs and write the record")
+    costs_mode.add_argument("--check", type=Path, help="check a record for every row and count")
+    costs.add_argument("--quiet", action="store_true", help="the runs were taken under lock quiet")
     cells = commands.add_parser("cells", help="make or check the cell-size comparison")
     mode = cells.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="run the comparison and write the record")
@@ -312,6 +399,8 @@ def main():
             report = retain_trek()
         elif args.command == "trek":
             report = trek(args.target, args.reference)
+        elif args.command == "costs":
+            report = make_costs(args.output, args.quiet) if args.output else check_costs(args.check)
         elif args.output:
             if not args.why:
                 parser.error("--output needs --why")

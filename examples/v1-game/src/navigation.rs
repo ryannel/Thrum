@@ -8,7 +8,7 @@
 
 use thrum_core::profile::Number;
 use thrum_nav::{NavAgent, NavBox, NavLevel};
-use thrum_sim3d::{FixedLevel, Piece, PieceBuilder, Vector3};
+use thrum_sim3d::{FixedLevel, Heightfield, Piece, PieceBuilder, Vector3};
 
 use crate::{BankBoulder, RiverDepths};
 
@@ -65,6 +65,112 @@ impl SolidBox {
         builder
             .solid_box(0, self.center, self.half_edges)
             .map_err(|error| format!("navigation selection box refused: {error:?}"))
+    }
+}
+
+/// The valley's crop round the walk, as `tests/fixtures/navigation/` holds it.
+pub struct ValleyCrop {
+    /// The cropped heightfield packet.
+    pub ground: Vec<u8>,
+    /// The bank boulders.
+    pub boulders: Vec<BankBoulder>,
+    /// The solved river's depth over the crop.
+    pub depths: RiverDepths,
+}
+
+impl ValleyCrop {
+    /// Read a crop folder.
+    ///
+    /// # Errors
+    /// Reports a missing or malformed file.
+    pub fn read(folder: &std::path::Path) -> Result<Self, NavValleyError> {
+        let fail =
+            |what: &str, error: &dyn std::fmt::Display| format!("valley crop {what}: {error}");
+        let ground = std::fs::read(folder.join("ground.bin")).map_err(|e| fail("ground", &e))?;
+        let text =
+            std::fs::read_to_string(folder.join("valley.json")).map_err(|e| fail("record", &e))?;
+        let record: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| fail("record", &e))?;
+        let number = |value: &serde_json::Value| -> Result<f64, NavValleyError> {
+            value
+                .as_f64()
+                .ok_or_else(|| "valley crop: a number is missing".to_owned())
+        };
+        #[expect(clippy::cast_possible_truncation, reason = "binary32 placements")]
+        let triple = |value: &serde_json::Value| -> Result<[f32; 3], NavValleyError> {
+            Ok([
+                number(&value[0])? as f32,
+                number(&value[1])? as f32,
+                number(&value[2])? as f32,
+            ])
+        };
+        let mut boulders = Vec::new();
+        for b in record["boulders"]
+            .as_array()
+            .ok_or("valley crop: no boulders")?
+        {
+            #[expect(clippy::cast_possible_truncation, reason = "binary32 placements")]
+            let yaw_degrees = number(&b["yaw_degrees"])? as f32;
+            boulders.push(BankBoulder {
+                translation: triple(&b["translation"])?,
+                yaw_degrees,
+                scale: triple(&b["scale"])?,
+            });
+        }
+        let river = &record["river"];
+        let size = |axis: usize| -> Result<usize, NavValleyError> {
+            river["size"][axis]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .ok_or_else(|| "valley crop: no river size".to_owned())
+        };
+        let size = [size(0)?, size(1)?];
+        let bytes = std::fs::read(folder.join("river.bin")).map_err(|e| fail("river", &e))?;
+        let water: Vec<f32> = bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|w| f32::from_le_bytes(*w))
+            .collect();
+        let count = size[0] * size[1];
+        if water.len() != 2 * count {
+            return Err("valley crop: river.bin is not depth then level for each node".into());
+        }
+        Ok(Self {
+            ground,
+            boulders,
+            depths: RiverDepths {
+                origin: [number(&river["origin"][0])?, number(&river["origin"][1])?],
+                spacing: number(&river["spacing"])?,
+                size,
+                depth: water[..count].to_vec(),
+                level: water[count..].to_vec(),
+            },
+        })
+    }
+
+    /// The heightfield piece of a heightfield packet.
+    ///
+    /// # Errors
+    /// Reports a packet the heightfield refuses.
+    pub fn ground_piece(bytes: &[u8]) -> Result<Piece, NavValleyError> {
+        let field = Heightfield::decode(bytes).map_err(|e| format!("valley crop ground: {e:?}"))?;
+        PieceBuilder::default()
+            .heightfield(0, field)
+            .map_err(|e| format!("valley crop ground: {e:?}"))
+    }
+
+    /// The navigation selection over the crop, for the walker's nav agent.
+    ///
+    /// # Errors
+    /// As [`NavValley::assemble`].
+    pub fn selection(&self) -> Result<NavValley, NavValleyError> {
+        NavValley::assemble(
+            &Self::ground_piece(&self.ground)?,
+            &self.boulders,
+            Some(&self.depths),
+            &walker(),
+        )
     }
 }
 

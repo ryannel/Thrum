@@ -177,7 +177,8 @@ impl NavMesh {
     /// from the goal backwards and uses that as its estimate, so it does not
     /// flood the mesh to get round a lake. The estimate never exceeds the
     /// search's own remaining cost, so it finds as cheap a way as
-    /// [`Self::path`].
+    /// [`Self::path`]. A goal within two tiles across the ground is searched
+    /// as [`Self::path`] searches it.
     pub fn long_path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
         self.path_with(start, goal, limit, true)
     }
@@ -192,7 +193,13 @@ impl NavMesh {
         let from = self.nearest_point(start)?;
         let to = self.nearest_point(goal);
         let target = to.map_or(goal, |point| point.at);
-        let coarse = if long {
+        // The coarse graph is worked out over every usable tile, so a long
+        // search pays for it only where it steers: a goal more than two
+        // tiles away across the ground.
+        let reach = self.agent.tile_size() * Number::from_i32(2);
+        let (dx, dz) = (target.x - from.at.x, target.z - from.at.z);
+        let far = dx * dx + dz * dz > reach * reach;
+        let coarse = if long && far {
             to.and_then(|to| self.coarse(to))
         } else {
             None

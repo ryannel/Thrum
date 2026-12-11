@@ -10,76 +10,18 @@
 use sha2::{Digest, Sha256};
 use thrum_core::profile::Number;
 use thrum_nav::{NavMesh, NavPath, PathOutcome, TileBuilder};
-use thrum_sim3d::{Heightfield, Piece, PieceBuilder, Vector3};
-use v1_game::navigation::{NavValley, SolidBox, walker};
-use v1_game::{BankBoulder, ForestValley, RiverDepths};
+use thrum_sim3d::{Piece, Vector3};
+use v1_game::navigation::{NavValley, SolidBox, ValleyCrop, walker};
+use v1_game::{ForestValley, RiverDepths};
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/navigation");
 
-struct Crop {
-    ground: Vec<u8>,
-    boulders: Vec<BankBoulder>,
-    depths: RiverDepths,
-}
-
-fn floats(bytes: &[u8]) -> Vec<f32> {
-    bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|w| f32::from_le_bytes(*w))
-        .collect()
-}
-
-fn crop() -> Crop {
-    let ground = std::fs::read(format!("{FIXTURE}/ground.bin")).expect("ground crop");
-    let record: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(format!("{FIXTURE}/valley.json")).expect("valley record"),
-    )
-    .expect("valley record json");
-    let triple = |value: &serde_json::Value| -> [f32; 3] {
-        let at = |i: usize| value[i].as_f64().expect("number") as f32;
-        [at(0), at(1), at(2)]
-    };
-    let boulders = record["boulders"]
-        .as_array()
-        .expect("boulders")
-        .iter()
-        .map(|b| BankBoulder {
-            translation: triple(&b["translation"]),
-            yaw_degrees: b["yaw_degrees"].as_f64().expect("yaw") as f32,
-            scale: triple(&b["scale"]),
-        })
-        .collect();
-    let river = &record["river"];
-    let size = [
-        river["size"][0].as_u64().expect("nx") as usize,
-        river["size"][1].as_u64().expect("nz") as usize,
-    ];
-    let water = floats(&std::fs::read(format!("{FIXTURE}/river.bin")).expect("river crop"));
-    let count = size[0] * size[1];
-    assert_eq!(water.len(), 2 * count, "depth then level for each node");
-    let depths = RiverDepths {
-        origin: [
-            river["origin"][0].as_f64().expect("x"),
-            river["origin"][1].as_f64().expect("z"),
-        ],
-        spacing: river["spacing"].as_f64().expect("spacing"),
-        size,
-        depth: water[..count].to_vec(),
-        level: water[count..].to_vec(),
-    };
-    Crop {
-        ground,
-        boulders,
-        depths,
-    }
+fn crop() -> ValleyCrop {
+    ValleyCrop::read(std::path::Path::new(FIXTURE)).expect("valley crop")
 }
 
 fn ground_piece(bytes: &[u8]) -> Piece {
-    PieceBuilder::default()
-        .heightfield(0, Heightfield::decode(bytes).expect("heightfield crop"))
-        .expect("heightfield piece")
+    ValleyCrop::ground_piece(bytes).expect("heightfield piece")
 }
 
 fn selection() -> (NavValley, RiverDepths) {
