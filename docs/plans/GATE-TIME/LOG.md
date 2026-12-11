@@ -634,3 +634,13 @@
   case first time in at most 4.9 s, and the match-proof and rain cases passed on their retries at 13.3–24.5 s with busy
   45.7–50.4 reported. The quiet control passed all eight first time. Not shown: how often a real compiler load
   reaches the threshold. [Record](../../../.orchestrate/evidence/GATE-TIME/WP35/record.md).
+- 2026-12-11 WP34 rebuilt after [review 2](../../../.orchestrate/evidence/GATE-TIME/WP34-review.md) (Claude Opus
+  5.5). Each cache owner now gets an output folder with a fresh name, so a stale link (a cleared and recreated
+  module, a moved worktree) leads nowhere instead of into a later owner's output. Verified: two new suite cases,
+  clear-then-attach and `git worktree move` then takeover, fail on the reviewed helper and pass now. Run 11 was a real
+  takeover from a warm cache: `./dev check` exit 0, and its `Compiling` list was 62 packages, all path packages or
+  `wgpu`/`wgpu-core-deps-apple`. Run 10 compiled registry packages because it built against a cold cache; that it was
+  cold is established, and that the cap trim made it cold is suspected. Seen and left to the lead: the script's
+  `check` gave this worktree a branch-suffixed cache (`GATE-TIME-CFB620C3`), review 2's Suggestion 2.
+  [Record](../../../.orchestrate/evidence/GATE-TIME/WP34/record.md),
+  [stale links](../../../.orchestrate/evidence/GATE-TIME/WP34/stale-links.md).
