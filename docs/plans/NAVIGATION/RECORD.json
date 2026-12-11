@@ -15,6 +15,45 @@
         "by": "plan",
         "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must ",
         "at": "2026-12-09T18:40:27Z"
+      },
+      "ready_for_review": {
+        "commit": "a225b01d9ea416b78a0a15f83134b428a047458f",
+        "checked": "a225b01d9ea416b78a0a15f83134b428a047458f",
+        "at": "2026-12-11T01:35:52Z",
+        "reused": [
+          "WP1.1",
+          "WP1.2",
+          "WP1.3",
+          "WP1.4",
+          "WP1.5",
+          "WP1.6",
+          "WP1.7",
+          "WP1.8",
+          "WP1.9",
+          "WP1.10"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 14087,
+          "cached": 3397019,
+          "output": 6091,
+          "cost_usd": 15.397308,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 14087,
+          "cached": 3397019,
+          "output": 6091,
+          "cost_usd": 15.397308,
+          "turns": 3
+        }
       }
     },
     "WP2": {
