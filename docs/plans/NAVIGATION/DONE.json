@@ -27,7 +27,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^walkable::/)`: 3 pass — all 14 named cases for both nav agents, a mover carried along every walkable path, and a walker following the trek path across hills, round the boulder and up the terrace step. Run record .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
+          "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^walkable::/)`: 3 pass \u2014 all 14 named cases for both nav agents, a mover carried along every walkable path, and a walker following the trek path across hills, round the boulder and up the terrace step. Run record .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
@@ -124,7 +124,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "tmp/nav/profile-check.json: six thrum-nav rows (native, wasm32, ios-sim × dev, release) pass with the profile clippy.toml. Ask: every number is profile Number or whole cells; spans, regions, contours and polygons are Vecs walked by index, BTreeMap/BTreeSet for tiles and the open list (keyed by cost bits then PolyRef); no time, hash map or thread in the crate; results join by tile coordinate; nothing writes a transform (the crate depends on thrum-core and thrum-sim3d only; its tests also dev-depend on the rule package thrum-nav-fixtures, which holds the shared test levels). Copy .orchestrate/evidence/NAVIGATION/WP1/profile-check.json",
+          "evidence": "tmp/nav/profile-check.json: six thrum-nav rows (native, wasm32, ios-sim \u00d7 dev, release) pass with the profile clippy.toml. Ask: every number is profile Number or whole cells; spans, regions, contours and polygons are Vecs walked by index, BTreeMap/BTreeSet for tiles and the open list (keyed by cost bits then PolyRef); no time, hash map or thread in the crate; results join by tile coordinate; nothing writes a transform (the crate depends on thrum-core and thrum-sim3d only; its tests also dev-depend on the rule package thrum-nav-fixtures, which holds the shared test levels). Copy .orchestrate/evidence/NAVIGATION/WP1/profile-check.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
@@ -239,7 +239,7 @@
     {
       "id": "WP2",
       "name": "See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "TERRAIN:WP2"
       ],
