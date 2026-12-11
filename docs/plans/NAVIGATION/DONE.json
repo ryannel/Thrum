@@ -441,7 +441,7 @@
     {
       "id": "WP7",
       "name": "A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Correctness for routes, nav areas, the query filter and nav gates: each answers as the design's mechanisms 11 to 13 say, the same on every device. The walks read as a guided animal crossing country in Red Dead Redemption 2, and at the nav gate as a townsperson there who walks up to a door, opens it and goes through without circling or stalling. The navigation overlay reads as clearly as Unreal Engine's navigation mesh view, where each area class has its own colour and a path's state can be read at a glance.",
       "items": [
         {
