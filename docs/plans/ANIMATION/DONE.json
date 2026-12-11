@@ -153,7 +153,7 @@
     {
       "id": "WP2",
       "name": "Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP4"
       ],
@@ -195,8 +195,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.3-check.txt and WP2.3-trace.md: 8 ground tests pass at 96b835c29",
           "verdict": "",
           "review": ""
         },
@@ -215,8 +215,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.4-check.txt: 3 look tests pass at 96b835c29",
           "verdict": "",
           "review": ""
         },
@@ -237,8 +237,8 @@
             "examples/clearing/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.5-check.txt: 5 look_chain cook tests pass at 96b835c29",
           "verdict": "",
           "review": ""
         },
@@ -247,8 +247,8 @@
           "statement": "Paired runs of the two fixture animals through the ground take with the ground layer on and off record build, device and backend, viewport, concurrent load, joint counts, poses evaluated, ground queries, animation CPU time, palette bytes uploaded and skinned draw GPU time. A missing measurement or a performance collapse fails. Record: shared-machine cost of the ground layer on the Mac.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP2",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.6-check.txt and WP2.6-note.md: paired on/off run at 96b835c29; ground layer +78 us median, +134 us p95 animation CPU, 18.8 ground queries per frame",
           "verdict": "",
           "review": ""
         }
