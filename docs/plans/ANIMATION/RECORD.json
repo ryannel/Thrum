@@ -141,7 +141,7 @@
         {
           "verdict": "fail",
           "commit": "9a4895a0263cddd0517545ff2f2bc73cf7cda8a3",
-          "review": ".orchestrate/evidence/ANIMATION/WP2-review.md",
+          "review": ".orchestrate/evidence/ANIMATION/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -184,6 +184,36 @@
             "turns": 2
           },
           "at": "2026-12-11T09:30:24Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "cffbfdc5fdf84329c2bed4cfe104f9ab883a3e86",
+          "review": ".orchestrate/evidence/ANIMATION/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "summary": "WP2 passes. The last review's only Must Fix was that the ground layer stood the foot **joint** on the ground and buried every hoof by 7 cm. It is fixed. Each planted hoof's sole now meets the ground on the slope, step and bank. On the flat floor the pose is WP1's again: my Mac capture differs from WP1's evidence frame by at most 1 of 255. The test rig now has a sole below its foot joint, so the tests catch the defect. The rest of the work package is unchanged from the review that passed it, and it still holds.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 129116,
+            "cached": 4580314,
+            "output": 20221,
+            "cost_usd": 2.353003,
+            "turns": 1
+          },
+          "at": "2026-12-11T11:12:12Z"
         }
       ],
       "authorised": {
@@ -219,6 +249,13 @@
           "turns": 5,
           "incomplete_turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "cffbfdc5fdf84329c2bed4cfe104f9ab883a3e86",
+        "review": ".orchestrate/evidence/ANIMATION/WP2-review.md",
+        "checked": "0cc37fa418d280d1cdbbd6fbb60c5aa46995a5a5",
+        "at": "2026-12-11T11:12:12Z"
       }
     },
     "WP3": {

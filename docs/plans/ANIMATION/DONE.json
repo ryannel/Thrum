@@ -153,7 +153,7 @@
     {
       "id": "WP2",
       "name": "Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP4"
       ],
@@ -166,7 +166,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.1.md (Mac Metal ground take at 7f4b2c648, all seven questions yes) with .orchestrate/evidence/ANIMATION/WP2/WP2-rework.md: sole on the ground, held sink 69.9 -> 0.03 mm on flat floor and course, flat stop frame pixel-identical to WP1",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
         {
@@ -176,7 +176,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.2.md (hardware Chrome WebGPU ground take at 7f4b2c648, all seven questions yes, frames match the Mac pose for pose)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
         {
@@ -197,7 +197,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.3-check.txt (8 ground tests and the leg-hinge unit test pass at 7f4b2c648) and WP2.3-trace.md; the new sole tests fail on the reviewed code (rework/reviewed-code-against-new-tests.txt)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
         {
@@ -254,24 +254,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Planted hooves sink about 7 cm and the body drops in the Mac ground take, flat floor included",
-          "item": "WP2.1",
-          "repeat": false
-        },
-        {
-          "name": "Planted hooves sink about 7 cm and the body drops in the Chrome ground take, flat floor included",
-          "item": "WP2.2",
-          "repeat": false
-        },
-        {
-          "name": "The ground layer puts the foot joint, not the sole, on the ground",
-          "item": "WP2.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP8",
