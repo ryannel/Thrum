@@ -21,7 +21,10 @@
       "output": 5628,
       "turns": 1
     },
-    "at": "2026-12-07T08:08:58Z"
+    "at": "2026-12-07T08:08:58Z",
+    "items_owed": [
+      "WP34"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3590,6 +3593,15 @@
         "checked": "85b8946779ce45d459b3734bbc6c629a0274e71c",
         "at": "2026-12-08T20:31:02Z"
       }
+    },
+    "WP34": {
+      "definitions": "429382860288178b1e0f995c19cc32c81408e703edc239ac12856ec2be4dc8d5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 11 Dec 2026: \"Yes, plan it\" \u2014 a shared build cache per module. Today every builder run gets a fresh worktree whos",
+        "at": "2026-12-11T10:11:09Z"
+      }
     }
   },
   "tasks": [
@@ -3740,11 +3752,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 5 Must Fix findings.",
       "at": "2026-12-07T08:05:07Z"
+    },
+    {
+      "task": "Owner, 11 Dec 2026: \"Yes, plan it\" \u2014 a shared build cache per module. Today every builder run gets a fresh worktree whose own target/ grows to 20-40 GB (mostly target/debug/build, where test binaries land), so five builders hold ~165 GB, the disk falls ~20 GB/h, and every new run recompiles from scratch, adding to machine load (load average 70-100 on 14 cores; merge-check tests time out). Outcome: a run reuses its module's build output across worktrees and runs, merged batches and main-branch checks keep their own, disk use per module stays bounded, and correctness is unchanged (no stale artifacts crossing revisions, concurrent runs of one module never corrupt each other, build-script OUT_DIR outputs stay valid). The orchestrate settings offer a `Build output:` line (ORCHESTRATE_BUILD_OUTPUT, one subfolder per module); `./dev` and the tools that pick target dirs (including custom ones such as v1-game-proving, rules-check, sdk-rustdoc, wp28-fixture) would need to honour it, and sccache already caches compiles. Decide the design, where the cache lives and its size bound/cleanup, place the work in the module that owns `./dev` and the workspace tooling, and put it first in that module's queue: it is a throughput and disk fix for every builder. Keep it small.",
+      "at": "2026-12-11T10:11:09Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-07T08:05:07Z"
+    "host": "claude",
+    "at": "2026-12-11T10:11:09Z"
   },
   "design_history": [
     {
