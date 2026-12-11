@@ -10,7 +10,42 @@
   "work_packages": {
     "WP1": {
       "definitions": "e01e69692a3e0501250194bc73ce70941765d003bbd3ce69cbae90737af76d9c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ef66ad85b80b40b1826e6318d437d53dab70d020",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass",
+            "WP1.8": "pass",
+            "WP1.9": "pass",
+            "WP1.10": "pass"
+          },
+          "summary": "WP1 passes. I built it from ef66ad85b and ran it on all three targets myself. All 1204 retained vectors come out bit for bit on the Mac (release and debug), in Chrome (Wasm, headless Chrome 158) and in the iPhone simulator (booted, admitted, shut down and checked). The named-ground, tile, query, change and visitor suites pass, 101 tests in all. Probes of my own at margins the builder's tests don't use also held: gaps of 1.26 to 1.4 body widths, steps of 0.29 and 0.31, a lintel 0.02 m either side of the limit, and levels moved to negative and odd tile coordinates. No Must Fix. Six Suggestions are listed below.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 149087,
+            "cached": 4088858,
+            "output": 26493,
+            "cost_usd": 2.540008,
+            "turns": 1
+          },
+          "at": "2026-12-11T01:42:18Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 1 Must ",
@@ -54,6 +89,13 @@
           "cost_usd": 15.397308,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ef66ad85b80b40b1826e6318d437d53dab70d020",
+        "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md",
+        "checked": "a225b01d9ea416b78a0a15f83134b428a047458f",
+        "at": "2026-12-11T01:42:18Z"
       }
     },
     "WP2": {

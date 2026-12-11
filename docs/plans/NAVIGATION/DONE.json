@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP5"
       ],
@@ -28,8 +28,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^walkable::/)`: 3 pass \u2014 all 14 named cases for both nav agents, a mover carried along every walkable path, and a walker following the trek path across hills, round the boulder and up the terrace step. Run record .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -49,8 +49,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`tiles::`: 4 pass on the trek (25 tiles walker, 81 small): same bytes in four orders on 1, 2, 3 and 8 builders; alone equals whole and bytes round trip; side intervals agree with no overlap; a path crosses 4+ tiles through joined portals; the small agent reaches nearer the boulder. Real threads in `nav-run` vectors::tiles_built_on_any_number_of_threads. .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -70,8 +70,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`queries::`: 5 pass on the query level for both agents: nearest point equals a brute force over every polygon for the named points and a grid (none over the chasm, high above, beyond); paths start and end at nearest points with straight walks between corners, repeatable, through the doorway; reachable equals a flood fill for all point pairs incl. the closed room and ledge; limited searches are Incomplete and end nearer; next corner, length and boundary edges agree with brute force. .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -91,8 +91,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`change::`: 3 pass: a gate mid-tile renews tile [1,1] alone, a gate r/5 inside the edge renews [1,1] and [2,1], equal to the padded-reach count; waiting tiles absent, held path stale, other path fresh, the waiting path avoids them; rebuilt tiles equal a fresh build; the path goes round with no corner nearer than r - cs; reopening restores the first mesh and path. .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -101,8 +101,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Record .orchestrate/evidence/NAVIGATION/WP1/cells.json: 1/2, 1/3, 1/4, 1/6 for walker and small; named cases all right at every fraction; narrowest gap 1.5/1.35/1.25/1.2 body widths; trek busiest-tile cells and median ms with load average; chose 1/4 (gap 1.25 at a third of 1/6's cost per area). `cells --check` re-runs and compares every non-time answer.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.6",
@@ -125,8 +125,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "tmp/nav/profile-check.json: six thrum-nav rows (native, wasm32, ios-sim \u00d7 dev, release) pass with the profile clippy.toml. Ask: every number is profile Number or whole cells; spans, regions, contours and polygons are Vecs walked by index, BTreeMap/BTreeSet for tiles and the open list (keyed by cost bits then PolyRef); no time, hash map or thread in the crate; results join by tile coordinate; nothing writes a transform (the crate depends on thrum-core and thrum-sim3d only; its tests also dev-depend on the rule package thrum-nav-fixtures, which holds the shared test levels). Copy .orchestrate/evidence/NAVIGATION/WP1/profile-check.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.7",
@@ -152,8 +152,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP1/vectors-mac-metal.json: release and debug reproduce all 1204 retained vectors (678 tile, 472 query, 50 change, 4 walk); nav-run vectors:: 3 pass; the test reads the retained file with include_str and has no regenerate path.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.8",
@@ -179,8 +179,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP1/vectors-chrome-webgpu.json: Wasm release in Chrome reproduces all 1204 retained vectors; the command took the chrome lock itself.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.9",
@@ -206,8 +206,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP1/vectors-ios-sim.json: release in the iPhone simulator reproduces all 1204 retained vectors, lifecycle admitted, booted, shutdown verified; function only.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
         {
           "id": "WP1.10",
@@ -229,8 +229,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "thrum-sim3d `it` 82 pass incl. fixed_visit:: (exact set and order against brute force, sub-tolerance misses incl. terrain above and below, layer exclusion, piece bounds hold their primitives); .orchestrate/evidence/NAVIGATION/WP1/sim3d-vectors-mac-metal.json: SIM-3D vectors pass on Mac release and debug.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         }
       ],
       "failed_reviews": 0,
