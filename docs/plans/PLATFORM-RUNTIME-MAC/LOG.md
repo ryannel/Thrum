@@ -322,3 +322,11 @@ loss after the present call. Times are relative to the measured arm's start.
   assertion for 36 hours. Planned WP9: bounded leases, callers that test no window moved off-screen, and one
   measurement of whether the assertion is needed. It adds no panel-hold tool, unlike the removed WP8. Two
   assumptions are open in the plan. [Design](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
+
+- 2026-12-11 Planner, after the WP9 design review (1 Must Fix). Must Fix 1: WP9.2 demanded the display ID leave
+  the OS display list, which cannot happen while Screen Sharing is connected. WP9.2 is rewritten to pass in
+  either session: disconnected, the ID leaves the list; connected, WP7's outcome holds (helper gone, no run
+  windows, no assertion, at most one `T-*` display listed after the four runs). The design says the same and
+  that only the sleep measurement needs Screen Sharing disconnected. Suggestions taken: no lease spans a build
+  (design and WP9.3's ask), a `virtual-display lease` glossary entry, and the plan's repeated measurement
+  guidance removed. Not taken: a moved site run with the panel asleep.

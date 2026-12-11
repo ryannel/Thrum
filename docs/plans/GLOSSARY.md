@@ -1297,3 +1297,16 @@ serves merge verification alone. Orchestrate's name for the root is build output
 - **Source** — the owner's request of 11 December 2026 for "a shared build cache per module".
 
 Proposed: the planner chose the name.
+
+### Virtual-display lease
+
+One unattended run's hold on a temporary virtual display, taken through `scripts/background_launch.py` so a
+real Mac window can open without touching the owner's screen. A lease always ends: when its command exits, when
+its launcher dies, when its **lease limit** passes, or when the run that launched it is gone. Ending it stops
+the run's processes and releases the display. A check that tests no window takes no lease and renders
+off-screen. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9).
+
+- **Source** — the field's term (a lease is a hold that expires), as WP6 and WP7 already use it.
+
+Proposed: the planner carried the name from the Mac runtime's design, so other modules' callers share it.

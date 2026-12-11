@@ -217,6 +217,15 @@ cannot extend a lease. The reverse also holds: a launcher whose helper has died 
 leave a game running with no display. WP6's and WP7's teardown order, receipts and Screen Sharing slot lock stay
 as they are.
 
+A forced end releases the display exactly as a clean one does, so what "released" looks like depends on the
+session, as [WP7](#virtual-display-leases-under-screen-sharing-wp7) records. With Screen Sharing not connected,
+the display ID leaves the OS display list. With Screen Sharing connected, WindowServer keeps the last helperless
+`T-*` display listed until the next allocation replaces it, so the proof of a bounded lease there is that the
+helper has exited, the run's windows are on no display, the helper's assertion is gone, and at most one `T-*`
+display stays listed however many leases have ended. The live proof runs unattended in whichever session the
+Mac is in and never waits for Screen Sharing to disconnect; only the sleep measurement below needs it
+disconnected.
+
 **Checks that do not test a window render off-screen.** A lease adds and removes a display, which rearranges the
 owner's screen, and it needs WindowServer to keep drawing. A proof needs a lease only when it asserts on a real
 window, surface presentation, cadence or screen recording. Everything else uses the existing off-screen paths
@@ -244,7 +253,9 @@ WP9 reads what each site's proof asserts and records, for each, whether it keeps
 off-screen. A site moves only when every assertion it makes survives unchanged without a window. A site whose
 owning module's item names a window, a surface submission or presentation keeps its lease; if moving it would
 need that item reworded, leave the site, and note it in the log for that module's planner. A site with both
-kinds of assertion leases only around the part that needs the window. The record is test data under
+kinds of assertion leases only around the part that needs the window. A lease never spans a build or package
+step: a site that builds and then opens a window, as `scripts/sdk_publish_ready.py` does today, builds first and
+leases only around the window, so the default limit covers it. The record is test data under
 `tests/fixtures/platform-runtime-mac/`, and a CPU test fails when a script under `scripts/` leases a display without a row in it, so a new
 caller is classified when it is written. `docs/CAPTURE.md` and AGENTS.md tell builders the same rule for ad hoc
 runs: a game run that does not test its window, such as a sound or simulation proof, runs off-screen, and the

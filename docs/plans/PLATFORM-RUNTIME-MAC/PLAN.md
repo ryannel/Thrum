@@ -127,8 +127,7 @@ The [design](DESIGN.md#background-windows-for-automated-runs-wp6) covers the lau
 
 Build [bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
 in `scripts/background_launch.py` and `scripts/virtual_display.m`. Take the sleep measurement first, because its
-result decides whether the assertion code stays and whether a caller may raise its limit. The measurement blanks
-the built-in panel for about a minute, so take it when the panel is already asleep if you can, hold nothing
-awake around it, and do not repeat it once the three arms are recorded. Moving a caller off-screen changes how
-another module's proof launches, never what it asserts; a proof you cannot move without rewording its owner's
-item stays leased and goes in the log.
+result decides whether the assertion code stays and whether a caller may raise its limit. It is the only item
+that needs Screen Sharing disconnected; WP9.2's live proof runs in whichever session the Mac is in. Moving a
+caller off-screen changes how another module's proof launches, never what it asserts; a proof you cannot move
+without rewording its owner's item stays leased and goes in the log.
