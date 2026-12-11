@@ -306,7 +306,50 @@
     },
     "WP8": {
       "definitions": "bf58ee3741921b0f16eb28d5091aa0900b26579f81d3abf546731fa2981a0a41",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "48df0233f4bfc6e216a30d75234612d8434f1f2c",
+          "review": ".orchestrate/evidence/ANIMATION/WP8-review.md",
+          "items": {
+            "WP8.1": "fail",
+            "WP8.2": "fail",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass",
+            "WP8.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "drinker-and-walker-snap-upright-mac",
+              "item": "WP8.1",
+              "repeat": false
+            },
+            {
+              "name": "drinker-and-walker-snap-upright-chrome",
+              "item": "WP8.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails. The mechanism is sound: activities, stances, scaled strides, keyed offsets and the cooker's rig rules are built as the design says, and the four device-free items pass. The two inspections fail on one defect, seen on the Mac and in Chrome. Every whole-body change that isn't a clip snaps. When its drink is cleared, or when it is walked off mid-drink, the drinker goes from a full kneel with its muzzle at the water to standing in about 0.13 s. The walker rises from its deep crouch just as fast. Seen whole, these are poses switched on, not the reference's bodies carrying weight.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 198521,
+            "cached": 12303308,
+            "output": 38508,
+            "cost_usd": 4.818222,
+            "turns": 2
+          },
+          "at": "2026-12-11T15:39:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module ANIMATION, up to WP8: write their items in its done-when file. Its plan names them",
