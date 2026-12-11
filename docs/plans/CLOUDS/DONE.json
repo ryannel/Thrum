@@ -2476,8 +2476,8 @@
           "statement": "A land or mixed block with valid history refreshes on the sky\u2019s rotating phase. Only rejected history is traced out of turn, and land in front of the cloud and ground medium is never marched.",
           "ask": "Does a land or mixed block whose history is valid refresh on the sky\u2019s lattice phase and keep its transport at each surface stop between refreshes? Are out-of-turn rays limited to blocks whose history was rejected at a cut, resize or reset, on disocclusion or a depth change, or on changed weather? Does land that ends before both the cloud interval and the ground medium take identity without a march?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP44/WP44.1.md",
           "verdict": "",
           "review": ""
         },
@@ -2486,8 +2486,8 @@
           "statement": "On Metal the ridge and tree line stay clean against the clouds through a turn, a fast pan and a cut, and cloud shadows cross the valley floor smoothly.",
           "inspect": "Would the unmarked moving valley pass in a shipped high-end game at player size? Run the release on Metal at stride two. Replay WP38\u2019s translating turn past the ridge and its cut to the opposite bearing, a 30\u00b0/s pan along the ridge and tree line at 2 m and 40 m, a one-minute walk, and a 60\u00d7 lapse covering two minutes of play looking down the valley. 1. Seen whole, do land and sky hold together with nothing drawing the eye to their edge? 2. Does the ridge stay single, with no doubled, trailing or lagging cloud edge along the ridge or trees? 3. Does cloud in front of the ridge blend in depth order, with no bright or dark halo where land meets sky? 4. Do the first displayed frames after the cut show the new bearing with no trace of the previous bank and no visibly coarse lattice? 5. Do cloud shadows move across the valley floor smoothly at 1\u00d7 and in the lapse, without stepping? Retain the last frame before the cut and the first displayed frames after it in sequence, with form digest and effective settings.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP44/WP44.2.md",
           "verdict": "",
           "review": ""
         },
@@ -2496,8 +2496,8 @@
           "statement": "In portable Chrome the ridge and tree line stay clean against the clouds through a turn, a fast pan and a cut.",
           "inspect": "Would the unmarked moving valley pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at stride two, in takes free of overload and timestamp clamps. Replay WP38\u2019s translating turn past the ridge and its cut to the opposite bearing, and a 30\u00b0/s pan along the ridge and tree line at 2 m and 40 m. 1. Seen whole, do land and sky hold together with nothing drawing the eye to their edge? 2. Does the ridge stay single, with no doubled, trailing or lagging cloud edge along the ridge or trees? 3. Does cloud in front of the ridge blend in depth order, with no bright or dark halo where land meets sky? 4. Do the first displayed frames after the cut show the new bearing with no trace of the previous bank and no visibly coarse lattice?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP44/WP44.3.md",
           "verdict": "",
           "review": ""
         },
@@ -2506,8 +2506,8 @@
           "statement": "A record taken inside one run of the 2 m release window at stride two splits the cloud cost outside the sky march among its seven sources, before and after, and the largest is lower.",
           "ask": "Does the record, taken by switching each source off inside one run of the release 2 m window at 67% and stride two, give a whole-frame change for land rays, resolve, compose, the weather map, the Sun path, the weather-volume fill and the rise in shared passes, before and after this work package, with machine load? Is the source that was largest before now lower? Does the record state the update age of the weather map and of each Sun-path level in the valley profile?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP44/WP44.4.md",
           "verdict": "",
           "review": ""
         }
