@@ -384,9 +384,9 @@
         "at": "2026-12-10T22:18:13Z"
       },
       "ready_for_review": {
-        "commit": "103758ab8d655e7a436831207efb7311de075fcb",
-        "checked": "103758ab8d655e7a436831207efb7311de075fcb",
-        "at": "2026-12-11T15:24:06Z",
+        "commit": "d4f756b720fdd07750c952fc05b829c0c5266dad",
+        "checked": "d4f756b720fdd07750c952fc05b829c0c5266dad",
+        "at": "2026-12-11T16:16:07Z",
         "reused": [
           "WP7.1",
           "WP7.2",
@@ -397,8 +397,6 @@
           "WP7.7",
           "WP7.8",
           "WP7.9",
-          "WP7.10",
-          "WP7.11",
           "WP7.12",
           "WP7.13"
         ],
@@ -411,18 +409,18 @@
         "cli": "2.1.319 (Claude Code)",
         "path": "headless",
         "usage": {
-          "input": 1702,
-          "cached": 200579,
-          "output": 1573,
-          "cost_usd": 8.197145,
+          "input": 1763,
+          "cached": 315816,
+          "output": 1436,
+          "cost_usd": 1.380937,
           "turns": 1
         },
         "session_usage": {
-          "input": 556194,
-          "cached": 27884892,
-          "output": 232599,
-          "cost_usd": 32.639771,
-          "turns": 4
+          "input": 557957,
+          "cached": 28200708,
+          "output": 234035,
+          "cost_usd": 34.020708,
+          "turns": 5
         }
       }
     }
