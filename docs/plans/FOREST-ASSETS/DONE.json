@@ -217,7 +217,7 @@
     {
       "id": "WP7",
       "name": "Look down at a forest floor of litter, moss, grass and seedlings",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],

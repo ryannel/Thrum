@@ -618,6 +618,35 @@
         "by": "plan",
         "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
         "at": "2026-12-10T22:29:29Z"
+      },
+      "ready_for_review": {
+        "commit": "fb15328c8d6b40263148cf132fd0ab8a56fe97f5",
+        "checked": "fb15328c8d6b40263148cf132fd0ab8a56fe97f5",
+        "at": "2026-12-11T05:26:58Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 749368,
+          "cached": 53969852,
+          "output": 19775,
+          "incomplete_turns": 3,
+          "turns": 6,
+          "cost_usd": 27.695945
+        },
+        "session_usage": {
+          "input": 749368,
+          "cached": 53969852,
+          "output": 19775,
+          "incomplete_turns": 3,
+          "turns": 6,
+          "cost_usd": 27.695945
+        }
       }
     },
     "WP8": {
