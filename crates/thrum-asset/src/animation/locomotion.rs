@@ -1,5 +1,6 @@
 //! The cooked locomotion set: one skeleton's idle, travelling gaits and turns on the spot, with
-//! what the cooker derived from each loop, and the legs and bending joints its body names.
+//! what the cooker derived from each loop, and the legs, bending joints and look chain its body
+//! names.
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
@@ -18,6 +19,10 @@ pub const MAX_FEET: usize = 8;
 pub const NAME_BYTES: usize = 32;
 /// Largest limit a bending joint may name, in radians.
 pub const MAX_BEND_LIMIT: f32 = std::f32::consts::FRAC_PI_2;
+/// Largest limit a joint of the look chain may name, in radians.
+pub const MAX_LOOK_LIMIT: f32 = std::f32::consts::FRAC_PI_2;
+/// Most joints a look chain may name.
+pub const MAX_LOOK_JOINTS: usize = 8;
 
 /// What a loop of the set is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,6 +174,19 @@ pub struct Bend {
     pub limit: f32,
 }
 
+/// A joint of the look chain: its share of the turn towards a look target and its limit in
+/// radians, about each of the turn's two axes (side to side and up and down).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct LookJoint {
+    /// Palette index.
+    pub joint: u32,
+    /// Share of the turn, above zero and at most 1.
+    pub share: f32,
+    /// Largest rotation, in radians, above zero and at most [`MAX_LOOK_LIMIT`].
+    pub limit: f32,
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct Meta {
@@ -218,6 +236,9 @@ pub struct LocomotionParts {
     pub legs: Vec<Leg>,
     /// Joints that bend into a turn.
     pub bends: Vec<Bend>,
+    /// The look chain, a parent-to-child run from the neck to the head. Empty when the skeleton
+    /// names none.
+    pub look: Vec<LookJoint>,
 }
 
 /// An admitted locomotion set.
@@ -233,6 +254,7 @@ pub struct LocomotionSet {
     matching: Range<usize>,
     legs: Range<usize>,
     bends: Range<usize>,
+    look: Option<Range<usize>>,
     travel: Vec<usize>,
 }
 
@@ -240,7 +262,7 @@ impl LocomotionSet {
     /// Open a set, checking every record against the others.
     ///
     /// # Errors
-    /// Refuses inconsistent counts, ranges, contacts, legs or bends.
+    /// Refuses inconsistent counts, ranges, contacts, legs, bends or look chain.
     pub fn open(bytes: ProductBytes) -> Result<Self, AssetError> {
         let bad = AssetError::Malformed;
         let c = Container::parse(&bytes, LOCOMOTION_MAGIC)?;
@@ -253,6 +275,7 @@ impl LocomotionSet {
         let matching = c.slice::<f32>(*b"MTCH")?;
         let legs = c.slice::<Leg>(*b"LEGS")?;
         let bends = c.slice::<Bend>(*b"BEND")?;
+        let look = c.slice_or_empty::<LookJoint>(*b"LOOK")?;
         if !(1..=MAX_JOINTS).contains(&joints)
             || loops.is_empty()
             || loops.len() != meta.loops as usize
@@ -315,6 +338,15 @@ impl LocomotionSet {
         }) {
             return Err(bad("locomotion bend"));
         }
+        if look.len() > MAX_LOOK_JOINTS
+            || look.iter().any(|l| {
+                l.joint as usize >= joints
+                    || !(l.share > 0.0 && l.share <= 1.0)
+                    || !(l.limit > 0.0 && l.limit <= MAX_LOOK_LIMIT)
+            })
+        {
+            return Err(bad("locomotion look chain"));
+        }
         let ranges = [
             c.range::<LoopRecord>(*b"LOOP")?,
             c.range::<JointTransform>(*b"POSE")?,
@@ -324,6 +356,7 @@ impl LocomotionSet {
             c.range::<Bend>(*b"BEND")?,
         ];
         let [loops, poses, contacts, matching, legs, bends] = ranges;
+        let look = c.range_or_empty::<LookJoint>(*b"LOOK")?;
         Ok(Self {
             bytes,
             binding,
@@ -335,6 +368,7 @@ impl LocomotionSet {
             matching,
             legs,
             bends,
+            look,
             travel,
         })
     }
@@ -361,6 +395,7 @@ impl LocomotionSet {
                 section(*b"MTCH", &parts.matching),
                 section(*b"LEGS", &parts.legs),
                 section(*b"BEND", &parts.bends),
+                section(*b"LOOK", &parts.look),
             ],
         )
     }
@@ -440,6 +475,14 @@ impl LocomotionSet {
     #[must_use]
     pub fn bends(&self) -> &[Bend] {
         bytemuck::cast_slice(&self.bytes[self.bends.clone()])
+    }
+
+    /// The look chain, from the neck to the head, or none.
+    #[must_use]
+    pub fn look(&self) -> &[LookJoint] {
+        self.look
+            .clone()
+            .map_or(&[], |range| bytemuck::cast_slice(&self.bytes[range]))
     }
 
     /// The phase of travelling gait `to` matching `phase` of travelling gait `from`, or `None`

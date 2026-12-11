@@ -313,6 +313,8 @@ TURN_CYCLE, TURN_STANCE, TURN_ANGLE, TURN_LIFT = 1.0, .7, .8, .09
 WALK_PHASES = (.75, .25, .5, 0)
 FOOT_NAMES = ("fore-left", "fore-right", "hind-left", "hind-right")
 BENDS = (("spine", .45, .30), ("neck", .35, .35), ("head", .2, .25))
+# The look chain: the neck carries a little under half of a turn towards a look target.
+LOOK = (("neck", .45, .7), ("head", .55, .8))
 
 
 def leg_solve(pose, body, body_rot, leg_index, target, hoof_yaw, toe):
@@ -426,7 +428,8 @@ def locomotion(walk, idle):
         clips=dict(idle=clip(IDLE_CYCLE, idle), walk=clip(CYCLE, walk), trot=clip(TROT_CYCLE, trot()),
                    **{"turn-left": clip(TURN_CYCLE, turn(1)), "turn-right": clip(TURN_CYCLE, turn(-1))}),
         idle="idle", gaits=[dict(clip="walk"), dict(clip="trot")], turns=["turn-left", "turn-right"],
-        feet=feet, bend=[dict(joint=j, share=share, limit=limit) for j, share, limit in BENDS])
+        feet=feet, bend=[dict(joint=j, share=share, limit=limit) for j, share, limit in BENDS],
+        look=[dict(joint=j, share=share, limit=limit) for j, share, limit in LOOK])
     authored = dict(
         stride=dict(walk=STEP/STANCE, trot=TROT_STEP/TROT_STANCE),
         turn_angle={"turn-left": TURN_ANGLE, "turn-right": TURN_ANGLE},

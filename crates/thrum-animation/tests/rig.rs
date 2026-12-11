@@ -11,8 +11,8 @@ use std::sync::Arc;
 use glam::{Mat4, Quat, Vec3};
 use thrum_animation::{Animator, Locomotion, Pose, Published};
 use thrum_asset::animation::{
-    Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet, LoopRecord,
-    MATCH_SAMPLES, ROOT_PARENT, Skeleton, pack_name,
+    Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet, LookJoint,
+    LoopRecord, MATCH_SAMPLES, ROOT_PARENT, Skeleton, pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
 
@@ -77,6 +77,7 @@ fn bones() -> Vec<Bone> {
             Vec3::new(0.0, -SEGMENT, 0.0),
         ));
     }
+    b.push(bone("head", Some(3), Vec3::new(0.25, 0.3, 0.0)));
     b
 }
 
@@ -363,9 +364,30 @@ pub(crate) fn parts() -> (Vec<Joint>, LocomotionParts) {
                 limit: 0.35,
             },
         ],
+        look: look_chain(),
     };
     (joints, parts)
 }
+
+/// The rig's look chain: the neck, then the head.
+pub(crate) fn look_chain() -> Vec<LookJoint> {
+    vec![
+        LookJoint {
+            joint: NECK,
+            share: 0.4,
+            limit: 0.6,
+        },
+        LookJoint {
+            joint: HEAD,
+            share: 0.6,
+            limit: 0.8,
+        },
+    ]
+}
+
+/// The rig's neck and head joints.
+pub(crate) const NECK: u32 = 3;
+pub(crate) const HEAD: u32 = 16;
 
 /// The rig's shared locomotion.
 pub(crate) fn locomotion() -> Arc<Locomotion> {

@@ -68,6 +68,27 @@ impl<'a> Container<'a> {
             .map_err(|_| AssetError::Malformed("section alignment"))
     }
 
+    /// Typed slice of section `tag`, or an empty slice when the container has none: a section a
+    /// later format added, which older products lack.
+    pub(crate) fn slice_or_empty<T: Pod>(&self, tag: [u8; 4]) -> Result<&'a [T], AssetError> {
+        match self.range_or_empty::<T>(tag)? {
+            Some(_) => self.slice(tag),
+            None => Ok(&[]),
+        }
+    }
+
+    /// Byte range of section `tag`, or `None` when the container has none.
+    pub(crate) fn range_or_empty<T: Pod>(
+        &self,
+        tag: [u8; 4],
+    ) -> Result<Option<Range<usize>>, AssetError> {
+        if self.sections.iter().any(|section| section.tag == tag) {
+            self.range::<T>(tag).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
     pub(crate) fn range<T: Pod>(&self, tag: [u8; 4]) -> Result<Range<usize>, AssetError> {
         let mut found = self.sections.iter().filter(|section| section.tag == tag);
         let section = found

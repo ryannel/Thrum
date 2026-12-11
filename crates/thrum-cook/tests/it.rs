@@ -7,6 +7,7 @@ mod decode_once;
 mod edit_to_visible;
 mod hostile_products;
 mod locomotion_rig;
+mod look_chain;
 mod locomotion_set;
 mod music_layers;
 mod music_layers_hostile;

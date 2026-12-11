@@ -7,7 +7,9 @@
 //! of what plays is inertialised: the difference between the shown pose and the new one is
 //! recorded once and decays on top of the one pose evaluated. Turn rate bends the joints the set
 //! names and leans the body. Planted feet hold where they landed, and each leg is solved
-//! analytically to its foot's target.
+//! analytically to its foot's target. On a [`Ground`] each foot's target meets the ground under
+//! it and turns to its normal, the hips lower to keep every target in reach, a four-footed body
+//! pitches and rolls to the ground's plane, and a look target turns the neck and head.
 //!
 //! Everything a body remembers advances once for each published tick. A pose is a pure function
 //! of the last two ticks and the presentation fraction, so a pause holds it and a second run at
@@ -15,8 +17,10 @@
 //! offsets the entity's committed transform.
 
 mod body;
+mod ground;
 mod inertial;
 mod leg;
+mod look;
 mod sample;
 
 use std::sync::Arc;
@@ -30,8 +34,14 @@ pub use body::{
     OVERREACH_SLACK, PACE_HALF_LIFE, PoseReport, RELEASE_SECONDS, SETTLE_HALF_LIFE, START_SHARE,
     STEP_HEIGHT, STEP_SECONDS, TURN_START,
 };
+pub use ground::{
+    BODY_HALF_LIFE, DROP_HALF_LIFE, FOOT_TILT_LIMIT, GROUND_HALF_LIFE, Ground, GroundHit,
+    LANDING_HORIZON, MAX_DROP_SHARE, MAX_PITCH, MAX_ROLL, REACH_SHARE, RISE_HALF_LIFE, RISE_RATE,
+    ROLL_SHARE, ground_queries_made,
+};
 pub use inertial::TRANSITION_SECONDS;
 pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
+pub use look::{LOOK_HALF_LIFE, LOOK_SIDE_MARGIN};
 pub use sample::loop_poses_evaluated;
 
 /// An entity's committed transform as one published tick gave it.
@@ -41,13 +51,26 @@ pub struct Published {
     pub position: Vec3,
     /// Heading about world up, in radians. Zero faces the skeleton's rest forward.
     pub yaw: f32,
+    /// What the entity watches, in world space, if anything: its look target.
+    pub look: Option<Vec3>,
 }
 
 impl Published {
     /// A transform at `position` facing `yaw`.
     #[must_use]
     pub const fn new(position: Vec3, yaw: f32) -> Self {
-        Self { position, yaw }
+        Self {
+            position,
+            yaw,
+            look: None,
+        }
+    }
+
+    /// The same transform, watching `target`.
+    #[must_use]
+    pub const fn looking_at(mut self, target: Option<Vec3>) -> Self {
+        self.look = target;
+        self
     }
 
     /// A transform at `position`, given as an array, facing `yaw`.
@@ -77,6 +100,7 @@ impl Published {
         Self {
             position: self.position.lerp(to.position, alpha),
             yaw: self.yaw + wrap(to.yaw - self.yaw) * alpha,
+            look: to.look,
         }
     }
 }
@@ -93,6 +117,9 @@ pub struct Locomotion {
     parents: Vec<Option<usize>>,
     forward: Vec3,
     grounds: Vec<f32>,
+    stance: ground::Stance,
+    reach: f32,
+    landings: Vec<Vec3>,
 }
 
 /// Phases each loop is sampled at to find where its feet meet the ground.
@@ -117,8 +144,13 @@ impl Locomotion {
                 .collect(),
             forward,
             grounds: Vec::new(),
+            stance: ground::Stance::default(),
+            reach: 0.0,
+            landings: Vec::new(),
         };
         locomotion.grounds = locomotion.find_grounds();
+        locomotion.stance = locomotion.find_stance();
+        locomotion.landings = locomotion.find_landings();
         Ok(locomotion)
     }
 
@@ -142,6 +174,55 @@ impl Locomotion {
             }
         }
         grounds
+    }
+
+    /// Where each foot stands in the idle's first frame (or the first loop's), and the longest
+    /// leg's reach there.
+    fn find_stance(&mut self) -> ground::Stance {
+        let mut pose = Pose::default();
+        sample::sample(self, self.set.idle().unwrap_or(0), 0.0, &mut pose);
+        pose.globals(&self.parents);
+        let legs = self.set.legs();
+        self.reach = legs
+            .iter()
+            .map(|l| leg::reach(&pose, l))
+            .fold(0.0, f32::max);
+        let homes = legs
+            .iter()
+            .map(|l| pose.model_position(l.foot() as usize))
+            .collect();
+        ground::Stance::of(homes, self.forward, self.reach)
+    }
+
+    /// Where each loop's clip puts each foot when its contact starts, in model space, loop by
+    /// loop in leg order.
+    fn find_landings(&self) -> Vec<Vec3> {
+        let legs = self.set.legs();
+        let mut out = Vec::with_capacity(self.set.loops().len() * legs.len());
+        let mut pose = Pose::default();
+        for index in 0..self.set.loops().len() {
+            for (i, l) in legs.iter().enumerate() {
+                sample::sample(self, index, self.set.contact(index, i).start, &mut pose);
+                pose.globals(&self.parents);
+                out.push(pose.model_position(l.foot() as usize));
+            }
+        }
+        out
+    }
+
+    /// Where loop `index`'s clip puts `leg`'s foot when its contact starts, in model space.
+    pub(crate) fn landing(&self, index: usize, leg: usize) -> Vec3 {
+        self.landings[index * self.set.legs().len() + leg]
+    }
+
+    pub(crate) fn stance(&self) -> &ground::Stance {
+        &self.stance
+    }
+
+    /// The longest leg's reach in model space.
+    #[must_use]
+    pub fn leg_reach(&self) -> f32 {
+        self.reach
     }
 
     /// The height, in model space, at which each foot stands on flat ground, in leg order. No

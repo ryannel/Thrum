@@ -1,12 +1,13 @@
 //! Locomotion sets: in-place loops on one skeleton turned into gaits, turns, contacts, matching
-//! phases, legs and bending joints. A `name.thloco` source binds the skeleton of `name.thanim`.
+//! phases, legs, bending joints and a look chain. A `name.thloco` source binds the skeleton of `name.thanim`.
 use std::collections::{BTreeMap, HashSet};
 
 use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
 use thrum_asset::animation::{
-    Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet, LoopRecord,
-    MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, NAME_BYTES, pack_name,
+    Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet, LookJoint,
+    LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, NAME_BYTES,
+    pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
 
@@ -36,6 +37,8 @@ struct Source {
     feet: Vec<SourceFoot>,
     #[serde(default)]
     bend: Vec<SourceBend>,
+    #[serde(default)]
+    look: Vec<SourceBend>,
     #[serde(default)]
     contacts: BTreeMap<String, BTreeMap<String, [f32; 2]>>,
 }
@@ -216,6 +219,8 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             limit: bend.limit,
         });
     }
+
+    let look = look_chain(&source.look, &skeleton)?;
 
     // Loops, in product order: idle, travelling gaits by own speed, turns.
     let clip = |name: &str, role: u32, band| -> Result<Loop, CookError> {
@@ -481,6 +486,7 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
         idle: source.idle.as_ref().map(|_| 0),
         legs,
         bends,
+        look,
         matching,
         ..LocomotionParts::default()
     };
@@ -513,6 +519,56 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
 }
 
 /// Longest cyclic run of `true`: its first index and length.
+/// The look chain: joints from the neck to the head, each the child of the one before, with a
+/// share in (0, 1] and a limit in (0, [`MAX_LOOK_LIMIT`]] radians.
+fn look_chain(source: &[SourceBend], skeleton: &Skeleton) -> Result<Vec<LookJoint>, CookError> {
+    if source.len() > MAX_LOOK_JOINTS {
+        return Err(reject(format!(
+            "look chain has {} joints; it may have at most {MAX_LOOK_JOINTS}",
+            source.len()
+        )));
+    }
+    let mut chain: Vec<LookJoint> = Vec::with_capacity(source.len());
+    for joint in source {
+        let index = skeleton
+            .names
+            .iter()
+            .position(|n| n == &joint.joint)
+            .ok_or_else(|| {
+                reject(format!(
+                    "look joint '{}' is not in the skeleton",
+                    joint.joint
+                ))
+            })?;
+        if let Some(previous) = chain.last()
+            && skeleton.joints[index].parent != previous.joint
+        {
+            return Err(reject(format!(
+                "look chain is not a parent-to-child run in the skeleton at '{}'",
+                joint.joint
+            )));
+        }
+        if !(joint.share.is_finite() && joint.share > 0.0 && joint.share <= 1.0) {
+            return Err(reject(format!(
+                "look joint '{}' share {} is outside (0, 1]",
+                joint.joint, joint.share
+            )));
+        }
+        if !(joint.limit.is_finite() && joint.limit > 0.0 && joint.limit <= MAX_LOOK_LIMIT) {
+            return Err(reject(format!(
+                "look joint '{}' limit {} is outside (0, {MAX_LOOK_LIMIT}] radians",
+                joint.joint, joint.limit
+            )));
+        }
+        chain.push(LookJoint {
+            joint: u32::try_from(index).map_err(|_| reject("look joint index"))?,
+            share: joint.share,
+            limit: joint.limit,
+        });
+    }
+    Ok(chain)
+}
+
 fn longest_run(down: &[bool]) -> Option<(usize, usize)> {
     let n = down.len();
     if down.iter().all(|&d| d) {
