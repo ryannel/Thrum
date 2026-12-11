@@ -49,17 +49,9 @@ fn serial(jobs: &mut [BuildJob], run: &(dyn Fn(&mut BuildJob) + Sync)) {
     jobs.iter_mut().for_each(run);
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test builds on threads to prove the results do not depend on them"
-)]
-fn threaded(jobs: &mut [BuildJob], run: &(dyn Fn(&mut BuildJob) + Sync)) {
-    let chunk = jobs.len().div_ceil(4).max(1);
-    std::thread::scope(|scope| {
-        for part in jobs.chunks_mut(chunk) {
-            scope.spawn(move || part.iter_mut().for_each(run));
-        }
-    });
+/// Builds the jobs last first, so a result that hung on build order would differ from `serial`'s.
+fn reversed(jobs: &mut [BuildJob], run: &(dyn Fn(&mut BuildJob) + Sync)) {
+    jobs.iter_mut().rev().for_each(run);
 }
 
 struct Run<'a> {
@@ -96,7 +88,7 @@ fn run(fixed: &FixedLevel, mut options: Run<'_>) -> (Record, usize) {
             admitted_at.insert(*coord, *cost);
         }
         let counts = if options.workers {
-            mesh.ready(level, options.store, threaded)
+            mesh.ready(level, options.store, reversed)
         } else {
             mesh.ready(level, options.store, serial)
         };
