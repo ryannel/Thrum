@@ -612,7 +612,7 @@
       "ends_stretch": true
     },
     "WP7": {
-      "definitions": "f5b84009a62c1a436296a3b0750885087a13ae8960f37e0393b76a97bb9cb641",
+      "definitions": "e971b40ec3ce73ea08157fce5aa6c5ea9896cb5eaaf26d0617b0f8bd88b85723",
       "reviews": [
         {
           "verdict": "fail",
@@ -666,37 +666,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
-        "at": "2026-12-10T22:29:29Z"
-      },
-      "ready_for_review": {
-        "commit": "fb15328c8d6b40263148cf132fd0ab8a56fe97f5",
-        "checked": "fb15328c8d6b40263148cf132fd0ab8a56fe97f5",
-        "at": "2026-12-11T05:26:58Z",
-        "host": "claude",
-        "model": "claude-opus-5-5",
-        "effort": "medium",
-        "observed": {
-          "model": "claude-opus-5-5"
-        },
-        "cli": "2.1.319 (Claude Code)",
-        "path": "headless",
-        "usage": {
-          "input": 749368,
-          "cached": 53969852,
-          "output": 19775,
-          "incomplete_turns": 3,
-          "turns": 6,
-          "cost_usd": 27.695945
-        },
-        "session_usage": {
-          "input": 749368,
-          "cached": 53969852,
-          "output": 19775,
-          "incomplete_turns": 3,
-          "turns": 6,
-          "cost_usd": 27.695945
-        }
+        "task": "FOREST-ASSETS WP7 is Blocked, needs_context: WP7.1 and WP7.2 judge the 12 m ground-kit patch alone at the whole-look bar",
+        "at": "2026-12-11T19:27:27Z"
       }
     },
     "WP8": {
@@ -753,11 +724,15 @@
     {
       "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river solve that can produce white water at the riffle, TERRAIN bank and cliff materials, and FOREST-ASSETS continuous ground cover and better close-up tree crowns before the walk can reach the bar. The builder's handoff, .orchestrate/evidence/SHOWCASE/WP15-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/showcase-94b2264e at 2aaf55ede394, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP15: builder: <where the plan provides it>`.",
       "at": "2026-12-10T22:29:29Z"
+    },
+    {
+      "task": "FOREST-ASSETS WP7 is Blocked, needs_context: WP7.1 and WP7.2 judge the 12 m ground-kit patch alone at the whole-look bar, and eleven fresh readers failed question 1 (duff knitting with cover at 2-10 m) while citing things outside the kit: no foliage shadows on the ground, no context trees, a plain surround. Read .orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md in that worktree and the unmerged branch build/forest-assets-ff03e040 at 0bf625184481. Lead decision: narrow WP7.1 and WP7.2 to what the kit owns (questions 2-5), and move the whole-look judgement of ground cover, question 1 included, to where the full scene exists (TERRAIN WP3 or SHOWCASE, whichever first has foliage shadows and conifer context trees), so the whole look is still judged first there and is not dropped. Keep the bar; only move where it is judged. Keep the finished WP7 work.",
+      "at": "2026-12-11T19:27:27Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T22:29:29Z"
+    "at": "2026-12-11T19:27:27Z"
   },
   "design_history": [
     {

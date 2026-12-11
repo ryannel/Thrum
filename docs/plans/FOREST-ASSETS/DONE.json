@@ -217,7 +217,7 @@
     {
       "id": "WP7",
       "name": "Look down at a forest floor of litter, moss, grass and seedlings",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -230,8 +230,8 @@
           "inspect": "Run the cleanly staged kit on native Mac as the 12 m audition patch, in morning and grazing light. Inspect T2 fixed views from standing height looking down, along the ground and close on a transition, and a realtime walk across it at normal size. Judge the kit's materials and plants within the patch. The patch is not a forest: its cover casts no shadow on the ground, its trees are stand-ins and the ground beyond it is plain, and none of that counts against the kit here. 1. Seen within about 3 m of the eye, do the six materials and the plants look made as one kit, with one palette and one level of detail, and nothing that looks brought in from a different set? 2. From standing height looking down and in the close view, does each of the six materials read as what it is named, with believable texture size and roughness, and is the patch free of a repeat you can pick out? 3. Does the granite hold up on the vertical face in the patch as well as on the level, with no smear or stretched streaks? 4. Do the grass clumps, herb, shrub, seedling and litter read as different plants from above and from the side, and does each sit in the colour of the material under it with no pale or dark ring at the root? 5. In grazing light, do the plants keep their form without a card turning into a line?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/FOREST-ASSETS/WP7-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.2",
@@ -240,54 +240,22 @@
           "inspect": "Run the cleanly staged kit on hardware Chrome as the 12 m audition patch, in morning and grazing light. Inspect T2 fixed views from standing height looking down, along the ground and close on a transition, and a realtime walk across it at normal size. Judge the kit's materials and plants within the patch. The patch is not a forest: its cover casts no shadow on the ground, its trees are stand-ins and the ground beyond it is plain, and none of that counts against the kit here. 1. Seen within about 3 m of the eye, do the six materials and the plants look made as one kit, with one palette and one level of detail, and nothing that looks brought in from a different set? 2. From standing height looking down and in the close view, does each of the six materials read as what it is named, with believable texture size and roughness, and is the patch free of a repeat you can pick out? 3. Does the granite hold up on the vertical face in the patch as well as on the level, with no smear or stretched streaks? 4. Do the grass clumps, herb, shrub, seedling and litter read as different plants from above and from the side, and does each sit in the colour of the material under it with no pale or dark ring at the root? 5. In grazing light, do the plants keep their form without a card turning into a line?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/FOREST-ASSETS/WP7-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.3",
           "statement": "Both target pins strictly restore the auditioned kit, and its descriptor gives TERRAIN and VEGETATION what the design lists.",
           "target": "mac-metal",
           "ask": "From clean staging, restore each target's kit from its pin. Do the restored materials and cover meshes, textures and masks match the hashes drawn in that target's audition? Trace each of the six materials and each cover form to its source, licence evidence and permitted destinations. Is every one cleared for the distributed game and public web bundles? Does the descriptor give each material's products and size per repeat, and each form's mesh, mask, footprint, height, materials and auditioned density? On each cover mesh, does the paired mask give zero weight at the root and a larger weight at the tip?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP7/restore.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/FOREST-ASSETS/WP7-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Metal ground kit patch reads as sparse scrub on bare soil, not a conifer forest floor",
-          "item": "WP7.1",
-          "repeat": false
-        },
-        {
-          "name": "Metal granite outcrop cut face smears into horizontal streaks",
-          "item": "WP7.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome ground kit patch reads as sparse scrub on bare soil, not a conifer forest floor",
-          "item": "WP7.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome granite outcrop cut face smears into horizontal streaks",
-          "item": "WP7.2",
-          "repeat": false
-        }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP7.1 can't be met as written: like WP7.2, it judges the 12 m patch built from the ground kit alone at the RDR2 whole-look bar. Eleven fresh readers each failed question 1 (duff knitting with cover at 2\u201310 m). They also cite things outside the kit (no foliage shadows on the ground, broadleaf context trees, a plain surround), which this repository's proving ground can't yet provide. A planner should narrow WP7.1 and WP7.2 to what the kit owns (questions 2\u20135) and move the whole-look judgement to SHOWCASE or TERRAIN WP3, or add foliage shadows and conifer context trees as dependencies first; options are in `.orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md`.",
-        "work": {
-          "commit": "0bf625184481d84eed9c8836223c864282602204",
-          "branch": "build/forest-assets-ff03e040",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md"
-      }
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP8",
