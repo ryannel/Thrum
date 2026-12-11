@@ -3670,9 +3670,9 @@
         "at": "2026-12-11T16:15:11Z"
       },
       "ready_for_review": {
-        "commit": "e2518cd8a5eb3a9db811c1490c529c4ab6147e33",
-        "checked": "e2518cd8a5eb3a9db811c1490c529c4ab6147e33",
-        "at": "2026-12-11T16:54:30Z",
+        "commit": "5558568fe26a3c3f49543bddd0eb7d8a4d7f237a",
+        "checked": "5558568fe26a3c3f49543bddd0eb7d8a4d7f237a",
+        "at": "2026-12-11T22:43:13Z",
         "reused": [
           "WP34.1",
           "WP34.2"
@@ -3686,19 +3686,20 @@
         "cli": "2.1.319 (Claude Code)",
         "path": "headless",
         "usage": {
-          "input": 32784,
-          "cached": 1614551,
-          "output": 12209,
-          "turns": 1,
-          "cost_usd": 0.82917
+          "input": 139809,
+          "cached": 8937326,
+          "output": 9570,
+          "incomplete_turns": 1,
+          "turns": 2,
+          "cost_usd": 3.799717
         },
         "session_usage": {
-          "input": 207404,
-          "cached": 17307673,
-          "output": 60355,
-          "incomplete_turns": 2,
-          "turns": 5,
-          "cost_usd": 12.982822
+          "input": 139809,
+          "cached": 8937326,
+          "output": 9570,
+          "incomplete_turns": 1,
+          "turns": 2,
+          "cost_usd": 3.799717
         }
       },
       "uncounted_reviews": [
