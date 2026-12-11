@@ -3628,6 +3628,40 @@
             "turns": 1
           },
           "at": "2026-12-11T16:07:29Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "cb7d846eb77e1aa8b01ba3e95516526e8dbd44cb",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "items": {
+            "WP34.1": "pass",
+            "WP34.2": "pass",
+            "WP34.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "A cleared module's cache revives a stale worktree's link",
+              "item": "WP34.3",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL, on one Must Fix in WP34.3. The cache itself works. The suite passes with real Cargo, and run 9's `Compiling` list meets the restated item (I counted 61 packages, all of them path packages or packages that depend on one). But WP34.3 asks whether any checkout other than the owner can build into a module's cache, and it can. If the lead clears a module the way `CONTRIBUTING.md` says, and then another worktree attaches, the old worktree's dangling `target` link leads into the new owner's cache again. I reproduced this.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 94531,
+            "cached": 1704229,
+            "output": 20416,
+            "cost_usd": 1.505222,
+            "turns": 1
+          },
+          "at": "2026-12-11T19:58:55Z"
         }
       ],
       "authorised": {
@@ -3671,7 +3705,7 @@
         {
           "verdict": "pass",
           "commit": "cb7d846eb77e1aa8b01ba3e95516526e8dbd44cb",
-          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review-2.md",
           "not_counted": "the current design needs approval; this package review cannot accept work under it",
           "host": "claude",
           "model": "claude-opus-5-5",
