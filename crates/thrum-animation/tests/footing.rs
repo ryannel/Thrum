@@ -101,6 +101,119 @@ fn a_planted_foot_holds_through_a_run_a_change_of_speed_and_gait_an_arc_and_a_tu
     }
 }
 
+/// After a change of loop a foot in contact waits at most this many ticks to land: the length of
+/// the change, at 60 ticks a second.
+const MAX_UNHELD_TICKS: usize = 18;
+/// The drawn foot moves no further than this over the floor while its contact is down, in metres:
+/// a waiting foot lands before it has slid more than a fraction of this.
+const CONTACT_SLIDE_TOLERANCE: f32 = 0.01;
+/// A drawn foot this close to the floor is on it; higher, it is still finishing a step.
+const ON_FLOOR: f32 = 1e-3;
+/// A held foot is drawn within this distance of the floor's height, and no foot further under it,
+/// in metres.
+const FLOOR_TOLERANCE: f32 = 5e-3;
+
+/// Run `route` for `entity` and, for each leg, follow every stretch of ticks where the playing
+/// loop's contact holds it down, across changes of loop. Fail if the leg goes unheld for more than
+/// `MAX_UNHELD_TICKS` in a row while down, if its drawn foot, while on the floor, moves over it by
+/// more than `CONTACT_SLIDE_TOLERANCE` within one stretch, or if a held foot is drawn off the
+/// floor or any foot under it. Returns (largest unheld run, largest slide).
+fn every_foot_in_contact_is_held(route: &Route, entity: u64) -> (usize, f32) {
+    let mut animator = rig::animator(route, entity);
+    let locomotion = rig::locomotion();
+    let mut pose = Pose::default();
+    let mut start: [Option<Vec3>; 4] = [None; 4];
+    let mut unheld = [0_usize; 4];
+    let (mut worst_unheld, mut worst_slide) = (0, 0.0_f32);
+    for tick in 1..route.ticks() - 1 {
+        let body = animator.at(tick);
+        let (playing, phase) = (body.playing(), body.phase());
+        let held: Vec<bool> = (0..4).map(|leg| body.held(leg).is_some()).collect();
+        // Drawn at the start of the interval after `tick`, where `tick`'s feet are shown.
+        let (at, _) = animator.sample(tick, 0.0, &mut pose);
+        for leg in 0..4 {
+            let shown = rig::world(at, &pose, foot(leg));
+            assert!(
+                shown.y > -FLOOR_TOLERANCE,
+                "entity {entity} tick {tick}: leg {leg} of loop {playing} drawn {} m under the floor",
+                -shown.y
+            );
+            if !locomotion.set().contact(playing, leg).down(phase) {
+                start[leg] = None;
+                unheld[leg] = 0;
+                continue;
+            }
+            if shown.y > ON_FLOOR {
+                start[leg] = None;
+            }
+            let first = if shown.y > ON_FLOOR {
+                shown
+            } else {
+                *start[leg].get_or_insert(shown)
+            };
+            if held[leg] {
+                assert!(
+                    shown.y.abs() < FLOOR_TOLERANCE,
+                    "entity {entity} tick {tick}: leg {leg} of loop {playing} held {} m off the floor",
+                    shown.y
+                );
+            }
+            let slide = Vec3::new(shown.x - first.x, 0.0, shown.z - first.z).length();
+            worst_slide = worst_slide.max(slide);
+            assert!(
+                slide < CONTACT_SLIDE_TOLERANCE,
+                "entity {entity} tick {tick}: leg {leg} of loop {playing} slid {slide} m in contact"
+            );
+            unheld[leg] = if held[leg] { 0 } else { unheld[leg] + 1 };
+            worst_unheld = worst_unheld.max(unheld[leg]);
+            assert!(
+                unheld[leg] <= MAX_UNHELD_TICKS,
+                "entity {entity} tick {tick}: leg {leg} of loop {playing} in contact and unheld \
+                 for {} ticks",
+                unheld[leg]
+            );
+        }
+    }
+    (worst_unheld, worst_slide)
+}
+
+#[test]
+fn every_foot_in_contact_is_held_through_a_stop_and_each_turn_on_the_spot() {
+    // Stop from a walk, stand, then turn on the spot each way with a stand between, from a trot
+    // too; and a walk that stops straight into a turn. Several entities, so the feet are caught
+    // at different points of their cycles at each change of loop.
+    let routes = [
+        Route::new(
+            hold(1.0, 0.0, 0.0)
+                .chain(ramp(1.0, (0.0, 0.0), (0.6, 0.0)))
+                .chain(hold(2.0, 0.6, 0.0))
+                .chain(ramp(1.0, (0.6, 0.0), (0.0, 0.0)))
+                .chain(hold(1.0, 0.0, 0.0))
+                .chain(hold(2.0, 0.0, 0.8))
+                .chain(hold(1.0, 0.0, 0.0))
+                .chain(hold(2.0, 0.0, -0.8))
+                .chain(hold(0.5, 0.0, 0.0)),
+        ),
+        Route::new(
+            hold(0.5, 0.0, 0.0)
+                .chain(ramp(1.5, (0.0, 0.0), (1.4, 0.0)))
+                .chain(hold(1.0, 1.4, 0.0))
+                .chain(ramp(1.0, (1.4, 0.0), (0.0, 0.0)))
+                .chain(hold(1.5, 0.0, -0.8))
+                .chain(ramp(1.0, (0.0, 0.0), (0.5, 0.7)))
+                .chain(ramp(0.5, (0.5, 0.7), (0.0, 0.0)))
+                .chain(hold(1.5, 0.0, 0.8))
+                .chain(hold(0.5, 0.0, 0.0)),
+        ),
+    ];
+    for route in &routes {
+        for entity in (1..=24).chain([99, 1234]) {
+            let (unheld, slide) = every_foot_in_contact_is_held(route, entity);
+            assert!(unheld <= MAX_UNHELD_TICKS && slide < CONTACT_SLIDE_TOLERANCE);
+        }
+    }
+}
+
 #[test]
 fn a_foot_releases_at_the_end_of_its_contact() {
     let route = Route::new(hold(0.5, 0.0, 0.0).chain(hold(3.0, 0.45, 0.0)));

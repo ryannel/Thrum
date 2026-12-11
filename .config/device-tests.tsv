@@ -2983,6 +2983,7 @@ nav-run::it	vectors::a_changed_word_names_its_vector	cpu	workspace	examples/nav-
 nav-run::it	vectors::retained_vectors_match	cpu	workspace	examples/nav-run/tests/vectors.rs
 nav-run::it	vectors::tiles_built_on_any_number_of_threads_are_the_same_bytes	cpu	workspace	examples/nav-run/tests/vectors.rs
 thrum-animation::it	footing::a_foot_releases_at_the_end_of_its_contact	cpu	workspace	crates/thrum-animation/tests/footing.rs
+thrum-animation::it	footing::every_foot_in_contact_is_held_through_a_stop_and_each_turn_on_the_spot	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::a_two_bone_leg_reaches_any_target_within_its_reach	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::a_three_segment_hind_leg_reaches_its_target_with_its_hock_angle_kept	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::a_lock_whose_leg_would_overreach_releases_and_the_leg_stops_short_of_straight	cpu	workspace	crates/thrum-animation/tests/footing.rs

@@ -34,8 +34,20 @@ pub const MAX_LEAN: f32 = 0.22;
 const RATE_SHARE: f32 = 0.1;
 /// A released foot eases from where it was held to its swing over this many seconds.
 pub const RELEASE_SECONDS: f32 = 0.12;
-/// A held foot releases when its leg would reach past this share of its length.
+/// A held foot releases when its leg would reach past this share of its length, or past what the
+/// clip itself reaches on that tick if that is further, up to the leg's full length.
 pub const OVERREACH_SHARE: f32 = 0.995;
+/// How far past that a hold may be, as a share of the leg's length, before it counts: a clip that
+/// stands on straight legs otherwise trips it on rounding and its feet step in place.
+pub const OVERREACH_SLACK: f32 = 0.01;
+/// A foot that overreaches while its contact is down steps back under its leg over this many
+/// seconds, and lands where its clip has it.
+pub const STEP_SECONDS: f32 = 0.2;
+/// How high an overreaching foot is lifted midway through its step, in metres at unit scale.
+pub const STEP_HEIGHT: f32 = 0.03;
+/// A foot waiting after a change of loop lands, while its contact is down, once it is drawn this
+/// close above the height its loop gives it, in metres at unit scale.
+pub const LAND_HEIGHT: f32 = 5e-3;
 
 const GRAVITY: f32 = 9.81;
 
@@ -68,17 +80,50 @@ impl Damped {
     }
 }
 
+/// A foot easing from where it was held back to its clip.
+#[derive(Clone, Copy, Debug)]
+struct Release {
+    /// Tick the foot was let go at.
+    start: u64,
+    /// Its position's offset from the clip's foot, decaying with the rate it had.
+    offset: Decay,
+    /// Its rotation's offset from the clip's foot.
+    turn: Quat,
+    /// How long the ease takes.
+    seconds: f32,
+    /// How high the foot is lifted midway: none for a foot lifting at the end of its contact, a
+    /// short step for one that overreached while its contact is down.
+    lift: f32,
+}
+
+impl Release {
+    /// The offset from the clip's foot `since` seconds after the start, and the share of the
+    /// rotation's offset left, or none once the ease is over.
+    fn at(&self, since: f32) -> Option<(Vec3, f32)> {
+        let u = since / self.seconds;
+        (u < 1.0).then(|| {
+            let arc = self.lift * (std::f32::consts::PI * u.max(0.0)).sin();
+            (self.offset.at(since) + Vec3::Y * arc, 1.0 - smooth(u))
+        })
+    }
+
+    /// Whether this is a step that has not landed yet.
+    fn stepping(&self, since: f32) -> bool {
+        self.lift > 0.0 && since < self.seconds
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct Foot {
     /// Held at this world position and rotation.
     held: Option<(Vec3, Quat)>,
     /// Releasing since this tick from the held position and rotation, as offsets from the clip's:
     /// the position's offset decays with the rate it had, so a lifting foot starts from rest.
-    release: Option<(u64, Decay, Quat)>,
+    release: Option<Release>,
     /// Where the clip put the foot at the last tick, in world space.
     clip: Option<Vec3>,
-    /// A change of loop found this foot in the air where the new loop has it down: it lands at
-    /// its next contact, not mid-swing.
+    /// A change of loop found this foot in the air where the new loop has it down: it lands when
+    /// it reaches the floor or the change has decayed, not mid-swing.
     wait: bool,
 }
 
@@ -463,6 +508,18 @@ impl Body {
         for (i, l) in set.legs().iter().enumerate() {
             heights[i] = pose.model_position(l.foot() as usize).y;
         }
+        // During a change the shown feet carry its decaying difference: the loop's own height for
+        // a foot is the floor it lands on.
+        let mut floors = heights;
+        if at.transition.is_some() {
+            let mut clip = std::mem::take(&mut self.scratch[1]);
+            sample(locomotion, at.playing, at.phase, &mut clip);
+            clip.globals(locomotion.parents());
+            for (i, l) in set.legs().iter().enumerate() {
+                floors[i] = clip.model_position(l.foot() as usize).y;
+            }
+            self.scratch[1] = clip;
+        }
         Self::turned(locomotion, at.bend.value, at.lean.value, &mut pose);
         let world = at.at.world(self.base);
         let world_rotation = at.at.rotation() * self.base_rotation;
@@ -478,51 +535,76 @@ impl Body {
             if changed && down && !set.contact(self.current.playing, i).down(at.reached) {
                 state.wait = true;
             }
-            if !down {
-                state.wait = false;
-            }
-            let down = down && !state.wait;
             let clip_rate = state
                 .clip
                 .map_or(Vec3::ZERO, |last| (clip_position - last) / self.dt);
             state.clip = Some(clip_position);
-            let release = |position: Vec3, rotation: Quat| {
-                Some((
-                    at.tick,
-                    Decay::new(position - clip_position, -clip_rate, RELEASE_SECONDS),
-                    rotation * clip_rotation.inverse(),
-                ))
+            // A waiting foot lands as soon as landing cannot stop it short or slide it: when it
+            // reaches the floor, or when the change has decayed and the shown foot is the clip's
+            // own planted foot. A loop that holds the foot down for its whole cycle, as the idle
+            // does, therefore still takes it.
+            let settled = at
+                .transition
+                .as_ref()
+                .is_none_or(|t| Transition::finished(self.ticks_since(t.start, at.tick, 0.0)));
+            // Reaching the floor is a landing after the change, not at it, so the change itself
+            // keeps the foot's rate.
+            let touched = !changed && heights[i] - floors[i] < LAND_HEIGHT * self.scale;
+            if !down || settled || touched {
+                state.wait = false;
+            }
+            let down = down && !state.wait;
+            let release = |position: Vec3, rotation: Quat, seconds: f32, lift: f32| {
+                Some(Release {
+                    start: at.tick,
+                    offset: Decay::new(position - clip_position, -clip_rate, seconds),
+                    turn: rotation * clip_rotation.inverse(),
+                    seconds,
+                    lift,
+                })
             };
-            if let Some((start, ..)) = state.release
-                && self.ticks_since(start, at.tick, 0.0) >= RELEASE_SECONDS
+            let since = |r: &Release| self.ticks_since(r.start, at.tick, 0.0);
+            if let Some(r) = state.release
+                && since(&r) >= r.seconds
             {
                 state.release = None;
             }
+            let stepping = state.release.is_some_and(|r| r.stepping(since(&r)));
+            let down = down && !stepping;
             match (state.held, down) {
                 (Some((position, rotation)), true) => {
                     let top = world.transform_point3(pose.model_position(l.chain()[0] as usize));
                     let reach = leg::reach(&pose, l) * self.scale;
-                    if top.distance(position) > reach * OVERREACH_SHARE {
+                    // A clip may stand on a straight leg: what it reaches itself is never an
+                    // overreach, up to the leg's full length.
+                    let own = top.distance(clip_position).min(reach);
+                    if top.distance(position)
+                        > own.max(reach * OVERREACH_SHARE) + reach * OVERREACH_SLACK
+                    {
+                        // Out of reach on the ground: step under the leg rather than slide.
                         state.held = None;
-                        state.release = release(position, rotation);
+                        state.release =
+                            release(position, rotation, STEP_SECONDS, STEP_HEIGHT * self.scale);
                     }
                 }
                 (Some((position, rotation)), false) => {
                     state.held = None;
-                    state.release = release(position, rotation);
+                    state.release = release(position, rotation, RELEASE_SECONDS, 0.0);
                 }
                 (None, true) => {
-                    // A foot still easing out of a release lands where it is shown.
-                    let (position, rotation) = match state.release.take() {
-                        Some((start, offset, turn)) => {
-                            let since = self.ticks_since(start, at.tick, 0.0);
-                            let left = 1.0 - smooth(since / RELEASE_SECONDS);
-                            (
-                                clip_position + offset.at(since),
-                                Quat::IDENTITY.slerp(turn, left) * clip_rotation,
-                            )
-                        }
-                        None => (clip_position, clip_rotation),
+                    // A foot lands on the floor its loop gives it, not where a change's decaying
+                    // difference shows it; one still easing out of a release lands that far off.
+                    let floor = world.transform_point3(Vec3::new(leaned.x, floors[i], leaned.z));
+                    let (position, rotation) = match state
+                        .release
+                        .take()
+                        .and_then(|r| r.at(since(&r)).map(|shown| (r, shown)))
+                    {
+                        Some((r, (offset, left))) => (
+                            floor + offset,
+                            Quat::IDENTITY.slerp(r.turn, left) * clip_rotation,
+                        ),
+                        None => (floor, clip_rotation),
                     };
                     state.held = Some((position, rotation));
                 }
@@ -600,23 +682,27 @@ impl Body {
                     inverse_rotation * rotation,
                 )),
                 Foot {
-                    release: Some((start, offset, turn)),
-                    ..
-                } => {
-                    let since = self.ticks_since(start, from.tick, alpha);
-                    let left = 1.0 - smooth(since / RELEASE_SECONDS);
-                    (left > 0.0).then(|| {
-                        let shown =
-                            world.transform_point3(pose.model_position(foot)) + offset.at(since);
-                        let rotation = Quat::IDENTITY.slerp(turn, left)
+                    release: Some(r), ..
+                } => r
+                    .at(self.ticks_since(r.start, from.tick, alpha))
+                    .map(|(offset, left)| {
+                        let shown = world.transform_point3(pose.model_position(foot)) + offset;
+                        let rotation = Quat::IDENTITY.slerp(r.turn, left)
                             * world_rotation
                             * pose.model_rotation(foot);
                         (inverse.transform_point3(shown), inverse_rotation * rotation)
-                    })
-                }
+                    }),
                 Foot { .. } => None,
             };
+            // A change's decaying difference or a release may carry a swinging foot under the
+            // ground its clips stand on: it is drawn on the ground instead.
+            let ground = locomotion.grounds()[i];
+            let target = target.or_else(|| {
+                let shown = pose.model_position(foot);
+                (shown.y < ground).then(|| (shown, pose.model_rotation(foot)))
+            });
             if let Some((target, rotation)) = target {
+                let target = Vec3::new(target.x, target.y.max(ground), target.z);
                 leg::solve(pose, parents, l, target, rotation);
                 report.legs_solved += 1;
             }

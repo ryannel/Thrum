@@ -26,8 +26,9 @@ use thrum_asset::AssetError;
 use thrum_asset::animation::{LocomotionSet, Skeleton};
 
 pub use body::{
-    Animator, BEND_SECONDS, Body, HYSTERESIS, LEAN_SHARE, MAX_LEAN, OVERREACH_SHARE,
-    PACE_HALF_LIFE, PoseReport, RELEASE_SECONDS, SETTLE_HALF_LIFE, START_SHARE, TURN_START,
+    Animator, BEND_SECONDS, Body, HYSTERESIS, LAND_HEIGHT, LEAN_SHARE, MAX_LEAN, OVERREACH_SHARE,
+    OVERREACH_SLACK, PACE_HALF_LIFE, PoseReport, RELEASE_SECONDS, SETTLE_HALF_LIFE, START_SHARE,
+    STEP_HEIGHT, STEP_SECONDS, TURN_START,
 };
 pub use inertial::TRANSITION_SECONDS;
 pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
@@ -91,7 +92,11 @@ pub struct Locomotion {
     set: Arc<LocomotionSet>,
     parents: Vec<Option<usize>>,
     forward: Vec3,
+    grounds: Vec<f32>,
 }
+
+/// Phases each loop is sampled at to find where its feet meet the ground.
+const GROUND_SAMPLES: u16 = 64;
 
 impl Locomotion {
     /// Admit `set` for `skeleton`.
@@ -104,14 +109,46 @@ impl Locomotion {
         let root = Quat::from_array(joints[0].rest.rotation).normalize();
         let forward = root * Vec3::X;
         let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or(Vec3::X);
-        Ok(Self {
+        let mut locomotion = Self {
             set,
             parents: joints
                 .iter()
                 .map(|j| usize::try_from(j.parent).ok().filter(|&p| p < joints.len()))
                 .collect(),
             forward,
-        })
+            grounds: Vec::new(),
+        };
+        locomotion.grounds = locomotion.find_grounds();
+        Ok(locomotion)
+    }
+
+    /// Each foot's lowest height over every loop: where the clips have it stand on flat ground.
+    fn find_grounds(&self) -> Vec<f32> {
+        let legs = self.set.legs();
+        let mut grounds = vec![f32::INFINITY; legs.len()];
+        let mut pose = Pose::default();
+        for index in 0..self.set.loops().len() {
+            for k in 0..GROUND_SAMPLES {
+                sample::sample(
+                    self,
+                    index,
+                    f32::from(k) / f32::from(GROUND_SAMPLES),
+                    &mut pose,
+                );
+                pose.globals(&self.parents);
+                for (ground, leg) in grounds.iter_mut().zip(legs) {
+                    *ground = ground.min(pose.model_position(leg.foot() as usize).y);
+                }
+            }
+        }
+        grounds
+    }
+
+    /// The height, in model space, at which each foot stands on flat ground, in leg order. No
+    /// foot is drawn below it.
+    #[must_use]
+    pub fn grounds(&self) -> &[f32] {
+        &self.grounds
     }
 
     /// The set.
