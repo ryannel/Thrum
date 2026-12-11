@@ -6,9 +6,9 @@
   "chrome-webgpu": {}
  },
  "portable": {
-  "root": "287cefec902ff098fdc196fa63879a417dffa6a57bb19da0b7bedc073cbf586d",
-  "scene_sha256": "b19c91ce618cfec0bc99c24aeafe41d22fe1a4d4aecf5a5295105ea52f9eae24",
-  "descriptor_sha256": "7b52cb82ffef5a19de1ac7379a8f3081670ad141e0823458627cdffc69bbab19",
+  "root": "65495d7b966c3000651b8b39f5c9c8b6c7f72046cf93b3026eb1a00a95e6829e",
+  "scene_sha256": "1dcb0b9d3efb9b4f65f4771656c849ecc9fa9816a5901e3df03a194956fcdf4e",
+  "descriptor_sha256": "9a22c845cb5f35512b4b3efa6e9fa4748eee74abc0d64e81f7fcf85bf2c92bb6",
   "products": {
    "meshes/bilberry": {
     "profile": "portable",
@@ -40,17 +40,17 @@
    },
    "meshes/granite-boulder": {
     "profile": "portable",
-    "hash": "de20b9a5721ce59d5e97b2f183047ad62d3c9b52c01e5748f85ae81b21ae953e",
-    "bytes": 61840,
+    "hash": "490ceaefcec01e8ae1599ea09f0e9445b09d2dd324da1aa63c8e42998bb90ebe",
+    "bytes": 61712,
     "kind": 1,
-    "file_sha256": "b8ae5e7dffc9f10298cb3ed25eadcf03c4c83078af7086f0ba7deaf954bc4376"
+    "file_sha256": "c833010fad2b58f7c9ce44b33f173fa6c43d3efdade0ffae395d05615becaeec"
    },
    "meshes/granite-outcrop": {
     "profile": "portable",
-    "hash": "e223c8b729ae69a154d2724bb69eada12269bde5b6e19be97e939ed3106d3fd7",
-    "bytes": 686800,
+    "hash": "a7b33be6d48dced2605a56db8e27f79e2fd4fc25782e2632b55f0cc4d50c6c68",
+    "bytes": 685712,
     "kind": 1,
-    "file_sha256": "ccd41ea31e8a85f4d4f1dd19081f9e76269d4b9b7b8674c58a2a24a347f35628"
+    "file_sha256": "b168fec371579adde836aba11ca964e1260a75ecf097a087ec041122253f7793"
    },
    "meshes/ground-00": {
     "profile": "portable",
@@ -82,10 +82,10 @@
    },
    "meshes/ground-11": {
     "profile": "portable",
-    "hash": "418cb5ec8d9feaa50219a296d7529116c9606ceff129c0d9f200c4166686aea3",
-    "bytes": 99728,
+    "hash": "df9ff86ff002bdf9e3d791f8ac6a18adf6e9d40d6c89cef7f951a947ca6b6e52",
+    "bytes": 99664,
     "kind": 1,
-    "file_sha256": "5c972541ea9ad8985f1b770816de3cbeb9f9d3689b605ec8e5e540d96f9f965c"
+    "file_sha256": "6bdd8c6e0d8d10f9d3616312fafc6cf2364e9a8c226d22e8a9197b8951183b79"
    },
    "meshes/ground-12": {
     "profile": "portable",
@@ -103,10 +103,10 @@
    },
    "meshes/ground-21": {
     "profile": "portable",
-    "hash": "c07ffd6340bbb0bcff714d6a38f0c660c8b269f65bc49912f36c5ba452b00bd3",
+    "hash": "5d966f9a1d081b260b99bcc23dfe4f57683ec7ddd89e39eae321c3e90714b6ba",
     "bytes": 99728,
     "kind": 1,
-    "file_sha256": "22609a197e99ed491cab0fa7f56d139cd86d51433f8449efe079549c3fb3b1c3"
+    "file_sha256": "3e47704b0d1d9806fa525a7782c7ad4a5e3c7c671b3f05ab28c56f13e6ccc75c"
    },
    "meshes/ground-22": {
     "profile": "portable",
@@ -166,10 +166,10 @@
    },
    "textures/bilberry": {
     "profile": "portable",
-    "hash": "83cf226b605ae4180939ea1ffa671990312766cea8c9b82ef072e52501dca07f",
+    "hash": "ba57765d09433d42fefd034ef49f60862ee2b8e90ef7eacf53093fc2751ac4ef",
     "bytes": 349912,
     "kind": 2,
-    "file_sha256": "cceb0c7a1c56fe39afe6337ea92205a6d013f605eb224b3417b4086e5067af34"
+    "file_sha256": "17c7629a5c94ce8f4df3f5bdf0f14ca936be0145bfd009feeeb5538a3d76df2c"
    },
    "textures/bilberry-wind": {
     "profile": "portable",
@@ -236,10 +236,10 @@
    },
    "textures/ground-00-surface": {
     "profile": "portable",
-    "hash": "1421e77d6fe0f8ea431753d731a1496c3f0e18a55e97ede51bb44d94d4c7fcaf",
+    "hash": "9607a155685a4cb5c85ac6979fbece6433a3c55b9c024d7a003007b7e9243ca5",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "31ed16704b22ecd4d618bea54c90ad50b436712a001cd445a918f267185efe18"
+    "file_sha256": "78a9f6ffc31827f57c7aa6ba7a6f15f26095b8a3aa45a9fc574d45d2bfa195a5"
    },
    "textures/ground-01-colour": {
     "profile": "portable",
@@ -250,10 +250,10 @@
    },
    "textures/ground-01-surface": {
     "profile": "portable",
-    "hash": "e55c5362b7832905e820308c2bc8acd2c3cce40dfe118638928ad2e412950536",
+    "hash": "d76fdaacf44900d2e31f36f686e54cb59984a038e8ac0c83aa00e69a5bd6b096",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "c92c84fbabe9da78c4b9e1a0e5049a48fe0d5fa7b9c5221d5206fea87eaa1bcf"
+    "file_sha256": "5c21cf3a5d933ecb779e2a94542cf9dc41e73fc8d87b5fd74a8c554c1db95b3c"
    },
    "textures/ground-02-colour": {
     "profile": "portable",
@@ -264,10 +264,10 @@
    },
    "textures/ground-02-surface": {
     "profile": "portable",
-    "hash": "306761fe1288350b8bb6b37cf1ad044e9869b91f1944baf01e973a75c59213fe",
+    "hash": "e2aa00f7f5df0b65c6e189e430816f5d93464836f34954f1d41d0967a6d0ee88",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "1007fc4b7fe7735dc4ec31b04ce013ab770a3e74739447bd225fc27ca672d8be"
+    "file_sha256": "f9e27f90ed956e31b86998e1b48d2737dee40a2d01cdbc3960c718ccc10247af"
    },
    "textures/ground-10-colour": {
     "profile": "portable",
@@ -278,24 +278,24 @@
    },
    "textures/ground-10-surface": {
     "profile": "portable",
-    "hash": "a2279a0fcdd87d20e149efb5c4d2c5d2bb1789b8802677a44b904d72cec2f81d",
+    "hash": "b8785d6728ec1d20c8d2d5ba1386a702f398f4e0a7833eaacacaf9638ae46eec",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "d9ab06eb04c9ca4b8632c43aba76ddc70a9c02e62f502d92b32e6fb53fca8c30"
+    "file_sha256": "36325c6a189fe6fb88c86d1ba91994e071e5fc4a2766350f2b247942bcf0157f"
    },
    "textures/ground-11-colour": {
     "profile": "portable",
-    "hash": "c3a912be44c44d030b20a65cbf25c8aac967a1710d49edf5c27bc68947102e8b",
+    "hash": "c8aa478e1a12ae8d1ceb74548dab90241baf73589a46cadef9298d0a2d69ef54",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "6517f067be3057f37cbea24948759baf31773ece111c650a82a1e4d973e1b104"
+    "file_sha256": "1b63d53edb22d8db1a11321b331ff18c141318d6bd8acfac6b147f59daa15850"
    },
    "textures/ground-11-surface": {
     "profile": "portable",
-    "hash": "658515367c5749cfde55c7fc5f0c1e600ff240ff3882a3874f85ff2fd52903ff",
+    "hash": "672d381255c479b681eac4220e07c33f9adc5543e5173508513b1680ed67026b",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "cf097aa39363562a9262f12b86031cb07b2a59f9866423fc5b1b0660ed1810c3"
+    "file_sha256": "dcf054e53e3b1e8dc5db482b43a8972c2f01cd14d8667c40786c356214d6464a"
    },
    "textures/ground-12-colour": {
     "profile": "portable",
@@ -306,10 +306,10 @@
    },
    "textures/ground-12-surface": {
     "profile": "portable",
-    "hash": "5783518e4b30068e871c502123a5d17985947eea190242e06f085aa8dff243a2",
+    "hash": "bf4ddcddf0fe5ada24e7801426e47e85357f8ec59765ebb3c1286f3cd2186a4d",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "a914cbe281f18b425752d88ad5543ded99a3cdefd3d1a6657a41eddb70d4d7ff"
+    "file_sha256": "ff4c6af0fa56d6061ea4bd11685f3fc395c99d903d43a175f0162ceb90558469"
    },
    "textures/ground-20-colour": {
     "profile": "portable",
@@ -320,24 +320,24 @@
    },
    "textures/ground-20-surface": {
     "profile": "portable",
-    "hash": "9c231e9817520adde0696e994f791ec664c87c55a7e7d8d81725f63fca167b0a",
+    "hash": "a1c5d67ed0d5af57f7921ab3242d728fdffb63a78f5f080ffbc0641c38e66107",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "810f57dd60ba6c4ecf10eac840c520b63f47948158711d24835cd02092562eed"
+    "file_sha256": "bb084cefda832a190e38d499ff45861e6d7ea95941ff75592dae5f98b9ca63fe"
    },
    "textures/ground-21-colour": {
     "profile": "portable",
-    "hash": "b5de989f17cbcdce086a9d96e582fc53b3f0293e0073f716c7db78d9958ea844",
+    "hash": "09e64c02c5b63e6064398b29b8075ef010c5a0da467c397fb7aa1f705287a109",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "42df62ebf91f74c70423ff6c92e408def0c8dfdfda97ebd0600813e94def7799"
+    "file_sha256": "8f1b26d72e2dfa0713f422a048fa2ccd6c881ed28a0c4e533fe1c468dce49495"
    },
    "textures/ground-21-surface": {
     "profile": "portable",
-    "hash": "4470de34189ff77f0a7347ac39c645de8e247084d54ad69d8149e313057ffd98",
+    "hash": "03a052c9025f025dcde1b43e4ba5bde6a44cfbac779b2df3655b2cbd5ff16c90",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "65296c7f90c7606b61dbc9b3376e2e8a1fc5f2df7dfcc3ba5c46a8b772bbc529"
+    "file_sha256": "af51a6aa60bb619a745287cc35dd6958334a9801027768836c88ff823dab05f9"
    },
    "textures/ground-22-colour": {
     "profile": "portable",
@@ -348,10 +348,10 @@
    },
    "textures/ground-22-surface": {
     "profile": "portable",
-    "hash": "c934c509a73a25622bd0d539924b87b3744ac7c7c266190aa82c31d6e6be8b2a",
+    "hash": "b207c4683c30133a742387d041e1d5136b547589bfd6f541e39e8c9d8e4aa467",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "84f9b9b7b935e5b3d99676797bbe077bdfe3d2c871a6efbeb38c5ac7833109ea"
+    "file_sha256": "ee911488a7f569418460766026f01aebfdc3a5a791f7c7151f8656bab1c316e1"
    },
    "textures/hair-grass": {
     "profile": "portable",
@@ -687,8 +687,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 2.0,
-    "auditioned_instances": 220
+    "auditioned_density_per_m2": 5.0,
+    "auditioned_instances": 852
    },
    "woodrush": {
     "mesh": "meshes/woodrush",
@@ -744,8 +744,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 0.8,
-    "auditioned_instances": 60
+    "auditioned_density_per_m2": 2.0,
+    "auditioned_instances": 340
    },
    "fescue": {
     "mesh": "meshes/fescue",
@@ -802,8 +802,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 4.5,
-    "auditioned_instances": 412
+    "auditioned_density_per_m2": 10.0,
+    "auditioned_instances": 1609
    },
    "wood-sorrel": {
     "mesh": "meshes/wood-sorrel",
@@ -859,8 +859,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 6.0,
-    "auditioned_instances": 615
+    "auditioned_density_per_m2": 8.0,
+    "auditioned_instances": 1108
    },
    "bilberry": {
     "mesh": "meshes/bilberry",
@@ -916,8 +916,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 2.6,
-    "auditioned_instances": 218
+    "auditioned_density_per_m2": 4.0,
+    "auditioned_instances": 710
    },
    "spruce-seedling": {
     "mesh": "meshes/spruce-seedling",
@@ -973,8 +973,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 0.25,
-    "auditioned_instances": 24
+    "auditioned_density_per_m2": 0.4,
+    "auditioned_instances": 70
    },
    "twig-cone-litter": {
     "mesh": "meshes/twig-cone-litter",
@@ -1030,8 +1030,8 @@
       ]
      }
     },
-    "auditioned_density_per_m2": 1.0,
-    "auditioned_instances": 74
+    "auditioned_density_per_m2": 3.0,
+    "auditioned_instances": 486
    }
   },
   "mask_convention": "linear RGBA8 at UV0: R stem sway, G tip motion, both zero at the root"
