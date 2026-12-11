@@ -2382,7 +2382,7 @@
     {
       "id": "WP45",
       "name": "The proving ground's cloud and frame-graph device tests pass on main again",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "The accepted WP39 sky at `17b48cdf8` is the reference. The repair restores what its device tests assert and brings no look or cost change of its own.",
       "items": [

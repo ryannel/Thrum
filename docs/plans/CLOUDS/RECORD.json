@@ -4534,6 +4534,33 @@
         "by": "plan",
         "task": "The main-branch check gpu-tests fails on main since 24f97675e (SHOWCASE WP15: keep Ground weather receivers inside WebGP",
         "at": "2026-12-10T23:37:49Z"
+      },
+      "ready_for_review": {
+        "commit": "5e2a079186960f102f724599133958d440e4f463",
+        "checked": "67c196257bdbc62bb27910b8c3c1444947f5e937",
+        "at": "2026-12-11T03:00:50Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 133438,
+          "cached": 1651682,
+          "output": 4099,
+          "cost_usd": 4.676731,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 133438,
+          "cached": 1651682,
+          "output": 4099,
+          "cost_usd": 4.676731,
+          "turns": 3
+        }
       }
     }
   },
