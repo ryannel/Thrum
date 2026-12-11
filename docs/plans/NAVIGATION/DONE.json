@@ -239,7 +239,7 @@
     {
       "id": "WP2",
       "name": "See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "TERRAIN:WP2"
       ],
@@ -250,20 +250,20 @@
           "statement": "On the Mac, the navigation overlay shows the mesh, the tile grid and the walker's path over the proving ground's navigation selection (the valley with its solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers), and the walker follows the path from the ridge through the stand to the riverbank and round the gate that closes on its way.",
           "inspect": "Run the proving ground's navigation selection with the navigation overlay on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks, stop at the water's edge where the river is deep, and leave a hole round each bank boulder and each post of the stand about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/inspect-mac.md (captures in .orchestrate/evidence/NAVIGATION/WP2/mac/, commit e1f9294db)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.2",
           "statement": "In hardware Chrome, the navigation overlay shows the mesh, the tile grid and the walker's path over the proving ground's navigation selection (the valley with its solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers), and the walker follows the path from the ridge through the stand to the riverbank and round the gate that closes on its way.",
           "inspect": "Run the proving ground's navigation selection in hardware Chrome with the navigation overlay on and send the walker from the ridge to the riverbank. Inspect T2 fixed views of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks, stop at the water's edge where the river is deep, and leave a hole round each bank boulder and each post of the stand about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/inspect-chrome.md (captures in .orchestrate/evidence/NAVIGATION/WP2/chrome/, commit e1f9294db)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.3",
@@ -283,8 +283,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.4",
@@ -304,8 +304,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.5",
@@ -314,8 +314,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/costs.json (two release runs, final commit)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.6",
@@ -342,8 +342,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/trek-mac-metal.json; .orchestrate/evidence/NAVIGATION/WP2/check-items.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.7",
@@ -370,8 +370,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/trek-chrome-webgpu.json; .orchestrate/evidence/NAVIGATION/WP2/check-items.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.8",
@@ -398,8 +398,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/trek-ios-sim.json; .orchestrate/evidence/NAVIGATION/WP2/check-items.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.9",
@@ -421,8 +421,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         },
         {
           "id": "WP2.10",
@@ -431,12 +431,24 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Mac tile edges drawn twice: the draped tile outline runs beside the portal and paints onto posts, the log and the walker",
+          "item": "WP2.1",
+          "repeat": false
+        },
+        {
+          "name": "Chrome tile edges drawn twice: the draped tile outline runs beside the portal and paints onto posts, the log and the walker",
+          "item": "WP2.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP7",

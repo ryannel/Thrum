@@ -100,7 +100,54 @@
     },
     "WP2": {
       "definitions": "36ca1ab963597e227cbf84e630e1650839245695f359b081aa57d569cb93ec3c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "e106a94bae59b1e17b57ff753386431d6fbc234d",
+          "review": ".orchestrate/evidence/NAVIGATION/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "pass",
+            "WP2.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Mac tile edges drawn twice: the draped tile outline runs beside the portal and paints onto posts, the log and the walker",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome tile edges drawn twice: the draped tile outline runs beside the portal and paints onto posts, the log and the walker",
+              "item": "WP2.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails on one visual defect that shows on both targets: the overlay draws every tile edge twice. The tile outline is draped on scene depth while the portals sit at mesh height, so the two run side by side as parallel lines, and the outline also paints green bars on the posts, the fallen log and the walker. That fails line 3 of WP2.1 and WP2.2 (\"no gaps, overlaps or doubled lines\" along tile edges). Everything else passes on what I captured and read: the mesh, the holes, the walk, the gate reroute, tiles on demand, the coarse graph, the trek on three devices, the cost record, the overlay crate boundary and the selection guard.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 222708,
+            "cached": 13890878,
+            "output": 55779,
+            "cost_usd": 5.67462,
+            "turns": 1
+          },
+          "at": "2026-12-11T06:30:22Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 6 Must ",
