@@ -164,8 +164,8 @@
           "statement": "Two fixture animals in the clearing walk up, down and across a slope, over a step no higher than the kinematic move's step height and down the bank to its foot, stop on uneven ground, and watch a target that moves round them, with no leg solver, hoof anchor or pose driver in the example.",
           "inspect": "Run the clearing on the Mac with the ground take: two fixture animals that walk up, down and across a slope, over a step and down the bank, stop on uneven ground, and watch a target that moves round them and passes behind. Inspect T2 fixed and realtime sequences at normal size from the side, from the front along the slope, and close on the feet. 1. Seen whole, do the animals cross this ground as the reference's deer and horses do, as bodies with weight on ground that is really there? 2. Does every planted hoof sit on the ground, neither sunk into it nor floating above it, on the slope, the side slope, the step and the bank? 3. Does each planted hoof stay where it landed until it lifts, and tilt to the ground under it? 4. Does the body pitch up the hill and down it and roll on the side slope, with the hips lowering where a leg has to reach down? 5. Over the step's edge and at the bank's lip, do the legs adapt smoothly, with no snap, no joint bending the wrong way and no leg stretched straight like a pole? 6. Does the head turn to the target with the neck sharing the turn, stop at a natural limit when the target passes behind, and ease back when the target is taken away? 7. On the flat part of the floor, is the walk as steady as on flat ground alone, with no added wobble or sinking?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.1.md (Mac Metal ground take at 7f4b2c648, all seven questions yes) with .orchestrate/evidence/ANIMATION/WP2/WP2-rework.md: sole on the ground, held sink 69.9 -> 0.03 mm on flat floor and course, flat stop frame pixel-identical to WP1",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
@@ -174,8 +174,8 @@
           "statement": "Two fixture animals in the clearing walk up, down and across a slope, over a step no higher than the kinematic move's step height and down the bank to its foot, stop on uneven ground, and watch a target that moves round them, with no leg solver, hoof anchor or pose driver in the example.",
           "inspect": "Run the clearing in hardware Chrome with the ground take: two fixture animals that walk up, down and across a slope, over a step and down the bank, stop on uneven ground, and watch a target that moves round them and passes behind. Inspect T2 fixed and realtime sequences at normal size from the side, from the front along the slope, and close on the feet. 1. Seen whole, do the animals cross this ground as the reference's deer and horses do, as bodies with weight on ground that is really there? 2. Does every planted hoof sit on the ground, neither sunk into it nor floating above it, on the slope, the side slope, the step and the bank? 3. Does each planted hoof stay where it landed until it lifts, and tilt to the ground under it? 4. Does the body pitch up the hill and down it and roll on the side slope, with the hips lowering where a leg has to reach down? 5. Over the step's edge and at the bank's lip, do the legs adapt smoothly, with no snap, no joint bending the wrong way and no leg stretched straight like a pole? 6. Does the head turn to the target with the neck sharing the turn, stop at a natural limit when the target passes behind, and ease back when the target is taken away? 7. On the flat part of the floor, is the walk as steady as on flat ground alone, with no added wobble or sinking?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.2.md (hardware Chrome WebGPU ground take at 7f4b2c648, all seven questions yes, frames match the Mac pose for pose)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
@@ -195,8 +195,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.3-check.txt (8 ground tests and the leg-hinge unit test pass at 7f4b2c648) and WP2.3-trace.md; the new sole tests fail on the reviewed code (rework/reviewed-code-against-new-tests.txt)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
@@ -216,7 +216,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.4-check.txt: 3 look tests pass at 96b835c29, rerun passing at 36a445e3d (WP2-check-36a445e3d.txt)",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.4-check.txt: 3 look tests pass at 96b835c29, rerun passing at 7f4b2c648 (WP2.4-5-recheck-7f4b2c648.txt)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
@@ -238,7 +238,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.5-check.txt: 5 look_chain cook tests pass at 96b835c29, rerun passing at 36a445e3d (WP2-check-36a445e3d.txt)",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.5-check.txt: 5 look_chain cook tests pass at 96b835c29, rerun passing at 7f4b2c648 (WP2.4-5-recheck-7f4b2c648.txt)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         },
@@ -248,7 +248,7 @@
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP2",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.6-check.txt and WP2.6-note.md: paired on/off run at 96b835c29; ground layer +78 us median, +134 us p95 animation CPU, 18.8 ground queries per frame",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.6-check-7f4b2c648.txt and WP2.6-note.md: paired on/off run at 7f4b2c648 under lock quiet (load 5.9); ground layer +121 us median, +203 us p95 animation CPU, 24.1 ground queries per frame; earlier run at 96b835c29 kept in cost-96b835c29/",
           "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP2-review.md"
         }
