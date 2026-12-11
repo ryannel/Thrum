@@ -272,7 +272,67 @@
     },
     "WP7": {
       "definitions": "b681ac646e367a201931c7736af41392b975b71ff4599e1f8d06644d909c811f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a64c244f23b5e1b8fd581e25f2dec893088049e6",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "items": {
+            "WP7.1": "fail",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass",
+            "WP7.11": "fail",
+            "WP7.12": "pass",
+            "WP7.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "Arrived is given outside the arrival distance after a goal moves within the tolerance",
+              "item": "WP7.1",
+              "repeat": false
+            },
+            {
+              "name": "The keeper's goal can't be moved in the valley selection, so inspection question 6 can't be answered",
+              "item": "WP7.11",
+              "repeat": false
+            },
+            {
+              "name": "The overlay never shows a route's status, so arrival can't be read",
+              "item": "WP7.11",
+              "repeat": false
+            },
+            {
+              "name": "The stray clips the marsh's corner rather than walking across it",
+              "item": "WP7.11",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails on two items. WP7.1: a route gives Arrived 0.91 m from a goal whose arrival distance is 0.25 m when the goal moved by less than the tolerance (verified by a probe test). WP7.11: the valley run the inspection names can't be run, because nothing in the selection moves the keeper's goal (question 6). The overlay never shows a route's status, so \"arrived\" can't be read (question 7). The stray only clips the marsh's near corner instead of walking across it (question 3). The engine work for nav areas, filters, nav gates, the route pass, the overlay geometry and the route trek is sound, and its tests pass.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 176748,
+            "cached": 7819974,
+            "output": 32427,
+            "cost_usd": 3.625959,
+            "turns": 1
+          },
+          "at": "2026-12-11T14:02:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NAVIGATION at .orchestrate/evidence/NAVIGATION/design-review.md asked for changes, with its 2 Must ",
