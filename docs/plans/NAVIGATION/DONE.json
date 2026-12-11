@@ -441,7 +441,7 @@
     {
       "id": "WP7",
       "name": "A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness for routes, nav areas, the query filter and nav gates: each answers as the design's mechanisms 11 to 13 say, the same on every device. The walks read as a guided animal crossing country in Red Dead Redemption 2, and at the nav gate as a townsperson there who walks up to a door, opens it and goes through without circling or stalling. The navigation overlay reads as clearly as Unreal Engine's navigation mesh view, where each area class has its own colour and a path's state can be read at a glance.",
       "items": [
         {
@@ -548,7 +548,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "After the third review, the script's check passed on 1b400bf44 (Mac), all 13 items: `.orchestrate/evidence/NAVIGATION/WP7/round4/checks/check-1b400bf44.json`, 8 gate tests. Established cause: the straight walk to a goal moved within the tolerance (`straight_to_goal` in `NavMesh::advance`) used `straight_walk_filtered`, whose `admits` lets a shut gate through whenever the filter may open it, so the held path had no gate stop and no Nav gate was given. Fixed: that walk is now `straight_walk_unstopped`, which refuses entering the ground of a shut nav gate the walker does not already stand in; a refused way falls back to the existing search, whose path carries the crossing and its gate stop. New test `a_goal_moved_within_the_tolerance_past_a_shut_gate_still_stops_at_it` runs the review's two cases (the door with a 6 m tolerance, the thin gate with its leaf standing and a 2 m tolerance), each with the move on the way and after Arrived, plus two moves across the door at angles from both sides. Each case must give Nav gate only within the walker's radius of the stop, never cross the shut gate, not stand against the leaf more than two ticks, and arrive once the rule opens the gate. New test `a_gate_that_shuts_on_the_straight_way_to_a_moved_goal_is_stopped_at` shuts the door after the walker has set off straight for the moved goal. Both fail on the previous code: `.orchestrate/evidence/NAVIGATION/WP7/round4/without-fix.log`. The review's own probes now give `served=2 gate_steps=5 crossed_shut=0` for the door and `gate_steps=5 stuck_ticks=0` for the thin gate in both cases, as on the code before round three; the follow probes' counts are unchanged: `.orchestrate/evidence/NAVIGATION/WP7/round4/review-probes.log`.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
         {
@@ -722,14 +722,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "A goal moved within the tolerance past a shut nav gate is walked to straight through the gate, with no Nav gate step, and the walker stalls at the leaf",
-          "item": "WP7.5",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP3",

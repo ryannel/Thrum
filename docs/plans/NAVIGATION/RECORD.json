@@ -380,7 +380,7 @@
         {
           "verdict": "fail",
           "commit": "c78c8c8a4d35feb0b64c4ffc16b3082c38ef8559",
-          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review-3.md",
           "items": {
             "WP7.1": "pass",
             "WP7.2": "pass",
@@ -420,6 +420,43 @@
             "turns": 1
           },
           "at": "2026-12-11T16:22:29Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "5532ad83c93015174dcd223228d27ad289f62a79",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass",
+            "WP7.11": "pass",
+            "WP7.12": "pass",
+            "WP7.13": "pass"
+          },
+          "summary": "WP7 passes. The third review's Must Fix is resolved. A goal moved within the tolerance past a shut nav gate now stops at the gate stop, gives Nav gate, and walks through once the rule opens the gate. That holds for the door, the locked gate with its key and the thin gate with its leaf standing. My own probes found no new defect: an open gate, a filter that may not open gates, and a No way goal nudged back to reachable ground. All five earlier Must Fixes across the three reviews stay fixed.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 91873,
+            "cached": 1956021,
+            "output": 19823,
+            "cost_usd": 1.522432,
+            "turns": 1
+          },
+          "at": "2026-12-11T17:55:16Z"
         }
       ],
       "authorised": {
@@ -468,6 +505,13 @@
           "turns": 2,
           "cost_usd": 2.548081
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5532ad83c93015174dcd223228d27ad289f62a79",
+        "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+        "checked": "f7f15f5d1186d8690a0aed9643346366be1837f5",
+        "at": "2026-12-11T17:55:16Z"
       }
     }
   },
