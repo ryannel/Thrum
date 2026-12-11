@@ -317,25 +317,29 @@ fn settings() -> AvoidSettings {
     AvoidSettings::new(n(2), N::ONE, dt()).expect("avoidance settings")
 }
 
+/// The leg a member of a herd is on after its committed place, and where it heads.
+fn heading(herd: usize, p: V, leg: Leg, stride: Stride, orders: Orders) -> (Leg, V) {
+    let mut leg = leg;
+    let crossed = if herd == 0 { p.x >= n(3) } else { p.x <= n(-3) };
+    if leg == Leg(0) && crossed {
+        leg = Leg(1);
+    }
+    if leg == Leg(1) && p.z >= n(3) / n(2) {
+        leg = Leg(2);
+    }
+    let offset = V::new(stride.offset[0], N::ZERO, stride.offset[1]);
+    let target = match leg.0 {
+        0 => crossing(herd) + offset,
+        1 => through(),
+        _ => orders.goals[herd] + offset,
+    };
+    (leg, target)
+}
+
 impl Job {
     /// The leg the member is on after this tick's committed place, and where it heads.
     fn target(&self, herd: usize, orders: Orders) -> (Leg, V) {
-        let p = self.me.position;
-        let mut leg = self.leg;
-        let crossed = if herd == 0 { p.x >= n(3) } else { p.x <= n(-3) };
-        if leg == Leg(0) && crossed {
-            leg = Leg(1);
-        }
-        if leg == Leg(1) && p.z >= n(3) / n(2) {
-            leg = Leg(2);
-        }
-        let offset = V::new(self.stride.offset[0], N::ZERO, self.stride.offset[1]);
-        let target = match leg.0 {
-            0 => crossing(herd) + offset,
-            1 => through(),
-            _ => orders.goals[herd] + offset,
-        };
-        (leg, target)
+        heading(herd, self.me.position, self.leg, self.stride, orders)
     }
 
     /// Steer from committed state: arrive at the leg's target, within the member's limits.
@@ -440,6 +444,17 @@ impl Scene {
         candidate.avoiders.clear();
         for slot in 0..=WALKER {
             let body = *bodies.at_slot(slot).expect("body");
+            // How far a member has left to the place it heads for; the walker heads for none.
+            let remaining = if slot == WALKER {
+                N::ZERO
+            } else {
+                let herd = usize::try_from(slot / MEMBERS).expect("two herds");
+                let stride = *strides.at_slot(slot).expect("stride");
+                let leg = *legs.at_slot(slot).expect("leg");
+                let (_, target) = heading(herd, body.position, leg, stride, self.orders);
+                let left = plane(target - body.position);
+                (left.x * left.x + left.y * left.y).sqrt()
+            };
             candidate.avoiders.push(Avoider {
                 position: plane(body.position),
                 velocity: plane(body.velocity),
@@ -447,6 +462,7 @@ impl Scene {
                 avoids: slot != WALKER,
                 priority: 0,
                 order: slot,
+                remaining,
             });
         }
         // One index for this herd, one for the other herd and one for the walker's layer.

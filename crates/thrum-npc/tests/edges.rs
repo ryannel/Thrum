@@ -3,13 +3,13 @@
 
 use std::sync::atomic::Ordering;
 
-use thrum_core::profile::{Number as N, Vector};
+use thrum_core::profile::{Number as N, Vector, random};
 use thrum_npc::{EdgeKind, SteeringWant, Want};
 use thrum_sim3d::Vector3 as V;
 
 use crate::{
     support::n,
-    world::{Drive, Level, Run, Walker, both, edge, length, minus, misses, p, pi, tolerance},
+    world::{Drive, Level, Run, Walker, both, edge, length, minus, misses, p, pi, run, tolerance},
 };
 
 /// Distance from a goal a body counts as arrived at: one twentieth of a unit.
@@ -115,7 +115,7 @@ fn a_body_steered_into_a_corner_of_two_walls_stops_there() {
 
 /// Twelve bodies in a block to the left of a line of edges with one gap at y in [-half, half],
 /// each routed through the gap to a goal of its own beyond it.
-fn twelve_through(kind: EdgeKind, half: N) -> Level {
+pub(crate) fn twelve_through(kind: EdgeKind, half: N) -> Level {
     let walkers = (0..12)
         .map(|i| {
             let (row, column) = (i / 3, i % 3);
@@ -167,9 +167,7 @@ fn twelve_bodies_pass_one_at_a_time_through_a_wall_gap_wider_than_one_and_narrow
 
 #[test]
 fn two_bodies_meeting_head_on_in_a_corridor_two_bodies_wide_pass() {
-    // Two bodies wide, and a tenth of a body to spare on each side: side by side in a corridor
-    // of exactly two bodies their centres could only ever come to exactly the sum of their radii,
-    // which a tick-by-tick guarantee approaches and never reaches.
+    // Exactly two bodies wide: side by side, each touches a wall and the other.
     let (run, level) = kept(
         "corridor",
         || {
@@ -180,8 +178,8 @@ fn two_bodies_meeting_head_on_in_a_corridor_two_bodies_wide_pass() {
                 ],
                 EdgeKind::Wall,
                 vec![
-                    edge(p(n(-20), -n(11) / n(10)), p(n(20), -n(11) / n(10))),
-                    edge(p(n(-20), n(11) / n(10)), p(n(20), n(11) / n(10))),
+                    edge(p(n(-20), -N::ONE), p(n(20), -N::ONE)),
+                    edge(p(n(-20), N::ONE), p(n(20), N::ONE)),
                 ],
             )
         },
@@ -254,4 +252,116 @@ fn twelve_bodies_pass_one_at_a_time_through_a_boundary_gap_narrower_than_one_bod
         600,
     );
     all_through("boundary gap", &level, &run, half);
+}
+
+/// Twelve bodies in the gap fixture's block, each start moved by up to a fifth of a unit along
+/// each axis, keyed by `seed`.
+pub(crate) fn twelve_jittered(kind: EdgeKind, half: N, seed: u64) -> Level {
+    let mut level = twelve_through(kind, half);
+    for (i, body) in level.walkers.iter_mut().enumerate() {
+        let shift = |axis: u32| {
+            (random(seed, 0, u128::try_from(i).expect("small"), axis) - N::ONE / n(2)) * n(2) / n(5)
+        };
+        body.position = p(body.position.x + shift(0), body.position.y + shift(1));
+    }
+    level
+}
+
+/// Step until every body has arrived, at most `ticks`; return the tick they all had, and the
+/// least gap between bodies and from an edge seen on the way.
+fn until_arrived(mut level: Level, ticks: usize) -> (Option<usize>, N, N) {
+    let (mut closest, mut edge_closest) = (n(1000), n(1000));
+    for chunk in 0..ticks / 50 {
+        let seen = run(&mut level, 50, false);
+        closest = closest.min(seen.closest.0);
+        edge_closest = edge_closest.min(seen.edge_closest);
+        if misses(&level).iter().all(|&miss| miss <= arrival()) {
+            return (Some((chunk + 1) * 50), closest, edge_closest);
+        }
+    }
+    (None, closest, edge_closest)
+}
+
+#[test]
+fn twelve_bodies_pass_gaps_of_several_widths_from_shifted_starts() {
+    // Gaps and shifted starts that jammed for good while bodies held up against one another
+    // went first by entity order alone: a body pressed between two that went before it could
+    // move neither way. Now the one nearer the place it heads for goes first. The first seed of
+    // each gap is an ordinary one.
+    for (kind, half, seeds) in [
+        (EdgeKind::Wall, N::ONE / n(2), [0, 5, 6]),
+        (EdgeKind::Wall, n(5) / n(8), [1, 3, 17]),
+        (EdgeKind::Wall, n(7) / n(8), [0, 1, 2]),
+        (EdgeKind::Boundary, N::ONE / n(20), [0, 18, 20]),
+        (EdgeKind::Boundary, n(3) / n(20), [0, 3, 9]),
+    ] {
+        for seed in seeds {
+            let (arrived, closest, edge_closest) =
+                until_arrived(twelve_jittered(kind, half, seed), 2_500);
+            let label = format!("{kind:?} gap {:?} seed {seed}", half * n(2));
+            assert!(arrived.is_some(), "{label}: not every body got through");
+            assert!(closest >= -tolerance(), "{label}: overlap {closest:?}");
+            assert!(
+                edge_closest >= -tolerance(),
+                "{label}: edge {edge_closest:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_corridor_exactly_two_bodies_wide_is_passed_from_offset_starts_at_different_paces() {
+    for three_d in [false, true] {
+        for (offset, speeds) in [(0, (2, 2)), (1, (1, 3)), (-2, (3, 1)), (6, (2, 2))] {
+            let shift = n(offset) / n(20);
+            let (run, level) = both(
+                || {
+                    level(
+                        vec![
+                            Walker::to(p(n(-8), shift), pi(8, 0), n(speeds.0)),
+                            Walker::to(p(n(8), -shift), pi(-8, 0), n(speeds.1)),
+                        ],
+                        EdgeKind::Wall,
+                        vec![
+                            edge(p(n(-20), -N::ONE), p(n(20), -N::ONE)),
+                            edge(p(n(-20), N::ONE), p(n(20), N::ONE)),
+                        ],
+                    )
+                },
+                400,
+            );
+            let label = format!("3d {three_d} offset {shift:?} paces {speeds:?}");
+            assert!(run.closest.0 >= -tolerance(), "{label}: {:?}", run.closest);
+            assert!(run.edge_closest >= -tolerance(), "{label}");
+            for miss in misses(&level) {
+                assert!(miss <= arrival(), "{label}: ended {miss:?} from its goal");
+            }
+        }
+    }
+}
+
+#[test]
+fn one_body_passes_a_wall_gap_exactly_its_own_width() {
+    for y in [0, 2, -8, 30] {
+        let (run, level) = both(
+            || {
+                let mut body = Walker::to(p(n(-4), n(y) / n(20)), pi(5, 0), n(2));
+                body.drive = Drive::Route([pi(2, 0), pi(2, 0), pi(5, 0)], 0, N::ONE);
+                level(
+                    vec![body],
+                    EdgeKind::Wall,
+                    vec![
+                        edge(p(N::ZERO, n(-20)), p(N::ZERO, -N::ONE / n(2))),
+                        edge(p(N::ZERO, N::ONE / n(2)), p(N::ZERO, n(20))),
+                    ],
+                )
+            },
+            300,
+        );
+        assert!(run.edge_closest >= -tolerance(), "start {y}");
+        assert!(
+            misses(&level)[0] <= arrival(),
+            "start {y}: it never got through"
+        );
+    }
 }

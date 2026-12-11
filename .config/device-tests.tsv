@@ -1227,6 +1227,9 @@ thrum-npc::it	edges::a_body_rounds_an_outward_corner_of_boundary_edges_to_a_goal
 thrum-npc::it	edges::a_body_steered_at_a_point_on_a_boundary_edge_arrives_there	cpu	workspace	crates/thrum-npc/tests/edges.rs
 thrum-npc::it	edges::a_body_steered_into_a_corner_of_two_walls_stops_there	cpu	workspace	crates/thrum-npc/tests/edges.rs
 thrum-npc::it	edges::a_body_steered_straight_at_a_wall_slides_along_it	cpu	workspace	crates/thrum-npc/tests/edges.rs
+thrum-npc::it	edges::a_corridor_exactly_two_bodies_wide_is_passed_from_offset_starts_at_different_paces	cpu	workspace	crates/thrum-npc/tests/edges.rs
+thrum-npc::it	edges::one_body_passes_a_wall_gap_exactly_its_own_width	cpu	workspace	crates/thrum-npc/tests/edges.rs
+thrum-npc::it	edges::twelve_bodies_pass_gaps_of_several_widths_from_shifted_starts	cpu	workspace	crates/thrum-npc/tests/edges.rs
 thrum-npc::it	edges::twelve_bodies_pass_one_at_a_time_through_a_boundary_gap_narrower_than_one_body	cpu	workspace	crates/thrum-npc/tests/edges.rs
 thrum-npc::it	edges::twelve_bodies_pass_one_at_a_time_through_a_wall_gap_wider_than_one_and_narrower_than_two	cpu	workspace	crates/thrum-npc/tests/edges.rs
 thrum-npc::it	edges::two_bodies_meeting_head_on_in_a_corridor_two_bodies_wide_pass	cpu	workspace	crates/thrum-npc/tests/edges.rs

@@ -326,6 +326,7 @@ pub(crate) fn run(level: &mut Level, ticks: usize, many: bool) -> Run {
             radius: w.radius,
             avoids: w.avoids(),
             priority: w.limits.priority(),
+            remaining: heading_for(w).map_or(N::ZERO, |place| length(minus(place, w.position))),
         };
         let mut wanted_of = vec![p(N::ZERO, N::ZERO); count];
         let requests: Vec<AvoidRequest> = members
@@ -424,6 +425,18 @@ pub(crate) fn run(level: &mut Level, ticks: usize, many: bool) -> Run {
             .push(level.walkers.iter().map(|w| w.position).collect());
     }
     result
+}
+
+/// The place a body heads for now: its arrive's target, or the route's corner it is on.
+fn heading_for(w: &Walker) -> Option<Vector> {
+    match w.drive {
+        Drive::Want(SteeringWant {
+            want: Want::Arrive { target, .. },
+            ..
+        }) => Some(p(target.x, target.z)),
+        Drive::Route(route, at, _) => Some(route[at]),
+        _ => None,
+    }
 }
 
 /// Distance from each body's last place to its goal, for those steered to one.

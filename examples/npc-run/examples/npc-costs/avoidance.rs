@@ -139,6 +139,7 @@ fn bodies(count: u32) -> (N, Vec<AvoidRequest>) {
                     avoids: true,
                     priority: 0,
                     order: i,
+                    remaining: N::ZERO,
                 },
                 wanted: Vector {
                     x: wanted.x * speed(),
@@ -238,6 +239,20 @@ struct Walker {
     through: bool,
 }
 
+impl Walker {
+    /// The doorway until the body is through it, then its goal.
+    fn heading_for(&self) -> Vector {
+        if self.through {
+            self.goal
+        } else {
+            Vector {
+                x: -self.side * n(3) / n(2),
+                y: N::ZERO,
+            }
+        }
+    }
+}
+
 const DENSITY_TICKS: usize = 3_000;
 
 /// Opposing groups of `per_group` bodies each, either side of a line of wall edges along x = 0
@@ -322,27 +337,25 @@ fn doorway(per_group: i32) -> Value {
         let avoiders: Vec<Avoider> = walkers
             .iter()
             .enumerate()
-            .map(|(slot, w)| Avoider {
-                position: w.position,
-                velocity: w.velocity,
-                radius: radius(),
-                avoids: true,
-                priority: 0,
-                order: u32::try_from(slot).expect("bodies"),
+            .map(|(slot, w)| {
+                let place = w.heading_for();
+                let (dx, dy) = (place.x - w.position.x, place.y - w.position.y);
+                Avoider {
+                    position: w.position,
+                    velocity: w.velocity,
+                    radius: radius(),
+                    avoids: true,
+                    priority: 0,
+                    order: u32::try_from(slot).expect("bodies"),
+                    remaining: (dx * dx + dy * dy).sqrt(),
+                }
             })
             .collect();
         let requests: Vec<AvoidRequest> = walkers
             .iter()
             .zip(&avoiders)
             .map(|(w, me)| {
-                let target = if w.through {
-                    w.goal
-                } else {
-                    Vector {
-                        x: -w.side * n(3) / n(2),
-                        y: N::ZERO,
-                    }
-                };
+                let target = w.heading_for();
                 let at = |p: Vector| V::new(p.x, N::ZERO, p.y);
                 let wanted = arrive(at(w.position), at(target), speed(), n(2), dt());
                 let velocity = limits.apply(at(w.velocity), wanted);

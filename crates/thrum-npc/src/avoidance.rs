@@ -35,8 +35,15 @@ pub struct Avoider {
     /// whole responsibility and the higher none; equal priorities share it by halves.
     pub priority: u8,
     /// The body's place in entity order, which breaks ties: of two held up against each other
-    /// with equal priorities, the later yields.
+    /// with equal priorities and equal distances left, the later yields.
     pub order: u32,
+    /// Distance left to the place the body heads for now, such as its next corner or its goal,
+    /// from committed state. Of two held up against each other with equal priorities, the one
+    /// nearer its place goes first. Bodies heading for one opening are then ordered by how near
+    /// they are to it, so none is pressed between two that go before it, which entity order
+    /// alone allows and which holds a jam at the opening for good. Zero for all, as the
+    /// default, leaves entity order to decide.
+    pub remaining: Number,
 }
 
 /// How far ahead avoidance looks, and the tick it moves bodies over.
@@ -120,6 +127,21 @@ pub struct AvoidScratch {
     projected: Vec<Line>,
 }
 
+/// How near contact the hard half-planes let a body close: on a neighbour, or on a wall edge.
+///
+/// A tick-by-tick guarantee that closes only a share of the room left approaches a fit with no
+/// room to spare, such as two bodies side by side in a corridor exactly two bodies wide, and never
+/// reaches it. Letting the hard half-planes close to within this of contact lets such a fit be
+/// reached, and is the most two discs, or a disc and a wall edge, ever overlap through avoidance.
+fn contact() -> Number {
+    Number::ONE / n(1 << 11)
+}
+
+/// How near an edge a centre counts as touching it, beyond its radius.
+fn touch_band() -> Number {
+    Number::ONE / n(64)
+}
+
 fn epsilon() -> Number {
     Number::ONE / n(100_000)
 }
@@ -143,7 +165,7 @@ pub fn avoid(
     let lines = &mut scratch.lines;
     lines.clear();
     let edge_radius = match kind {
-        EdgeKind::Wall => me.radius,
+        EdgeKind::Wall => me.radius - contact(),
         // No radius is added, but a centre is kept a rounding margin off a boundary edge, so a
         // move that grazes an edge's end at no distance cannot round onto its far side.
         EdgeKind::Boundary => Number::ONE / n(1 << 10),
@@ -162,11 +184,14 @@ pub fn avoid(
             None
         } else if held_up(&me) && held_up(other) {
             // Two held up against each other would hold each other forever. Both still keep
-            // their halves of the gap, so neither can overlap the other, but the earlier in
-            // entity order goes on as if the other did not look ahead, and the later yields: it
-            // takes the whole soft responsibility and leaves the earlier room.
+            // their halves of the gap, so neither can overlap the other, but the one nearer its
+            // place, else the earlier in entity order, goes on as if the other did not look
+            // ahead, and the other yields: it takes the whole soft responsibility and leaves the
+            // first room.
             let half = Number::ONE / n(2);
-            if me.order < other.order {
+            let first = me.remaining < other.remaining
+                || (me.remaining == other.remaining && me.order < other.order);
+            if first {
                 Some((half, None))
             } else {
                 Some((half, Some((Number::ONE, settings.room))))
@@ -193,12 +218,22 @@ pub fn avoid(
         .iter()
         .all(|line| line.direction.det(line.point - wanted) <= Number::ZERO)
     {
-        // Steering's velocity breaks no half-plane, so it is the answer, exactly.
-        wanted
+        // Steering's velocity breaks no half-plane, so it is the answer: exactly, within the speed.
+        wanted.clamp_length(speed)
     } else {
-        // Every body leans to its own right when it must give way, so two bodies in a mirror
-        // image of each other, which reciprocity alone leaves sliding together, part.
-        let optimum = keep_right(wanted);
+        // Every body leans to its own right when it must give way to another body, so two
+        // bodies in a mirror image of each other, which reciprocity alone leaves sliding
+        // together, part. The lean has no part along an edge the wanted velocity presses into:
+        // against an edge met nearly square it would outweigh the slide and hold the body off to
+        // one side of an opening.
+        let breaks_a_body = lines[edge_lines..]
+            .iter()
+            .any(|line| line.direction.det(line.point - wanted) > Number::ZERO);
+        let optimum = if breaks_a_body {
+            keep_right(wanted, &lines[..edge_lines])
+        } else {
+            wanted
+        };
         let (failed, mut result) = program2(lines, speed, optimum, false, &mut steps);
         if failed < lines.len() {
             // Keep as many of the hard half-planes as can be met together: the edges' and the
@@ -243,7 +278,7 @@ pub fn avoid(
 /// them; the bodies' own half-planes part an overlap.
 fn gap_line(me: Avoider, other: Avoider, share: Number, dt: Number) -> Line {
     let offset = P::from(other.position) - P::from(me.position);
-    let gap = (offset.length() - me.radius - other.radius).max(Number::ZERO);
+    let gap = (offset.length() - me.radius - other.radius + contact()).max(Number::ZERO);
     let normal = offset.unit().unwrap_or(P::new(Number::ONE, Number::ZERO));
     let mut limit = gap * share / dt;
     if share == Number::ONE {
@@ -256,10 +291,16 @@ fn gap_line(me: Avoider, other: Avoider, share: Number, dt: Number) -> Line {
     }
 }
 
-/// The wanted velocity turned a little to its right, keeping its length.
-fn keep_right(wanted: P) -> P {
-    let turned = wanted - wanted.left() * (Number::ONE / n(8));
-    match turned.unit() {
+/// The wanted velocity turned a little to its right, keeping its length, with no part of the turn
+/// along an edge's line that the wanted velocity breaks.
+fn keep_right(wanted: P, edges: &[Line]) -> P {
+    let mut lean = -wanted.left() * (Number::ONE / n(8));
+    for line in edges {
+        if line.direction.det(line.point - wanted) > Number::ZERO {
+            lean = lean - line.direction * line.direction.dot(lean);
+        }
+    }
+    match (wanted + lean).unit() {
         Some(direction) => direction * wanted.length(),
         None => wanted,
     }
@@ -365,16 +406,19 @@ fn edge_line(
     let edge_vector = second - first;
     let s = (-relative1).dot(edge_vector) / edge_vector.abs_sq();
     let distance_line = (-relative1 - edge_vector * s).abs_sq();
-    // Touching: the centre must not close on the edge, and a centre already nearer than its
-    // radius, as a kinematic move's slide on a slope can leave it, goes back out within a tick.
+    // Touching, or within a band of it: the centre closes on the edge by no more than the room
+    // left this tick, and a centre already nearer than its radius, as a kinematic move's slide on
+    // a slope can leave it, goes back out within a tick. Near contact the look-ahead line below
+    // is ill-conditioned, so this one governs there.
+    let touching_sq = (radius + touch_band()) * (radius + touch_band());
     let touching = |direction: P, distance_sq: Number| {
-        let inside = (radius - distance_sq.sqrt()).max(Number::ZERO);
+        let inside = radius - distance_sq.sqrt();
         Line {
             point: direction.left() * (inside / settings.dt),
             direction,
         }
     };
-    if s < Number::ZERO && distance1 <= radius_sq {
+    if s < Number::ZERO && distance1 <= touching_sq {
         // Touching the first end.
         lines.push(touching(
             relative1.left().unit().unwrap_or(-unit),
@@ -382,7 +426,7 @@ fn edge_line(
         ));
         return;
     }
-    if s > Number::ONE && distance2 <= radius_sq {
+    if s > Number::ONE && distance2 <= touching_sq {
         // Touching the second end.
         if relative2.det(-unit) >= Number::ZERO {
             lines.push(touching(
@@ -392,7 +436,7 @@ fn edge_line(
         }
         return;
     }
-    if s >= Number::ZERO && s <= Number::ONE && distance_line <= radius_sq {
+    if s >= Number::ZERO && s <= Number::ONE && distance_line <= touching_sq {
         // Touching the edge between its ends.
         lines.push(touching(-unit, distance_line));
         return;

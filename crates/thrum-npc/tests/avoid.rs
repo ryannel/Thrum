@@ -66,7 +66,7 @@ fn two_meeting_exactly_head_on_turn_to_the_same_sides_on_every_run() {
         )
     }) {
         // The first body walks toward +x, so its right is -y; the second walks toward -x, so its
-        // right is +y. Each turns to its own right, the first in entity order to the -y side.
+        // right is +y. Each turns to its own right, so the sides are the same on every run.
         let first = run
             .places
             .iter()
