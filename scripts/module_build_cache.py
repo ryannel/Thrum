@@ -171,9 +171,16 @@ def read_owner(cache):
         return {}
 
 
+HISTORY = 64
+
+
 def write_owner(cache, checkout, previous):
+    """Record the owner. The history keeps every recent owner, because a dependency's dep-info names an OUT_DIR
+    file under the `target` link of the checkout that built it, which may be several takeovers back."""
+    history = [p for p in read_owner(cache).get("history", []) if p not in (checkout, previous)]
+    history = (history + [p for p in (previous, checkout) if p])[-HISTORY:]
     temporary = cache / f"{OWNER}.{os.getpid()}"
-    temporary.write_text(json.dumps({"checkout": checkout, "previous": previous}) + "\n")
+    temporary.write_text(json.dumps({"checkout": checkout, "previous": previous, "history": history}) + "\n")
     temporary.replace(cache / OWNER)
 
 
@@ -280,8 +287,9 @@ def scrub_profile(folder, outputs, roots):
     return kept, removed
 
 
-def scrub(cache, previous, env):
-    """Leave no workspace-package output usable in any output folder of the cache."""
+def scrub(cache, owners, env):
+    """Leave no workspace-package output usable in any output folder of the cache. `owners` are the checkouts
+    whose `target` link has led to it."""
     target = cache / TARGET
     if not target.is_dir() or target.is_symlink():
         remove(target)
@@ -289,8 +297,7 @@ def scrub(cache, previous, env):
         return 0, 0
     folders = output_folders(target)
     outputs = [os.path.realpath(target) + os.sep]
-    if previous:
-        outputs.append(str(Path(previous) / TARGET) + os.sep)
+    outputs += [str(Path(owner) / TARGET) + os.sep for owner in owners if owner]
     roots = third_party_roots(env)
     ancestors = {a for f in folders for a in f.parents if a.is_relative_to(target)}
     kept = removed = 0
@@ -461,7 +468,8 @@ def attach(root, cache, env, *, quiet=False):
             return "plain"
         try:
             unlink_owner(cache, owner)
-            kept, removed = scrub(cache, owner or read_owner(cache).get("previous"), env)
+            record = read_owner(cache)
+            kept, removed = scrub(cache, [owner, record.get("previous"), *record.get("history", [])], env)
             write_owner(cache, str(root), owner)
             if link.exists() or link.is_symlink():
                 remove(link)

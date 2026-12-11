@@ -24,8 +24,10 @@ import module_build_cache  # noqa: E402
 
 VARIABLE = "ORCHESTRATE_BUILD_OUTPUT"
 # A registry package already in the repository's lockfile, so Cargo resolves it offline.
-REGISTRY = ("cfg-if", re.search(r'name = "cfg-if"\nversion = "([^"]+)"',
-                                (REPO / "Cargo.lock").read_text()).group(1))
+# serde_core's build script writes a file into OUT_DIR that its library includes, so its dep-info names a path
+# under the `target` link of the checkout that built it.
+REGISTRY = ("serde_core", re.search(r'name = "serde_core"\nversion = "([^"]+)"',
+                                    (REPO / "Cargo.lock").read_text()).group(1))
 TIMEOUT = 600
 
 APP_MANIFEST = f"""[package]
@@ -52,7 +54,7 @@ fn main() {
 LIBRARY = """pub const SOURCE: &str = "{value}";
 pub const OUT: &str = include_str!(concat!(env!("OUT_DIR"), "/value.txt"));
 pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
-cfg_if::cfg_if! {{ if #[cfg(unix)] {{ pub const UNIX: bool = true; }} else {{ pub const UNIX: bool = false; }} }}
+pub use serde_core as serde;
 
 #[test]
 fn show() {{
@@ -259,6 +261,24 @@ class TakeoverTest(unittest.TestCase):
         self.assertEqual(git(b, "status", "--porcelain"), "")
         self.assertTrue(module_build_cache.attached(b))
         self.assertFalse(module_build_cache.attached(fx.a))
+        # A third checkout takes over from the second: dependency output built two owners ago still passes.
+        c = fx.worktree("c", change="three")
+        for path in [c, *c.rglob("*")]:
+            if ".git" not in path.parts:
+                os.utime(path, (old, old), follow_symlinks=False)
+        self.assertIn("took over", fx.dev(c, env).stderr)
+        for name, flags in FOLDERS:
+            values, built = show(c, flags, env)
+            self.assertEqual(values, ("three", "three", str(c / "app")), name)
+            self.assertNotIn(REGISTRY[0], built, f"{name} compiled the registry dependency: {built}")
+        self.assertFalse(module_build_cache.links_to(b / "target", fx.cache))
+        b_target = b / "target"
+        (b_target).symlink_to(fx.cache / "target")  # As if B still had its link: merge verification refuses it.
+        self.assertFalse(module_build_cache.attached(b))
+        b_target.unlink()
+        self.assertTrue(module_build_cache.attached(c))
+        b = c
+
         # Merge verification counts the owner's link as build output, as it does a plain target/.
         import merge_verify
         self.assertTrue(merge_verify.ignored_output(b, fx.common, Path("target")))
