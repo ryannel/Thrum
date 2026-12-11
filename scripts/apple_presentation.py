@@ -59,6 +59,14 @@ def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
     return Path(env["CARGO_TARGET_DIR"]) / "release" / package, env
 
 
+# The game build each leased window check uses, made before its lease.
+WINDOW_BUILDS = {
+    "edr": dict(counters=True), "edr-modes": dict(counters=True), "edr-headroom": dict(counters=True),
+    "edr-route": dict(cook=True, counters=True), "governor": dict(cook=True, counters=True),
+    "paired": dict(cook=True, counters=True),
+}
+
+
 def mac_extent(output, *, window_only=False):
     if window_only:
         binary, env = mac_binary()
@@ -831,6 +839,10 @@ def main():
     if not args.realtime_capture or args.steady:
         window_checks.add("governor")
     windowed = not physical and args.target == "mac-metal" and args.check in window_checks
+    if windowed:
+        # Compile before the lease, so the display is held only around the windows;
+        # the check's own build call then finds the binary fresh.
+        mac_binary(**WINDOW_BUILDS.get(args.check, {}))
     with background_launch.native_entry(existing=not windowed):
         report = check(output)
         report.update(background_launch.display_metadata())

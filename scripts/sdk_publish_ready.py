@@ -18,7 +18,7 @@ import tomllib
 
 import background_launch
 from repo_check import published_closure
-from sdk_outside_game import (ROOT, fixed_native, isolated_path, mac_window,
+from sdk_outside_game import (ROOT, fixed_native, isolated_path, leased, mac_window,
                               process, ready_window, run, steering, wait_for)
 from sdk_publish_registry import serve, package_index
 
@@ -267,8 +267,10 @@ def native(log, output, tool, game, env, pinned):
     live_log = output / "tool.log"
     try:
         journal = capture / "window.jsonl"
-        lease = background_launch.display_metadata(env)
-        with mac_window(live_log, tool, dict(env, THRUM_WINDOW_REPORT=str(journal)), game, capture) as player:
+        # Builds run before native(); only the window holds the display lease.
+        with leased(env) as window_env, \
+                mac_window(live_log, tool, dict(window_env, THRUM_WINDOW_REPORT=str(journal)), game, capture) as player:
+            lease = background_launch.display_metadata(window_env)
             pid = ready_window(live_log, capture, player)
             before, moved = steering(capture, player, "ship")
             assert moved["world"]["pose"][0] > before["world"]["pose"][0] + 0.1
@@ -278,7 +280,7 @@ def native(log, output, tool, game, env, pinned):
             assert capabilities["backend"] == "Metal" and "Apple M3 Max" in capabilities["adapter"]
             assert set(capabilities["admitted"]) & PINS == (PINS if pinned else set())
             save(capture, "capabilities.json", capabilities)
-            fixed_native(log, game, env, pid, capture / "fixed", "registry ship", moved, "D")
+            fixed_native(log, game, window_env, pid, capture / "fixed", "registry ship", moved, "D")
         if lease:
             rows = [json.loads(row) for row in journal.read_text().splitlines()]
             shown, submitted = (next(row for row in rows if row["event"] == event)
@@ -473,8 +475,8 @@ def main():
     parser.add_argument("check", choices=["package", "mac-metal", "chrome-webgpu", "docs"])
     parser.add_argument("--output", type=Path, default=EVIDENCE, help="directory for the proof records")
     args = parser.parse_args()
-    with background_launch.native_entry(existing=args.check != "mac-metal"):
-        prove(args.check, args.output.resolve())
+    # mac-metal leases a display around each window only, in native().
+    prove(args.check, args.output.resolve())
 
 
 def prove(check, evidence):

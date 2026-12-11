@@ -21,6 +21,7 @@ import session_windowed
 from sim2d_conformance import ROOT, identity
 
 EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6"
+BOUNDED_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/bounded"
 SCRATCH = ROOT / "tmp/wp6-background-windows"
 
 
@@ -894,6 +895,164 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
             "windowed_match": full_match, "sdk_windows": sdk}
 
 
+# WP9: a hung game ignores SIGTERM and never exits by itself. The disposition
+# survives exec, so the real game binary keeps it.
+HUNG_GAME = """
+import os, signal, sys
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+os.execv(sys.argv[1], sys.argv[1:])
+"""
+BOUNDED_LIMIT = 12
+BOUNDED_GRACE = 30
+
+
+def helper_assertions(pid):
+    """Lines of `pmset -g assertions` owned by this process."""
+    listing = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, text=True,
+                             check=True).stdout
+    return [line.strip() for line in listing.splitlines() if line.strip().startswith(f"pid {pid}(")]
+
+
+def temporary_online(observer):
+    return [row for row in screens(observer) if row["temporary"]]
+
+
+def bounded_run(arm, dest, observer, program, log, screen_sharing, previous):
+    """One leased ordinary game window, ended by its limit, its run's death, a stop or itself."""
+    dest.mkdir()
+    game = [program, "window-host", dest / "game.jsonl", dest / "control", 3600]
+    if arm != "ordinary":
+        game = [sys.executable, "-c", HUNG_GAME, *game]
+    limit = [] if arm in ("ordinary", "parent-killed") else ["--limit", str(BOUNDED_LIMIT)]
+    launcher = [sys.executable, ROOT / "scripts/background_launch.py", "--record", dest / "lease.json",
+                *limit, "--", *game]
+    env = clean_env(THRUM_WINDOW_REPORT=str(dest / "window.jsonl"),
+                    THRUM_FRAMES="150" if arm == "ordinary" else "100000")
+    record = {"arm": arm}
+    if arm == "parent-killed":
+        # The launching run is a parent process the check kills; the launcher stays alive.
+        parent = """
+import subprocess, sys, time
+launcher = subprocess.Popen(sys.argv[2:], stdout=open(sys.argv[1], "w"), stderr=subprocess.STDOUT)
+print(launcher.pid, flush=True)
+time.sleep(100000)
+"""
+        run = subprocess.Popen([sys.executable, "-c", parent, dest / "launcher.log", *map(str, launcher)],
+                               cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        launcher_pid = int(run.stdout.readline())
+    else:
+        run = subprocess.Popen([str(arg) for arg in launcher], cwd=ROOT, env=env,
+                               stdout=(dest / "launcher.log").open("w"), stderr=subprocess.STDOUT,
+                               start_new_session=True)
+        launcher_pid = run.pid
+    try:
+        wait(lambda: (dest / "lease.json").exists(), f"{arm} allocated display", seconds=40)
+        lease = json.loads((dest / "lease.json").read_text())
+        display = lease["display_id"]
+        journal = sockets.Log(dest / "window.jsonl")
+        window = wait(lambda: journal.events("first_submission"), f"{arm} game submitted", seconds=40)[0]
+        assert window["display"] == display, (window, lease)
+        before = wait(lambda: next((sample for sample in log.events("stack")
+                                    if observed_on_display(sample, window, display)), None),
+                      f"outside observer saw the {arm} window on its display")
+        game_pid = window["pid"]
+        record.update(lease=lease, window=window, before=before, launcher_pid=launcher_pid,
+                      assertions_during=helper_assertions(lease["helper_pid"]))
+        if lease.get("sleep_assertion"):
+            assert record["assertions_during"], ("helper took no assertion", lease)
+        if arm != "ordinary":
+            # A hung game survives SIGTERM.
+            os.kill(game_pid, signal.SIGTERM)
+            time.sleep(1)
+            assert live_pid(game_pid), f"{arm} game did not ignore SIGTERM"
+        if arm == "parent-killed":
+            run.kill()
+            run.wait(timeout=5)
+            end = time.time()
+            assert live_pid(launcher_pid), "the launcher must outlive its parent"
+            record["parent_killed_at"] = end
+        else:
+            if arm == "launcher-stopped":
+                os.kill(launcher_pid, signal.SIGSTOP)
+                record["launcher_stopped_at"] = time.time()
+            end = lease["lease_deadline"]
+        if arm == "ordinary":
+            assert run.wait(timeout=60) == 0, "ordinary game's status not returned"
+            end = time.time()
+        else:
+            # Within 30 s of the limit or the parent's death, the run is over.
+            def ended():
+                gone = not any(live_pid(pid) for pid in (game_pid, launcher_pid, lease["helper_pid"]))
+                return gone and time.time()
+            finished = wait(ended, f"{arm} game, launcher and helper gone",
+                            seconds=max(1, end + BOUNDED_GRACE - time.time()))
+            assert finished <= end + BOUNDED_GRACE, (arm, finished - end)
+            record["ended_after_s"] = round(finished - end, 3)
+            if run.poll() is None:
+                run.wait(timeout=5)
+            if arm != "parent-killed":
+                assert run.returncode == background_launch.LEASE_ENDED_EXIT, (arm, run.returncode)
+        wait(lambda: not any(live_pid(pid) for pid in (game_pid, launcher_pid, lease["helper_pid"])),
+             f"{arm} processes gone", seconds=BOUNDED_GRACE)
+        # The observer logs each change, so its latest sample is the current window list.
+        time.sleep(0.5)
+        after = log.events("stack")[-1]
+        assert not any(win["pid"] == game_pid or win["group"] == launcher_pid for win in after["windows"]), after
+        assert not helper_assertions(lease["helper_pid"]), lease
+        rows = [json.loads(line) for line in (dest / "launcher.log").read_text().splitlines()
+                if line.startswith("{")]
+        release = rows[-1]
+        assert release["display_id"] == display and release["result"] == "released", rows
+        if arm == "ordinary":
+            assert release["reason"] == "launcher", release
+        else:
+            expected = "run_gone" if arm == "parent-killed" else "limit"
+            assert release["reason"] == expected, release
+            assert f"lease ended: {expected}" in (dest / "launcher.log").read_text()
+        temporary = [row["id"] for row in temporary_online(observer)]
+        if screen_sharing:
+            # WindowServer keeps the last helperless T-* display until the next allocation.
+            assert len(temporary) <= 1 and not set(temporary) & set(previous), (temporary, previous)
+        else:
+            wait(lambda: display not in background_launch.online_displays(), f"{arm} display removed", seconds=10)
+        record.update(release=release, after=after, temporary_after=temporary)
+        return record
+    finally:
+        for pid in (launcher_pid, run.pid):
+            if live_pid(pid):
+                os.kill(pid, signal.SIGCONT)
+                os.kill(pid, signal.SIGKILL)
+
+
+def bounded(output, observer, program):
+    initial = screens(observer)
+    screen_sharing = any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME for row in initial)
+    log = sockets.Log(output / "workspace.jsonl")
+    runs = {}
+    with process([observer, "lifetime", 1], log.path):
+        ready = await_observer(log)
+        persistent = {row["id"]: row for row in ready["displays"] if not row["temporary"]}
+        first = wait(lambda: log.events("stack"), "window server sample")[0]
+        original = {row["id"]: row["bounds"] for row in first["display_bounds"] if row["id"] in persistent}
+        previous = []
+        for arm in ("limit", "parent-killed", "launcher-stopped", "ordinary"):
+            runs[arm] = bounded_run(arm, output / arm, observer, program, log, screen_sharing, previous)
+            previous.append(runs[arm]["lease"]["display_id"])
+        for row in log.events("stack"):
+            current = {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] in persistent}
+            assert current == original, (row, original)
+    after = {row["id"]: row for row in screens(observer)}
+    assert set(persistent) <= set(after), (persistent, after)
+    temporary = [row for row in after.values() if row["temporary"]]
+    if screen_sharing:
+        assert len(temporary) <= 1, temporary
+    else:
+        assert not set(previous) & set(background_launch.online_displays()), previous
+    return {"session": "screen_sharing" if screen_sharing else "local", "initial_screens": initial,
+            "after_screens": list(after.values()), "persistent_bounds": original, "runs": runs,
+            "leases": previous}
+
+
 def check_display_deferral(log, fault, operation):
     rows = [json.loads(line) for line in log.read_text().splitlines() if line.startswith("{")]
     row = rows[0]
@@ -971,10 +1130,12 @@ def awake(observer, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable"))
+    parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
+                                        "bounded"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = (args.output or EVIDENCE / args.arm / time.strftime("%Y%m%d-%H%M%S")).absolute()
+    root = BOUNDED_EVIDENCE if args.arm == "bounded" else EVIDENCE / args.arm
+    output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
     SCRATCH.mkdir(parents=True, exist_ok=True)
     metadata = identity()
@@ -985,8 +1146,15 @@ def main():
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
         program = stage / "match-proof"
-        if args.arm in {"native", "displays", "lifetime"}:
+        if args.arm in {"native", "displays", "lifetime", "bounded"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
+        if args.arm == "bounded":
+            # Runs in whichever session the Mac is in, and neither wakes nor holds the display.
+            result = bounded(output, observer, program)
+            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            print(os.path.relpath(output, ROOT))
+            return
         with awake(observer, output):
             if args.arm == "native":
                 result = native(stage, output, observer, program, next(row for row in all_screens if row["builtin"]))

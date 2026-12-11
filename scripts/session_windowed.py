@@ -171,7 +171,8 @@ class WindowMatch(sockets.Match):
         sockets.write_atomic(peer.output / "relay-control", f"timed download {duration_ms}")
 
 
-def proof(target, scenario, output, motion):
+def prepare(target, scenario, output):
+    """Build the match's programs. Callers do this before leasing a display."""
     SCRATCH.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f"{scenario or target}-", dir=SCRATCH))
     evidence = output.absolute() if output else stage / "summary.json"
@@ -182,6 +183,11 @@ def proof(target, scenario, output, motion):
     if target == sockets.CHROME:
         artifacts[target] = stage / "web"
         hashes[target] = build(target, artifacts[target])
+    return stage, evidence, artifacts, hashes
+
+
+def proof(target, scenario, output, motion, prepared=None):
+    stage, evidence, artifacts, hashes = prepared or prepare(target, scenario, output)
     provenance = conformance.identity()
     match = WindowMatch(stage / "match", artifacts, 2_000, TICKS, listen=True)
     match.capture = motion

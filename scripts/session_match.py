@@ -503,14 +503,16 @@ def main():
            (args.program, args.ticks, args.profile, args.bodies, args.ios_program, args.chrome_page)):
         parser.error("game program and workload options require the game scenario")
     if args.action == "windowed":
-        from session_windowed import proof
+        from session_windowed import prepare, proof
         if (args.target == "ios-sim" or args.scenario not in (None, "playout")
                 or (args.scenario == "playout" and args.target != "mac-metal")):
             parser.error("windowed supports Mac and Chrome, with relay playout cuts on Mac")
         import background_launch
 
+        # Build before the lease, so the display is held only around the windows.
+        prepared = prepare(args.target, args.scenario, args.output)
         with background_launch.native_entry():
-            proof(args.target, args.scenario, args.output, args.motion)
+            proof(args.target, args.scenario, args.output, args.motion, prepared)
         return
     if args.action == "sockets":
         import session_sockets

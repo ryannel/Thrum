@@ -20,9 +20,11 @@ def require(condition, message):
         raise ValueError(message)
 
 
+BUILD = ["cargo", "build", "--release", "--locked", "--offline"]
+
+
 def verify_mac(root, out, scratch):
-    cargo = ["cargo", "build", "--release", "--locked", "--offline"]
-    command = [*cargo, "-p", "crowd-2d-status", "-p", "thrum-cook"]
+    command = [*BUILD, "-p", "crowd-2d-status", "-p", "thrum-cook"]
     subprocess.run(command, cwd=root, check=True, timeout=600)
     target = Path(os.environ.get("CARGO_TARGET_DIR", root / "target")).resolve()
     store = scratch / "store"

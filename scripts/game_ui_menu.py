@@ -177,9 +177,11 @@ def run_window(command, root, env, witness):
             raise RuntimeError(f"Window witness unavailable. See {log_path}\n{output[-4000:]}")
 
 
+BUILD = ["cargo", "build", "--release", "--locked", "--offline", "-p", "v1-game", "--bin", "v1-game"]
+
+
 def run(root, destination, scratch, revision, environment, mode, load, digest):
-    subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-p", "v1-game",
-                    "--bin", "v1-game"], cwd=root, check=True)
+    subprocess.run(BUILD, cwd=root, check=True)
     store = prepare_store(root, scratch)
     binary = root / "target/release/v1-game"
     actions = {"route": route_script, "drops": drops_script, "costs": costs_script}[mode]()

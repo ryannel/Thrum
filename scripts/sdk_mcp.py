@@ -277,11 +277,7 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     output = (args.output or EVIDENCE / args.target).resolve()
-    native = args.target == "mac-metal"
-    # Native MCP launches are always accessory windows in the installed SDK.
-    # An inherited attended override must not leave those windows without a lease.
-    with background_launch.native_entry(existing=not native, force_background=native):
-        run_target(args.target, output)
+    run_target(args.target, output)
 
 
 def run_target(target, output):
@@ -309,8 +305,14 @@ def run_target(target, output):
                             "-o", console], work)
             wake_display(build_log, console)
             display = process(build_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], work, env)
-        with display, (output / "tool-stderr.log").open("w") as stderr, \
+        native = target == "mac-metal"
+        # Native MCP launches are always accessory windows in the installed SDK.
+        # An inherited attended override must not leave those windows without a lease.
+        # The lease starts after the tool, game and console helper are built.
+        with background_launch.native_entry(existing=not native, force_background=native), \
+                display, (output / "tool-stderr.log").open("w") as stderr, \
                 (output / "transcript.jsonl").open("w") as transcript:
+            env = background_launch.with_lease(env)
             leased = target == "mac-metal" and background_launch.display_metadata(env)
             child = subprocess.Popen([tool, "mcp"], cwd=game, env=env, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=stderr, start_new_session=not leased)

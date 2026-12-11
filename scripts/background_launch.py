@@ -9,8 +9,10 @@ import os
 import platform
 from pathlib import Path
 import select
+import signal
 import subprocess
 import sys
+import threading
 import time
 import tempfile
 import uuid
@@ -80,6 +82,130 @@ def display_metadata(base=None):
     return {}
 
 
+DEADLINE = "THRUM_LEASE_DEADLINE"
+DEFAULT_LIMIT = 30 * 60
+# A lease may name up to two hours only while the helper holds no display-sleep
+# assertion, because with the assertion every lease is a display hold.
+SLEEP_ASSERTION = True
+MAX_LIMIT = DEFAULT_LIMIT if SLEEP_ASSERTION else 2 * 60 * 60
+FORCED_ENDS = ("limit", "run_gone")
+LEASE_ENDED_EXIT = 124
+
+
+class LeaseEnded(BaseException):
+    """The lease ended before its command did: limit, run gone, helper gone or a signal.
+
+    A BaseException, so a caller's broad ``except Exception`` cannot keep a run going
+    after its display has been taken away.
+    """
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def lease_limit(limit=None):
+    """Seconds a new lease may last. Refuse an unbounded or over-long request."""
+    if limit is None:
+        return DEFAULT_LIMIT
+    if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not limit > 0 or limit > MAX_LIMIT:
+        raise ValueError(f"A virtual-display lease limit must be more than 0 and at most {MAX_LIMIT} "
+                         f"seconds; got {limit!r}")
+    return limit
+
+
+# struct kinfo_proc from <sys/sysctl.h>: a stable public ABI that, unlike proc_pidinfo,
+# also describes other users' processes such as a Terminal's root-owned login.
+_KINFO_SIZE, _START, _STAT, _PPID = 648, 0, 36, 560
+_ZOMBIE = 5
+
+
+def _process_info(pid):
+    """(parent ID, start seconds, start microseconds) of a live process, or None."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    mib = (ctypes.c_int * 4)(1, 14, 1, pid)  # CTL_KERN, KERN_PROC, KERN_PROC_PID
+    buffer = ctypes.create_string_buffer(_KINFO_SIZE)
+    size = ctypes.c_size_t(_KINFO_SIZE)
+    if libc.sysctl(mib, 4, buffer, ctypes.byref(size), None, ctypes.c_size_t(0)) or size.value != _KINFO_SIZE:
+        return None
+    raw = buffer.raw
+    sec, usec = int.from_bytes(raw[_START:_START + 8], "little"), int.from_bytes(raw[_START + 8:_START + 12], "little")
+    if raw[_STAT] == _ZOMBIE:
+        return None
+    return int.from_bytes(raw[_PPID:_PPID + 4], "little", signed=True), sec, usec
+
+
+def launch_ancestors(pid=None):
+    """The launching run: each ancestor up to, not including, launchd, with its start time."""
+    chain = []
+    pid = os.getppid() if pid is None else pid
+    while pid > 1:
+        info = _process_info(pid)
+        if info is None:
+            break
+        parent, sec, usec = info
+        chain.append((pid, sec, usec))
+        pid = parent
+    return chain
+
+
+class _HelperWatch:
+    """Read the helper's receipts after ready; notice an end the helper chose or its death."""
+
+    def __init__(self, helper, signal_owner):
+        self.helper = helper
+        self.rows = []
+        self.ending = None
+        self.helper_gone = False
+        self.closing = False
+        self._signal_owner = signal_owner
+        self._thread = threading.Thread(target=self._read, name="virtual-display-watch", daemon=True)
+        self._thread.start()
+
+    def _read(self):
+        for line in iter(self.helper.stdout.readline, ""):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            self.rows.append(row)
+            if row.get("result") == "ending":
+                self.ending = row.get("reason")
+                self._interrupt()
+        if not self.closing:
+            self.helper_gone = True
+            self._interrupt()
+
+    def _interrupt(self):
+        if self._signal_owner:
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    def join(self, timeout):
+        self._thread.join(timeout)
+
+
+@contextmanager
+def _ending_on_signal(enabled):
+    """SIGTERM ends the lease once: stop the command, report, then exit nonzero."""
+    if not enabled:
+        yield
+        return
+    fired = []
+
+    def handler(signum, _frame):
+        if not fired:
+            fired.append(signum)
+            raise LeaseEnded("signal")
+
+    previous = signal.signal(signal.SIGTERM, handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 SCREEN_SHARING_DISPLAY_NAME = "Screen Sharing Virtual Display"
 REMOVAL_WAIT = 8.0
 SCREEN_SHARING_REMOVAL_WAIT = 0.5
@@ -143,12 +269,16 @@ def _wait_for_removal(display_id, *, timeout=REMOVAL_WAIT, allow_lingering=False
 
 
 @contextmanager
-def virtual_display(base=None, *, existing=False, hidpi=True):
+def virtual_display(base=None, *, existing=False, hidpi=True, limit=None):
     """Own one extended display until this outermost native command ends.
 
     Only the launcher holds the helper's stdin writer. Its private process group
     gives the helper authority to reap inherited native children on launcher death.
+    The helper also ends the lease when ``limit`` seconds pass (30 minutes by
+    default) or when a process of the launching run exits. A nested call reuses
+    its outer lease and its deadline.
     """
+    limit = lease_limit(limit)
     child = environment(base)
     if sys.platform != "darwin" or not requested(child) or existing or display_metadata(child):
         yield child, display_metadata(child)
@@ -162,7 +292,11 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
     directory = tempfile.TemporaryDirectory(dir=scratch)
     lock_fd = None
     helper = None
+    watch = None
     ready = {}
+    main_thread = threading.current_thread() is threading.main_thread()
+    signals = _ending_on_signal(main_thread)
+    signals.__enter__()
     try:
         binary = _compile_helper(directory.name)
         screen_sharing = _screen_sharing_active(binary)
@@ -177,8 +311,10 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
         )
         if lock_fd is not None:
             popen_kwargs["pass_fds"] = (lock_fd,)
+        ancestors = ",".join(f"{pid}:{sec}:{usec}" for pid, sec, usec in launch_ancestors())
+        lease_deadline = time.time() + limit
         helper = subprocess.Popen([binary, str(owner), name, child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
-                                   "2" if hidpi else "1"], **popen_kwargs)
+                                   "2" if hidpi else "1", f"{limit:g}", ancestors], **popen_kwargs)
         if not select.select([helper.stdout], [], [], 20)[0]:
             raise RuntimeError("Timed out waiting for the virtual display helper")
         line = helper.stdout.readline()
@@ -218,18 +354,34 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
                 print(failure, file=sys.stderr, flush=True)
                 raise DisplayDeferred(failure)
             time.sleep(.05)
-        child.update(THRUM_DISPLAY=name, THRUM_BACKGROUND="1", **{VIRTUAL_ID: str(ready["display_id"])})
+        ready["lease_deadline"] = round(lease_deadline, 3)
+        child.update(THRUM_DISPLAY=name, THRUM_BACKGROUND="1", **{VIRTUAL_ID: str(ready["display_id"]),
+                                                                   DEADLINE: f"{lease_deadline:.3f}"})
         print(json.dumps(ready), file=sys.stderr, flush=True)
+        if hasattr(helper.stdout, "fileno"):
+            watch = _HelperWatch(helper, main_thread)
         yield child, ready
     finally:
         try:
             if helper is not None:
+                if watch is not None:
+                    watch.closing = True
                 helper.stdin.close()
                 try:
-                    rc = helper.wait(timeout=24)
-                    result = helper.stdout.read().strip()
+                    # A forced end drains for up to 8 s and waits up to 10 s for this pipe.
+                    rc = helper.wait(timeout=35)
+                    if watch is not None:
+                        watch.join(5)
+                        rows = [row for row in watch.rows if row.get("result") != "ending"]
+                        result = json.dumps(rows[-1]) if rows else ""
+                    else:
+                        result = helper.stdout.read().strip()
                 finally:
                     helper.stdout.close()
+                if watch is not None and watch.helper_gone:
+                    print(json.dumps({"result": "helper_gone", "display_id": ready.get("display_id"),
+                                      "helper_exit": rc, "reason": "helper_gone"}), file=sys.stderr, flush=True)
+                    raise LeaseEnded("helper_gone")
                 if display_id := ready.get("display_id"):
                     record = json.loads(result) if result else {"display_id": display_id}
                     drained_failed = record.get("drained") is False
@@ -253,20 +405,31 @@ def virtual_display(base=None, *, existing=False, hidpi=True):
                     )
                     print(json.dumps({**record, "result": "released" if rc == 0 else "removed_after_failure",
                                       "removed": removed}), file=sys.stderr, flush=True)
+                    if record.get("reason") in FORCED_ENDS:
+                        raise LeaseEnded(record["reason"])
                 elif rc not in (0, 75):
                     raise RuntimeError(f"Virtual display helper failed (exit {rc})")
         finally:
             directory.cleanup()
             if lock_fd is not None:
                 os.close(lock_fd)
+            signals.__exit__(None, None, None)
 
 
 class DisplayDeferred(Exception):
     """The check cannot open native windows on this version of macOS."""
 
 
+LEASE_KEYS = ("THRUM_BACKGROUND", "THRUM_DISPLAY", VIRTUAL_ID, DEADLINE)
+
+
+def with_lease(env):
+    """An environment prepared before ``native_entry``, with the current lease's display keys."""
+    return {**env, **{key: os.environ[key] for key in LEASE_KEYS if key in os.environ}}
+
+
 @contextmanager
-def native_entry(*, existing=False, force_background=False):
+def native_entry(*, existing=False, force_background=False, limit=None):
     """Scope an outer CLI; imported tooling can instead pass the child environment."""
     base = environment()
     if force_background:
@@ -275,10 +438,10 @@ def native_entry(*, existing=False, force_background=False):
         yield
         return
     try:
-        with virtual_display(base) as (child, _):
-            keys = ("THRUM_BACKGROUND", "THRUM_DISPLAY", VIRTUAL_ID)
+        with virtual_display(base, limit=limit) as (child, _):
+            keys = LEASE_KEYS
             previous = {key: os.environ.get(key) for key in keys}
-            os.environ.update({key: child[key] for key in keys})
+            os.environ.update({key: child[key] for key in keys if key in child})
             try:
                 yield
             finally:
@@ -289,27 +452,40 @@ def native_entry(*, existing=False, force_background=False):
                         os.environ[key] = value
     except DisplayDeferred as failure:
         raise SystemExit(75) from failure
+    except LeaseEnded as ended:
+        print(f"virtual-display lease ended: {ended.reason}", file=sys.stderr, flush=True)
+        raise SystemExit(LEASE_ENDED_EXIT) from ended
 
 
 def main():
     parser = argparse.ArgumentParser(description="Run an unattended native window command on a temporary macOS display.")
     parser.add_argument("--existing", action="store_true", help="use THRUM_DISPLAY or the primary screen without allocating")
     parser.add_argument("--record", type=Path, help="write the allocated display receipt here")
+    parser.add_argument("--limit", type=float, metavar="SECONDS",
+                        help=f"end the lease after this long (default {DEFAULT_LIMIT}, at most {MAX_LIMIT})")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("supply a command after --")
     try:
-        with virtual_display(existing=args.existing) as (child, receipt):
+        lease_limit(args.limit)
+    except ValueError as refused:
+        parser.error(str(refused))
+    try:
+        with virtual_display(existing=args.existing, limit=args.limit) as (child, receipt):
             if args.record:
                 partial = args.record.with_suffix(".partial")
                 partial.write_text(json.dumps(receipt) + "\n")
                 partial.replace(args.record)
+            # On LeaseEnded, subprocess.call kills and reaps the command before re-raising.
             rc = subprocess.call(command, env=child)
             return 128 - rc if rc < 0 else rc
     except DisplayDeferred:
         return 75
+    except LeaseEnded as ended:
+        print(f"virtual-display lease ended: {ended.reason}", file=sys.stderr, flush=True)
+        return LEASE_ENDED_EXIT
 
 
 if __name__ == "__main__":

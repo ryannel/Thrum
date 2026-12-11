@@ -1,0 +1,268 @@
+{
+ "about": "WP9 lease sites: every script under scripts/ that leases a virtual display, what its proof asserts and why it keeps its lease or now renders off-screen. scripts/test_background_launch.py LeaseCallerTests reads this.",
+ "rule": "A site keeps its lease only when it asserts on a real window, surface presentation, cadence or screen recording, and leases only around that part, never across a build or package step.",
+ "classified": "2026-12-11, PLATFORM-RUNTIME-MAC WP9",
+ "sites": [
+  {
+   "script": "scripts/apple_presentation.py",
+   "function": "main",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "mac-metal window checks: extent --window-only, transition, configure-fault, transition-capture, edr, edr-modes, edr-headroom, edr-route, paired, governor",
+   "asserts": "the requested window point size reaches AppKit and the submitted frame covers every backing pixel (extent); configure refusal keeps the former Metal drawable and restore returns to coherent presentation; display ticks with and without a present at the display rate",
+   "owner": "APPLE-PRESENTATION D4.1, D4.6, D4.9, D6.1, D7.2, D7.3, D11.1",
+   "needs": [
+    "window",
+    "presentation",
+    "cadence"
+   ],
+   "outcome": "keeps_lease",
+   "build": "WINDOW_BUILDS compiles the check's game before the lease; the check's own mac_binary call then finds it fresh. Cooks for paired, governor and edr-route stay inside."
+  },
+  {
+   "script": "scripts/game_sdk_proof.py",
+   "function": "window",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "play mac-metal without an activator",
+   "asserts": "the game presents at least its frame budget, a presentation witness, and the pointer-lock sequence",
+   "owner": "none in a done-when file (docs/SPRITE-SHEETS.md)",
+   "needs": [
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "never allocates today: play mac-metal requires THRUM_BACKGROUND=0 (attended pointer) first, so native_entry yields without a lease"
+  },
+  {
+   "script": "scripts/game_ui.py",
+   "function": "main",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "second-app --target mac-metal",
+   "asserts": "window keys and pointer drags route through the interface of thrum-app's window, and engine capture shows the resident interface",
+   "owner": "GAME-UI WP6.4 (\"runs from thrum-app's window, takes key and pointer events\")",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "crowd-2d-status and thrum-cook compile before the lease; verify_mac's build is then fresh. Its asset cook stays inside."
+  },
+  {
+   "script": "scripts/game_ui.py",
+   "function": "main",
+   "call": "native_entry",
+   "occurrence": 2,
+   "modes": "route, drops, costs --events (menu) and window",
+   "asserts": "a window witness with presented frames, then the route, drops or event-cost validation; the status window's AppKit record and reference screen extent",
+   "owner": "GAME-UI WP3.6, WP4.5, WP4.6, WP4.12 (windows, submitted frames after resize, the game's window shell)",
+   "needs": [
+    "window",
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "game_ui_menu.BUILD or game_ui_status.WINDOW_BUILD compiles before the lease; the store cook stays inside."
+  },
+  {
+   "script": "scripts/mesh_stage_proof.py",
+   "function": "run_opt_in_proof",
+   "call": "virtual_display",
+   "occurrence": 1,
+   "modes": "opt-in launch cases",
+   "asserts": "from an ordinary launch of the proving ground's Mac window, the recipe, hardware, cooked draw path and draw counts, including the window's own device-fault cases",
+   "owner": "MESH-SHADING WP3.2 (\"From an ordinary launch of the proving ground's Mac window\")",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "cook and cargo build run before the lease. Note for the MESH-SHADING planner: the assertions are about selection and might hold off-screen, but the item names the window, so the site stays leased."
+  },
+  {
+   "script": "scripts/ray_tracing_proof.py",
+   "function": "launch_proof",
+   "call": "virtual_display",
+   "occurrence": 1,
+   "modes": "launch",
+   "asserts": "the window presents frames, and the recipe, ray-query and shadow selection the window's device makes",
+   "owner": "RAY-TRACING WP6.2 (\"From an ordinary launch of the proving ground's Mac window\")",
+   "needs": [
+    "window",
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "release binary and cook are made before the lease"
+  },
+  {
+   "script": "scripts/sdk_crowd_match.py",
+   "function": "windowed",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "windowed, live, all",
+   "asserts": "key input into both Mac windows moves the heroes, seats fill, fixed native capture and digest agreement",
+   "owner": "GAME-SDK WP5.10 (\"fixed T2 submissions of play on Mac\")",
+   "needs": [
+    "window",
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "narrowed: the tool install, game creation, web build and cargo test run before the lease. Residual: thrum run compiles the game when it opens each window."
+  },
+  {
+   "script": "scripts/sdk_crowd_match.py",
+   "function": "serve",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "serve, live, all",
+   "asserts": "the host message, Chrome lobby text and one digest per tick with a Mac peer joining by ticket",
+   "owner": "GAME-SDK WP5.11. Note for the GAME-SDK planner: no window is named, but thrum run has no off-screen form for the Mac peer, so it stays leased.",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "narrowed: the lease starts after the windowless host is built and Chrome reaches the lobby. Residual: thrum run --join compiles the peer."
+  },
+  {
+   "script": "scripts/sdk_mcp.py",
+   "function": "run_target",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "mac-metal",
+   "asserts": "the submission counter rises and a moving picture shows an interpolation fraction under one (real-time window submission)",
+   "owner": "none in a done-when file; check_background_windows.py launchers uses it",
+   "needs": [
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "narrowed: the tool install, thrum new and swiftc run before the lease. Residual: the MCP start compiles the game."
+  },
+  {
+   "script": "scripts/sdk_outside_game.py",
+   "function": "leased",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "the lease wrapper for each SDK window",
+   "asserts": "leases one display for one mac_window and yields the window's environment",
+   "owner": "wrapper; its callers are listed below",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "callers build before entering it"
+  },
+  {
+   "script": "scripts/sdk_outside_game.py",
+   "function": "prove_mac",
+   "call": "leased",
+   "occurrence": 1,
+   "modes": "mac-metal, explicit and default levels",
+   "asserts": "the window is ready, steering keys move the ship, cyan and edited pixels in fixed native captures, hot reload keeps the PID",
+   "owner": "none in a done-when file (GAME-SDK WP23 evidence)",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "narrowed: install, thrum new, tool check and rule fixtures run before; residual: thrum run compiles the game"
+  },
+  {
+   "script": "scripts/sdk_outside_game.py",
+   "function": "prove_mac",
+   "call": "leased",
+   "occurrence": 2,
+   "modes": "mac-metal, named level",
+   "asserts": "the named level's window opens and takes steering",
+   "owner": "none (GAME-SDK WP23 evidence)",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "as above"
+  },
+  {
+   "script": "scripts/sdk_outside_game.py",
+   "function": "prove_first_sheet",
+   "call": "leased",
+   "occurrence": 1,
+   "modes": "mac-metal, first sprite sheet",
+   "asserts": "the rebuilt game's window shows the first sheet in a fixed native capture",
+   "owner": "none (GAME-SDK WP23 evidence)",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "thrum new runs before; residual: thrum run"
+  },
+  {
+   "script": "scripts/sdk_outside_game.py",
+   "function": "prove_restart",
+   "call": "leased",
+   "occurrence": 1,
+   "modes": "restart",
+   "asserts": "Enter and steering keys into the window, then scene references and warnings across restarts",
+   "owner": "none (GAME-SDK WP23 evidence)",
+   "needs": [
+    "window"
+   ],
+   "outcome": "keeps_lease",
+   "build": "as above"
+  },
+  {
+   "script": "scripts/sdk_publish_ready.py",
+   "function": "native",
+   "call": "leased",
+   "occurrence": 1,
+   "modes": "mac-metal, each native window (pinned, portable, patched)",
+   "asserts": "the ship moves after steering, Metal capabilities and pins, the window is ordered and its first submission visible on the lease's display",
+   "owner": "GAME-SDK WP34.4",
+   "needs": [
+    "window",
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "narrowed as the design asks: cargo package, registry install, cargo test and tool check run before; each window has its own lease. Residual: thrum run compiles the game."
+  },
+  {
+   "script": "scripts/sdk_tools_page.py",
+   "function": "proof",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "mac-metal",
+   "asserts": "the AppKit window is visible and submits its first frame, native F1 key down, repeat and up, the restarted game's first submission is unfocused",
+   "owner": "none in a done-when file (maturity ledger: submitted interpolation)",
+   "needs": [
+    "window",
+    "presentation"
+   ],
+   "outcome": "keeps_lease",
+   "build": "narrowed: install, thrum new and swiftc run before; residual: thrum run"
+  },
+  {
+   "script": "scripts/session_match.py",
+   "function": "main",
+   "call": "native_entry",
+   "occurrence": 1,
+   "modes": "windowed",
+   "asserts": "each peer's ordered native window on the run's display, equal digests at every digest tick, renderer clock and extent, Mac display-target due times per frame",
+   "owner": "SESSION WP7.3, WP7.4, WP7.5 (\"draws the reference crowd in its window\", playout interpolation)",
+   "needs": [
+    "window",
+    "cadence"
+   ],
+   "outcome": "keeps_lease",
+   "build": "session_windowed.prepare builds match-proof (and the wasm) before the lease"
+  },
+  {
+   "script": "scripts/showcase_frames.py",
+   "function": "mac_window",
+   "call": "virtual_display",
+   "occurrence": 1,
+   "modes": "the Mac exit scene window",
+   "asserts": "the exit scene presents, present-call times and display-link targets increase",
+   "owner": "none in this repository: its only caller moved to thrum-games (GAME-SPLIT WP4)",
+   "needs": [
+    "presentation",
+    "cadence"
+   ],
+   "outcome": "keeps_lease",
+   "build": "the binary is passed in; no build inside"
+  }
+ ]
+}

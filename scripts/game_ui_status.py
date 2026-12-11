@@ -71,9 +71,11 @@ def wake_window_display():
     return before, window_console()
 
 
+WINDOW_BUILD = ["cargo", "build", "--locked", "--offline", "-p", "v1-game", "--bin", "v1-game", "--example", EXAMPLE]
+
+
 def windows(root, destination, scratch, revision, environment):
-    subprocess.run(["cargo", "build", "--locked", "--offline", "-p", "v1-game",
-                    "--bin", "v1-game", "--example", EXAMPLE], cwd=root, check=True)
+    subprocess.run(WINDOW_BUILD, cwd=root, check=True)
     store = prepare_store(root, scratch)
     target = root / "target/debug"
     game = target / "v1-game"

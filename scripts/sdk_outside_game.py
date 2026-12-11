@@ -400,6 +400,13 @@ def current_pid(witness):
 
 
 @contextmanager
+def leased(env):
+    """Lease a display for one window. Build before entering: a lease has a time limit."""
+    with background_launch.native_entry():
+        yield background_launch.with_lease(env)
+
+
+@contextmanager
 def mac_window(log, tool, env, game, folder, *args):
     witness = folder / "pid.txt"
     with window_process(log, ["/usr/bin/caffeinate", "-d", "-i", tool, "run", *args,
@@ -504,32 +511,32 @@ def prove_mac(folder, log):
         captures.mkdir(exist_ok=True)
         for previous in captures.iterdir():
             previous.unlink()
-        with mac_window(log, tool, env, game, captures, *args) as window:
+        with leased(env) as window_env, mac_window(log, tool, window_env, game, captures, *args) as window:
             pid = ready_window(log, captures, window)
             before, after = steering(captures, window, name, lambda frame: frame["rgba_cyan"] > 10)
             assert after["tick"] > before["tick"] and before["rgba_magenta"] == 0
             if name == "default":
                 fixed = EVIDENCE / "fixed-native" / "ship"
-                old = fixed_native(log, game, env, pid, fixed / "before-sheet", "before sheet", before, "D")
+                old = fixed_native(log, game, window_env, pid, fixed / "before-sheet", "before sheet", before, "D")
                 assert old["edited_pixels"] == 0
                 atomic_write(ship, replacement.read_bytes())
                 hot = wait_for(lambda: _magenta_capture(captures, window), "the recooked ship")
                 assert current_pid(captures / "pid.txt") == pid and hot["tick"] > after["tick"]
-                assert fixed_native(log, game, env, pid, fixed / "after-sheet", "after sheet / before rule", hot, "D")["edited_pixels"] > 10
+                assert fixed_native(log, game, window_env, pid, fixed / "after-sheet", "after sheet / before rule", hot, "D")["edited_pixels"] > 10
                 edit(rules, "SHIP_START_Y: i32 = -6", "SHIP_START_Y: i32 = -3")
                 pid = ready_window(log, captures, window, previous=pid)
                 after_rule = capture_matching(captures, window, "after-rule-edit",
                                               lambda frame: frame["rgba_magenta"] > 10)
                 assert after_rule["world"]["pose"][1] == -3 and after_rule["world"]["scene"] == before["world"]["scene"]
                 assert (game / "src/lib.rs").read_bytes() == parent
-                fixed_native(log, game, env, pid, fixed / "after-rule", "after rule / before refused rule", after_rule, "D")
+                fixed_native(log, game, window_env, pid, fixed / "after-rule", "after rule / before refused rule", after_rule, "D")
                 edit(rules, "at.position.x =", FORBIDDEN_FLOAT + "at.position.x =")
                 wait_for(lambda: "float_arithmetic" in log.read_text(), "portable-rule refusal")
                 invalid = capture_matching(captures, window, "after-refused-rule",
                                            lambda frame: frame["rgba_magenta"] > 10)
                 assert current_pid(captures / "pid.txt") == pid and invalid["world"]["pose"][1] == -3
                 assert "ship-rules/src/lib.rs:" in log.read_text()
-                fixed_native(log, game, env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
+                fixed_native(log, game, window_env, pid, fixed / "after-refusal", "after refused rule", invalid, "D")
                 mac_live_repin(log, captures, window, pid, repin, ship, original_ship)
             else:
                 # The existing watcher publishes the new sheet, but only a
@@ -554,7 +561,7 @@ def prove_mac(folder, log):
                                                   lambda frame: frame["rgba_magenta"] > 10)
                     assert "pub const WING: ::thrum::SpriteAsset" in art.read_text()
                     assert wing_frame["rgba_cyan"] == 0
-                    fixed_native(log, game, env, pid, EVIDENCE / "fixed-native" / "wing",
+                    fixed_native(log, game, window_env, pid, EVIDENCE / "fixed-native" / "wing",
                                  "newly named sheet in the same tool session", wing_frame, "D")
                 finally:
                     atomic_write(rules, original_rules)
@@ -575,7 +582,8 @@ def prove_mac(folder, log):
     level.mkdir(exist_ok=True)
     for previous in level.iterdir():
         previous.unlink()
-    with mac_window(log, tool, env, folder / "second", level, "--scene", 'Level(def: "foundry")') as window:
+    with leased(env) as window_env, \
+            mac_window(log, tool, window_env, folder / "second", level, "--scene", 'Level(def: "foundry")') as window:
         ready_window(log, level, window)
         assert capture(level, "foundry", window)["world"]["scene_references"] == ["foundry"]
     prove_first_sheet(folder, log, tool, env)
@@ -600,7 +608,7 @@ def prove_first_sheet(folder, log, tool, env):
     captures.mkdir(exist_ok=True)
     for previous in captures.iterdir():
         previous.unlink()
-    with mac_window(log, tool, env, game, captures) as window:
+    with leased(env) as window_env, mac_window(log, tool, window_env, game, captures) as window:
         pid = ready_window(log, captures, window)
         before, _ = steering(captures, window, "sheetless")
         executable = Path(subprocess.check_output(
@@ -620,7 +628,7 @@ def prove_first_sheet(folder, log, tool, env):
         assert published_head != prior_head and window.poll() is None
         assert "pub const SHIP: ::thrum::SpriteAsset" in (game / "src/art.rs").read_text()
         assert before["world"]["scene_type"] == after["world"]["scene_type"]
-        fixed_native(log, game, env, rebuilt, EVIDENCE / "fixed-native" / "first-sheet",
+        fixed_native(log, game, window_env, rebuilt, EVIDENCE / "fixed-native" / "first-sheet",
                      "first cooked sheet in the same tool session", after, "D")
         receipt = {"run_pid": window.pid, "game_pids": [pid, rebuilt],
                    "prior_head": prior_head.hex() if prior_head else None,
@@ -674,20 +682,20 @@ def prove_restart(folder, log):
     for previous in captures.iterdir():
         previous.unlink()
     rules = game / "src/rules.rs"
-    with mac_window(log, tool, env, game, captures) as window:
+    with leased(env) as window_env, mac_window(log, tool, window_env, game, captures) as window:
         fixed = EVIDENCE / "fixed-native" / "restart"
         pid = ready_window(log, captures, window)
         initial = capture(captures, "launch-default", window)
         assert initial["world"]["scene_references"] == ["rooftops", "foundry"]
-        fixed_native(log, game, env, pid, fixed / "launch", "original launch", initial)
+        fixed_native(log, game, window_env, pid, fixed / "launch", "original launch", initial)
         enter_reward(captures, window)
         before = capture(captures, "before-constant", window)
-        fixed_native(log, game, env, pid, fixed / "before-constant", "original Reward entry", before)
+        fixed_native(log, game, window_env, pid, fixed / "before-constant", "original Reward entry", before)
         edit(rules, "RESTART_SPEED: i32 = 6", "RESTART_SPEED: i32 = 9")
         pid = ready_window(log, captures, window, previous=pid)
         after = capture(captures, "after-constant", window)
         proof_fields(before, after)
-        fixed_native(log, game, env, pid, fixed / "after-constant", "restored Reward entry", after)
+        fixed_native(log, game, window_env, pid, fixed / "after-constant", "restored Reward entry", after)
         def rename_record():
             (game / "assets/content/levels/rooftops.ron").rename(game / "assets/content/levels/newroofs.ron")
             edit(rules, '"rooftops"', '"newroofs"')
@@ -702,14 +710,14 @@ def prove_restart(folder, log):
         ]
         for change, save, issue, first in changes:
             before = capture(captures, "before-" + change, window)
-            fixed_native(log, game, env, pid, fixed / ("before-" + change), "before " + change, before)
+            fixed_native(log, game, window_env, pid, fixed / ("before-" + change), "before " + change, before)
             old_log = len(log.read_bytes())
             save()
             pid = ready_window(log, captures, window, previous=pid)
             returned, _ = steering(captures, window, "after-" + change)
             assert returned["world"]["scene_type"].endswith("::rules::Level")
             assert returned["world"]["scene_references"] == [first, "foundry"], returned
-            fixed_native(log, game, env, pid, fixed / ("after-" + change), "fallback after " + change, returned, "D")
+            fixed_native(log, game, window_env, pid, fixed / ("after-" + change), "fallback after " + change, returned, "D")
             errors = log.read_bytes()[old_log:].decode().splitlines()
             warnings = [line for line in errors if line.startswith("T0311:")]
             assert len(warnings) == 1 and issue in warnings[0] and "::bonus::Level" in warnings[0] and "Level instead" in warnings[0], errors
@@ -855,8 +863,8 @@ def main():
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     log = EVIDENCE / f"{args.proof}.log"
     log.write_text(f"WP23 {args.proof}, {time.strftime('%Y-%m-%d %H:%M:%S %z')}\n")
-    with background_launch.native_entry(existing=args.proof not in {"mac-metal", "restart"}), \
-            tempfile.TemporaryDirectory(prefix="thrum-wp23-") as directory:
+    # mac-metal and restart lease a display around each window only, after their builds.
+    with tempfile.TemporaryDirectory(prefix="thrum-wp23-") as directory:
         folder = Path(directory).resolve()
         if args.proof == "new":
             prove_new(folder, log)

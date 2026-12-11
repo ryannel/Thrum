@@ -215,7 +215,9 @@ def proof(target, output, folder, keys_only, *, smoke=False):
         wake_display(log, sender)
         display_hold = process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())],
                                folder, os.environ)
-    with display_hold:
+    # Lease a display only now: the tool, the game's template and the key sender are built.
+    with background_launch.native_entry(existing=target != "mac-metal"), display_hold:
+        env, launch_env = background_launch.with_lease(env), background_launch.with_lease(launch_env)
         marker = game / "target/.thrum-tools"
         if keys_only:
             proof_key_bindings(tool, opener, game, env, output, log)
@@ -309,8 +311,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     # The installed tool embeds its temporary Git source URL. Keep that mirror
     # outside the worktree so the no-checkout-path assertion remains meaningful.
-    with background_launch.native_entry(existing=args.target != "mac-metal"), \
-            tempfile.TemporaryDirectory(prefix="thrum-wp29-", dir="/private/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="thrum-wp29-", dir="/private/tmp") as directory:
         proof(args.target, output, Path(directory), args.key_bindings_only, smoke=args.background_smoke)
 
 

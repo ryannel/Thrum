@@ -194,6 +194,9 @@ def dev_reads(url, output):
 def windowed(tool, game, work, env, output, url):
     run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_", "--", "--nocapture"], game, env)
     with ExitStack() as stack:
+        # Lease a display for the windows only. The tool, game, tests and web build come first.
+        stack.enter_context(background_launch.native_entry())
+        window_env = background_launch.with_lease(env)
         host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
         host_log = output / "window-host.log"
         host_log.unlink(missing_ok=True)
@@ -201,12 +204,12 @@ def windowed(tool, game, work, env, output, url):
         # Open the second window before starting the host's recording. Each
         # window owns its cooked store, and a cold build may take minutes.
         tools_marker = game / "target/.thrum-tools"
-        peer_env = dict(env, CARGO_TARGET_DIR=str(work / "peer-target"))
+        peer_env = dict(window_env, CARGO_TARGET_DIR=str(work / "peer-target"))
         peer = native_window(stack, tool, output / "second-mac.log", game, peer_env, peer_folder)
         lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
         peer_tools = tools_marker.read_text().strip()
         recording = work / "match.run"
-        host = native_window(stack, tool, host_log, game, env, host_folder, "--record", recording)
+        host = native_window(stack, tool, host_log, game, window_env, host_folder, "--record", recording)
         lobby_picture(host_folder, host, output, "fresh-mac-lobby", "Play alone", "Host", "Join")
         host_tools = tools_marker.read_text().strip()
         assert host_tools != peer_tools
@@ -357,10 +360,13 @@ def serve(tool, game, work, env, output, url):
             chrome = browser(stack, ready_browser(url, ticket), root, proof)
             browser_result(chrome, proof, lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat")
             peer_folder = root / "peer"
+            # The windowless host was built above; only the Mac window holds a display lease.
+            stack.enter_context(background_launch.native_entry())
+            window_env = background_launch.with_lease(env)
             if name == "saved":
-                peer = native_window(stack, tool, proof / "mac-peer.log", game, env, peer_folder, "--join", ticket)
+                peer = native_window(stack, tool, proof / "mac-peer.log", game, window_env, peer_folder, "--join", ticket)
             else:
-                peer = native_process(stack, proof / "mac-peer.log", game, env, peer_folder,
+                peer = native_process(stack, proof / "mac-peer.log", game, window_env, peer_folder,
                                       [guest_binary, "--thrum-join", ticket], flag_prefix="thrum-")
             (peer_folder / "trace.request").write_text("trace")
             wait_for_rows(peer_folder, proof, peer, "the Mac to join as seat one",
@@ -408,8 +414,8 @@ def main():
         output.mkdir(parents=True, exist_ok=True)
         (output / "pass.json").unlink(missing_ok=True)
     log = EVIDENCE / cases[0] / "run.log"
-    with background_launch.native_entry(existing=mode == "template"), \
-            tempfile.TemporaryDirectory(prefix="thrum-wp5-") as work:
+    # Windowed and serve lease a display around their Mac windows only.
+    with tempfile.TemporaryDirectory(prefix="thrum-wp5-") as work:
         work = Path(work)
         assert not work.resolve().is_relative_to(ROOT), "the game must be outside the engine checkout"
         tool, revision, env, binding = installed(work, log)

@@ -27,8 +27,12 @@ does not serialize disk traffic.
 
 ## Unattended AppKit windows
 
-Engine captures that already run offscreen stay offscreen. When a check needs the actual Mac
-window and surface, run it without taking over the desktop:
+Engine captures that already run offscreen stay offscreen. A game run that does not test its window runs
+off-screen, such as a sound, simulation or rules proof: use the SDK's MCP server, whose `start` defaults to the
+`offscreen` target, `thrum shot <file>`, T2 engine capture, or a test on `thrum-app`'s off-screen adapter. These
+need no display and run while the Mac's display sleeps. `background_launch.py` is for runs that need the real
+window, surface presentation, cadence or a screen recording. When a check needs the actual Mac window and
+surface, run it without taking over the desktop:
 
 ```sh
 python3 scripts/background_launch.py -- cargo run --locked -p v1-game
@@ -54,6 +58,18 @@ and emit `"removed": false` on a clean helper exit when WindowServer defers unpl
 reuse their outer lease without taking the lock, and sessions without `Screen Sharing Virtual Display`
 keep concurrent multi-display leases and strict removal checks.
 
+Every lease ends. The `virtual-display` helper ends it, and stops the run's processes, when the first of these
+happens: the launcher closes its pipe or dies, the lease's limit passes, or a process of the run that launched it
+exits (its ancestors up to `launchd`, identified by start time, so a detached launch ends with its shell). The
+limit is 30 minutes unless a caller names another with `--limit SECONDS` (or `limit=` in `native_entry` and
+`virtual_display`); a nested call keeps its outer lease's deadline, in `THRUM_LEASE_DEADLINE`. A limit above the
+maximum, or of zero or less, is refused before a display is allocated. When the helper ends a lease itself, the
+launcher stops its command, prints a release receipt naming the reason (`limit` or `run_gone`) and exits 124;
+a launcher that does not finish within ten seconds is killed. If the helper dies, the launcher stops its command
+and exits nonzero. Build before a lease, never inside one: the lease should cover only the windows. The scripts
+that lease a display are listed, with why each needs a real window, in
+`tests/fixtures/platform-runtime-mac/lease-sites.json`; `scripts/test_background_launch.py LeaseCallerTests`
+fails for a new one until it is listed there.
 
 To use an existing screen explicitly, run
 `THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- cargo run --locked -p v1-game`.
