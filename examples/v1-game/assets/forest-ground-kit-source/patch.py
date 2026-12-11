@@ -88,7 +88,15 @@ def height(x, z):
     h = h+.10*np.exp(-(r/.9)**2)
     face, along = outcrop_frame(x, z)
     h = h+.16*smoothstep(1.8, -.4, face)*np.exp(-(along/2.0)**2)
+    # The slab is bedrock breaking through: a low rise the litter laps against.
+    h = h+.05*smoothstep(.85, .4, slab_distance(x, z))
     return h
+
+
+def slab_distance(x, z):
+    """Elliptic distance to the granite slab, with a ragged, weathered outline."""
+    return (np.hypot((x-SLAB[0])/1.25, (z-SLAB[2])/.8)+.3*(fbm(x, z, .5, SEED+29)-.5)
+            + .12*(fbm(x, z, .12, SEED+37)-.5))
 
 
 def masks(x, z):
@@ -102,13 +110,15 @@ def masks(x, z):
     soil = smoothstep(bank, width-.02, rd+.1*(fbm(x, z, .3, SEED+21)-.5))*(1-cobble)
     soil = np.maximum(soil, .9*smoothstep(.68, .8, fbm(x, z, 1.6, SEED+17)))
     scree = smoothstep(1.9, .5, face+.5*(fbm(x, z, .8, SEED+23)-.5))*near_face*smoothstep(-.6, .1, face)
-    slab = smoothstep(.75, .45, np.hypot((x-SLAB[0])/1.25, (z-SLAB[2])/.8)
-                      + .15*(fbm(x, z, .6, SEED+29)-.5))
+    sd = slab_distance(x, z)
+    slab = smoothstep(.75, .5, sd)
     trunk_r = np.hypot(x-TRUNK[0], z-TRUNK[2])
     # Moss colonies with ragged fringes: fine noise breaks the colony outline.
     moss = smoothstep(.47, .6, fbm(x, z, 2.2, SEED+3)+.22*(fbm(x, z, .14, SEED+5)-.5))
     moss = np.maximum(moss, smoothstep(1.4, .5, trunk_r))
     moss = np.maximum(moss, .9*smoothstep(-1.2, -.2, face)*smoothstep(.2, -.2, face)*near_face)
+    # Moss creeps from the litter over the slab's rim.
+    moss = np.maximum(moss, .95*smoothstep(.55, .72, sd)*smoothstep(1.15, .85, sd))
     moss = moss*(1-cobble)*(1-.7*scree)
     granite = slab
     litter = np.ones_like(x)
@@ -156,7 +166,7 @@ def blend(materials, x, z):
     w = np.clip(score-(best-.14), 0, None)
     w /= w.sum(axis=0, keepdims=True)
     colour = sum(w[k][..., None]*samples[k][0] for k in present)
-    normal = sum(w[k][..., None]*samples[k][1] for k in present)
+    normal = sum(w[k][..., None]*samples[k][1]*GAIN.get(MATERIALS[k], 1.) for k in present)
     hgt = sum(w[k]*samples[k][2] for k in present)
     rough = sum(w[k]*samples[k][3] for k in present)
     return colour, normal, hgt, rough, w
@@ -258,7 +268,12 @@ def rock(centre, radii, face_dir, flatten, seed, granite, step=.045, bury=.35):
     # Joint planes and the granite's own relief at its 8.192 m repeat.
     joints = sum(.05*np.tanh(8*np.sin(world@np.array(rng.normal(size=3)/1.)*rng.uniform(1.5, 3.)+rng.uniform(0, 6)))
                  for _ in range(3))
-    relief = granite.sample(world[..., 0]/REPEAT, -world[..., 2]/REPEAT)[2]
+    # Relief sampled by the projection facing each direction, so steep sides carry no vertical streaks.
+    blendw = np.abs(d)**4
+    blendw /= blendw.sum(axis=-1, keepdims=True)
+    relief = (blendw[..., 0]*granite.sample(-world[..., 2]/REPEAT, world[..., 1]/REPEAT)[2]
+              + blendw[..., 1]*granite.sample(world[..., 0]/REPEAT, -world[..., 2]/REPEAT)[2]
+              + blendw[..., 2]*granite.sample(world[..., 0]/REPEAT, world[..., 1]/REPEAT)[2])
     radial = np.where(np.linalg.norm(p, axis=-1, keepdims=True) > 1e-6, p/np.maximum(
         np.linalg.norm(p, axis=-1, keepdims=True), 1e-6), d)
     world = world+radial*(joints[..., None]+.035*(relief[..., None]-.5))
@@ -318,10 +333,11 @@ CLUMP = {
 }
 # The ground's detail relief: the scans' own normals, deepened so litter and moss read at standing height.
 RELIEF = 1.6
+GAIN = {'moss': 2.2}  # moss cushions: the scan's normals deepened further than the litter's
 SCALE = {'spruce-seedling': (1.3, 2.0)}  # seedlings of a few years, knee-high at most
 DENSITY = {  # plants a square metre where the form's materials are fully present
-    'hair-grass': 2.0, 'woodrush': .8, 'fescue': 4.5, 'wood-sorrel': 6.0, 'bilberry': 2.6,
-    'spruce-seedling': .25, 'twig-cone-litter': 1.0,
+    'hair-grass': 5.0, 'woodrush': 2.0, 'fescue': 10.0, 'wood-sorrel': 8.0, 'bilberry': 4.0,
+    'spruce-seedling': .4, 'twig-cone-litter': 3.0,
 }
 
 
@@ -362,7 +378,7 @@ def plant(cover, output_seed):
         total = w.sum(axis=0)
         home = sum(w[k] for k in homes)/total
         # Patchy, clustered habit; nothing in the runnel's cobbles, on the outcrop or against the trunk.
-        cluster = smoothstep(.35, .7, fbm(x, z, 1.3, SEED+100+index))
+        cluster = smoothstep(.22, .6, fbm(x, z, 1.3, SEED+100+index))
         face, along = outcrop_frame(x, z)
         clear = (np.hypot(x-TRUNK[0], z-TRUNK[2]) > .45)&~((face < .15)&(np.abs(along) < 1.9))
         for tx, _, tz, *_ in context_trees():

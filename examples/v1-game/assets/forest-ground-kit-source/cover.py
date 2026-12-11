@@ -298,9 +298,9 @@ def wood_sorrel(rng, root):
 
 def bilberry(rng, root):
     regions = [
-        ('stem', .35, .70, lambda a, b: ramp([(0, root), (.12, (82, 92, 46)), (1, (86, 120, 52))], a)),
-        ('leaf', .35, .85, lambda a, b: mix(ramp([(0, (48, 82, 30)), (1, (66, 104, 38))], a),
-                                            ramp([(0, (60, 96, 34)), (1, (104, 140, 58))], a),
+        ('stem', .35, .70, lambda a, b: ramp([(0, root), (.12, (82, 84, 50)), (1, (76, 96, 54))], a)),
+        ('leaf', .35, .85, lambda a, b: mix(ramp([(0, (38, 60, 34)), (1, (52, 76, 44))], a),
+                                            ramp([(0, (48, 70, 40)), (1, (74, 96, 60))], a),
                                             np.clip(b*1.3-.2, 0, 1))),
     ]
     mesh = Mesh(regions)
