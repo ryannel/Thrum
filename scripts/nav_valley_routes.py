@@ -2,13 +2,14 @@
 """Write the navigation selection's capture routes (NAVIGATION WP2.1 and WP2.2) for a bound forest valley.
 
 Each route holds one camera pose over the walk from the ridge to the riverbank, in the moving-route format the
-forest captures read, pinned to the binding's cooked publication. `nav-above` and `nav-walking-height` are fixed
-views (with `nav-above-low` and the `nav-gate-close` close-up of the fallen log), captured with THRUM_NAVIGATION_FROM=1500 (after the gate closed and the path was redrawn round it), since a
-fixed forest take holds its first frames. The realtime take of the walk comes in two parts under the route frame
-cap: `nav-walk-start` from the ridge past the gate's closing, and `nav-walk-finish`, captured with
-THRUM_NAVIGATION_FROM=1200, on to the riverbank. A route's first eye
-must be its approach's camera, so OUTPUT/binding is the binding again, its packets linked, with a valley.json that
-adds the views as approaches; capture with THRUM_FOREST_BINDING=OUTPUT/binding.
+forest captures read, pinned to the binding's cooked publication. `nav-above`, `nav-above-low`,
+`nav-walking-height` and `nav-gate-close` (the fallen log close up) are fixed views, captured with
+THRUM_NAVIGATION_FROM=1500 (after the gate closed and the path was redrawn round it), since a fixed forest take
+holds its first frames. The realtime take of the walk comes in two parts under the route frame cap:
+`nav-walk-start` from the ridge past the gate's closing, and `nav-walk-finish`, captured with
+THRUM_NAVIGATION_FROM=1200, on to the riverbank. A route's first eye must be its approach's camera, so
+OUTPUT/binding is the binding again, its packets linked, with a valley.json that adds the views as approaches;
+capture with THRUM_FOREST_BINDING=OUTPUT/binding.
 """
 
 import argparse
