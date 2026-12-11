@@ -461,8 +461,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.1.log`, the 7 route tests.",
           "verdict": "",
           "review": ""
         },
@@ -482,8 +482,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.2.log`, the 3 route pass tests; many workers are the registered runtime's executor forced to Rayon.",
           "verdict": "",
           "review": ""
         },
@@ -504,8 +504,8 @@
             "examples/nav-run/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.3.log`, the 5 nav area tests and nav-run's retained vectors, unchanged.",
           "verdict": "",
           "review": ""
         },
@@ -525,8 +525,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.4.log`, the 2 filtered search tests.",
           "verdict": "",
           "review": ""
         },
@@ -546,8 +546,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.5.log`, the 6 nav gate tests.",
           "verdict": "",
           "review": ""
         },
@@ -567,8 +567,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.6.log`, the 2 overlay route tests.",
           "verdict": "",
           "review": ""
         },
@@ -595,8 +595,8 @@
             "examples/trek-3d/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.7.log`, the 5 route trek tests and the conformance command's six runs (debug and release, straight, rewind, parallel) all pass, with the changed-digest control naming route trek tick 61. Digests retained from a straight release run: `.orchestrate/evidence/NAVIGATION/WP7/retain-route-trek.json`. The reference trek's digests changed once and were retained again: `.orchestrate/evidence/NAVIGATION/WP7/retain-reference-trek.json`, `.orchestrate/evidence/NAVIGATION/WP7/reference-trek-mac-metal.json`.",
           "verdict": "",
           "review": ""
         },
@@ -623,8 +623,8 @@
             "examples/trek-3d/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 in Chrome under the chrome lock: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.8.log`, every retained route trek digest reproduced. Reference trek in Chrome: `.orchestrate/evidence/NAVIGATION/WP7/reference-trek-chrome-webgpu.json`.",
           "verdict": "",
           "review": ""
         },
@@ -651,8 +651,8 @@
             "examples/trek-3d/"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 in the iPhone simulator: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.9.log`, every retained route trek digest reproduced. Reference trek: `.orchestrate/evidence/NAVIGATION/WP7/reference-trek-ios-sim.json`.",
           "verdict": "",
           "review": ""
         },
@@ -661,8 +661,8 @@
           "statement": "On the Mac the cost of routes is on record from a release run on the mesh of the proving ground's navigation selection, with the build and the machine's load: 2,000 routes with goals at short, middle and valley-long range, all set on one tick and later all given a new goal on one tick, under at least three per-tick allowances. For each allowance the record has the searches served, the routes left waiting and the polygons visited on each tick, the ticks until every route has its path, and the time the route pass took on a tick that served searches and on a tick that served none. It states the allowance chosen as the default and why. The command fails on a missing row or count and never on a time. Record: the route cost record.",
           "check": "python3 scripts/nav_conformance.py routes --check .orchestrate/evidence/NAVIGATION/WP7/routes.json",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.10.log` over the record `.orchestrate/evidence/NAVIGATION/WP7/routes.json` (2,000 routes, five allowances, set and new-goal phases, default 8,000 polygons a tick, kept as `thrum_nav::DEFAULT_ROUTE_ALLOWANCE`). Taken outside the quiet window, as the record's why says.",
           "verdict": "",
           "review": ""
         },
@@ -672,8 +672,8 @@
           "check": "rg -q 'mod nav_valley_routes;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley_routes::/)' --no-tests=fail",
           "inspect": "Run the proving ground's navigation selection with the navigation overlay on, send the keeper and the stray between the two places, and move the keeper's goal once while it walks. Inspect T2 stills of the marsh and of the nav gate from above and at walking height, and a T2 realtime sequence of both walks, at normal size. 1. Seen whole, do both walkers travel as the references do, each in a direct, unbroken line of its own with no stall, zigzag or doubling back, and does the overlay let you tell at a glance why each went the way it did? 2. Is the marsh's ground drawn so it can be told from plain ground, with its edge following the marsh to within about a cell, and is the nav gate's ground told from both? 3. Does the keeper pass round the marsh without cutting its corner, and does the stray walk straight across it? 4. Does the keeper walk up to the nav gate and stop at it and not before, does the gate open only once the keeper stands there, and does the keeper then walk through without turning back, circling or waiting on after it is open? How the leaf moves is not judged. 5. Can the nav gate's state, shut or open, be read from the overlay before and after, and does the stray go round the fence's end without approaching the gate? 6. When the keeper's goal moves, does it turn towards the new goal within a moment, without stopping dead for longer than a breath or walking back the way it came? 7. Does each walker stop at its goal without circling or jittering, and does the overlay show each route's status change to arrived?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.11.log`, the 5 valley route tests. Inspection, all seven questions answered Yes: `.orchestrate/evidence/NAVIGATION/WP7/valley/inspect-mac.md` over T2 stills `.orchestrate/evidence/NAVIGATION/WP7/valley/above.png`, `.orchestrate/evidence/NAVIGATION/WP7/valley/oblique.png`, `.orchestrate/evidence/NAVIGATION/WP7/valley/gate-shut.png`, `.orchestrate/evidence/NAVIGATION/WP7/valley/gate-open.png` and the realtime sequence `.orchestrate/evidence/NAVIGATION/WP7/valley/walk.mp4` (strip `.orchestrate/evidence/NAVIGATION/WP7/valley/walk-strip.png`), with manifests beside them. The captures were taken on the uncommitted tree just before b6cfe4c13; the only later change to the selection's code is a lint rewrite in `examples/v1-game/src/navigation/walk.rs` (`map_or_default`) with the same result.",
           "verdict": "",
           "review": ""
         },
@@ -694,8 +694,8 @@
             "examples/nav-run/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.12.log`, the 3 ground tests.",
           "verdict": "",
           "review": ""
         },
@@ -715,8 +715,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passed on b6cfe4c13 (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.13.log`, the 3 gate state tests.",
           "verdict": "",
           "review": ""
         }
