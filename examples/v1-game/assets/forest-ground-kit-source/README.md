@@ -39,7 +39,8 @@ so a plant has no ring where it meets the ground. Twig and cone litter lies on t
 
 `patch.py` hand-places the 12 m patch: nine 4 m ground tiles baked at 2048 (1.95 mm a texel) from the six
 materials at their 8.192 m repeat, a granite outcrop and boulder that bind `granite-face` directly, a litter
-skirt, the cover forms at their auditioned densities, the held views and the walk. It writes
+skirt, the cover forms at their auditioned densities in clumped colonies, the held views and the walk. The tiles
+carry a soft contact darkening baked from the planted cover, so plants sit in shaded duff rather than on it. It writes
 `assets/vegetation/ground-kit.json`, which `src/vegetation/ground_kit.rs` draws. The conifers around the
 patch are proof context from `assets/vegetation`, not part of the kit.
 
