@@ -69,6 +69,26 @@ fn inside_marsh(routes: &RouteValley, p: Vector3, margin: Number) -> bool {
         && p.z < m.max.z - margin
 }
 
+fn flat(a: Vector3, b: Vector3) -> Number {
+    ((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)).sqrt()
+}
+
+/// Metres of a path's corner line more than `margin` inside the marsh's box,
+/// sampled every 5 cm.
+fn metres_in_marsh(routes: &RouteValley, corners: &[Vector3], margin: Number) -> Number {
+    let step = Number::ONE / Number::from_i32(20);
+    let mut samples = 0;
+    for pair in corners.windows(2) {
+        let d = pair[1] - pair[0];
+        let count = (d.length() / step).to_i32().max(1);
+        for k in 0..count {
+            let q = pair[0] + d * (Number::from_i32(k) / Number::from_i32(count));
+            samples += i32::from(inside_marsh(routes, q, margin));
+        }
+    }
+    Number::from_i32(samples) * step
+}
+
 #[test]
 fn the_mesh_has_marsh_and_gate_ground_and_the_two_filters_part_on_it() {
     let (_, routes) = routes();
@@ -110,6 +130,21 @@ fn the_mesh_has_marsh_and_gate_ground_and_the_two_filters_part_on_it() {
         "the stray's path does not cross the marsh: {:?}",
         stray.corners
     );
+    // Across its body, not over a corner: most of the marsh's 12 m width,
+    // two metres or more from every edge. The keeper's path keeps out of
+    // the box, along its edge at most.
+    let waded = metres_in_marsh(&routes, &stray.corners, Number::from_i32(2));
+    assert!(
+        waded >= Number::from_i32(7),
+        "the stray's path is {waded:?} m inside the marsh's body: {:?}",
+        stray.corners
+    );
+    assert_eq!(
+        metres_in_marsh(&routes, &keeper.corners, Number::ZERO),
+        Number::ZERO,
+        "the keeper's path enters the marsh's box: {:?}",
+        keeper.corners
+    );
     assert!(
         stray_tags.iter().all(|(_, gate)| gate.is_none()),
         "the stray's path crosses the gate's ground: {:?}",
@@ -133,8 +168,16 @@ fn the_mesh_has_marsh_and_gate_ground_and_the_two_filters_part_on_it() {
 fn the_keeper_opens_the_gate_at_its_stop_and_both_walkers_arrive() {
     let (_, routes) = routes();
     let mut walkers = RouteWalkers::new(&routes, &[KEEPER, STRAY]);
-    let mut stray_waded = false;
+    // Ticks the stray's foot is two metres or more inside the marsh.
+    let mut stray_waded = 0u64;
     let mut keeper_in_marsh = false;
+    // The keeper after its goal moves: where it stood, the ticks it stood
+    // with no corner, how far it walked back, and its distance to the new
+    // goal half a second on.
+    let mut moved_at: Option<(u64, Vector3)> = None;
+    let mut stood = 0u64;
+    let mut walked_back = Number::ZERO;
+    let mut closer_after_half_second = None;
     // The keeper's path runs along the marsh's edge, and its foot turns a
     // corner within a quarter radius: it may brush the edge by half a
     // radius, and go no further in.
@@ -143,9 +186,23 @@ fn the_keeper_opens_the_gate_at_its_stop_and_both_walkers_arrive() {
         walkers.tick(&routes);
         for w in walkers.walkers() {
             if w.id == STRAY {
-                stray_waded |= inside_marsh(&routes, w.foot, Number::from_i32(1));
+                stray_waded += u64::from(inside_marsh(&routes, w.foot, Number::from_i32(2)));
             } else {
                 keeper_in_marsh |= inside_marsh(&routes, w.foot, edge);
+                if let (None, Some(tick)) = (moved_at, walkers.counts().goal_moved) {
+                    moved_at = Some((tick, w.foot));
+                }
+                if let Some((tick, from)) = moved_at {
+                    let since = walkers.ticks() - tick;
+                    if since <= 60 && !matches!(w.next, Some(thrum_nav::Next::Corner { .. })) {
+                        stood += 1;
+                    }
+                    walked_back = walked_back.max(from.x - w.foot.x);
+                    if since == 30 {
+                        closer_after_half_second =
+                            Some(flat(from, routes.moved_to()) - flat(w.foot, routes.moved_to()));
+                    }
+                }
             }
         }
         if walkers.arrived() {
@@ -159,20 +216,51 @@ fn the_keeper_opens_the_gate_at_its_stop_and_both_walkers_arrive() {
         walkers.ticks(),
         walkers.walkers()
     );
-    assert!(counts.at_gate > 0, "the keeper never stood at the gate");
+    // It stood at the gate's stop while its rule unlatched the gate, three
+    // quarters of a second, and walked on the tick after it opened.
+    assert_eq!(counts.at_gate, 45, "{counts:?}");
     assert_eq!(counts.opened, 1, "{counts:?}");
     assert_eq!(counts.shut, 1, "{counts:?}");
     assert!(!walkers.gate_open());
-    assert!(stray_waded, "the stray never waded the marsh");
+    // Six metres at walking pace, 2.5 cm a tick, deep in the marsh.
+    assert!(stray_waded >= 240, "the stray waded {stray_waded} ticks");
     assert!(!keeper_in_marsh, "the keeper stepped into the marsh");
-    // Opening the gate cost the keeper no second search: one each.
-    assert_eq!(counts.served, 2, "{counts:?}");
+    // The goal moved once while the keeper walked. It stood with no corner
+    // for at most a tenth of a second, walked no way back, and half a second
+    // on was nearer the new goal by most of what it walked.
+    assert!(counts.goal_moved.is_some(), "the keeper's goal never moved");
+    assert!(
+        stood <= 6,
+        "the keeper stood {stood} ticks after its goal moved"
+    );
+    assert!(
+        walked_back <= Number::ZERO,
+        "it walked back {walked_back:?} m"
+    );
+    let closer = closer_after_half_second.expect("half a second after the move");
+    assert!(
+        closer >= Number::from_i32(1) / Number::from_i32(2),
+        "half a second on it was {closer:?} m nearer its new goal"
+    );
+    // Opening the gate cost the keeper no second search; its goal's move cost
+    // one: three in all.
+    assert_eq!(counts.served, 3, "{counts:?}");
     for w in walkers.walkers() {
-        let to = routes.to();
-        let flat =
-            ((w.foot.x - to.x) * (w.foot.x - to.x) + (w.foot.z - to.z) * (w.foot.z - to.z)).sqrt();
-        assert!(flat <= walker().radius, "{:?} ended at {:?}", w.id, w.foot);
+        let goal = if w.id == KEEPER {
+            routes.moved_to()
+        } else {
+            routes.to()
+        };
+        assert!(
+            flat(w.foot, goal) <= walker().radius,
+            "{:?} ended at {:?}",
+            w.id,
+            w.foot
+        );
     }
+    // They stand apart at their goals.
+    let [a, b] = [walkers.walkers()[0].foot, walkers.walkers()[1].foot];
+    assert!(flat(a, b) > walker().radius * Number::from_i32(4));
 }
 
 #[test]

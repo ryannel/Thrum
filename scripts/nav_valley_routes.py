@@ -10,6 +10,14 @@ holds its first frames. The realtime take of the walk comes in two parts under t
 THRUM_NAVIGATION_FROM=1200, on to the riverbank. A route's first eye must be its approach's camera, so
 OUTPUT/binding is the binding again, its packets linked, with a valley.json that adds the views as approaches;
 capture with THRUM_FOREST_BINDING=OUTPUT/binding.
+
+With --routes it writes the views of WP7's route selection (THRUM_NAVIGATION=routes) instead: the keeper and the
+stray set off at tick 120, the stray wades the marsh while the keeper skirts it, the keeper stands at the gate's
+stop from tick 1386 and the gate opens at 1430 and shuts behind it at 1623, the keeper's goal moves at 1675, and
+the stray arrives at 2067 and the keeper at 2124. `routes-above` and `routes-marsh-low` are fixed views to capture
+at THRUM_NAVIGATION_FROM=700 (both walkers by the marsh); `routes-gate-low` at 1400 (the keeper at the shut gate)
+and 1440 (the gate open); `routes-goal` at 1665 and 1720 (either side of the goal's move) and 2200 (both arrived).
+The realtime take is `routes-walk-start` from 100 and `routes-walk-finish` from 1350.
 """
 
 import argparse
@@ -24,6 +32,8 @@ HELD = 1500  # THRUM_NAVIGATION_FROM for the stills: the gate has closed and the
 FINISH = 1200  # THRUM_NAVIGATION_FROM for the walk's second part, which overlaps the first
 START_END = 1320  # the first part's ticks: set-off at 120, the gate closes near 886
 FINISH_END = 120 + 2300 - FINISH  # the second part's ticks, to a moment after arrival
+ROUTES_START_END = 1400  # route selection, from tick 100: set-off, the marsh, up to the keeper at the gate
+ROUTES_FINISH_END = 900  # from tick 1350: the gate, the goal's move and both arrivals
 
 
 def ground_height(folder, x, z):
@@ -60,6 +70,7 @@ def main():
     parser.add_argument("binding", type=Path, help="bound forest valley folder")
     parser.add_argument("output", type=Path)
     parser.add_argument("--extent", type=int, nargs=2, default=[1280, 720])
+    parser.add_argument("--routes", action="store_true", help="the route selection's views (WP7)")
     args = parser.parse_args()
     saved = json.loads((args.binding / "open-bank.json").read_text())
     publication = dict(cooked_root=saved["cooked_root"], cooked_generation=saved["cooked_generation"])
@@ -73,6 +84,18 @@ def main():
         "nav-walk-start": ((22.0, 40.0, 50.0), (11.0, 10.0, 4.0), START_END, START_END // 2),
         "nav-walk-finish": ((22.0, 40.0, 50.0), (11.0, 10.0, 4.0), FINISH_END, FINISH_END // 2),
     }
+    if args.routes:
+        g = lambda x, z: ground_height(args.binding, x, z)
+        wide = ((7.0, g(7.0, -20.0) + 44.0, 4.0), (7.0, g(7.0, -21.0), -21.0))
+        views = {
+            "routes-above": (*wide, 60, 20),
+            "routes-marsh-low": ((-6.0, g(-6.0, -8.0) + 1.7, -8.0), (8.0, g(8.0, -18.0), -18.0), 60, 20),
+            "routes-gate-low": ((13.5, g(13.5, -27.0) + 1.7, -27.0), (18.0, g(18.0, -21.0) + 0.6, -21.0), 60, 20),
+            "routes-goal": ((20.0, g(20.0, -16.0) + 16.0, -14.0), (24.0, g(24.0, -29.0), -29.0), 60, 20),
+            "routes-walk-start": (*wide, ROUTES_START_END, ROUTES_START_END // 2),
+            "routes-walk-finish": ((16.0, g(16.0, -22.0) + 32.0, -6.0), (18.0, g(18.0, -25.0), -25.0),
+                                   ROUTES_FINISH_END, ROUTES_FINISH_END // 2),
+        }
     binding = args.output / "binding"
     binding.mkdir(parents=True, exist_ok=True)
     for packet in ("ground.bin", "surface.bin", "river.bin"):

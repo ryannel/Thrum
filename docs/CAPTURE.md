@@ -307,6 +307,13 @@ since a route's first eye must be its approach's camera. Capture with `--case fo
 OUTPUT/<view>.json`, `THRUM_FOREST_BINDING=OUTPUT/binding` and `THRUM_FOREST_APPROACH=<view>` natively, or with
 `--forest-binding OUTPUT/binding --route-file OUTPUT/<view>.json` in Chrome.
 
+`THRUM_NAVIGATION=routes` runs NAVIGATION WP7's selection instead: the keeper and the stray hold routes from the
+same start to the same place, the keeper skirting the marsh and opening the nav gate in the fence, the stray wading
+the marsh and walking round the fence's end, and the keeper's rule moves its goal once a little past the gate. Over
+each walker a badge gives its route's next step: white walking to a corner, yellow at a shut nav gate, green
+arrived, black searching, red no way. A post in the walker's colour marks its goal. `python3
+scripts/nav_valley_routes.py BINDING OUTPUT --routes` writes its views, and its docstring names the tick for each.
+
 ## Artifacts and bounds
 
 `runtime.json` joins opportunities, requested/accepted controls, exact submission IDs, adjacent endpoint ticks,

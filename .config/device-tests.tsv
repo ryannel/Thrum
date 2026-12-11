@@ -3187,3 +3187,6 @@ v1-game::it	nav_valley_routes::the_tiles_built_are_the_same_with_one_walker_as_w
 v1-game::it	nav_valley_routes::shutting_and_opening_the_gate_rebuilds_no_tile	cpu	workspace	examples/v1-game/tests/nav_valley_routes.rs
 v1-game::it	nav_valley_routes::the_valley_collision_is_the_same_with_the_route_selection_on_and_off	cpu	workspace	examples/v1-game/tests/nav_valley_routes.rs
 v1-game::it	nav_valley_routes::the_mesh_has_marsh_and_gate_ground_and_the_two_filters_part_on_it	cpu	workspace	examples/v1-game/tests/nav_valley_routes.rs
+thrum-nav::it	route::a_goal_moved_within_the_tolerance_is_arrived_at_where_it_is_now	cpu	workspace	crates/thrum-nav/tests/route.rs
+thrum-nav::it	route::a_goal_nudged_every_tick_is_arrived_at_where_it_stops	cpu	workspace	crates/thrum-nav/tests/route.rs
+thrum-nav::it	route::an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits	cpu	workspace	crates/thrum-nav/tests/route.rs

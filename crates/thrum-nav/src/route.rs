@@ -661,6 +661,19 @@ impl NavMesh {
         let cut = cut.map(|(cut, _)| cut);
         let reach = self.agent.radius;
         let last = count(held.corners.len().saturating_sub(1));
+        // A goal moved within the tolerance keeps the held path, but its last
+        // corner was found for the old goal. Once the character is on the last
+        // stretch, a last corner beyond the arrival distance of the goal as it
+        // is now asks for a search early, so the character need not stand at
+        // the old end waiting for one.
+        let end_misses_goal = held.goal != request.goal
+            && held
+                .corners
+                .last()
+                .is_some_and(|end| flat(*end, request.goal) > request.arrival);
+        if end_misses_goal && progress >= last {
+            wants = true;
+        }
         // Crossings behind the character are passed: those before its next
         // corner, and those of open gates whose stop it has walked by.
         while let Some(crossing) = held.crossings.get(passed as usize) {
@@ -750,7 +763,15 @@ impl NavMesh {
                         );
                     }
                     return match held.outcome {
+                        // A path found for a goal since moved: the character
+                        // has not arrived at the goal as it is now, and a
+                        // finished search has not been asked about it, so it
+                        // asks for the goal's own path.
+                        _ if held.goal != request.goal => (Next::Searching, progress, passed, true),
                         PathOutcome::Complete => {
+                            // The goal's own path: its last corner is the
+                            // goal's nearest point, the goal itself when the
+                            // goal lies on the mesh.
                             if flat(at, point) <= request.arrival {
                                 (Next::Arrived, progress, passed, wants)
                             } else {

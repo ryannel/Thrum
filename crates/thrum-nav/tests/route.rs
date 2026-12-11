@@ -313,3 +313,156 @@ fn a_cleared_route_leaves_nothing_in_the_nav_state() {
     assert_eq!(world.mesh.state().routed().count(), 0);
     assert_eq!(world.mesh.state(), &empty);
 }
+
+/// Ticks until the route gives Arrived, checking on every tick that gives
+/// it that the walker is within the arrival distance of the goal as it is.
+fn arrive_checked(world: &mut World, goal: Vector3, arrival: Number, what: &str) -> usize {
+    for ticks in 0..3_000 {
+        if world.tick() == Next::Arrived {
+            let off = flat(world.foot, goal);
+            assert!(
+                off <= arrival,
+                "{what}: Arrived {off:?} from the goal, arrival {arrival:?}"
+            );
+            return ticks;
+        }
+    }
+    panic!("{what}: never arrived");
+}
+
+/// The move of a goal, in eighths of a turn and a share of the tolerance.
+fn nudge(eighth: usize, length: Number) -> Vector3 {
+    let (x, z) = [
+        (1, 0),
+        (1, 1),
+        (0, 1),
+        (-1, 1),
+        (-1, 0),
+        (-1, -1),
+        (0, -1),
+        (1, -1),
+    ][eighth];
+    let along = Vector3::new(n(x), Number::ZERO, n(z));
+    along * (length / along.length())
+}
+
+/// A goal moved by less than its tolerance keeps the held path, and the route
+/// still gives Arrived only within the arrival distance of the goal as it is,
+/// whatever the arrival distance, the tolerance (the default, equal to the
+/// arrival distance, and larger), the direction and length of the move, and
+/// whether it moves as the walker sets out, on the last stretch, or after it
+/// has arrived. It costs at most one search.
+#[test]
+fn a_goal_moved_within_the_tolerance_is_arrived_at_where_it_is_now() {
+    // One mesh for every case: the level never changes, and each case starts
+    // a new route from the start.
+    let mut world = World::new();
+    let mut cases = 0;
+    for (arrival, tolerances) in [
+        (ratio(1, 4), [ratio(1, 4), n(2)]),
+        (ratio(1, 2), [ratio(1, 2), n(2)]),
+    ] {
+        for tolerance in tolerances {
+            for eighth in 0..8 {
+                // Half the tolerance, or nearly all of it, by turns.
+                for share in [if eighth % 2 == 0 {
+                    ratio(1, 2)
+                } else {
+                    ratio(19, 20)
+                }] {
+                    for when in ["setting out", "last stretch", "arrived"] {
+                        let what = format!(
+                            "arrival {arrival:?} tolerance {tolerance:?} eighth {eighth} share {share:?} {when}"
+                        );
+                        world.mesh.clear_route(ID);
+                        world.foot = route_start();
+                        let request =
+                            RouteRequest::to(route_goal(), arrival).with_tolerance(tolerance);
+                        world.mesh.set_route(ID, request);
+                        let moved = route_goal() + nudge(eighth, tolerance * share);
+                        match when {
+                            "setting out" => {
+                                world.tick();
+                                world.tick();
+                            }
+                            "last stretch" => {
+                                let mut ticks = 0;
+                                while !matches!(world.tick(), Next::Corner { last: true, .. }) {
+                                    ticks += 1;
+                                    assert!(ticks < 3_000, "{what}: no last corner");
+                                }
+                            }
+                            _ => {
+                                arrive_checked(&mut world, route_goal(), arrival, &what);
+                            }
+                        }
+                        let served = world.served;
+                        assert!(world.mesh.set_route_goal(ID, moved));
+                        arrive_checked(&mut world, moved, arrival, &what);
+                        let searches = world.served - served;
+                        assert!(searches <= 1, "{what}: searched {searches} times");
+                        cases += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 2 * 2 * 8 * 3);
+}
+
+/// A goal nudged on every tick of the last stretch, as a game follows a
+/// slowly moving target, by nine tenths of the tolerance in all: the route
+/// keeps its path, and arrives within the arrival distance of where the goal
+/// stops, not at the end of the path it holds.
+#[test]
+fn a_goal_nudged_every_tick_is_arrived_at_where_it_stops() {
+    let arrival = ratio(1, 4);
+    let mut world = World::new();
+    world.mesh.set_route(
+        ID,
+        RouteRequest::to(route_goal(), arrival).with_tolerance(n(1)),
+    );
+    while !matches!(world.tick(), Next::Corner { last: true, .. }) {}
+    let mut goal = route_goal();
+    for _ in 0..9 {
+        goal = goal + Vector3::new(Number::ZERO, Number::ZERO, ratio(1, 10));
+        world.mesh.set_route_goal(ID, goal);
+        if world.tick() == Next::Arrived {
+            assert!(
+                flat(world.foot, goal) <= arrival,
+                "Arrived behind the moving goal"
+            );
+        }
+    }
+    arrive_checked(&mut world, goal, arrival, "nudged");
+}
+
+/// A goal moved past the tolerance after the walker arrived: while its search
+/// waits for the allowance, the route is not Arrived at the old goal, and the
+/// walker stands.
+#[test]
+fn an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits() {
+    let arrival = ratio(1, 4);
+    let mut world = World::new();
+    world
+        .mesh
+        .set_route(ID, RouteRequest::to(route_goal(), arrival));
+    arrive_checked(&mut world, route_goal(), arrival, "first goal");
+    let far = route_goal() + Vector3::new(Number::ZERO, Number::ZERO, n(6));
+    world.mesh.set_route_goal(ID, far);
+    let foot = world.foot;
+    for _ in 0..5 {
+        let report = world.mesh.route_pass(&|_| Some(foot), 0, |jobs, run| {
+            jobs.iter_mut().for_each(run);
+        });
+        assert_eq!(report.served, 0);
+        assert_eq!(report.waiting, 1, "the moved goal asks for a search");
+        let next = world.mesh.route(ID).expect("the route").next;
+        assert!(
+            !matches!(next, Next::Arrived),
+            "Arrived {:?} from the moved goal while its search waits",
+            flat(foot, far)
+        );
+    }
+    arrive_checked(&mut world, far, arrival, "moved goal");
+}

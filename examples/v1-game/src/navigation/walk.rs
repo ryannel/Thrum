@@ -35,6 +35,15 @@ const LEAF: [f32; 4] = [0.55, 0.40, 0.25, 1.0];
 /// The keeper and its route: blue. The stray and its route: magenta.
 const KEEPER_COLOUR: [f32; 4] = [0.10, 0.35, 1.00, 1.0];
 const STRAY_COLOUR: [f32; 4] = [0.95, 0.15, 0.80, 1.0];
+/// Each route's next step, as a badge over its walker's head: white while it
+/// walks to a corner, yellow while it stands at a shut nav gate, green once
+/// arrived, black while it waits for a search, red for no way. White is lit
+/// to a light grey, so no other badge is grey.
+const STATUS_CORNER: [f32; 4] = [1.00, 1.00, 1.00, 1.0];
+const STATUS_GATE: [f32; 4] = [1.00, 0.85, 0.05, 1.0];
+const STATUS_ARRIVED: [f32; 4] = [0.10, 0.85, 0.20, 1.0];
+const STATUS_SEARCHING: [f32; 4] = [0.03, 0.03, 0.03, 1.0];
+const STATUS_NO_WAY: [f32; 4] = [0.90, 0.05, 0.05, 1.0];
 /// The tiles the overlay shows of the route selection.
 const ROUTES_SHOWN: ([i32; 2], [i32; 2]) = ([-3, -5], [4, -1]);
 
@@ -213,13 +222,8 @@ impl NavWalkDriver {
             self.feed.set_tiles(&geometry.tiles);
             self.shown_revision = Some(revision);
         }
-        let route_of = |id| {
-            geometry
-                .routes
-                .iter()
-                .find(|r| r.id == id)
-                .map_or_default(|r| r.corners.clone())
-        };
+        let route = |id| geometry.routes.iter().find(|r| r.id == id);
+        let route_of = |id| route(id).map_or_default(|r| r.corners.clone());
         let feet: Vec<(thrum_core::StableId, Vector3)> =
             walkers.walkers().iter().map(|w| (w.id, w.foot)).collect();
         let with_foot = |id, corners: Vec<Vector3>| {
@@ -301,6 +305,16 @@ impl NavWalkDriver {
             n(1) / n(8),
             frame,
         ));
+        // A plate over the frame in the gate's state, wide enough to read from above.
+        solids.push(OverlaySolid::Box {
+            center: Vector3::new(gate.center.x, top + n(1) / n(4), gate.center.z),
+            half_edges: [
+                Vector3::new(n(3) / n(4), Number::ZERO, Number::ZERO),
+                Vector3::new(Number::ZERO, n(1) / n(16), Number::ZERO),
+                Vector3::new(Number::ZERO, Number::ZERO, (high.z - low.z) / n(2)),
+            ],
+            colour: frame,
+        });
         if !open {
             let leaf = routes.leaf();
             solids.push(OverlaySolid::Box {
@@ -319,6 +333,40 @@ impl NavWalkDriver {
             }
         }
         let agent = walker();
+        // Each route's goal: a post in its walker's colour, so a goal that
+        // moves is seen to move. Each route's next step: a badge over its
+        // walker's head, from the overlay geometry's own status.
+        for (id, colour) in [(KEEPER, KEEPER_COLOUR), (STRAY, STRAY_COLOUR)] {
+            let Some(route) = route(id) else { continue };
+            if let Some(goal) = route.goal {
+                solids.push(bar(
+                    goal,
+                    goal + Vector3::new(Number::ZERO, n(3), Number::ZERO),
+                    n(1) / n(5),
+                    colour,
+                ));
+            }
+            let badge = match route.next {
+                Some(Next::Corner { .. }) => STATUS_CORNER,
+                Some(Next::Gate { .. }) => STATUS_GATE,
+                Some(Next::Arrived) => STATUS_ARRIVED,
+                Some(Next::NoWay { .. }) => STATUS_NO_WAY,
+                Some(Next::Searching) | None => STATUS_SEARCHING,
+            };
+            if let Some((_, foot)) = feet.iter().find(|(w, _)| *w == id) {
+                let over =
+                    *foot + Vector3::new(Number::ZERO, agent.height + n(1) / n(2), Number::ZERO);
+                solids.push(OverlaySolid::Box {
+                    center: over,
+                    half_edges: [
+                        Vector3::new(n(1) / n(2), Number::ZERO, Number::ZERO),
+                        Vector3::new(Number::ZERO, n(1) / n(10), Number::ZERO),
+                        Vector3::new(Number::ZERO, Number::ZERO, n(1) / n(2)),
+                    ],
+                    colour: badge,
+                });
+            }
+        }
         for (id, foot) in &feet {
             solids.push(OverlaySolid::Capsule {
                 base: *foot,

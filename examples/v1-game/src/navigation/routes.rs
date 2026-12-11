@@ -30,15 +30,24 @@ pub const TILE_ALLOWANCE: u64 = 12_000;
 pub const SET_OFF: u64 = 120;
 /// Distance a walker moves in a tick: 1.5 m/s at 60 ticks a second.
 const STRIDE: f32 = 0.025;
+/// Ticks the keeper stands at the gate's stop unlatching it before it opens:
+/// three quarters of a second.
+const UNLATCH: u64 = 45;
 /// The keeper's rule shuts the gate again once it is this far past it.
 const SHUT_BEHIND: f32 = 3.0;
 
 /// The two places both walkers go between, either side of the marsh.
-pub const FROM: [f32; 2] = [-6.0, -28.0];
+pub const FROM: [f32; 2] = [-12.0, -14.0];
 /// See [`FROM`].
 pub const TO: [f32; 2] = [26.0, -28.0];
-/// The marsh's lowest and highest x and z.
-const MARSH: [[f32; 2]; 2] = [[2.0, -33.0], [14.0, -23.0]];
+/// Where the keeper's goal moves to, once, while it walks: 7 m south of [`TO`].
+const MOVED_TO: [f32; 2] = [27.0, -35.0];
+/// The keeper's rule moves its goal once it is this far past the gate.
+const MOVE_PAST: f32 = 4.0;
+/// The marsh's lowest and highest x and z. It lies across the stray's
+/// straight way from [`FROM`] to the fence's north end, and deep enough north
+/// to south that the keeper's way to the gap skirts its south edge.
+const MARSH: [[f32; 2]; 2] = [[0.0, -22.0], [12.0, -6.0]];
 /// The fence runs along this x from far south, where the valley floor goes
 /// on past the navigation crop, to its north end: the way round its north
 /// end is the short one.
@@ -63,6 +72,7 @@ pub struct RouteValley {
     leaf: SolidBox,
     from: Vector3,
     to: Vector3,
+    moved_to: Vector3,
 }
 
 impl RouteValley {
@@ -211,6 +221,7 @@ impl RouteValley {
             leaf,
             from: place(FROM)?,
             to: place(TO)?,
+            moved_to: place(MOVED_TO)?,
         })
     }
 
@@ -265,6 +276,12 @@ impl RouteValley {
     pub fn to(&self) -> Vector3 {
         self.to
     }
+
+    /// Where the keeper's goal moves to while it walks, on the ground.
+    #[must_use]
+    pub fn moved_to(&self) -> Vector3 {
+        self.moved_to
+    }
 }
 
 /// The keeper's query filter: the marsh costs eight times plain ground and
@@ -305,6 +322,8 @@ pub struct RouteCounts {
     pub shut: u64,
     /// Searches the route pass served.
     pub served: u64,
+    /// The tick the keeper's rule moved its goal, if it has.
+    pub goal_moved: Option<u64>,
 }
 
 /// The keeper and the stray on one mesh with tiles on demand, ticked by
@@ -392,16 +411,27 @@ impl RouteWalkers {
                 Some(Next::Corner { at, .. }) => {
                     walker.foot = step_toward(valley.fixed(open), walker.foot, at);
                 }
-                // The keeper's rule: at the gate's stop, open it and move the leaf.
+                // The keeper's rule: at the gate's stop, unlatch it, then open
+                // it and move the leaf.
                 Some(Next::Gate { gate: id, .. }) if id == FENCE_GATE && walker.id == KEEPER => {
                     self.counts.at_gate += 1;
-                    if !open {
+                    if !open && self.counts.at_gate >= UNLATCH {
                         open = true;
                         self.counts.opened += 1;
                     }
                 }
                 _ => {}
             }
+        }
+        // A little past the gate, the keeper's rule moves its goal, once.
+        if self.counts.goal_moved.is_none()
+            && self
+                .walkers
+                .iter()
+                .any(|w| w.id == KEEPER && real(w.foot.x) > real(gate.center.x) + MOVE_PAST)
+        {
+            self.mesh.set_route_goal(KEEPER, valley.moved_to());
+            self.counts.goal_moved = Some(self.ticks);
         }
         // Once the keeper is well past, its rule shuts the gate behind it.
         if open
