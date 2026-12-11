@@ -164,8 +164,8 @@
           "statement": "Two fixture animals in the clearing walk up, down and across a slope, over a step no higher than the kinematic move's step height and down the bank to its foot, stop on uneven ground, and watch a target that moves round them, with no leg solver, hoof anchor or pose driver in the example.",
           "inspect": "Run the clearing on the Mac with the ground take: two fixture animals that walk up, down and across a slope, over a step and down the bank, stop on uneven ground, and watch a target that moves round them and passes behind. Inspect T2 fixed and realtime sequences at normal size from the side, from the front along the slope, and close on the feet. 1. Seen whole, do the animals cross this ground as the reference's deer and horses do, as bodies with weight on ground that is really there? 2. Does every planted hoof sit on the ground, neither sunk into it nor floating above it, on the slope, the side slope, the step and the bank? 3. Does each planted hoof stay where it landed until it lifts, and tilt to the ground under it? 4. Does the body pitch up the hill and down it and roll on the side slope, with the hips lowering where a leg has to reach down? 5. Over the step's edge and at the bank's lip, do the legs adapt smoothly, with no snap, no joint bending the wrong way and no leg stretched straight like a pole? 6. Does the head turn to the target with the neck sharing the turn, stop at a natural limit when the target passes behind, and ease back when the target is taken away? 7. On the flat part of the floor, is the walk as steady as on flat ground alone, with no added wobble or sinking?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.1.md: ground take on Apple M3 Max Metal at 36a445e3d, mac-metal/{ground-side,ground-front,feet,watch}-{fixed,realtime}; all seven questions yes",
           "verdict": "",
           "review": ""
         },
@@ -174,8 +174,8 @@
           "statement": "Two fixture animals in the clearing walk up, down and across a slope, over a step no higher than the kinematic move's step height and down the bank to its foot, stop on uneven ground, and watch a target that moves round them, with no leg solver, hoof anchor or pose driver in the example.",
           "inspect": "Run the clearing in hardware Chrome with the ground take: two fixture animals that walk up, down and across a slope, over a step and down the bank, stop on uneven ground, and watch a target that moves round them and passes behind. Inspect T2 fixed and realtime sequences at normal size from the side, from the front along the slope, and close on the feet. 1. Seen whole, do the animals cross this ground as the reference's deer and horses do, as bodies with weight on ground that is really there? 2. Does every planted hoof sit on the ground, neither sunk into it nor floating above it, on the slope, the side slope, the step and the bank? 3. Does each planted hoof stay where it landed until it lifts, and tilt to the ground under it? 4. Does the body pitch up the hill and down it and roll on the side slope, with the hips lowering where a leg has to reach down? 5. Over the step's edge and at the bank's lip, do the legs adapt smoothly, with no snap, no joint bending the wrong way and no leg stretched straight like a pole? 6. Does the head turn to the target with the neck sharing the turn, stop at a natural limit when the target passes behind, and ease back when the target is taken away? 7. On the flat part of the floor, is the walk as steady as on flat ground alone, with no added wobble or sinking?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.2.md: ground take in Chrome 158 hardware WebGPU (apple metal-3) at 36a445e3d, chrome-webgpu/{ground-side,ground-front,feet,watch}-{fixed,realtime}; all seven questions yes, same poses as the Mac",
           "verdict": "",
           "review": ""
         },
@@ -196,7 +196,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.3-check.txt and WP2.3-trace.md: 8 ground tests pass at 96b835c29",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.3-check.txt and WP2.3-trace.md: 8 ground tests pass at 96b835c29, rerun passing at 36a445e3d (WP2-check-36a445e3d.txt)",
           "verdict": "",
           "review": ""
         },
@@ -216,7 +216,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.4-check.txt: 3 look tests pass at 96b835c29",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.4-check.txt: 3 look tests pass at 96b835c29, rerun passing at 36a445e3d (WP2-check-36a445e3d.txt)",
           "verdict": "",
           "review": ""
         },
@@ -238,7 +238,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.5-check.txt: 5 look_chain cook tests pass at 96b835c29",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP2/WP2.5-check.txt: 5 look_chain cook tests pass at 96b835c29, rerun passing at 36a445e3d (WP2-check-36a445e3d.txt)",
           "verdict": "",
           "review": ""
         },
