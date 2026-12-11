@@ -259,7 +259,7 @@
     {
       "id": "WP8",
       "name": "An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2's deer drinking at a river and bedding down: the head lowered and lifted with the body's weight behind it, and legs folding under the animal and unfolding in one motion, on feet that do not move. The Last of Us Part II's Ellie going into and out of a crouch on the move: one continuous change of posture with every foot planted.",
       "items": [
         {
@@ -267,8 +267,8 @@
           "statement": "In the clearing's activity take a fixture animal drinks at the pool and returns to its walk, another lies down on a slope and gets up, a smaller one walks beside a full-size one, and a two-legged fixture crouches and stands while walking and while standing, each from the activity, stance and motion the world committed for it, with no clip chosen and no pose written in the example.",
           "inspect": "Run the clearing on the Mac with the activity take: two fixture animals walk side by side at one speed to the pool's edge and stop, one drinks, lifts and turns its head to a target that appears, drinks again and is made to walk off in the middle of a drink; the other lies down on the slope, lies there, gets up and walks on; a third animal at a smaller scale walks beside a full-size one at the same speed; and a two-legged fixture walks upright, drops to a crouch while walking, walks on crouched, stops, and stands up where it stopped. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the feet. 1. Seen whole, do the animals drink, bed down and rise as the reference's deer do, and does the character drop into and out of its crouch as the reference's does, as bodies that carry weight and not poses switched on? 2. From the walk into the drink and out of it, is the motion continuous, with no pop, and does every hoof stay where the animal stopped for as long as it drinks? 3. Does the drinking animal lift and turn its head to the target and go back to drinking, without the rest of its body restarting or snapping? 4. Made to walk off in the middle of a drink, does it go straight into its walk with no snap and no sliding hoof? 5. Does the other animal go down through its legs in one motion, lie on the slope neither sunk into it nor floating over it, and get up onto feet that are where it then stands? 6. Does the small animal take shorter steps, and more of them, than the full-size one beside it, with no hoof sliding on either? 7. Do the two animals walking side by side at one speed step out of unison? 8. As the character crouches while walking and as it stands up, does each foot land once and stay where it landed, with no pop, no slide and no leg bending the wrong way? 9. Crouched, does it walk with a crouched walk of its own, not the upright walk lowered?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP8/WP8.1.md",
           "verdict": "",
           "review": ""
         },
@@ -277,8 +277,8 @@
           "statement": "In the clearing's activity take a fixture animal drinks at the pool and returns to its walk, another lies down on a slope and gets up, a smaller one walks beside a full-size one, and a two-legged fixture crouches and stands while walking and while standing, each from the activity, stance and motion the world committed for it, with no clip chosen and no pose written in the example.",
           "inspect": "Run the clearing in hardware Chrome with the activity take: two fixture animals walk side by side at one speed to the pool's edge and stop, one drinks, lifts and turns its head to a target that appears, drinks again and is made to walk off in the middle of a drink; the other lies down on the slope, lies there, gets up and walks on; a third animal at a smaller scale walks beside a full-size one at the same speed; and a two-legged fixture walks upright, drops to a crouch while walking, walks on crouched, stops, and stands up where it stopped. Inspect T2 fixed and realtime sequences at normal size from the side and from the front, and close on the feet. 1. Seen whole, do the animals drink, bed down and rise as the reference's deer do, and does the character drop into and out of its crouch as the reference's does, as bodies that carry weight and not poses switched on? 2. From the walk into the drink and out of it, is the motion continuous, with no pop, and does every hoof stay where the animal stopped for as long as it drinks? 3. Does the drinking animal lift and turn its head to the target and go back to drinking, without the rest of its body restarting or snapping? 4. Made to walk off in the middle of a drink, does it go straight into its walk with no snap and no sliding hoof? 5. Does the other animal go down through its legs in one motion, lie on the slope neither sunk into it nor floating over it, and get up onto feet that are where it then stands? 6. Does the small animal take shorter steps, and more of them, than the full-size one beside it, with no hoof sliding on either? 7. Do the two animals walking side by side at one speed step out of unison? 8. As the character crouches while walking and as it stands up, does each foot land once and stay where it landed, with no pop, no slide and no leg bending the wrong way? 9. Crouched, does it walk with a crouched walk of its own, not the upright walk lowered?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP8/WP8.2.md",
           "verdict": "",
           "review": ""
         },
@@ -298,8 +298,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP8/WP8.3-check.txt; .orchestrate/evidence/ANIMATION/WP8/WP8.3-trace.md",
           "verdict": "",
           "review": ""
         },
@@ -318,8 +318,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP8/WP8.4-check.txt",
           "verdict": "",
           "review": ""
         },
@@ -338,8 +338,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP8/WP8.5-check.txt",
           "verdict": "",
           "review": ""
         },
@@ -360,8 +360,8 @@
             "examples/clearing/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP8/WP8.6-check.txt",
           "verdict": "",
           "review": ""
         }
