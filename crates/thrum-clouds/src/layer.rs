@@ -161,7 +161,8 @@ pub(crate) struct Layer {
     field_pipeline: wgpu::RenderPipeline,
     field_overlay: crate::FieldOverlay,
     trace_group: wgpu::BindGroup,
-    cost_arm: crate::shade::CostArm,
+    /// The attribution arm, and whether land is traced every frame as before WP44.
+    cost_arm: (crate::shade::CostArm, bool),
     #[cfg(not(target_arch = "wasm32"))]
     resize_bindings: resize::Bindings,
     compose_group: wgpu::BindGroup,
@@ -376,8 +377,9 @@ impl Layer {
     }
 
     /// Select the diagnostic cost-attribution arm for the next upload and trace.
-    pub(crate) fn set_cost_arm(&mut self, arm: crate::shade::CostArm) -> &mut Self {
-        self.cost_arm = arm;
+    /// With `before`, land is traced in every frame, as before WP44.
+    pub(crate) fn set_cost_arm(&mut self, arm: crate::shade::CostArm, before: bool) -> &mut Self {
+        self.cost_arm = (arm, before);
         self
     }
 
@@ -567,9 +569,9 @@ impl Layer {
                 previous_camera[0],
                 previous_camera[1],
                 previous_camera[2],
-                if !self.cost_arm.traces_land() {
+                if !self.cost_arm.0.traces_land() {
                     2.0
-                } else if self.cost_arm.keeps_land_history() {
+                } else if self.cost_arm.0.keeps_land_history() && !self.cost_arm.1 {
                     0.0
                 } else {
                     1.0
@@ -653,7 +655,7 @@ impl Layer {
             // The surface pass keeps or lists each off-phase land block; the
             // phase dispatch then traces the lattice and, in the rows after it,
             // the listed blocks.
-            if self.cost_arm.traces_land() {
+            if self.cost_arm.0.traces_land() {
                 pass.set_pipeline(surface);
                 pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
             }

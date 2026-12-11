@@ -543,6 +543,7 @@ impl SceneContribution for Shade {
     fn encode_upload(&mut self, _encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         self.valid_recording = false;
         let arm = self.cost_arm(frame);
+        let land_before = self.land_before(frame);
         let Some(gpu) = &mut self.gpu else {
             return;
         };
@@ -650,7 +651,7 @@ impl SceneContribution for Shade {
             self.valid_recording = true;
             if let Some(sky) = &mut gpu.sky
                 && sky
-                    .set_cost_arm(arm)
+                    .set_cost_arm(arm, land_before)
                     .upload(
                         &gpu.weather,
                         &state,

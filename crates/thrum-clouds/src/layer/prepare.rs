@@ -341,7 +341,7 @@ impl Layer {
                 field_pipeline,
                 field_overlay: crate::FieldOverlay::Off,
                 trace_group,
-                cost_arm: crate::shade::CostArm::Production,
+                cost_arm: (crate::shade::CostArm::Production, false),
                 #[cfg(not(target_arch = "wasm32"))]
                 resize_bindings,
                 compose_group,

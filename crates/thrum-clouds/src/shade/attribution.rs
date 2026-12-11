@@ -64,16 +64,27 @@ impl CostArm {
 impl Shade {
     /// The arm this frame runs; production unless the knob cycles them.
     pub(super) fn cost_arm(&self, frame: &ContributionFrame) -> CostArm {
-        let cycling = !frame.time.capture
-            && self
-                .quality
-                .knobs()
-                .iter()
-                .any(|knob| knob.name == ATTRIBUTION && knob.value == 1);
-        if cycling {
-            CostArm::at(frame.time.tick)
-        } else {
+        if self.attribution(frame) == 0 {
             CostArm::Production
+        } else {
+            CostArm::at(frame.time.tick)
         }
+    }
+
+    /// Whether every arm traces land in every frame, as before WP44, so one
+    /// binary records the attribution before and after.
+    pub(super) fn land_before(&self, frame: &ContributionFrame) -> bool {
+        self.attribution(frame) == 2
+    }
+
+    fn attribution(&self, frame: &ContributionFrame) -> i64 {
+        if frame.time.capture {
+            return 0;
+        }
+        self.quality
+            .knobs()
+            .iter()
+            .find(|knob| knob.name == ATTRIBUTION)
+            .map_or(0, |knob| i64::from(knob.value))
     }
 }

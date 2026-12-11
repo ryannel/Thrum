@@ -63,9 +63,9 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
     let attribution = coarse_levels.then(|| {
         knob(
             ATTRIBUTION,
-            "Diagnostic: 1 switches one cloud source off at a time, 60 ticks each",
+            "Diagnostic: 1 switches one cloud source off at a time, 60 ticks each; 2 does so with land traced every frame",
             0,
-            0..=1,
+            0..=2,
             QualityInvalidation::None,
         )
     });
