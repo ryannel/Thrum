@@ -3,8 +3,8 @@
 
 use thrum_core::profile::Number as N;
 use thrum_npc::{
-    Band, Mover, Region, Weighted, align, altitude_band, arrive, combine, flee, follow_leader,
-    keep_apart, keep_together, seek, stay_inside, wander,
+    Band, Mover, Region, Weighted, altitude_band, arrive, combine, flee, follow_leader, keep_apart,
+    keep_together, match_heading, seek, stay_inside, wander,
 };
 use thrum_sim3d::{FixedLevel, Heightfield, PieceBuilder, Vector3 as V};
 
@@ -59,6 +59,69 @@ fn arrive_stops_at_its_target_without_passing_it() {
     }
     assert!(distance(body.mover.position, target) <= N::ONE / n(1024));
     assert!(body.mover.velocity.length() <= N::ONE / n(1024));
+}
+
+/// Arrive under every limit, the turn limit included, from starts that move across the line to
+/// the target, sit on it moving, move away from it, or rest short of it, braking softer than,
+/// just under and exactly at the acceleration limit: each settles on the target within thirty
+/// seconds and stays there, and one resting on the line to it never passes it.
+#[test]
+fn arrive_settles_from_any_start_under_the_turn_limit() {
+    let target = v(9, 0, 0);
+    let starts = [
+        (v(0, 0, 0), v(0, 0, 0)),
+        (v(-21, 0, 0), v(0, 0, 0)),
+        (v(8, 0, 0), v(0, 0, 0)),
+        (v(7, 0, 0), v(0, 0, 4)),
+        (v(0, 0, 0), v(0, 0, 2)),
+        (v(0, 0, 0), v(0, 0, -3)),
+        (v(9, 0, 0), v(0, 0, 3)),
+        (v(9, 0, 0), v(4, 0, 0)),
+        (v(5, 0, 0), v(-4, 0, 0)),
+        (v(6, 2, 3), v(1, -3, 2)),
+    ];
+    let limit = n(8);
+    for deceleration in [n(4), n(7), limit - N::ONE / n(100), limit] {
+        for (start, velocity) in starts {
+            let resting_on_line = velocity == V::ZERO && start.y == N::ZERO && start.z == N::ZERO;
+            let mut body = Body::new(start, velocity);
+            let mut settled = None;
+            for tick in 0..600 {
+                let wanted = arrive(
+                    body.mover.position,
+                    target,
+                    body.limits.speed(),
+                    deceleration,
+                    dt(),
+                );
+                body.step(wanted);
+                let close = distance(body.mover.position, target) <= N::ONE / n(1024)
+                    && body.mover.velocity.length() <= N::ONE / n(1024);
+                match (settled, close) {
+                    (None, true) => settled = Some(tick),
+                    (Some(at), false) => panic!(
+                        "deceleration {deceleration:?} from {start:?} moving {velocity:?}: \
+                         settled at tick {at}, left at {tick}: {:?} moving {:?}",
+                        body.mover.position, body.mover.velocity
+                    ),
+                    _ => {}
+                }
+                if resting_on_line {
+                    assert!(
+                        body.mover.position.x <= target.x + N::ONE / n(4096),
+                        "deceleration {deceleration:?} from {start:?}: passed at tick {tick}"
+                    );
+                }
+            }
+            assert!(
+                settled.is_some_and(|at| at < 300),
+                "deceleration {deceleration:?} from {start:?} moving {velocity:?}: settled at \
+                 {settled:?}, ends {:?} away moving {:?}",
+                distance(body.mover.position, target),
+                body.mover.velocity.length()
+            );
+        }
+    }
 }
 
 #[test]
@@ -164,7 +227,7 @@ fn match_heading_turns_toward_the_neighbours_heading() {
         velocity: v(3, 0, 0),
     };
     let velocity = turned_by(
-        |_, near| align(near.map(|m| m.velocity)),
+        |_, near| match_heading(near.map(|m| m.velocity)),
         [moving(-2), moving(2)],
     );
     assert!(velocity.x > N::ONE, "turned to {velocity:?}");
@@ -311,17 +374,86 @@ fn a_flyer_stays_in_its_altitude_band_above_a_heightfield() {
     assert_eq!((below.y, above.y), (n(4), -n(4)));
 }
 
+/// Twenty thousand keyed random cases of limits, a previous velocity within them and a wanted
+/// velocity up to fifteen times the speed in any direction: the limited velocity keeps the speed,
+/// change and turn limits, and the turn limit binds in many of them.
+#[test]
+fn the_limits_hold_for_any_previous_and_wanted_velocity() {
+    use thrum_core::profile::random;
+    use thrum_npc::Limits;
+    let draw = |case: u64, stream: u32| random(0x4c49_4d54, case, 0, stream) - N::ONE / n(2);
+    let mut turn_bound = 0;
+    for case in 0..20_000_u64 {
+        let speed = (draw(case, 0) + N::ONE) * n(8);
+        let acceleration = (draw(case, 1) + N::ONE) * n(20);
+        let turn = (draw(case, 2) + N::ONE) * n(2);
+        let limits = Limits::new(speed, acceleration, turn, dt()).expect("limits");
+        let direction = |first: u32| {
+            V::new(
+                draw(case, first),
+                draw(case, first + 1),
+                draw(case, first + 2),
+            )
+        };
+        let mut previous = direction(3) * (speed * n(2));
+        if previous.length() > speed {
+            previous = previous * (speed / previous.length() * (N::ONE - N::ONE / n(1000)));
+        }
+        if case % 7 == 0 {
+            previous = V::ZERO;
+        }
+        let wanted = direction(6) * (speed * n(30));
+        let used = limits.apply(previous, wanted);
+        assert!(used.length() <= limits.speed(), "case {case}: speed");
+        assert!(
+            (used - previous).length() <= limits.change(),
+            "case {case}: change"
+        );
+        let (from, to) = (previous.length(), used.length());
+        if let (Some(cosine), true) = (limits.turn_cosine(), from > N::ZERO && to > N::ZERO) {
+            let along = (previous / from).dot(used / to);
+            assert!(
+                along >= cosine - N::ONE / n(100_000),
+                "case {case}: turned {along:?} past {cosine:?}"
+            );
+            if (previous / from).dot(wanted / wanted.length()) < cosine {
+                turn_bound += 1;
+            }
+        }
+    }
+    assert!(
+        turn_bound > 1_000,
+        "the turn limit bound in {turn_bound} cases"
+    );
+}
+
 #[test]
 fn each_limit_binds_and_holds() {
     let mut body = Body::new(V::ZERO, v(3, 0, 0));
-    // Wanted straight back at twice the top speed: the turn and the change both bind.
-    let used = body.step(v(-8, 0, 0));
+    // Wanted to the side at twice the top speed: the turn binds, and the body keeps only the part
+    // of the wanted velocity along its turned heading.
+    let used = body.step(v(0, 0, 8));
     let cosine = body.limits.turn_cosine().expect("a turn limit");
-    let along = used.dot(v(3, 0, 0)) / (used.length() * n(3));
+    let along = (used / used.length()).dot(v(1, 0, 0));
     assert!(along < N::ONE && along >= cosine - N::ONE / n(100_000));
+    assert!(used.z > N::ZERO, "turned toward the wanted side");
+    // Wanted straight back: no part of it lies along a heading the turn allows, so the body
+    // brakes on its line by the change limit rather than swinging round at speed.
+    let mut body = Body::new(V::ZERO, v(3, 0, 0));
+    let used = body.step(v(-8, 0, 0));
+    assert_eq!((used.y, used.z), (N::ZERO, N::ZERO), "braked on its line");
+    assert!((used.x - (n(3) - body.limits.change())).abs() <= N::ONE / n(10_000));
+    let mut ticks = 1;
+    while body.mover.velocity.x > N::ZERO {
+        body.step(v(-8, 0, 0));
+        ticks += 1;
+        assert!(ticks < 10, "still moving ahead");
+    }
+    // From rest it may set off any way, so it reverses.
+    body.step(v(-8, 0, 0));
     assert!(
-        used.z != N::ZERO,
-        "turned through a side, not through a stop"
+        body.mover.velocity.x < N::ZERO,
+        "set off back the way it wanted"
     );
     // Wanted far ahead from rest: the change binds before the speed.
     let mut body = Body::new(V::ZERO, V::ZERO);

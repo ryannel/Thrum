@@ -144,9 +144,17 @@ impl Limits {
 
     /// The velocity closest to `wanted` that this tick may reach from `previous`: no faster than
     /// the speed, turned from `previous` by no more than the turn limit, and changed from it by
-    /// no more than the acceleration allows.
+    /// no more than the acceleration allows. A wanted velocity beyond the turn limit gives the
+    /// turned heading with the part of `wanted` along it, so a body slows to turn and brakes to
+    /// reverse.
     pub fn apply(self, previous: Vector3, wanted: Vector3) -> Vector3 {
         let target = self.turned(previous, clamp_length(wanted, self.speed));
+        let change = target - previous;
+        if change.length() <= self.change {
+            // Reachable this tick: the target itself, not `previous` plus the difference, whose
+            // rounding would leave a stray remainder pointing anywhere near rest.
+            return clamp_length(target, self.speed);
+        }
         // A point between two velocities within the speed and turn limits is within both.
         clamp_length(
             previous + clamp_length(target - previous, self.change),
@@ -168,7 +176,11 @@ impl Limits {
             .or_else(|| unit(from.cross(Vector3::AXES[1])))
             .or_else(|| unit(from.cross(Vector3::AXES[0])))
             .unwrap_or(Vector3::ZERO);
-        (from * cosine + side * sine) * target.length()
+        // Turn as far as allowed, and keep only the part of the wanted velocity along the turned
+        // heading: a body asked to turn further than it may slows while it turns, and one asked
+        // to reverse brakes toward rest, from where it may set off in any direction.
+        let heading = from * cosine + side * sine;
+        heading * heading.dot(target).max(Number::ZERO)
     }
 }
 
@@ -305,7 +317,7 @@ pub fn keep_apart(
 }
 
 /// Match heading: the mean of the neighbours' velocities.
-pub fn align(neighbours: impl IntoIterator<Item = Vector3>) -> Vector3 {
+pub fn match_heading(neighbours: impl IntoIterator<Item = Vector3>) -> Vector3 {
     let (sum, count) = neighbours
         .into_iter()
         .fold((Vector3::ZERO, 0), |(sum, count), velocity| {

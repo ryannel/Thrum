@@ -12,8 +12,8 @@ use thrum_core::{
     },
 };
 use thrum_npc::{
-    Band, GatherCounts, Group, Intent, Limits, Mover, NeighbourPass, Weighted, align,
-    altitude_band, arrive, combine, keep_apart, keep_together, seek,
+    Band, GatherCounts, Group, Intent, Limits, Mover, NeighbourPass, Weighted, altitude_band,
+    arrive, combine, keep_apart, keep_together, match_heading, seek,
 };
 use thrum_sim3d::{
     Collider, ColliderIndex, FixedLevel, MoveScene, MoveSettings, Shape, Vector3 as V, move_shape,
@@ -302,7 +302,7 @@ impl Job {
                     },
                     Weighted {
                         weight: heading / n(2),
-                        velocity: align(velocities),
+                        velocity: match_heading(velocities),
                     },
                     Weighted {
                         weight: together / n(2),
@@ -331,7 +331,7 @@ impl Job {
                     },
                     Weighted {
                         weight: heading / n(2),
-                        velocity: align(velocities),
+                        velocity: match_heading(velocities),
                     },
                     Weighted {
                         weight: together / n(2),

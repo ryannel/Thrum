@@ -135,11 +135,11 @@ impl Body {
             let from = previous.length();
             let to = velocity.length();
             if from > N::ZERO && to > N::ZERO {
-                let along = previous.dot(velocity) / (from * to);
+                let along = (previous / from).dot(velocity / to);
                 // One part in a hundred thousand allows the rounding of the cosine itself.
                 assert!(
                     along >= cosine - N::ONE / n(100_000),
-                    "turned to cosine {along:?} below {cosine:?}"
+                    "turned to cosine {along:?} below {cosine:?}: {previous:?} -> {velocity:?}"
                 );
             }
         }

@@ -17,8 +17,8 @@ mod native {
         },
     };
     use thrum_npc::{
-        GatherCounts, Group, Intent, Limits, Mover, Neighbour, NeighbourPass, Weighted, align,
-        combine, keep_apart, keep_together, seek,
+        GatherCounts, Group, Intent, Limits, Mover, Neighbour, NeighbourPass, Weighted, combine,
+        keep_apart, keep_together, match_heading, seek,
     };
     use thrum_sim2d::{Circle, CircleIndex};
     use thrum_sim3d::{Collider, ColliderIndex, Shape, Vector3 as V};
@@ -160,7 +160,7 @@ mod native {
             },
             Weighted {
                 weight: N::ONE / n(2),
-                velocity: align(velocities),
+                velocity: match_heading(velocities),
             },
             Weighted {
                 weight: N::ONE / n(2),

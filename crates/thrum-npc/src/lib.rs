@@ -12,8 +12,8 @@ mod steering;
 pub use error::NpcError;
 pub use neighbours::{GatherCounts, Group, Neighbour, NeighbourPass};
 pub use steering::{
-    Band, Intent, Limits, Mover, Region, Weighted, align, altitude_band, arrive, combine, evade,
-    flee, follow_leader, keep_apart, keep_together, pursue, seek, stay_inside, wander,
+    Band, Intent, Limits, Mover, Region, Weighted, altitude_band, arrive, combine, evade, flee,
+    follow_leader, keep_apart, keep_together, match_heading, pursue, seek, stay_inside, wander,
 };
 
 use thrum_core::profile::{Number, StateEncode};

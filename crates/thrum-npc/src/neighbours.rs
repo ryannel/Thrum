@@ -39,7 +39,7 @@ pub struct Neighbour {
 /// The work one gather did, summed over a group's members.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct GatherCounts {
-    /// Index queries made: one for each member.
+    /// Index queries made, counted at each call to the index: one for each member.
     pub queries: u64,
     /// Neighbours returned over every list.
     pub neighbours: u64,
@@ -57,6 +57,7 @@ struct Row {
     list: Vec<Neighbour>,
     found3: Vec<thrum_sim3d::Neighbor>,
     found2: Vec<(Number, u32)>,
+    queries: u64,
     boxes_examined: usize,
     pair_tests: usize,
     error: Option<NpcError>,
@@ -66,6 +67,9 @@ impl Row {
     fn gather_3d(&mut self, group: Group, index: &ColliderIndex) {
         self.list.clear();
         self.error = None;
+        self.queries = 0;
+        // Counted beside the call, so a second query for a row would show in the sums.
+        self.queries += 1;
         match index.nearest(
             self.centre,
             group.radius,
@@ -88,9 +92,11 @@ impl Row {
     fn gather_2d(&mut self, group: Group, index: &CircleIndex) {
         self.list.clear();
         self.error = None;
+        self.queries = 0;
         // The hashed grid cannot leave the member out, so ask for one more and drop it here.
         // The member lies at distance zero, so it is within the first count + 1 unless more
         // than count bodies at distance zero precede it by slot, when the cut removes it anyway.
+        self.queries += 1;
         if let Err(error) = index.nearest(
             self.plane,
             group.radius,
@@ -203,7 +209,7 @@ impl NeighbourPass {
             return Err(error);
         }
         Ok(GatherCounts {
-            queries: self.rows.len() as u64,
+            queries: self.rows.iter().map(|row| row.queries).sum(),
             neighbours: self.rows.iter().map(|row| row.list.len() as u64).sum(),
             boxes_examined: None,
             pair_tests: None,

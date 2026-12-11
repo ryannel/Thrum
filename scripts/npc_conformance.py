@@ -8,6 +8,7 @@ import itertools
 import json
 import math
 import os
+import time
 from pathlib import Path
 import subprocess
 import sys
@@ -194,6 +195,9 @@ def measure(output):
     environment = dict(os.environ, RAYON_NUM_THREADS=str(cores))
     record_runs = []
     for repeat in REPEATS:
+        if repeat != REPEATS[0]:
+            # Load averages refresh every five seconds: space the runs so each samples its own state.
+            time.sleep(15)
         source = identity()
         load_before = list(os.getloadavg())
         measured = json.loads(subprocess.check_output([artifact], cwd=ROOT, env=environment, text=True))
