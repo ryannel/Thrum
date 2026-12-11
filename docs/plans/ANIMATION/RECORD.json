@@ -142,6 +142,38 @@
         "by": "plan",
         "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
         "at": "2026-12-09T18:11:04Z"
+      },
+      "ready_for_review": {
+        "commit": "631ceac235f2596f02482befe77cc4e27eb7af9f",
+        "checked": "631ceac235f2596f02482befe77cc4e27eb7af9f",
+        "at": "2026-12-11T09:15:29Z",
+        "reused": [
+          "WP2.3",
+          "WP2.4",
+          "WP2.5"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 8947,
+          "cached": 2464276,
+          "output": 3618,
+          "cost_usd": 24.122609,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 8947,
+          "cached": 2464276,
+          "output": 3618,
+          "cost_usd": 24.122609,
+          "turns": 3
+        }
       }
     },
     "WP3": {
