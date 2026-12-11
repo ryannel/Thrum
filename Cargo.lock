@@ -845,7 +845,9 @@ dependencies = [
  "pollster",
  "thrum-app",
  "thrum-asset-gpu",
+ "thrum-core",
  "thrum-render",
+ "thrum-sim3d",
  "wgpu",
 ]
 

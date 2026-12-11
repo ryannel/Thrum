@@ -6,6 +6,12 @@ clearing, whose animals play one clip through the example's pose driver. Each ru
 build, device and backend, viewport, concurrent load and, for 72 paired near and far frames,
 joints, poses evaluated, animation CPU time, palette bytes and skinned draw GPU time. `check WP1`
 fails on a missing measurement or a performance collapse and prints the figures side by side.
+
+`capture WP2` runs the clearing's cost mode once with `THRUM_CLEARING_COST_PAIR=ground`: the two
+fixture animals through the ground take, with the ground layer on and then off, each recording
+the same figures and the ground queries made. `check WP2` fails on a missing measurement, a
+ground layer that makes no queries or one made with it off, or a performance collapse, and prints
+the ground layer's shared-machine cost on the Mac.
 """
 import argparse
 import csv
@@ -27,6 +33,9 @@ GPU_P95_LIMIT_NS = 16_666_667
 # many times more plus this floor.
 CPU_RATIO_LIMIT = 8.0
 CPU_FLOOR_NS = 250_000
+# The ground layer may cost more than posing on flat ground, but not this many times more plus
+# the floor.
+GROUND_CPU_RATIO_LIMIT = 4.0
 SAMPLES = 72
 FIELDS = ("instances", "joints", "sampled_joints", "animation_cpu_ns", "palette_bytes",
           "skinned_draw_gpu_ns")
@@ -44,9 +53,11 @@ def snapshots(stop, rows):
             return
 
 
-def capture(directory, binary, store, build):
+def capture(directory, binary, store, build, labels=("near", "far"), pair=None):
     directory.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, THRUM_CLEARING_COST=str(directory), THRUM_ASSET_STORE=str(store))
+    if pair:
+        env["THRUM_CLEARING_COST_PAIR"] = pair
     stop = threading.Event()
     load = []
     monitor = threading.Thread(target=snapshots, args=(stop, load))
@@ -59,19 +70,20 @@ def capture(directory, binary, store, build):
     record = {
         "build": build, "binary_sha256": digest(binary), "store_head_sha256": digest(store / "HEAD"),
         "system": platform.platform(), "logical_cpus": os.cpu_count(), "concurrent_load": load,
-        "inputs": {name: digest(directory / name) for name in ("adapter.txt", "near.csv", "far.csv")},
+        "inputs": {name: digest(directory / name)
+                   for name in ("adapter.txt", *(f"{label}.csv" for label in labels))},
     }
     (directory / "run.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def run(directory, locomotion):
+def run(directory, locomotion, labels=("near", "far"), ground=False):
     record = json.loads((directory / "run.json").read_text())
     for name in ("build", "system", "binary_sha256", "store_head_sha256", "logical_cpus"):
         assert record[name], f"{directory}: missing {name}"
     assert len(record["concurrent_load"]) >= 2, f"{directory}: missing concurrent load"
     for row in record["concurrent_load"]:
         assert len(row["load_1_5_15"]) == 3 and all(math.isfinite(x) and x >= 0 for x in row["load_1_5_15"])
-    for name in ("adapter.txt", "near.csv", "far.csv"):
+    for name in ("adapter.txt", *(f"{label}.csv" for label in labels)):
         assert digest(directory / name) == record["inputs"][name], f"{directory}: changed {name}"
     adapter = (directory / "adapter.txt").read_text()
     assert "backend: Metal" in adapter and "Viewport:" in adapter, f"{directory}: device or viewport"
@@ -79,13 +91,14 @@ def run(directory, locomotion):
                "viewport": next(line for line in adapter.splitlines() if line.startswith("Viewport:")),
                "load_1min": [round(row["load_1_5_15"][0], 2) for row in record["concurrent_load"][::20]]}
     seconds = {}
-    for label in ("near", "far"):
+    for label in labels:
         with (directory / f"{label}.csv").open() as stream:
             rows = [{key: float(val) for key, val in row.items()} for row in csv.DictReader(stream)]
         assert len(rows) == SAMPLES, f"{directory}: {label} has {len(rows)} samples"
         assert [row["sample"] for row in rows] == list(range(SAMPLES))
         assert all(a["submission"] < b["submission"] for a, b in zip(rows, rows[1:]))
-        fields = FIELDS + (("locomotion_poses", "legs_solved") if locomotion else ())
+        fields = FIELDS + (("locomotion_poses", "legs_solved") if locomotion else ()) \
+            + (("ground_queries",) if ground else ())
         values = {key: [row[key] for row in rows] for key in fields}
         assert all(math.isfinite(v) and v >= 0 for seq in values.values() for v in seq), "non-finite"
         assert all(i == 2 for i in values["instances"]), f"{label}: not both animals"
@@ -111,12 +124,36 @@ def run(directory, locomotion):
         if locomotion:
             figures[label]["locomotion_poses"] = sum(values["locomotion_poses"])
             figures[label]["legs_solved"] = sum(values["legs_solved"])
-    assert seconds["near"] == seconds["far"], f"{directory}: different action interval"
-    figures["interval_seconds"] = [seconds["near"][0], seconds["near"][-1]]
+        if ground:
+            figures[label]["ground_queries"] = sum(values["ground_queries"])
+    first, second = labels
+    assert seconds[first] == seconds[second], f"{directory}: different action interval"
+    figures["interval_seconds"] = [seconds[first][0], seconds[first][-1]]
     return figures
 
 
+def check_ground(evidence):
+    root = evidence / "WP2" / "cost"
+    figures = run(root / "ground", locomotion=True, labels=("on", "off"), ground=True)
+    on, off = figures["on"], figures["off"]
+    assert on["ground_queries"] > 0, "the ground layer made no ground queries"
+    assert off["ground_queries"] == 0, "ground queries were made with the ground layer off"
+    assert on["cpu_p95_ns"] <= GROUND_CPU_RATIO_LIMIT * off["cpu_p95_ns"] + CPU_FLOOR_NS, \
+        "ground layer CPU collapse beside the same animals without it"
+    assert on["gpu_p95_ns"] < 3 * off["gpu_p95_ns"] + 300_000, "skinned draw GPU collapse with the ground layer"
+    figures["ground_layer_cost"] = {
+        "cpu_median_ns": on["cpu_median_ns"] - off["cpu_median_ns"],
+        "cpu_p95_ns": on["cpu_p95_ns"] - off["cpu_p95_ns"],
+        "ground_queries_per_frame": on["ground_queries"] / SAMPLES,
+    }
+    (root / "summary.json").write_text(json.dumps(figures, indent=2) + "\n")
+    print(json.dumps(figures, indent=2))
+
+
 def check(evidence, package):
+    if package == "WP2":
+        check_ground(evidence)
+        return
     root = evidence / package / "cost"
     animation = run(root / "animation", locomotion=True)
     fauna = run(root / "fauna", locomotion=False)
@@ -134,7 +171,7 @@ def check(evidence, package):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("command", choices=["capture", "check"])
-    cli.add_argument("package", choices=["WP1"])
+    cli.add_argument("package", choices=["WP1", "WP2"])
     cli.add_argument("--binary", type=Path, default=Path("target/release/fauna-clearing"))
     cli.add_argument("--store", type=Path)
     cli.add_argument("--fauna-binary", type=Path, help="the clearing built at FAUNA's last change")
@@ -143,7 +180,12 @@ if __name__ == "__main__":
     cli.add_argument("--evidence", type=Path, default=Path(".orchestrate/evidence/ANIMATION"))
     args = cli.parse_args()
     root = args.evidence / args.package / "cost"
-    if args.command == "capture":
+    if args.command == "capture" and args.package == "WP2":
+        if args.store is None:
+            cli.error("capture WP2 needs --store")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        capture(root / "ground", args.binary.resolve(), args.store.resolve(), head, ("on", "off"), "ground")
+    elif args.command == "capture":
         if None in (args.store, args.fauna_binary, args.fauna_store, args.fauna_build):
             cli.error("capture needs --store, --fauna-binary, --fauna-store and --fauna-build")
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()

@@ -231,8 +231,14 @@ try {
       [4, 'above', 9.8, 0.25, [2.6, 6.2, 16.2, 17.0, 19.4, 20.2], [9.5, 12.5]],
       [0, 'stop', 12.4, 0.15, [], null],
       [4, 'turn', 15.6, 0.35, [], null],
+      [5, 'ground-side', 28.0, 1.6, [50.0, 54.0, 58.0, 62.0, 66.0, 68.5], [27.0, 20.0]],
+      [6, 'ground-front', 30.6, 0.5, [40.6, 41.2, 42.4, 43.0, 43.6, 44.4], [30.0, 16.0]],
+      [7, 'feet', 39.6, 0.25, [33.0, 34.0, 35.0, 36.0, 44.5, 46.0], [38.5, 8.0]],
+      [8, 'watch', 49.0, 1.5, [68.0, 69.5, 70.5], [49.0, 21.0]],
       [2, 'mirror', 0, 0.1, [], [0, 4.1]],
     ]) {
+      // THRUM_CLEARING_TAKES, a comma-separated list of take names, captures only those.
+      if (process.env.THRUM_CLEARING_TAKES && !process.env.THRUM_CLEARING_TAKES.split(',').includes(name)) continue;
       const fixed = [...Array.from({length: 13}, (_, i) => start + i * step), ...extra];
       const params = time => ({'clearing.shot': shot, 'clearing.sample': time});
       for (const [index, time] of fixed.entries()) {

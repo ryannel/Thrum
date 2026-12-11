@@ -51,7 +51,7 @@ pub mod rows;
 mod skin;
 mod staging;
 pub use skin::{AnimationSample, AnimationStats, ClipSample, MAX_LIMB_REACHES, SkinnedPlacement};
-pub use thrum_animation::Published;
+pub use thrum_animation::{Ground, GroundHit, Published};
 pub use thrum_asset::animation::LimbReach;
 
 use std::path::PathBuf;

@@ -163,6 +163,8 @@ pub(crate) struct Locomoted {
     pub(crate) committed: CommittedSource,
     /// The published tick and fraction a frame presents, when not the frame's own.
     pub(crate) clock: Option<PresentedClock>,
+    /// The published ground the body stands on, if any.
+    pub(crate) ground: Option<Arc<dyn thrum_animation::Ground>>,
 }
 
 /// The published tick and presentation fraction a frame shows.
@@ -259,7 +261,20 @@ impl SkinnedPlacement {
             start,
             committed: Arc::new(committed),
             clock: None,
+            ground: None,
         });
+        self
+    }
+
+    /// Stand a placement posed from committed motion on `ground`, a height and normal query over
+    /// the published level: each foot meets the ground under it and turns to its normal, the hips
+    /// lower to keep the feet in reach, and a four-footed body pitches and rolls with the ground.
+    /// No effect without [`SkinnedPlacement::moved_by`].
+    #[must_use]
+    pub fn on_ground(mut self, ground: Arc<dyn thrum_animation::Ground>) -> Self {
+        if let Some(locomoted) = &mut self.locomoted {
+            locomoted.ground = Some(ground);
+        }
         self
     }
 
@@ -321,6 +336,8 @@ pub struct AnimationStats {
     /// Locomotion poses evaluated for instances posed from committed motion: one for each
     /// such instance sampled.
     pub locomotion_poses: usize,
-    /// Legs solved to a planted or releasing foot.
+    /// Legs solved to a planted or releasing foot, or to the ground under a swinging one.
     pub legs_solved: usize,
+    /// Ground queries made while bringing bodies to the frame's tick.
+    pub ground_queries: usize,
 }

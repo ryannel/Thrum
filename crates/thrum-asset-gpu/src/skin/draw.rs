@@ -489,7 +489,13 @@ impl Instance {
         let sample = match locomotion {
             Some((locomoted, locomotion)) => {
                 let mut poses = self.poses.borrow_mut();
+                // Bringing the body to the frame's tick fits it to the ground: count the
+                // queries that makes with the pose's own.
+                let queries = thrum_animation::ground_queries_made();
                 let shown = self.moved(&mut poses.moved, locomoted, locomotion, frame);
+                stats.ground_queries +=
+                    usize::try_from(thrum_animation::ground_queries_made().saturating_sub(queries))
+                        .unwrap_or(usize::MAX);
                 drop(poses);
                 AnimationSample {
                     translation: shown.position.into(),
@@ -611,6 +617,7 @@ impl Instance {
                 let (_, report) = animator.sample(tick, f32::from_bits(alpha), &mut moved.pose);
                 stats.locomotion_poses += report.locomotion_poses as usize;
                 stats.legs_solved += report.legs_solved as usize;
+                stats.ground_queries += report.ground_queries as usize;
                 current.palette.clear();
                 current
                     .palette
@@ -683,17 +690,19 @@ impl Instance {
         {
             let committed = Arc::clone(&locomoted.committed);
             let source: Committed = Box::new(move |tick| committed(tick));
-            moved.animator = Some((
-                thrum_animation::Animator::new(
-                    Arc::clone(locomotion),
-                    locomoted.entity,
-                    self.base_model,
-                    dt,
-                    locomoted.start,
-                    source,
-                ),
-                dt.to_bits(),
-            ));
+            let animator = thrum_animation::Animator::new(
+                Arc::clone(locomotion),
+                locomoted.entity,
+                self.base_model,
+                dt,
+                locomoted.start,
+                source,
+            );
+            let animator = match &locomoted.ground {
+                Some(ground) => animator.on_ground(Arc::clone(ground)),
+                None => animator,
+            };
+            moved.animator = Some((animator, dt.to_bits()));
         }
         let (animator, _) = moved.animator.as_mut().expect("made above");
         let (tick, alpha) = presented(locomoted, frame);

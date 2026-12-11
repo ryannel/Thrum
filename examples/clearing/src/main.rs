@@ -19,6 +19,7 @@ use thrum_asset_gpu::CookedStats;
 mod inspection;
 
 mod gait;
+mod ground;
 mod route;
 
 use gait::{MIRROR_X, mirror};
@@ -62,19 +63,21 @@ fn main() {
 
 type Built = (SkyGame, Arc<Mutex<CookedStats>>);
 
+fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
+    build_on(isolate_skin_draw, true)
+}
+
+/// The clearing, its animals standing on the published ground when `grounded`; without it they
+/// are posed as on flat ground at the committed height, for the cost pair of ANIMATION WP2.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "the shot slider admits only finite integers from 0 to 4"
+    reason = "the shot slider admits only finite integers from 0 to 8"
 )]
-fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
+fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Error>> {
     let mut controls = Controls::new();
     let side = controls
-        .slider(
-            "clearing.shot",
-            "View (side, silhouette, mirror, far, above)",
-            0.0..=4.0,
-        )
+        .slider("clearing.shot", "View (pace 0-4, ground 5-8)", 0.0..=8.0)
         .default(0.0)
         .step(1.0)
         .add()?;
@@ -90,23 +93,35 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     let control = Arc::clone(&state);
     let game = SkyGame::new(controls, fixed_camera(Shot::Far), move |c, sky| {
         let shot = Shot::from_index(c.get(side).round() as u32);
-        sky.sun_elevation_degrees = if shot == Shot::Silhouette { 7.0 } else { 41.0 };
-        sky.sun_azimuth_degrees = if shot == Shot::Silhouette { 8.0 } else { 145.0 };
+        // The ground shots take a lower sun, which draws out the course's relief.
+        let (elevation, azimuth) = match shot {
+            Shot::Silhouette => (7.0, 8.0),
+            Shot::GroundSide | Shot::GroundFront | Shot::Feet | Shot::Watch => (24.0, 118.0),
+            _ => (41.0, 145.0),
+        };
+        sky.sun_elevation_degrees = elevation;
+        sky.sun_azimuth_degrees = azimuth;
         control.time.store(c.get(time).to_bits(), Ordering::Relaxed);
         control.shot.store(shot.index(), Ordering::Relaxed);
     })
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
-    let routes = [Route::new(0), Route::new(1)];
+    let routes = Route::pair();
+    let ground = ground::shared();
     let mut skins: Vec<SkinnedPlacement> = routes
         .iter()
         .enumerate()
         .map(|(animal, route)| {
             let state = Arc::clone(&state);
             let route = route.clone();
-            SkinnedPlacement::new(coat(animal), "roe/skeleton", "roe/clip")
-                .moved_by(LOCOMOTION, animal as u64 + 1, 0, move |tick| route.at(tick))
-                .presented_at(move |time| state.presented(time.tick, time.alpha))
+            let placement = SkinnedPlacement::new(coat(animal), "roe/skeleton", "roe/clip")
+                .moved_by(LOCOMOTION, animal as u64 + 1, 0, move |tick| route.at(tick));
+            let placement = if grounded {
+                placement.on_ground(Arc::clone(&ground))
+            } else {
+                placement
+            };
+            placement.presented_at(move |time| state.presented(time.tick, time.alpha))
         })
         .collect();
     let witness = Arc::clone(&state);
@@ -127,11 +142,8 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     let game = game.with_endpoint_camera(move |source, alpha| {
         let shot = Shot::from_index(follow.shot.load(Ordering::Relaxed));
         let (tick, alpha) = follow.presented(source.tick, alpha);
-        let [a, b] = [&routes[0], &routes[1]].map(|r| r.presented(tick, alpha));
-        camera(
-            shot,
-            [f32::midpoint(a[0], b[0]), 0.0, f32::midpoint(a[2], b[2])],
-        )
+        let animals = [&routes[0], &routes[1]].map(|r| r.presented(tick, alpha));
+        camera(shot, animals)
     });
     let pool = Pool::new(PoolPlane {
         level: 0.0,
@@ -196,6 +208,10 @@ enum Shot {
     Mirror,
     Far,
     Above,
+    GroundSide,
+    GroundFront,
+    Feet,
+    Watch,
 }
 
 impl Shot {
@@ -206,6 +222,10 @@ impl Shot {
             Self::Mirror => 2,
             Self::Far => 3,
             Self::Above => 4,
+            Self::GroundSide => 5,
+            Self::GroundFront => 6,
+            Self::Feet => 7,
+            Self::Watch => 8,
         }
     }
 
@@ -215,24 +235,50 @@ impl Shot {
             2 => Self::Mirror,
             3 => Self::Far,
             4 => Self::Above,
+            5 => Self::GroundSide,
+            6 => Self::GroundFront,
+            7 => Self::Feet,
+            8 => Self::Watch,
             _ => Self::Side,
         }
     }
 }
 
-/// The camera of `shot`, following the animals' midpoint `centre` on the floor where it moves.
-fn camera(shot: Shot, centre: [f32; 3]) -> Camera {
-    let at = |eye: [f32; 3], target: [f32; 3], fov: f32| {
+/// The camera of `shot`, following the animals drawn at `animals`. The flat-floor shots follow
+/// their midpoint on the floor; the ground shots follow it over the course: from the side, from
+/// ahead looking back along the slope, and close on the first animal's feet.
+fn camera(shot: Shot, animals: [[f32; 3]; 2]) -> Camera {
+    let [a, b] = animals;
+    let mid = [
+        f32::midpoint(a[0], b[0]),
+        f32::midpoint(a[1], b[1]),
+        f32::midpoint(a[2], b[2]),
+    ];
+    let floor = |eye: [f32; 3], target: [f32; 3], fov: f32| {
         Camera::look_at(
-            [centre[0] + eye[0], eye[1], centre[2] + eye[2]],
-            [centre[0] + target[0], target[1], centre[2] + target[2]],
+            [mid[0] + eye[0], eye[1], mid[2] + eye[2]],
+            [mid[0] + target[0], target[1], mid[2] + target[2]],
+            fov,
+        )
+    };
+    // A following eye stays at least `clear` above the ground under it, so a crest between it
+    // and the animals does not hide their feet.
+    let follow = |at: [f32; 3], eye: [f32; 3], target: [f32; 3], fov: f32, clear: f32| {
+        let (x, z) = (at[0] + eye[0], at[2] + eye[2]);
+        Camera::look_at(
+            [x, (at[1] + eye[1]).max(ground::height(x, z) + clear), z],
+            [at[0] + target[0], at[1] + target[1], at[2] + target[2]],
             fov,
         )
     };
     match shot {
-        Shot::Side => at([0.0, 1.45, 7.6], [0.0, 0.62, 0.0], 39.0),
-        Shot::Silhouette => at([0.0, 0.42, 7.9], [0.0, 0.8, 0.0], 41.0),
-        Shot::Above => at([0.0, 9.0, 0.9], [0.0, 0.0, 0.0], 42.0),
+        Shot::Side => floor([0.0, 1.45, 7.6], [0.0, 0.62, 0.0], 39.0),
+        Shot::Silhouette => floor([0.0, 0.42, 7.9], [0.0, 0.8, 0.0], 41.0),
+        Shot::Above => floor([0.0, 9.0, 0.9], [0.0, 0.0, 0.0], 42.0),
+        Shot::GroundSide => follow(mid, [0.0, 1.5, 7.2], [0.0, 0.55, 0.0], 39.0, 0.6),
+        Shot::GroundFront => follow(mid, [4.4, 0.95, 3.0], [-0.2, 0.45, 0.0], 38.0, 1.0),
+        Shot::Feet => follow(a, [1.1, 0.38, 2.9], [0.1, 0.22, 0.0], 34.0, 0.3),
+        Shot::Watch => follow(a, [2.6, 1.7, 3.4], [0.2, 0.85, 0.0], 40.0, 0.6),
         Shot::Mirror | Shot::Far => fixed_camera(shot),
     }
 }
@@ -253,6 +299,7 @@ fn landscape() -> Vec<MeshPlacement> {
     };
     let mut scene = vec![
         MeshPlacement::new("floor", "soil").material(matte([0.76, 0.83, 0.72, 1.0])),
+        MeshPlacement::new("course", "soil").material(matte([0.76, 0.83, 0.72, 1.0])),
         MeshPlacement::new("bank", "white")
             .at([MIRROR_X, 0.0, 0.0])
             .material(matte([0.26, 0.22, 0.154, 1.0])),

@@ -48,7 +48,14 @@ pub(super) fn run(output: &Path) -> Outcome {
             byte_allowance: 32 * 1024 * 1024,
         },
     )?;
-    for take in TAKES {
+    // `THRUM_CLEARING_TAKES`, a comma-separated list of take names, captures only those.
+    let chosen = std::env::var("THRUM_CLEARING_TAKES").ok();
+    let wanted = |name: &str| {
+        chosen
+            .as_ref()
+            .is_none_or(|list| list.split(',').any(|n| n == name))
+    };
+    for take in TAKES.iter().filter(|take| wanted(take.name)) {
         let directory = output.join(format!("{}-fixed", take.name));
         fs::create_dir(&directory)?;
         let mut ledger = ledger(&directory)?;
@@ -140,8 +147,11 @@ impl Take {
 
 /// Side: the whole route in realtime, and walk to trot fixed. Silhouette: the first steps from
 /// standing. Above: the arc, then each turn on the spot. Stop: slowing and settling. Mirror:
-/// FAUNA's reflection witness as it was.
-const TAKES: [Take; 6] = [
+/// FAUNA's reflection witness as it was. The ground take (ANIMATION WP2), from 25 s: from the
+/// side over the whole course, from the front along the slope, the step and the bank, close on
+/// the first animal's feet at the side slope, the step and the bank, and on the first animal
+/// while each watches the other walk round and after the target is taken away.
+const TAKES: [Take; 10] = [
     Take {
         name: "side",
         shot: 0,
@@ -181,6 +191,38 @@ const TAKES: [Take; 6] = [
         step: 0.35,
         extra: &[],
         realtime: None,
+    },
+    Take {
+        name: "ground-side",
+        shot: 5,
+        start: 28.0,
+        step: 1.6,
+        extra: &[50.0, 54.0, 58.0, 62.0, 66.0, 68.5],
+        realtime: Some((27.0, 20.0)),
+    },
+    Take {
+        name: "ground-front",
+        shot: 6,
+        start: 30.6,
+        step: 0.5,
+        extra: &[40.6, 41.2, 42.4, 43.0, 43.6, 44.4],
+        realtime: Some((30.0, 16.0)),
+    },
+    Take {
+        name: "feet",
+        shot: 7,
+        start: 39.6,
+        step: 0.25,
+        extra: &[33.0, 34.0, 35.0, 36.0, 44.5, 46.0],
+        realtime: Some((38.5, 8.0)),
+    },
+    Take {
+        name: "watch",
+        shot: 8,
+        start: 49.0,
+        step: 1.5,
+        extra: &[68.0, 69.5, 70.5],
+        realtime: Some((49.0, 21.0)),
     },
     Take {
         name: "mirror",

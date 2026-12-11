@@ -3034,6 +3034,17 @@ thrum-animation::it	locomotion::the_same_published_motion_gives_the_same_pose_at
 thrum-animation::it	locomotion::one_gait_plays_on_every_tick_and_one_pose_is_evaluated_for_each_sample	cpu	workspace	crates/thrum-animation/tests/locomotion.rs
 thrum-animation::it	transition::a_change_records_a_difference_that_was_not_already_there	cpu	workspace	crates/thrum-animation/tests/transition.rs
 thrum-animation::it	transition::every_change_is_continuous_decays_by_its_end_and_evaluates_one_pose_a_frame	cpu	workspace	crates/thrum-animation/tests/transition.rs
+thrum-animation::it	ground::on_flat_ground_at_the_clips_height_the_layer_returns_the_pose_it_was_given	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::on_a_slope_a_side_slope_a_step_and_a_bank_edge_each_planted_foot_sits_on_the_ground	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::a_four_footed_body_pitches_on_a_slope_taken_head_on_and_rolls_on_one_taken_across	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::a_target_beyond_reach_lowers_the_hips_and_past_their_limit_the_foot_lets_go	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::the_entitys_committed_transform_is_the_same_after_the_layer	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::at_a_steps_edge_each_foots_correction_is_continuous_from_one_tick_to_the_next	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::a_held_pause_on_the_ground_returns_the_same_pose	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	ground::the_same_motion_and_ground_give_the_same_pose_at_another_draw_cadence	cpu	workspace	crates/thrum-animation/tests/ground.rs
+thrum-animation::it	look::the_approach_to_a_new_target_and_the_return_when_it_is_removed_are_continuous	cpu	workspace	crates/thrum-animation/tests/look.rs
+thrum-animation::it	look::a_skeleton_with_no_look_chain_is_posed_as_if_it_had_no_target	cpu	workspace	crates/thrum-animation/tests/look.rs
+thrum-animation::it	look::ahead_to_each_side_above_and_behind_each_joint_takes_its_share_within_its_limit	cpu	workspace	crates/thrum-animation/tests/look.rs
 thrum-cook::it	locomotion_rig::a_share_or_limit_outside_the_range_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
 thrum-cook::it	locomotion_rig::a_refused_rig_replacement_leaves_the_last_good_set_in_use	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
 thrum-cook::it	locomotion_rig::a_three_segment_hind_leg_is_admitted	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
@@ -3095,3 +3106,8 @@ thrum-nav-overlay	batch::tests::edges_on_tile_boundaries_are_one_tile_coloured_l
 thrum-nav-overlay	batch::tests::a_boundary_portal_with_no_polygon_edge_under_it_still_draws_its_tile_edge_once	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
 thrum-nav-overlay	batch::tests::the_grid_key_follows_square_size_and_line_offset_not_states_or_extent	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
 thrum-nav-overlay	feed::tests::a_new_tile_grid_redraws_the_mesh_tile_edges_but_a_state_change_does_not	cpu	workspace	crates/thrum-nav-overlay/src/feed/tests.rs
+thrum-cook::it	look_chain::a_set_with_no_look_chain_is_admitted	cpu	workspace	crates/thrum-cook/tests/look_chain.rs
+thrum-cook::it	look_chain::a_look_chain_that_is_not_a_parent_to_child_run_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/look_chain.rs
+thrum-cook::it	look_chain::a_share_or_limit_outside_the_range_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/look_chain.rs
+thrum-cook::it	look_chain::a_refused_look_chain_replacement_leaves_the_last_good_set_in_use	cpu	workspace	crates/thrum-cook/tests/look_chain.rs
+thrum-cook::it	look_chain::the_clearing_rig_admits_its_look_chain	cpu	workspace	crates/thrum-cook/tests/look_chain.rs

@@ -326,7 +326,9 @@ allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu",
 
 [packages.fauna-clearing]
 manifest = "examples/clearing/Cargo.toml"
-allowed_workspace_dependencies = ["mirror-scene", "thrum-app", "thrum-asset-gpu", "thrum-render"]
+allowed_workspace_dependencies = [
+  "mirror-scene", "thrum-app", "thrum-asset-gpu", "thrum-core", "thrum-render", "thrum-sim3d",
+]
 
 [packages.thrum-stones]
 manifest = "examples/stones/Cargo.toml"

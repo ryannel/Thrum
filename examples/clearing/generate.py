@@ -516,6 +516,60 @@ def landscape():
     gltf("tuft",positions,indices)
 
 
+# The ground course south of the clearing (ANIMATION WP2): a grid with x varying fastest, its
+# column at the step doubled so the riser is upright. `src/ground.rs` reads the same triangles
+# from `course.bin` as SIM-3D fixed collision. Along +x: a slope up, a side slope across, a step
+# no higher than the move's step height, a bank down to its foot and uneven ground at the foot.
+# Heights stand LIFT above the floor.
+COURSE_ORIGIN = (-8.0, 10.0)
+COURSE_CELL = .1
+COURSE_SIZE = (181, 81)
+LIFT = .004
+PLATEAU = .7
+RISER = (2.0, .12)
+BANK = (3.2, 4.8)
+
+
+def clamp01(u):
+    return max(0.0, min(1.0, u))
+
+
+def course_height(x, z, upper):
+    ramp = lambda a, b: clamp01((x-a)/(b-a))
+    foot = .035 + .03*math.sin(2.3*x+.7*z)*math.cos(1.7*z-.9*x) + .015*math.sin(5.1*x+3.3*z)
+    side = ramp(-1.5, -.7) * (1 - ramp(.2, 1.0)) * .22 * max(-2.0, min(2.0, z-14.0))
+    top = PLATEAU + side + (RISER[1] if upper else 0.0)
+    if x < -1.5:
+        h = PLATEAU * ramp(-4.5, -1.5)
+    elif x < BANK[0]:
+        h = top
+    else:
+        h = top + (foot - top) * ramp(*BANK)
+    edge = smooth(clamp01((z-10.0)/1.0)) * smooth(clamp01((18.0-z)/1.0)) * smooth(clamp01((10.0-x)/1.0))
+    return LIFT + max(0.0, h) * edge
+
+
+def course():
+    (w, d), (x0, z0) = COURSE_SIZE, COURSE_ORIGIN
+    columns = []
+    for i in range(w):
+        x = round(x0 + i*COURSE_CELL, 4)
+        if abs(x - RISER[0]) < 1e-6:
+            columns.append((x, False))
+        columns.append((x, x >= RISER[0] - 1e-6))
+    positions = []
+    for j in range(d):
+        z = round(z0 + j*COURSE_CELL, 4)
+        positions.extend((x, course_height(x, z, upper), z) for x, upper in columns)
+    w = len(columns)
+    indices = []
+    for j in range(d-1):
+        for i in range(w-1):
+            a = j*w + i
+            indices.extend([a, a+w, a+w+1, a, a+w+1, a+1])
+    gltf("course", positions, indices, .38)
+
+
 def soil(x, y):
     a,b = x*math.tau/128, y*math.tau/128
     coarse = math.sin(2*a+3*b) + math.cos(5*a-b)*.5 + math.sin(a-3*b)*.6
@@ -536,3 +590,4 @@ if __name__ == "__main__":
     png(ROOT/"white.png",4,4,lambda *_:(240,240,240))
     png(ROOT/"soil.png",128,128,soil)
     landscape()
+    course()

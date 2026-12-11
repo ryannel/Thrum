@@ -13,6 +13,8 @@ workspace = true
 mirror-scene = { path = "../mirror" }
 thrum-app = { path = "../../crates/thrum-app" }
 thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu" }
+thrum-core = { path = "../../crates/thrum-core" }
+thrum-sim3d = { path = "../../crates/thrum-sim3d" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 pollster = "=1.0.1"

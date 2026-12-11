@@ -1,0 +1,130 @@
+//! The clearing's published ground: the flat floor and the ground course's mesh as SIM-3D fixed
+//! collision. The world commits each animal's move over it with SIM-3D's kinematic move, and
+//! `thrum-animation` asks it for the height and normal under each foot.
+use std::sync::{Arc, OnceLock};
+
+use thrum_asset_gpu::{Ground, GroundHit};
+use thrum_core::profile::Number;
+use thrum_sim3d::{FixedLevel, MeshPlacement, MeshSource, PieceBuilder, RayMode, Vector3};
+
+/// The course: the vertex and index buffers of `assets/course.gltf`, which `generate.py` writes,
+/// so the collision is the mesh drawn.
+const COURSE: &[u8] = include_bytes!("../assets/course.bin");
+/// Vertices of the course: a grid of 182 columns (the step's doubled) and 81 rows.
+const VERTICES: usize = 182 * 81;
+/// Triangles of the course.
+const TRIANGLES: usize = 181 * 80 * 2;
+
+/// The fixed-collision layer of the course, which the animals' moves meet.
+pub(super) const COURSE_LAYER: u8 = 0;
+/// The fixed-collision layer of the floor around the course, which the feet also stand on.
+const FLOOR_LAYER: u8 = 1;
+/// Both layers, as the feet ask for the ground.
+const GROUND_LAYERS: u64 = 0b11;
+
+/// The walkable slope and climbable step of the clearing's kinematic move: the ground range
+/// ANIMATION's design names until NAVIGATION names a nav agent.
+pub(super) const SLOPE_LIMIT_DEGREES: f32 = 40.0;
+/// Highest step the move climbs, in metres. The course's step is 0.12 m.
+pub(super) const STEP_HEIGHT: f32 = 0.2;
+/// Furthest the move follows the ground down in one tick, in metres.
+pub(super) const SNAP_DISTANCE: f32 = 0.3;
+
+pub(super) fn number(value: f32) -> Number {
+    Number::literal(value)
+}
+
+pub(super) fn value(number: Number) -> f32 {
+    f32::from_bits(number.to_bits())
+}
+
+pub(super) fn vector(v: [f32; 3]) -> Vector3 {
+    Vector3::new(number(v[0]), number(v[1]), number(v[2]))
+}
+
+fn unvector(v: Vector3) -> [f32; 3] {
+    [value(v.x), value(v.y), value(v.z)]
+}
+
+/// The clearing's fixed collision, assembled once.
+#[expect(clippy::expect_used, reason = "the course is generated, checked data")]
+pub(super) fn level() -> &'static FixedLevel {
+    static LEVEL: OnceLock<FixedLevel> = OnceLock::new();
+    LEVEL.get_or_init(|| {
+        let indices_at = VERTICES * 12;
+        assert!(
+            COURSE.len() >= indices_at + TRIANGLES * 12,
+            "course.bin is shorter than its mesh"
+        );
+        let word = |at: usize| [COURSE[at], COURSE[at + 1], COURSE[at + 2], COURSE[at + 3]];
+        let corners = (0..VERTICES)
+            .map(|v| {
+                let at = v * 12;
+                vector([0, 4, 8].map(|o| f32::from_le_bytes(word(at + o))))
+            })
+            .collect();
+        let triangles = (0..TRIANGLES)
+            .map(|t| {
+                let at = indices_at + t * 12;
+                [0, 4, 8].map(|o| u32::from_le_bytes(word(at + o)))
+            })
+            .collect();
+        let source = MeshSource::new(corners, triangles).expect("the course mesh");
+        let mut builder = PieceBuilder::default();
+        let floor = builder
+            .solid_box(
+                FLOOR_LAYER,
+                vector([0.0, -0.5, 0.0]),
+                [
+                    vector([80.0, 0.0, 0.0]),
+                    vector([0.0, 0.5, 0.0]),
+                    vector([0.0, 0.0, 80.0]),
+                ],
+            )
+            .expect("the floor box");
+        let course = builder
+            .mesh(COURSE_LAYER, &source, MeshPlacement::IDENTITY)
+            .expect("the course");
+        FixedLevel::assemble(&[floor, course])
+    })
+}
+
+/// The published ground the animals stand on, as `thrum-animation` asks for it.
+pub(super) struct ClearingGround;
+
+impl Ground for ClearingGround {
+    fn probe(&self, x: f32, z: f32, top: f32) -> Option<GroundHit> {
+        let mut hits = Vec::with_capacity(1);
+        let depth = top + 4.0;
+        level()
+            .ray(
+                vector([x, top, z]),
+                vector([0.0, -depth, 0.0]),
+                GROUND_LAYERS,
+                RayMode::First,
+                &mut hits,
+            )
+            .ok()?;
+        hits.first().map(|hit| {
+            let normal = unvector(hit.hit.normal);
+            GroundHit {
+                height: value(hit.hit.point.y),
+                normal: normal.into(),
+            }
+        })
+    }
+}
+
+/// The ground as the skinned draw holds it.
+pub(super) fn shared() -> Arc<dyn Ground> {
+    Arc::new(ClearingGround)
+}
+
+/// Height of the first ground under world `(x, z)`, or the floor's.
+pub(super) fn height(x: f32, z: f32) -> f32 {
+    level()
+        .ground_height(number(x), number(z), GROUND_LAYERS)
+        .ok()
+        .flatten()
+        .map_or(0.0, value)
+}

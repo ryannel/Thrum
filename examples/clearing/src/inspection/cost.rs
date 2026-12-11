@@ -10,7 +10,23 @@ use thrum_app::{offscreen::Offscreen, sky::headless_device};
 
 pub(in crate::inspection) const COST_NAME: &str = "skinned draw";
 
+/// The runs of one cost pair: a name, the shot, whether the animals stand on the ground, and the
+/// first scenario second of the 72 samples.
+type Arm = (&'static str, usize, bool, f32);
+
+/// WP1's pair: the pace take near and far, while both animals quicken from walk to trot.
+const PACE: [Arm; 2] = [("near", 0, true, 5.4), ("far", 3, true, 5.4)];
+/// WP2's pair: the ground take from the side with the ground layer on and off, while the first
+/// animal crosses the step and the second the side slope.
+const GROUND: [Arm; 2] = [("on", 5, true, 40.0), ("off", 5, false, 40.0)];
+
 pub(crate) fn run(output: &Path) -> Outcome {
+    // `THRUM_CLEARING_COST_PAIR=ground` records WP2's pair, otherwise WP1's.
+    let pair = if std::env::var("THRUM_CLEARING_COST_PAIR").is_ok_and(|p| p == "ground") {
+        GROUND
+    } else {
+        PACE
+    };
     fs::create_dir_all(output)?;
     let (device, queue, caps) = pollster::block_on(headless_device())?;
     fs::write(
@@ -23,19 +39,26 @@ pub(crate) fn run(output: &Path) -> Outcome {
             EXTENT[1],
         ),
     )?;
-    for (name, shot) in [("near", 0), ("far", 3)] {
-        let (game, stats) = crate::build(true)?;
+    for (name, shot, grounded, from) in pair {
+        let (game, stats) = crate::build_on(true, grounded)?;
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
         scene.set_timing_requested(true);
         warm(&mut scene, &device, &stats)?;
         let mut out = BufWriter::new(File::create(output.join(format!("{name}.csv")))?);
         writeln!(
             out,
-            "sample,seconds,submission,instances,joints,sampled_joints,locomotion_poses,legs_solved,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns"
+            "sample,seconds,submission,instances,joints,sampled_joints,locomotion_poses,legs_solved,ground_queries,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns"
         )?;
+        // Bring the bodies to the interval first, so its first sample does not replay the
+        // routes up to it.
+        for before in (1..=3).rev() {
+            parameters(&mut scene, shot, from - before as f32 / 60.0)?;
+            scene.step()?;
+            wait(&device)?;
+            while scene.completed()?.is_some() {}
+        }
         for sample in 0..72 {
-            // Both animals quicken from walk to trot through this second.
-            let time = 5.4 + sample as f32 / 60.0;
+            let time = from + sample as f32 / 60.0;
             parameters(&mut scene, shot, time)?;
             let start = Instant::now();
             while !scene.step()?.submitted {
@@ -66,12 +89,13 @@ pub(crate) fn run(output: &Path) -> Outcome {
             }
             writeln!(
                 out,
-                "{sample},{time},{order},{},{},{},{},{},{},{},{duration}",
+                "{sample},{time},{order},{},{},{},{},{},{},{},{},{duration}",
                 animation.instances,
                 animation.joints,
                 animation.sampled_joints,
                 animation.locomotion_poses,
                 animation.legs_solved,
+                animation.ground_queries,
                 animation.cpu_time.as_nanos(),
                 animation.palette_bytes,
             )?;
