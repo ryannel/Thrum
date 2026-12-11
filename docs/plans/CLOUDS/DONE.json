@@ -2425,8 +2425,8 @@
           "statement": "The sky march, the local light taps and the Sun path take heaped density beyond the fine levels from sparse coarse levels of the weather volume, whose bricks are resident and filled only where a formation reaches. None of them walks formations for each sample or each ray.",
           "ask": "In the production shaders of the sky and land march, the local light taps and the Sun path, does a sample beyond the fine levels read one page-table entry, take an empty entry as clear air, and in a resident brick take both keys in one filtered read with erosion applied at the sample? Is a brick resident only where a formation\u2019s support with its apron reaches at a published or pending key, and does the fill write resident bricks only, from the same formations, life and keys as the fine levels? Is an entering brick filled at every held key before its page-table entry is published? Does a brick left without a slot read the next coarser level, and is it counted? Is every remaining loop over formations confined to the fill, residency, the empty-space bounds and the formation-walk diagnostic? Does the portable recipe read the same levels at the same voxel sizes? Does the `cloud heaped density reader` knob reach the shaders on every commit, with a test that fails when its formation-walk selection does not?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP43/WP43.1.md",
           "verdict": "",
           "review": ""
         },
@@ -2435,8 +2435,8 @@
           "statement": "On Metal at refresh stride two, banks read from the sparse coarse levels keep the form, relief, opacity and motion of the accepted WP39 sky through pans, a walk, time-lapse, low Sun and a broken sky.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent, a one-minute walk along the valley floor and a 60\u00d7 lapse covering two minutes of play. Take the accepted WP39 build `17b48cdf8`, and this build\u2019s formation-walk selection, at tick 0 of the 40 m fair noon pan and at 4 s of the descent with the same camera. 1. Seen whole, does the sky read as heaped banks with billowed crowns and shaded pockets, neither softened into smooth pillows nor built of blocks? 2. Do banks between about 10 and 60 km keep opaque bodies, irregular eroded margins and clear gaps, with none faded to a translucent smudge, and no voxel stairs, box faces, straight-sided banks or brick-sized holes? 3. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still break the long lower outline and separate the adjacent sunlit lobes? 4. During the walk and the pans, is there no visible line, pop or change of softness where one level hands to the next, as the levels recentre on the camera, or as a brick becomes resident? 5. In the lapse, do crowns grow and thin continuously, with no step when a weather key changes and no part of a bank arriving or leaving a brick at a time? 6. At low Sun, do lit shoulders and sheltered recesses stay distinct, and are shaded bodies free of dotted speckle? 7. In the two matched frames, is every bank the accepted build draws present in this build, as opaque and as billowed, and does the sparse read show what the formation walk shows? 8. Does the broken pan\u2019s record count no brick read from a coarser level? Retain the unmarked takes with form digest, effective settings and the reader that ran.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP43/WP43.2.md",
           "verdict": "",
           "review": ""
         },
@@ -2445,8 +2445,8 @@
           "statement": "In portable Chrome at refresh stride two, banks read from the same sparse coarse levels keep the form, relief, opacity and motion of the accepted WP39 sky and match Metal.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps. Use WP43.2\u2019s Metal frame of the accepted WP39 build `17b48cdf8` at tick 0 of the 40 m fair noon pan and at 4 s of the descent. 1. Seen whole, does the sky read as heaped banks with billowed crowns and shaded pockets, neither softened into smooth pillows nor built of blocks? 2. Do banks between about 10 and 60 km keep opaque bodies, irregular eroded margins and clear gaps, with none faded to a translucent smudge, and no voxel stairs, box faces, straight-sided banks or brick-sized holes? 3. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 4. In the pans, is there no visible line, pop or change of softness where one level hands to the next or as a brick becomes resident? 5. In the lapse, do crowns grow and thin continuously, with no step when a weather key changes and no part of a bank arriving or leaving a brick at a time? 6. At low Sun, do lit shoulders and sheltered recesses stay distinct, and are shaded bodies free of dotted speckle? 7. At the two matched frames, is every bank the accepted build draws present, as opaque and as billowed? 8. Do the paired banks match WP43.2\u2019s Metal takes in form and light? 9. Do the takes record the same levels and voxel sizes as Metal, every storage binding within the device\u2019s limit, and no brick read from a coarser level in the fair or the broken pan? Retain the unmarked takes with form digest, effective settings and resource bytes.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP43/WP43.3.md",
           "verdict": "",
           "review": ""
         },
@@ -2455,8 +2455,8 @@
           "statement": "A record taken inside one run of the 2 m release window at stride two, on the build WP43.2 inspects, shows the sparse coarse levels cost less than the formation walk, and gives their fill, resident bricks and bytes.",
           "ask": "Was the record taken on the build WP43.2 inspects, by switching between the sparse coarse levels and the formation-walk selection inside one run of the release 2 m window at 67%, stride two, with WorldLight, TAAU and shadows? Does it record the reader that ran in each arm, and do the arms differ? Does it give the whole-frame medians of both arms and of clouds off, the machine load, the coarse levels\u2019 fill as mean and peak per frame over complete key cycles, and the resident bricks and bytes of the fair and the broken valley sky? Is the coarse-level arm\u2019s frame the cheaper? If the rays still cost more than 0.50 ms, does it name their largest remaining term?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP43/WP43.4.md",
           "verdict": "",
           "review": ""
         }

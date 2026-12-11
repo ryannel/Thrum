@@ -1,5 +1,26 @@
 # CLOUDS log
 
+- 2026-12-11 WP43 review repair: sparse coarse levels (five levels, 100×50 m to 1600×800 m voxels,
+  bricks resident only where formations reach, one filtered read a sample) replace the dense coarse
+  levels. The pool stays under Chrome's 128 MiB binding.
+  Verified on `72e29c5d9`:
+  - the `cloud heaped density reader` knob reaches the shaders on every commit, and game launch knobs
+    survive the game contribution's fresh Shade. Round 1's "formation walk" takes had all been coarse reads;
+  - Metal and Chrome takes at stride 2 keep the accepted WP39 banks, with no missing bricks, no overload
+    and no clamps;
+  - Chrome matches Metal at 41 to 43 dB;
+  - in one cadence run under heavy machine load, the coarse arm is 28 ms cheaper a frame than the walk;
+  - `./dev check` and 64 thrum-clouds tests pass.
+  Recorded, not fixed:
+  - at low Sun the sparse read lights the big bank's crown slightly differently from the walk (35.7 dB
+    against base, the walk 46.5 dB). An experiment ties this to filter width at wide light-tap footprints;
+  - Chrome's low-Sun shaded bodies carry a fine grain that the accepted build shows in Chrome too.
+  Probable, not measured: the largest remaining ray term is the erosion at the heaped sample (round 1's
+  attribution).
+  Absolute GPU timings this session are inflated many times over by contention from other repositories.
+  The accepted build measured 136.6 ms of trace in the same bench.
+  [Evidence](../../../.orchestrate/evidence/CLOUDS/WP43/README.md)
+
 - 2026-11-23 M6 cooks the accepted twelve library volumes and eleven growth keys into
   two leased stacks, with model-derived footprints and a continuous column fallback.
   The example uses the same world state and density for the visible cloud and its
