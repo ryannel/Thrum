@@ -217,7 +217,7 @@
     {
       "id": "WP7",
       "name": "Look down at a forest floor of litter, moss, grass and seedlings",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -277,7 +277,17 @@
           "item": "WP7.2",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP7.1 can't be met as written: like WP7.2, it judges the 12 m patch built from the ground kit alone at the RDR2 whole-look bar. Eleven fresh readers each failed question 1 (duff knitting with cover at 2\u201310 m). They also cite things outside the kit (no foliage shadows on the ground, broadleaf context trees, a plain surround), which this repository's proving ground can't yet provide. A planner should narrow WP7.1 and WP7.2 to what the kit owns (questions 2\u20135) and move the whole-look judgement to SHOWCASE or TERRAIN WP3, or add foliage shadows and conifer context trees as dependencies first; options are in `.orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md`.",
+        "work": {
+          "commit": "0bf625184481d84eed9c8836223c864282602204",
+          "branch": "build/forest-assets-ff03e040",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md"
+      }
     },
     {
       "id": "WP8",
