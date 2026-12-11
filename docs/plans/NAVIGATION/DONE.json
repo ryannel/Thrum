@@ -461,8 +461,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "After the review, the check passed on 0b2b7df0d (Mac): `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.1.log`, 10 route tests. Established cause: at the last corner of its held path, the route judged Arrived against that corner, which was found for the goal as it was when searched. Fixed in `NavMesh::advance`: Arrived holds only within the arrival distance of the goal as it is now, and a held path found for a goal since moved asks for a search at its end, early on its last stretch. Three new tests fail on the old code and pass on the new. `a_goal_moved_within_the_tolerance_is_arrived_at_where_it_is_now` sweeps 96 cases: two arrival distances, the default and a large tolerance, eight directions, two lengths, and moves as the walker sets out, on the last stretch and after arrival. Every tick that gives Arrived is checked to be within the arrival distance, at most one search each. `a_goal_nudged_every_tick_is_arrived_at_where_it_stops` and `an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits` cover the second form: Arrived at the old goal while a search waits. The review's own probe now arrives 0.099 m from the goal, against its 0.908 m: `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/review-probe.log`.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
@@ -596,7 +596,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "Check passed on b6cfe4c13 (rebased unchanged as c833dfd18; main's commits between touch none of the item's reads) (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.7.log`, the 5 route trek tests and the conformance command's six runs (debug and release, straight, rewind, parallel) all pass, with the changed-digest control naming route trek tick 61. Digests retained from a straight release run: `.orchestrate/evidence/NAVIGATION/WP7/retain-route-trek.json`. The reference trek's digests changed once and were retained again: `.orchestrate/evidence/NAVIGATION/WP7/retain-reference-trek.json`, `.orchestrate/evidence/NAVIGATION/WP7/reference-trek-mac-metal.json`.",
+          "evidence": "After the review, the check passed on 0b2b7df0d (Mac): `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.7.log`, the 5 route trek tests and six conformance runs (debug and release; straight, rewind and parallel). The changed-digest control names route trek tick 61. The WP7.1 fix changed the digests of ticks 60, 70 and 80, where an arrived walker is sent to a far goal and now gives Searching, not Arrived at the old goal. They were retained again from a straight release run: `.orchestrate/evidence/NAVIGATION/WP7/round2/retain-route-trek.json`. Earlier proof: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.7.log` (b6cfe4c13), with the reference trek's re-retention in `.orchestrate/evidence/NAVIGATION/WP7/retain-reference-trek.json`, unchanged since.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
@@ -624,7 +624,7 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": "Check passed on b6cfe4c13 (rebased unchanged as c833dfd18; main's commits between touch none of the item's reads) in Chrome under the chrome lock: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.8.log`, every retained route trek digest reproduced. Reference trek in Chrome: `.orchestrate/evidence/NAVIGATION/WP7/reference-trek-chrome-webgpu.json`.",
+          "evidence": "After the review, the check passed on 0b2b7df0d in Chrome under the chrome lock: `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.8.log`. Every newly retained route trek digest was reproduced.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
@@ -652,7 +652,7 @@
           ],
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": "Check passed on b6cfe4c13 (rebased unchanged as c833dfd18; main's commits between touch none of the item's reads) in the iPhone simulator: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.9.log`, every retained route trek digest reproduced. Reference trek: `.orchestrate/evidence/NAVIGATION/WP7/reference-trek-ios-sim.json`.",
+          "evidence": "After the review, the check passed on 0b2b7df0d in the iPhone simulator: `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.9.log`. Every newly retained route trek digest was reproduced.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
@@ -672,8 +672,8 @@
           "check": "rg -q 'mod nav_valley_routes;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley_routes::/)' --no-tests=fail",
           "inspect": "Run the proving ground's navigation selection with the navigation overlay on, send the keeper and the stray between the two places, and move the keeper's goal once while it walks. Inspect T2 stills of the marsh and of the nav gate from above and at walking height, and a T2 realtime sequence of both walks, at normal size. 1. Seen whole, do both walkers travel as the references do, each in a direct, unbroken line of its own with no stall, zigzag or doubling back, and does the overlay let you tell at a glance why each went the way it did? 2. Is the marsh's ground drawn so it can be told from plain ground, with its edge following the marsh to within about a cell, and is the nav gate's ground told from both? 3. Does the keeper pass round the marsh without cutting its corner, and does the stray walk straight across it? 4. Does the keeper walk up to the nav gate and stop at it and not before, does the gate open only once the keeper stands there, and does the keeper then walk through without turning back, circling or waiting on after it is open? How the leaf moves is not judged. 5. Can the nav gate's state, shut or open, be read from the overlay before and after, and does the stray go round the fence's end without approaching the gate? 6. When the keeper's goal moves, does it turn towards the new goal within a moment, without stopping dead for longer than a breath or walking back the way it came? 7. Does each walker stop at its goal without circling or jittering, and does the overlay show each route's status change to arrived?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "After the review, the check passed on 0b2b7df0d (Mac): `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.11.log`, 5 valley route tests. The keeper's goal now moves once, 7 m south, 4 m past the gate. The overlay draws a badge for each route's next step, from `OverlayGeometry.routes`, a post at each goal and a plate over the gate. The start and the marsh are laid so the stray wades the marsh's body while the keeper skirts it. The tests now measure: at least 7 m of the stray's path more than 2 m inside the marsh, at least 240 ticks of its walk there, and none of the keeper's path in the marsh's box. After the goal move the keeper stood at most 6 ticks with no corner, walked no way back, and was at least 0.5 m nearer the new goal half a second on. The gate stop held 45 ticks, and the walkers end apart. Inspection of the item's seven questions, all Yes: `.orchestrate/evidence/NAVIGATION/WP7/round2/valley/inspect-mac.md`, over T2 stills (`routes-above-700`, `routes-marsh-low-700`, `routes-gate-low-1400`/`1440`, `routes-goal-1665`/`1720`/`2200`, all `*-fixed.png`) and two realtime takes (`routes-walk-start-100-realtime.mp4`, `routes-walk-finish-1350-realtime.mp4`, with contact sheets) in `.orchestrate/evidence/NAVIGATION/WP7/round2/valley/`, with manifests. The captures' binary (sha256 25b92418…) is the one a release build of 0b2b7df0d gives. Views from `python3 scripts/nav_valley_routes.py BINDING OUTPUT --routes`.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
