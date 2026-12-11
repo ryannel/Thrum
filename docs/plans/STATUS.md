@@ -444,6 +444,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Pace scale (the planner chose the name)
 - A name in the glossary waits for your agreement: Line bias (the planner chose the name)
 - A name in the glossary waits for your agreement: Module build cache (the planner chose the name)
+- A name in the glossary waits for your agreement: Virtual-display lease (the planner carried the name from the Mac runtime's design, so other modules' callers share it)
 
 ### Now and next
 
