@@ -677,7 +677,6 @@ impl SceneContribution for Shade {
         }
     }
     fn effect_runs(&self, index: usize, frame: &ContributionFrame) -> bool {
-
         let arm = self.cost_arm(frame);
         let all_off = arm == CostArm::NoCloudPasses;
         self.valid_recording
@@ -767,10 +766,7 @@ impl SceneContribution for Shade {
         };
         let arm = self.cost_arm(frame);
         match index + usize::from(sky.has_overlay()) {
-            2 => !frame.time.capture && !matches!(
-                arm,
-                CostArm::NoResolve | CostArm::NoCloudPasses
-            ),
+            2 => !frame.time.capture && !matches!(arm, CostArm::NoResolve | CostArm::NoCloudPasses),
             4 => self.valid_recording && sky.field_runs(),
             _ => arm != CostArm::NoCloudPasses,
         }
@@ -804,12 +800,7 @@ impl SceneContribution for Shade {
         {
             let field = index + usize::from(sky.has_overlay()) == 4;
             let arm = self.cost_arm(frame);
-            if field
-                || !matches!(
-                    arm,
-                    CostArm::NoCompose | CostArm::NoCloudPasses
-                )
-            {
+            if field || !matches!(arm, CostArm::NoCompose | CostArm::NoCloudPasses) {
                 sky.draw(pass, frame, field);
             }
         }

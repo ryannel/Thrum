@@ -358,33 +358,35 @@ impl Targets {
                 mapped_at_creation: false,
             })
         });
-        let land = land_layout.zip(rejected.as_ref()).map(|(layout, rejected)| {
-            std::array::from_fn(|side| {
-                let views = textures[side].each_ref().map(super::stop_view);
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("cloud land history"),
-                    layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&views[0]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&views[1]),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: scales[side].as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: rejected.as_entire_binding(),
-                        },
-                    ],
+        let land = land_layout
+            .zip(rejected.as_ref())
+            .map(|(layout, rejected)| {
+                std::array::from_fn(|side| {
+                    let views = textures[side].each_ref().map(super::stop_view);
+                    device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("cloud land history"),
+                        layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(&views[0]),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(&views[1]),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: scales[side].as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 3,
+                                resource: rejected.as_entire_binding(),
+                            },
+                        ],
+                    })
                 })
-            })
-        });
+            });
         Self {
             textures,
             scales,

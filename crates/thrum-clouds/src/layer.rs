@@ -334,7 +334,12 @@ impl Layer {
                     read.history = Some(HistoryBinding::Previous);
                     read
                 });
-            if let Some(trace) = graph.after_opaque.iter_mut().rev().find(|pass| pass.name == TRACE) {
+            if let Some(trace) = graph
+                .after_opaque
+                .iter_mut()
+                .rev()
+                .find(|pass| pass.name == TRACE)
+            {
                 trace.accesses.extend(retained);
             }
         }
