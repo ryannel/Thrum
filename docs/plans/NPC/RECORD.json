@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "751d9f03e9d6f619aa8a9e67ba6b3786f15549f0",
-          "review": ".orchestrate/evidence/NPC/WP1-review.md",
+          "review": ".orchestrate/evidence/NPC/WP1-review-1.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "fail",
@@ -64,6 +64,37 @@
             "turns": 1
           },
           "at": "2026-12-11T00:50:52Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "c786e46402325dce522efd7dd12a377ca4b70bd0",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass"
+          },
+          "summary": "WP1 passes. The earlier Must Fix is resolved. The limiter now keeps only the part of the wanted velocity along the turned heading, so a turn-limited body slows to turn and brakes to reverse. Under the turn limit, `arrive` settled and stayed settled in all 4,000 of my random 3D cases (random limits, ticks, braking up to the acceleration limit, starts moving any way, including starts on the target). The re-retained herd digests reproduce bit for bit on the Mac (dev and release; straight, rewound and parallel), in Chrome and in the iPhone simulator.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 6528,
+            "cached": 498398,
+            "output": 4764,
+            "cost_usd": 1.461881,
+            "turns": 1
+          },
+          "at": "2026-12-11T04:35:47Z"
         }
       ],
       "authorised": {
@@ -107,6 +138,13 @@
           "cost_usd": 15.701668,
           "turns": 7
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c786e46402325dce522efd7dd12a377ca4b70bd0",
+        "review": ".orchestrate/evidence/NPC/WP1-review.md",
+        "checked": "ae458ecc4f057d8705886cd7f192af0a1e80971b",
+        "at": "2026-12-11T04:35:47Z"
       }
     },
     "WP2": {

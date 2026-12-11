@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP5"
       ],
@@ -51,7 +51,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.2.log; .orchestrate/evidence/NPC/WP1/review-probe-after-fix.txt; .orchestrate/evidence/NPC/WP1/notes.md#after-the-review",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
@@ -192,14 +192,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "arrive circles its target forever under a turn limit",
-          "item": "WP1.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
