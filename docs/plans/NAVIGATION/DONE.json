@@ -27,7 +27,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^walkable::/)`: 3 pass \u2014 all 14 named cases for both nav agents, a mover carried along every walkable path, and a walker following the trek path across hills, round the boulder and up the terrace step. Run record .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
+          "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^walkable::/)`: 3 pass — all 14 named cases for both nav agents, a mover carried along every walkable path, and a walker following the trek path across hills, round the boulder and up the terrace step. Run record .orchestrate/evidence/NAVIGATION/WP1/item-checks.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
@@ -124,7 +124,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "tmp/nav/profile-check.json: six thrum-nav rows (native, wasm32, ios-sim \u00d7 dev, release) pass with the profile clippy.toml. Ask: every number is profile Number or whole cells; spans, regions, contours and polygons are Vecs walked by index, BTreeMap/BTreeSet for tiles and the open list (keyed by cost bits then PolyRef); no time, hash map or thread in the crate; results join by tile coordinate; nothing writes a transform (the crate depends on thrum-core and thrum-sim3d only; its tests also dev-depend on the rule package thrum-nav-fixtures, which holds the shared test levels). Copy .orchestrate/evidence/NAVIGATION/WP1/profile-check.json",
+          "evidence": "tmp/nav/profile-check.json: six thrum-nav rows (native, wasm32, ios-sim × dev, release) pass with the profile clippy.toml. Ask: every number is profile Number or whole cells; spans, regions, contours and polygons are Vecs walked by index, BTreeMap/BTreeSet for tiles and the open list (keyed by cost bits then PolyRef); no time, hash map or thread in the crate; results join by tile coordinate; nothing writes a transform (the crate depends on thrum-core and thrum-sim3d only; its tests also dev-depend on the rule package thrum-nav-fixtures, which holds the shared test levels). Copy .orchestrate/evidence/NAVIGATION/WP1/profile-check.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP1-review.md"
         },
@@ -250,8 +250,8 @@
           "statement": "On the Mac, the navigation overlay shows the mesh, the tile grid and the walker's path over the proving ground's navigation selection (the valley with its solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers), and the walker follows the path from the ridge through the stand to the riverbank and round the gate that closes on its way.",
           "inspect": "Run the proving ground's navigation selection with the navigation overlay on and send the walker from the ridge to the riverbank. Inspect T2 stills of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks, stop at the water's edge where the river is deep, and leave a hole round each bank boulder and each post of the stand about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/inspect-mac.md (captures in .orchestrate/evidence/NAVIGATION/WP2/mac/, commit c46910364)",
           "verdict": "",
           "review": ""
         },
@@ -260,8 +260,8 @@
           "statement": "In hardware Chrome, the navigation overlay shows the mesh, the tile grid and the walker's path over the proving ground's navigation selection (the valley with its solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers), and the walker follows the path from the ridge through the stand to the riverbank and round the gate that closes on its way.",
           "inspect": "Run the proving ground's navigation selection in hardware Chrome with the navigation overlay on and send the walker from the ridge to the riverbank. Inspect T2 fixed views of the mesh from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the mesh read as where an animal of that size could walk, and does the walker travel like a guided animal in the reference, with no stall and no zigzag? 2. Does the mesh stop at cliffs and steep banks, stop at the water's edge where the river is deep, and leave a hole round each bank boulder and each post of the stand about a body's width wider than the thing? 3. Along tile edges, are there no gaps, overlaps or doubled lines? 4. Does the drawn path turn only at obstacles' corners, without stepping in cell-sized notches? 5. After the fallen-log gate closes ahead of the walker, does the path redraw round it and the walker follow without walking into the log? 6. Do tiles appear ahead of the walker before it reaches them, and does the far valley stay unbuilt?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/inspect-chrome.md (captures in .orchestrate/evidence/NAVIGATION/WP2/chrome/, commit c46910364)",
           "verdict": "",
           "review": ""
         },
@@ -281,8 +281,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
           "verdict": "",
           "review": ""
         },
@@ -302,8 +302,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
           "verdict": "",
           "review": ""
         },
@@ -312,8 +312,8 @@
           "statement": "On the Mac the valley's navigation cost is on record from two separate release runs of the navigation selection, with the build and the machine's load: for a tile over open ground, over the stand of posts and over the boulder bank beside the river, its admitted cost, the cells rasterised, the time for each of the five build steps and the whole; the per-tick allowance chosen and the ticks a walker at walking and at running speed waits for tiles, if any; and 2,000 path questions asked in one tick at short, middle and valley-long range, each with polygons visited. The command fails on a missing row or count and never on a time. Record: the Mac cost record.",
           "check": "python3 scripts/nav_conformance.py costs --check .orchestrate/evidence/NAVIGATION/WP2/costs.json",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/costs.json (two release runs, final commit)",
           "verdict": "",
           "review": ""
         },
@@ -340,8 +340,8 @@
             "examples/trek-3d/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/trek-mac-metal.json; .orchestrate/evidence/NAVIGATION/WP2/check-items.json",
           "verdict": "",
           "review": ""
         },
@@ -368,8 +368,8 @@
             "examples/trek-3d/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/trek-chrome-webgpu.json; .orchestrate/evidence/NAVIGATION/WP2/check-items.json",
           "verdict": "",
           "review": ""
         },
@@ -396,8 +396,8 @@
             "examples/trek-3d/"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/trek-ios-sim.json; .orchestrate/evidence/NAVIGATION/WP2/check-items.json",
           "verdict": "",
           "review": ""
         },
@@ -419,8 +419,8 @@
             "examples/v1-game/Cargo.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
           "verdict": "",
           "review": ""
         },
@@ -429,8 +429,8 @@
           "statement": "The proving ground's navigation selection assembles its fixed level from the valley's heightfield piece, a solid piece at each of the valley's twelve bank boulders, a stand of at least fifty solid posts, the fallen-log gate and a piece only navigation sees over the river where its solved depth is more than the nav agent's step height. In the mesh built from it for the walker's nav agent, no polygon covers the centre of a boulder or a post, none covers a point of the river deeper than the step height, a path from the ridge to the riverbank is complete, and with the gate closed the path is complete and crosses no polygon under the log. What `ForestValley::collision()` returns is the same with the selection on and off. Guard: the navigation selection tests in `./dev check`.",
           "check": "rg -q 'mod nav_valley;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP2/check-items.json (agent_loop check, final commit)",
           "verdict": "",
           "review": ""
         }
