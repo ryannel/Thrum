@@ -197,7 +197,7 @@
     {
       "id": "WP2",
       "name": "Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness, not a look: no two bodies overlap, none crosses a fixed edge, and every device gives the same bits. How a crowd looks is judged in WP3.",
       "items": [
         {
@@ -242,7 +242,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Check passes at 459f743ee: 10 edges:: tests (.orchestrate/evidence/NPC/WP2/WP2.2-check.log), with the corridor restored to exactly 2.0 and new tests: a corridor exactly 2.0 from offset starts at different paces (2D and 3D), one body through a wall gap exactly its width, twelve through wall gaps 0.5-7/8 and boundary gaps 1/20-3/20 from shifted starts that locked before. Each fix is required: removing it fails these tests (.orchestrate/evidence/NPC/WP2/notes.md#rework-after-the-review). Sweep: 0 jams in corridors 2.0-2.2 and in 216 jittered gap runs at 4,000 ticks; least gap and edge above -4.9e-4 (tolerance 1e-3) (.orchestrate/evidence/NPC/WP2/after-review/sweep-final.txt). thrum-npc depends only on thrum-core and the two simulations.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP2-review.md"
         },
         {
@@ -401,14 +401,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Two bodies meeting head on in a corridor exactly two bodies wide stop face to face and never pass; the test widened the corridor to 2.2",
-          "item": "WP2.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",
