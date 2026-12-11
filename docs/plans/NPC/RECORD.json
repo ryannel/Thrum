@@ -32,7 +32,43 @@
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",
         "at": "2026-12-09T17:27:31Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "f4599419fe8bed9d860d2ba39dde9a7cf0d58e69",
+        "checked": "f4599419fe8bed9d860d2ba39dde9a7cf0d58e69",
+        "at": "2026-12-11T00:43:39Z",
+        "reused": [
+          "WP1.1",
+          "WP1.2",
+          "WP1.3",
+          "WP1.4",
+          "WP1.5",
+          "WP1.6",
+          "WP1.7"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 10836,
+          "cached": 686903,
+          "output": 4755,
+          "cost_usd": 11.872219,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 10836,
+          "cached": 686903,
+          "output": 4755,
+          "cost_usd": 11.872219,
+          "turns": 2
+        }
+      }
     },
     "WP2": {
       "definitions": "5115b8ae0fbd79ba6073225068a5a86b005358d50860322a57d39ca3763001ad",

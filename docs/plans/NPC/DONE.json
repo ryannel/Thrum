@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SIM-3D:WP5"
       ],
