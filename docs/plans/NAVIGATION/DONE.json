@@ -441,7 +441,7 @@
     {
       "id": "WP7",
       "name": "A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for routes, nav areas, the query filter and nav gates: each answers as the design's mechanisms 11 to 13 say, the same on every device. The walks read as a guided animal crossing country in Red Dead Redemption 2, and at the nav gate as a townsperson there who walks up to a door, opens it and goes through without circling or stalling. The navigation overlay reads as clearly as Unreal Engine's navigation mesh view, where each area class has its own colour and a path's state can be read at a glance.",
       "items": [
         {
@@ -463,7 +463,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "After the second review, the script's check passed on fb9b4d8a3 (Mac), with all 14 checks: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/check-fb9b4d8a3.json`, 12 route tests. Established cause: the first fix asked for a search at the held end of any path whose goal had moved, so with an arrival distance under the walker's radius a goal moved every tick within the tolerance searched on most ticks. Fixed in `NavMesh::advance`: on the last stretch of such a path, the route gives the goal's nearest point as its last corner wherever the walker can walk straight to it under the route's filter (`straight_walk_filtered`), with no search. It searches only where that way is refused from both the walker and the held end. Arrived is still given only within the arrival distance of the goal as it is now. New test `a_goal_following_a_moving_target_searches_only_as_its_drift_passes_the_tolerance` follows a target set as the goal every tick. It runs 32 cases: four arrival and tolerance pairs (0.25/0.25, 0.25/1, 0.5/2, 1/1), two speeds and four courses, one of them a zigzag. Each case needs searches at most drift \u00f7 tolerance + 1, Searching ticks no more than searches, a final gap within arrival plus two target moves, and no Arrived outside the arrival distance. On the previous code it fails with 71 searches against 21: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/new-tests-on-old-code.log`. The 96-case moved-goal sweep now requires zero searches, and fails on the previous code too. Guard test `a_goal_moved_within_the_tolerance_behind_a_wall_searches_and_arrives_round_it` checks that a refused way still searches once and arrives round through the doorway. The reviewer's own probes now give 8 searches with no Searching tick and a final gap of 0.05 m, against 146 searches. The variants give 25, 4 and 7, with bad_arrived 0 in all: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/review-probes.log`. The ownership points (NavState is the authority, no transform written, dependencies only `thrum-core` and `thrum-sim3d`) are unchanged.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
         {
@@ -546,9 +546,9 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "Check passed on b6cfe4c13 (rebased unchanged as c833dfd18; main's commits between touch none of the item's reads) (Mac): `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.5.log`, the 6 nav gate tests.",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
         {
@@ -721,13 +721,12 @@
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         }
       ],
-      "failed_reviews": 2,
+      "failed_reviews": 3,
       "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "A goal that moves a little every tick makes the route search almost every tick, and the walker stands",
-          "item": "WP7.1",
-          "different": "The earlier WP7.1 defect (Arrived given outside the arrival distance) is fixed. This is a new one that the fix brought in: once the walker reaches the end of a path whose goal moved within the tolerance, the route searches again, so a goal nudged every tick searches on most ticks, which the item says a move within the tolerance must not do.",
+          "name": "A goal moved within the tolerance past a shut nav gate is walked to straight through the gate, with no Nav gate step, and the walker stalls at the leaf",
+          "item": "WP7.5",
           "repeat": false
         }
       ]

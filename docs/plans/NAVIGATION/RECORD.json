@@ -335,7 +335,7 @@
         {
           "verdict": "fail",
           "commit": "df73a9481e89ba8d4fa1cef0fdc802012b10a323",
-          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review-2.md",
           "items": {
             "WP7.1": "fail",
             "WP7.2": "pass",
@@ -376,6 +376,50 @@
             "turns": 1
           },
           "at": "2026-12-11T15:48:46Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "c78c8c8a4d35feb0b64c4ffc16b3082c38ef8559",
+          "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "fail",
+            "WP7.6": "pass",
+            "WP7.7": "pass",
+            "WP7.8": "pass",
+            "WP7.9": "pass",
+            "WP7.10": "pass",
+            "WP7.11": "pass",
+            "WP7.12": "pass",
+            "WP7.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "A goal moved within the tolerance past a shut nav gate is walked to straight through the gate, with no Nav gate step, and the walker stalls at the leaf",
+              "item": "WP7.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails on WP7.5. The earlier WP7.1 defect is fixed: a goal that moves a little every tick now costs about one search per tolerance of drift, where it cost one a tick. But the fix brought in a new defect. The straight walk to a moved goal crosses a shut nav gate when the route's filter may open it. So the route never gives Nav gate, and a walker that should stop, open the door and go through instead presses against the shut leaf for good. On the code before this fix, the same case opened the gate and went through.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 100488,
+            "cached": 2365153,
+            "output": 22692,
+            "cost_usd": 1.730527,
+            "turns": 1
+          },
+          "at": "2026-12-11T16:22:29Z"
         }
       ],
       "authorised": {
