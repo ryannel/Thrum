@@ -26,7 +26,46 @@
   "work_packages": {
     "WP1": {
       "definitions": "733c0e15d9f7cf87b3be0fd2cb9fc4442d3c7073389f784a64477cca80bef228",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "751d9f03e9d6f619aa8a9e67ba6b3786f15549f0",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "fail",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "arrive circles its target forever under a turn limit",
+              "item": "WP1.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on one item. The herd and flock reproduce every retained digest bit for bit on the Mac (dev and release, straight, rewound and parallel), in Chrome and in the iPhone simulator, and the neighbour pass equals brute force. But WP1.2's `arrive` does not stop at its target under the speed, acceleration and turn-rate limits the item requires. A body that reaches the target moving even slightly across the line to it, or that brakes at exactly its stated deceleration, circles the target forever at speed. The test only passes because its fixture starts at rest, pointing straight at the target, with braking set below the limit.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 132429,
+            "cached": 3876506,
+            "output": 27408,
+            "cost_usd": 2.382573,
+            "turns": 1
+          },
+          "at": "2026-12-11T00:50:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 2 Must Fix findings.",

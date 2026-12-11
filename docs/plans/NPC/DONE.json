@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "SIM-3D:WP5"
       ],
@@ -29,8 +29,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
           "id": "WP1.2",
@@ -49,10 +49,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.2.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
           "id": "WP1.3",
@@ -80,8 +80,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.3.log; .orchestrate/evidence/NPC/WP1/herd-mac-metal.json; .orchestrate/evidence/NPC/WP1/notes.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
           "id": "WP1.4",
@@ -105,8 +105,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.4.log; .orchestrate/evidence/NPC/WP1/profile-check.json; .orchestrate/evidence/NPC/WP1/notes.md#wp14s-ask-as-the-builder-reads-it",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
           "id": "WP1.5",
@@ -134,8 +134,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.5.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
           "id": "WP1.6",
@@ -163,8 +163,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.6.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
         {
           "id": "WP1.7",
@@ -187,12 +187,19 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP1/WP1.7.log; .orchestrate/evidence/NPC/WP1/costs.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP1-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "arrive circles its target forever under a turn limit",
+          "item": "WP1.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP2",
