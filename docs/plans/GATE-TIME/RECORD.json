@@ -3632,7 +3632,7 @@
         {
           "verdict": "fail",
           "commit": "cb7d846eb77e1aa8b01ba3e95516526e8dbd44cb",
-          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review-3.md",
           "items": {
             "WP34.1": "pass",
             "WP34.2": "pass",
@@ -3662,6 +3662,33 @@
             "turns": 1
           },
           "at": "2026-12-11T19:58:55Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "c56fd11008bcd93920b46b82d296c10eb72f9820",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "items": {
+            "WP34.1": "pass",
+            "WP34.2": "pass",
+            "WP34.3": "pass"
+          },
+          "summary": "PASS. Review 2's Must Fix is resolved. Each owner now gets a freshly named output folder (`target-<hex>`), so a stale link no longer leads into the cache. That covers both a cleared-then-recreated module and a moved worktree, and I reproduced both routes against this commit. The suite passes with real Cargo (13 tests). Run 11's takeover `Compiling` list holds only path packages and packages that depend on them (62 of 62 by my own classifier), so renaming the folder did not cost the registry reuse.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 74674,
+            "cached": 932966,
+            "output": 12270,
+            "cost_usd": 1.029249,
+            "turns": 1
+          },
+          "at": "2026-12-11T22:46:31Z"
         }
       ],
       "authorised": {
@@ -3725,7 +3752,14 @@
           },
           "at": "2026-12-11T16:57:35Z"
         }
-      ]
+      ],
+      "done": {
+        "by": "review",
+        "commit": "c56fd11008bcd93920b46b82d296c10eb72f9820",
+        "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+        "checked": "5558568fe26a3c3f49543bddd0eb7d8a4d7f237a",
+        "at": "2026-12-11T22:46:31Z"
+      }
     },
     "WP35": {
       "definitions": "461d579cb885c10843ea0e4930123291c0a8813ce84e88d5648f136a813edf63",

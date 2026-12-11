@@ -1534,7 +1534,7 @@
     {
       "id": "WP34",
       "name": "A builder run reuses its module's build cache, and each module's build output stays under a fixed size",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As safe as building in a fresh checkout: no proof may pass or fail differently because the cache was warm. Speed and disk are tripwire records, with no invented budget.",
       "items": [
         {
@@ -1564,21 +1564,14 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP34/record.md (\"Third build, after review 2\"): the stale-link fix at fafb88b9f (stale-links.md: StaleLinkTest clear-then-attach and moved-worktree cases, failing on the reviewed helper in stale-link-negative-control-old-helper.log, passing in WP34-suite-r3.log); run 11 (run11-second-worktree-takeover-check.log), a takeover with ./dev check exit 0 whose Compiling list is 62 packages with 0 failures (run11-compiling-vs-metadata.log); runs 1, 7 and the outputs, report, release and reviewer-checkout logs as before",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md"
         }
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
-      "diagnosed_for_planner_finding": true,
-      "findings": [
-        {
-          "name": "A cleared module's cache revives a stale worktree's link",
-          "item": "WP34.3",
-          "repeat": false
-        }
-      ]
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP5",
