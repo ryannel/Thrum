@@ -11,6 +11,7 @@ Work in the order below and preserve the engine behaviour each test asserts.
 - Assumption: the targeted merge rule covers script suites. A merge runs the suites that read its changed inputs. Main runs them all each hour.
 - Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main, as for any other missed edge.
 - Assumption: the merge cache may keep one whole test build, about 14 GB, above the 30 GB free-space floor.
+- Assumption: a module's build cache is capped at 24 GiB and removed after 48 hours unused. WP34 records the measured working set, and the owner or lead may change either number.
 
 ## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -122,6 +123,15 @@ and follow the core-only and shared sea edits through the ordinary builder workf
 ## WP33 Repeat failures reach their owners with evidence and the queue cost is measured
 
 Route confirmed incidents through the lead. Use the existing archives for the four-day follow-up.
+
+## WP34 A builder run reuses its module's build cache, and each module's build output stays under a fixed size
+
+Build first. Read [the design](DESIGN.md#module-build-cache-for-builder-checkouts): the link, the one owner and
+the takeover rule are settled, and the helper's shape, the command's name and how a takeover clears
+workspace-package output are yours. `.gitignore` ignores `**/target/`, which does not match a link, and an
+untracked `target` would send every merge check of an attached checkout to the slow fallback. Set the
+`Build output:` line only after WP34.1 and WP34.2 pass, and tell the lead to fast-forward the main checkout.
+If a tool cannot work through a link, write the proposal in the log before choosing another route.
 
 ## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
 

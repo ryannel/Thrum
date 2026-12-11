@@ -1492,6 +1492,40 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP34",
+      "name": "A builder run reuses its module's build cache, and each module's build output stays under a fixed size",
+      "status": "not_started",
+      "quality_bar": "As safe as building in a fresh checkout: no proof may pass or fail differently because the cache was warm. Speed and disk are tripwire records, with no invented budget.",
+      "items": [
+        {
+          "id": "WP34.1",
+          "statement": "On a fixture workspace with one registry dependency, a build script that writes an input file's text into OUT_DIR and a crate that embeds CARGO_MANIFEST_DIR, checked out at two paths with different sources and the second's files older than the first's build, real Cargo shows six things. (1) A builder's turn in the first checkout attaches, and a second build there compiles nothing. (2) A builder's turn in the second checkout takes the cache over, and its test prints its own source value, its own OUT_DIR value and its own path, while Cargo compiles the registry dependency zero times. (3) The first checkout's `target` no longer leads to the cache, and a build there is correct. (4) While a Cargo build lock is held in the cache, and again while a process started from a file in it is running, the second checkout does not take over, builds correctly in its own `target/`, and the owner's output is unchanged. (5) With the variable unset, with ORCHESTRATE_ROLE review or plan, and in a checkout laid out as the merge cache's or a main-branch check's, `./dev` leaves `target/` plain and writes nothing under the root. (6) An attached checkout with no other change reads as clean to `git status --porcelain`. Guard: the suite runs in `./dev check` when its inputs change. It builds only toy crates, and only Cargo itself can show what Cargo treats as fresh.",
+          "check": "cd scripts && python3 -m unittest test_module_build_cache",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP34.2",
+          "statement": "With the cap, the idle period and the free-space floor set small for the fixture: a cache over its cap is brought under it at the next attach and at the next `./dev` start, by whole output folders, least recently used first; a module's cache unused past the idle period is removed when another module's checkout attaches; under the free-space floor, idle caches of other modules are removed oldest first; nothing is removed from a cache while a build lock is held in it or a process started from it is running; and each reclaim prints what it removed, the bytes kept and the free space. Guard: the same suite.",
+          "check": "cd scripts && python3 -m unittest test_module_build_cache",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP34.3",
+          "statement": "On this Mac with the `Build output:` line set, a builder's turn in one worktree passes `./dev check-all` with `target` a link to the module's cache, and the outputs `v1-game-proving`, `rules-check`, `sdk-rustdoc` and `wp28-fixture` are each made by their own command and land in the cache. A builder's turn of the same module in a second worktree at another path then takes over and passes `./dev check` for a change to one crate, with no registry or Git package on Cargo's `Compiling` lines. `THRUM_MERGE_VERIFY=1 ./dev check` from the attached worktree is admitted to the merge cache as it was before, and the main-branch check and merge checkouts hold plain target directories. The record gives the cache's size after both runs, the working set by output folder against the 24 GiB cap, what a reviewer's checkout of the module holds, and each run's build time and load. `CONTRIBUTING.md` says where the cache is, who attaches, what a new worktree reuses, the cap and idle removal, and how the lead turns it off or clears a module. Record: the two runs and their logs, in the evidence folder.",
+          "ask": "From the logs: is `target` a link in both worktrees, did each of the four named outputs land in the cache from its own command, and does the second run's `Compiling` list hold only workspace packages? Does the merge-verification log show the cache admitted, not a fallback caused by the link? Follow the guide's lines for reporting and clearing a module's cache: does each do what it says? Is there any path by which a checkout other than the owner can build into a module's cache?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The first 20 Rust landings after the GPU-free default meet the five-minute target",
       "status": "parked",

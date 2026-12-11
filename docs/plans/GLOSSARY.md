@@ -1286,3 +1286,14 @@ An offset on a craft added to the racing line's, so rivals on one line do not dr
 - **Source** — the racer's dogfood report of the third round.
 
 Proposed: the planner chose the name.
+
+### Module build cache
+
+One module's build output, kept outside every checkout and reused by that module's builder runs: a builder's
+`target` is a link to it, one checkout owns it at a time, and it has a size cap. Not the merge cache, which
+serves merge verification alone. Orchestrate's name for the root is build output. Defined in
+[GATE-TIME](GATE-TIME/DESIGN.md#module-build-cache-for-builder-checkouts).
+
+- **Source** — the owner's request of 11 December 2026 for "a shared build cache per module".
+
+Proposed: the planner chose the name.
