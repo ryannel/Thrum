@@ -49,8 +49,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP1/WP1.2.log; .orchestrate/evidence/NPC/WP1/review-probe-after-fix.txt; .orchestrate/evidence/NPC/WP1/notes.md#after-the-review",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP1-review.md"
         },
