@@ -3592,7 +3592,7 @@
       }
     },
     "WP34": {
-      "definitions": "307542f7577c0ee0aa27e4d6ee3166412ca68b8002e86f3a2d636c5dd9a76f4e",
+      "definitions": "86ba9b194d29eb7007b5888447491e25b601da0f5085c70f0d21bdf37d5cc52e",
       "reviews": [
         {
           "verdict": "fail",
@@ -3632,40 +3632,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fi",
-        "at": "2026-12-11T10:19:27Z"
-      },
-      "ready_for_review": {
-        "commit": "ba0c8bd433f40b96f328d77145185c942e4cde16",
-        "checked": "ba0c8bd433f40b96f328d77145185c942e4cde16",
-        "at": "2026-12-11T15:56:04Z",
-        "reused": [
-          "WP34.2"
-        ],
-        "host": "claude",
-        "model": "claude-opus-5-5",
-        "effort": "medium",
-        "observed": {
-          "model": "claude-opus-5-5"
-        },
-        "cli": "2.1.319 (Claude Code)",
-        "path": "headless",
-        "usage": {
-          "input": 174620,
-          "cached": 15693122,
-          "output": 48146,
-          "incomplete_turns": 2,
-          "turns": 4,
-          "cost_usd": 12.153652
-        },
-        "session_usage": {
-          "input": 174620,
-          "cached": 15693122,
-          "output": 48146,
-          "incomplete_turns": 2,
-          "turns": 4,
-          "cost_usd": 12.153652
-        }
+        "task": "Diagnose GATE-TIME WP34. Its last review found something only a planner can settle: Takeover Compiling list holds regist",
+        "at": "2026-12-11T16:15:11Z"
       }
     }
   },
@@ -3825,11 +3793,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-11T10:19:27Z"
+    },
+    {
+      "task": "Diagnose GATE-TIME WP34. Its last review found something only a planner can settle: Takeover Compiling list holds registry dependents of vendored wgpu crates (WP34.3): The item requires no registry package on the takeover run's Compiling lines, but wgpu and wgpu-core-deps-apple are registry packages that depend on wgpu-core and wgpu-hal, which Cargo.toml patches to path packages under vendor/. The design forbids passing any path package's output between checkouts, and Cargo rebuilds a dependent whenever its dependency is rebuilt, so no implementation that keeps the design can meet the line. Only a planner can restate it, for example: no registry or Git package except those that depend on a path package.. Its reviews, oldest first: .orchestrate/evidence/GATE-TIME/WP34-review.md. What failed in each review: review 1 (2026-12-11): Takeover Compiling list holds registry dependents of vendored wgpu crates (WP34.3), new. A plan you keep ends with `KEEP GATE-TIME WP34: ...`.",
+      "at": "2026-12-11T16:15:11Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-11T10:19:27Z"
+    "at": "2026-12-11T16:15:11Z"
   },
   "design_history": [
     {
