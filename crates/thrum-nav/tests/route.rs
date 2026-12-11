@@ -567,3 +567,44 @@ fn a_goal_moved_within_the_tolerance_behind_a_wall_searches_and_arrives_round_it
         "one search for the goal's own way"
     );
 }
+
+#[test]
+fn a_no_way_goal_nudged_within_the_tolerance_keeps_no_way_and_searches_no_more() {
+    let mut world = World::new();
+    world.mesh.set_route(
+        ID,
+        RouteRequest::to(room_goal(), ratio(1, 4)).with_tolerance(n(1)),
+    );
+    let mut ticks = 0;
+    while !matches!(world.tick(), Next::NoWay { .. }) {
+        ticks += 1;
+        assert!(ticks < 2_000, "never gave No way");
+    }
+    let served = world.served;
+    let nudge = ratio(1, 20);
+    for t in 0..100 {
+        // Back and forth along the room, never more than 0.5 m from where
+        // the search was for.
+        let dz = if (t / 10) % 2 == 0 { nudge } else { -nudge };
+        let goal = world.mesh.route(ID).expect("the route").request.goal
+            + Vector3::new(Number::ZERO, Number::ZERO, dz);
+        assert!(world.mesh.set_route_goal(ID, goal));
+        let next = world.tick();
+        assert!(matches!(next, Next::NoWay { .. }), "tick {t} gave {next:?}");
+    }
+    assert_eq!(
+        world.served, served,
+        "a nudge within the tolerance searched"
+    );
+    // A move past the tolerance asks again.
+    let goal = room_goal() + Vector3::new(Number::ZERO, Number::ZERO, n(2));
+    assert!(world.mesh.set_route_goal(ID, goal));
+    for _ in 0..5 {
+        world.tick();
+    }
+    assert_eq!(
+        world.served,
+        served + 1,
+        "a move past the tolerance did not search"
+    );
+}

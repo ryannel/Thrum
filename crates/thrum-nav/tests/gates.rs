@@ -12,7 +12,7 @@ use thrum_nav::{
     NavFilter, NavGate, NavLevel, NavMesh, NavPath, NavState, Next, NextCorner, PathOutcome,
     RouteRequest, TileBuilder,
 };
-use thrum_sim3d::FixedLevel;
+use thrum_sim3d::{FixedLevel, Vector3};
 
 use thrum_nav_fixtures::{
     levels::{n, ratio, walker},
@@ -305,4 +305,228 @@ fn an_open_gate_adds_no_corner() {
     let path = mesh.path(west, east, LIMIT).expect("a path");
     assert_eq!(path.corners.len(), 2, "{:?}", path.corners);
     let _: Number = n(0);
+}
+
+/// When the route's goal moves, within the tolerance, in a gate case.
+#[derive(Clone, Copy, Debug)]
+enum Move {
+    /// Once the walker has passed this x, on its way to the first goal.
+    Passing(Number),
+    /// Once the route has given Arrived at the first goal.
+    AfterArrived,
+}
+
+/// What a walker did after its goal moved within the tolerance past a gate.
+#[derive(Debug, Default)]
+struct Moved {
+    gate_steps: u32,
+    gate_early: u32,
+    crossed_shut: u32,
+    stuck: u32,
+    arrived: bool,
+}
+
+/// Walk a character under a filter that may open gates to `near`, move its
+/// goal to `far` within the tolerance, and give it Nav gate's rule: open
+/// the gate after five ticks of Nav gate. With `leaf`, the shut gate's leaf
+/// stands as a solid box the walker cannot pass. With `shut_at`, the gate
+/// starts open and shuts once the walker passes that x after the move.
+#[allow(clippy::too_many_arguments)]
+fn goal_moved_past_a_gate(
+    gate: &NavGate,
+    third: bool,
+    leaf: bool,
+    start: Vector3,
+    near: Vector3,
+    far: Vector3,
+    tolerance: Number,
+    when: Move,
+    shut_at: Option<Number>,
+) -> Moved {
+    let mut gates = room_gates();
+    if !gates.iter().any(|g| g.id == gate.id) {
+        gates.push(*gate);
+    }
+    let mut pieces = thrum_nav_fixtures::routes::gate_room_pieces(false, third);
+    let open_level = FixedLevel::assemble(&pieces);
+    if leaf {
+        pieces.push(thrum_nav_fixtures::routes::leaf_of(gate, Vector3::ZERO));
+    }
+    let shut_level = FixedLevel::assemble(&pieces);
+    let mut mesh = mesh(&open_level, &gates);
+    mesh.set_gate_open(gate.id, shut_at.is_some());
+    let agent = walker();
+    let id = StableId(7);
+    let mut foot = start;
+    mesh.set_route(
+        id,
+        RouteRequest::to(near, ratio(1, 4))
+            .with_tolerance(tolerance)
+            .with_filter(NavFilter::new().opens_gates(n(5))),
+    );
+    let face = gate.center.x - gate.size.x / n(2);
+    let stride = n(1) / n(5);
+    let mut out = Moved::default();
+    let mut moved = false;
+    let mut shut_done = shut_at.is_none();
+    for _ in 0..3_000 {
+        mesh.route_pass(&|_| Some(foot), 10_000, |jobs, run| {
+            jobs.iter_mut().for_each(run);
+        });
+        let next = mesh.next_step(id).expect("a route");
+        let trigger = match when {
+            Move::Passing(x) => foot.x > x,
+            Move::AfterArrived => next == Next::Arrived,
+        };
+        if !moved && trigger {
+            assert!(
+                mesh.set_route_goal(id, far),
+                "the move is within the tolerance"
+            );
+            moved = true;
+            continue;
+        }
+        if moved && !shut_done && shut_at.is_some_and(|x| foot.x > x) {
+            mesh.set_gate_open(gate.id, false);
+            shut_done = true;
+            continue;
+        }
+        let open = mesh.state().gate(gate.id).is_some_and(|g| g.open);
+        match next {
+            Next::Gate { gate: named, stop } => {
+                assert_eq!(named, gate.id);
+                assert!(!open, "Nav gate for an open gate");
+                if flat(foot, stop) > agent.radius {
+                    out.gate_early += 1;
+                }
+                out.gate_steps += 1;
+                if out.gate_steps == 5 {
+                    // The game's rule opens the gate, and its leaf swings away.
+                    mesh.set_gate_open(gate.id, true);
+                }
+            }
+            Next::Corner { at, .. } => {
+                let level = if open { &open_level } else { &shut_level };
+                let before = foot;
+                foot = step_toward(level, &agent, agent.layers, foot, at, stride);
+                if !open && before.x < face && foot.x >= face {
+                    out.crossed_shut += 1;
+                }
+                if moved && flat(before, foot) < ratio(1, 100) {
+                    out.stuck += 1;
+                }
+            }
+            Next::Arrived if moved => {
+                out.arrived = true;
+                break;
+            }
+            Next::Arrived | Next::Searching => {}
+            other @ Next::NoWay { .. } => panic!("unexpected step {other:?}"),
+        }
+    }
+    out
+}
+
+fn flat(a: Vector3, b: Vector3) -> Number {
+    let (dx, dz) = (a.x - b.x, a.z - b.z);
+    (dx * dx + dz * dz).sqrt()
+}
+
+fn assert_stops_then_goes_through(case: &str, out: &Moved) {
+    assert!(out.gate_steps >= 5, "{case}: never given Nav gate: {out:?}");
+    assert_eq!(
+        out.gate_early, 0,
+        "{case}: Nav gate before the stop: {out:?}"
+    );
+    assert_eq!(
+        out.crossed_shut, 0,
+        "{case}: walked through the shut gate: {out:?}"
+    );
+    assert!(out.stuck <= 2, "{case}: stood against the gate: {out:?}");
+    assert!(
+        out.arrived,
+        "{case}: never arrived beyond the gate: {out:?}"
+    );
+}
+
+#[test]
+fn a_goal_moved_within_the_tolerance_past_a_shut_gate_still_stops_at_it() {
+    let door = room_gates()[0];
+    let thin = thrum_nav_fixtures::routes::thin_gate();
+    let at = |x: Number, z: Number| Vector3::new(x, Number::ZERO, z);
+    for when in [Move::Passing(n(14)), Move::AfterArrived] {
+        // The open-filter door, its goal moved 5 m within a 6 m tolerance.
+        let out = goal_moved_past_a_gate(
+            &door,
+            false,
+            false,
+            at(n(8), n(6)),
+            at(n(18), n(6)),
+            at(n(23), n(6)),
+            n(6),
+            when,
+            None,
+        );
+        assert_stops_then_goes_through(&format!("door {when:?}"), &out);
+        // The thin gate with its leaf standing, its goal moved 1.8 m from
+        // just in front of the doorway to just beyond, within 2 m.
+        let out = goal_moved_past_a_gate(
+            &thin,
+            true,
+            true,
+            at(n(8), n(27)),
+            at(ratio(96, 5), n(27)),
+            at(n(21), n(27)),
+            n(2),
+            when,
+            None,
+        );
+        assert_stops_then_goes_through(&format!("thin {when:?}"), &out);
+    }
+    // Goals nudged across the door at angles and from both sides.
+    for (start, near, far) in [
+        (
+            at(n(8), n(10)),
+            at(n(17), n(5) + ratio(1, 2)),
+            at(n(24), n(7)),
+        ),
+        (
+            at(n(40), n(4)),
+            at(n(23), n(6)),
+            at(n(18), n(6) + ratio(1, 2)),
+        ),
+    ] {
+        let out = goal_moved_past_a_gate(
+            &door,
+            false,
+            false,
+            start,
+            near,
+            far,
+            n(8),
+            Move::AfterArrived,
+            None,
+        );
+        assert_stops_then_goes_through(&format!("door {near:?} to {far:?}"), &out);
+    }
+}
+
+#[test]
+fn a_gate_that_shuts_on_the_straight_way_to_a_moved_goal_is_stopped_at() {
+    let door = room_gates()[0];
+    let at = |x: Number, z: Number| Vector3::new(x, Number::ZERO, z);
+    // The door is open when the goal moves past it, so the walker heads
+    // straight for the moved goal; the door shuts before it gets there.
+    let out = goal_moved_past_a_gate(
+        &door,
+        false,
+        false,
+        at(n(8), n(6)),
+        at(n(18), n(6)),
+        at(n(23), n(6)),
+        n(6),
+        Move::Passing(n(14)),
+        Some(n(16)),
+    );
+    assert_stops_then_goes_through("door shut on the way", &out);
 }

@@ -639,10 +639,11 @@ impl NavMesh {
     }
 
     /// The nearest point of a route's goal, where a walker at `from` can go
-    /// straight to it under the route's filter.
+    /// straight to it under the route's filter without passing a shut nav
+    /// gate, which a route must stop at and give Nav gate for.
     fn straight_to_goal(&self, from: Vector3, request: &RouteRequest) -> Option<Vector3> {
         let goal = self.nearest_point(request.goal)?.at;
-        self.straight_walk_filtered(from, goal, &request.filter)
+        self.straight_walk_unstopped(from, goal, &request.filter)
             .then_some(goal)
     }
 
@@ -687,7 +688,12 @@ impl NavMesh {
                 .corners
                 .last()
                 .is_some_and(|end| flat(*end, request.goal) > request.arrival);
+        // A finished search that found no way keeps its answer while the
+        // goal stays within the tolerance of the goal it searched for:
+        // the goal is still in ground the character cannot reach.
+        let no_way_held = held.outcome == PathOutcome::NoWay;
         if end_misses_goal
+            && !no_way_held
             && progress >= last
             && direct.is_none()
             && held
@@ -809,7 +815,9 @@ impl NavMesh {
                         // has not arrived at the goal as it is now, and a
                         // finished search has not been asked about it, so it
                         // asks for the goal's own path.
-                        _ if goal_moved => (Next::Searching, progress, passed, true),
+                        _ if goal_moved && !no_way_held => {
+                            (Next::Searching, progress, passed, true)
+                        }
                         PathOutcome::Complete => {
                             // The goal's own path: its last corner is the
                             // goal's nearest point, the goal itself when the

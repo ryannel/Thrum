@@ -165,6 +165,17 @@ impl NavMesh {
         }
     }
 
+    /// Whether stepping from one polygon to the next enters the ground of a
+    /// nav gate that is shut.
+    fn enters_shut_gate(&self, from: PolyRef, to: PolyRef) -> bool {
+        match self.tags(to).1 {
+            Some(gate) if self.tags(from).1 != Some(gate) => {
+                self.state().gate(gate).is_some_and(|state| !state.open)
+            }
+            _ => false,
+        }
+    }
+
     /// The closest point on the mesh no further than the nav agent's height
     /// above or below the position, nor further than that across the ground.
     pub fn nearest_point(&self, position: Vector3) -> Option<NavPoint> {
@@ -778,6 +789,29 @@ impl NavMesh {
     /// Whether a walker can go straight between two positions' nearest
     /// points without leaving the mesh or crossing what the filter refuses.
     pub fn straight_walk_filtered(&self, a: Vector3, b: Vector3, filter: &NavFilter) -> bool {
+        self.straight_walk_with(a, b, filter, false)
+    }
+
+    /// Whether a walker can go straight between two positions' nearest
+    /// points under the filter without entering the ground of a shut nav
+    /// gate: a gate the filter may open still has to be stopped at, so a
+    /// straight walk never passes it.
+    pub(crate) fn straight_walk_unstopped(
+        &self,
+        a: Vector3,
+        b: Vector3,
+        filter: &NavFilter,
+    ) -> bool {
+        self.straight_walk_with(a, b, filter, true)
+    }
+
+    fn straight_walk_with(
+        &self,
+        a: Vector3,
+        b: Vector3,
+        filter: &NavFilter,
+        stop_at_shut: bool,
+    ) -> bool {
         let (Some(from), Some(to)) = (self.nearest_point(a), self.nearest_point(b)) else {
             return false;
         };
@@ -797,7 +831,10 @@ impl NavMesh {
                 }
             }
             self.neighbors(poly, |next, _, _| {
-                if seen.contains(&next) || self.admits(filter, poly, next).is_none() {
+                if seen.contains(&next)
+                    || self.admits(filter, poly, next).is_none()
+                    || (stop_at_shut && self.enters_shut_gate(poly, next))
+                {
                     return;
                 }
                 if let Some([s0, s1]) = self.interval(next, a, b, eps)
