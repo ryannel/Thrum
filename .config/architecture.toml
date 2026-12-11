@@ -306,7 +306,7 @@ allowed_workspace_dependencies = ["thrum-cli"]
 manifest = "examples/v1-game/Cargo.toml"
 # thrum-asset-gpu draws cooked products (a mapped store natively, a fetched generation on wasm32); thrum-cook and thrum-river-model
 # are dev-dependencies only, for the in-game tests, bench and offline river preparation.
-allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-cook", "thrum-core", "thrum-render", "thrum-ui", "thrum-cloud-model", "thrum-clouds", "thrum-test-support", "thrum-fixtures", "thrum-water", "thrum-rain-model", "thrum-river-model", "thrum-sea-model", "thrum-water-model", "thrum-sim3d", "thrum-nav", "thrum-nav-overlay", "valley-walk-3d"]
+allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-cook", "thrum-core", "thrum-render", "thrum-ui", "thrum-cloud-model", "thrum-clouds", "thrum-test-support", "thrum-fixtures", "thrum-water", "thrum-rain-model", "thrum-river-model", "thrum-sea-model", "thrum-water-model", "thrum-sim3d", "thrum-nav", "thrum-nav-overlay", "thrum-npc", "valley-walk-3d"]
 implicit_dependencies = { wasm-bindgen-futures = "async wasm_bindgen export expansion calls wasm_bindgen_futures" }
 
 [packages.thrum-starter]

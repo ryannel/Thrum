@@ -18,6 +18,15 @@ the stray arrives at 2067 and the keeper at 2124. `routes-above` and `routes-mar
 at THRUM_NAVIGATION_FROM=700 (both walkers by the marsh); `routes-gate-low` at 1400 (the keeper at the shut gate)
 and 1440 (the gate open); `routes-goal` at 1665 and 1720 (either side of the goal's move) and 2200 (both arrived).
 The realtime take is `routes-walk-start` from 100 and `routes-walk-finish` from 1350.
+
+With --wildlife it writes the views of NPC WP3's wildlife selection (THRUM_WILDLIFE=1) instead: 32 animals set
+off from the top of the stand at tick 90, the log falls across their way near 594, the front of the herd reaches
+the bank near 1800 and the herd stands spread along it from about 3700, while 56 birds circle above the stand.
+Fixed views, with THRUM_WILDLIFE_FROM: `herd-ridge` at 700 (the herd in the stand below the ridge), `herd-above`
+at 1500 (strung across the valley past the log), `herd-walking-height` at 1700 (coming through the posts
+towards the eye), `herd-bank` at 3700 (standing along the bank), and `flock-floor` and `flock-ridge` at 600. The
+realtime take is `herd-walk-start` from 0, `herd-walk-mid` from 1200 and `herd-walk-finish` from 2400, and
+`flock-circle` from 600.
 """
 
 import argparse
@@ -34,6 +43,7 @@ START_END = 1320  # the first part's ticks: set-off at 120, the gate closes near
 FINISH_END = 120 + 2300 - FINISH  # the second part's ticks, to a moment after arrival
 ROUTES_START_END = 1400  # route selection, from tick 100: set-off, the marsh, up to the keeper at the gate
 ROUTES_FINISH_END = 900  # from tick 1350: the gate, the goal's move and both arrivals
+WILDLIFE_PART = 1320  # each realtime part of the wildlife crossing, under the route frame cap
 
 
 def ground_height(folder, x, z):
@@ -71,6 +81,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--extent", type=int, nargs=2, default=[1280, 720])
     parser.add_argument("--routes", action="store_true", help="the route selection's views (WP7)")
+    parser.add_argument("--wildlife", action="store_true", help="the wildlife selection's views (NPC WP3)")
     args = parser.parse_args()
     saved = json.loads((args.binding / "open-bank.json").read_text())
     publication = dict(cooked_root=saved["cooked_root"], cooked_generation=saved["cooked_generation"])
@@ -95,6 +106,25 @@ def main():
             "routes-walk-start": (*wide, ROUTES_START_END, ROUTES_START_END // 2),
             "routes-walk-finish": ((16.0, g(16.0, -22.0) + 32.0, -6.0), (18.0, g(18.0, -25.0), -25.0),
                                    ROUTES_FINISH_END, ROUTES_FINISH_END // 2),
+        }
+    if args.wildlife:
+        g = lambda x, z: ground_height(args.binding, x, z)
+        ridge_eye = (40.0, g(40.0, 17.0) + 3.0, 17.0)
+        views = {
+            "herd-ridge": (ridge_eye, (18.0, g(18.0, 10.0), 10.0), 60, 20),
+            "herd-above": ((8.0, g(8.0, 30.0) + 45.0, 30.0), (6.0, g(6.0, 6.0), 6.0), 60, 20),
+            "herd-walking-height": ((-6.0, g(-6.0, 12.0) + 1.7, 12.0), (6.0, g(6.0, 8.0) + 0.5, 8.0), 60, 20),
+            "herd-bank": ((4.0, g(4.0, 12.0) + 14.0, 12.0), (-8.0, g(-8.0, 0.0), 0.0), 60, 20),
+            "flock-floor": ((4.0, g(4.0, 2.0) + 1.7, 2.0), (22.0, g(22.0, 8.0) + 14.0, 8.0), 60, 20),
+            "flock-ridge": (ridge_eye, (20.0, g(20.0, 8.0) + 10.0, 8.0), 60, 20),
+            "herd-walk-start": ((34.0, g(34.0, 24.0) + 14.0, 24.0), (21.0, g(21.0, 11.0), 11.0),
+                                WILDLIFE_PART, WILDLIFE_PART // 2),
+            "herd-walk-mid": ((13.0, g(13.0, 22.0) + 14.0, 22.0), (4.0, g(4.0, 8.0), 8.0),
+                              WILDLIFE_PART, WILDLIFE_PART // 2),
+            "herd-walk-finish": ((6.0, g(6.0, 16.0) + 14.0, 16.0), (-6.0, g(-6.0, 2.0), 2.0),
+                                 WILDLIFE_PART, WILDLIFE_PART // 2),
+            "flock-circle": ((40.0, g(40.0, 17.0) + 3.0, 17.0), (20.0, g(20.0, 8.0) + 10.0, 8.0),
+                             WILDLIFE_PART, WILDLIFE_PART // 2),
         }
     binding = args.output / "binding"
     binding.mkdir(parents=True, exist_ok=True)

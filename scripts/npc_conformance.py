@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reproduce the reference herd and flock's, or the reference crowd's, retained digests on a target,
-and record or check the neighbour pass's, steering's and avoidance's costs on the Mac."""
+and record or check the neighbour pass's, steering's and avoidance's costs on the Mac, or the valley
+herd's cost in the proving ground's wildlife selection (WP3)."""
 
 import argparse
 import hashlib
@@ -211,13 +212,45 @@ def sim2d_crowd_tick():
                        "the neighbour pass over an index built beforehand, or the steering from gathered lists."}
 
 
+def build_wildlife_cost():
+    """The proving ground's wildlife cost run (NPC WP3.4), in release."""
+    args = [*CARGO, "build", "--locked", "--offline", "--release", "-p", "v1-game", "--example", "wildlife_cost"]
+    subprocess.run(args, cwd=ROOT, env=cargo_environment(), check=True, stdout=sys.stderr)
+    return ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release/examples/wildlife_cost"
+
+
+# WP3's passes timed for a crossing tick, and the counts each run gives.
+WILDLIFE_PASSES = ("paths", "neighbours", "steering", "avoidance")
+WILDLIFE_COUNTS = ("neighbours_read", "edges_read", "paths_asked", "next_corner_questions")
+
+
+def check_wildlife_rows(label, report):
+    """WP3's rows: each pass's time for a crossing tick, and the counts, from a whole crossing."""
+    if not isinstance(report, dict):
+        raise ValueError(f"{label}: missing the wildlife report")
+    for name in ("ticks", "herd", "birds"):
+        if not (isinstance(report.get(name), int) and report[name] > 0):
+            raise ValueError(f"{label}: missing {name}")
+    passes = {row.get("pass"): row for row in report.get("rows", [])}
+    for name in WILDLIFE_PASSES:
+        times = (passes.get(name) or {}).get("ms") or {}
+        if not all(isinstance(times.get(k), (int, float)) for k in ("mean", "p50", "p95", "max")):
+            raise ValueError(f"{label}: missing the {name} row")
+    counts = report.get("counts") or {}
+    for name in WILDLIFE_COUNTS:
+        count = counts.get(name) or {}
+        if not (isinstance(count.get("total"), int) and count["total"] > 0) or not isinstance(
+                (count.get("per_tick") or {}).get("mean"), (int, float)):
+            raise ValueError(f"{label}: missing the {name} count")
+
+
 def performance_cores():
     return int(command(["sysctl", "-n", "hw.perflevel0.logicalcpu"]).strip())
 
 
 def measure(output, work_package="WP1"):
     cores = performance_cores()
-    artifact = build("mac-metal", "release", costs=True)
+    artifact = build_wildlife_cost() if work_package == "WP3" else build("mac-metal", "release", costs=True)
     rows_argument = [] if work_package == "WP1" else ["avoidance"]
     environment = dict(os.environ, RAYON_NUM_THREADS=str(cores))
     record_runs = []
@@ -227,7 +260,8 @@ def measure(output, work_package="WP1"):
             time.sleep(15)
         source = identity()
         load_before = list(os.getloadavg())
-        measured = json.loads(subprocess.check_output([artifact, *rows_argument], cwd=ROOT, env=environment,
+        arguments = [] if work_package == "WP3" else rows_argument
+        measured = json.loads(subprocess.check_output([artifact, *arguments], cwd=ROOT, env=environment,
                                                       text=True))
         load_after = list(os.getloadavg())
         record_runs.append({"repeat": repeat, "profile": "release", "commit": source["commit"],
@@ -246,6 +280,10 @@ def measure(output, work_package="WP1"):
                           "all": "the engine's query-row dispatch: up to seven persistent workers and the caller, "
                                  "with the Rayon pool set to the performance cores"},
               "runs": record_runs}
+    if work_package == "WP3":
+        record["workers"] = {"one": "the wildlife selection's serial executor on the world lane"}
+        record["crossing_scope"] = ("HerdPlan::crossing and FlockPlan::circling over the navigation crop, every "
+                                    "tick from the start until the herd has stood along the bank")
     if work_package == "WP2":
         record["density_scope"] = ("opposing groups through one doorway two bodies wide; a locked row is a finding "
                                    "for the design's mechanism 7, not a failure")
@@ -310,6 +348,9 @@ def check_costs(record):
         if record.get("work_package", "WP1") == "WP2":
             check_avoidance_rows(label, run.get("rows", []))
             continue
+        if record.get("work_package", "WP1") == "WP3":
+            check_wildlife_rows(label, run.get("rows"))
+            continue
         if record.get("work_package", "WP1") != "WP1":
             raise ValueError(f"no cost rows are defined for {record['work_package']}")
         keys = {(row.get("kind"), row.get("level"), row.get("workers")) for row in run.get("rows", [])}
@@ -355,8 +396,9 @@ def main():
     mode = costs.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="measure and write the record here")
     mode.add_argument("--check", type=Path, help="check a retained record")
-    costs.add_argument("--work-package", default="WP1", choices=("WP1", "WP2"),
-                       help="the rows to measure: WP1's neighbour pass and steering, or WP2's avoidance")
+    costs.add_argument("--work-package", default="WP1", choices=("WP1", "WP2", "WP3"),
+                       help="the rows to measure: WP1's neighbour pass and steering, WP2's avoidance, "
+                            "or WP3's valley herd")
     args = parser.parse_args()
     try:
         if args.command in RETAINED:

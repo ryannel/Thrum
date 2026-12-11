@@ -50,6 +50,7 @@ pub use interface_text::InterfaceText;
 pub mod lent;
 pub mod navigation;
 mod rain;
+pub mod wildlife;
 pub use rain::{
     FOREST_CLASS, FOREST_DRYING_FLUX, FOREST_RAIN_FLUX, ForestRain, RainSelection, RainValleyError,
     VALLEY_PRODUCT_REVISIONS, prepare_rain_cooked_valley,

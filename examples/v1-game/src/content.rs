@@ -783,6 +783,22 @@ fn attach_selected(
             contributions.push(Box::new(overlay));
             forest.walked = false;
         }
+        if launch_value("THRUM_WILDLIFE").as_deref() == Ok("1") {
+            // THRUM_WILDLIFE_FROM opens the crossing that many ticks on, for a held still or a later take.
+            let from = match launch_value("THRUM_WILDLIFE_FROM") {
+                Ok(ticks) => ticks
+                    .parse::<u64>()
+                    .map_err(|e| format!("THRUM_WILDLIFE_FROM: {e}"))?,
+                Err(_) => 0,
+            };
+            let (wildlife, overlay) =
+                crate::wildlife::prepare(&valley, from).map_err(|e| e.to_string())?;
+            host.world_mut()
+                .attach_wildlife(wildlife)
+                .map_err(|e| e.to_string())?;
+            contributions.push(Box::new(overlay));
+            forest.walked = false;
+        }
         if let Ok(fauna_store) = launch_value("THRUM_FAUNA_STORE") {
             let fauna_assets = attach_forest_fauna(host, &valley, &fauna_store)?;
             forest.fauna_stats = Some(fauna_assets.stats());

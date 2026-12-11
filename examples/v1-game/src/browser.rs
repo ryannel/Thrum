@@ -121,6 +121,9 @@ pub struct BrowserGame {
     /// Whether the forest valley attaches with the navigation selection, and
     /// how many ticks into the walk it opens.
     navigation: Option<u32>,
+    /// Whether the forest valley attaches with NPC WP3's wildlife selection,
+    /// and how many ticks on its crossing opens.
+    wildlife: Option<u32>,
     vegetation_water: Option<Arc<Mutex<thrum_water::WaterReport>>>,
     vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
     #[cfg(feature = "proving")]
@@ -621,6 +624,7 @@ async fn create_game_with_content(
         #[cfg(not(feature = "proving"))]
         cooked: None,
         navigation: None,
+        wildlife: None,
         vegetation_water: None,
         vegetation_wind: None,
         #[cfg(feature = "proving")]
@@ -981,6 +985,13 @@ impl BrowserGame {
     /// on the world lane, run `from` ticks on, and the navigation overlay in the scene.
     pub fn set_navigation(&mut self, on: bool, from: u32) {
         self.navigation = on.then_some(from);
+    }
+
+    /// Attach the next forest valley with NPC WP3's wildlife selection: the
+    /// herd and the flock on the world lane, run `from` ticks on, drawn
+    /// through the navigation overlay.
+    pub fn set_wildlife(&mut self, on: bool, from: u32) {
+        self.wildlife = on.then_some(from);
     }
 
     /// Commit authority without a draw in the forest's proving take.
@@ -1563,6 +1574,17 @@ impl BrowserGame {
                 .shell
                 .world_mut()
                 .attach_nav_walk(walk)
+                .map_err(js_error)?;
+            contributions.push(Box::new(overlay));
+            forest.walked = false;
+        }
+        if let Some(from) = self.wildlife {
+            let (wildlife, overlay) =
+                crate::wildlife::prepare(&valley, u64::from(from)).map_err(js_error)?;
+            self.page
+                .shell
+                .world_mut()
+                .attach_wildlife(wildlife)
                 .map_err(js_error)?;
             contributions.push(Box::new(overlay));
             forest.walked = false;

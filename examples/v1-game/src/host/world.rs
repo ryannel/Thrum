@@ -345,6 +345,20 @@ impl GameWorld {
         driver.world.game_mut().nav_walk = Some(walk);
         Ok(())
     }
+
+    /// Run NPC WP3's herd and flock on the world lane, one tick a world tick.
+    pub(crate) fn attach_wildlife(
+        &mut self,
+        wildlife: crate::wildlife::WildlifeDriver,
+    ) -> Result<(), crate::navigation::NavValleyError> {
+        let driver = self.0.inline_lifecycle().map_err(|_| {
+            crate::navigation::NavValleyError::from(
+                "the wildlife selection must be attached before the world lane starts",
+            )
+        })?;
+        driver.world.game_mut().wildlife = Some(wildlife);
+        Ok(())
+    }
 }
 
 /// The game body stays here; scheduling and the fixed clock belong to core.
@@ -370,6 +384,7 @@ pub(super) struct GameRules {
     rain: Option<crate::rain::ValleyRain>,
     fauna_feed: Option<crate::fauna::FaunaFeed>,
     nav_walk: Option<crate::navigation::NavWalkDriver>,
+    wildlife: Option<crate::wildlife::WildlifeDriver>,
     fauna_scenario: Option<crate::fauna::FaunaScenario>,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     menu: Option<crate::interface_menu::MenuView>,
@@ -471,6 +486,7 @@ impl WorldDriver {
             rain: None,
             fauna_feed: None,
             nav_walk: None,
+            wildlife: None,
             fauna_scenario: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             menu: None,
@@ -757,6 +773,9 @@ impl WorldGame for GameRules {
             })?;
         if let Some(walk) = &mut self.nav_walk {
             walk.tick();
+        }
+        if let Some(wildlife) = &mut self.wildlife {
+            wildlife.tick();
         }
         if let Some(feed) = &self.fauna_feed
             && let Ok(page) = self.sim.published_page()

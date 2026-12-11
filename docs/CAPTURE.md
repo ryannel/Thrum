@@ -314,6 +314,16 @@ each walker a badge gives its route's next step: white walking to a corner, yell
 arrived, black searching, red no way. A post in the walker's colour marks its goal. `python3
 scripts/nav_valley_routes.py BINDING OUTPUT --routes` writes its views, and its docstring names the tick for each.
 
+### Wildlife selection
+
+NPC WP3's wildlife selection runs with `THRUM_SCENE=forest` and `THRUM_WILDLIFE=1` natively, or `--wildlife on`
+for `scripts/capture_v1_browser.mjs`: a herd of 32 crosses from the top of the stand below the ridge to the
+riverbank on NAVIGATION's routes, going round the log that falls across its way, and stands along the bank, while
+a flock of 56 circles above the stand. Both are drawn as stand-in solids through the navigation overlay, with the
+stand's posts and the log. `THRUM_WILDLIFE_FROM=TICKS` (`--wildlife-from TICKS` in Chrome) opens the crossing that
+many ticks on. `python3 scripts/nav_valley_routes.py BINDING OUTPUT --wildlife` writes its views, and its
+docstring names the tick for each.
+
 ## Artifacts and bounds
 
 `runtime.json` joins opportunities, requested/accepted controls, exact submission IDs, adjacent endpoint ticks,

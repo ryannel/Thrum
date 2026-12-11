@@ -1,0 +1,911 @@
+//! The herd: ground characters that each hold a NAVIGATION route, steer to
+//! the corner it gives with the flock terms beside it, and take avoidance's
+//! answer as the final word, against each other and against the mesh's
+//! boundary edges.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use thrum_core::{
+    StableId,
+    profile::{Digest, Number, StateEncode, Vector, random},
+    sim::Executor,
+};
+use thrum_nav::{Demand, Interest, NavMesh, Next, NoStore, RouteRequest, TileBuilder};
+use thrum_npc::{
+    AvoidCounts, AvoidRequest, AvoidSettings, AvoidancePass, Avoider, Edge, EdgeKind, EdgeSource,
+    GatherCounts, Group, Limits, NeighbourPass, Weighted, arrive, combine, keep_apart,
+    keep_together, match_heading, seek,
+};
+use thrum_sim3d::{Collider, ColliderIndex, FixedLevel, MoveScene, Shape, Vector3, move_shape};
+
+use super::{across, dt, flat, n, num};
+use crate::navigation::{NavValley, walker};
+
+/// Per-tick allowance of the route pass, in polygons the served searches visit.
+pub(super) const ROUTE_ALLOWANCE: u64 = 8_000;
+/// Per-tick allowance of tiles on demand, in admitted cost.
+const TILE_ALLOWANCE: u64 = 12_000;
+/// How near a route's goal, across the ground, counts as arrived.
+const ARRIVAL: f32 = 0.35;
+/// Least distance between two places on the bank: room for a third body between two standing.
+const PLACE_SPACING: f32 = 2.0;
+/// Least distance between two members where the herd starts.
+const START_SPACING: f32 = 1.5;
+/// Below this speed an arrived member stands.
+const STANDING_SPEED: f32 = 0.25;
+/// Below this speed a walking member counts as held up.
+const HELD_SPEED: f32 = 0.4;
+/// A member held up this many ticks in a row asks its route again: avoidance
+/// can push a body past a corner's reach, and the corner after it may lie
+/// beyond an obstacle.
+const HELD_TICKS: u16 = 45;
+/// Stable ids of the herd's members start here.
+const FIRST_ID: u64 = 8_001;
+
+/// A pass of the herd's tick, for a cost record's clock.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Phase {
+    /// Tiles on demand and the route pass: the path questions.
+    Paths,
+    /// The neighbour pass.
+    Neighbours,
+    /// Steering.
+    Steering,
+    /// Avoidance.
+    Avoidance,
+    /// The movement rule.
+    Walk,
+    /// The flock's tick.
+    Flock,
+    /// The tick is over.
+    Done,
+}
+
+/// Where the herd starts and goes, and how many.
+#[derive(Clone, Copy, Debug)]
+pub struct HerdPlan {
+    /// Members.
+    pub count: u32,
+    /// Middle of where the herd starts, across the ground.
+    pub start: [f32; 2],
+    /// How far from that middle members may start.
+    pub start_reach: f32,
+    /// The bank goal, at the water's edge, across the ground.
+    pub goal: [f32; 2],
+    /// The way from the water inland, across the ground, as a unit vector.
+    pub inland: [f32; 2],
+    /// Half the length of the bank the herd spreads along, either side of
+    /// the goal, and how far inland from the goal it spreads.
+    pub bank: [f32; 2],
+    /// The herd's rule drops the fallen log across the gate once a member is
+    /// this near its middle across the ground; none never drops it.
+    pub log_near: Option<f32>,
+    /// Ticks the herd stands before its routes are set.
+    pub set_off: u64,
+    /// The keyed random function's seed for starts, paces and weights.
+    pub seed: u64,
+}
+
+impl HerdPlan {
+    /// The proving ground's crossing: 32 animals from the ridge to the
+    /// riverbank. They start on the ridge's western slope, at the top of the
+    /// stand, where the mesh joins the slope to the valley; the crest itself
+    /// is too steep for the walker and its pockets are cut off.
+    #[must_use]
+    pub fn crossing() -> Self {
+        Self {
+            count: 32,
+            start: [29.0, 12.0],
+            start_reach: 6.0,
+            goal: crate::navigation::RIVERBANK,
+            inland: [1.0, 0.0],
+            bank: [12.0, 12.0],
+            log_near: Some(9.0),
+            set_off: 90,
+            seed: 0x4845_5244_0003,
+        }
+    }
+}
+
+/// A member's own pace and weights, drawn once.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Tuning {
+    speed: Number,
+    /// Route, keep apart, match heading, keep together.
+    weights: [Number; 4],
+}
+
+/// One member of the herd.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Animal {
+    /// The character.
+    pub id: StableId,
+    /// Where its feet stand.
+    pub foot: Vector3,
+    /// Its committed velocity across the ground.
+    pub velocity: Vector3,
+    /// The way it faces, across the ground.
+    pub facing: Vector3,
+    /// Its route's next step this tick, if it holds a route.
+    pub next: Option<Next>,
+    /// The place on the bank it was given, if it has one.
+    pub place: Option<Vector3>,
+    /// Whether it has come to rest at its place.
+    pub standing: bool,
+    /// What its route term steered to this tick: the corner its route gave,
+    /// or its place once arrived.
+    pub steered_to: Option<Vector3>,
+    /// The velocity steering wanted this tick, across the ground.
+    pub wanted: Vector3,
+    /// The velocity avoidance gave this tick, which the movement rule moved it by.
+    pub intent: Vector3,
+    /// Ticks in a row it has been held up while walking to a corner.
+    pub held: u16,
+    tuning: Tuning,
+}
+
+/// What one tick of the herd did, and what the run has seen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HerdCounts {
+    /// This tick's neighbour pass.
+    pub gather: GatherCounts,
+    /// This tick's avoidance.
+    pub avoid: AvoidCounts,
+    /// Edges NAVIGATION's boundary-edge query gave avoidance this tick.
+    pub edges_read: u64,
+    /// Boundary-edge questions asked this tick.
+    pub edge_questions: u64,
+    /// Searches the route pass served this tick.
+    pub paths_served: u64,
+    /// Of those, searches for a path gone stale.
+    pub stale_served: u64,
+    /// Next-step questions asked of routes this tick.
+    pub next_questions: u64,
+    /// Polygons this tick's searches visited.
+    pub polygons_visited: u64,
+    /// The tick the log fell, if it has.
+    pub log_fell: Option<u64>,
+    /// Stale searches served since the log fell.
+    pub stale_after_log: u64,
+    /// Routes asked again by members held up, over the run.
+    pub asked_again: u64,
+    /// Members held up on the bank that stood where they were, over the run.
+    pub stood_short: u64,
+}
+
+/// A place on the bank, checked against the mesh when first offered.
+#[derive(Clone, Copy, Debug)]
+struct Place {
+    at: Vector3,
+    /// How far along the bank from the goal, and how far inland.
+    along: Number,
+    depth: Number,
+    taken: bool,
+}
+
+/// The herd, its navigation mesh and its passes' scratch.
+pub struct Herd {
+    plan: HerdPlan,
+    mesh: NavMesh,
+    animals: Vec<Animal>,
+    places: Vec<Place>,
+    goal: Vector3,
+    along: Vector3,
+    log_closed: bool,
+    ticks: u64,
+    counts: HerdCounts,
+    colliders: Vec<Collider>,
+    members: Vec<(u32, Vector3)>,
+    index: ColliderIndex,
+    pass: NeighbourPass,
+    avoidance: AvoidancePass,
+    avoiders: Vec<Avoider>,
+    requests: Vec<AvoidRequest>,
+    heights: Vec<(u64, Number)>,
+}
+
+fn key(point: Vector) -> u64 {
+    (u64::from(point.x.to_bits()) << 32) | u64::from(point.y.to_bits())
+}
+
+fn plane(value: Vector3) -> Vector {
+    Vector {
+        x: value.x,
+        y: value.z,
+    }
+}
+
+/// NAVIGATION's boundary-edge query as avoidance's edge source, connected
+/// as boundary edges. The query wants a height, which avoidance's plane does
+/// not carry: each body's foot height is looked up by its place.
+pub struct NavEdges<'a> {
+    mesh: &'a NavMesh,
+    heights: &'a [(u64, Number)],
+    edges: AtomicU64,
+    questions: AtomicU64,
+}
+
+impl<'a> NavEdges<'a> {
+    /// The mesh's boundary edges, asked at the given bodies' heights.
+    #[must_use]
+    pub fn new(mesh: &'a NavMesh, heights: &'a [(u64, Number)]) -> Self {
+        Self {
+            mesh,
+            heights,
+            edges: AtomicU64::new(0),
+            questions: AtomicU64::new(0),
+        }
+    }
+
+    /// Edges given and questions asked so far.
+    #[must_use]
+    pub fn read(&self) -> (u64, u64) {
+        (
+            self.edges.load(Ordering::Relaxed),
+            self.questions.load(Ordering::Relaxed),
+        )
+    }
+}
+
+impl EdgeSource for NavEdges<'_> {
+    fn kind(&self) -> EdgeKind {
+        EdgeKind::Boundary
+    }
+
+    fn edges_near(&self, point: Vector, reach: Number, out: &mut Vec<Edge>) {
+        out.clear();
+        let Ok(at) = self.heights.binary_search_by_key(&key(point), |&(k, _)| k) else {
+            return;
+        };
+        let position = Vector3::new(point.x, self.heights[at].1, point.y);
+        let mut found = Vec::new();
+        self.mesh.boundary_edges(position, reach, &mut found);
+        self.questions.fetch_add(1, Ordering::Relaxed);
+        self.edges
+            .fetch_add(u64::try_from(found.len()).unwrap_or(0), Ordering::Relaxed);
+        out.extend(found.into_iter().map(|[a, b]| Edge {
+            a: plane(a),
+            b: plane(b),
+        }));
+    }
+}
+
+/// A point `reach` or less from `middle`, drawn by the keyed random function.
+fn scatter(seed: u64, entity: u128, attempt: u32, middle: Vector3, reach: f32) -> Vector3 {
+    let draw = |stream: u32| random(seed, 0, entity, attempt * 2 + stream) * n(2) - Number::ONE;
+    let (dx, dz) = (draw(0), draw(1));
+    Vector3::new(
+        middle.x + dx * num(reach),
+        middle.y,
+        middle.z + dz * num(reach),
+    )
+}
+
+fn body(foot: Vector3) -> (Shape, Number) {
+    let agent = walker();
+    let lift = agent.radius + Number::ONE / n(64);
+    let shape = Shape::Sphere {
+        center: foot + Vector3::new(Number::ZERO, lift, Number::ZERO),
+        radius: agent.radius,
+    };
+    (shape, lift)
+}
+
+fn anchor(shape: Shape) -> Vector3 {
+    match shape {
+        Shape::Sphere { center, .. } => center,
+        _ => Vector3::ZERO,
+    }
+}
+
+/// One tick of SIM-3D's kinematic move by `motion`, then down to the ground if the body left it.
+fn walk(level: &FixedLevel, foot: Vector3, motion: Vector3) -> Vector3 {
+    let agent = walker();
+    let (shape, lift) = body(foot);
+    let scene = MoveScene {
+        fixed: Some((level, agent.layers)),
+        indexes: &[],
+    };
+    let settings = agent.move_settings();
+    let Ok(moved) = move_shape(shape, motion, motion / dt(), scene, settings) else {
+        return foot;
+    };
+    let mut end = moved.end;
+    if moved.resting.floor.is_none() {
+        let fall = Vector3::new(Number::ZERO, -agent.step_height, Number::ZERO);
+        if let Ok(fallen) = move_shape(
+            shape.translated(end - anchor(shape)),
+            fall,
+            fall / dt(),
+            scene,
+            settings,
+        ) {
+            end = fallen.end;
+        }
+    }
+    end - Vector3::new(Number::ZERO, lift, Number::ZERO)
+}
+
+/// How far from the goal the bank's places may lie, and a little more.
+fn bank_reach(plan: &HerdPlan) -> Number {
+    num(plan.bank[0]).max(num(plan.bank[1])) + n(4)
+}
+
+/// A member's route to a place on the bank, or to the bank goal.
+fn request(goal: Vector3) -> RouteRequest {
+    RouteRequest::to(goal, num(ARRIVAL)).with_search_limit(65_536)
+}
+
+fn group() -> Group {
+    Group {
+        radius: n(5),
+        count: 8,
+    }
+}
+
+fn settings() -> AvoidSettings {
+    AvoidSettings::new(n(2), Number::ONE, dt()).expect("avoidance settings")
+}
+
+fn limits(tuning: Tuning) -> Limits {
+    Limits::new(tuning.speed, n(3), Number::ONE / n(2), dt()).expect("herd limits")
+}
+
+impl Herd {
+    /// The herd standing where the plan starts it, on the selection's mesh
+    /// with the log open, its tiles round the start built.
+    ///
+    /// # Panics
+    /// Panics if the plan's start has no room on the mesh, joined to the
+    /// bank, for every member a body and a half apart.
+    #[must_use]
+    pub fn new(valley: &NavValley, plan: HerdPlan) -> Self {
+        let agent = walker();
+        let level = valley.level(false);
+        let fixed = valley.fixed(false);
+        let on_ground = |p: [f32; 2]| {
+            let (x, z) = (num(p[0]), num(p[1]));
+            Vector3::new(x, super::ground(fixed, x, z).unwrap_or(Number::ZERO), z)
+        };
+        let start = on_ground(plan.start);
+        let goal = on_ground(plan.goal);
+        let mut mesh = NavMesh::new(agent);
+        // Build the tiles round the start before the first tick, so every
+        // member starts on the mesh.
+        // Build every tile between the start and the bank first, so each
+        // member starts where the mesh joins it to the bank.
+        let middle = (start + goal) / n(2);
+        let interests = [
+            Interest {
+                at: middle,
+                radius: across(start, goal) / n(2) + num(plan.start_reach) + n(8),
+            },
+            Interest {
+                at: start,
+                radius: num(plan.start_reach) + n(4),
+            },
+            Interest {
+                at: goal,
+                radius: bank_reach(&plan),
+            },
+        ];
+        let demand = Demand {
+            allowance: TILE_ALLOWANCE,
+            margin: agent.tile_size() / n(2),
+        };
+        mesh.step(level, &interests, demand);
+        mesh.build_pending(level, &mut TileBuilder::default());
+        let mut animals: Vec<Animal> = Vec::new();
+        for i in 0..plan.count {
+            let id = StableId(u128::from(FIRST_ID + u64::from(i)));
+            let draw =
+                |stream: u32| random(plan.seed, 0, id.0, 1_000 + stream) - Number::ONE / n(2);
+            let tuning = Tuning {
+                // Walking pace 1.3 m/s, each its own within a fifth of that.
+                speed: num(1.3) + draw(0) * num(0.5),
+                weights: [1, 2, 3, 4]
+                    .map(|stream| Number::ONE + draw(stream) * (Number::ONE / n(2))),
+            };
+            let mut foot = None;
+            for attempt in 0..1024 {
+                let flat_at = scatter(plan.seed, id.0, attempt, start, plan.start_reach);
+                let Some(y) = super::ground(fixed, flat_at.x, flat_at.z) else {
+                    continue;
+                };
+                let candidate = Vector3::new(flat_at.x, y, flat_at.z);
+                let Some(point) = mesh.nearest_point(candidate) else {
+                    continue;
+                };
+                // On the mesh, joined to the bank rather than on a pocket
+                // of the slope cut off from it, and apart.
+                if across(point.at, candidate) > Number::ONE / n(100)
+                    || !mesh.reachable(candidate, goal)
+                    || animals
+                        .iter()
+                        .any(|a| across(a.foot, point.at) < num(START_SPACING))
+                {
+                    continue;
+                }
+                foot = Some(candidate);
+                break;
+            }
+            let foot = foot.expect("room for the herd where it starts");
+            // Facing the bank goal at the start.
+            let facing = flat(goal - foot);
+            let facing = facing / facing.length();
+            animals.push(Animal {
+                id,
+                foot,
+                velocity: Vector3::ZERO,
+                facing,
+                next: None,
+                place: None,
+                standing: false,
+                steered_to: None,
+                wanted: Vector3::ZERO,
+                intent: Vector3::ZERO,
+                held: 0,
+                tuning,
+            });
+        }
+        // Places on the bank: on the mesh, apart, between the water's edge and inland.
+        let inland = Vector3::new(num(plan.inland[0]), Number::ZERO, num(plan.inland[1]));
+        let along = Vector3::new(-inland.z, Number::ZERO, inland.x);
+        let mut places: Vec<Place> = Vec::new();
+        for attempt in 0..(plan.count * 256) {
+            let id = u128::from(attempt);
+            let draw = |stream: u32| random(plan.seed ^ 0x5041_4345, 0, id, stream);
+            let u = (draw(0) * n(2) - Number::ONE) * num(plan.bank[0]);
+            let v = draw(1) * num(plan.bank[1]);
+            let flat_at = goal + along * u + inland * v;
+            let Some(y) = super::ground(fixed, flat_at.x, flat_at.z) else {
+                continue;
+            };
+            let candidate = Vector3::new(flat_at.x, y, flat_at.z);
+            if places
+                .iter()
+                .any(|p| across(p.at, candidate) < num(PLACE_SPACING))
+            {
+                continue;
+            }
+            let Some(point) = mesh.nearest_point(candidate) else {
+                continue;
+            };
+            if across(point.at, candidate) > Number::ONE / n(100) {
+                continue;
+            }
+            places.push(Place {
+                at: Vector3::new(point.at.x, y, point.at.z),
+                along: u,
+                depth: v,
+                taken: false,
+            });
+        }
+        Self {
+            plan,
+            mesh,
+            animals,
+            places,
+            goal,
+            along,
+            log_closed: false,
+            ticks: 0,
+            counts: HerdCounts::default(),
+            colliders: Vec::new(),
+            members: Vec::new(),
+            index: ColliderIndex::default(),
+            pass: NeighbourPass::default(),
+            avoidance: AvoidancePass::default(),
+            avoiders: Vec::new(),
+            requests: Vec::new(),
+            heights: Vec::new(),
+        }
+    }
+
+    /// One tick: the log's rule, tiles and the route pass, places on the
+    /// bank, the neighbour pass, steering, avoidance, then the movement rule.
+    /// `mark` is called as each pass begins, for a cost record's clock.
+    ///
+    /// # Panics
+    /// Panics on a herd of more than `u32::MAX` members, or if avoidance
+    /// refuses the herd's requests.
+    pub fn tick(&mut self, valley: &NavValley, mark: &mut dyn FnMut(Phase)) {
+        self.ticks += 1;
+        let tick = self.ticks;
+        let agent = walker();
+        let executor = Executor::serial();
+        mark(Phase::Paths);
+        self.log_rule(valley);
+        let level = valley.level(self.log_closed);
+        let mut interests: Vec<Interest> = vec![Interest {
+            at: self.goal,
+            radius: bank_reach(&self.plan),
+        }];
+        interests.extend(
+            self.animals
+                .iter()
+                .filter(|a| !a.standing)
+                .map(|a| Interest {
+                    at: a.foot,
+                    radius: n(16),
+                }),
+        );
+        let demand = Demand {
+            allowance: TILE_ALLOWANCE,
+            margin: agent.tile_size() / n(2),
+        };
+        self.mesh.step(level, &interests, demand);
+        self.mesh.ready(level, &NoStore, |jobs, build| {
+            jobs.iter_mut().for_each(build);
+        });
+        if tick == self.plan.set_off {
+            self.give_places();
+        }
+        let feet: Vec<(StableId, Vector3)> = self
+            .animals
+            .iter()
+            .filter(|a| !a.standing)
+            .map(|a| (a.id, a.foot))
+            .collect();
+        let place = |id: StableId| {
+            feet.binary_search_by_key(&id, |&(w, _)| w)
+                .ok()
+                .map(|at| feet[at].1)
+        };
+        let report = self.mesh.route_pass(&place, ROUTE_ALLOWANCE, |jobs, run| {
+            jobs.iter_mut().for_each(run);
+        });
+        let mut counts = HerdCounts {
+            log_fell: self.counts.log_fell,
+            stale_after_log: self.counts.stale_after_log,
+            asked_again: self.counts.asked_again,
+            stood_short: self.counts.stood_short,
+            paths_served: u64::try_from(report.served).unwrap_or(u64::MAX),
+            stale_served: u64::try_from(report.stale).unwrap_or(u64::MAX),
+            polygons_visited: u64::try_from(report.visited).unwrap_or(u64::MAX),
+            ..HerdCounts::default()
+        };
+        if counts.log_fell.is_some() {
+            counts.stale_after_log += counts.stale_served;
+        }
+        for animal in &mut self.animals {
+            if animal.standing {
+                animal.next = None;
+                continue;
+            }
+            animal.next = self.mesh.next_step(animal.id);
+            counts.next_questions += u64::from(animal.next.is_some());
+        }
+
+        mark(Phase::Neighbours);
+        let radius = agent.radius;
+        self.colliders.clear();
+        self.members.clear();
+        for (slot, animal) in self.animals.iter().enumerate() {
+            let slot = u32::try_from(slot).expect("a small herd");
+            self.colliders.push(Collider {
+                slot,
+                shape: Shape::Sphere {
+                    center: animal.foot,
+                    radius,
+                },
+            });
+            self.members.push((slot, animal.foot));
+        }
+        self.index.build(&self.colliders).expect("herd index");
+        counts.gather = self
+            .pass
+            .gather_3d(group(), &self.index, &self.members, executor)
+            .expect("neighbour pass");
+
+        mark(Phase::Steering);
+        self.avoiders.clear();
+        for (order, animal) in self.animals.iter().enumerate() {
+            let remaining = match animal.next {
+                Some(Next::Corner { at, .. }) => across(animal.foot, at),
+                _ => Number::ZERO,
+            };
+            self.avoiders.push(Avoider {
+                position: plane(animal.foot),
+                velocity: plane(animal.velocity),
+                radius,
+                avoids: !animal.standing,
+                priority: 0,
+                order: u32::try_from(order).expect("a small herd"),
+                remaining,
+            });
+        }
+        for animal in &mut self.animals {
+            animal.steered_to = match animal.next {
+                Some(Next::Corner { at, .. }) => Some(at),
+                Some(Next::Arrived | Next::NoWay { .. }) => {
+                    Some(animal.place.unwrap_or(animal.foot))
+                }
+                _ => None,
+            };
+        }
+        self.requests.clear();
+        for (i, animal) in self.animals.iter().enumerate() {
+            let wanted = self.steer(i, animal);
+            self.requests.push(AvoidRequest {
+                me: self.avoiders[i],
+                wanted: plane(wanted),
+                speed: animal.tuning.speed,
+            });
+        }
+
+        mark(Phase::Avoidance);
+        self.heights.clear();
+        self.heights
+            .extend(self.animals.iter().map(|a| (key(plane(a.foot)), a.foot.y)));
+        self.heights.sort_by_key(|&(k, _)| k);
+        let source = NavEdges::new(&self.mesh, &self.heights);
+        let avoiders = &self.avoiders;
+        counts.avoid = self
+            .avoidance
+            .solve(
+                &self.requests,
+                &self.pass,
+                |entry| avoiders[entry.slot as usize],
+                &source,
+                settings(),
+                executor,
+            )
+            .expect("avoidance");
+        (counts.edges_read, counts.edge_questions) = source.read();
+
+        mark(Phase::Walk);
+        let fixed = valley.fixed(self.log_closed);
+        let inland = Vector3::new(self.along.z, Number::ZERO, -self.along.x);
+        for (i, animal) in self.animals.iter_mut().enumerate() {
+            if animal.standing {
+                animal.velocity = Vector3::ZERO;
+                continue;
+            }
+            let answer = self.avoidance.answer(i).velocity;
+            let velocity = Vector3::new(answer.x, Number::ZERO, answer.y);
+            let wanted = self.requests[i].wanted;
+            animal.wanted = Vector3::new(wanted.x, Number::ZERO, wanted.y);
+            animal.intent = velocity;
+            let start = animal.foot;
+            let end = if velocity.length() > Number::ZERO {
+                walk(fixed, start, velocity * dt())
+            } else {
+                start
+            };
+            animal.foot = end;
+            animal.velocity = flat(end - start) / dt();
+            let speed = animal.velocity.length();
+            if speed > num(0.2) {
+                animal.facing = animal.velocity / speed;
+            }
+            let walking = matches!(animal.next, Some(Next::Corner { .. }));
+            animal.held = if walking && speed < num(HELD_SPEED) {
+                animal.held + 1
+            } else {
+                0
+            };
+            if animal.held >= HELD_TICKS {
+                animal.held = 0;
+                // Held up on the bank, or at its edge, it stands where it is, as a deer
+                // that has reached the water stops where the herd lets it;
+                // anywhere else it asks its route again.
+                let off_goal = animal.foot - self.goal;
+                let (way, depth) = (off_goal.dot(self.along), off_goal.dot(inland));
+                if way.abs() <= num(self.plan.bank[0]) + n(2)
+                    && depth >= -Number::ONE
+                    && depth <= num(self.plan.bank[1]) + n(2)
+                {
+                    animal.standing = true;
+                    animal.velocity = Vector3::ZERO;
+                    self.mesh.clear_route(animal.id);
+                    counts.stood_short += 1;
+                    continue;
+                }
+                let goal = animal.place.unwrap_or(self.goal);
+                self.mesh.set_route(animal.id, request(goal));
+                counts.asked_again += 1;
+            }
+            let arrived = matches!(animal.next, Some(Next::Arrived | Next::NoWay { .. }));
+            if arrived && animal.place.is_some() && speed < num(STANDING_SPEED) {
+                animal.standing = true;
+                animal.velocity = Vector3::ZERO;
+                self.mesh.clear_route(animal.id);
+            }
+        }
+        self.counts = counts;
+    }
+
+    /// The herd's rule for the log: it falls once a member is near it and none stands under it.
+    fn log_rule(&mut self, valley: &NavValley) {
+        let Some(log_near) = self.plan.log_near else {
+            return;
+        };
+        if self.log_closed || self.ticks < self.plan.set_off {
+            return;
+        }
+        let log = valley.gate();
+        let near = self
+            .animals
+            .iter()
+            .any(|a| across(a.foot, log.center) < num(log_near));
+        let (min, max) = log.bounds();
+        let margin = walker().radius * n(2);
+        let under = self.animals.iter().any(|a| {
+            a.foot.x > min.x - margin
+                && a.foot.x < max.x + margin
+                && a.foot.z > min.z - margin
+                && a.foot.z < max.z + margin
+        });
+        if near && !under {
+            self.log_closed = true;
+            self.counts.log_fell = Some(self.ticks);
+            self.mesh.piece_changed(valley.level(true), min, max);
+            // Rebuild the tiles under the log at once, so no member is
+            // ever without a mesh beneath it.
+            self.mesh
+                .build_pending(valley.level(true), &mut TileBuilder::default());
+        }
+    }
+
+    /// The herd's rule for the bank, as it sets off: nearest the goal first,
+    /// each member takes the free place nearest the water and nearest its own
+    /// way along the bank, so the herd spreads along the water's edge and
+    /// members bound for the back do not pass those standing at the front.
+    fn give_places(&mut self) {
+        let mut order: Vec<usize> = (0..self.animals.len()).collect();
+        order.sort_by(|&a, &b| {
+            let (pa, pb) = (self.animals[a].foot, self.animals[b].foot);
+            across(pa, self.goal)
+                .partial_cmp(&across(pb, self.goal))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        for i in order {
+            let foot = self.animals[i].foot;
+            let way = (foot - self.goal).dot(self.along);
+            let mut best: Option<(Number, usize)> = None;
+            for (p, place) in self.places.iter().enumerate() {
+                if place.taken {
+                    continue;
+                }
+                let score = place.depth * n(2) + (place.along - way).abs() / n(2);
+                if best.is_none_or(|(b, _)| score < b) {
+                    best = Some((score, p));
+                }
+            }
+            let at = best.map_or(self.goal, |(_, p)| {
+                self.places[p].taken = true;
+                self.places[p].at
+            });
+            self.animals[i].place = Some(at);
+            self.mesh.set_route(self.animals[i].id, request(at));
+        }
+    }
+
+    /// One member's wanted velocity from committed state and its neighbour list.
+    fn steer(&self, i: usize, me: &Animal) -> Vector3 {
+        if me.standing {
+            return Vector3::ZERO;
+        }
+        let tuning = me.tuning;
+        let speed = tuning.speed;
+        let list = self.pass.list(i);
+        let places = list.iter().map(|e| self.animals[e.slot as usize].foot);
+        let velocities = list.iter().map(|e| self.animals[e.slot as usize].velocity);
+        let [route, apart, heading, together] = tuning.weights;
+        let (toward, walking) = match me.next {
+            Some(Next::Corner { at, last }) => {
+                let target = Vector3::new(at.x, me.foot.y, at.z);
+                let velocity = if last {
+                    arrive(me.foot, target, speed, Number::ONE, dt())
+                } else {
+                    seek(me.foot, target, speed)
+                };
+                (velocity, true)
+            }
+            Some(Next::Arrived | Next::NoWay { .. }) => {
+                let at = me.place.unwrap_or(me.foot);
+                let target = Vector3::new(at.x, me.foot.y, at.z);
+                (arrive(me.foot, target, speed, Number::ONE, dt()), false)
+            }
+            // A route with no corner this tick, or none yet: the character stands.
+            _ => (Vector3::ZERO, false),
+        };
+        let mut terms = vec![
+            Weighted {
+                weight: route,
+                velocity: toward,
+            },
+            Weighted {
+                weight: apart,
+                velocity: keep_apart(me.foot, places.clone(), num(1.6), speed),
+            },
+        ];
+        if walking {
+            terms.push(Weighted {
+                weight: heading / n(4),
+                velocity: match_heading(velocities),
+            });
+            terms.push(Weighted {
+                weight: together / n(5),
+                velocity: keep_together(me.foot, places, n(6), speed),
+            });
+        }
+        let wanted = flat(combine(&terms));
+        flat(limits(tuning).apply(me.velocity, wanted))
+    }
+
+    /// The members.
+    #[must_use]
+    pub fn animals(&self) -> &[Animal] {
+        &self.animals
+    }
+
+    /// Every member's body radius: the radius of the nav agent the herd's mesh is built for.
+    pub fn radius(&self) -> Number {
+        self.mesh.agent().radius
+    }
+
+    /// The herd's navigation mesh, which holds every member's route.
+    #[must_use]
+    pub fn mesh(&self) -> &NavMesh {
+        &self.mesh
+    }
+
+    /// How many places the bank offers.
+    #[must_use]
+    pub fn places(&self) -> usize {
+        self.places.len()
+    }
+
+    /// Whether the log has fallen.
+    #[must_use]
+    pub fn gate_closed(&self) -> bool {
+        self.log_closed
+    }
+
+    /// The bank goal.
+    #[must_use]
+    pub fn goal(&self) -> Vector3 {
+        self.goal
+    }
+
+    /// Ticks run.
+    #[must_use]
+    pub fn ticks(&self) -> u64 {
+        self.ticks
+    }
+
+    /// What the last tick did.
+    #[must_use]
+    pub fn counts(&self) -> HerdCounts {
+        self.counts
+    }
+
+    /// Whether every member stands at its place on the bank.
+    #[must_use]
+    pub fn settled(&self) -> bool {
+        self.animals.iter().all(|a| a.standing)
+    }
+}
+
+impl StateEncode for Herd {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.ticks.encode(digest);
+        self.log_closed.encode(digest);
+        for animal in &self.animals {
+            animal.id.0.encode(digest);
+            [animal.foot.x, animal.foot.y, animal.foot.z].encode(digest);
+            [animal.velocity.x, animal.velocity.z].encode(digest);
+            [animal.facing.x, animal.facing.z].encode(digest);
+            animal.standing.encode(digest);
+            animal.held.encode(digest);
+            animal
+                .place
+                .map_or([Number::ZERO; 3], |p| [p.x, p.y, p.z])
+                .encode(digest);
+        }
+        self.mesh.state().encode(digest);
+    }
+}
