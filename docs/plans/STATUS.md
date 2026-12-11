@@ -447,10 +447,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Look down at a forest floor of litter, moss, grass and seedlings (FOREST-ASSETS WP7): Not Started · [plan](FOREST-ASSETS/PLAN.md)
 - See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome (NAVIGATION WP2): Not Started · [plan](NAVIGATION/PLAN.md)
 - Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching (NPC WP2): Not Started · [plan](NPC/PLAN.md)
-- A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome (ANIMATION WP1): Ready for Review · [plan](ANIMATION/PLAN.md) · [latest review](../../.orchestrate/evidence/ANIMATION/WP1-review.md)
+- Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches (ANIMATION WP2): Not Started · [plan](ANIMATION/PLAN.md)
 
 ### Recently done
 
+- A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome (ANIMATION WP1), 11 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP1-review.md)
 - A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator (NPC WP1), 11 Dec · [review](../../.orchestrate/evidence/NPC/WP1-review.md)
 - The proving ground's cloud and frame-graph device tests pass on main again (CLOUDS WP45), 11 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP45-review.md)
 - A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end (NAVIGATION WP1), 11 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP1-review.md)
@@ -592,4 +593,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP2 of 7 · Not Started |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP2 of 12 · Not Started |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP1 of 10 · Ready for Review |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP2 of 10 · Not Started |
