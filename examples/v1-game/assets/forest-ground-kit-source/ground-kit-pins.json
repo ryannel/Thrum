@@ -6,7 +6,7 @@
   "chrome-webgpu": {}
  },
  "portable": {
-  "root": "65495d7b966c3000651b8b39f5c9c8b6c7f72046cf93b3026eb1a00a95e6829e",
+  "root": "c0df08a26024d7e00531c0499808b2be1b14205275de107437a9bb1bbe14185f",
   "scene_sha256": "1dcb0b9d3efb9b4f65f4771656c849ecc9fa9816a5901e3df03a194956fcdf4e",
   "descriptor_sha256": "9a22c845cb5f35512b4b3efa6e9fa4748eee74abc0d64e81f7fcf85bf2c92bb6",
   "products": {
@@ -229,10 +229,10 @@
    },
    "textures/ground-00-colour": {
     "profile": "portable",
-    "hash": "5ae37d1a218169146efd14b7ed3a28160b9d765826ca356af0c4cffaf794efe7",
+    "hash": "c34f17b7f5b51f7929ec8874b407cde4da0f3a800ef67354e703d62314cb99d3",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "5e36a352a696725324b7c313901333d97bd660e4d7df8b60b92a3e45d8c91fb3"
+    "file_sha256": "0cd87b2a974d9769f5d9a77aeb7a7bb254f6609d2f084f87af6d58edda4e9501"
    },
    "textures/ground-00-surface": {
     "profile": "portable",
@@ -243,10 +243,10 @@
    },
    "textures/ground-01-colour": {
     "profile": "portable",
-    "hash": "45384940e8ab4de23f5d58e711f090687205d490cab6cfdc97db556455c974c5",
+    "hash": "8dac053f5159a083079742db75627a906700b6cd1e6c0c5b8c9723e1a0ea4863",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "90b652208f61526e29d7da2e3499b0a95ff4f27b5c2f2c7ca8e41926c0fc27f5"
+    "file_sha256": "90e7446283d19c75060a1a64f2026edd892765ba392a12632bcb51edfe9fd9f6"
    },
    "textures/ground-01-surface": {
     "profile": "portable",
@@ -257,10 +257,10 @@
    },
    "textures/ground-02-colour": {
     "profile": "portable",
-    "hash": "29ae576f98d92121e5a8e7f52aee5d826e96dc137812f031a16eb493aa1d9b83",
+    "hash": "fce0a677af20a08d03288a4b7d4a735a50f56468966c6879883f59395b6c467c",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "d04a87036c4206febd9f1970a7f8538ee74f96e77db58370c2ad3c9b0de541ab"
+    "file_sha256": "302e730766c0b6afdddfb28c8a355dab5b4b1f582899a90c42abc513067e9264"
    },
    "textures/ground-02-surface": {
     "profile": "portable",
@@ -271,10 +271,10 @@
    },
    "textures/ground-10-colour": {
     "profile": "portable",
-    "hash": "ed18e76783fd5a7c080c73a8ba4f141be7fc3567be3f9962a4ce59c6c6934f40",
+    "hash": "7af8b43aa38749cbe2e0c82ec84a2b1caf25502e991653cc341b42149e41c944",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "9ad34f997bd84fe98f77f887cbe6e260b9bd95f125d65e6498b7e5948a9b3ca6"
+    "file_sha256": "e08ef568a822eac9bac37da4a8795f812a84d5ca57107f90e0e98d81f6c490b2"
    },
    "textures/ground-10-surface": {
     "profile": "portable",
@@ -285,10 +285,10 @@
    },
    "textures/ground-11-colour": {
     "profile": "portable",
-    "hash": "c8aa478e1a12ae8d1ceb74548dab90241baf73589a46cadef9298d0a2d69ef54",
+    "hash": "8c8bb727761829af271a1fea0a7d48457379a53e578c2f24ac0cbf33e3ca7ee2",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "1b63d53edb22d8db1a11321b331ff18c141318d6bd8acfac6b147f59daa15850"
+    "file_sha256": "e4f5112a4aab0450d5dddde6c03de9f2c3f3ff437efd9fd43f619836a8b51a8e"
    },
    "textures/ground-11-surface": {
     "profile": "portable",
@@ -299,10 +299,10 @@
    },
    "textures/ground-12-colour": {
     "profile": "portable",
-    "hash": "a59e0948cb94693882d67b050f393fdfd1f6c2a33f66ee9f10e20a0866d4f70c",
+    "hash": "44e880b076d0cae0c97eb5d63338df8815ef554e23067f27a165e092e1a2e35e",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "95f424820480f8f70ded7c774ca4835c7dd629b055acd863e7d73490adf1aa3d"
+    "file_sha256": "3a8cc5698edf997536869947e4999450a8714893600a51b15fb15f363e5f3a1f"
    },
    "textures/ground-12-surface": {
     "profile": "portable",
@@ -313,10 +313,10 @@
    },
    "textures/ground-20-colour": {
     "profile": "portable",
-    "hash": "ed8576806678412c04de3b66ef2642565b259e88be361f90070a721572b187ff",
+    "hash": "b4774bd48aada4a12d60a193ad633196378deb8ad31902e853b734b4a5fb05cc",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "48cac3b14700ff497a1dc8624841661062a0b84af7a39e53783602a715b13c52"
+    "file_sha256": "25d7c0e18e668ea5a2d5ce1fe6031908ebbcaa22892a4e85b5b290573e02a1dc"
    },
    "textures/ground-20-surface": {
     "profile": "portable",
@@ -327,10 +327,10 @@
    },
    "textures/ground-21-colour": {
     "profile": "portable",
-    "hash": "09e64c02c5b63e6064398b29b8075ef010c5a0da467c397fb7aa1f705287a109",
+    "hash": "772e178b5a72e1ba9b05adcd4f06b2bfb523106a24fd3bc2ee0accaf07fd41ee",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "8f1b26d72e2dfa0713f422a048fa2ccd6c881ed28a0c4e533fe1c468dce49495"
+    "file_sha256": "5b9d98232b48d6145182cc143a12d41b35b6368d6fe2da297f16f4ea144069d7"
    },
    "textures/ground-21-surface": {
     "profile": "portable",
@@ -341,10 +341,10 @@
    },
    "textures/ground-22-colour": {
     "profile": "portable",
-    "hash": "13eb03eda6a16fa6cbfb9c7fea19fa0e15bee4c6ddd95e49062edbeaa45e0d5a",
+    "hash": "7b22013aa384a529f808b6aa7b6f171a20651a46a6365ab645637a2e9c4a7a08",
     "bytes": 22370080,
     "kind": 2,
-    "file_sha256": "b647c5c86cb4b2859fb1f7c412ebdd3309aafa60bb7abd130c33613b2c012ca4"
+    "file_sha256": "78e248a576bdfddcde2344212526f6ef07d8ac48d87b70bd86c2a43c05e31323"
    },
    "textures/ground-22-surface": {
     "profile": "portable",
@@ -355,10 +355,10 @@
    },
    "textures/hair-grass": {
     "profile": "portable",
-    "hash": "e0b0d705bced12dc62fa8303fd78b70b19bd14beaf4efdd513f1d5c18c84ffd1",
+    "hash": "46f0d95022401fa1df83461b84c96cffcfb2f5a28df5124475617866dbf233ee",
     "bytes": 349912,
     "kind": 2,
-    "file_sha256": "8061729fe9a74bcebd5cbd13463458dae71700f6a602b73ab303f5d1a606c025"
+    "file_sha256": "eac921b5e2fb3b40b5bbc1c8b4e44b422d0760d658626b82e9d771dd625dfe5a"
    },
    "textures/hair-grass-wind": {
     "profile": "portable",
