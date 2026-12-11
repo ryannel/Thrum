@@ -595,3 +595,9 @@
   output, and the checkout's `target` is a link so that plain `cargo` in item checks follows it. Assumed: a
   24 GiB cap and 48 hours idle. Left to orchestrate: a stable worktree path per module, which would let sccache
   serve workspace crates to a new run.
+- 2026-12-11 WP34 design revised after [its review](../../../.orchestrate/evidence/GATE-TIME/design-review.md).
+  Must Fix 1: WP34.1 builds in three output folders before the takeover and shows the second checkout's own
+  values in each. Must Fix 2: only the build-cache helper reads `ORCHESTRATE_BUILD_OUTPUT`; WP34 repoints
+  `scripts/match_hosting_linux.py` under `target/`, and WP34.1(7) fails any other tracked reader. Also taken:
+  a builder's turn in the main checkout does not attach.
+  [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-wp34.md).

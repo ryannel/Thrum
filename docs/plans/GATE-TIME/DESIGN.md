@@ -1588,7 +1588,8 @@ design that asked each tool to read a variable would miss them. A tool that fail
 where it resolves the path, and a tool that sets its own target directory outside `target/` keeps it.
 
 **Who attaches.** Only a builder's turn: `ORCHESTRATE_ROLE=build` with `ORCHESTRATE_BUILD_OUTPUT` set, in a
-checkout that is not the merge cache's and not a main-branch check's. `./dev` attaches before it runs any
+checkout that is not the repository's main checkout, not the merge cache's and not a main-branch check's.
+A builder's turn that resumes in the main checkout builds in its plain `target/`. `./dev` attaches before it runs any
 command, and one named `./dev` command attaches, reports and releases by hand. A plain `target/` directory
 found in the builder's checkout is build output and is dropped for the link. Every other caller is as it was:
 a person's checkout, a reviewer's or planner's turn, `THRUM_MERGE_VERIFY=1 ./dev check` with
@@ -1596,11 +1597,21 @@ a person's checkout, a reviewer's or planner's turn, `THRUM_MERGE_VERIFY=1 ./dev
 own target directories, whether or not the variable is set. The link is ignored by Git, so an attached
 checkout with no other change is still clean to merge verification's admission.
 
+**One reader of the variable.** Only the build-cache helper reads `ORCHESTRATE_BUILD_OUTPUT`. Orchestrate sets
+it in reviewers' and merge verification's checkouts of a module as well as the builder's, all naming the same
+folder, so a tool that built under it directly would put workspace output in the cache from a checkout that
+does not own it. Every other tool builds under its checkout's `target/` and reaches the cache only through the
+link. One tool read the variable before WP34, `scripts/match_hosting_linux.py`, which built `match-proof` under
+it: WP34 points it at `target/match-hosting-wp2` in its checkout. The helper's suite fails a tracked file that
+names the variable, apart from the helper, its suite, Markdown files and the plans folder.
+
 **One checkout owns a module's cache.** The cache records the checkout that owns it. The owner builds with
 Cargo's ordinary freshness and reuses everything. A builder's turn in another checkout of the module takes the
 cache over, which is the usual case: the next run's new worktree. A takeover removes the old checkout's link,
 so the old checkout builds in a plain `target/` if it is used again, and it leaves no workspace-package output
-from the old checkout usable in any output folder of the cache. Third-party output stays. A takeover never
+from the old checkout usable in any output folder of the cache: each profile's folder and each separate target
+directory under `target/`, such as `target/v1-game-proving`. A saved worktree that orchestrate resumes has
+files older than the cache's last build, so output left in any one folder would be run as fresh. Third-party output stays. A takeover never
 happens while Cargo holds a build lock in the cache or a process started from a file in it is still running:
 the second checkout then builds in its own `target/`, as today, and says so. Nothing waits.
 
@@ -1631,7 +1642,7 @@ safely, and sccache keys them by path for the same reason.
 | The check's closing lines, from WP8 and WP12: the time of each step, the ten slowest tests, the summed time of the tests and of the GPU tests. Reports, never a gate | The lead and every builder, and WP5's record |
 | The orchestrate test command, from WP15: `THRUM_MERGE_VERIFY=1 ./dev check`, with a bounded local Cargo cache for equivalent committed inputs and the ordinary check verdict in the caller's worktree otherwise. Pre-M15 launchers run their ordinary `./dev check`. | Orchestrate singleton and batch verification, builder checks, broken-main diagnosis, `REPO-RULES`, the lead who manages free disk, and WP5's record |
 | One test binary a package, from WP11: a test file under a package's `tests/` folder is a module of the package's `it` target, and runs as `cargo test -p <package> --test it <file>::`. The repository guards fail a file there that no target compiles. A file is a target of its own only while something [mechanism 10](#one-test-binary-a-package) lists holds it | Every module that adds a test file, and every planner who writes a check that runs one |
-| The module build cache: in a builder's turn the checkout's `target` is a link to the module's folder under the settings' `Build output:` root. One checkout owns it at a time, workspace-package output never passes between checkouts, and the cap and idle removal bound it ([design](#module-build-cache-for-builder-checkouts)) | Every builder, and any module whose tool builds under `target/`. A tool that needs a real directory at `target`, or resolves the link and walks out of it, is repaired by its owner. The lead sets the settings line and may delete a module's folder while that module has no builder |
+| The module build cache: in a builder's turn the checkout's `target` is a link to the module's folder under the settings' `Build output:` root. One checkout owns it at a time, workspace-package output never passes between checkouts, and the cap and idle removal bound it. Only the build-cache helper reads `ORCHESTRATE_BUILD_OUTPUT` ([design](#module-build-cache-for-builder-checkouts)) | Every builder, and any module whose tool builds under `target/`. A tool builds under its checkout's `target/` and never under the variable. A tool that needs a real directory at `target`, or resolves the link and walks out of it, is repaired by its owner. The lead sets the settings line and may delete a module's folder while that module has no builder |
 
 ## Whose code this is built in
 
@@ -1691,7 +1702,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP31 | `crates/thrum-render/tests/extract.rs`, `wgsl_records.rs` beside it, their existing test support, and affected test-selection edges in xtask | WP30 | Exercise C02/C07 and the renderer's host/shader ABI through existing APIs |
 | WP32 | `dev`, xtask check scheduling, admission, selection and reports, their verification fixtures, test-kit device admission, check/guard scripts and their selectors, the WP18 collector and window tests, and the proof rules and contributor guide | WP31 | WP27 checkout and capacity rules apply. Change device-running script dispatch at the tier boundary |
 | WP33 | Tier metadata, affected case annotations and main-tier list, local reproducers and fixtures, merge archive/window reader and tests, incident and measurement records in the evidence folder | WP32 | The lead assigns repair packages to the owning modules |
-| WP34 | `dev` and a new build-cache helper with its suite under `scripts/`, the named command and help text in `tools/xtask/src/` if it is given there, the ignore rule for the link in `.gitignore`, the `Build output:` line in `ORCHESTRATE.md`, the build-products paragraph of `CONTRIBUTING.md`, and any tool that fails through the link, where it resolves the path | Nothing. It is first in the queue | `dev` and `tools/xtask` are shared inputs, so this landing's own check runs the whole workspace. Merge verification, the main-branch checks and `scripts/merge_verify.py` keep their target directories and admission rules. The lead fast-forwards the main checkout after the settings line lands, and removes old worktrees' plain `target/` folders as before |
+| WP34 | `dev` and a new build-cache helper with its suite under `scripts/`, the named command and help text in `tools/xtask/src/` if it is given there, the ignore rule for the link in `.gitignore`, the `Build output:` line in `ORCHESTRATE.md`, the build-products paragraph of `CONTRIBUTING.md`, `MATCH-HOSTING`'s `scripts/match_hosting_linux.py` where it chooses its Mac build folder, and any tool that fails through the link, where it resolves the path | Nothing. It is first in the queue | `dev` and `tools/xtask` are shared inputs, so this landing's own check runs the whole workspace. Merge verification, the main-branch checks and `scripts/merge_verify.py` keep their target directories and admission rules. The lead fast-forwards the main checkout after the settings line lands, and removes old worktrees' plain `target/` folders as before |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here

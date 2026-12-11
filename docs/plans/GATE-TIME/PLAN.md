@@ -131,6 +131,8 @@ the takeover rule are settled, and the helper's shape, the command's name and ho
 workspace-package output are yours. `.gitignore` ignores `**/target/`, which does not match a link, and an
 untracked `target` would send every merge check of an attached checkout to the slow fallback. Set the
 `Build output:` line only after WP34.1 and WP34.2 pass, and tell the lead to fast-forward the main checkout.
+Before that line is set, point `scripts/match_hosting_linux.py` at its checkout's `target/`: it is the one tool
+that reads `ORCHESTRATE_BUILD_OUTPUT` itself, and its Mac build and its evidence stay otherwise as they are.
 If a tool cannot work through a link, write the proposal in the log before choosing another route.
 
 ## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
