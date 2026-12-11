@@ -461,8 +461,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "After the second review, the script's check passed on fb9b4d8a3 (Mac), with all 14 checks: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/check-fb9b4d8a3.json`, 12 route tests. Established cause: the first fix asked for a search at the held end of any path whose goal had moved, so with an arrival distance under the walker's radius a goal moved every tick within the tolerance searched on most ticks. Fixed in `NavMesh::advance`: on the last stretch of such a path, the route gives the goal's nearest point as its last corner wherever the walker can walk straight to it under the route's filter (`straight_walk_filtered`), with no search. It searches only where that way is refused from both the walker and the held end. Arrived is still given only within the arrival distance of the goal as it is now. New test `a_goal_following_a_moving_target_searches_only_as_its_drift_passes_the_tolerance` follows a target set as the goal every tick. It runs 32 cases: four arrival and tolerance pairs (0.25/0.25, 0.25/1, 0.5/2, 1/1), two speeds and four courses, one of them a zigzag. Each case needs searches at most drift ÷ tolerance + 1, Searching ticks no more than searches, a final gap within arrival plus two target moves, and no Arrived outside the arrival distance. On the previous code it fails with 71 searches against 21: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/new-tests-on-old-code.log`. The 96-case moved-goal sweep now requires zero searches, and fails on the previous code too. Guard test `a_goal_moved_within_the_tolerance_behind_a_wall_searches_and_arrives_round_it` checks that a refused way still searches once and arrives round through the doorway. The reviewer's own probes now give 8 searches with no Searching tick and a final gap of 0.05 m, against 146 searches. The variants give 25, 4 and 7, with bad_arrived 0 in all: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/review-probes.log`. The ownership points (NavState is the authority, no transform written, dependencies only `thrum-core` and `thrum-sim3d`) are unchanged.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
@@ -596,7 +596,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "After the review, the check passed on 0b2b7df0d (Mac): `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.7.log`, the 5 route trek tests and six conformance runs (debug and release; straight, rewind and parallel). The changed-digest control names route trek tick 61. The WP7.1 fix changed the digests of ticks 60, 70 and 80, where an arrived walker is sent to a far goal and now gives Searching, not Arrived at the old goal. They were retained again from a straight release run: `.orchestrate/evidence/NAVIGATION/WP7/round2/retain-route-trek.json`. Earlier proof: `.orchestrate/evidence/NAVIGATION/WP7/checks/WP7.7.log` (b6cfe4c13), with the reference trek's re-retention in `.orchestrate/evidence/NAVIGATION/WP7/retain-reference-trek.json`, unchanged since.",
+          "evidence": "After the second review, the check passed on fb9b4d8a3: `.orchestrate/evidence/NAVIGATION/WP7/round3/checks/check-fb9b4d8a3.json`. The straight-walk fix left every retained route trek digest unchanged, because no trek goal moves within its tolerance, and all six conformance runs pass. Earlier, on 0b2b7df0d, the first fix had changed ticks 60, 70 and 80, retained again in `.orchestrate/evidence/NAVIGATION/WP7/round2/retain-route-trek.json`, with the check log in `.orchestrate/evidence/NAVIGATION/WP7/round2/checks/WP7.7.log`.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP7-review.md"
         },
