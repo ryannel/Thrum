@@ -137,7 +137,55 @@
     },
     "WP2": {
       "definitions": "499b54f6698689d78fa07590b3c49b7d9f5d65b0f6ac88fe1b68c92e8ec548f7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "9a4895a0263cddd0517545ff2f2bc73cf7cda8a3",
+          "review": ".orchestrate/evidence/ANIMATION/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "fail",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Planted hooves sink about 7 cm and the body drops in the Mac ground take, flat floor included",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Planted hooves sink about 7 cm and the body drops in the Chrome ground take, flat floor included",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "The ground layer puts the foot joint, not the sole, on the ground",
+              "item": "WP2.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails. The ground layer puts each foot's **joint** on the ground. The clearing's hoof joint is 7 cm above its sole, so every planted hoof is buried about 7 cm and the whole body is lowered 7\u20139 cm on every kind of ground, including the flat floor. On screen, the hoof caps that WP1's animals stand on are gone: planted legs end in stumps cut off at the ground. That fails WP2.1 and WP2.2 (questions 2 and 7), WP2.3's \"each planted foot's sole lies on the ground\", and it is a regression of WP1's flat-floor takes. The look, the cook of the look chain, pitch and roll, the hold, and the cost record all work.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 2848,
+            "cached": 865810,
+            "output": 1206,
+            "cost_usd": 4.71977,
+            "turns": 2
+          },
+          "at": "2026-12-11T09:30:24Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ANIMATION at .orchestrate/evidence/ANIMATION/design-review.md asked for changes, with its 5 Must Fi",
