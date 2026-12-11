@@ -2382,7 +2382,7 @@
     {
       "id": "WP45",
       "name": "The proving ground's cloud and frame-graph device tests pass on main again",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "The accepted WP39 sky at `17b48cdf8` is the reference. The repair restores what its device tests assert and brings no look or cost change of its own.",
       "items": [
@@ -2393,8 +2393,8 @@
           "ask": "Do the sky overlay and the Ground sky again show the placed extinction and the held opaque interior the two cloud tests assert, in the shaders and settings a game runs rather than through a setting only the tests reach? If `sprite_scene_3d_control.rs` or its helpers changed, does the change leave out of the frozen comparison only the resources the weather volume added to the frame graph after the baselines were taken, as the file already leaves out the earlier additions?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP45/wp45.1.log",
           "verdict": "",
           "review": ""
         },
@@ -2404,8 +2404,8 @@
           "check": "./dev gpu-tests -p thrum-clouds -p v1-game",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP45/wp45.2-gpu-tests.log"
         }
       ],
       "failed_reviews": 0,
