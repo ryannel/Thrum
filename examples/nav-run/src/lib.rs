@@ -1,8 +1,11 @@
 //! Cross-target conformance for navigation: tile digests, query answers,
 //! changes and a carried walker on the levels of `thrum-nav`'s own tests,
-//! each result word in hexadecimal.
+//! each result word in hexadecimal, and the reference trek's world digests.
 
 use thrum_nav_fixtures::{levels, mover};
+
+mod trek;
+pub use trek::trek;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod cells;
@@ -16,8 +19,8 @@ use thrum_nav::{NavAgent, NavLevel, NavMesh, NavPath, NextCorner, PathOutcome, T
 use thrum_sim3d::{FixedLevel, Vector3};
 
 use levels::{
-    agents, gate_box, gate_ground, mesh_of, named_ground, query_ground, query_points, ratio, trek,
-    vi, walker,
+    agents, gate_box, gate_ground, mesh_of, named_ground, query_ground, query_points, ratio, vi,
+    walker,
 };
 
 /// The SDK's example nav agent.
@@ -90,7 +93,7 @@ fn tile_family(out: &mut String) {
             tiles(out, &format!("tile/{name}/named-{}", case.name), &mesh);
         }
         for (level_name, level) in [
-            ("trek", trek()),
+            ("trek", levels::trek()),
             ("query", query_ground()),
             ("gate-open", gate_ground(false, false)),
             ("gate-middle", gate_ground(true, false)),
@@ -230,7 +233,7 @@ fn change_family(out: &mut String) {
 
 /// A walker carried along the trek's path, for both nav agents.
 fn walk_family(out: &mut String) {
-    let level = trek();
+    let level = levels::trek();
     let start = vi(2, 0, 2);
     let goal = levels::v(ratio(57, 2), ratio(1, 5), ratio(57, 2));
     for (name, agent) in agents() {
@@ -274,7 +277,7 @@ pub fn vectors() -> String {
 /// Panics if a worker thread panics.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn threaded_tiles(agent: NavAgent, workers: usize, seed: u64) -> Vec<([i32; 2], Vec<u8>)> {
-    let level = trek();
+    let level = levels::trek();
     let nav = NavLevel::new(&level);
     let mut order = thrum_nav::level_tiles(nav, &agent);
     let mut state = seed;

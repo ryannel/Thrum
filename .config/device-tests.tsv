@@ -3022,3 +3022,8 @@ thrum-cook::it	locomotion_set::a_gait_with_a_foot_that_never_lands_is_refused_by
 thrum-cook::it	locomotion_set::a_travelling_root_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/locomotion_set.rs
 thrum-cook::it	locomotion_set::a_turn_on_the_spot_that_covers_no_heading_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/locomotion_set.rs
 thrum-cook::it	locomotion_set::a_refused_replacement_leaves_the_last_good_set_in_use	cpu	workspace	crates/thrum-cook/tests/locomotion_set.rs
+nav-run::it	trek::a_changed_retained_digest_names_its_tick	cpu	workspace	examples/nav-run/tests/trek.rs
+nav-run::it	trek::a_straight_corrected_run_and_a_parallel_run_give_the_retained_digests	cpu	workspace	examples/nav-run/tests/trek.rs
+nav-run::it	trek::every_predicted_order_is_corrected_by_a_rewind_and_the_rewinds_fit_the_trace	cpu	workspace	examples/nav-run/tests/trek.rs
+nav-run::it	trek::the_nav_state_is_in_every_ticks_resources_and_round_trips	cpu	workspace	examples/nav-run/tests/trek.rs
+nav-run::it	trek::the_recorded_trek_reproduces_every_retained_tick_after_its_rewinds	cpu	workspace	examples/nav-run/tests/trek.rs

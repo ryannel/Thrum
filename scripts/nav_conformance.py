@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run navigation vectors on their targets, and make or check the cell-size comparison."""
+"""Run navigation vectors and the reference trek on their targets, and make or check the cell-size comparison."""
 
 import argparse
 import hashlib
@@ -17,12 +17,17 @@ import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/nav"
 RETAINED = ROOT / "examples/nav-run/tests/fixtures/nav-vectors.txt"
+TREK_RETAINED = ROOT / "examples/nav-run/tests/fixtures/trek-digests.txt"
 AGENT_SOURCE = ROOT / "crates/thrum-nav/src/agent.rs"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
 FAMILIES = ("tile/", "query/", "change/", "walk/")
 AGENTS = ("walker", "small")
+# Witnesses on the timeline a trek ends with, and those only a rewind gives.
+TREK_WITNESSES = ("built_on_demand", "stale_replaced", "incomplete_extended")
+REWIND_WITNESSES = ("changed_rewinds", "abandoned_usable", "abandoned_generation")
+TREK_MODES = ("straight", "rewind", "parallel")
 # The fields every cell row must carry; times are recorded and never judged.
 CELL_FIELDS = ("fraction", "divisions", "agent", "cell_size", "named_right", "named_wrong",
                "narrowest_gap_body_widths", "tile", "tile_cells", "tile_ms_median")
@@ -56,12 +61,12 @@ def build(target, profile):
     return directory / ("nav_run.wasm" if target == "chrome-webgpu" else "nav-run")
 
 
-def execute(target, artifact, scratch):
+def execute(target, artifact, scratch, method="vectors", *args):
     if target == "mac-metal":
-        return command([artifact, "vectors"]), {}
+        return command([artifact, method, *args]), {}
     if target == "ios-sim":
         lifecycle = scratch / "simulator.jsonl"
-        rows = simulator_lifecycle.run_case([artifact, "vectors"], record=lifecycle)
+        rows = simulator_lifecycle.run_case([artifact, method, *args], record=lifecycle)
         events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
         return rows, {"lifecycle": events, "scope": "function"}
     # The reused browser driver makes its profile directory under tmp/sim2d.
@@ -69,7 +74,7 @@ def execute(target, artifact, scratch):
     binding = Path.home() / ".cargo/bin/wasm-bindgen"
     subprocess.run([binding, "--target", "web", "--out-name", "nav_run", "--out-dir", scratch, artifact],
                    cwd=ROOT, check=True)
-    request = json.dumps({"method": "vectors", "args": []})
+    request = json.dumps({"method": method, "args": list(args)})
     result = json.loads(device_command(
         "chrome", ["node", "scripts/sim2d_browser.mjs", scratch, request, "nav_run"]))
     return result["result"], {"user_agent": result["userAgent"],
@@ -131,6 +136,85 @@ def vectors(target):
                            "artifact_sha256": digest(artifact),
                            "actual_sha256": hashlib.sha256(actual.encode()).hexdigest(), **details})
     return {"source": source, "reference_sha256": digest(RETAINED), "runs": report}
+
+
+def trek_report(target, artifact, scratch, mode):
+    """One trek run: the browser takes (straight, parallel); the executable takes the mode."""
+    if target == "chrome-webgpu":
+        # The browser driver has already parsed the returned JSON.
+        return execute(target, artifact, scratch, "trek", mode == "straight", mode == "parallel")
+    output, details = execute(target, artifact, scratch, "trek", mode)
+    return json.loads(output), details
+
+
+def validate_trek(report, mode):
+    witnesses = report["witnesses"]
+    for name in TREK_WITNESSES:
+        if witnesses[name] <= 0:
+            raise ValueError(f"{mode}: no trek witness {name}: {witnesses}")
+    for name in REWIND_WITNESSES:
+        if (witnesses[name] > 0) != (mode != "straight"):
+            raise ValueError(f"{mode}: unexpected {name} count {witnesses[name]}")
+    if (report["parallel_jobs"] > 0) != (mode == "parallel"):
+        raise ValueError(f"{mode}: unexpected parallel job count {report['parallel_jobs']}")
+
+
+def trek_rows(report):
+    return [f"{tick} {word}" for tick, word in enumerate(report["timeline"], 1)]
+
+
+def compare_trek(expected, report):
+    for tick, (want, got) in enumerate(itertools.zip_longest(expected, trek_rows(report)), 1):
+        if want != got:
+            raise ValueError(f"trek tick {tick}: retained {want!r}, got {got!r}")
+
+
+def retain_trek():
+    artifact = build("mac-metal", "release")
+    report, _ = trek_report("mac-metal", artifact, None, "straight")
+    validate_trek(report, "straight")
+    TREK_RETAINED.write_text("\n".join(trek_rows(report)) + "\n")
+    return {"source": identity(), "profile": "release", "mode": "straight",
+            "artifact_sha256": digest(artifact), "reference_sha256": digest(TREK_RETAINED),
+            "ticks": len(report["timeline"]), "witnesses": report["witnesses"]}
+
+
+def trek(target, reference=TREK_RETAINED):
+    source = identity()
+    expected = reference.read_text().splitlines()
+    if not expected:
+        raise ValueError(f"{reference} retains no trek digests")
+    profiles = ("release", "debug") if target == "mac-metal" else ("release",)
+    modes = TREK_MODES if target == "mac-metal" else ("straight", "rewind")
+    runs = []
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+        for profile in profiles:
+            artifact = build(target, profile)
+            for mode in modes:
+                report, details = trek_report(target, artifact, Path(temp), mode)
+                compare_trek(expected, report)
+                validate_trek(report, mode)
+                runs.append({"target": target, "profile": profile, "mode": mode, "result": "pass",
+                             "ticks": len(report["timeline"]), "witnesses": report["witnesses"],
+                             "parallel_jobs": report["parallel_jobs"],
+                             "artifact_sha256": digest(artifact), **details})
+            if target == "mac-metal" and profile == "release":
+                # The same comparator must refuse one changed retained digest, naming its tick.
+                tick = len(expected) // 2 + 1
+                changed = expected.copy()
+                number, word = changed[tick - 1].split()
+                changed[tick - 1] = f"{number} {int(word, 16) ^ 1:016x}"
+                try:
+                    compare_trek(changed, report)
+                except ValueError as error:
+                    if not str(error).startswith(f"trek tick {tick}:"):
+                        raise
+                    control = str(error)
+                else:
+                    raise ValueError("a changed trek digest was accepted")
+    return {"source": source, "reference_sha256": digest(reference), "ticks": len(expected),
+            "runs": runs, "changed_digest_control": control if target == "mac-metal" else None}
 
 
 def chosen_divisions():
@@ -208,6 +292,10 @@ def main():
     commands.add_parser("retain", help="regenerate the retained vectors from a Mac release build")
     run = commands.add_parser("vectors", help="compare a target with the retained vectors")
     run.add_argument("--target", required=True, choices=TARGETS)
+    commands.add_parser("retain-trek", help="retain the trek's digests from a straight, corrected Mac release run")
+    trek_parser = commands.add_parser("trek", help="compare a target's trek with the retained digests")
+    trek_parser.add_argument("--target", required=True, choices=TARGETS)
+    trek_parser.add_argument("--reference", default=TREK_RETAINED, type=Path)
     cells = commands.add_parser("cells", help="make or check the cell-size comparison")
     mode = cells.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="run the comparison and write the record")
@@ -220,6 +308,10 @@ def main():
             report = retain()
         elif args.command == "vectors":
             report = vectors(args.target)
+        elif args.command == "retain-trek":
+            report = retain_trek()
+        elif args.command == "trek":
+            report = trek(args.target, args.reference)
         elif args.output:
             if not args.why:
                 parser.error("--output needs --why")
