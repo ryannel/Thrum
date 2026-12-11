@@ -1494,7 +1494,7 @@
     {
       "id": "WP34",
       "name": "A builder run reuses its module's build cache, and each module's build output stays under a fixed size",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "As safe as building in a fresh checkout: no proof may pass or fail differently because the cache was warm. Speed and disk are tripwire records, with no invented budget.",
       "items": [
         {
