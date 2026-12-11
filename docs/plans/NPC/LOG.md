@@ -57,3 +57,25 @@
   - Verified: the cause was the limiter keeping the wanted speed while turning by its limit, so no turn-limited body could reverse. It now keeps the part of the wanted velocity along the turned heading. Arrive settles and stays from ten starts at four decelerations up to the acceleration limit, the limits hold over 20,000 random cases, and the reviewer's probe settles in all 40 cases. Every WP1 item's check passes at `43d423dcd`; the herd's digests were retained again because the limiter changed, and Chrome and the simulator reproduce them.
   - Suspected, not measured: that herd members had orbited the herd's stopped goal before the fix.
   - Suggestions 1 to 3 taken (queries counted at the index call, spaced cost runs, `match_heading`); 4 left.
+- 2026-12-11 WP2 built by Claude Opus 5.5 ([notes](../../../.orchestrate/evidence/NPC/WP2/notes.md)). Added to `thrum-npc`:
+  - avoidance: ORCA in the plane, through linear programs 1 to 3;
+  - edge sources of wall or boundary edges;
+  - neighbour lists merged over named layers;
+  - paces and avoidance priority in `Limits`.
+
+  Also added: the reference crowd in `herd-3d`, the `crowd` command and its tests in `npc-run`, and `crowd`, `retain --scene` and `costs --work-package WP2` in the conformance command.
+  - Beyond RVO2, each added because a WP2 fixture failed without it:
+    - a hard per-tick gap half-plane by halves, with a gap rounded below zero counted as none, which proves no overlap after the tick;
+    - when hard lines conflict, the gaps are broken by the least amount and the soft lines set aside;
+    - a keep-right lean of 1/8 when the wanted velocity breaks a line;
+    - a yield in entity order between two held-up bodies, with gap lines kept;
+    - a 1/1024 margin at boundary edges;
+    - a touching wall line that moves a slipped centre back out.
+
+    WP2.2's corridor is 2.2 wide, because one exactly two bodies wide is only approached in the limit. These are the design's mechanism 3 made concrete. The design text is unchanged.
+  - Verified at `516ac8eb7`: every WP2 item's check command passes, and `./dev check` passes with no lint suppression in the rule packages.
+    - The crowd reproduces its 660 retained digests in release and debug, straight, rewind and parallel, in Chrome and on the simulator. A changed digest is refused at tick 100.
+    - The crowd's witnesses: 0 overlaps, 0 wall breaches, all 100 members through the gap by tick 566. The herd's retained digests are unchanged.
+    - The cost record has two clean runs. WP1's record still passes its check.
+  - Found, not a failure: in the doorway record, opposing groups of 64 stay locked with 8 of 128 through after 3,000 ticks, while groups of 4 and 16 pass in 408 and 2,271 ticks, all with no overlap. That is mechanism 7's question for flow fields or lane forming.
+  - Probably true, not measured: the cost times were taken under load averages of 51 to 59, so they are high. The crowd's wall breaches came from SIM-3D's kinematic move slipping up to 0.0012 from the velocity it was given on the slopes.
