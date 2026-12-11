@@ -294,6 +294,19 @@ once, then run `python3 scripts/capture_cloud_library.py --help` for the gallery
 Each fixed capture supplies its own held camera and weather setup. The motion group uses elapsed engine time.
 The Chrome group uses the proving web build and the same cooked library publication.
 
+### Navigation selection
+
+The forest valley's navigation selection (NAVIGATION WP2) runs with `THRUM_SCENE=forest` and
+`THRUM_NAVIGATION=1` natively, or `--navigation on` for `scripts/capture_v1_browser.mjs`. Its walker crosses
+from the ridge to the riverbank on the world lane under the navigation overlay. `THRUM_NAVIGATION_FROM=TICKS`
+(`--navigation-from TICKS` in Chrome) opens the walk that many ticks on, because a fixed forest take holds its
+first frames and a realtime take is capped below the whole walk. `python3 scripts/nav_valley_routes.py BINDING
+OUTPUT` writes the overhead, walking-height and two walk routes for a bound valley as `OUTPUT/<view>.json`, its
+docstring names the tick each opens at, and `OUTPUT/binding` is the binding with those views added as approaches,
+since a route's first eye must be its approach's camera. Capture with `--case forest-route --scene forest --route
+OUTPUT/<view>.json`, `THRUM_FOREST_BINDING=OUTPUT/binding` and `THRUM_FOREST_APPROACH=<view>` natively, or with
+`--forest-binding OUTPUT/binding --route-file OUTPUT/<view>.json` in Chrome.
+
 ## Artifacts and bounds
 
 `runtime.json` joins opportunities, requested/accepted controls, exact submission IDs, adjacent endpoint ticks,

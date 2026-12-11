@@ -152,6 +152,7 @@ async function runCapture() {
       fetch('/valley.json'), fetch('/ground.bin'), fetch('/surface.bin'), fetch('/river.bin'),
     ]);
     if (!manifest.ok || !ground.ok) fail('Missing pinned forest binding');
+    if (query.get('navigation') === 'on') game.set_navigation(true, Number(query.get('navigation-from') ?? 0));
     const faunaOrigin = query.get('fauna-store');
     const faunaCooked = faunaOrigin ? await fetch_cooked_valley(faunaOrigin) : undefined;
     if (faunaCooked) {

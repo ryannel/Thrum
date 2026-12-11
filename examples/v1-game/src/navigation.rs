@@ -12,6 +12,9 @@ use thrum_sim3d::{FixedLevel, Heightfield, Piece, PieceBuilder, Vector3};
 
 use crate::{BankBoulder, RiverDepths};
 
+mod walk;
+pub use walk::{ALLOWANCE, NavWalkDriver, prepare};
+
 /// The bank kit's granite boulder mesh bounds, from
 /// `assets/riverbank-kit-source/delivery.json` (`geometry.rock`), local y = 0
 /// seated on the ground.
@@ -61,10 +64,10 @@ impl SolidBox {
         (self.center - reach, self.center + reach)
     }
 
-    fn piece(&self, builder: &mut PieceBuilder) -> Result<Piece, String> {
+    fn piece(&self, builder: &mut PieceBuilder) -> Result<Piece, NavValleyError> {
         builder
             .solid_box(0, self.center, self.half_edges)
-            .map_err(|error| format!("navigation selection box refused: {error:?}"))
+            .map_err(|error| format!("navigation selection box refused: {error:?}").into())
     }
 }
 
@@ -94,7 +97,7 @@ impl ValleyCrop {
         let number = |value: &serde_json::Value| -> Result<f64, NavValleyError> {
             value
                 .as_f64()
-                .ok_or_else(|| "valley crop: a number is missing".to_owned())
+                .ok_or_else(|| "valley crop: a number is missing".into())
         };
         #[expect(clippy::cast_possible_truncation, reason = "binary32 placements")]
         let triple = |value: &serde_json::Value| -> Result<[f32; 3], NavValleyError> {
@@ -122,7 +125,7 @@ impl ValleyCrop {
             river["size"][axis]
                 .as_u64()
                 .and_then(|n| usize::try_from(n).ok())
-                .ok_or_else(|| "valley crop: no river size".to_owned())
+                .ok_or_else(|| "valley crop: no river size".into())
         };
         let size = [size(0)?, size(1)?];
         let bytes = std::fs::read(folder.join("river.bin")).map_err(|e| fail("river", &e))?;
@@ -157,7 +160,7 @@ impl ValleyCrop {
         let field = Heightfield::decode(bytes).map_err(|e| format!("valley crop ground: {e:?}"))?;
         PieceBuilder::default()
             .heightfield(0, field)
-            .map_err(|e| format!("valley crop ground: {e:?}"))
+            .map_err(|e| format!("valley crop ground: {e:?}").into())
     }
 
     /// The navigation selection over the crop, for the walker's nav agent.
@@ -174,8 +177,29 @@ impl ValleyCrop {
     }
 }
 
-/// Why the selection could not be assembled.
-pub type NavValleyError = String;
+/// Why the selection could not be assembled or its crop read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NavValleyError(String);
+
+impl std::fmt::Display for NavValleyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NavValleyError {}
+
+impl From<String> for NavValleyError {
+    fn from(message: String) -> Self {
+        Self(message)
+    }
+}
+
+impl From<&str> for NavValleyError {
+    fn from(message: &str) -> Self {
+        Self(message.to_owned())
+    }
+}
 
 /// The navigation selection's fixed level, in its two gate states, and the
 /// pieces only navigation sees.
@@ -268,7 +292,7 @@ impl NavValley {
             bare.ground_height(num(x), num(z), 1)
                 .map_err(|error| format!("navigation selection height: {error:?}"))?
                 .map(real)
-                .ok_or_else(|| format!("navigation selection: no ground at ({x}, {z})"))
+                .ok_or_else(|| format!("navigation selection: no ground at ({x}, {z})").into())
         };
         let mut builder = PieceBuilder::default();
         let mut pieces = vec![ground.clone()];

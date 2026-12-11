@@ -36,6 +36,7 @@ path = "tests/support/field_occlusion_gpu.rs"
 [dependencies]
 sha2 = "=0.10.9"
 thrum-nav = { path = "../../crates/thrum-nav" }
+thrum-nav-overlay = { path = "../../crates/thrum-nav-overlay" }
 valley-walk-3d = { path = "../valley-walk-3d" }
 thrum-sim3d = { path = "../../crates/thrum-sim3d" }
 thrum-rain-model = { path = "../../crates/thrum-rain-model" }

@@ -547,7 +547,11 @@ pub fn strip() -> FixedLevel {
             v(n(38), ratio(6, 5), n(3)),
         ],
     ));
-    pieces.push(solid(&mut b, v(n(38), n(-1), n(2)), v(n(44), ratio(6, 5), n(8))));
+    pieces.push(solid(
+        &mut b,
+        v(n(38), n(-1), n(2)),
+        v(n(44), ratio(6, 5), n(8)),
+    ));
     // A stand of posts.
     for (x, z) in [(20, 14), (23, 17), (21, 20), (26, 13), (25, 21), (28, 16)] {
         pieces.push(solid(
@@ -557,8 +561,16 @@ pub fn strip() -> FixedLevel {
         ));
     }
     // A wall across the strip with a gap from z 10 to 13.
-    pieces.push(solid(&mut b, v(n(50), n(-1), n(0)), v(ratio(101, 2), n(3), n(10))));
-    pieces.push(solid(&mut b, v(n(50), n(-1), n(13)), v(ratio(101, 2), n(3), n(24))));
+    pieces.push(solid(
+        &mut b,
+        v(n(50), n(-1), n(0)),
+        v(ratio(101, 2), n(3), n(10)),
+    ));
+    pieces.push(solid(
+        &mut b,
+        v(n(50), n(-1), n(13)),
+        v(ratio(101, 2), n(3), n(24)),
+    ));
     FixedLevel::assemble(&pieces)
 }
 
@@ -587,7 +599,11 @@ pub fn strip_closed() -> FixedLevel {
 /// Never: the pieces are valid.
 pub fn lake() -> (FixedLevel, Vec<NavBox>) {
     let mut b = PieceBuilder::default();
-    let mut pieces = vec![solid(&mut b, v(n(0), n(-1), n(0)), v(n(96), Number::ZERO, n(48)))];
+    let mut pieces = vec![solid(
+        &mut b,
+        v(n(0), n(-1), n(0)),
+        v(n(96), Number::ZERO, n(48)),
+    )];
     let water = NavBox {
         min: v(n(16), n(-2), n(6)),
         max: v(n(80), n(1), n(42)),
@@ -617,5 +633,9 @@ pub fn lake() -> (FixedLevel, Vec<NavBox>) {
 /// Never: the pieces are valid.
 pub fn plain() -> FixedLevel {
     let mut b = PieceBuilder::default();
-    FixedLevel::assemble(&[solid(&mut b, v(n(0), n(-1), n(0)), v(n(96), Number::ZERO, n(24)))])
+    FixedLevel::assemble(&[solid(
+        &mut b,
+        v(n(0), n(-1), n(0)),
+        v(n(96), Number::ZERO, n(24)),
+    )])
 }

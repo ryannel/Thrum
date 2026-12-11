@@ -47,6 +47,8 @@ args['solar-window'] = '';
 args['forest-binding'] = '';
 args['forest-store'] = '';
 args['fauna-store'] = '';
+args.navigation = 'off';
+args['navigation-from'] = '0';
 args['fauna-scenario'] = '';
 args['fauna-seed'] = '';
 args['forest-day'] = 'off';
@@ -60,6 +62,7 @@ if (!['fixed', 'realtime'].includes(args.mode) || !['ordinary', 'stall', 'satura
 if (!['sdr', 'scene-linear'].includes(args.source) || (args.source === 'scene-linear' && args.control !== 'ordinary')) throw new Error('Unsupported capture source/control');
 if (!['day', 'night', 'noon', 'exit', 'forest', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(args.scene)) throw new Error('Unknown route scene');
 if (!['off', 'on'].includes(args['wasm-receipt'])) throw new Error('Invalid Wasm receipt option');
+if (!['off', 'on'].includes(args.navigation) || !/^\d+$/.test(args['navigation-from'])) throw new Error('Invalid navigation option');
 if (!['100', '67'].includes(args['forest-scale']) ||
     !['on', 'rain', 'off'].includes(args['forest-day']) ||
     (args['forest-day'] !== 'off' && (args.scene !== 'exit' ||
@@ -414,8 +417,9 @@ try {
   const faunaQuery = faunaOrigin
     ? `&fauna-store=${encodeURIComponent(faunaOrigin)}${args['fauna-scenario'] ? `&fauna-scenario=${encodeURIComponent(args['fauna-scenario'])}` : ''}${args['fauna-seed'] ? `&fauna-seed=${encodeURIComponent(args['fauna-seed'])}` : ''}`
     : '';
+  const navigationQuery = forest && args.navigation === 'on' ? `&navigation=on&navigation-from=${args['navigation-from']}` : '';
   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}${navigationQuery}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;

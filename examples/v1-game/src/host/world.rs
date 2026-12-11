@@ -331,6 +331,20 @@ impl GameWorld {
         game.fauna_scenario = scenario;
         Ok(())
     }
+
+    /// Run the navigation selection's walker on the world lane, one walker tick a world tick.
+    pub(crate) fn attach_nav_walk(
+        &mut self,
+        walk: crate::navigation::NavWalkDriver,
+    ) -> Result<(), crate::navigation::NavValleyError> {
+        let driver = self.0.inline_lifecycle().map_err(|_| {
+            crate::navigation::NavValleyError::from(
+                "the navigation walker must be attached before the world lane starts",
+            )
+        })?;
+        driver.world.game_mut().nav_walk = Some(walk);
+        Ok(())
+    }
 }
 
 /// The game body stays here; scheduling and the fixed clock belong to core.
@@ -355,6 +369,7 @@ pub(super) struct GameRules {
     pub(super) env_tick_samples: std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
     rain: Option<crate::rain::ValleyRain>,
     fauna_feed: Option<crate::fauna::FaunaFeed>,
+    nav_walk: Option<crate::navigation::NavWalkDriver>,
     fauna_scenario: Option<crate::fauna::FaunaScenario>,
     #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     menu: Option<crate::interface_menu::MenuView>,
@@ -455,6 +470,7 @@ impl WorldDriver {
             env_tick_samples: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
             rain: None,
             fauna_feed: None,
+            nav_walk: None,
             fauna_scenario: None,
             #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
             menu: None,
@@ -739,6 +755,9 @@ impl WorldGame for GameRules {
                 operation: "simulation step",
                 source,
             })?;
+        if let Some(walk) = &mut self.nav_walk {
+            walk.tick();
+        }
         if let Some(feed) = &self.fauna_feed
             && let Ok(page) = self.sim.published_page()
             && let Some(state) = page.fauna()

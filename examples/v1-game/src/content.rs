@@ -759,6 +759,22 @@ fn attach_selected(
                 .map_err(|e| e.to_string())?;
             contributions.push(Box::new(water));
         }
+        if launch_value("THRUM_NAVIGATION").as_deref() == Ok("1") {
+            // THRUM_NAVIGATION_FROM opens the walk that many ticks on, for a held still or a later take.
+            let from = match launch_value("THRUM_NAVIGATION_FROM") {
+                Ok(ticks) => ticks
+                    .parse::<u64>()
+                    .map_err(|e| format!("THRUM_NAVIGATION_FROM: {e}"))?,
+                Err(_) => 0,
+            };
+            let (walk, overlay) =
+                crate::navigation::prepare(&valley, from).map_err(|e| e.to_string())?;
+            host.world_mut()
+                .attach_nav_walk(walk)
+                .map_err(|e| e.to_string())?;
+            contributions.push(Box::new(overlay));
+            forest.walked = false;
+        }
         if let Ok(fauna_store) = launch_value("THRUM_FAUNA_STORE") {
             let fauna_assets = attach_forest_fauna(host, &valley, &fauna_store)?;
             forest.fauna_stats = Some(fauna_assets.stats());

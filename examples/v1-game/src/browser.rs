@@ -118,6 +118,9 @@ pub struct BrowserGame {
     #[cfg(feature = "proving")]
     cloud_observation: Option<Rc<RefCell<cloud_observation::PreviousSun>>>,
     cooked: Option<Arc<Mutex<CookedStats>>>,
+    /// Whether the forest valley attaches with the navigation selection, and
+    /// how many ticks into the walk it opens.
+    navigation: Option<u32>,
     vegetation_water: Option<Arc<Mutex<thrum_water::WaterReport>>>,
     vegetation_wind: Option<thrum_asset_gpu::FoliageWind>,
     #[cfg(feature = "proving")]
@@ -617,6 +620,7 @@ async fn create_game_with_content(
         cooked,
         #[cfg(not(feature = "proving"))]
         cooked: None,
+        navigation: None,
         vegetation_water: None,
         vegetation_wind: None,
         #[cfg(feature = "proving")]
@@ -971,6 +975,12 @@ impl BrowserGame {
             .shell
             .set_render_scale(thrum_render::synthetic::RenderScale::Percent67)
             .map_err(js_error)
+    }
+
+    /// Attach the next forest valley with the navigation selection: its walker
+    /// on the world lane, run `from` ticks on, and the navigation overlay in the scene.
+    pub fn set_navigation(&mut self, on: bool, from: u32) {
+        self.navigation = on.then_some(from);
     }
 
     /// Commit authority without a draw in the forest's proving take.
@@ -1545,6 +1555,17 @@ impl BrowserGame {
             let water = crate::ForestValley::prepare_river_water(Arc::new(Mutex::new(map)))
                 .map_err(js_error)?;
             contributions.push(Box::new(water));
+        }
+        if let Some(from) = self.navigation {
+            let (walk, overlay) =
+                crate::navigation::prepare(&valley, u64::from(from)).map_err(js_error)?;
+            self.page
+                .shell
+                .world_mut()
+                .attach_nav_walk(walk)
+                .map_err(js_error)?;
+            contributions.push(Box::new(overlay));
+            forest.walked = false;
         }
         if let Some(fauna_remote) = fauna_store {
             let seed = fauna_seed.unwrap_or(20_261_209);

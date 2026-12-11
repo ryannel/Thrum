@@ -1021,6 +1021,9 @@ pub(crate) struct LoadedForest {
     pub(crate) detail: Option<MaterialReload>,
     pub(crate) stats: Arc<Mutex<thrum_asset_gpu::CookedStats>>,
     pub(crate) fauna_stats: Option<Arc<Mutex<thrum_asset_gpu::CookedStats>>>,
+    /// Whether a route's eye walks the ground at standing height. The
+    /// navigation selection's views keep their authored eyes, above the valley.
+    pub(crate) walked: bool,
 }
 
 impl LoadedForest {
@@ -1035,6 +1038,7 @@ impl LoadedForest {
             valley,
             stats: assets.stats(),
             fauna_stats: None,
+            walked: true,
         }
     }
 
@@ -1045,6 +1049,9 @@ impl LoadedForest {
             return Err("forest walk needs the pinned terrain resident".into());
         }
         drop(stats);
+        if !self.walked {
+            return Ok(eye);
+        }
         eye[1] = self
             .valley
             .ground_height(eye[0], eye[2])

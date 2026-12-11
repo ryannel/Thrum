@@ -28,7 +28,9 @@ pub use mesh::{
 pub use overlay::{OverlayGeometry, OverlayPolygon, OverlayTile, OverlayTileState};
 pub use query::{NavPath, NavPoint, NextCorner, PathOutcome, Stale};
 pub use state::{NavState, Queued, TileSlot, TileStatus};
-pub use tile::{BUILDER_VERSION, BuildCounts, BuildStep, MAX_VERTS, NavTile, Polygon, TileBuilder, TileError};
+pub use tile::{
+    BUILDER_VERSION, BuildCounts, BuildStep, MAX_VERTS, NavTile, Polygon, TileBuilder, TileError,
+};
 
 use thrum_core::profile::Number;
 

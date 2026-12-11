@@ -841,6 +841,17 @@ entity. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#7-seeing-it).
 
 Proposed: the planner chose the name.
 
+### Navigation selection
+
+The proving ground's selection of the forest valley that NAVIGATION is judged on: a fixed level of its own built from
+the valley's heightfield piece, a solid piece at each bank boulder, a stand of posts, a fallen-log gate and a piece
+only navigation sees over the deep river, with a reference walker crossing it under the navigation overlay. It
+changes nothing the valley's other selections see. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#the-valley-in-the-proving-ground).
+
+- **Source** — the proving ground's word for one of its scenes.
+
+Proposed: the builder added the entry; the design names it.
+
 ### Point of interest
 
 An entity a game marks as where simulation effort should be spent, normally each player's character. Distance to

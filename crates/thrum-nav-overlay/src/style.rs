@@ -1,0 +1,145 @@
+//! What the overlay shows and how it looks.
+
+use thrum_nav::{OverlayPolygon, OverlayTileState};
+
+/// Which parts of the overlay are drawn. Hiding a layer costs no upload: its data stays resident.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent switches a debug menu toggles one by one, not a state"
+)]
+pub struct OverlayLayers {
+    /// The translucent polygons and their outlines.
+    pub mesh: bool,
+    /// The portals between polygons.
+    pub portals: bool,
+    /// The tile grid with each tile's state.
+    pub tiles: bool,
+    /// The path's ribbon and corner markers.
+    pub path: bool,
+    /// The solid shapes.
+    pub solids: bool,
+}
+
+impl Default for OverlayLayers {
+    fn default() -> Self {
+        Self {
+            mesh: true,
+            portals: true,
+            tiles: true,
+            path: true,
+            solids: true,
+        }
+    }
+}
+
+/// Colours, widths and placement. Colours are linear RGB with straight alpha, as they should look on
+/// screen after exposure: the pass divides out the scene's exposure, so the overlay reads the same in
+/// a bright noon and a dark dusk.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OverlayStyle {
+    /// A polygon's fill. Every nav area and nav gate shares it for now; each polygon has its own
+    /// colour slot, so per-area colours change only [`Self::polygon_colour`].
+    pub fill: [f32; 4],
+    /// How much a polygon's fill brightness varies with its identity, so neighbours can be told apart.
+    pub fill_variation: f32,
+    /// A polygon edge.
+    pub outline: [f32; 4],
+    /// Half the width of a polygon edge, in pixels.
+    pub outline_half_px: f32,
+    /// A portal.
+    pub portal: [f32; 4],
+    /// Half the width of a portal, in pixels.
+    pub portal_half_px: f32,
+    /// The path's ribbon.
+    pub path: [f32; 4],
+    /// Half the ribbon's width, in pixels, the least it shows at a distance.
+    pub path_half_px: f32,
+    /// Half the ribbon's width, in metres, the least it shows close up.
+    pub path_half_m: f32,
+    /// A path corner marker's fill; its rim is white.
+    pub corner: [f32; 4],
+    /// A corner marker's radius in pixels, the least it shows at a distance.
+    pub corner_px: f32,
+    /// A corner marker's radius in metres, the least it shows close up.
+    pub corner_m: f32,
+    /// A usable tile's outline and wash alpha.
+    pub tile_usable: [f32; 4],
+    /// A queued tile's outline and wash alpha.
+    pub tile_queued: [f32; 4],
+    /// An absent tile's outline and wash alpha.
+    pub tile_absent: [f32; 4],
+    /// The wash alphas of a usable, a queued and an absent tile's square.
+    pub tile_wash: [f32; 3],
+    /// Half the width of a tile's outline inside its square, in pixels. Two tiles side by side each
+    /// draw their own half, so a boundary between two states shows both colours.
+    pub tile_half_px: f32,
+    /// How far the polygons are lifted above their corners, in metres.
+    pub mesh_lift_m: f32,
+    /// How far outlines and portals are lifted, in metres.
+    pub line_lift_m: f32,
+    /// How far the path is lifted, in metres.
+    pub path_lift_m: f32,
+    /// The fraction of its distance from the camera by which every drawn point moves towards it, so a
+    /// polygon that cuts a curved hill's chord is not lost under the ground far away.
+    pub depth_pull: f32,
+    /// The most bytes the contribution copies to the GPU in one frame.
+    pub upload_budget: u64,
+}
+
+impl Default for OverlayStyle {
+    fn default() -> Self {
+        Self {
+            fill: [0.10, 0.55, 0.95, 0.38],
+            fill_variation: 0.22,
+            outline: [0.01, 0.04, 0.10, 0.85],
+            outline_half_px: 1.0,
+            portal: [0.70, 0.95, 1.00, 0.70],
+            portal_half_px: 0.75,
+            path: [1.00, 0.62, 0.04, 1.00],
+            path_half_px: 3.0,
+            path_half_m: 0.15,
+            corner: [1.00, 0.20, 0.10, 1.00],
+            corner_px: 7.0,
+            corner_m: 0.35,
+            tile_usable: [0.15, 0.95, 0.25, 0.90],
+            tile_queued: [1.00, 0.62, 0.05, 0.95],
+            tile_absent: [0.55, 0.55, 0.55, 0.50],
+            tile_wash: [0.0, 0.16, 0.08],
+            tile_half_px: 1.5,
+            mesh_lift_m: 0.05,
+            line_lift_m: 0.07,
+            path_lift_m: 0.12,
+            depth_pull: 0.002,
+            upload_budget: 4 << 20,
+        }
+    }
+}
+
+impl OverlayStyle {
+    /// The colour of one polygon's fill: its slot, from its nav area, nav gate and identity.
+    #[must_use]
+    pub fn polygon_colour(&self, polygon: &OverlayPolygon) -> [f32; 4] {
+        let key = polygon.poly.tile[0]
+            .wrapping_mul(73_856_093)
+            .wrapping_add(polygon.poly.tile[1].wrapping_mul(19_349_663))
+            .wrapping_add(i32::from(polygon.poly.poly).wrapping_mul(83_492_791))
+            .cast_unsigned();
+        let hashed = key.wrapping_mul(0x9E37_79B9) >> 24;
+        // From -1 to 1, in 256 steps.
+        let unit = f32::from(u8::try_from(hashed).unwrap_or(u8::MAX)) / 127.5 - 1.0;
+        let scale = 1.0 + self.fill_variation * unit;
+        let [r, g, b, a] = self.fill;
+        [r * scale, g * scale, b * scale, a]
+    }
+
+    /// The outline colour of a tile in `state`.
+    #[must_use]
+    pub fn tile_colour(&self, state: OverlayTileState) -> [f32; 4] {
+        match state {
+            OverlayTileState::Usable => self.tile_usable,
+            OverlayTileState::Queued => self.tile_queued,
+            OverlayTileState::Absent => self.tile_absent,
+        }
+    }
+}

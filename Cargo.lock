@@ -3704,6 +3704,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "thrum-nav-overlay"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "thrum-core",
+ "thrum-nav",
+ "thrum-render",
+ "thrum-sim3d",
+ "thrum-test-support",
+ "wgpu",
+]
+
+[[package]]
 name = "thrum-network"
 version = "0.1.0"
 dependencies = [
@@ -4162,6 +4175,7 @@ dependencies = [
  "thrum-core",
  "thrum-fixtures",
  "thrum-nav",
+ "thrum-nav-overlay",
  "thrum-rain-model",
  "thrum-render",
  "thrum-river-model",
