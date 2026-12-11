@@ -153,7 +153,7 @@
     {
       "id": "WP2",
       "name": "Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SIM-3D:WP4"
       ],
