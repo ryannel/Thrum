@@ -793,6 +793,13 @@ fn prepare_parameters(
         host.set_camera_pitch(pitch)?;
         host.set_camera_yaw(yaw)?;
     }
+    if matches!(&cloud_take, Some(cloud_take::Take::VegetationGroundWalk)) {
+        let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(0.0);
+        let host = driver.host_mut();
+        crate::host::set_haze_eye(host, eye, true)?;
+        host.set_camera_pitch(pitch)?;
+        host.set_camera_yaw(yaw)?;
+    }
     if matches!(&cloud_take, Some(cloud_take::Take::VegetationRidgeWalk)) {
         let (eye, pitch, yaw) = crate::vegetation::ridge::ridge_walk(0.0);
         let host = driver.host_mut();

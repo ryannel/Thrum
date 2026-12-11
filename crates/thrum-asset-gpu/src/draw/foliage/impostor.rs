@@ -151,7 +151,7 @@ impl ImpostorPipelines {
             label: Some("crown impostor forward"),
             source: wgpu::ShaderSource::Wgsl(main_source.into()),
         });
-        let main_entry = match target.main.fragment_entry {
+        let main_entry = match surface.fragment_entry {
             "shadowed_fragment" => "impostor_shadowed_fragment",
             _ => "impostor_fragment",
         };

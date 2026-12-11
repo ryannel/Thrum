@@ -284,7 +284,9 @@ impl Pipelines {
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
                     module: &module,
-                    entry_point: Some(target.main.fragment_entry),
+                    // Foliage never carries a detail normal, so it keeps the scene's own forward entry even when
+                    // another placement turned on the cooked detail entries for the mesh target.
+                    entry_point: Some(surface.fragment_entry),
                     compilation_options: wgpu::PipelineCompilationOptions {
                         constants: &[
                             ("scene_two_sided_material", 1.0),

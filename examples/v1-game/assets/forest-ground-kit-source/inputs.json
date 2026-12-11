@@ -1,0 +1,182 @@
+{
+ "id": "forest-ground-kit",
+ "units": "metres",
+ "up": "+Y",
+ "library": "/Users/ryannel/Workspace/asset-library",
+ "materials": {
+  "needle-litter": {
+   "asset": "forrest_ground_03",
+   "page": "https://polyhaven.com/a/forrest_ground_03",
+   "author": "Rob Tuytel",
+   "licence": "CC0-1.0",
+   "source_tile_m": 2.0,
+   "inputs": {
+    "colour": {
+     "path": "factory/environments/forest-floor/source/forrest_ground_03_diff_2k.jpg",
+     "bytes": 3522953,
+     "sha256": "187a8e33773473939c0e85b5e10ae94eb9e8d91463ab8b74e122d833d2d84dc6"
+    },
+    "normal": {
+     "path": "factory/environments/forest-floor/source/forrest_ground_03_nor_gl_2k.jpg",
+     "bytes": 6812765,
+     "sha256": "dcc26b4fd27a8e1f1f14558214fbaf1d68a61d9b569eee805793498e4b30098c"
+    },
+    "rough": {
+     "path": "factory/environments/forest-floor/source/forrest_ground_03_rough_2k.jpg",
+     "bytes": 1877319,
+     "sha256": "b3b04dddd8ed6f441dc0271c3e6e4ac4d6ba882ab9c1028d13b08ddd39f091fa"
+    },
+    "height": {
+     "path": "factory/environments/forest-floor/source/forrest_ground_03_disp_2k.jpg",
+     "bytes": 1220484,
+     "sha256": "306710e18fb0bd35ef74ee5931d3781373ea5c870409b2084b5da0801cd23da5"
+    }
+   }
+  },
+  "moss": {
+   "asset": "Moss001",
+   "page": "https://ambientcg.com/a/Moss001",
+   "author": "ambientCG (Lennart Demes)",
+   "licence": "CC0-1.0",
+   "source_tile_m": 0.45,
+   "inputs": {
+    "colour": {
+     "path": "factory/environments/forest-floor/source/moss_001/Moss001_1K-JPG_Color.jpg",
+     "bytes": 1982728,
+     "sha256": "cbea8a60833b60f8bdc3073e48ba9d3963efe35dc5cca9c4d47a5a6874c6f898"
+    },
+    "normal": {
+     "path": "factory/environments/forest-floor/source/moss_001/Moss001_1K-JPG_NormalGL.jpg",
+     "bytes": 2575139,
+     "sha256": "007cc53876eeca3a522d84e99a9495584fc15ce7e21f8b0e24dd266f2f7e591a"
+    },
+    "rough": {
+     "path": "factory/environments/forest-floor/source/moss_001/Moss001_1K-JPG_Roughness.jpg",
+     "bytes": 796292,
+     "sha256": "87b6db5661b864bd47578171c171dbe0cbfbfb62a144302f50d432a45dc23e77"
+    },
+    "height": {
+     "path": "factory/environments/forest-floor/source/moss_001/Moss001_1K-JPG_Displacement.jpg",
+     "bytes": 679831,
+     "sha256": "2b304a1a79d196fdcea565ec28a283645c2982baec890b058fff8cf68c80b2fa"
+    }
+   }
+  },
+  "damp-soil": {
+   "asset": "brown_mud_02",
+   "page": "https://polyhaven.com/a/brown_mud_02",
+   "author": "Rob Tuytel",
+   "licence": "CC0-1.0",
+   "source_tile_m": 1.3,
+   "inputs": {
+    "colour": {
+     "path": "factory/environments/forest-ground-kit/source/brown_mud_02/brown_mud_02_diff_2k.jpg",
+     "bytes": 2163682,
+     "sha256": "5c735b1df784ab1990f4e209c55d27fa4e7a19508e40484ed5aa783266783726"
+    },
+    "normal": {
+     "path": "factory/environments/forest-ground-kit/source/brown_mud_02/brown_mud_02_nor_gl_2k.jpg",
+     "bytes": 4234657,
+     "sha256": "3d6eec0adba8fd514d5634c56f806ad40206975c3ef17de1e2468b9e3ebcf719"
+    },
+    "rough": {
+     "path": "factory/environments/forest-ground-kit/source/brown_mud_02/brown_mud_02_rough_2k.jpg",
+     "bytes": 1662813,
+     "sha256": "00ef047ecda114930311efd31cbdb371c7a236f211a00f1dfeb6b1b73ac2f674"
+    },
+    "height": {
+     "path": "factory/environments/forest-ground-kit/source/brown_mud_02/brown_mud_02_disp_2k.jpg",
+     "bytes": 585864,
+     "sha256": "e788adc410cf05a4d0e381c1b8a1c93c7c0ec0c471faeefcc3f4a018f8a4c5ec"
+    }
+   }
+  },
+  "river-cobble": {
+   "asset": "ganges_river_pebbles",
+   "page": "https://polyhaven.com/a/ganges_river_pebbles",
+   "author": "Amal Kumar",
+   "licence": "CC0-1.0",
+   "source_tile_m": 2.16,
+   "inputs": {
+    "colour": {
+     "path": "factory/environments/forest-ground-kit/source/ganges_river_pebbles/ganges_river_pebbles_diff_2k.jpg",
+     "bytes": 3264787,
+     "sha256": "4284c19b6a546c8536a2d5383e5dcdbbae83ab6c2c337c7a0fb25284b0bea419"
+    },
+    "normal": {
+     "path": "factory/environments/forest-ground-kit/source/ganges_river_pebbles/ganges_river_pebbles_nor_gl_2k.jpg",
+     "bytes": 4615719,
+     "sha256": "c73e2ea059f50f25d7f8dd719048d26bc0ca355d3009b0ef806898531231d03b"
+    },
+    "rough": {
+     "path": "factory/environments/forest-ground-kit/source/ganges_river_pebbles/ganges_river_pebbles_rough_2k.jpg",
+     "bytes": 1857478,
+     "sha256": "b8ba7e5c7ed6f9c52d537a945d044b0d9e547459087c62829cef56d7fac11fce"
+    },
+    "height": {
+     "path": "factory/environments/forest-ground-kit/source/ganges_river_pebbles/ganges_river_pebbles_disp_2k.jpg",
+     "bytes": 1180201,
+     "sha256": "b94d0412ba92f1dba019a73f915b2aaffd2737111c605dd9a6ff166f3cb3b536"
+    }
+   }
+  },
+  "granite-face": {
+   "asset": "lichen_rock",
+   "page": "https://polyhaven.com/a/lichen_rock",
+   "author": "Rico Cilliers",
+   "licence": "CC0-1.0",
+   "source_tile_m": 2.0,
+   "inputs": {
+    "colour": {
+     "path": "factory/environments/forest-ground-kit/source/lichen_rock/lichen_rock_diff_2k.jpg",
+     "bytes": 4010129,
+     "sha256": "f2ec7a10c6cb929653278e00dcfb0e7e07aea178136a37eac7478d2b9cdd5e96"
+    },
+    "normal": {
+     "path": "factory/environments/forest-ground-kit/source/lichen_rock/lichen_rock_nor_gl_2k.jpg",
+     "bytes": 4844348,
+     "sha256": "89b28336282a07492080a20725d18c7649ae69b1d8e10187ffe143c804bd6d2c"
+    },
+    "rough": {
+     "path": "factory/environments/forest-ground-kit/source/lichen_rock/lichen_rock_rough_2k.jpg",
+     "bytes": 2108970,
+     "sha256": "ad8a3ffad3cc15e8781958179db56dbcc9c82b50021076a0068c9e62d494a4c2"
+    },
+    "height": {
+     "path": "factory/environments/forest-ground-kit/source/lichen_rock/lichen_rock_disp_2k.jpg",
+     "bytes": 961417,
+     "sha256": "f1e7b11ae7f95250b62fb39006b5ae7f5e46db800bfa4a6cccc3f9d320132443"
+    }
+   }
+  },
+  "scree": {
+   "asset": "dry_river_pebbles",
+   "page": "https://polyhaven.com/a/dry_river_pebbles",
+   "author": "Amal Kumar",
+   "licence": "CC0-1.0",
+   "source_tile_m": 2.0,
+   "inputs": {
+    "colour": {
+     "path": "factory/environments/forest-ground-kit/source/dry_river_pebbles/dry_river_pebbles_diff_2k.jpg",
+     "bytes": 3251744,
+     "sha256": "f3d3b581bffc78be28b1eb4b73101bff574841944fb6867be901b3bc03d1bda7"
+    },
+    "normal": {
+     "path": "factory/environments/forest-ground-kit/source/dry_river_pebbles/dry_river_pebbles_nor_gl_2k.jpg",
+     "bytes": 4113113,
+     "sha256": "d92c80789c6bfc07a5139832a1c4c26014bbb4754b579a1559b3e04efdfd8ad2"
+    },
+    "rough": {
+     "path": "factory/environments/forest-ground-kit/source/dry_river_pebbles/dry_river_pebbles_rough_2k.jpg",
+     "bytes": 2144156,
+     "sha256": "f3f39740c59548607ddcfdb5fb0d817bab21e705b7d96ad7aaf1bee56c0d2a2f"
+    },
+    "height": {
+     "path": "factory/environments/forest-ground-kit/source/dry_river_pebbles/dry_river_pebbles_disp_2k.jpg",
+     "bytes": 1045333,
+     "sha256": "3feb42c26546c6937a8a238e558e21a09ed8f0b6139fd9dac96a207ecd9f5714"
+    }
+   }
+  }
+ }
+}

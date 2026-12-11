@@ -32,6 +32,7 @@ pub(super) enum Take {
     VegetationOrbit,
     VegetationHold,
     VegetationRidgeWalk,
+    VegetationGroundWalk,
     VegetationOverlookEdit,
     Lapse {
         #[serde(default = "default_lapse_seconds")]
@@ -107,6 +108,8 @@ impl Take {
             Self::VegetationHold => (12.5, 12.0, 0.0),
             // Retreat, hold, approach and orbit.
             Self::VegetationRidgeWalk => (20.5, 20.0, 20.0),
+            // FOREST-ASSETS WP7: the walk across the ground-kit patch and its closing hold.
+            Self::VegetationGroundWalk => (13.5, 13.0, 13.0),
             // Long walks and lapses keep the short takes' bounds when
             // they finish inside them.
             Self::Walk { seconds, .. } | Self::Lapse { seconds } if *seconds > 6.0 => {
@@ -189,6 +192,13 @@ impl Take {
             }
             Self::VegetationOrbit => {
                 let (eye, pitch, yaw) = crate::vegetation::orbit(elapsed);
+                crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+                driver.host_mut().set_camera_pitch(pitch)?;
+                driver.host_mut().set_camera_yaw(yaw)?;
+                Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
+            }
+            Self::VegetationGroundWalk => {
+                let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(elapsed);
                 crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
                 driver.host_mut().set_camera_pitch(pitch)?;
                 driver.host_mut().set_camera_yaw(yaw)?;

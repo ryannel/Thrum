@@ -1726,6 +1726,18 @@ impl BrowserGame {
         self.set_camera_yaw(yaw)
     }
 
+    /// Sample the FOREST-ASSETS WP7 walk across the ground-kit patch with the regular camera.
+    ///
+    /// # Errors
+    /// Refuses a missing authored camera or a conflicting route.
+    #[cfg(feature = "proving")]
+    pub fn vegetation_ground_walk(&mut self, seconds: f64) -> Result<(), JsValue> {
+        let (eye, pitch, yaw) = crate::vegetation::ground_kit::walk(seconds);
+        game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
+        self.set_camera_pitch(pitch)?;
+        self.set_camera_yaw(yaw)
+    }
+
     /// Update the live committed vegetation wind vector in world m/s.
     #[cfg(feature = "proving")]
     pub fn set_vegetation_wind(&mut self, x: f32, z: f32) {

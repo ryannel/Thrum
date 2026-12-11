@@ -309,6 +309,10 @@ pub(crate) struct PreparedRidge {
 
 /// True if `mode` selects one of the WP2 bank-to-ridge, basin, overlook or audit modes.
 pub(crate) fn is_wp2_mode(mode: &str) -> bool {
+    // The FOREST-ASSETS WP7 ground-kit audition shares this prepared-scene path.
+    if super::ground_kit::is_mode(mode) {
+        return true;
+    }
     let base = mode.strip_suffix("-coverage").unwrap_or(mode);
     matches!(
         base,
@@ -399,6 +403,9 @@ pub(crate) fn prepare(
     mode: &str,
     wind_name: &str,
 ) -> Result<PreparedRidge, String> {
+    if super::ground_kit::is_mode(mode) {
+        return super::ground_kit::prepare(source, mode, wind_name);
+    }
     let (base_mode, coverage) = mode
         .strip_suffix("-coverage")
         .map_or((mode, false), |m| (m, true));

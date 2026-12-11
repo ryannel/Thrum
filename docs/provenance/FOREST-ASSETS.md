@@ -158,3 +158,38 @@ The audition uses the existing `examples/clearing` contextual floor, pines, tuft
 Thrum-authored contextual perch stump (`perch.gltf`) via `audition.patch`; no external showcase manifest
 or `examples/clearing` sources on `main` changed.
 [Restore, clips and target replay](../../examples/v1-game/assets/forest-fauna-source/README.md).
+
+## Forest ground kit (WP7)
+
+WP7 synthesises six ground materials from [CC0 1.0](https://polyhaven.com/license) scans from Poly Haven and
+[ambientCG](https://docs.ambientcg.com/license/). Credit is recorded here but is not a condition of
+redistribution, so the materials, their cooked products and the audition may go into Thrum, its test data,
+cooked stores and the local native and web showcase packages without limit.
+
+| Material | Source and author | Retained scan in the asset library |
+| --- | --- | --- |
+| Needle litter with twigs and cones (`needle-litter`) | [forrest_ground_03](https://polyhaven.com/a/forrest_ground_03), Rob Tuytel | `factory/environments/forest-floor/source`, 2.0 m a scan tile |
+| Moss (`moss`) | [Moss001](https://ambientcg.com/a/Moss001), ambientCG (Lennart Demes) | `factory/environments/forest-floor/source/moss_001`, 0.45 m a scan tile |
+| Damp soil (`damp-soil`) | [brown_mud_02](https://polyhaven.com/a/brown_mud_02), Rob Tuytel | `factory/environments/forest-ground-kit/source/brown_mud_02`, 1.3 m a scan tile |
+| River cobble (`river-cobble`) | [ganges_river_pebbles](https://polyhaven.com/a/ganges_river_pebbles), Amal Kumar | `factory/environments/forest-ground-kit/source/ganges_river_pebbles`, 2.16 m a scan tile |
+| Weathered granite face (`granite-face`) | [lichen_rock](https://polyhaven.com/a/lichen_rock), Rico Cilliers | `factory/environments/forest-ground-kit/source/lichen_rock`, 2.0 m a scan tile |
+| Scree (`scree`) | [dry_river_pebbles](https://polyhaven.com/a/dry_river_pebbles), Amal Kumar | `factory/environments/forest-ground-kit/source/dry_river_pebbles`, 2.0 m a scan tile |
+
+[The input pins](../../examples/v1-game/assets/forest-ground-kit-source/inputs.json) give each scan file's
+library path, byte length and SHA-256. Needle litter and moss reuse the `environments/forest-floor`
+package; the other four scans were downloaded at 2K on 11 December 2026 into the new
+`environments/forest-ground-kit` package, whose `asset.json` also keeps Poly Haven's published URL and
+MD5 for each file. The retained library at `/Users/ryannel/Workspace/asset-library` is the declared local
+recovery store; no vendor download is needed to restore.
+
+The seven cover forms (`hair-grass`, `woodrush`, `fescue`, `wood-sorrel`, `bilberry`, `spruce-seedling`,
+`twig-cone-litter`), their colour textures and branch-weight masks, the audition patch, its granite
+outcrop and boulder, and every recipe are original Thrum work under the repository's [MIT licence](../../LICENSE).
+The trees around the patch are the walking stand's own proof-context conifers from `assets/vegetation`,
+not part of the kit. No Tripo tasks, purchased inputs, credentials or Broadsides code were used.
+
+The recipes ran in Blender 5.2.3 LTS with its NumPy, and the release `thrum-cook`.
+`restore.py` verifies every input hash, regenerates the kit and patch into clean staging, cooks them and
+requires the scene, descriptor, cooked root and portable products to equal
+[the target pins](../../examples/v1-game/assets/forest-ground-kit-source/ground-kit-pins.json).
+[Recipes, descriptor and restore](../../examples/v1-game/assets/forest-ground-kit-source/README.md).

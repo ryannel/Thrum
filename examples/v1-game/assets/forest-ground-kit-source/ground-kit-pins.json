@@ -1,0 +1,1039 @@
+{
+ "schema": 1,
+ "about": "FOREST-ASSETS WP7 forest ground kit: the cooked generation-1 root and portable products each target restores, with the kit descriptor. Both targets read the same cooked publication; the engine picks each target's texture profile from it.",
+ "targets": {
+  "mac-metal": {},
+  "chrome-webgpu": {}
+ },
+ "portable": {
+  "root": "1875f080e45ad71ee243b5032703e27981035d0a1ebe1a7f144e15d08819521f",
+  "scene_sha256": "5c73cd5a4a9a8de95ff3a04f9a851053122837af10fe1b2402e53c35a161a4ec",
+  "descriptor_sha256": "f27c44ef6e377d7f3273ee30d9bd7bbd7d4637b0121ee164d7835dd06acaaae0",
+  "products": {
+   "meshes/bilberry": {
+    "profile": "portable",
+    "hash": "ebced875f9d27d337c4bfa625e475e67b493d308b4fea650e04d806c00557458",
+    "bytes": 368016,
+    "kind": 1,
+    "file_sha256": "a4bacbf068cf0c86566ac17151aa2b8321c97500191595d8737eeac6944fc448"
+   },
+   "meshes/conifer-sprays": {
+    "profile": "portable",
+    "hash": "b6d3a3d109b6b4ccbc55dcc215717504a74d31a4b7203e97e71fdddf1d161f0d",
+    "bytes": 1198416,
+    "kind": 1,
+    "file_sha256": "cfcf8fea7b39b8f738443ae52197e5358da82105bc1baa183692650ff8f6614f"
+   },
+   "meshes/conifer-wood": {
+    "profile": "portable",
+    "hash": "a33fe9239c9552d552610fe9587df2471a74d7bf3d9c9dd9dd045151b1f25bde",
+    "bytes": 457424,
+    "kind": 1,
+    "file_sha256": "8bf172918be257affea93fa8b696dc9edf94541d71c1077befa6094901eeac1d"
+   },
+   "meshes/fescue": {
+    "profile": "portable",
+    "hash": "2f63cb3db05b62d9bd7a9e65e3c6108388df00d92205c63dbe677827004d67f3",
+    "bytes": 171920,
+    "kind": 1,
+    "file_sha256": "00d3ae6348065490c5842bf1bff015ba7524cf084790989f44615ae95325b268"
+   },
+   "meshes/granite-boulder": {
+    "profile": "portable",
+    "hash": "051d98ba4e9403de2dfad57f42918032d55a1f217c0d3ba070ec6348cdc55f7b",
+    "bytes": 65808,
+    "kind": 1,
+    "file_sha256": "ac0e6b650532000ee4c6784cdf2537d5007e75289d157cab35c8fda756a1e462"
+   },
+   "meshes/granite-outcrop": {
+    "profile": "portable",
+    "hash": "e223c8b729ae69a154d2724bb69eada12269bde5b6e19be97e939ed3106d3fd7",
+    "bytes": 686800,
+    "kind": 1,
+    "file_sha256": "ccd41ea31e8a85f4d4f1dd19081f9e76269d4b9b7b8674c58a2a24a347f35628"
+   },
+   "meshes/ground-00": {
+    "profile": "portable",
+    "hash": "af6786706a28df5a076bc1d4d0ebe23a1f4e37256a352193a1fcd1aa83bb2401",
+    "bytes": 99792,
+    "kind": 1,
+    "file_sha256": "133dc75992785759b3855aaa51fb32d441da5c52d778f40d34f99ca37c939a35"
+   },
+   "meshes/ground-01": {
+    "profile": "portable",
+    "hash": "ae6287a5fdf02a016b9f73fed800a4591383efa4696a51717414079c9c582acf",
+    "bytes": 99728,
+    "kind": 1,
+    "file_sha256": "a726bf7d9d3d2ead8594b1e5f7b045ae21d467e4152385cf4b80fff6d47bec1c"
+   },
+   "meshes/ground-02": {
+    "profile": "portable",
+    "hash": "286e628844d215da09ee9f2db13d0128c7629d3c442e2995a7a083acd14d48ea",
+    "bytes": 99728,
+    "kind": 1,
+    "file_sha256": "2f7178d78ac1a04af11e82a6d73a16d84e8a04c95993235a2973a87581029512"
+   },
+   "meshes/ground-10": {
+    "profile": "portable",
+    "hash": "84620153e457222d60836e6e974b552065e186567a90ec932aac29933caf5438",
+    "bytes": 99728,
+    "kind": 1,
+    "file_sha256": "04af0603665b82f948fbcc152d89b1a0bcafcb7e21e0ffe7e856c299b37c558b"
+   },
+   "meshes/ground-11": {
+    "profile": "portable",
+    "hash": "418cb5ec8d9feaa50219a296d7529116c9606ceff129c0d9f200c4166686aea3",
+    "bytes": 99728,
+    "kind": 1,
+    "file_sha256": "5c972541ea9ad8985f1b770816de3cbeb9f9d3689b605ec8e5e540d96f9f965c"
+   },
+   "meshes/ground-12": {
+    "profile": "portable",
+    "hash": "af12229b7121e6a77406b4f0d4c055242af1842163ca810f065fc76d99fcbb92",
+    "bytes": 99728,
+    "kind": 1,
+    "file_sha256": "d2e2d4b73713fcb8a5e540f722ed11cb8eb06b708cc393eed7a87411a8e22928"
+   },
+   "meshes/ground-20": {
+    "profile": "portable",
+    "hash": "25e98e2fd5ae18c7e4afd01b1278a14fa0b5ebcc1e74aca24ab28a2846542abb",
+    "bytes": 99792,
+    "kind": 1,
+    "file_sha256": "02e249cbb383e899ed9bba828360e86813f98cbe2960ed1532feac2a314dcf26"
+   },
+   "meshes/ground-21": {
+    "profile": "portable",
+    "hash": "c07ffd6340bbb0bcff714d6a38f0c660c8b269f65bc49912f36c5ba452b00bd3",
+    "bytes": 99728,
+    "kind": 1,
+    "file_sha256": "22609a197e99ed491cab0fa7f56d139cd86d51433f8449efe079549c3fb3b1c3"
+   },
+   "meshes/ground-22": {
+    "profile": "portable",
+    "hash": "e6cd97e792d9b31f4f6fc18f8c70780997f54ac8e4d4329e58efaaa3f3acd265",
+    "bytes": 99792,
+    "kind": 1,
+    "file_sha256": "ae0a0b52af085a5ba863b62d6c1839a9962a9b3c2822407821e344b5893b0bac"
+   },
+   "meshes/hair-grass": {
+    "profile": "portable",
+    "hash": "6211000b87c0a211d3b11f583f17ceeba1591b5db4da736941fbf4ebfaf5785e",
+    "bytes": 267600,
+    "kind": 1,
+    "file_sha256": "4cb867f07f8cd77398a0c1811d420e46d3d26cf17dbed7504a7247fba3b912df"
+   },
+   "meshes/litter-skirt": {
+    "profile": "portable",
+    "hash": "ff17a429d0c8b14ca6081f001472f032450df8268f8abb8f87e8f0aad965ed0f",
+    "bytes": 392784,
+    "kind": 1,
+    "file_sha256": "54fb7fe827eb9db4081bbb373a34b073b3837c332989fef592302ec2de2198e4"
+   },
+   "meshes/spruce-seedling": {
+    "profile": "portable",
+    "hash": "fd123646cdfba43107219294e95f8bc17b64883cc42ff23f5331a3364fb32d53",
+    "bytes": 299856,
+    "kind": 1,
+    "file_sha256": "10be87fff4004ffdd37e46a6beedc4a21c186810e9a2ecd581756a983871244a"
+   },
+   "meshes/twig-cone-litter": {
+    "profile": "portable",
+    "hash": "3ad20ebc450f83c04769f8c8c0e876aa99c9a7bb7a0d9edc20f5605c20c8ce0a",
+    "bytes": 189840,
+    "kind": 1,
+    "file_sha256": "f3d04053cdfe34a04ffc9ef243d04a38340ac69dc98e8119d250e87fa95ddf32"
+   },
+   "meshes/wood-sorrel": {
+    "profile": "portable",
+    "hash": "1d0ebd284fe3917cb7f297fccb7a5e31f952e21e57e184d42628eb268ead189d",
+    "bytes": 91984,
+    "kind": 1,
+    "file_sha256": "245442caddadc8631cc1f7dc36f0b36011466a63617349e093746bae70bf7e48"
+   },
+   "meshes/woodrush": {
+    "profile": "portable",
+    "hash": "7109c251a78d32d0f1d796709a6ea8540150a57a0ebc07dc14eb4fdd43be27d6",
+    "bytes": 69712,
+    "kind": 1,
+    "file_sha256": "671beb0a45f5f5f9f4119ff47947d27fa8dd1516023ab4bf3cecce1553bcd0be"
+   },
+   "textures/bark": {
+    "profile": "portable",
+    "hash": "7a09e8a19ae8990d8edd06b068353f9a35745990fe280d38c608a0e5a6bbbe0b",
+    "bytes": 1398512,
+    "kind": 2,
+    "file_sha256": "7dff60837af85b15bd2fca9aec63362171f5da5848da79cf914fb5f2e52911c6"
+   },
+   "textures/bilberry": {
+    "profile": "portable",
+    "hash": "83cf226b605ae4180939ea1ffa671990312766cea8c9b82ef072e52501dca07f",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "cceb0c7a1c56fe39afe6337ea92205a6d013f605eb224b3417b4086e5067af34"
+   },
+   "textures/bilberry-wind": {
+    "profile": "portable",
+    "hash": "a8a072d7bcd6cfd91c9bdc384e1a7e008c0974ab18796ae13ea3965cf0e7fffc",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "78d18eb5051b57f3f3dfb8ec014993ee8ce75a84ba0ea498872947e45e7f9b32"
+   },
+   "textures/cutout-wind": {
+    "profile": "portable",
+    "hash": "85c2e26203b4c6eae6516738f25bf9bb93e3b7f0d25a2ec6b03da28cf5ec0b8e",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "3427134b636fc8757db7833674b1832743fc87ff7057b91eb67cfa0efa189556"
+   },
+   "textures/damp-soil-colour": {
+    "profile": "portable",
+    "hash": "15b1c66522f3e6f4a150a5bf98fe532b517751d714e4eaaf436b8054468a2691",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "5f41190aa5c6ed306283e8daaf50bcacc44dc6fd84317527dccee12ad39b3b30"
+   },
+   "textures/damp-soil-surface": {
+    "profile": "portable",
+    "hash": "1f08a94253d44ba2d0d5f571c100a5e16ea0f0e3d0de0f7de03f62fa7b117522",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "84ed47e92e0ddd6e72a1c973e3246757b5404d16bdd3f39aa545770e27ba1a36"
+   },
+   "textures/fescue": {
+    "profile": "portable",
+    "hash": "89251df04b68a53bd05756d0d9c4c6ef7582b4b8e76c4be3161d34207e444c06",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "46e4482a33ffd1eccbd1beb7cffccb8e6d00271cc41782173c30e7be68cc15f5"
+   },
+   "textures/fescue-wind": {
+    "profile": "portable",
+    "hash": "baa30111a238a87c2a9ad6a98f444478b56e854bb284d7a21bbd9870b8a39773",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "b7feb8ec055fda817079fc2b400546194f8daf0f95f4be680b7b78a1fdcbcb74"
+   },
+   "textures/granite-face-colour": {
+    "profile": "portable",
+    "hash": "26a317ac70b23f47f6100a0fdb9a1f5e92160f124286f979ba036fc7588c1391",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "ea1059d2db85f6b2afd5c6dc501af02531222bad76063330420eb2bb8130cb99"
+   },
+   "textures/granite-face-surface": {
+    "profile": "portable",
+    "hash": "a8a783f128f2b096a8f4df4caf943071824c1323d7a97e27ce971c26e7801eae",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "e5bf7691317f973e5c897de879834e55a8a0f61acfccc13dfc3a48cda1b73a36"
+   },
+   "textures/ground-00-colour": {
+    "profile": "portable",
+    "hash": "e87e6416346b40dbe0583817b488ad44cac4b85100307b7e63b5981b2490dc12",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "3bf7fc86b8d2833c5720739ac1484617018da15003f7f3cd79cdf0c9be6fd2ea"
+   },
+   "textures/ground-00-surface": {
+    "profile": "portable",
+    "hash": "88e620359ef701b5a560d87002bf222e6f48037ad47ebfcaa9e54be41b13ed73",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "ef4ae4d90a4990450957649f9e577ecbaabc99b623b2cf8e5754e11046d875f9"
+   },
+   "textures/ground-01-colour": {
+    "profile": "portable",
+    "hash": "444dd468bf65625766895f9448c194648e09cfc3b3aefeacaf06bac59f414f65",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "3d4766549584e08d5c8d124c9f7810e38268ab91f19701173d244a10e5746638"
+   },
+   "textures/ground-01-surface": {
+    "profile": "portable",
+    "hash": "acc8a49277b4f2df162538e12f6526f0ec240e24134bd96b2f6d521ddc2aa395",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "4d711992b9a91adc331618d3231f3ece411c9f445d923e42a5a623c3bed559a8"
+   },
+   "textures/ground-02-colour": {
+    "profile": "portable",
+    "hash": "3304000a866f54e5f8f532e30ded5d67f3c4810f4b73a0909e2a5ebe4df4fcd2",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "e32457cfb2f5d5a96c781f2e6e020a2dd452afad6211a12d97a4c8e67fb64f5a"
+   },
+   "textures/ground-02-surface": {
+    "profile": "portable",
+    "hash": "e91a71e1bba72199320f6f17dfcf334e760df84b9fd3baa04ade40886f27efc9",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "c701a69407c1b91d4961bdbb0add9035b71ad3c789d650da35a70f95cdbca176"
+   },
+   "textures/ground-10-colour": {
+    "profile": "portable",
+    "hash": "07b2af2500ba8a413912a33c3c067fc32233a2d1767f4321af5870dc5d3a20d3",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "efce2607aca59397b156dbe3ff8f8d895f2000fec36a8f098e762b67b37728e8"
+   },
+   "textures/ground-10-surface": {
+    "profile": "portable",
+    "hash": "f93a6bf1094b02c8d9cf7a1ec29f2efa3d48c1210bfc51af287811153c27c747",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "6e1e81568cc7f251609537a20d1720e32c8777798d5d88865493014d3d42e083"
+   },
+   "textures/ground-11-colour": {
+    "profile": "portable",
+    "hash": "b72ec6c6c1855c3a9ca67f3f8826138f9b50d6def8750190fd4cc2259949ac5e",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "77facb0086e03e27cde30b495aa2c69e2aa78805202d2aaa65122814deeec479"
+   },
+   "textures/ground-11-surface": {
+    "profile": "portable",
+    "hash": "b8d7eccc20243090f2b235ba1085944806c02fe0c2f5c176e6779a0570bea9e3",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "00fb408e1664e840517820fccc9c962201d3b91ac3958c1b02a4f50bace571ff"
+   },
+   "textures/ground-12-colour": {
+    "profile": "portable",
+    "hash": "9915b6291ede14ede2c4fa75f422acd318c2fe1ddbb79dbda959d46b0305fe9f",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "304c567262a2f2914ab87af0831157f68ff82b3184295e00fe458c908eb2c7e7"
+   },
+   "textures/ground-12-surface": {
+    "profile": "portable",
+    "hash": "dc11a775b7dae289685281862877b0b9f28b38559f768747b05b71d813b3857e",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "5ca786dfaa7ce71130425ee66c4aea4620d835bc21f1fd2b10c369128c6b6b45"
+   },
+   "textures/ground-20-colour": {
+    "profile": "portable",
+    "hash": "be9a3b220577fe13ca954658ed36f53cce09e9fa2d56102c0ed029de834c17c2",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "41390ba3138d29c9f035df7583746e16c178b193a9ebcc37fefcb5fb1d2139aa"
+   },
+   "textures/ground-20-surface": {
+    "profile": "portable",
+    "hash": "08a766f999d1b849020122ecf3109151b20c75fe407b1be5e5f50a567d850dc4",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "86c0255327eda72663d81ec27f495932d76444c4391ceaaabce9bace3a11d938"
+   },
+   "textures/ground-21-colour": {
+    "profile": "portable",
+    "hash": "553371ec0dab729deb44b65f34fc54cb45843cc76dac5d0375a964d032d102cc",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "147de37b0aaf5d61350c7317141f3831227a94d6c0937052ab332ba9593e7a39"
+   },
+   "textures/ground-21-surface": {
+    "profile": "portable",
+    "hash": "a16df3e2fe6a8bdaf2c94b38a03ec7d3a13de2d84e3935d63466b3a4ffdabbaa",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "bb38f0242dfeec21fd48056299d3a9248d5164e6ce6ecb55ca82439377194911"
+   },
+   "textures/ground-22-colour": {
+    "profile": "portable",
+    "hash": "ceadccbedc0bf64317adb97f53754d4eb511e7d3143f2ea1dd1f11503c9cd1f7",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "cdda16076f1ed3a00bcacd18ad3ca8bd0e59ce4012a1445d0a781bca51ca80ca"
+   },
+   "textures/ground-22-surface": {
+    "profile": "portable",
+    "hash": "43f691280f2218bbcbb24a52e31119bda6c8b62e40abb903b023bbeb6861fee3",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "c8b01b83ecca0865e7002640f98a51bd253e16f8cfbd9c56c72703d43f192e8b"
+   },
+   "textures/hair-grass": {
+    "profile": "portable",
+    "hash": "e0b0d705bced12dc62fa8303fd78b70b19bd14beaf4efdd513f1d5c18c84ffd1",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "8061729fe9a74bcebd5cbd13463458dae71700f6a602b73ab303f5d1a606c025"
+   },
+   "textures/hair-grass-wind": {
+    "profile": "portable",
+    "hash": "749b2ae48b6c029e5f764c5fb40e759414e6fea146d730bbadadfc79461d41f7",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "49be076dc00b9ee10518f845fc18050bd7bd5ad3a998fb790e2e273037ef6dcb"
+   },
+   "textures/moss-colour": {
+    "profile": "portable",
+    "hash": "4f6363ca1b4c67e3fb22194dcdba88538ef7ea399b764458315ede5fd3f896f5",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "93ee9f06827120bff8885719274fd4019600780bbb75b7eb40838c00898efba0"
+   },
+   "textures/moss-surface": {
+    "profile": "portable",
+    "hash": "5ce384a986b67a3eb48c89433f3ed3044ec8f8ea79359d3ffc829e3675e90c3a",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "a431249b54819c4a49e74bfe4edbc11a3d0921580c1b28cc5667b24de2d24ec8"
+   },
+   "textures/needle-litter-colour": {
+    "profile": "portable",
+    "hash": "880a37a2b2fa2e8ea3389219c1df1bf0ada910b78abd21cc099f0abaa817fa5d",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "9d816aca3de1c4e2dce843a05c30a53c7c0d0de9eef5ce698024401380c14126"
+   },
+   "textures/needle-litter-surface": {
+    "profile": "portable",
+    "hash": "5e7e4f2071553bbb8f8c4e73d0208be18e8f2d5c06cbfdbe37e6d926bb24ba8a",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "a650ecb28cbf5b01fbab2d049eb0c6171c0c42205ff805b39294e4c5d86f61d6"
+   },
+   "textures/river-cobble-colour": {
+    "profile": "portable",
+    "hash": "f3ed88e591ada4c7f45c5779b437b1bf6b672ac43aebfc5c5efe2e5e0d5dfda4",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "83953517d9d905a3c8a20c7a2100369488fe347825208fc0a9d4ef46512a834e"
+   },
+   "textures/river-cobble-surface": {
+    "profile": "portable",
+    "hash": "efffd1fecd3a3d42362b99ea1a1d29ef8e60aee0c1b069d3a8033a9aff90afe0",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "49b0effab95e22a4055aa4083089c2c37e9cdd4cfe3d192d16b11d32d88afb1b"
+   },
+   "textures/scree-colour": {
+    "profile": "portable",
+    "hash": "fa8ac12953c60eb4b1d7b88c7010a0889ff93a116c965f5e5c5e2ab2e1ebb182",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "414d2c630c5d44ffd82297511aba694b71f117896cbe8bf6ed2af1a81cc42c15"
+   },
+   "textures/scree-surface": {
+    "profile": "portable",
+    "hash": "8b53d321bd5b20f67bef4d87994c3a0d024b5147e9fb74754bce825963b35b68",
+    "bytes": 89478968,
+    "kind": 2,
+    "file_sha256": "21dde688822da8614e21314431158b27520d6e27975e457edec883db467a9ca2"
+   },
+   "textures/spray": {
+    "profile": "portable",
+    "hash": "330d3c0c22e92aec6ee6aa6fea09d7ba08a441f0492a202ac94c2d13a1f78a17",
+    "bytes": 22370080,
+    "kind": 2,
+    "file_sha256": "ac9861f2651ec9677dc721f3af41a8dfc31f0747fc6465ca08df94ff79275816"
+   },
+   "textures/spruce-seedling": {
+    "profile": "portable",
+    "hash": "ac06e60a7c01e13f0f48876dc7ab25ecdeca18999b4440b5d2506510692454c2",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "145787bf6bc47514c938ecdf9a543874d281c1e27f594fafcb55a2399ecdf8be"
+   },
+   "textures/spruce-seedling-wind": {
+    "profile": "portable",
+    "hash": "101005ebd801e7f75e8e9e86d47166038be50f189f30f7a9eaa4d061c942bda1",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "ff978948768a9a754a0f2e38070c0b510bd383694b331f1f78431cb4945632b9"
+   },
+   "textures/twig-cone-litter": {
+    "profile": "portable",
+    "hash": "064bab649f0d21156c4a385b04c90903a6b7f7c3cb07ad951486acb2e9fa1ac9",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "584004b5d6f481d185ab0be14ff0d3a92438b91120d5393c8f45a76bb1a9756f"
+   },
+   "textures/twig-cone-litter-wind": {
+    "profile": "portable",
+    "hash": "fc39465f3af2405141256a6d2d609c741a47088d54962d824d01def67ac5806e",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "c5d354c5b6726d4701a3604a3d40c145496c414c6c4d1becf673643c34fe4a87"
+   },
+   "textures/wind": {
+    "profile": "portable",
+    "hash": "d2cb7c7aee46cfd5119f84b9d1d855728820190dc1562443fdd851f9922dcf31",
+    "bytes": 1398512,
+    "kind": 2,
+    "file_sha256": "6fd9d29861bc0e553fc13b59ec0008bf28341a99c7d2983ed22217ab29e19b28"
+   },
+   "textures/wood-sorrel": {
+    "profile": "portable",
+    "hash": "3b5ab6b57c15ef3a4ab3d39be404b5f83ce6cf95fddb6936b46f4347db42beaf",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "ae86821de7b09e3591488267da91b1356c7a6868d6588aff3f7eaa600551833f"
+   },
+   "textures/wood-sorrel-wind": {
+    "profile": "portable",
+    "hash": "6932c52329b08500f2ee5f76bb99648a4753f9cf3bc90e6d54e82292aeb504c1",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "668333000f3c2463850c22fe911728f46bf6b3b92581710fe8e3a1e35915f562"
+   },
+   "textures/woodrush": {
+    "profile": "portable",
+    "hash": "21316f8745dcbd37eaff9269b50fe020c5a89c793e19e87a00c1b50b7a3029ae",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "b5e20c0688f6814aaa49382b190c14a548ddece8fd53174c7c5f6b080abb613b"
+   },
+   "textures/woodrush-wind": {
+    "profile": "portable",
+    "hash": "9499346c44e41b22bb13f857c28930c83a9e6222c168a86cdf5290998ca529ea",
+    "bytes": 349912,
+    "kind": 2,
+    "file_sha256": "e8aee8eafb24691bf00b556008afa74abaca5080e48deb51fd8e491f1376e190"
+   }
+  }
+ },
+ "descriptor": {
+  "schema": 1,
+  "kit": "forest-ground-kit",
+  "materials": {
+   "needle-litter": {
+    "source": {
+     "asset": "forrest_ground_03",
+     "page": "https://polyhaven.com/a/forrest_ground_03",
+     "author": "Rob Tuytel",
+     "licence": "CC0-1.0"
+    },
+    "products": {
+     "colour": "textures/needle-litter-colour",
+     "surface": "textures/needle-litter-surface"
+    },
+    "surface_channels": "R,G normal X,Y (+Y along +V); B height; A roughness",
+    "repeat_m": 8.192,
+    "texel_m": 0.002,
+    "size_px": 4096,
+    "albedo_linear_mean": [
+     0.0963,
+     0.0663,
+     0.0422
+    ],
+    "roughness_mean": 0.8842
+   },
+   "moss": {
+    "source": {
+     "asset": "Moss001",
+     "page": "https://ambientcg.com/a/Moss001",
+     "author": "ambientCG (Lennart Demes)",
+     "licence": "CC0-1.0"
+    },
+    "products": {
+     "colour": "textures/moss-colour",
+     "surface": "textures/moss-surface"
+    },
+    "surface_channels": "R,G normal X,Y (+Y along +V); B height; A roughness",
+    "repeat_m": 8.192,
+    "texel_m": 0.002,
+    "size_px": 4096,
+    "albedo_linear_mean": [
+     0.0511,
+     0.0646,
+     0.0254
+    ],
+    "roughness_mean": 0.5156
+   },
+   "damp-soil": {
+    "source": {
+     "asset": "brown_mud_02",
+     "page": "https://polyhaven.com/a/brown_mud_02",
+     "author": "Rob Tuytel",
+     "licence": "CC0-1.0"
+    },
+    "products": {
+     "colour": "textures/damp-soil-colour",
+     "surface": "textures/damp-soil-surface"
+    },
+    "surface_channels": "R,G normal X,Y (+Y along +V); B height; A roughness",
+    "repeat_m": 8.192,
+    "texel_m": 0.002,
+    "size_px": 4096,
+    "albedo_linear_mean": [
+     0.0562,
+     0.0442,
+     0.0311
+    ],
+    "roughness_mean": 0.952
+   },
+   "river-cobble": {
+    "source": {
+     "asset": "ganges_river_pebbles",
+     "page": "https://polyhaven.com/a/ganges_river_pebbles",
+     "author": "Amal Kumar",
+     "licence": "CC0-1.0"
+    },
+    "products": {
+     "colour": "textures/river-cobble-colour",
+     "surface": "textures/river-cobble-surface"
+    },
+    "surface_channels": "R,G normal X,Y (+Y along +V); B height; A roughness",
+    "repeat_m": 8.192,
+    "texel_m": 0.002,
+    "size_px": 4096,
+    "albedo_linear_mean": [
+     0.1612,
+     0.1481,
+     0.1265
+    ],
+    "roughness_mean": 0.8016
+   },
+   "granite-face": {
+    "source": {
+     "asset": "lichen_rock",
+     "page": "https://polyhaven.com/a/lichen_rock",
+     "author": "Rico Cilliers",
+     "licence": "CC0-1.0"
+    },
+    "products": {
+     "colour": "textures/granite-face-colour",
+     "surface": "textures/granite-face-surface"
+    },
+    "surface_channels": "R,G normal X,Y (+Y along +V); B height; A roughness",
+    "repeat_m": 8.192,
+    "texel_m": 0.002,
+    "size_px": 4096,
+    "albedo_linear_mean": [
+     0.1297,
+     0.1252,
+     0.1153
+    ],
+    "roughness_mean": 0.8006
+   },
+   "scree": {
+    "source": {
+     "asset": "dry_river_pebbles",
+     "page": "https://polyhaven.com/a/dry_river_pebbles",
+     "author": "Amal Kumar",
+     "licence": "CC0-1.0"
+    },
+    "products": {
+     "colour": "textures/scree-colour",
+     "surface": "textures/scree-surface"
+    },
+    "surface_channels": "R,G normal X,Y (+Y along +V); B height; A roughness",
+    "repeat_m": 8.192,
+    "texel_m": 0.002,
+    "size_px": 4096,
+    "albedo_linear_mean": [
+     0.1553,
+     0.1427,
+     0.1226
+    ],
+    "roughness_mean": 0.8067
+   }
+  },
+  "forms": {
+   "hair-grass": {
+    "mesh": "meshes/hair-grass",
+    "texture": "textures/hair-grass",
+    "mask": "textures/hair-grass-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "needle-litter",
+     "moss"
+    ],
+    "root_material": "needle-litter",
+    "height_m": 0.502,
+    "footprint_radius_m": 0.318,
+    "triangles": 3902,
+    "wind": "stem and tip",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       -0.02718,
+       -0.00029,
+       0.01098
+      ],
+      "cooked_uv0": [
+       0.013672,
+       0.013672
+      ],
+      "texel": [
+       3,
+       3
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       -0.04275,
+       0.50241,
+       0.10198
+      ],
+      "cooked_uv0": [
+       0.986328,
+       0.777902
+      ],
+      "texel": [
+       252,
+       199
+      ],
+      "linear_rg_u8": [
+       102,
+       141
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 2.0,
+    "auditioned_instances": 224
+   },
+   "woodrush": {
+    "mesh": "meshes/woodrush",
+    "texture": "textures/woodrush",
+    "mask": "textures/woodrush-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "needle-litter",
+     "damp-soil"
+    ],
+    "root_material": "needle-litter",
+    "height_m": 0.188,
+    "footprint_radius_m": 0.26,
+    "triangles": 676,
+    "wind": "stem and tip",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       0.00406,
+       -0.0009,
+       -0.01048
+      ],
+      "cooked_uv0": [
+       0.013672,
+       0.013672
+      ],
+      "texel": [
+       3,
+       3
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       0.15289,
+       0.18827,
+       0.12918
+      ],
+      "cooked_uv0": [
+       0.986328,
+       0.545553
+      ],
+      "texel": [
+       252,
+       139
+      ],
+      "linear_rg_u8": [
+       56,
+       63
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 0.8,
+    "auditioned_instances": 104
+   },
+   "fescue": {
+    "mesh": "meshes/fescue",
+    "texture": "textures/fescue",
+    "mask": "textures/fescue-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "moss",
+     "needle-litter",
+     "scree"
+    ],
+    "root_material": "moss",
+    "height_m": 0.146,
+    "footprint_radius_m": 0.105,
+    "triangles": 1680,
+    "wind": "stem and tip",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       0.00623,
+       -0.00027,
+       -0.00599
+      ],
+      "cooked_uv0": [
+       0.013672,
+       0.013672
+      ],
+      "texel": [
+       3,
+       3
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       -0.01012,
+       0.14587,
+       0.0269
+      ],
+      "cooked_uv0": [
+       0.986328,
+       0.719857
+      ],
+      "texel": [
+       252,
+       184
+      ],
+      "linear_rg_u8": [
+       46,
+       65
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 4.5,
+    "auditioned_instances": 508
+   },
+   "wood-sorrel": {
+    "mesh": "meshes/wood-sorrel",
+    "texture": "textures/wood-sorrel",
+    "mask": "textures/wood-sorrel-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "moss",
+     "needle-litter"
+    ],
+    "root_material": "moss",
+    "height_m": 0.084,
+    "footprint_radius_m": 0.087,
+    "triangles": 1596,
+    "wind": "stem and tip",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       0.00141,
+       -7e-05,
+       -0.04371
+      ],
+      "cooked_uv0": [
+       0.013672,
+       0.013672
+      ],
+      "texel": [
+       3,
+       3
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       -0.06594,
+       0.08429,
+       0.01337
+      ],
+      "cooked_uv0": [
+       0.486328,
+       0.986328
+      ],
+      "texel": [
+       124,
+       252
+      ],
+      "linear_rg_u8": [
+       64,
+       102
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 6.0,
+    "auditioned_instances": 642
+   },
+   "bilberry": {
+    "mesh": "meshes/bilberry",
+    "texture": "textures/bilberry",
+    "mask": "textures/bilberry-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "needle-litter",
+     "moss"
+    ],
+    "root_material": "needle-litter",
+    "height_m": 0.311,
+    "footprint_radius_m": 0.166,
+    "triangles": 6876,
+    "wind": "stem and tip",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       -0.0109,
+       -0.00087,
+       0.00828
+      ],
+      "cooked_uv0": [
+       0.013672,
+       0.013672
+      ],
+      "texel": [
+       3,
+       3
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       0.04366,
+       0.31058,
+       -0.04052
+      ],
+      "cooked_uv0": [
+       0.986328,
+       0.986328
+      ],
+      "texel": [
+       252,
+       252
+      ],
+      "linear_rg_u8": [
+       89,
+       217
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 2.2,
+    "auditioned_instances": 223
+   },
+   "spruce-seedling": {
+    "mesh": "meshes/spruce-seedling",
+    "texture": "textures/spruce-seedling",
+    "mask": "textures/spruce-seedling-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "needle-litter",
+     "moss"
+    ],
+    "root_material": "needle-litter",
+    "height_m": 0.347,
+    "footprint_radius_m": 0.112,
+    "triangles": 2933,
+    "wind": "stem and tip",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       0.00365,
+       -0.00031,
+       0.00298
+      ],
+      "cooked_uv0": [
+       0.013672,
+       0.013672
+      ],
+      "texel": [
+       3,
+       3
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       0.00379,
+       0.34737,
+       0.01353
+      ],
+      "cooked_uv0": [
+       0.985783,
+       0.707945
+      ],
+      "texel": [
+       252,
+       181
+      ],
+      "linear_rg_u8": [
+       76,
+       128
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 0.12,
+    "auditioned_instances": 16
+   },
+   "twig-cone-litter": {
+    "mesh": "meshes/twig-cone-litter",
+    "texture": "textures/twig-cone-litter",
+    "mask": "textures/twig-cone-litter-wind",
+    "licence": "MIT (original Thrum geometry)",
+    "materials": [
+     "needle-litter",
+     "damp-soil"
+    ],
+    "root_material": "needle-litter",
+    "height_m": 0.039,
+    "footprint_radius_m": 0.521,
+    "triangles": 1854,
+    "wind": "static",
+    "mask_landmarks": {
+     "root": {
+      "cooked_point_m": [
+       0.19266,
+       -0.00415,
+       0.15542
+      ],
+      "cooked_uv0": [
+       0.917109,
+       0.5
+      ],
+      "texel": [
+       234,
+       128
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     },
+     "tip": {
+      "cooked_point_m": [
+       0.18731,
+       0.03947,
+       0.1595
+      ],
+      "cooked_uv0": [
+       0.840439,
+       0.5
+      ],
+      "texel": [
+       215,
+       128
+      ],
+      "linear_rg_u8": [
+       0,
+       0
+      ]
+     }
+    },
+    "auditioned_density_per_m2": 0.3,
+    "auditioned_instances": 22
+   }
+  },
+  "mask_convention": "linear RGBA8 at UV0: R stem sway, G tip motion, both zero at the root"
+ }
+}
