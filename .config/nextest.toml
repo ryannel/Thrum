@@ -210,11 +210,6 @@ threads-required = 8
 # the main tier. No landing adds a name (the rule `limit-exempt`).
 
 [[profile.default.overrides]]
-# The direct disc reference integrates each station in four bounded angle jobs.
-filter = 'package(water-scene) & binary(=rain_bands_gpu) & test(=the_disc_averages_the_drawn_ring_including_its_edge_fade)'
-threads-required = 4
-
-[[profile.default.overrides]]
 # Exercises the native executor's pool on independent query rows.
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 threads-required = 4
@@ -252,8 +247,4 @@ run-extra-args = ["--thrum-merge-weight=8"]
 
 [[profile.merge-first.overrides]]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(water-scene) & binary(=rain_bands_gpu) & test(=the_disc_averages_the_drawn_ring_including_its_edge_fade)'
 run-extra-args = ["--thrum-merge-weight=4"]
