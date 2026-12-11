@@ -3027,3 +3027,19 @@ nav-run::it	trek::a_straight_corrected_run_and_a_parallel_run_give_the_retained_
 nav-run::it	trek::every_predicted_order_is_corrected_by_a_rewind_and_the_rewinds_fit_the_trace	cpu	workspace	examples/nav-run/tests/trek.rs
 nav-run::it	trek::the_nav_state_is_in_every_ticks_resources_and_round_trips	cpu	workspace	examples/nav-run/tests/trek.rs
 nav-run::it	trek::the_recorded_trek_reproduces_every_retained_tick_after_its_rewinds	cpu	workspace	examples/nav-run/tests/trek.rs
+thrum-nav::it	interest::a_tile_within_the_margin_is_kept	cpu	workspace	crates/thrum-nav/tests/interest.rs
+thrum-nav::it	interest::a_tile_that_costs_more_than_an_allowance_waits_the_ticks_its_cost_takes	cpu	workspace	crates/thrum-nav/tests/interest.rs
+thrum-nav::it	long_path::a_goal_beyond_the_built_tiles_ends_at_the_frontier_nearest_it	cpu	workspace	crates/thrum-nav/tests/long_path.rs
+v1-game::it	nav_valley::the_valley_collision_is_the_same_with_the_selection_on_and_off	cpu	workspace	examples/v1-game/tests/nav_valley.rs
+thrum-nav::it	interest::every_run_admits_the_same_tiles_on_the_same_ticks_at_the_same_cost	cpu	workspace	crates/thrum-nav/tests/interest.rs
+thrum-nav::it	interest::the_nav_state_round_trips_and_a_restore_readies_the_same_tiles	cpu	workspace	crates/thrum-nav/tests/interest.rs
+thrum-nav::it	interest::emptying_the_tile_cache_between_two_ticks_changes_no_later_answer	cpu	workspace	crates/thrum-nav/tests/interest.rs
+v1-game::it	nav_valley::the_selection_holds_twelve_boulders_fifty_posts_a_gate_and_deep_river	cpu	workspace	examples/v1-game/tests/nav_valley.rs
+thrum-nav::it	long_path::the_coarse_graph_takes_a_search_round_a_lake_with_fewer_polygons	cpu	workspace	crates/thrum-nav/tests/long_path.rs
+v1-game	navigation::tests::the_jitter_stays_within_three_quarters_of_a_metre	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/navigation.rs
+thrum-nav::it	interest::a_small_level_builds_every_tile_before_its_first_tick	cpu	workspace	crates/thrum-nav/tests/interest.rs
+thrum-nav::it	interest::a_dropped_tile_is_rebuilt_to_the_same_bytes_on_return	cpu	workspace	crates/thrum-nav/tests/interest.rs
+v1-game	navigation::tests::the_bank_rock_bounds_match_the_delivery_record	cpu	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/src/navigation.rs
+v1-game::it	nav_valley::a_walker_finds_its_way_from_the_ridge_to_the_riverbank_and_round_the_closed_gate	cpu	workspace	examples/v1-game/tests/nav_valley.rs
+v1-game::it	nav_valley::no_polygon_covers_a_boulder_a_post_or_deep_river	cpu	workspace	examples/v1-game/tests/nav_valley.rs
+thrum-nav::it	overlay::the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path	cpu	workspace	crates/thrum-nav/tests/overlay.rs
