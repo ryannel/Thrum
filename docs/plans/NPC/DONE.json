@@ -197,7 +197,7 @@
     {
       "id": "WP2",
       "name": "Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Correctness, not a look: no two bodies overlap, none crosses a fixed edge, and every device gives the same bits. How a crowd looks is judged in WP3.",
       "items": [
         {

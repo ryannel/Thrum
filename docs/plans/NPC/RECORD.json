@@ -154,6 +154,33 @@
         "by": "plan",
         "task": "Fold the second game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans, so the owner c",
         "at": "2026-12-10T18:26:22Z"
+      },
+      "ready_for_review": {
+        "commit": "8a5acae787e322b9e5caaf542f9bacaccee87e27",
+        "checked": "8a5acae787e322b9e5caaf542f9bacaccee87e27",
+        "at": "2026-12-11T06:41:12Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 2537,
+          "cached": 408836,
+          "output": 1316,
+          "cost_usd": 13.467592,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 2537,
+          "cached": 408836,
+          "output": 1316,
+          "cost_usd": 13.467592,
+          "turns": 1
+        }
       }
     },
     "WP3": {
