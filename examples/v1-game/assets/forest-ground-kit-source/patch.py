@@ -106,7 +106,7 @@ def masks(x, z):
                       + .15*(fbm(x, z, .6, SEED+29)-.5))
     trunk_r = np.hypot(x-TRUNK[0], z-TRUNK[2])
     # Moss colonies with ragged fringes: fine noise breaks the colony outline.
-    moss = smoothstep(.47, .6, fbm(x, z, 2.2, SEED+3)+.09*(fbm(x, z, .18, SEED+5)-.5))
+    moss = smoothstep(.47, .6, fbm(x, z, 2.2, SEED+3)+.22*(fbm(x, z, .14, SEED+5)-.5))
     moss = np.maximum(moss, smoothstep(1.4, .5, trunk_r))
     moss = np.maximum(moss, .9*smoothstep(-1.2, -.2, face)*smoothstep(.2, -.2, face)*near_face)
     moss = moss*(1-cobble)*(1-.7*scree)
@@ -313,12 +313,15 @@ def rock(centre, radii, face_dir, flatten, seed, granite, step=.045, bury=.35):
 
 # Plants a clump and the clump's spread in metres (one standard deviation).
 CLUMP = {
-    'hair-grass': (4, .22), 'woodrush': (5, .2), 'fescue': (7, .16), 'wood-sorrel': (14, .22),
-    'bilberry': (7, .32), 'spruce-seedling': (1, 0.), 'twig-cone-litter': (1, 0.),
+    'hair-grass': (9, .3), 'woodrush': (8, .25), 'fescue': (12, .22), 'wood-sorrel': (30, .32),
+    'bilberry': (20, .45), 'spruce-seedling': (1, 0.), 'twig-cone-litter': (3, .5),
 }
+# The ground's detail relief: the scans' own normals, deepened so litter and moss read at standing height.
+RELIEF = 1.6
+SCALE = {'spruce-seedling': (1.3, 2.0)}  # seedlings of a few years, knee-high at most
 DENSITY = {  # plants a square metre where the form's materials are fully present
-    'hair-grass': 2.0, 'woodrush': .8, 'fescue': 4.5, 'wood-sorrel': 6.0, 'bilberry': 2.2,
-    'spruce-seedling': .12, 'twig-cone-litter': .3,
+    'hair-grass': 2.0, 'woodrush': .8, 'fescue': 4.5, 'wood-sorrel': 6.0, 'bilberry': 2.6,
+    'spruce-seedling': .25, 'twig-cone-litter': 1.0,
 }
 
 
@@ -365,11 +368,13 @@ def plant(cover, output_seed):
         for tx, _, tz, *_ in context_trees():
             clear &= np.hypot(x-tx, z-tz) > .5
         clear &= w[3]/total < .25
+        clear &= w[4]/total < .08  # nothing roots in the bare granite slab
         keep = rng.uniform(0, 1, count) < np.clip(home, 0, 1)*cluster*(1/1.8)*2.2
         keep &= clear
         x, z = x[keep], z[keep]
         y = ground_y(x, z)-.006
-        scale = rng.uniform(.75, 1.25, len(x))
+        low, high = SCALE.get(name, (.75, 1.25))
+        scale = rng.uniform(low, high, len(x))
         yaw = rng.uniform(0, 360, len(x))
         instances[name] = [[round(float(a), 3), round(float(b), 4), round(float(c), 3), round(float(s), 3),
                             round(float(t), 1)] for a, b, c, s, t in zip(x, y, z, scale, yaw)]
@@ -459,14 +464,14 @@ def main():
             tiles[name] = {'triangles': tris, 'roughness_mean': round(roughness, 4),
                            'coverage': {m: round(float(c), 4) for m, c in zip(MATERIALS, coverage)}}
             draws.append({'mesh': f'meshes/{name}', 'texture': f'textures/{name}-colour',
-                          'detail': f'textures/{name}-surface', 'repeat_m': TILE, 'strength': 1.0,
+                          'detail': f'textures/{name}-surface', 'repeat_m': TILE, 'strength': RELIEF,
                           'roughness': ground_roughness, 'at': [0, 0, 0], 'scale': 1, 'yaw': 0})
             print(name, json.dumps(tiles[name]), flush=True)
     granite = materials[MATERIALS.index('granite-face')]
     rocks = {}
     for name, centre, radii, face, flatten, seed, bury in (
             ('granite-outcrop', OUTCROP+np.array([0, 0, 0]), (1.45, 1.25, 1.0), (-.78, .62), .45, 3, .35),
-            ('granite-boulder', np.array([-4.3, 0., 2.6]), (.42, .34, .36), (.6, .8), .7, 5, .12)):
+            ('granite-boulder', np.array([-4.3, 0., 2.6]), (.42, .34, .36), (.6, .8), .7, 5, .17)):
         p, n, uv, idx = rock(centre, radii, face, flatten, seed, granite, bury=bury)
         tris = write_gltf(output/'meshes', name, p, n, uv, idx)
         rocks[name] = {'triangles': tris, 'height_m': round(float(p[:, 1].max()), 3)}
@@ -481,7 +486,7 @@ def main():
         - .004*np.clip(np.maximum(np.abs(x), np.abs(z))-HALF, 0, None)), lambda x, z: (x/REPEAT, -z/REPEAT))
     write_gltf(output/'meshes', 'litter-skirt', positions, normals, uvs, indices)
     draws.append({'mesh': 'meshes/litter-skirt', 'texture': 'textures/needle-litter-colour',
-                  'detail': 'textures/needle-litter-surface', 'repeat_m': REPEAT, 'strength': 1.0,
+                  'detail': 'textures/needle-litter-surface', 'repeat_m': REPEAT, 'strength': RELIEF,
                   'roughness': litter.stats['roughness_mean'], 'at': [0, 0, 0], 'scale': 1, 'yaw': 0})
     cover = json.loads((kit/'cover.json').read_text())
     instances, planted = plant(cover, SEED+1)

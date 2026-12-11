@@ -38,6 +38,7 @@ GRADE = {
     'granite-face': ((.132, .128, .118), .40),
     'scree': ((.145, .133, .114), .55),
 }
+CONTRAST = {'moss': 1.6, 'damp-soil': 1.3}
 # How strongly the scan's height decides which placement shows at a lattice blend.
 HEIGHT_BLEND = {
     'needle-litter': .9, 'moss': .7, 'damp-soil': .6, 'river-cobble': 1.4, 'granite-face': .8, 'scree': 1.3,
@@ -85,12 +86,15 @@ def prepare(library, material):
     return stack, inputs['colour'].shape[1]
 
 
-def grade(stack, target, saturation):
+def grade(stack, target, saturation, contrast=1.):
     colour = stack[..., :3]
     luminance = (colour @ np.array([.2126, .7152, .0722]))[..., None]
     colour = luminance+saturation*(colour-luminance)
+    # Deepen the scan's own tonal structure where it is too flat to read at standing height.
+    mean = colour.reshape(-1, 3).mean(axis=0)
+    colour = mean+contrast*(colour-mean)
     gain = np.array(target)/colour.reshape(-1, 3).mean(axis=0)
-    stack[..., :3] = colour*gain
+    stack[..., :3] = np.clip(colour*gain, 0, None)
 
 
 def synthesize(stack, rng, height_blend):
@@ -174,7 +178,7 @@ def main():
         factor = TEXEL_M/(material['source_tile_m']/width)
         stack = resample(stack, factor).astype(np.float32)
         target, saturation = GRADE[name]
-        grade(stack, target, saturation)
+        grade(stack, target, saturation, CONTRAST.get(name, 1.))
         tile = synthesize(stack, np.random.default_rng(SEED+index), HEIGHT_BLEND[name])
         stats = write(output, name, tile, material)
         print(name, json.dumps(stats), flush=True)

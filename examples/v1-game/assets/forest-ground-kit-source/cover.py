@@ -276,9 +276,9 @@ def fescue(rng, root):
 
 def wood_sorrel(rng, root):
     regions = [
-        ('petiole', .25, .40, lambda a, b: ramp([(0, root), (.35, (112, 122, 80)), (1, (118, 138, 78))], a)),
-        ('leaflet', .25, .60, lambda a, b: ramp([(0, (62, 92, 40)), (.66, (58, 94, 36)),
-                                                  (1, (84, 120, 54))], b)),
+        ('petiole', .25, .40, lambda a, b: ramp([(0, root), (.35, (104, 108, 78)), (1, (106, 118, 76))], a)),
+        ('leaflet', .25, .60, lambda a, b: ramp([(0, (60, 80, 42)), (.66, (56, 80, 38)),
+                                                  (1, (80, 102, 56))], b)),
     ]
     mesh = Mesh(regions)
     for _ in range(14):

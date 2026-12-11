@@ -101,15 +101,14 @@ impl Take {
             Self::Sweep { .. } => (22.5, 22.0, 22.0),
             Self::Day => (5.4, 5.2, 4.6),
             Self::Lifecycle => (27.5, 27.0, 27.0),
-            Self::Wind { .. } => (13.5, 13.0, 13.0),
+            // FOREST-ASSETS WP7's ground-kit walk shares the wind take's span.
+            Self::Wind { .. } | Self::VegetationGroundWalk => (13.5, 13.0, 13.0),
             // The opaque comparison can complete fewer than 24 GPU
             // samples in six seconds under shared load. Keep the same
             // settled camera and wind, and measure a longer interval.
             Self::VegetationHold => (12.5, 12.0, 0.0),
             // Retreat, hold, approach and orbit.
             Self::VegetationRidgeWalk => (20.5, 20.0, 20.0),
-            // FOREST-ASSETS WP7: the walk across the ground-kit patch and its closing hold.
-            Self::VegetationGroundWalk => (13.5, 13.0, 13.0),
             // Long walks and lapses keep the short takes' bounds when
             // they finish inside them.
             Self::Walk { seconds, .. } | Self::Lapse { seconds } if *seconds > 6.0 => {
