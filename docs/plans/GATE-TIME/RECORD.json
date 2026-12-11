@@ -3699,6 +3699,33 @@
         "by": "plan",
         "task": "[check-failure:722a0ac8b974ee3e] The main branch fails its test command `THRUM_MERGE_VERIFY=1 ./dev check` at efefc00c9d",
         "at": "2026-12-11T16:54:54Z"
+      },
+      "ready_for_review": {
+        "commit": "c804de34ef35020ede08d81d15407deb7eb59af6",
+        "checked": "bf72b34e169aa6c73b77e21febaa9b700a707d10",
+        "at": "2026-12-11T19:31:09Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 4050,
+          "cached": 1230750,
+          "output": 1913,
+          "cost_usd": 7.870316,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 4050,
+          "cached": 1230750,
+          "output": 1913,
+          "cost_usd": 7.870316,
+          "turns": 2
+        }
       }
     }
   },
