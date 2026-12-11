@@ -3600,7 +3600,7 @@
         {
           "verdict": "fail",
           "commit": "1dc219290d3a504ff371370ccd4b976106cb82e5",
-          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review-1.md",
           "items": {
             "WP34.1": "pass",
             "WP34.2": "pass",
@@ -3669,7 +3669,31 @@
           "turns": 5,
           "cost_usd": 12.982822
         }
-      }
+      },
+      "uncounted_reviews": [
+        {
+          "verdict": "pass",
+          "commit": "cb7d846eb77e1aa8b01ba3e95516526e8dbd44cb",
+          "review": ".orchestrate/evidence/GATE-TIME/WP34-review.md",
+          "not_counted": "the current design needs approval; this package review cannot accept work under it",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 57826,
+            "cached": 844286,
+            "output": 10073,
+            "cost_usd": 0.832789,
+            "turns": 1
+          },
+          "at": "2026-12-11T16:57:35Z"
+        }
+      ]
     },
     "WP35": {
       "definitions": "461d579cb885c10843ea0e4930123291c0a8813ce84e88d5648f136a813edf63",
