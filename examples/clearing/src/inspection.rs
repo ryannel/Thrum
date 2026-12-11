@@ -80,7 +80,11 @@ pub(super) fn run(output: &Path) -> Outcome {
             )?;
             scene.recycle(image);
         }
-        if let Some((start, seconds)) = take.realtime {
+        // `THRUM_CLEARING_FIXED_ONLY` skips the realtime runs, for a quick look at a scene change.
+        let live = take
+            .realtime
+            .filter(|_| std::env::var_os("THRUM_CLEARING_FIXED_ONLY").is_none());
+        if let Some((start, seconds)) = live {
             realtime(
                 &mut scene,
                 &device,
@@ -150,8 +154,12 @@ impl Take {
 /// FAUNA's reflection witness as it was. The ground take (ANIMATION WP2), from 25 s: from the
 /// side over the whole course, from the front along the slope, the step and the bank, close on
 /// the first animal's feet at the side slope, the step and the bank, and on the first animal
-/// while each watches the other walk round and after the target is taken away.
-const TAKES: [Take; 10] = [
+/// while each watches the other walk round and after the target is taken away. The activity take
+/// (ANIMATION WP8), from 73 s: the drinker from the side, from across the pool and close on its
+/// feet; the lier from the side and close on its feet; the small roe beside the full-size one
+/// from the side and close on their feet; the walker from the side, from ahead and close on its
+/// feet.
+const TAKES: [Take; 20] = [
     Take {
         name: "side",
         shot: 0,
@@ -231,6 +239,93 @@ const TAKES: [Take; 10] = [
         step: 0.1,
         extra: &[],
         realtime: Some((0.0, 4.1)),
+    },
+    Take {
+        name: "drink-side",
+        shot: 9,
+        start: 81.8,
+        step: 0.25,
+        extra: &[
+            76.0, 79.0, 87.0, 89.2, 89.6, 90.0, 91.0, 93.2, 94.5, 96.8, 97.2, 97.6, 98.2, 99.5,
+        ],
+        realtime: Some((74.0, 30.0)),
+    },
+    Take {
+        name: "drink-front",
+        shot: 10,
+        start: 74.5,
+        step: 0.6,
+        extra: &[82.5, 84.0, 86.0, 89.5, 90.5, 92.0, 95.0, 97.5, 98.5],
+        realtime: Some((74.0, 26.0)),
+    },
+    Take {
+        name: "drink-feet",
+        shot: 11,
+        start: 96.6,
+        step: 0.15,
+        extra: &[81.0, 82.6, 83.4, 84.4, 86.0, 89.6, 93.6],
+        realtime: Some((80.0, 20.0)),
+    },
+    Take {
+        name: "rest-side",
+        shot: 12,
+        start: 82.6,
+        step: 0.25,
+        extra: &[
+            86.5, 88.0, 89.2, 89.6, 90.0, 90.4, 90.8, 91.2, 92.0, 94.0, 97.5, 99.0, 102.0,
+        ],
+        realtime: Some((80.0, 26.0)),
+    },
+    Take {
+        name: "rest-feet",
+        shot: 13,
+        start: 88.8,
+        step: 0.25,
+        extra: &[83.0, 83.6, 84.2, 84.8, 85.6, 87.0],
+        realtime: Some((82.0, 12.0)),
+    },
+    Take {
+        name: "pair-side",
+        shot: 14,
+        start: 79.0,
+        step: 0.4,
+        extra: &[76.0, 77.0, 88.0, 89.5],
+        realtime: Some((74.5, 16.0)),
+    },
+    Take {
+        name: "pair-feet",
+        shot: 15,
+        start: 80.0,
+        step: 0.2,
+        extra: &[],
+        realtime: Some((79.0, 6.0)),
+    },
+    Take {
+        name: "walker-side",
+        shot: 16,
+        start: 77.0,
+        step: 0.25,
+        extra: &[
+            74.5, 75.5, 82.0, 84.0, 86.0, 86.8, 87.4, 88.0, 91.0, 91.4, 92.0, 94.0, 96.5, 97.0,
+            97.5, 99.0, 103.0,
+        ],
+        realtime: Some((73.5, 33.0)),
+    },
+    Take {
+        name: "walker-front",
+        shot: 17,
+        start: 86.4,
+        step: 0.2,
+        extra: &[76.0, 78.0, 79.0, 80.5, 91.0, 92.0, 96.8, 97.4, 100.0],
+        realtime: Some((76.0, 26.0)),
+    },
+    Take {
+        name: "walker-feet",
+        shot: 18,
+        start: 77.4,
+        step: 0.15,
+        extra: &[86.6, 87.0, 87.4, 91.0, 91.4, 96.8, 97.2, 97.6],
+        realtime: Some((76.0, 24.0)),
     },
 ];
 

@@ -1,5 +1,5 @@
-//! The clearing's published ground: the flat floor and the ground course's mesh as SIM-3D fixed
-//! collision. The world commits each animal's move over it with SIM-3D's kinematic move, and
+//! The clearing's published ground: the flat floor, the ground course's mesh and the shore's as
+//! SIM-3D fixed collision. The world commits each animal's move over it with SIM-3D's kinematic move, and
 //! `thrum-animation` asks it for the height and normal under each foot.
 use std::sync::{Arc, OnceLock};
 
@@ -14,6 +14,11 @@ const COURSE: &[u8] = include_bytes!("../assets/course.bin");
 const VERTICES: usize = 182 * 81;
 /// Triangles of the course.
 const TRIANGLES: usize = 181 * 80 * 2;
+/// The shore beside the pool (ANIMATION WP8): `assets/shore.gltf`'s buffers, a grid of 41 columns
+/// and 51 rows, the slope an animal lies down on.
+const SHORE: &[u8] = include_bytes!("../assets/shore.bin");
+const SHORE_VERTICES: usize = 41 * 51;
+const SHORE_TRIANGLES: usize = 40 * 50 * 2;
 
 /// The fixed-collision layer of the course, which the animals' moves meet.
 pub(super) const COURSE_LAYER: u8 = 0;
@@ -46,30 +51,36 @@ fn unvector(v: Vector3) -> [f32; 3] {
     [value(v.x), value(v.y), value(v.z)]
 }
 
+/// A generated mesh's collision from its buffer: `vertices` positions, then `triangles` of three
+/// indices each.
+#[expect(clippy::expect_used, reason = "the meshes are generated, checked data")]
+fn mesh(bytes: &[u8], vertices: usize, triangles: usize) -> MeshSource {
+    let indices_at = vertices * 12;
+    assert!(
+        bytes.len() >= indices_at + triangles * 12,
+        "a ground buffer is shorter than its mesh"
+    );
+    let word = |at: usize| [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]];
+    let corners = (0..vertices)
+        .map(|v| {
+            let at = v * 12;
+            vector([0, 4, 8].map(|o| f32::from_le_bytes(word(at + o))))
+        })
+        .collect();
+    let triangles = (0..triangles)
+        .map(|t| {
+            let at = indices_at + t * 12;
+            [0, 4, 8].map(|o| u32::from_le_bytes(word(at + o)))
+        })
+        .collect();
+    MeshSource::new(corners, triangles).expect("a ground mesh")
+}
+
 /// The clearing's fixed collision, assembled once.
 #[expect(clippy::expect_used, reason = "the course is generated, checked data")]
 pub(super) fn level() -> &'static FixedLevel {
     static LEVEL: OnceLock<FixedLevel> = OnceLock::new();
     LEVEL.get_or_init(|| {
-        let indices_at = VERTICES * 12;
-        assert!(
-            COURSE.len() >= indices_at + TRIANGLES * 12,
-            "course.bin is shorter than its mesh"
-        );
-        let word = |at: usize| [COURSE[at], COURSE[at + 1], COURSE[at + 2], COURSE[at + 3]];
-        let corners = (0..VERTICES)
-            .map(|v| {
-                let at = v * 12;
-                vector([0, 4, 8].map(|o| f32::from_le_bytes(word(at + o))))
-            })
-            .collect();
-        let triangles = (0..TRIANGLES)
-            .map(|t| {
-                let at = indices_at + t * 12;
-                [0, 4, 8].map(|o| u32::from_le_bytes(word(at + o)))
-            })
-            .collect();
-        let source = MeshSource::new(corners, triangles).expect("the course mesh");
         let mut builder = PieceBuilder::default();
         let floor = builder
             .solid_box(
@@ -83,9 +94,20 @@ pub(super) fn level() -> &'static FixedLevel {
             )
             .expect("the floor box");
         let course = builder
-            .mesh(COURSE_LAYER, &source, MeshPlacement::IDENTITY)
+            .mesh(
+                COURSE_LAYER,
+                &mesh(COURSE, VERTICES, TRIANGLES),
+                MeshPlacement::IDENTITY,
+            )
             .expect("the course");
-        FixedLevel::assemble(&[floor, course])
+        let shore = builder
+            .mesh(
+                COURSE_LAYER,
+                &mesh(SHORE, SHORE_VERTICES, SHORE_TRIANGLES),
+                MeshPlacement::IDENTITY,
+            )
+            .expect("the shore");
+        FixedLevel::assemble(&[floor, course, shore])
     })
 }
 

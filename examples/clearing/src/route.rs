@@ -12,20 +12,22 @@ use thrum_asset_gpu::Published;
 
 use super::ground;
 
+pub(super) mod activity;
+
 /// Published ticks per second.
 pub(super) const TICK_RATE: f32 = 60.0;
 
 /// One key of a route: from `at` seconds, ease to this speed (metres per second) and turn rate
 /// (radians per second, positive to the left) over `ease` seconds.
 #[derive(Clone, Copy)]
-struct Key {
+pub(super) struct Key {
     at: f32,
     ease: f32,
     speed: f32,
     rate: f32,
 }
 
-const fn key(at: f32, ease: f32, speed: f32, rate: f32) -> Key {
+pub(super) const fn key(at: f32, ease: f32, speed: f32, rate: f32) -> Key {
     Key {
         at,
         ease,

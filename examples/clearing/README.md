@@ -2,8 +2,9 @@
 
 Run `./dev scene examples/clearing` on Mac or add `--web` for hardware Chrome. The shot control
 selects side, silhouette, mirror, far or above (0–4) for the flat-floor routes, and ground side,
-ground front, feet or watch (5–8) for the ground course. All but mirror and far follow the
-animals.
+ground front, feet or watch (5–8) for the ground course, and drink side, drink front, drink feet,
+rest side, rest feet, pair side, pair feet, walker side, walker front and walker feet (9–18) for the
+activity take. All but mirror and far follow the animals.
 
 Two fixture animals stand, walk, quicken to a trot, slow, turn in an arc, stop and turn on the
 spot to each side, the second later and at other speeds. The example plays the world: it commits a
@@ -24,6 +25,19 @@ beside it, and for a while each watches the other's head through the committed l
 (`SkinnedPlacement::on_ground`): hooves meet and tilt to the ground, the hips lower to keep them
 in reach, the body pitches and rolls with the ground and the neck and head turn to the target.
 The ground layer is always on, on the flat floor too, where it leaves the pose as it was.
+
+From 73 s the activity take (`src/route/activity.rs`) runs beside the pool. Each body's committed
+transform now also carries what the world's rule says it is doing: an activity (`drink`,
+`lie-down`, `get-up`), a stance (`crouched`) and a look target. The example names no clip and writes
+no pose: the rig maps each activity to its clip, played as a loop or once, then its follower, and
+each stance to its own locomotion set. Two roe walk side by side at one speed to the pool's edge.
+One drinks, lifts its head to watch the other get up, drinks again and is made to walk off in the
+middle of a drink. The other lies down on the shore's slope (`assets/shore.gltf`, also fixed
+collision), lies there, gets up, turns and walks on. A roe at three fifths of full size walks
+beside a full-size one. A two-legged fixture (`walker.py` writes `walker.thanim` and
+`walker.thloco`) walks upright and drops into its own crouched walk while walking. It stops and
+stands up where it stopped. It crouches again while standing, walks off crouched and stands up
+while walking.
 
 The mirror shot keeps FAUNA WP1's reflection witness: one cooked clip played in place over the
 pool (`src/gait.rs`).
@@ -46,7 +60,8 @@ forward and its heading is measured in the Y-up XZ plane relative to rest.
 
 Run the native binary with `THRUM_ASSET_STORE` and `THRUM_CLEARING_INSPECT` for the T2 fixed and
 realtime submissions at 1280×720 (`TAKES` in `src/inspection.rs`; `THRUM_CLEARING_TAKES`, a
-comma-separated list of take names, captures only those), then
+comma-separated list of take names, captures only those; `THRUM_CLEARING_FIXED_ONLY` skips the
+realtime runs), then
 `examples/clearing/package_inspection.py metal <runs…> <output>` to package them (several runs
 when a capture is split by take, as Chrome's 4 GiB output allowance needs for the ground takes). Use
 `scripts/check_mirror_browser.mjs --case clearing` for the same takes in Chrome. Use

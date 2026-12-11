@@ -7,7 +7,7 @@ use std::fs;
 use serde_json::{Value, json};
 use thrum_asset::{
     AssetStore, Profile,
-    animation::{Contact, LocomotionSet, LoopRole, MATCH_SAMPLES},
+    animation::{ActivityRecord, Contact, LocomotionSet, LoopRole, MATCH_SAMPLES},
 };
 use thrum_cook::{CookConfig, CookReport, Cooker, Durability, Quality};
 use thrum_test_support::Scratch;
@@ -98,7 +98,7 @@ fn find(set: &LocomotionSet, name: &str) -> usize {
 #[test]
 fn the_roe_rig_maps_each_activity_to_its_clip_with_its_contacts() {
     let set = admitted("roe", &source("assets/roe.thloco"));
-    let names: Vec<&str> = set.activities().iter().map(|a| a.name()).collect();
+    let names: Vec<&str> = set.activities().iter().map(ActivityRecord::name).collect();
     assert_eq!(names, ["drink", "lie-down", "get-up"]);
     let clip =
         |activity: &str| set.activities()[set.activity(activity).expect("named")].clip as usize;

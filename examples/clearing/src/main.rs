@@ -23,10 +23,18 @@ mod ground;
 mod route;
 
 use gait::{MIRROR_X, mirror};
-use route::{ROUTE_SECONDS, Route, TICK_RATE, tick_at};
+use route::{
+    Route, TICK_RATE,
+    activity::{self, Actor, Rig, SCENARIO_SECONDS},
+    tick_at,
+};
 
-/// The cooked locomotion set both fixture animals play.
+/// The cooked locomotion set the fixture animals play.
 const LOCOMOTION: &str = "roe/locomotion";
+/// The cooked locomotion set the two-legged fixture plays.
+const WALKER_LOCOMOTION: &str = "walker/locomotion";
+/// The entity of the first body of the activity take; the two fixture animals are 1 and 2.
+const FIRST_ACTOR: u64 = 3;
 /// Seconds a played scenario stands still at the end of the routes before it starts again.
 const REST_SECONDS: f32 = 2.0;
 
@@ -72,12 +80,16 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "the shot slider admits only finite integers from 0 to 8"
+    reason = "the shot slider admits only finite integers from 0 to 18"
 )]
 fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Error>> {
     let mut controls = Controls::new();
     let side = controls
-        .slider("clearing.shot", "View (pace 0-4, ground 5-8)", 0.0..=8.0)
+        .slider(
+            "clearing.shot",
+            "View (pace 0-4, ground 5-8, activity 9-18)",
+            0.0..=18.0,
+        )
         .default(0.0)
         .step(1.0)
         .add()?;
@@ -85,7 +97,7 @@ fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Er
         .slider(
             "clearing.sample",
             "Fixed sample (-1 plays)",
-            -1.0..=ROUTE_SECONDS,
+            -1.0..=SCENARIO_SECONDS,
         )
         .default(-1.0)
         .add()?;
@@ -107,6 +119,7 @@ fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Er
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
     let routes = Route::pair();
+    let actors = activity::actors();
     let ground = ground::shared();
     let mut skins: Vec<SkinnedPlacement> = routes
         .iter()
@@ -124,6 +137,30 @@ fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Er
             placement.presented_at(move |time| state.presented(time.tick, time.alpha))
         })
         .collect();
+    for (actor, entity) in actors.iter().zip(FIRST_ACTOR..) {
+        let state = Arc::clone(&state);
+        let route = actor.route.clone();
+        let (placement, locomotion) = match actor.rig {
+            Rig::Roe => (
+                SkinnedPlacement::new(
+                    coat(actor.coat).scale(actor.scale),
+                    "roe/skeleton",
+                    "roe/clip",
+                ),
+                LOCOMOTION,
+            ),
+            Rig::Walker => (
+                SkinnedPlacement::new(clothes(), "walker/skeleton", "walker/clip"),
+                WALKER_LOCOMOTION,
+            ),
+        };
+        skins.push(
+            placement
+                .moved_by(locomotion, entity, 0, move |tick| route.at(tick))
+                .on_ground(Arc::clone(&ground))
+                .presented_at(move |time| state.presented(time.tick, time.alpha)),
+        );
+    }
     let witness = Arc::clone(&state);
     skins.push(
         SkinnedPlacement::new(coat(1), "roe/skeleton", "roe/clip").driven_by(move |clock| {
@@ -143,14 +180,17 @@ fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Er
         let shot = Shot::from_index(follow.shot.load(Ordering::Relaxed));
         let (tick, alpha) = follow.presented(source.tick, alpha);
         let animals = [&routes[0], &routes[1]].map(|r| r.presented(tick, alpha));
-        camera(shot, animals)
+        let actors = actors
+            .each_ref()
+            .map(|a: &Actor| a.route.presented(tick, alpha));
+        camera(shot, animals, actors)
     });
     let pool = Pool::new(PoolPlane {
         level: 0.0,
         min: [MIRROR_X - 3.1, -3.1],
         max: [MIRROR_X + 3.1, -0.8],
     })
-    .shown_when(move || Shot::from_index(state.shot.load(Ordering::Relaxed)) == Shot::Mirror);
+    .shown_when(move || Shot::from_index(state.shot.load(Ordering::Relaxed)).shows_pool());
     Ok((
         game.with_contribution(Box::new(pool), || ContentStatus::Drawn(1)),
         stats,
@@ -165,6 +205,15 @@ fn coat(animal: usize) -> MeshPlacement {
             [0.81, 0.78, 0.70, 1.0]
         },
         roughness: 0.82,
+        metalness: 0.0,
+    })
+}
+
+/// The two-legged fixture's clothes: its mesh's palette in the coat texture, as cooked.
+fn clothes() -> MeshPlacement {
+    MeshPlacement::new("walker/skin", "coat").material(CookedMaterial {
+        base_colour: [1.0, 1.0, 1.0, 1.0],
+        roughness: 0.78,
         metalness: 0.0,
     })
 }
@@ -196,7 +245,7 @@ impl ControlState {
         if fixed >= 0.0 {
             return tick_at(fixed);
         }
-        let period = ((ROUTE_SECONDS + REST_SECONDS) * TICK_RATE) as u64;
+        let period = ((SCENARIO_SECONDS + REST_SECONDS) * TICK_RATE) as u64;
         (tick % period, alpha)
     }
 }
@@ -212,43 +261,66 @@ enum Shot {
     GroundFront,
     Feet,
     Watch,
+    DrinkSide,
+    DrinkFront,
+    DrinkFeet,
+    RestSide,
+    RestFeet,
+    PairSide,
+    PairFeet,
+    WalkerSide,
+    WalkerFront,
+    WalkerFeet,
 }
 
+/// Shots in index order.
+const SHOTS: [Shot; 19] = [
+    Shot::Side,
+    Shot::Silhouette,
+    Shot::Mirror,
+    Shot::Far,
+    Shot::Above,
+    Shot::GroundSide,
+    Shot::GroundFront,
+    Shot::Feet,
+    Shot::Watch,
+    Shot::DrinkSide,
+    Shot::DrinkFront,
+    Shot::DrinkFeet,
+    Shot::RestSide,
+    Shot::RestFeet,
+    Shot::PairSide,
+    Shot::PairFeet,
+    Shot::WalkerSide,
+    Shot::WalkerFront,
+    Shot::WalkerFeet,
+];
+
 impl Shot {
+    #[expect(clippy::cast_possible_truncation, reason = "19 shots")]
     fn index(self) -> u32 {
-        match self {
-            Self::Side => 0,
-            Self::Silhouette => 1,
-            Self::Mirror => 2,
-            Self::Far => 3,
-            Self::Above => 4,
-            Self::GroundSide => 5,
-            Self::GroundFront => 6,
-            Self::Feet => 7,
-            Self::Watch => 8,
-        }
+        SHOTS.iter().position(|&s| s == self).unwrap_or(0) as u32
     }
 
     fn from_index(index: u32) -> Self {
-        match index {
-            1 => Self::Silhouette,
-            2 => Self::Mirror,
-            3 => Self::Far,
-            4 => Self::Above,
-            5 => Self::GroundSide,
-            6 => Self::GroundFront,
-            7 => Self::Feet,
-            8 => Self::Watch,
-            _ => Self::Side,
-        }
+        SHOTS.get(index as usize).copied().unwrap_or(Self::Side)
+    }
+
+    /// The pool is drawn for the reflection witness and behind the activity take.
+    fn shows_pool(self) -> bool {
+        self == Self::Mirror || self.index() >= Self::DrinkSide.index()
     }
 }
 
 /// The camera of `shot`, following the animals drawn at `animals`. The flat-floor shots follow
 /// their midpoint on the floor; the ground shots follow it over the course: from the side, from
 /// ahead looking back along the slope, close on the first animal's feet from the side slope's
-/// downhill side, and on the first animal as it watches.
-fn camera(shot: Shot, animals: [[f32; 3]; 2]) -> Camera {
+/// downhill side, and on the first animal as it watches. The activity shots follow the body each
+/// watches, drawn at `actors`: the drinker from the west, the drinker and the lier from across the
+/// pool, close on the drinker's feet, the lier from the east and close on its feet, the small roe
+/// and the full-size one from the side and close on their feet, and the walker from the side, from
+/// ahead and close on its feet.
+fn camera(shot: Shot, animals: [[f32; 3]; 2], actors: [[f32; 3]; 5]) -> Camera {
     let [a, b] = animals;
     let mid = [
         f32::midpoint(a[0], b[0]),
@@ -280,6 +352,69 @@ fn camera(shot: Shot, animals: [[f32; 3]; 2]) -> Camera {
         Shot::GroundFront => follow(mid, [4.4, 0.95, 3.0], [-0.2, 0.45, 0.0], 38.0, 1.0),
         Shot::Feet => follow(a, [1.1, 0.38, -2.9], [0.1, 0.22, 0.0], 34.0, 0.3),
         Shot::Watch => follow(a, [2.6, 1.7, 3.4], [0.2, 0.85, 0.0], 40.0, 0.6),
+        Shot::DrinkSide => follow(
+            actors[activity::DRINKER],
+            [-4.6, 1.25, 1.2],
+            [0.0, 0.5, -0.1],
+            38.0,
+            0.6,
+        ),
+        Shot::DrinkFront => {
+            let (d, l) = (actors[activity::DRINKER], actors[activity::LIER]);
+            let mid = [f32::midpoint(d[0], l[0]), 0.0, f32::midpoint(d[2], l[2])];
+            follow(mid, [0.2, 1.5, -3.9], [0.0, 0.45, 0.6], 44.0, 1.0)
+        }
+        Shot::DrinkFeet => follow(
+            actors[activity::DRINKER],
+            [-1.9, 0.42, 0.9],
+            [0.0, 0.22, -0.25],
+            36.0,
+            0.3,
+        ),
+        Shot::RestSide => follow(
+            actors[activity::LIER],
+            [4.7, 1.1, 0.9],
+            [0.0, 0.4, 0.0],
+            38.0,
+            0.6,
+        ),
+        Shot::RestFeet => follow(
+            actors[activity::LIER],
+            [2.7, 0.75, -1.0],
+            [0.0, 0.25, 0.0],
+            40.0,
+            0.3,
+        ),
+        Shot::PairSide | Shot::PairFeet => {
+            let (s, f) = (actors[activity::SMALL], actors[activity::BESIDE]);
+            let mid = [f32::midpoint(s[0], f[0]), 0.0, f32::midpoint(s[2], f[2])];
+            if shot == Shot::PairSide {
+                follow(mid, [0.0, 1.2, 5.6], [0.0, 0.45, 0.0], 38.0, 0.6)
+            } else {
+                follow(mid, [0.6, 0.45, 3.4], [0.0, 0.2, 0.0], 36.0, 0.3)
+            }
+        }
+        Shot::WalkerSide => follow(
+            actors[activity::WALKER],
+            [0.0, 1.25, 4.6],
+            [0.0, 0.8, 0.0],
+            38.0,
+            0.6,
+        ),
+        Shot::WalkerFront => follow(
+            actors[activity::WALKER],
+            [3.6, 1.0, 1.5],
+            [0.0, 0.7, 0.0],
+            38.0,
+            0.6,
+        ),
+        Shot::WalkerFeet => follow(
+            actors[activity::WALKER],
+            [0.4, 0.5, 2.3],
+            [0.0, 0.3, 0.0],
+            36.0,
+            0.3,
+        ),
         Shot::Mirror | Shot::Far => fixed_camera(shot),
     }
 }
@@ -301,6 +436,7 @@ fn landscape() -> Vec<MeshPlacement> {
     let mut scene = vec![
         MeshPlacement::new("floor", "soil").material(matte([0.76, 0.83, 0.72, 1.0])),
         MeshPlacement::new("course", "soil").material(matte([0.76, 0.83, 0.72, 1.0])),
+        MeshPlacement::new("shore", "soil").material(matte([0.76, 0.83, 0.72, 1.0])),
         MeshPlacement::new("bank", "white")
             .at([MIRROR_X, 0.0, 0.0])
             .material(matte([0.26, 0.22, 0.154, 1.0])),

@@ -3,6 +3,7 @@ import argparse
 import csv
 import gzip
 import hashlib
+import itertools
 import json
 from pathlib import Path
 import re
@@ -60,12 +61,19 @@ def packet(kind, sources, output):
         records[name].append({**row, "payload": path.name, "elapsed_ms": elapsed,
                               "sha256": hashlib.sha256(raw).hexdigest()})
     # The takes of `TAKES` in src/inspection.rs and of scripts/check_mirror_browser.mjs.
-    # A packet holds the pace takes, the ground takes (THRUM_CLEARING_TAKES), or both.
+    # A packet holds any of the pace takes, the ground takes and the activity takes, chosen by
+    # THRUM_CLEARING_TAKES.
     pace = {f"{shot}-fixed" for shot in ("side", "silhouette", "above", "stop", "turn", "mirror")}
     pace |= {f"{shot}-realtime" for shot in ("side", "silhouette", "above", "mirror")}
     ground = {f"{shot}-{mode}" for shot in ("ground-side", "ground-front", "feet", "watch")
               for mode in ("fixed", "realtime")}
-    assert set(records) in (pace, ground, pace | ground), sorted(records)
+    activity = {f"{shot}-{mode}" for shot in ("drink-side", "drink-front", "drink-feet", "rest-side",
+                                              "rest-feet", "pair-side", "pair-feet", "walker-side",
+                                              "walker-front", "walker-feet")
+                for mode in ("fixed", "realtime")}
+    groups = (pace, ground, activity)
+    assert set(records) and any(set(records) == set().union(*(g for g, on in zip(groups, chosen) if on))
+                                for chosen in itertools.product((False, True), repeat=3)), sorted(records)
     assert all(len(rows) >= 13 for rows in records.values())
     for name, rows in records.items():
         folder = output / name
