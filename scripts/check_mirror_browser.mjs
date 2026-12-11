@@ -120,10 +120,10 @@ try {
       canvas.height = ${extent[1]};
     });
   ` }, sessionId);
-  const evaluate = async expression => {
+  const evaluate = async (expression, timeoutMs) => {
     const response = await cdp.call('Runtime.evaluate', {
       expression, returnByValue: true, awaitPromise: true,
-    }, sessionId);
+    }, sessionId, timeoutMs);
     if (response.exceptionDetails) throw Error(response.result.description);
     return response.result.value;
   };
@@ -220,7 +220,7 @@ try {
       } finally {
         game.end_capture();
       }
-    })(${JSON.stringify(plan)})`);
+    })(${JSON.stringify(plan)})`, plan.duration + 15000);
   };
   if (clearing) {
     // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
