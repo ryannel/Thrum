@@ -1,0 +1,16 @@
+[package]
+name = "valley-walk-3d"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Reference walker that finds its way over nav tiles built on demand round it, in the portable rules profile"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-core = { path = "../../crates/thrum-core" }
+thrum-sim3d = { path = "../../crates/thrum-sim3d" }
+thrum-nav = { path = "../../crates/thrum-nav" }

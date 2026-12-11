@@ -4171,6 +4171,7 @@ dependencies = [
  "thrum-ui",
  "thrum-water",
  "thrum-water-model",
+ "valley-walk-3d",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -4191,6 +4192,15 @@ dependencies = [
  "thrum-ui",
  "v1-game",
  "wgpu",
+]
+
+[[package]]
+name = "valley-walk-3d"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-nav",
+ "thrum-sim3d",
 ]
 
 [[package]]

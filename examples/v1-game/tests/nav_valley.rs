@@ -379,3 +379,67 @@ fn the_valley_collision_is_the_same_with_the_selection_on_and_off() {
     assert_eq!(collision_digest(&on), before);
     assert_eq!(collision_digest(&off), before);
 }
+
+#[test]
+fn the_reference_walker_walks_from_the_ridge_to_the_riverbank_round_the_gate_that_closes() {
+    use valley_walk_3d::{Ask, ValleyWalk, WalkLevels, WalkSettings};
+    let (valley, _) = selection();
+    let levels = WalkLevels {
+        open: valley.level(false),
+        closed: valley.level(true),
+        gate: valley.gate().bounds(),
+    };
+    let agent = walker();
+    let mut walk = ValleyWalk::new(
+        agent,
+        valley.ridge(),
+        valley.riverbank(),
+        WalkSettings::walking(&agent, 12_000),
+    );
+    let gate = valley.gate();
+    let (mut closed_at, mut stale_after, mut waits) = (None, false, 0);
+    let mut last = walk.foot();
+    let mut travelled = Number::ZERO;
+    for tick in 0..60 * 120 {
+        let report = walk.tick(levels, |jobs, build| jobs.iter_mut().for_each(build));
+        if report.gate_closed {
+            closed_at = Some(tick);
+        }
+        stale_after |= closed_at.is_some() && report.asked == Some(Ask::Stale);
+        waits += usize::from(report.waited);
+        // The walker's body never enters the log.
+        let foot = walk.foot();
+        let local = foot - gate.center;
+        let along = (local.x * gate.half_edges[0].x + local.z * gate.half_edges[0].z).abs()
+            / gate.half_edges[0].length();
+        let across = (local.x * gate.half_edges[2].x + local.z * gate.half_edges[2].z).abs()
+            / gate.half_edges[2].length();
+        assert!(
+            along > gate.half_edges[0].length() + agent.radius / Number::from_i32(2)
+                || across > gate.half_edges[2].length() + agent.radius / Number::from_i32(2)
+                || closed_at.is_none(),
+            "tick {tick}: the walker at {foot:?} is in the log"
+        );
+        let step = foot - last;
+        travelled = travelled + (step.x * step.x + step.z * step.z).sqrt();
+        last = foot;
+        if report.arrived {
+            break;
+        }
+    }
+    assert!(
+        walk.arrived(),
+        "arrived at {:?} after {} ticks",
+        walk.foot(),
+        walk.ticks()
+    );
+    assert!(closed_at.is_some(), "the gate closed on the way");
+    assert!(stale_after, "the held path went stale when the gate closed");
+    let tiles = walk.mesh().state().usable();
+    assert!(
+        tiles < 80,
+        "{tiles} tiles usable: the far valley stays unbuilt"
+    );
+    assert!(waits <= 5, "{waits} ticks waited for tiles");
+    assert!(travelled < Number::from_i32(100), "travelled {travelled:?}");
+}

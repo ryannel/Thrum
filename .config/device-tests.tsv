@@ -3043,3 +3043,4 @@ v1-game	navigation::tests::the_bank_rock_bounds_match_the_delivery_record	cpu	fe
 v1-game::it	nav_valley::a_walker_finds_its_way_from_the_ridge_to_the_riverbank_and_round_the_closed_gate	cpu	workspace	examples/v1-game/tests/nav_valley.rs
 v1-game::it	nav_valley::no_polygon_covers_a_boulder_a_post_or_deep_river	cpu	workspace	examples/v1-game/tests/nav_valley.rs
 thrum-nav::it	overlay::the_overlay_lists_every_polygon_portal_and_tile_once_and_the_path	cpu	workspace	crates/thrum-nav/tests/overlay.rs
+v1-game::it	nav_valley::the_reference_walker_walks_from_the_ridge_to_the_riverbank_round_the_gate_that_closes	cpu	workspace	examples/v1-game/tests/nav_valley.rs
