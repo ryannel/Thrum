@@ -2455,8 +2455,8 @@
           "statement": "A record taken inside one run of the 2 m release window at stride two, on the build WP43.2 inspects, shows the sparse coarse levels cost less than the formation walk, and gives their fill, resident bricks and bytes.",
           "ask": "Was the record taken on the build WP43.2 inspects, by switching between the sparse coarse levels and the formation-walk selection inside one run of the release 2 m window at 67%, stride two, with WorldLight, TAAU and shadows? Does it record the reader that ran in each arm, and do the arms differ? Does it give the whole-frame medians of both arms and of clouds off, the machine load, the coarse levels\u2019 fill as mean and peak per frame over complete key cycles, and the resident bricks and bytes of the fair and the broken valley sky? Is the coarse-level arm\u2019s frame the cheaper? If the rays still cost more than 0.50 ms, does it name their largest remaining term?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP43/WP43.4.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP43-review.md"
         }

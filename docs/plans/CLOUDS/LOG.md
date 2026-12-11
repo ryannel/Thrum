@@ -1,5 +1,21 @@
 # CLOUDS log
 
+- 2026-12-11 WP43 review round 2 repair: the WP43.4 cost record is corrected. Code is unchanged.
+  Verified, in one cadence run on `534146681` with a temporary instrumented build (not committed):
+  - the earlier record's contention claim is withdrawn. Passes clouds don't touch time the same in every arm
+    (Sun shadow near 0.064–0.066 ms, aerial perspective 0.610 ms) while the trace moves from 16 to 81 ms. At
+    stride 2 the accepted WP39 lighting costs about 53 ms of trace with the coarse levels;
+  - cloud lighting is 37.1 ms of that trace. The largest single term is the sky-access taps in
+    `cloud_daylight_source` (18.2 ms). Next come erosion at the heaped sample (15.3 ms, shared between the
+    march and the taps) and the Sun-ward light taps (13.2 ms). The march without lighting is 16.1 ms;
+  - the coarse levels' brick fill, timed in its own pass, is 1.18 ms mean and 5.98 ms peak a frame over four
+    key cycles. The fine levels' fill is 0.10 / 0.43 ms;
+  - the coarse arm is 28–30 ms cheaper a frame than the formation walk in three runs.
+  Probable, not measured: the taps' cost is mostly their density reads (full columns with erosion). The
+  plan's "about 3.5 ms of cloud work" came from a build with WP29's lighting cuts and does not describe the
+  accepted look. The masks are not additive.
+  [Evidence](../../../.orchestrate/evidence/CLOUDS/WP43/WP43.4.md)
+
 - 2026-12-11 WP43 review repair: sparse coarse levels (five levels, 100×50 m to 1600×800 m voxels,
   bricks resident only where formations reach, one filtered read a sample) replace the dense coarse
   levels. The pool stays under Chrome's 128 MiB binding.
