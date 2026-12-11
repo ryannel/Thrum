@@ -424,12 +424,11 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     }
     let mut links_then = vec![None; plays.len()];
     for (slot, then) in &follows {
-        let target = match plays.iter().position(|(n, _)| n == then) {
-            Some(target) => target,
-            None => {
-                plays.push((then.clone(), false));
-                plays.len() - 1
-            }
+        let target = if let Some(target) = plays.iter().position(|(n, _)| n == then) {
+            target
+        } else {
+            plays.push((then.clone(), false));
+            plays.len() - 1
         };
         if links_then[*slot].is_some_and(|t| t != target) {
             return Err(reject(format!(
@@ -462,7 +461,7 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     let ground = sets
         .iter()
         .flat_map(SetLoops::all)
-        .flat_map(|l| tracks(l))
+        .flat_map(&tracks)
         .flatten()
         .map(|p| p.y)
         .fold(f32::INFINITY, f32::min);
@@ -471,7 +470,7 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     } else {
         activity_loops
             .iter()
-            .flat_map(|l| tracks(l))
+            .flat_map(&tracks)
             .flatten()
             .map(|p| p.y)
             .fold(f32::INFINITY, f32::min)
@@ -633,8 +632,7 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             let heading = -planted_sweep(&track, &contacts, &|a, b| {
                 let yaw = |p: Vec3| (-p.z).atan2(p.x);
                 let d = yaw(b) - yaw(a);
-                (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-                    - std::f32::consts::PI
+                (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
             });
             if !(heading.is_finite() && heading.abs() >= MIN_TURN) {
                 return Err(reject(format!("turn '{}' covers no heading", l.name)));
@@ -756,7 +754,14 @@ struct Cooked {
 }
 
 impl Cooked {
-    fn new(clip: Loop, set: u32, cover: f32, side: f32, band: [f32; 2], contacts: Vec<Contact>) -> Self {
+    fn new(
+        clip: Loop,
+        set: u32,
+        cover: f32,
+        side: f32,
+        band: [f32; 2],
+        contacts: Vec<Contact>,
+    ) -> Self {
         Self {
             clip,
             set,

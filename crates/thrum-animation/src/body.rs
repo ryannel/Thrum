@@ -352,10 +352,7 @@ impl Body {
     /// with none to follow plays no longer once it has ended.
     #[must_use]
     pub fn activity(&self) -> Option<usize> {
-        self.current
-            .doing
-            .filter(|d| !d.ended)
-            .map(|d| d.activity)
+        self.current.doing.filter(|d| !d.ended).map(|d| d.activity)
     }
 
     /// Whether a change is still decaying at the current tick.
@@ -508,8 +505,8 @@ impl Body {
     /// otherwise the idle.
     fn standing(locomotion: &Locomotion, set_index: usize, playing: usize, rate: f32) -> usize {
         let set = locomotion.set();
-        let turning = set.loops()[playing].role() == LoopRole::Turn
-            && set.set_of(playing) == set_index;
+        let turning =
+            set.loops()[playing].role() == LoopRole::Turn && set.set_of(playing) == set_index;
         let threshold = if turning {
             TURN_START / 3.0
         } else {

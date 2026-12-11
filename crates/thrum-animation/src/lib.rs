@@ -47,8 +47,8 @@ pub use ground::{
 pub use inertial::TRANSITION_SECONDS;
 pub use leg::{STRAIGHT_SHARE, solve as solve_leg};
 pub use look::{LOOK_HALF_LIFE, LOOK_SIDE_MARGIN};
-pub use sample::loop_poses_evaluated;
 pub(crate) use sample::ONCE_END;
+pub use sample::loop_poses_evaluated;
 
 /// A name a rule writes for a body, as a rig names its stances and activities. It is compared
 /// by a hash of the name, so it is a small copyable value a tick can carry.

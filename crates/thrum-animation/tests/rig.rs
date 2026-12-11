@@ -1,5 +1,8 @@
 //! A small four-legged rig and its locomotion set, built here so the tests need no cooker and no
-//! device: an idle, a four-beat walk, a diagonal trot and a turn on the spot to each side.
+//! device: an idle, a four-beat walk, a diagonal trot and a turn on the spot to each side. Its
+//! fuller rig adds a crouched set under a stance, an idle and a walk, and three activities: a
+//! drink played as a loop, lying down played once and followed by lying, and getting up played
+//! once with nothing to follow.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -11,8 +14,9 @@ use std::sync::Arc;
 use glam::{Mat4, Quat, Vec3};
 use thrum_animation::{Animator, Locomotion, Pose, Published};
 use thrum_asset::animation::{
-    Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet, LookJoint,
-    LoopRecord, MATCH_SAMPLES, ROOT_PARENT, Skeleton, pack_name,
+    ActivityRecord, Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet,
+    LookJoint, LoopLink, LoopRecord, MATCH_SAMPLES, NO_LOOP, ROOT_PARENT, Skeleton, StanceRecord,
+    pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
 
@@ -126,6 +130,17 @@ fn planar(dx: f32, dy: f32, knee: f32) -> (f32, f32) {
 
 /// A frame: body height, then each foot's root-frame target and heading.
 fn frame(bones: &[Bone], body_y: f32, neck: f32, feet: [(Vec3, f32); 4]) -> Vec<JointTransform> {
+    framed(bones, body_y, 0.0, neck, feet)
+}
+
+/// A frame with the body pitched by `pitch` (nose up positive) about its own joint.
+fn framed(
+    bones: &[Bone],
+    body_y: f32,
+    pitch: f32,
+    neck: f32,
+    feet: [(Vec3, f32); 4],
+) -> Vec<JointTransform> {
     let mut out: Vec<JointTransform> = bones
         .iter()
         .map(|b| JointTransform {
@@ -135,18 +150,23 @@ fn frame(bones: &[Bone], body_y: f32, neck: f32, feet: [(Vec3, f32); 4]) -> Vec<
         })
         .collect();
     out[1].translation = [0.0, body_y, 0.0];
+    let body = Quat::from_rotation_z(pitch);
+    out[1].rotation = body.to_array();
     out[3].rotation = Quat::from_rotation_z(neck).to_array();
     for (i, (target, yaw)) in feet.into_iter().enumerate() {
         let upper = 4 + 3 * i;
-        let hip = Vec3::new(0.0, body_y, 0.0) + bones[upper].offset;
-        let d = target - hip;
+        let parent = if i < 2 { 2 } else { 1 };
+        debug_assert_eq!(bones[upper].parent, Some(parent));
+        let hip = Vec3::new(0.0, body_y, 0.0) + body * bones[upper].offset;
+        // In the body's frame, which the leg's top joint hangs from.
+        let d = body.inverse() * (target - hip);
         let roll = -d.z.atan2(-d.y);
         let reach = d.y.hypot(d.z);
         let knee = if i < 2 { -1.0 } else { 1.0 };
         let (a, b) = planar(d.x, -reach, knee);
         let upper_rot = Quat::from_rotation_x(roll) * Quat::from_rotation_z(a);
         let lower_rot = Quat::from_rotation_z(b);
-        let foot_rot = (upper_rot * lower_rot).inverse() * Quat::from_rotation_y(yaw);
+        let foot_rot = (body * upper_rot * lower_rot).inverse() * Quat::from_rotation_y(yaw);
         out[upper].rotation = upper_rot.to_array();
         out[upper + 1].rotation = lower_rot.to_array();
         out[upper + 2].rotation = foot_rot.normalize().to_array();
@@ -463,4 +483,193 @@ pub(crate) fn world(at: Published, pose: &Pose, j: usize) -> Vec3 {
 /// Feet's joint indices in leg order.
 pub(crate) fn foot(i: usize) -> usize {
     6 + 3 * i
+}
+
+/// The fuller rig's crouched set: its idle and walk.
+pub(crate) const CROUCH_IDLE: usize = 5;
+pub(crate) const CROUCH_WALK: usize = 6;
+/// The fuller rig's activities' clips.
+pub(crate) const DRINK: usize = 7;
+pub(crate) const LIE_DOWN: usize = 8;
+pub(crate) const LYING: usize = 9;
+pub(crate) const GET_UP: usize = 10;
+/// The crouched walk: cycle, stance share and step, with the body lower.
+pub(crate) const CROUCH: (f32, f32, f32) = (1.2, 0.7, 0.24);
+/// Seconds of each activity's clip.
+pub(crate) const DRINK_SECONDS: f32 = 2.0;
+pub(crate) const LIE_DOWN_SECONDS: f32 = 1.5;
+pub(crate) const LYING_SECONDS: f32 = 3.0;
+pub(crate) const GET_UP_SECONDS: f32 = 1.2;
+/// Height of the body lying down.
+pub(crate) const LYING_BODY: f32 = 0.34;
+
+/// A clip played once of `FRAMES` frames, its first frame its start and its last its end, as
+/// `at(u)` gives the frame at `u` from 0 to 1.
+#[expect(clippy::cast_precision_loss, reason = "small frame counts")]
+fn once(at: impl Fn(f32) -> Vec<JointTransform>) -> Vec<JointTransform> {
+    (0..FRAMES)
+        .flat_map(|k| at(k as f32 / (FRAMES - 1) as f32))
+        .collect()
+}
+
+/// The fuller rig's skeleton and parts: the rig of [`parts`] with a crouched set under the stance
+/// "crouched" and the activities "drink", "lie-down" and "get-up".
+#[expect(clippy::cast_precision_loss, reason = "small frame counts")]
+pub(crate) fn rig_parts() -> (Vec<Joint>, LocomotionParts) {
+    let (joints, mut parts) = parts();
+    let bones = bones();
+    let rest = |i| (rest_foot(&bones, i), 0.0);
+    let crouch_speed = CROUCH.2 / CROUCH.1 / CROUCH.0;
+    let first = |parts: &LocomotionParts| parts.poses.len() / joints.len();
+    // The crouched idle and walk.
+    let start = first(&parts);
+    parts.poses.extend((0..FRAMES).flat_map(|k| {
+        let t = TAU * k as f32 / FRAMES as f32;
+        frame(
+            &bones,
+            0.6 + 0.003 * t.sin(),
+            -0.2,
+            std::array::from_fn(rest),
+        )
+    }));
+    parts.loops.push(record(
+        "crouch-idle",
+        0,
+        start,
+        IDLE_SECONDS,
+        0.0,
+        0.0,
+        [0.0; 2],
+    ));
+    let start = first(&parts);
+    parts.poses.extend(travel(&bones, CROUCH, WALK_PHASES, 0.6));
+    parts.loops.push(record(
+        "crouch-walk",
+        1,
+        start,
+        CROUCH.0,
+        CROUCH.2 / CROUCH.1,
+        0.0,
+        [0.25 * crouch_speed, 2.0 * crouch_speed],
+    ));
+    // Drinking: the body leans forward and down and the neck dips, on feet that do not move.
+    let start = first(&parts);
+    parts.poses.extend((0..FRAMES).flat_map(|k| {
+        let t = TAU * k as f32 / FRAMES as f32;
+        framed(
+            &bones,
+            0.72 + 0.01 * t.sin(),
+            -0.25,
+            -0.9 + 0.1 * t.sin(),
+            std::array::from_fn(rest),
+        )
+    }));
+    parts
+        .loops
+        .push(record("drink", 3, start, DRINK_SECONDS, 0.0, 0.0, [0.0; 2]));
+    // Lying down: the body lowers through its legs, feet where they stand.
+    let lie = |u: f32| 0.78 + (LYING_BODY - 0.78) * smooth(u);
+    let start = first(&parts);
+    parts.poses.extend(once(|u| {
+        frame(&bones, lie(u), 0.1 * smooth(u), std::array::from_fn(rest))
+    }));
+    parts.loops.push(record(
+        "lie-down",
+        4,
+        start,
+        LIE_DOWN_SECONDS,
+        0.0,
+        0.0,
+        [0.0; 2],
+    ));
+    let start = first(&parts);
+    parts.poses.extend((0..FRAMES).flat_map(|k| {
+        let t = TAU * k as f32 / FRAMES as f32;
+        frame(
+            &bones,
+            LYING_BODY + 0.004 * t.sin(),
+            0.1 + 0.05 * t.sin(),
+            std::array::from_fn(rest),
+        )
+    }));
+    parts
+        .loops
+        .push(record("lying", 3, start, LYING_SECONDS, 0.0, 0.0, [0.0; 2]));
+    let start = first(&parts);
+    parts.poses.extend(once(|u| {
+        frame(
+            &bones,
+            lie(1.0 - u),
+            0.1 * (1.0 - smooth(u)),
+            std::array::from_fn(rest),
+        )
+    }));
+    parts.loops.push(record(
+        "get-up",
+        4,
+        start,
+        GET_UP_SECONDS,
+        0.0,
+        0.0,
+        [0.0; 2],
+    ));
+    let full = [Contact {
+        start: 0.0,
+        end: 1.0,
+    }; 4];
+    let crouch = contacts(WALK_PHASES, CROUCH.1);
+    parts
+        .contacts
+        .extend([full, crouch, full, full, full, full].concat());
+    // Matching phases over every ordered pair of the travelling gaits walk, trot and the
+    // crouched walk, in loop order.
+    let walk = contacts(WALK_PHASES, WALK.1);
+    let trot = contacts(TROT_PHASES, TROT.1);
+    let gaits = [walk, trot, crouch];
+    parts.matching.clear();
+    for (a, from) in gaits.iter().enumerate() {
+        for (b, to) in gaits.iter().enumerate() {
+            if a != b {
+                for i in 0..MATCH_SAMPLES {
+                    parts
+                        .matching
+                        .push(match_phase(from, to, i as f32 / MATCH_SAMPLES as f32));
+                }
+            }
+        }
+    }
+    parts.links = (0..parts.loops.len())
+        .map(|i| LoopLink {
+            set: u32::from(i == CROUCH_IDLE || i == CROUCH_WALK),
+            then: if i == LIE_DOWN { LYING as u32 } else { NO_LOOP },
+        })
+        .collect();
+    parts.stances = vec![StanceRecord {
+        name: pack_name("crouched").expect("short"),
+        idle: CROUCH_IDLE as u32,
+    }];
+    parts.activities = [("drink", DRINK), ("lie-down", LIE_DOWN), ("get-up", GET_UP)]
+        .map(|(name, clip)| ActivityRecord {
+            name: pack_name(name).expect("short"),
+            clip: clip as u32,
+        })
+        .to_vec();
+    (joints, parts)
+}
+
+/// The fuller rig's shared locomotion.
+pub(crate) fn rig_locomotion() -> Arc<Locomotion> {
+    let (joints, parts) = rig_parts();
+    let set = LocomotionSet::open(ProductBytes::copy_from(&LocomotionSet::encode(&parts)))
+        .expect("rig opens");
+    Arc::new(Locomotion::new(Arc::new(set), &skeleton_of(&joints)).expect("rig binds"))
+}
+
+/// An animator of the fuller rig, at `base`.
+pub(crate) fn rig_animator(
+    route: &Route,
+    entity: u64,
+    base: Mat4,
+) -> Animator<impl Fn(u64) -> Published + use<>> {
+    Animator::new(rig_locomotion(), entity, base, DT, 0, route.source())
 }

@@ -37,7 +37,7 @@ const STEP: f32 = 0.12;
 
 /// Ground as a function of world `(x, z)`: its height and its unit normal.
 #[derive(Clone, Copy)]
-enum Terrain {
+pub(crate) enum Terrain {
     /// Level at this height.
     Flat(f32),
     /// Rising along +x at this angle, in radians.
@@ -56,7 +56,7 @@ enum Terrain {
 impl Terrain {
     /// How far `point` is inside the ground: the shortest way out, which past a step's riser
     /// may be sideways through the riser's face rather than up.
-    fn depth(self, point: Vec3) -> f32 {
+    pub(crate) fn depth(self, point: Vec3) -> f32 {
         let up = self.at(point.x, point.z).height - point.y;
         match self {
             Self::Step(h) if up > 0.0 && (h > 0.0) == (point.x >= 0.0) => up.min(point.x.abs()),
@@ -64,7 +64,7 @@ impl Terrain {
         }
     }
 
-    fn at(self, x: f32, z: f32) -> GroundHit {
+    pub(crate) fn at(self, x: f32, z: f32) -> GroundHit {
         let level = |height| GroundHit {
             height,
             normal: Vec3::Y,
@@ -98,7 +98,7 @@ impl Ground for Terrain {
 
 /// `route` moved onto `terrain`: each committed position stands on the ground under it, as a
 /// kinematic move that follows the ground commits it.
-fn on(route: &Route, terrain: Terrain) -> Route {
+pub(crate) fn on(route: &Route, terrain: Terrain) -> Route {
     Route {
         at: route
             .at
@@ -135,7 +135,7 @@ fn walk_from(start: f32) -> Route {
     route
 }
 
-fn up_of(rotation: Quat) -> Vec3 {
+pub(crate) fn up_of(rotation: Quat) -> Vec3 {
     rotation * Vec3::Y
 }
 
@@ -235,7 +235,7 @@ fn planted_feet_meet(name: &str, route: &Route, terrain: Terrain) -> usize {
     checked
 }
 
-fn limited(normal: Vec3) -> Vec3 {
+pub(crate) fn limited(normal: Vec3) -> Vec3 {
     let angle = normal.angle_between(Vec3::Y);
     if angle <= FOOT_TILT_LIMIT {
         normal
