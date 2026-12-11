@@ -568,7 +568,7 @@ impl ForestValley {
         self.binding
             .bank_kit
             .as_ref()
-            .map(|kit| {
+            .map_or_else(Vec::new, |kit| {
                 kit.placements
                     .iter()
                     .filter(|prop| prop.role == "granite")
@@ -579,7 +579,6 @@ impl ForestValley {
                     })
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// The solved river's still depth and water level at every node of its
