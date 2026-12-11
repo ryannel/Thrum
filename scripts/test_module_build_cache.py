@@ -180,10 +180,9 @@ class TakeoverTest(unittest.TestCase):
     def test_owner_takeover_and_refusals(self):
         fx = self.fx
         env = fx.builder()
-        cache_target = fx.cache / "target"
-
         # (1) The first checkout attaches and builds into three output folders, then compiles nothing again.
         fx.dev(fx.a, env)
+        cache_target = module_build_cache.output_dir(fx.cache)
         self.assertTrue(module_build_cache.links_to(fx.a / "target", fx.cache))
         for name, flags in FOLDERS:
             values, _ = show(fx.a, flags, env)
@@ -245,6 +244,7 @@ class TakeoverTest(unittest.TestCase):
         took = fx.dev(b, env)
         self.assertIn("took over", took.stderr)
         self.assertTrue(module_build_cache.links_to(b / "target", fx.cache))
+        self.assertFalse(cache_target.exists(), "the takeover kept the old owner's output folder name")
         for name, flags in FOLDERS:
             values, built = show(b, flags, env)
             self.assertEqual(values, ("two", "two", str(b / "app")), name)
@@ -273,7 +273,7 @@ class TakeoverTest(unittest.TestCase):
             self.assertNotIn(REGISTRY[0], built, f"{name} compiled the registry dependency: {built}")
         self.assertFalse(module_build_cache.links_to(b / "target", fx.cache))
         b_target = b / "target"
-        (b_target).symlink_to(fx.cache / "target")  # As if B still had its link: merge verification refuses it.
+        (b_target).symlink_to(module_build_cache.output_dir(fx.cache))  # As if B still had its link: merge verification refuses it.
         self.assertFalse(module_build_cache.attached(b))
         b_target.unlink()
         self.assertTrue(module_build_cache.attached(c))
@@ -283,7 +283,7 @@ class TakeoverTest(unittest.TestCase):
         import merge_verify
         self.assertTrue(merge_verify.ignored_output(b, fx.common, Path("target")))
         (fx.a / "target").rename(fx.base / "a-target")
-        (fx.a / "target").symlink_to(fx.cache / "target")
+        (fx.a / "target").symlink_to(module_build_cache.output_dir(fx.cache))
         self.assertFalse(merge_verify.ignored_output(fx.a, fx.common, Path("target")))
 
     def assert_refused(self, b, owned):
@@ -291,7 +291,7 @@ class TakeoverTest(unittest.TestCase):
         self.assertEqual(module_build_cache.read_owner(fx.cache)["checkout"], str(fx.a))
         self.assertTrue(module_build_cache.links_to(fx.a / "target", fx.cache))
         self.assertFalse((b / "target").is_symlink())
-        self.assertEqual(snapshot(fx.cache / "target"), owned, "the owner's output changed")
+        self.assertEqual(snapshot(module_build_cache.output_dir(fx.cache)), owned, "the owner's output changed")
 
     @staticmethod
     def wait_for(condition):
@@ -300,6 +300,54 @@ class TakeoverTest(unittest.TestCase):
             if time.time() > deadline:
                 raise AssertionError("timed out")
             time.sleep(0.1)
+
+
+class StaleLinkTest(unittest.TestCase):
+    """WP34.3: no link that outlived its checkout's ownership leads into a later owner's output, whether the module
+    was cleared as the guide says or the old owner's worktree was moved, so the stale checkout's plain Cargo can't
+    build into it."""
+
+    def setUp(self):
+        self.fx = Fixture()
+        self.env = self.fx.builder()
+
+    def tearDown(self):
+        self.fx.close()
+
+    def assert_stale(self, stale, owner):
+        fx = self.fx
+        link = stale / "target"
+        self.assertTrue(link.is_symlink(), "the stale link is gone, so this case proves nothing")
+        self.assertFalse(os.path.realpath(link).startswith(os.path.realpath(fx.cache) + os.sep)
+                         and os.path.exists(link), f"{link} resolves into the cache")
+        self.assertTrue(module_build_cache.links_to(owner / "target", fx.cache))
+        owned = snapshot(module_build_cache.output_dir(fx.cache))
+        built = run(stale, "rustup", "run", "stable", "cargo", "build", "--offline", env=clean_env(),
+                    check=False)  # Plain Cargo, no ./dev.
+        self.assertEqual(snapshot(module_build_cache.output_dir(fx.cache)), owned,
+                         f"plain Cargo in {stale} wrote into the owner's cache: {built.stderr[-2000:]}")
+        self.assertFalse(module_build_cache.attached(stale))
+        # The stale checkout's next ./dev takes over and builds its own values.
+        self.assertIn("took over", self.fx.dev(stale, self.env).stderr)
+        self.assertEqual(show(stale, (), self.env)[0], ("one", "one", str(stale / "app")))
+
+    def test_clear_then_another_worktree_attaches(self):
+        fx = self.fx
+        fx.dev(fx.a, self.env)
+        shutil.rmtree(fx.cache)  # CONTRIBUTING.md: to clear a module, delete <root>/<MODULE>.
+        self.assertFalse((fx.a / "target").exists())
+        b = fx.worktree("b", change="two")
+        self.assertIn("took over", fx.dev(b, self.env).stderr)
+        self.assert_stale(fx.a, b)
+
+    def test_moved_owner_then_takeover(self):
+        fx = self.fx
+        fx.dev(fx.a, self.env)
+        moved = fx.base / "a-moved"
+        git(fx.repo, "worktree", "move", str(fx.a), str(moved))
+        b = fx.worktree("b", change="two")
+        self.assertIn("took over", fx.dev(b, self.env).stderr)
+        self.assert_stale(moved, b)
 
 
 class OtherCallersTest(unittest.TestCase):
@@ -383,7 +431,7 @@ class BoundTest(unittest.TestCase):
         self.fx = Fixture()
         self.env = self.fx.builder(THRUM_BUILD_CACHE_CAP=str(600 * self.KIB))
         self.fx.dev(self.fx.a, self.env)  # Attach and build the fixture's xtask once.
-        self.target = self.fx.cache / "target"
+        self.target = module_build_cache.output_dir(self.fx.cache)
         shutil.rmtree(self.target / "debug")
 
     def tearDown(self):

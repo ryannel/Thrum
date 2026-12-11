@@ -3,7 +3,8 @@
 
 In a builder's turn the checkout's `target` is a link to its module's cache, so every tool that builds under
 `target/` reuses it. One checkout owns a module's cache. A builder's turn in another checkout takes it over,
-which removes the old checkout's link and every workspace-package output: Cargo judges path packages fresh by
+which removes the old checkout's link and every workspace-package output and renames the output folder, so no
+link made before the takeover, however it survived, leads into the new owner's output: Cargo judges path packages fresh by
 modification time and a compiled workspace crate carries its checkout's path, so only registry and Git
 dependency output passes between checkouts. Nothing is taken over or removed while Cargo holds a build lock in
 the cache or a process started from a file in it is running. A cap, an idle period and a free-space floor bound
@@ -18,6 +19,7 @@ import fcntl
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -152,7 +154,7 @@ def running_from(cache):
 
 def busy(cache):
     """Hold the cache's Cargo locks if it is idle. Returns (held locks, None) or (None, why it is in use)."""
-    held, locked = hold_cargo_locks(cache / TARGET)
+    held, locked = hold_cargo_locks(output_dir(cache))
     if held is None:
         return None, f"Cargo holds {locked}"
     process = running_from(cache)
@@ -171,21 +173,36 @@ def read_owner(cache):
         return {}
 
 
+def output_dir(cache):
+    """The cache's output folder. Each owner gets a fresh name, so a link that outlived its checkout's ownership
+    (a cleared and recreated cache, a moved worktree) leads nowhere rather than into another owner's output.
+    A cache from before generations, or a test's bare cache, uses `target`."""
+    return cache / (read_owner(cache).get("target") or TARGET)
+
+
+def new_output_name(cache):
+    while True:
+        name = f"{TARGET}-{secrets.token_hex(6)}"
+        if not (cache / name).exists():
+            return name
+
+
 HISTORY = 64
 
 
-def write_owner(cache, checkout, previous):
+def write_owner(cache, checkout, previous, target):
     """Record the owner. The history keeps every recent owner, because a dependency's dep-info names an OUT_DIR
     file under the `target` link of the checkout that built it, which may be several takeovers back."""
     history = [p for p in read_owner(cache).get("history", []) if p not in (checkout, previous)]
-    history = (history + [p for p in (previous, checkout) if p])[-HISTORY:]
+    history = (history + [p for p in dict.fromkeys((previous, checkout)) if p])[-HISTORY:]
     temporary = cache / f"{OWNER}.{os.getpid()}"
-    temporary.write_text(json.dumps({"checkout": checkout, "previous": previous, "history": history}) + "\n")
+    temporary.write_text(json.dumps({"checkout": checkout, "previous": previous, "history": history,
+                                     "target": target}) + "\n")
     temporary.replace(cache / OWNER)
 
 
 def links_to(link, cache):
-    return link.is_symlink() and os.path.realpath(link) == os.path.realpath(cache / TARGET)
+    return link.is_symlink() and os.path.realpath(link) == os.path.realpath(output_dir(cache))
 
 
 def attached(root):
@@ -193,11 +210,11 @@ def attached(root):
     link = Path(root) / TARGET
     if not link.is_symlink():
         return False
-    cache = Path(os.readlink(link))
-    if not cache.is_absolute() or cache.name != TARGET:
+    output = Path(os.readlink(link))
+    if not output.is_absolute() or not output.name.startswith(TARGET):
         return False
-    owner = read_owner(cache.parent).get("checkout")
-    return owner is not None and Path(owner) == Path(root).resolve() and links_to(link, cache.parent)
+    owner = read_owner(output.parent).get("checkout")
+    return owner is not None and Path(owner) == Path(root).resolve() and links_to(link, output.parent)
 
 
 def unlink_owner(cache, checkout):
@@ -290,13 +307,14 @@ def scrub_profile(folder, outputs, roots):
 def scrub(cache, owners, env):
     """Leave no workspace-package output usable in any output folder of the cache. `owners` are the checkouts
     whose `target` link has led to it."""
-    target = cache / TARGET
+    target = output_dir(cache)
     if not target.is_dir() or target.is_symlink():
         remove(target)
         target.mkdir()
         return 0, 0
     folders = output_folders(target)
-    outputs = [os.path.realpath(target) + os.sep]
+    # Anything under the cache folder, whatever an earlier owner's output folder was called, is built output.
+    outputs = [os.path.realpath(cache) + os.sep, str(cache) + os.sep]
     outputs += [str(Path(owner) / TARGET) + os.sep for owner in owners if owner]
     roots = third_party_roots(env)
     ancestors = {a for f in folders for a in f.parents if a.is_relative_to(target)}
@@ -341,7 +359,7 @@ def reclaim_report(removed, kept, free):
 
 
 def enforce_cap(cache, config, free=None):
-    target = cache / TARGET
+    target = output_dir(cache)
     total = size(cache)
     if total <= config["cap"]:
         return
@@ -449,13 +467,14 @@ def attach(root, cache, env, *, quiet=False):
     link = root / TARGET
     with CacheLock(cache):
         reclaim(cache, config)
-        owner = read_owner(cache).get("checkout")
-        if owner == str(root):
+        record = read_owner(cache)
+        owner = record.get("checkout")
+        if owner == str(root) and record.get("target"):
             if not links_to(link, cache):
                 if link.exists() or link.is_symlink():
                     remove(link)
-                (cache / TARGET).mkdir(exist_ok=True)
-                link.symlink_to(cache / TARGET)
+                output_dir(cache).mkdir(exist_ok=True)
+                link.symlink_to(output_dir(cache))
             use(cache)
             if not quiet:
                 say(f"{root} owns {cache}")
@@ -468,12 +487,17 @@ def attach(root, cache, env, *, quiet=False):
             return "plain"
         try:
             unlink_owner(cache, owner)
-            record = read_owner(cache)
             kept, removed = scrub(cache, [owner, record.get("previous"), *record.get("history", [])], env)
-            write_owner(cache, str(root), owner)
+            # A fresh name for the new owner's output: every link made before now, recorded or not, dangles.
+            name = new_output_name(cache)
+            output_dir(cache).rename(cache / name)
+            for stray in cache.iterdir():  # Output folders an interrupted takeover left behind.
+                if stray.name.startswith(TARGET) and stray.name != name:
+                    remove(stray)
+            write_owner(cache, str(root), owner, name)
             if link.exists() or link.is_symlink():
                 remove(link)
-            link.symlink_to(cache / TARGET)
+            link.symlink_to(cache / name)
         finally:
             release_locks(held)
         use(cache)
@@ -489,7 +513,7 @@ def release(root, cache):
             say(f"{root} does not own {cache} (owner: {owner})")
             return 1
         unlink_owner(cache, owner)
-        write_owner(cache, None, owner)
+        write_owner(cache, None, owner, read_owner(cache).get("target"))
     say(f"{root} released {cache}; its {TARGET}/ is plain until its next ./dev")
     return 0
 
@@ -503,7 +527,7 @@ def report(cache, env):
         owner = read_owner(module)
         print(f"{module.name}: {size(module)} bytes, owner {owner.get('checkout')}, "
               f"last used {time.ctime(last_use(module))}")
-        target = module / TARGET
+        target = output_dir(module)
         for folder in output_folders(target) if target.is_dir() else []:
             print(f"  {folder.relative_to(target)}: {size(folder)} bytes, last built {time.ctime(last_use(folder))}")
     return 0
