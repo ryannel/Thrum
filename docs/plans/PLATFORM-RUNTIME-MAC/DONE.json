@@ -352,7 +352,9 @@
             "scripts/test_background_launch.py"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP9.2",
