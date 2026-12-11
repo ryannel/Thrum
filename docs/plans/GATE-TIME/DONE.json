@@ -1494,7 +1494,7 @@
     {
       "id": "WP35",
       "name": "A merge's check passes on a Mac loaded by compilers: tests that are fast alone are no longer stopped for the time the load took",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As strict as today on a quiet Mac: a test that is slow alone, an assertion and a second timeout still fail. On a busy Mac the check judges the test, not the load.",
       "items": [
         {
@@ -1502,24 +1502,24 @@
           "statement": "The command `./dev check` builds for its tests, on the first pass and on the serial retry, from a builder's checkout and under `THRUM_MERGE_VERIFY=1`, sets Rayon's default pool width to one for every test process. The commands `./dev check-all`, `./dev long-tests` and `./dev gpu-tests` build for their tests leave the width unset. Guard: runner tests in xtask whose names contain `check_pool_width` assert each of those seven commands, and they run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/check_pool_width/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP35/WP35.1-check-pool-width.log"
         },
         {
           "id": "WP35.2",
           "statement": "On the Mac, a serial retry's limit follows a fixture that supplies the clock, the measure of runnable work and the other run's test activity. (1) Measured busy in its first ten seconds, a case that finishes at 14 s passes, and its report names the measured value. (2) Measured quiet with no other run's test seen, the same case is stopped at 10 s and fails the check. (3) Measured busy, a case still running at 30 s is stopped and fails the check. (4) Measured busy, a case whose assertion fails at 3 s fails the check and is not run again. (5) Measured quiet with another run's test seen, the case passes at 14 s as under WP17. (6) A busy measurement taken during an earlier case does not extend the next one. (7) A first pass with no timeout takes no measurement. Guard: runner tests in xtask whose names contain `busy_retry`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/busy_retry/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP35/WP35.2-busy-retry.log"
         },
         {
           "id": "WP35.3",
           "statement": "A loaded replay on this Mac runs eight cases through `./dev check`'s own runner while processes outside the check keep at least three runnable threads for each processor: `thrum-river-model::it` `closed_forms::a_fast_flow_with_friction_holds_its_made_depth_and_converges`, `conformance::the_harness_reports_nothing_for_the_model_and_the_middle_sample_alone_by_points_and_difference`, `falls::the_reach_below_carries_the_discharge_of_the_reach_above`, `falls::the_river_is_cut_into_reaches_at_its_fall_and_the_lower_reach_can_bank_on_the_rock`, `gauge::the_waterline_moves_at_most_a_cell_for_each_centimetre_of_gauge`, `samples::a_lake_s_outlet_is_solved_across_its_range_and_its_discharge_follows_the_head`; `match-proof::it` `steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link`; and `thrum-rain-model::it` `conformance::the_harness_passes_rain_bands_against_themselves_and_reports_ignored_exposure`. On the commit before this work, under that load, at least one of the six river cases is stopped at ten seconds. With this work, in each of three loaded runs, every river case passes its first attempt within ten seconds and the other two cases pass on their first attempt or their one retry, and the run exits zero. In a quiet control run all eight pass their first attempt and the runner reports no busy measurement. Each test in `thrum-cook`, `thrum-core`, `thrum-river-model`, `match-proof` and `v1-game` that relied on the default width to reach a many-thread route is listed with the width it now asks for and its declared weight, or the record says the search found none. `ORCHESTRATE.md`, `CONTRIBUTING.md` and the comments of `.config/nextest.toml` state the width of one and the busy retry. Record: the five runs' logs with the load during each, in the evidence folder.",
           "ask": "From the logs: was the outside load at least three runnable threads a processor through each loaded run, and did the before run stop a river case at ten seconds? In the three loaded runs after, did all six river cases pass their first attempt within ten seconds, and did the match-proof and rain cases pass by their one retry, with the measured value reported wherever the longer limit was used? Did the quiet control pass all eight first time with no busy measurement? For each listed test that asks for its own width: does it still reach its many-thread route in `./dev check`, and is its weight declared in both Nextest profiles? Search the five packages for a test that reaches a parallel route only through the default pool: is any missing from the list?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP35/record.md",
           "verdict": "",
           "review": ""
         }

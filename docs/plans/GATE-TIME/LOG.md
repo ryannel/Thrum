@@ -624,3 +624,13 @@
   against `cargo metadata`: 51 packages, all path packages or their dependents (`wgpu`, `wgpu-core-deps-apple`).
   `release` now says the link returns at the next `./dev`. The cap stays 24 GiB for the lead.
   [Record](../../../.orchestrate/evidence/GATE-TIME/WP34/record.md).
+- 2026-12-11 WP35 built (Claude Opus 5.5). `./dev check` sets `RAYON_NUM_THREADS=1` for every test process on both
+  passes, as a builder's check and as the merge's check, and check-all, long-tests and gpu-tests remove it. A serial
+  retry runs on to thirty seconds when the mean runnable threads outside the case in its first ten seconds exceed the
+  processor count (libproc, sampled every 100 ms), and it reports that mean. Fourteen `RayonForced` tests in
+  `thrum-core` and `v1-game` now run on their own four-wide pool with weight four in both profiles. The river weight
+  stays at four: the quiet replay showed no gain at one. Verified: under 43 spinning processes the runner before
+  this work stopped all eight replay cases twice and exited 1. With this work, three loaded runs passed every river
+  case first time in at most 4.9 s, and the match-proof and rain cases passed on their retries at 13.3–24.5 s with busy
+  45.7–50.4 reported. The quiet control passed all eight first time. Not shown: how often a real compiler load
+  reaches the threshold. [Record](../../../.orchestrate/evidence/GATE-TIME/WP35/record.md).
