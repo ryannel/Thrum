@@ -169,9 +169,10 @@ filter = 'package(thrum-water) & (binary(=interaction_gpu) | binary(=fine_level_
 test-group = 'water-interaction'
 
 [[profile.default.overrides]]
-# A river solve's pool is as wide as the default pool, one thread in `./dev check` (WP35). This case
-# asks for eight threads to prove the parallel rows give the same bytes.
-filter = 'package(thrum-river-model) & binary(=it) & test(=report::the_same_input_gives_the_same_bytes_on_one_thread_and_on_eight)'
+# Every river solve starts a pool as wide as the default pool: the machine's, or one thread in
+# `./dev check` (WP35), where `report::` asks for eight itself. WP35's quiet replay showed no gain from a
+# weight of one (4.5 s against 4.3 s), so the package keeps four.
+filter = 'package(thrum-river-model)'
 threads-required = 4
 
 [[profile.default.overrides]]
@@ -217,7 +218,7 @@ threads-required = 4
 # same weight to the Mac admission wrapper. The merge verification suite checks the pairing.
 
 [[profile.merge-first.overrides]]
-filter = 'package(thrum-river-model) & binary(=it) & test(=report::the_same_input_gives_the_same_bytes_on_one_thread_and_on_eight)'
+filter = 'package(thrum-river-model)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
