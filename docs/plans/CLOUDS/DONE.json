@@ -2518,7 +2518,7 @@
     {
       "id": "WP46",
       "name": "Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2527,8 +2527,8 @@
           "statement": "A lit cloud sample takes its local light from the local light cache and evaluates no density for light. The cache lives in the weather volume\u2019s addressing, is filled a bounded amount each frame by the tap code itself, and the tap path remains as a diagnostic selection.",
           "ask": "In the production shaders of the sky and land march, does a lit sample, in daylight and at low Sun, make one filtered cache read at each level it blends, at most two, and at most one Sun-path read, with no density evaluation other than its own? Does the cache hold only quantities free of the view ray, the Sun\u2019s colour, the phase, the march\u2019s transmission, the sample\u2019s own extinction and the ground fog, and are those applied at the sample? Is the cache addressed through the weather volume\u2019s levels, page tables and residency, with no residency of its own? Does the fill call the same tap functions the diagnostic tap path calls, write a bounded number of voxels each frame, and refill a voxel on replaced weather keys, on a path direction moved past a bound, and by an age that is a governor knob? Is an entering brick\u2019s light filled before a sample may read it, and does a sample without a cache voxel read the next coarser cache level or the Sun path alone, never the taps, and is it counted? Does the portable recipe read the same levels at the same voxels? Does the `cloud local light` knob reach the shaders on every commit, with a test that fails when its tap selection does not, and is it absent from the WGSL files the Sun path includes?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP46/WP46.1.md",
           "verdict": "",
           "review": ""
         },
@@ -2557,8 +2557,8 @@
           "statement": "A record taken inside one run of the 2 m release window at stride two, on the build WP46.2 inspects, shows the local light cache costs less than the taps, and gives its fill, voxels and bytes.",
           "ask": "Was the record taken on the build WP46.2 inspects, by switching between the local light cache and the tap selection inside one run of the release 2 m window at 67%, stride two, with WorldLight, TAAU and shadows? Does it record the light selection that ran in each arm, and do the arms differ? Does it give the whole-frame medians of both arms and of clouds off, the machine load, the cache fill as mean and peak per frame over complete refresh cycles at 1\u00d7, and the cache\u2019s voxels and bytes for the fair and the broken valley sky? Is the cache arm\u2019s frame the cheaper? Does it name the largest remaining term of the trace?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP46/WP46.4.md",
           "verdict": "",
           "review": ""
         }
