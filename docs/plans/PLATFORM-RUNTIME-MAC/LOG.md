@@ -435,3 +435,11 @@ loss after the present call. Times are relative to the measured arm's start.
   `caffeinate -u -t 3` at its start. Part 4 waits for 60 s with no input and repeats an attempt only after a
   logged outside wake, because someone at the Mac woke the panel in three runs. All three items pass again
   on this boot's one creation. [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md)
+
+- 2026-12-12 WP9 builder, re-proof after WP11. The `bounded` arm now leases run areas of the running host's
+  shared display, never kills, stops or waits for the host, times a display-list query before each run, and per
+  run proves the area freed by the host's report, a next lease granted without waiting and one shared display
+  listed. It wakes a sleeping panel once at its start, as the `shared` arm does (not needed in this run). All four
+  items pass again at `b208d6013` on this boot's one creation; the forced ends finished 0.10–0.13 s after their
+  end condition. Not seen: the arm in a Screen Sharing session.
+  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
