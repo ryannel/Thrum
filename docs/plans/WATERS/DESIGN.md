@@ -16,7 +16,11 @@ eye, and a held answer ends with its device. Revised 26 November 2026 after WP15
 is [cut from the summed sheet and admitted by a bound](#under-water), and the query stays
 [layer by layer](#bodies-and-the-query). Revised after that revision's review: the bound is taken over
 the rest places that can reach the lens, a live wake admits the lens with no ceiling, and on a current
-the lens cut reads the cascades through the draw's carried place.
+the lens cut reads the cascades through the draw's carried place. Revised 12 December 2026 for the owner's
+bar of that day, [the water of Grand Theft Auto VI](#the-bar-of-12-december-2026-grand-theft-auto-vi): water
+gets [quality settings](#quality-settings-and-presets-wp36), [its cost is cut at the same look](#speed-at-each-preset-wp37),
+[thrown water](#thrown-water-spray-and-splashes-wp38) gets an owner outside this module, and
+[reflection by ray](#reflection-by-ray-wp39) is planned.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
 [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C06, C07, C08, C09 and C12 in
 [CONTRACTS](../../design/CONTRACTS.md) and [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
@@ -65,6 +69,52 @@ data for, and says which module builds each part. It keeps what the sea design o
 wherever that holds for all water, and says where it does not. [Judged from first principles](#judged-from-first-principles)
 gives each verdict.
 
+### The bar of 12 December 2026: Grand Theft Auto VI
+
+The lead's task of 12 December 2026, which gives the owner's words and decisions of that day:
+
+> Owner (12 Dec): we want GTA VI-quality water. [...] Owner decisions on it: (1) Keep the 120 Hz target, but be
+> realistic: full effects may not reach it on this Mac, so water gets quality settings. 30 fps is the floor,
+> even if it may not be reachable here yet; see how far we can get. Never delete meaningful quality because it
+> is expensive: keep it as a setting that more powerful machines can enable. (2) Spray, splashes and other
+> particles: decide where they fit in the engine, in Waters or elsewhere. (3) Ray-traced reflections on water:
+> yes, try them, under the same quality-settings rule.
+
+**The research, judged as evidence.** The lead's research note (`tmp/water-research/gta6-water.md` in the main
+checkout, 12 December) was read against this plan and the retained records. It holds up, with two corrections.
+
+- Rockstar has published nothing on how the game's water works. What is known is how it looks and behaves, from
+  the trailers, Digital Foundry's review as other outlets report it, Rockstar's statements in Edge, and a former
+  Rockstar water artist. So the bar is a list of looks and behaviours, judged in words as every bar here is, and
+  no technique is copied from it. Floods, storm surge, surfing and hulls that displace volume are rumour and set
+  no bar.
+- On mechanisms the plan already carries almost every behaviour that is evidenced. The table below gives each.
+- *Correction 1.* The note says crest spray is parked with WP30. Its pass is in the tree and runs: in the
+  8 December Gale record it is the second largest water pass.
+- *Correction 2.* The note's 15 ms to 21 ms are the 30 November figures at a 1440p output. The record that
+  matters now is [8 December's](#speed-at-each-preset-wp37) at the showcase's extent: the whole frame's GPU span
+  in the Gale chase is about 22 ms on the Apple recipe, which is over the 30 frames a second floor and well short
+  of the display's refresh.
+
+| What Grand Theft Auto VI's water is seen to do | What carries it here | What this revision plans |
+|---|---|---|
+| An open sea that roughens with the wind, and storm seas | The wave field at Calm to Gale (WP2, WP10). Sharp Gale crests (WP30, WP35) are parked for the racer | Nothing new |
+| Sheltered water is calmer, and rough water rocks a boat by where it is | Fetch gains and the island's lee (WP12); the body query (WP5, WP19, WP21) | Nothing new. Shelter behind authored walls and buildings is not an input of the gains; it is a small addition when a scene has a harbour, and the forest has none |
+| Colour from pale shallows to deep blue, the bed seen through | Optics and see-through water (WP8) | Nothing new |
+| Water keeps reacting after what stirred it has stopped | Interaction waves (WP6) | Nothing new |
+| Foam at wakes and whitecaps; surf on beaches | Whitewater (WP7); surf (WP12, WP13). Rolling lines of surf (WP20) wait for a planner | Nothing new |
+| Ray-traced reflections on rivers and small water, screen-space on large water | The screen and up to two mirror views (WP8, WP14, WP24) | [Reflection by ray](#reflection-by-ray-wp39), WP39 |
+| Spray, rooster tails and splashes from boats, airboats and impacts | Windblown spray from sea crests only | [Thrown water](#thrown-water-spray-and-splashes-wp38), WP38 and a particle owner |
+| Under water: filtered light, life lit from above, divers' torches | The lens, caustics, shafts and the meter (WP15, WP16, WP26) | Nothing new. Lamps in the water's medium are not planned: no scene has one under water |
+| Rivers, canals and swamp channels; an airboat parting reeds | `RIVERS`; reeds are `VEGETATION`'s, reading this module's body records | Nothing here |
+| Rain on water, puddles that linger, ground that dries | `PUDDLES` | Nothing here |
+| Flatter water and softer reflections on the weakest console | Capabilities and the governor's knobs (WP11) | [Quality settings and presets](#quality-settings-and-presets-wp36), WP36 |
+| The whole world at 30 frames a second from a 1440p render | The Gale chase alone is about 22 ms on the Apple recipe | [Speed at each preset](#speed-at-each-preset-wp37), WP37 |
+| Many kinds of water in one large map, from the ground and the air | The map, joins and charts, proved on a 200 m island and the V1 valley | Nothing here: the forest showcase and the racer exercise it |
+
+Work packages already Done keep the bars they were accepted against. Grand Theft Auto VI is the bar for the
+cues this revision adds, W13 to W15.
+
 ## Purpose and scope
 
 | User | Needs | What that requires of the design |
@@ -95,20 +145,26 @@ ponds and pools. Cues S1 to S7 of the sea brief and W1 to W12 below, on `mac-met
 **Planned as later modules**, from [their briefs](../ARCHITECTURE.md#rivers-and-puddles): `RIVERS` (rivers,
 streams and waterfalls) and `PUDDLES` (rain, puddles and wet ground).
 
+**Added on 12 December 2026**, by the owner's decisions of that day: [quality settings and presets](#quality-settings-and-presets-wp36)
+(WP36), [speed at each preset](#speed-at-each-preset-wp37) (WP37), the water's side of
+[thrown water](#thrown-water-spray-and-splashes-wp38) (WP38) and of [reflection by ray](#reflection-by-ray-wp39)
+(WP39). Cues W13 to W15. WP38 and WP39 have no items until a planner for the whole project has settled the
+particle owner and the shading of a ray's hit, which are not this module's.
+
 **Not built by any planned module**, with the reason:
 
-- Spray and splash from a pitching beach breaker, a barrel a camera can ride inside and the currents surf
-  drives (set-up of the mean level, longshore drift and rips). The beach breaker is one sheet that pitches
-  forward and may overhang. WP30 judges windblown spray from exposed sea crests.
+- A barrel a camera can ride inside and the currents surf drives (set-up of the mean level, longshore drift and
+  rips). The beach breaker is one sheet that pitches forward and may overhang. Spray and splash from it are
+  [thrown water](#thrown-water-spray-and-splashes-wp38).
 - Bulk water that moves while the game runs: a flood, a dam break, a level change that travels downstream. Flow is
   prepared once. A live solver would write the same map, so it can come later without changing a reader.
-- Drops on a lens that has surfaced, and particles and bubbles drifting in the water: the engine has no
-  particle owner. Light the surface throws up onto a hull's side or the underside of a bridge. Water above
-  water in one column (a pool on a bridge over a river), and water in a vessel.
-- The three sea cues the 10 November spikes left open (spray leaving a hull at chase distance, the attached sheet
-  at the hull, a rising gas cloud), planing trim from tow-tank data, fleets, ray-traced reflection (a later
-  provider for [the reflection slot](#optics) on devices that have it), multiplayer
-  water, Kelvin packets for far bodies, a second set of interaction windows, and saving water state.
+- Drops on a lens that has surfaced, and bubbles drifting in the water: later consumers of the particle owner
+  that thrown water needs, and not planned with it. Light the surface throws up onto a hull's side or the
+  underside of a bridge. Water above water in one column (a pool on a bridge over a river), and water in a
+  vessel.
+- Two of the three sea cues the 10 November spikes left open (the attached sheet at the hull, a rising gas
+  cloud), planing trim from tow-tank data, fleets, multiplayer water, Kelvin packets for far bodies, a second
+  set of interaction windows, and saving water state.
 - Ice and snow, which are not this system's.
 
 The seams the water decision asks for are kept: causes are plain records with stable IDs, forces never depend on
@@ -122,7 +178,7 @@ its kernels are a resource, and its frame is not.
 
 S1 to S7 are the sea brief's, and each is something a user above needs. W1 to W6 are what water as a whole adds,
 and W7 to W9 are the owner's of 14 November. W10 to W12 bring the view from under water to the bar the owner
-set that day. The bar for the sea is the sea and wakes of Sea of Thieves; for
+set that day. W13 to W15 are the owner's of 12 December, and their bar is the water of Grand Theft Auto VI. The bar for the sea is the sea and wakes of Sea of Thieves; for
 inland water and for mirrored scenery it is the lakes, shores and streams of Red Dead Redemption 2; for surf it
 is the beaches of Horizon Forbidden West; for the view from under water it is Sea of Thieves again, and for
 the light in it the shallows of Subnautica. All in
@@ -154,6 +210,9 @@ contract and what one pass hands another are still tested.
 | **W10** Caustics: under a rippled surface the Sun draws a moving net of light on the bed, on hulls and on whatever else is under water. The net is fine and sharp in the shallows and wider and softer deeper, it travels with the waves, and it shows from above through clear shallows as it does from below | Every body; receivers from 0.1 m to 16 m under; glassy calm to a trade wind; the Sun from 10° up to overhead; the lake's water and the sea's | A played texture projected down the Sun's direction. Rejected by a glassy calm, where there is no net, by a net that is sharper on a receiver in the shallows than on one in the deep, with the model's contrast as a diagnostic, by the mean light over a patch, which focusing cannot change, and by a hull's shadow, which holds no net |
 | **W11** Shafts: looking up toward the Sun from under water, beams of light stand in the water round its direction. They lean with the refracted Sun, never more than 48.6° from the vertical, sweep as the waves pass, and are missing beneath a hull, where the water is darker than beside it. Just under the surface with the Sun high the waves have not yet gathered the light, and the water round the Sun's direction carries a glow that shifts with the waves in the beams' place | Beams: the lens from 3 m to 20 m under with the Sun from 10° up to overhead, and from 1 m with the Sun 15° up or lower. The glow: the lens from 0.5 m to 1 m under a higher Sun. Between the two, what the same march gives. A breeze to a trade wind; the sea and the lake | Streaks blurred outward from the Sun's place on the screen. Rejected by beams that stand with the Sun's direction out of frame, by the dark water under a hull seen from the side, and by a calm, where the water's light is even |
 | **W12** The camera follows the light down: the picture stays readable from the surface to the deep, deeper water is darker by a share and never black, and crossing the surface makes no jump | The sea to 20 m under and the lake to its bed; dawn, noon and twilight; half in, and crossing both ways | An exposure metered from the sky, which leaves deep water black, or a gain taken from the picture, which pumps as pale sand comes into view. Rejected by the descent, and by the resolved exposure against the model's light at the lens |
+| **W13** Thrown water: a hull under way throws spray from its bow and a rooster tail behind it, a breaking crest and a breaker's collapse throw spray that the wind carries, and what drops in raises a splash. The water falls back, and marks the surface where it lands | The craft from 3 m/s to 15 m/s, turning, stopping and starting again; a breeze to a gale; a dropped stone and a dropped float; from the deck at 2 m and the chase at 18 m; noon and low Sun | A sprite fixed to the bow, or a mist drawn over the screen. Rejected by spray that grows with speed and ends when the craft stops, that leaves the hull with the water's own velocity and then drifts with the wind, and that is lit by the same Sun and sky as the foam beside it |
+| **W14** Reflection by ray: where the device traces rays, water reflects the scene round it by ray. Rough water carries a stretched, broken image of its bank, water at any number of levels reflects scenery the camera cannot see, and what moves is reflected where it is now | Calm to a trade wind; a lake, a channel and a pond at three levels in one view; the craft under way with its source off screen; dawn to night; the Apple recipe on a Mac that traces rays | A mirror view laid on rough water, which is exact only on flat water and serves two levels, or the screen's trace. Rejected by a third level in view, by a craft reflected while it is off screen, and by a bank's reflection in a breeze, which must stretch toward the viewer and break up with the waves and not only blur |
+| **W15** Quality a person chooses: the water at a preset from Low to Ultra. Every preset is the same water with more or less detail, floated on alike, and Ultra withholds nothing this design describes | The four presets in every view above; a change of preset under way; both Mac recipes and Chrome | A preset that changes the sea a float rides, or a cut that removes a look from every machine. Rejected by query answers that are equal at every preset, and by Ultra, which holds every look at its authored quality whatever it costs |
 
 ## Research and selection
 
@@ -1720,8 +1779,9 @@ The water composes C08's ordered segments itself, in one pass, in physical units
   reflected direction at the roughness the slope covariance gives. Where a body of water has
   [a mirror view](#mirror-views-scenery-the-camera-cannot-see), a reflected ray reads that and then the
   environment. Where it has none, the ray is traced on screen: against registered bodies first where it finds
-  one, then against the copied scene where the water is still enough to show it. Ray query is a later
-  provider, for devices that have it, and is not built.
+  one, then against the copied scene where the water is still enough to show it. Where the device traces rays
+  and the Reflections setting asks, [a ray](#reflection-by-ray-wp39) is the first provider and the others follow
+  it (WP39).
 - **The Sun.** The true Sun through the air, times the cloud factor once, into a microfacet lobe whose width is
   the slope covariance. Glitter, and its path at low Sun, come from the sea state and not from a texture.
 - **Water.** In-scatter from the water type's absorption and backscatter (a game table, one row a
@@ -2329,11 +2389,219 @@ reconstruction history. Displaying a field never advances it or issues another q
   wavelength; foam cadence and level size; reflection steps, reach, slope allowance and mirror limit; the count of mirror views and their extent; the gather's resolution and the sight depth; the caustic window's size and cell, its count of rungs and its cadence; the shafts' steps and resolution. A layer evaluated less
   often than every frame is carried between evaluations by its rate of change, with its slopes held. None changes
   what a query returns.
+  From WP36 a [quality preset](#quality-settings-and-presets-wp36) gives each knob its value and the steps the
+  governor takes from it.
   For wind cascades, cadence one evaluates every band for display. Cadence two evaluates visual-only
   bands every other submitted view, skipping their transform and mip generation on the intervening view.
   A cadence edit refreshes their display samples at the next submitted view and invalidates their display
   history. Body queries use the same admitted bands
   at both settings, including on a frame where the display holds the finest band.
+
+### Quality settings and presets (WP36)
+
+The owner, 12 December 2026: "Keep the 120 Hz target, but be realistic: full effects may not reach it on this
+Mac, so water gets quality settings. 30 fps is the floor, even if it may not be reachable here yet; see how far
+we can get. Never delete meaningful quality because it is expensive: keep it as a setting that more powerful
+machines can enable."
+
+Until now the water had two ways to cost less: a scene left a capability out of its profile, and the governor
+stepped knobs down when frames ran late. Neither lets a person say how much water a machine should draw, and
+neither keeps a look that this Mac cannot afford. Shipped games answer with settings: Red Dead Redemption 2 has
+separate water refraction, reflection and physics settings under one parent, and Grand Theft Auto VI ships
+flatter water and softer reflections on its weakest console. Thrum takes that shape, with one difference its
+contracts force: nothing a game reads may move.
+
+- **A quality setting** is one named choice for one costly part of how water is presented, with ordered
+  levels from least to most. There are seven. What each level holds is the builder's, set by measurement and by
+  eye; the list of settings and what each governs are fixed here.
+
+  | Setting | What its levels govern | Lowest level |
+  |---|---|---|
+  | Surface detail | Mesh density, the field cache's reach, the display cadence of cascades below the smallest force wavelength, and how far from the camera the surface still reads each fine layer | The coarsest mesh on which a float still sits on the surface that is drawn |
+  | Reflections | Which providers of [the reflection slot](#optics) run and how hard: the sky alone, the screen's trace, one mirror view, two, their extent, and [a ray](#reflection-by-ray-wp39) where the device traces rays | The sky and the screen's trace |
+  | See-through water | The gather's resolution and the sight depth | A coarser gather; the bed still shows through the shallows |
+  | Caustics | The window, the count of rungs and the cadence | Off: no caustic pass or resource, and no Sun-path factor read |
+  | Shafts | Steps and resolution | Off |
+  | Foam | Level size and cadence of the foam stocks | The coarsest level; births, transport and ageing are unchanged |
+  | Thrown water | The crest spray pass today; the particle budget of [thrown water](#thrown-water-spray-and-splashes-wp38) once it exists | Off |
+
+- **A quality preset** sets all seven at once. There are four.
+  - **Ultra** holds every setting at its highest level: everything this design describes, at its authored
+    quality, with nothing reduced for cost. Its aim on this Mac is the floor of 30 frames a second. Where it
+    does not reach the floor yet the record says so, and Ultra is not thinned to reach it.
+  - **High** is the water as it stood before WP36: the values the accepted looks of WP10, WP13, WP14 and WP16
+    were judged at. It is what the water prepares when nothing names a preset, so every existing test, exact
+    baseline and review stands.
+  - **Medium** aims at the display's refresh on this Mac, on the Apple recipe at the 67% render scale. It gives
+    up what a player notices least first.
+  - **Low** is the least water that still reads as the same water, for a machine weaker than this one.
+- **What no setting touches.** The physical profile, as listed under
+  [capabilities, recipes, limits and knobs](#capabilities-recipes-limits-and-knobs): the map and its joins,
+  gains, surf, the interaction levels and their solves, the bands admitted to the body query, and what a query
+  returns. Waves, interaction waves, surf and the body query are never switched off by a setting. A float
+  rides the same sea at Low as at Ultra, in Chrome as on the Mac (C04).
+- **How a preset is resolved.** A preset, or a level for each setting, is part of what a scene asks of the
+  water at preparation, beside the profile and apart from it. Preparation turns it into two things the water
+  already has: the set of presentation capabilities that are declared, and each knob's value with the steps
+  the governor may take from it. A level that is off declares no pass and no resource, as a capability left
+  out of the profile does. A capability the scene's profile leaves out stays out at every preset. A level the
+  device cannot run, as a ray on a device with no ray query, resolves to the highest level it can, and the
+  resolved selection the game reads names both.
+- **The governor steps down from the preset.** With the governor on, each knob starts at the preset's value and
+  is lowered by tier when frames run late, and restored, as WP11.3 proved. It never raises a knob above the
+  preset. The policy's order is `APPLE-PRESENTATION`'s and unchanged: render scale first.
+- **Changing a preset while the water runs** re-prepares presentation along the path a capability change takes
+  today, and tells reconstruction its history is reset. The tick's state is not presentation and is kept:
+  interaction waves, the query's ring and mailbox, and body records. So a wake already laid is still there and no
+  float moves. Foam stocks are kept where their level size is unchanged and re-sampled where it changes.
+- **Where a person sets it.** A launch value and a typed control in the water example, on the Mac and in
+  Chrome. The public guide says how a game passes one. A settings menu for a game, and presets for clouds or
+  the atmosphere, are not this module's.
+- **The rule for every later cut.** A change made for speed either leaves the look as it was at every preset,
+  and then it applies to all of them, or it lowers a look, and then it is a lower level of a setting and the
+  level above keeps the look. No look this design describes is removed for cost.
+
+The default stays High on every device until a record supports another choice, and the choice of this Mac's
+default from WP37's record is the owner's ([plan](PLAN.md#open-for-the-human)).
+
+### Speed at each preset (WP37)
+
+The targets are the owner's: the display's refresh, 8.33 ms a frame at 120 Hz, and a floor of 30 frames a
+second, 33.3 ms. They are aims that records are set beside, not gates
+([decision 3](../VISION.md#goal-and-exit-rule)): "see how far we can get".
+
+**Where the time goes.** WP11.5's record of 8 December 2026, at the showcase's extent (1280×720 rendered), the
+Gale chase from overhead, capture off, taken under load, medians on tick frames:
+
+| | Apple recipe, MetalFX | Portable recipe, TAAU |
+|---|---|---|
+| Whole frame with water, GPU span | 21.8 ms | 36.8 ms |
+| The same frame with no water | 2.3 ms | 3.0 ms |
+| Water surface | 6.8 ms | 7.1 ms |
+| Crest spray | 5.6 ms | 5.8 ms |
+| Lens medium rejection and lens coverage, with the camera dry | 2.5 ms | 2.4 ms |
+| Whitewater | 0.8 ms | 0.8 ms |
+| Present and tone encode, which are not water's | 0.5 ms | 13.0 ms, against 1.2 ms with no water |
+
+So on the Apple recipe this view is already over the floor and about 13 ms from the refresh. Five passes hold
+most of the water's time. On the portable recipe two passes that are not the water's grow more than tenfold
+when water is drawn. That is explained before anything on that recipe is priced: it is either time another
+pass's work is charged to, or a real cost the water causes downstream, and the two call for different work.
+
+**What is tried, and when it stops.** Each of those passes gets at most three trials, and
+[the cut table](#wp10-surface-lens-and-caustic-cost-at-1440p) still lists what WP10 left untried. A trial is a
+paired, capture-off timing of the same view before and after, on both Mac recipes, with the views below looked
+at. Directions worth a trial, none of them required:
+
+- *Water surface.* The repeated row and field evaluations at mesh transitions and the sixteen reflected-sky
+  samples a pixel, both from the cut table. Reading the fine layers (interaction waves, foam, the finest
+  cascade) only as far from the camera as their detail is larger than a pixel.
+- *Crest spray.* Drawing it only where births are, and at a lower extent with a depth-aware upsample. It is a
+  level of the Thrown water setting either way, and its drawing passes to the particle owner with WP38.
+- *The lens passes with the camera dry.* A live wake admits the lens at any height, because a wake's height
+  had no bound when the admission was written. A bound taken from the interaction levels' own state would let a
+  dry camera skip both passes. The lens crossing a wake's crest at the waterline must still be caught.
+- *Whitewater.* Its cadence and level size are already knobs.
+
+A trial is kept when it lowers repeatable cost and the views hold. A trial that lowers a look is kept only as
+a lower level of a setting ([the rule](#quality-settings-and-presets-wp36)). After three trials a pass keeps
+what it has, and the record says what was tried.
+
+**The views.** The Gale chase, the dawn lake hold with the craft crossing (WP14.6), the Trade beach from the
+sand (WP13) and the dive to the Breeze bed with its shafts (WP16). They are judged at High and Ultra against
+their recordings from WP36, and at Medium and Low for anything new that is wrong.
+
+**The closing record.** For each preset on each Mac recipe, in the Gale chase, the lake hold and the dive: the
+whole-frame GPU span on tick frames and on repeat frames, the water-absent frame, each water pass by name, and
+the span set beside 8.33 ms and 33.3 ms, with the highest preset inside each, or that none is. It is taken
+under the `gpu` lock while others build and says so. Presented cadence on the built-in panel is WP11.6's one
+sitting, which follows this work package and runs at the default preset.
+
+### Thrown water: spray and splashes (WP38)
+
+The owner, 12 December 2026: "Spray, splashes and other particles: decide where they fit in the engine, in
+Waters or elsewhere."
+
+**Decided: elsewhere.** Particles get an owner of their own, a new engine module, and water gives it causes.
+The reasons:
+
+1. [The engine requirements](../../design/ARCHITECTURE-BRIEF.md) already name the responsibility, V5 Effects:
+   particles, decals, trails and impacts, which "Consumes typed causes from gameplay/environment; does not
+   invent a competing source of physical truth". No module builds it.
+2. Water is one of several users. `RIVERS` draws its own batch of particles at a heavy fall's foot. `PUDDLES`
+   left rain in the air unplanned for want of "an owner for particles" (owner decision 27). The racer will
+   want dust and sparks, and animals crossing a ford want splashes. A particle system inside `thrum-water`
+   would make each of them depend on water or build another.
+3. What is hard about particles is the same for all of them and none of it is water: sorting and blending
+   against the scene and the water surface, lighting by the one sky and Sun, a budget the governor can lower,
+   and one rule for pauses, held time and captures.
+4. What only water knows is where it throws water and how hard. That is a cause, and causes are already this
+   design's seam: "causes are plain records with stable IDs".
+
+**What this module will own: the causes of thrown water.** Nothing is drawn here. On each tick the water
+states, for the particle owner to read:
+
+| Cause | From | What water knows |
+|---|---|---|
+| A hull's bow spray and rooster tail | The body reaction that already sources the wake (WP6) | Where the hull meets the surface, the water's velocity there, how much is displaced and at what angle |
+| A breaking crest in open water | The whitecap births (WP7) and the Gale crest (WP30) | Where a crest breaks, its speed and the energy it loses |
+| A breaker's collapse and the swash | The breaker section and the bore (WP13) | The line of the collapse and its strength |
+| An impact | Impulse records (WP6) | Where, and the impulse |
+
+Births that the water holds as a field on the GPU (crests, the breaker) are given as a field beside the foam
+births, so nothing is read back. Hulls and impacts are records on the CPU, as body records are. Each carries a
+stable cause ID, and none of it depends on the camera. Thrown water never changes what a query returns. Water
+that falls back may mark the surface as foam; rings from it are not planned.
+
+**What that owner is asked for**, to be settled in the module list by a planner for the whole project: a module
+that takes causes from any module, steps and draws particles after opaque geometry and against the water
+surface, lights them from `ATMOSPHERE`'s products, takes a budget as a quality knob, and follows the frame's
+rules for held time. Whether `RIVERS`' fall-foot batch, the crest spray pass and rain in the air move to it is
+decided there, with their modules.
+
+**The bar** is the spray Grand Theft Auto VI's speedboats, jet skis and airboats throw, and Sea of Thieves'
+bow spray from the deck (cue W13). WP38 gets its items when the owner module is planned. Its amount is the
+Thrown water setting.
+
+### Reflection by ray (WP39)
+
+The owner, 12 December 2026: "Ray-traced reflections on water: yes, try them, under the same quality-settings
+rule." This overturns owner decision 23 of [the module list](../ARCHITECTURE.md#owner-decisions), "No
+ray-traced reflection".
+
+**What a ray gives that the other providers cannot.** A mirror view is exact only on flat water and serves two
+levels in a view. The screen's trace has only what the camera sees. A ray reflects scenery off screen on water
+at any number of levels, so on channels, ponds, puddles and rivers; it reflects what moves where it is now;
+and on rough water each pixel's ray follows that pixel's slope, which gives the stretched and broken image a
+blur cannot. Grand Theft Auto VI is seen to trace reflections on rivers and small water and to keep the
+screen's trace on the open sea, so inland and near water come first here too.
+
+**The split.**
+
+- *This module* makes the ray and uses the answer. A ray leaves the displaced surface along the reflected
+  direction, drawn from the slope the water resolves at that pixel and the spread of the slopes it does not.
+  Still water needs one ray a pixel. Rough water takes one ray a pixel at a reduced extent and gathers over
+  time and over neighbours with like depth and normal, in a history the water owns and resets as its other
+  histories are. The answer enters [the reflection slot](#optics) as its first provider, weighted by the same
+  Fresnel term, and the slot's order after it is unchanged: where a ray is not traced or ends at its reach, the
+  mirror view, the screen and the environment follow. Digital Foundry called Grand Theft Auto VI's water "a
+  bit noisy"; grain that reads as glitter on rough water is acceptable, and grain on still water is not.
+- *`RAY-TRACING`* is asked for what a reflected ray sees: the scene structure it already keeps, and the
+  radiance at a hit, which is new. A hit needs the surface's base colour and normal, the Sun on it with its
+  shadow, the sky's ambient light and the air between. A miss is the environment product. That is the work
+  its design set aside as "a later plan on the structure built here", and its interface is settled in the
+  module list by a planner for the whole project.
+- Water is drawn after opaque geometry and is not in the structure, so water does not reflect in water. The
+  craft and floats are scene geometry and are.
+
+**Where it runs.** On the Apple recipe on a Mac that traces rays, as the upper levels of the Reflections
+setting. On the portable recipe, in Chrome and on a device with no ray query, those levels resolve to the
+mirror views and the screen, and the resolved selection says so. It is in Ultra. It enters High, or any
+default, only by a paired measured win over the mirror views with the look at least as good
+([the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)).
+
+**The bar** is Grand Theft Auto VI's reflections on rivers and small water (cue W14). WP39 gets its items when
+`RAY-TRACING`'s part is planned.
 
 ### What the later modules build on
 
@@ -2548,6 +2816,15 @@ Settled in [the module list](../ARCHITECTURE.md#seam-rulings-for-waters), built 
 [rulings 5 to 7](../ARCHITECTURE.md#seam-rulings-for-waters). With no water provider and a factor of 1,
 every scene composes the shader text and draws the bytes it does today.
 
+Asked on 12 December 2026 and not yet settled in the module list. No work package with items waits for
+either:
+
+9. An owner for particles that reads [the causes of thrown water](#thrown-water-spray-and-splashes-wp38)
+   (WP38). A new module, for a planner of the whole project.
+10. The radiance a reflected ray sees, from `RAY-TRACING`, callable from the water's own pass
+    ([reflection by ray](#reflection-by-ray-wp39), WP39). It also reverses owner decision 23 in the module
+    list and the matching assumption in `SCENE-VIEWS`' plan.
+
 `SEA` is asked for nothing. The shore transform extends `thrum-sea`'s field cache and `thrum-sea-model`
 after `SEA`'s last work package, when both crates are this module's, with `SEA`'s tests kept passing. One change
 reaches a `SEA` test, and WP2 makes it: [the forward cache](#the-surface-and-the-frame-contract). `SEA`'s
@@ -2598,7 +2875,9 @@ than the work that was added. A tripped wire is investigated in the work package
 says what was measured to find the cause and what was fixed or left as a follow-up in the log. Visible stutter is
 judged in the `realtime` inspections.
 
-The ambition is the display's full refresh, and whole-frame tuning is the later performance phase. These
+The ambition is the display's full refresh, with a floor of 30 frames a second (the owner, 12 December 2026).
+[Speed at each preset](#speed-at-each-preset-wp37) holds the measured account of 8 December and what WP37
+does with it; whole-frame tuning beyond the water is the later performance phase. These
 routine measurements are tripwires. WP20 has a separate owner-requested [unloaded cost decision](#breaking-surf-seen-from-the-beach-wp20).
 `water_cost.py check` measures the scene again and fails only when the scene cannot be measured, when the
 committed record lacks part of what a paired record holds, or when a wire the record trips has no investigation
@@ -2791,6 +3070,18 @@ use. History tests, shader work and the ordinary elapsed-time motion inspections
     eye: narrower or coarser surf rings, a sum on a coarser lattice, a cache made on alternate frames. The
     wrong fixes are a smaller extent or a far camera, which do not shrink a pass counted in nodes, a lower
     rate of views, a reordered queue and a second path for the query past the view.
+34. **A preset that changes the sea.** A level reaches something a query reads, such as the admitted bands or
+    an interaction solve, and a float rides differently at Low. Early sign: WP36.1's equality test needs an
+    exception. The remedy is to move that value back into the profile. The wrong fix is a tolerance.
+35. **Low that is not the same water.** With mirror views, caustics and spray gone, a still lake at Low shows
+    a blank sheet and reads as a different, broken feature. Early sign: WP36.3's fourth and fifth points.
+    The remedy keeps a cheaper form of the look (the screen's trace, a coarse net) and not none.
+36. **Speed work that never ends.** Each cut invites another, and the look drifts a little each time. The
+    remedy is the three-trial stop and the comparison against WP36's recordings. The wrong fix is to thin
+    Ultra or High until a number is met: the targets are aims, and a look that is too dear is a level.
+37. **Rays that are too dear or too noisy on rough water.** One ray a pixel on a breeze-ruffled lake is noise,
+    and more rays are milliseconds. Early sign: WP39's first paired record. It stays an Ultra level and the
+    mirror views stay the default; that is the outcome the owner's "try them" allows.
 
 ## Proof and builder handoff
 
@@ -2902,6 +3193,11 @@ builder starts from main and proves all nine again, because WP15.3 changed.
 | Do long ripples at a run's mean speed, and a pattern sheared between runs, show on a solved river? | `RIVERS`, on its first solved reach; a remedy is a work package here ([carriage](#carriage-by-the-current)) |
 | How many sampled textures does the surface need with the map, against sixteen? | WP4 counts against the record |
 | Is an Apple-tile kernel variant a measured win? | WP11 |
+| How far does each preset get toward the display's refresh and the 30 frames a second floor on this Mac? | WP36 records each preset; WP37 cuts and records again |
+| Why do the portable recipe's present and tone-encode passes cost 13 ms with water drawn and 1.2 ms without? | WP37, before any other cut on that recipe |
+| Which preset is this Mac's default? | The owner, from WP37's record; High until then |
+| Which module owns particles, and what does it read from a cause? | A planner for the whole project; [thrown water](#thrown-water-spray-and-splashes-wp38) is this module's side |
+| What does a reflected ray cost beside the mirror views, and is it a win on any water? | WP39, once `RAY-TRACING` shades a hit |
 
 ## Water fixtures and full sea sweeps (WP17)
 

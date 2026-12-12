@@ -2682,6 +2682,110 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP36",
+      "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2's water settings on PC set how a preset behaves: each level is the same water with less detail, never a different or a broken one, and the top level withholds nothing. Grand Theft Auto VI's weakest console, with its flatter water and softer reflections, sets how far Low may fall. High keeps the looks accepted in WP10, WP13, WP14 and WP16.",
+      "items": [
+        {
+          "id": "WP36.1",
+          "statement": "The water takes a quality preset (Low, Medium, High or Ultra) or a level for each of the design's seven quality settings, beside its profile and apart from it. With none named it is High, and High prepares the passes, resources and knob values the water prepared before this work package. Ultra holds every setting at its highest level. At all four presets the prepared physical profile and the bands admitted to the body query are equal. A capability the profile leaves out stays absent at every preset, and a level that is off declares no pass and no resource. A level the device cannot run resolves to the highest it can, and the resolved selection names what was asked and what runs. The governor's steps for each knob start at the preset's value and never exceed it. Guard: CPU tests of the resolved preparation in `thrum-water`, with no device.",
+          "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib quality_preset | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP36.2",
+          "statement": "On portable Metal, in a Gale with the craft under way, the preset is changed from Ultra to Low and back while the water runs. Every body's query answers equal those of a run that held High throughout, the wake the craft had laid is still in the interaction levels after each change, and the first compatible submission after each change reports valid history. Guard: one Metal case in water-scene's knob tests. Only a device shows that re-preparing presentation leaves the tick's GPU state as it was.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu --test-threads 1 -E 'test(=preset_change_keeps_query_answers_and_wake)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP36.3",
+          "statement": "On the Apple recipe with MetalFX at the 67% render scale, every preset reads as the same water at its own level of detail, High is the accepted look, Ultra shows nothing less than High, and a change of preset under way settles without a flash. Record: T2 `realtime` sequences of the four views at each preset and of one change take.",
+          "inspect": "Watch at 1\u00d7 and native size, as a player would, before opening any still: the Gale chase, the dawn lake hold with the craft crossing, the Trade beach from the sand, and the dive to the Breeze bed, each at Low, Medium, High and Ultra; then one Gale chase that goes Ultra, Low, Ultra under way. 1. At every preset, would this pass as water in a shipped high-end game at that setting, as Red Dead Redemption 2's does from its lowest water setting to its highest? Say what gives it away where it would not. 2. Is High the look that WP10, WP13, WP14 and WP16 accepted in these views? 3. Does Ultra show everything High shows, with nothing coarser, dimmer or missing? 4. At Medium and at Low, is each loss one of detail (a softer or simpler reflection, a coarser net of light, fewer shafts or none, less spray or none), with no black or blank reflection, hole, seam, flicker or pop? 5. At Low, does a float still sit on the surface that is drawn, does the craft keep its wake and its foam trail, and does the far shore still reflect in the still lake in some form? 6. In the change take, does the picture settle within a second with no flash, and do the craft, its wake and its foam carry on unbroken?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP36.4",
+          "statement": "In hardware Chrome the four presets resolve from the page's control, High is the accepted look, and Low and Ultra hold up. Record: T2 `realtime` sequences of the Gale chase and the dawn lake hold at Low, High and Ultra.",
+          "inspect": "Watch the Gale chase and the dawn lake hold at 1\u00d7 at Low, High and Ultra. 1. At each, would this pass as water in a shipped high-end game at that setting? 2. Is High the look WP10 and WP14 accepted in Chrome? 3. Does Ultra show nothing less than High, and does the page say which levels resolved lower because Chrome cannot run them? 4. At Low, is each loss one of detail, with no blank reflection, hole, seam, flicker or pop?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP36.5",
+          "statement": "At the showcase's extent on both of the Mac's recipes, capture off, the Gale chase has a paired cost record at each of the four presets: the whole frame's GPU span on tick frames and on repeat frames beside the water-absent run, each water pass's time by name, and the span set beside the display's 8.33 ms and the 33.3 ms floor. Each tripwire it trips has its investigation beside it. No figure in the record decides this item. Record: taken under the `gpu` lock while others build, with the load on the machine.",
+          "check": "python3 scripts/water_cost.py check --scene gale --extent showcase --recipes --quality all",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP36.6",
+          "statement": "The public water guide says what a quality setting and a quality preset are, lists the seven settings and the four presets with what each gives up, says that no preset changes what a query returns, and shows how a game names one. Guard: the guide is tracked and the docs check reads it.",
+          "check": "sh -c 'grep -qi \"quality preset\" docs/sdk/water.md && grep -qi \"quality setting\" docs/sdk/water.md && for p in Low Medium High Ultra; do grep -qw \"$p\" docs/sdk/water.md || exit 1; done'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP37",
+      "name": "Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The looks accepted in WP10, WP13, WP14 and WP16 are unchanged at High and Ultra. Grand Theft Auto VI holds 30 frames a second with its whole world drawn; the aim here is the display's 120 Hz at the best preset that can reach it, and no preset under 30.",
+      "items": [
+        {
+          "id": "WP37.1",
+          "statement": "The cost record has an entry for each of seven passes of the 8 December Gale record: water surface, crest spray, lens medium rejection, lens coverage and whitewater, and the portable recipe's present and tone-encode passes, whose growth with water drawn is explained first. Each entry gives what was tried, in at most three trials, the paired capture-off timing before and after on both Mac recipes, and what was kept. A kept change either leaves the look as it was at every preset or is a lower level of a quality setting whose higher level is kept. The closing record gives, for each preset on each recipe, in the Gale chase, the dawn lake hold and the dive to the Breeze bed, the whole frame's GPU span on tick frames and on repeat frames beside the water-absent run and beside 8.33 ms and 33.3 ms, and names the highest preset inside each, or says none is. The maturity ledger's water row carries the closing figures as taken under load. No figure decides this item. Record: the trials and the closing record, under the `gpu` lock while others build.",
+          "check": "python3 scripts/water_cost.py check --scene gale --extent showcase --recipes --quality all",
+          "ask": "Each needs a yes. 1. Does the record hold an entry for each of the seven passes, with no more than three trials in any, and an explanation of the portable recipe's present and tone-encode growth that a measurement supports? 2. For every kept change, does the code either leave what Ultra and High prepare and draw as it was, or sit behind a lower level of one of the seven quality settings with the higher level still present? 3. Is nothing that the design describes removed from Ultra?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP37.2",
+          "statement": "On the Apple recipe with MetalFX at the 67% render scale, the four views look as they did in WP36's recordings at High and at Ultra, Medium and Low are no worse than they were, and the lens still meets the waterline in a wake. Record: T2 `realtime` sequences of the four views at each preset on the merged revision, and one take at High that lowers the camera through the craft's wake until the lens is half under.",
+          "inspect": "Watch at 1\u00d7 and native size beside WP36.3's recordings: the Gale chase, the dawn lake hold with the craft crossing, the Trade beach from the sand, and the dive to the Breeze bed. 1. At High and at Ultra, would each still pass as water in a shipped high-end game, as it did? 2. At High and at Ultra, is anything visibly coarser, dimmer, later or missing beside WP36.3's recording of the same view? The answer must be no. 3. At Medium and at Low, is there any defect WP36.3's recording did not have: a blank reflection, hole, seam, flicker, pop, shimmer or ghost? The answer must be no. 4. In the take that lowers the camera through the craft's wake, does the waterline cross the lens as the lens reaches the wake's crest, with no frame in which water covers part of the lens and is not drawn?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP37.3",
+          "statement": "In hardware Chrome the Gale chase and the dawn lake hold look as they did in WP36's recordings at High. Record: T2 `realtime` sequences of both views at High on the merged revision.",
+          "inspect": "Watch both views at 1\u00d7 beside WP36.4's recordings at High. 1. Would each still pass as water in a shipped high-end game? 2. Is anything visibly coarser, dimmer, later or missing? The answer must be no.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP11",
       "name": "Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence",
       "status": "blocked",

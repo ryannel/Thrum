@@ -1369,3 +1369,36 @@ time. Defined in
 - **Source** — the field's term: macOS and EDID identify a display by vendor, product and serial.
 
 Proposed: the planner chose the name.
+
+### Quality setting
+
+One named choice for a costly part of how an engine module draws, with ordered levels from least to most, such
+as the water's Reflections or Caustics. A person or a game sets it for a machine. It changes how much is
+drawn and never the world: no level changes what a query returns. Not a setting on a game's tuning panel,
+which is a [setting](#setting). Defined for water in
+[the water design](WATERS/DESIGN.md#quality-settings-and-presets-wp36).
+
+- **Source** — the field's term (graphics settings, as in Red Dead Redemption 2's water settings on PC).
+
+Proposed: the planner chose the name and the seven water settings.
+
+### Quality preset
+
+A named level that sets every quality setting of a module at once: Low, Medium, High or Ultra. Ultra holds
+every setting at its highest level and withholds nothing. Defined for water in
+[the water design](WATERS/DESIGN.md#quality-settings-and-presets-wp36).
+
+- **Source** — the field's term.
+
+Proposed: the planner chose the four names.
+
+### Thrown water
+
+Water that leaves the surface as spray or a splash and falls back: a hull's bow spray and rooster tail, spray
+from a breaking crest, the splash of something dropped in. `WATERS` states its causes and a particle owner
+draws it. Defined in [the water design](WATERS/DESIGN.md#thrown-water-spray-and-splashes-wp38).
+
+- **Source** — coined for the water design; the field says spray and splash for its kinds.
+
+Proposed: the planner chose the name.
+

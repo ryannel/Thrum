@@ -7,7 +7,12 @@
 
 - Assumption: a fast test aims for about 2 s alone on a quiet Mac.
 - Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
-- Assumption: hull spray at chase distance, the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
+- Assumption: the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
+- Assumption: water quality is four presets, Low to Ultra, over seven settings. High is today's water and the default; this Mac's default is the owner's choice from WP37's record. [Quality settings](DESIGN.md#quality-settings-and-presets-wp36)
+- Assumption: particles belong to a new engine module, and water gives it causes. WP38 waits for a planner of the whole project. [Thrown water](DESIGN.md#thrown-water-spray-and-splashes-wp38)
+- Assumption: reflection by ray runs on the Apple recipe only, with `RAY-TRACING` shading the hit. WP39 waits for that. [Reflection by ray](DESIGN.md#reflection-by-ray-wp39)
+- Assumption: shelter behind buildings, lamps under water and many waters in one large map are not planned here. [The bar](DESIGN.md#the-bar-of-12-december-2026-grand-theft-auto-vi)
+- Assumption: WP11's one panel sitting follows WP36 and WP37 and runs at the default preset.
 - Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
 - Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
 
@@ -111,26 +116,13 @@
 
 ## WP31 The powered craft stays in contact with the open sea through a ten-minute gale
 
-Land the [craft force repair](DESIGN.md#craft-contact-in-a-head-sea-wp31) before WP14 resumes.
-Run the full Metal gale and the five CPU cases in the items. If the repair changes the 12 m/s Trade
-craft's response to its own wake, repeat the [WP10 craft pass](../../../.orchestrate/evidence/WATERS/WP10/craft-stability/README.md).
-
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 
-Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-consumer-reads), and log what it lacks as a proposal.
-Use the retained [dawn hold and craft crossing](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/hold.mp4),
-[pan](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/pan-dawn.mp4) and
-[cut](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/cut.mp4) with its
-[history receipt](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/cut.json) for WP14.6.
+[Review](../../../.orchestrate/evidence/WATERS/WP14-review.md)
 
 ## WP33 Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera
 
-Main's `workspace-tests` fails on this now and then, so it goes first. Start from the
-[design](DESIGN.md#held-frames-repeat-wp33) and the [planner's probes](../../../.orchestrate/evidence/WATERS/WP33/diagnosis.md):
-they say what the fault is not. The next step is to read back, on a differing frame and a commonest frame of
-one hold, what the surface's vertex stage reads and the surface's depth; if those are the same bits, the fault
-arises in the draw. Write the held tests first, with their two fixtures a yard, and see them fail at the cost
-route's yard camera 7. `PUDDLES` WP7 waits for this work package.
+[Review](../../../.orchestrate/evidence/WATERS/WP33-review.md)
 
 ## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
 
@@ -143,18 +135,26 @@ WP35 follows the accepted treatment on Apple.
 
 ## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
 
-Late in the seven-second dawn hold, a small staircase moves along the reflected ridge's right slope
-beside the passing craft. The camera and ridge are stationary. Revisit that crossing on portable Metal
-at 67% render scale and 2560×1440 output. The [full-speed hold](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/hold.mp4)
-shows the player view. The [frames 77 and 91](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/ridge-crossing-detail.png)
-locate the defect for diagnosis.
+[Review](../../../.orchestrate/evidence/WATERS/WP32-review.md)
 
 ## WP34 The channel keeps the reflected bank as it meets the sea
 
-Start from merged shore film at `bcfdec658`. Try the [single graded-reflection change](DESIGN.md#the-graded-channel-mouth-wp34).
-If the mouth or Trade island fails inspection, keep the comparison and return to planning with WP11.8 open.
+[Review](../../../.orchestrate/evidence/WATERS/WP34-review.md)
+
+## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
+
+High prepares what the water prepares today, so no exact baseline moves. Level values are yours, by
+measurement and by eye. Keep WP36.3's recordings: WP37 is judged beside them.
+[Design](DESIGN.md#quality-settings-and-presets-wp36)
+
+## WP37 Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record
+
+Explain the portable recipe's present and tone-encode growth first. Three trials a pass, then move on. Ask
+for no quiet machine. [Measured account](DESIGN.md#speed-at-each-preset-wp37)
 
 ## WP11 Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence
+
+After WP36 and WP37 land, confirm .2's and .8's views on that revision before the sitting.
 
 1. Confirm .1’s prerequisites. Re-establish .1, .3–.5 and .9–.10 from the [indexed proofs](../../../.orchestrate/evidence/WATERS/WP11-handoff.md)
    where their inputs still match. Record parked Gale work in the ledger.
@@ -173,3 +173,7 @@ WP35.2 takes the low-Sun craft sequence from WP11.7. [Prior Apple views](../../.
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
 Parked. For a later revisit, resume at `4643da8d1450` on `build/waters`. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)
+
+## WP38 A hull throws spray from its bow and a rooster tail behind it, breaking crests throw spray the wind carries, and what drops in raises a splash
+
+## WP39 On a Mac that traces rays, water reflects the scene by ray: rough water carries a broken image of its bank, and water at any level reflects what the camera cannot see
