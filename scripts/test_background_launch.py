@@ -129,6 +129,15 @@ background_launch._host_command = lambda binary: [sys.executable, os.path.join(h
     '--binary', str(binary), '--state', str(state), '--checkout', 'test-host-checkout']
 if 'TEST_AREA_WAIT' in os.environ:
     background_launch.AREA_WAIT = float(os.environ['TEST_AREA_WAIT'])
+# A rig's leases belong to the test: their launching run is the chain up to the test process, so an
+# exit above it (the shell or tool that started the test) does not end a test's lease as run_gone.
+_ancestors = background_launch.launch_ancestors
+def _within_test(pid=None):
+    chain = _ancestors(pid)
+    root = int(os.environ['TEST_ANCESTOR_ROOT'])
+    ids = [entry[0] for entry in chain]
+    return chain[:ids.index(root) + 1] if root in ids else chain
+background_launch.launch_ancestors = _within_test
 sys.argv = ['background_launch.py', *sys.argv[1:]]
 sys.exit(background_launch.main())
 """ % str(SCRIPTS_DIR)
@@ -234,7 +243,8 @@ class Rig:
                     if not key.startswith(("THRUM_", "TEST_")) and key != "ORCHESTRATE_ROLE"}
         self.env.update(THRUM_BACKGROUND="1", TEST_STATE=str(self.state), TEST_EVENTS=str(self.events_path),
                         TEST_HELPER=str(helper_binary()))
-        self.env.update({"TEST_BOOT_TIME": FAKE_BOOT, "TEST_READING": "0.4", **env})
+        self.env.update({"TEST_BOOT_TIME": FAKE_BOOT, "TEST_READING": "0.4", "TEST_ANCESTOR_ROOT": str(os.getpid()),
+                         **env})
 
     def launch(self, name, *command, env=None, args=(), hold_flags=()):
         command = command or (sys.executable, str(self.dir / "hold.py"), name, str(self.dir), *hold_flags)
