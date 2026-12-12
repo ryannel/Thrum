@@ -113,3 +113,23 @@
   - Found, not fixed: ORCA returns no velocity to a walker boxed in at the boulder gap. Over a crossing, 9 walking stalls last 30 ticks or more, and there are 70 one-tick stops from above 0.6 m/s. 31 of 32 members stand by tick 3,900 and all by about 4,800.
   - Suspected, not proved, for NAVIGATION: avoidance can carry a body past a post-side corner, so the route's next corner lies behind the post with no new search. The host's re-ask covers it.
   - Probably true, not measured: the realtime takes failed twice from "world overload" under load averages of about 88 and passed on retry, which suggests machine load, not the selection. The costs were taken under load averages of 34 to 58.
+- 2026-12-12 WP3 after its [review](../../../.orchestrate/evidence/NPC/WP3-review.md) failed WP3.1 and WP3.2: the herd packed into a knot at the bank-boulder gap, and 12 of 32 stood short, 5 of them in the gap ([notes](../../../.orchestrate/evidence/NPC/WP3/notes.md#rework-after-the-review-must-fix-1-the-jam-at-the-bank-boulder-gap-commit-252f42805)).
+  - Verified, cause: every member set off for a fixed place, some of them deep among the boulders, and took the shortest route through the gap. A member held up anywhere within 14 m of the goal stood where it was. Places 2 m apart left no way between standing members.
+  - Verified, fix (`examples/v1-game/src/wildlife/herd.rs`):
+    - bank places keep 1.75 m clear of the bank boulders, sit 2.5 m apart and are reachable from the goal, on a bank 22 m either way along the water and 9 m inland;
+    - a member coming onto the bank takes the free place nearest the water;
+    - a member held up within 2 m of its place stands. One held up on the bank further off walks to a nearer free place, or stands. Elsewhere it asks its route again.
+  - Verified, a second defect found while sweeping seeds and present before the rework: SIM-3D's `move_shape` refuses some level moves on a floor crease and turns level moves aside on tilted floors. That drift carried centres off the mesh into an obstacle's hole, where avoidance held them. The walk now retries such moves along the floor, and a centre off the mesh reads no boundary edges.
+  - Verified at `99b16b4c6` (binaries from `252f42805`, same code), on the default seed and seeds 1, 3, 8 and 9 (`rework/probe-after.txt`):
+    - the longest knot of 7 walkers within 2 m fell from 0.5–5.9 s to at most 0.6 s;
+    - stood short fell from 10–19 to 0–5;
+    - every member stands within 1 m of its place, at most 9.5 m inland (before, 13.9–14 m);
+    - the seeds the reviewer never saw failed the same way before and pass after.
+  - Verified, tests: `npc_valley`'s bank-leg test now asserts on two seeds: no knot for a second, every member within 2 m of its place, at most a quarter stood short, and every member within the bank. Both seeds fail on the reviewed code and pass now. All 8 tests pass.
+  - Verified: the cost record was re-run at `252f42805` and passes its check, and `./dev check` passes. Mac (14) and Chrome takes were retaken and judged in `inspect-mac.md` and `inspect-chrome.md`. The flock was retaken from the valley floor with the stand in frame (review Suggestion 4). The bank-leg test was tightened (Suggestion 1).
+  - Found, not fixed: centres stray up to 0.37 m past the mesh's pulled-back edge at the water's edge (before, at most 0.16 m), in about 1,500 member-ticks a crossing. The walker's 0.5 m radius keeps the body on dry ground.
+  - Suspected, not proved: an intermediate build's crawl on seed 3, turn-limited while avoidance pushed back, came from the off-mesh drift. It has not appeared since that fix.
+  - For other modules:
+    - SIM-3D's crease refusal.
+    - thrum-npc's boundary edges carry no side, so a centre already past one is held beyond it. thrum-nav winds its edges consistently, so a wound source could fix this, but it would be a contract change.
+  - Suggestions 2 (smoothing one-tick stops), 3 (fixture animal) and 5 (start on the crest) not taken.
