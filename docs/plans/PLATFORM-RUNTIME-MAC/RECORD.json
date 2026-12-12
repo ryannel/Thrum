@@ -2,10 +2,10 @@
   "module": "PLATFORM-RUNTIME-MAC",
   "adopted": true,
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
-    "commit": "5eb7c942ee9cceb74e32c4ce2370d0f2ffb91a30",
-    "hash": "885e31a3f1e8e15b1ee9130ac653a7efd173774da7338e8bcfa1f47bf78b1436",
+    "commit": "16d681ca63045ab47167c920d7ba2ea8749e79b3",
+    "hash": "47550e67cc390a0363167e05d2b668f2129ee45f65ba872f53188a79280bd749",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -16,13 +16,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 79457,
-      "cached": 872698,
-      "output": 15187,
-      "cost_usd": 1.113808,
+      "input": 47135,
+      "cached": 383323,
+      "output": 6020,
+      "cost_usd": 0.574073,
       "turns": 1
     },
-    "at": "2026-12-12T05:11:17Z"
+    "at": "2026-12-12T05:18:55Z"
   },
   "work_packages": {
     "WP0": {
@@ -1177,6 +1177,29 @@
         "turns": 1
       },
       "at": "2026-12-12T03:41:55Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-5.md",
+      "commit": "5eb7c942ee9cceb74e32c4ce2370d0f2ffb91a30",
+      "hash": "885e31a3f1e8e15b1ee9130ac653a7efd173774da7338e8bcfa1f47bf78b1436",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 79457,
+        "cached": 872698,
+        "output": 15187,
+        "cost_usd": 1.113808,
+        "turns": 1
+      },
+      "at": "2026-12-12T05:11:17Z"
     }
   ],
   "decisions": [
