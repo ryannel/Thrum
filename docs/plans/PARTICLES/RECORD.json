@@ -1,0 +1,35 @@
+{
+  "module": "PARTICLES",
+  "design": null,
+  "work_packages": {
+    "WP1": {
+      "definitions": "fe03d7afc2e5e636bc04bd4c1a92aa1da5cf060a16d1e77caaa4c75c70e199c7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-",
+        "at": "2026-12-12T07:41:04Z"
+      }
+    },
+    "WP2": {
+      "definitions": "f369903ee49946ba71ecfd332c95a056a958192eb7a8e2b975ab3e2bbfaeca67",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-",
+        "at": "2026-12-12T07:41:04Z"
+      },
+      "ends_stretch": true
+    }
+  },
+  "tasks": [
+    {
+      "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-water.md in the main checkout; judge it as evidence. The owner's decisions, which override earlier decisions and assumptions that conflict with them: (1) Keep the 120 Hz target, but be realistic: full effects may not reach it on this Mac, so water gets quality settings. 30 fps is the floor, even if it may not be reachable here yet; see how far we can get. Never delete meaningful quality because it is expensive: keep it as a setting more powerful machines can enable. (2) Spray, splashes and other particles: the planner decides where they fit in the engine, including a new module if that is best. (3) Ray-traced reflections on water: yes, try them, under the same quality-settings rule. A WATERS planner stopped because this crosses modules: it needs the shared decisions it names reversed, a radiance-at-a-hit interface and work package in RAY-TRACING, the particle owner settled, and then WATERS' own work packages. Make those cross-module changes, then plan WATERS' part. Do not run anything that opens windows or creates virtual displays while planning.",
+      "at": "2026-12-12T07:41:04Z"
+    }
+  ],
+  "planner": {
+    "host": "claude",
+    "at": "2026-12-12T07:41:04Z"
+  }
+}
