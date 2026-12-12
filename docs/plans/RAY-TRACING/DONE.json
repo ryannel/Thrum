@@ -612,7 +612,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP8.2",
@@ -633,7 +635,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP8.4",
@@ -651,7 +655,9 @@
           "check": "sh -c 'grep -qi \"radiance at a hit\" docs/RAY-TRACING.md && grep -qi \"reflection colour\" docs/RAY-TRACING.md && grep -qi \"radiance at a hit\" docs/design/maturity.json && grep -q \"12 December 2026\" docs/design/decisions/HARDWARE-NATIVE-ENGINE.md'",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

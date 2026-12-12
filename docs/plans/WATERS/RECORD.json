@@ -5110,12 +5110,12 @@
       }
     },
     "WP39": {
-      "definitions": "3e754c4353a2596be04487a29c7ed1aed8c13cccda4366ac7b0f551f4015219d",
+      "definitions": "5e52888b59afaf4f02ee36cc7fb0279ce9b178df6dfb8185602646e7cbfc4852",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-12T08:00:45Z"
+        "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",
+        "at": "2026-12-12T08:45:05Z"
       }
     }
   },
@@ -5491,11 +5491,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-12T08:00:45Z"
+    },
+    {
+      "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-review.md) asked for changes with 2 Must Fix findings, and the RAY-TRACING design review found Must Fix findings too; a WATERS-only planner could not settle them because they need both modules' files (WATERS DESIGN 'Where it runs', WP39.1 and the radiance-at-a-hit interface; RAY-TRACING's plan). Resolve both reviews' findings together so WATERS and RAY-TRACING designs pass review. The owner's 12 Dec decisions still stand: 120 Hz target, 30 fps floor, expensive quality kept as settings not deleted, ray-traced water reflections tried under that rule, particles placed where the planner judges best. Do not run anything that opens windows or creates virtual displays.",
+      "at": "2026-12-12T08:45:05Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T08:00:45Z"
+    "at": "2026-12-12T08:45:05Z"
   },
   "design_history": [
     {

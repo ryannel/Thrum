@@ -1098,12 +1098,21 @@
       }
     },
     "WP8": {
-      "definitions": "1b70d9e710a20661238efd28dd168b451ec55364b7477a17a477dbe16bf1685b",
+      "definitions": "363df08fcde8f097a000b5ab73d01504c67696c691ba6ca5b00455b7ab9f3f28",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-",
-        "at": "2026-12-12T07:41:04Z"
+        "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",
+        "at": "2026-12-12T08:45:05Z"
+      }
+    },
+    "WP9": {
+      "definitions": "82dcf06fb240feafec8bcb963d9db00f3a2e49c3a3f968a9140c275286a65f1d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",
+        "at": "2026-12-12T08:45:05Z"
       }
     }
   },
@@ -1167,11 +1176,15 @@
     {
       "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-water.md in the main checkout; judge it as evidence. The owner's decisions, which override earlier decisions and assumptions that conflict with them: (1) Keep the 120 Hz target, but be realistic: full effects may not reach it on this Mac, so water gets quality settings. 30 fps is the floor, even if it may not be reachable here yet; see how far we can get. Never delete meaningful quality because it is expensive: keep it as a setting more powerful machines can enable. (2) Spray, splashes and other particles: the planner decides where they fit in the engine, including a new module if that is best. (3) Ray-traced reflections on water: yes, try them, under the same quality-settings rule. A WATERS planner stopped because this crosses modules: it needs the shared decisions it names reversed, a radiance-at-a-hit interface and work package in RAY-TRACING, the particle owner settled, and then WATERS' own work packages. Make those cross-module changes, then plan WATERS' part. Do not run anything that opens windows or creates virtual displays while planning.",
       "at": "2026-12-12T07:41:04Z"
+    },
+    {
+      "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-review.md) asked for changes with 2 Must Fix findings, and the RAY-TRACING design review found Must Fix findings too; a WATERS-only planner could not settle them because they need both modules' files (WATERS DESIGN 'Where it runs', WP39.1 and the radiance-at-a-hit interface; RAY-TRACING's plan). Resolve both reviews' findings together so WATERS and RAY-TRACING designs pass review. The owner's 12 Dec decisions still stand: 120 Hz target, 30 fps floor, expensive quality kept as settings not deleted, ray-traced water reflections tried under that rule, particles placed where the planner judges best. Do not run anything that opens windows or creates virtual displays.",
+      "at": "2026-12-12T08:45:05Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T07:41:04Z"
+    "at": "2026-12-12T08:45:05Z"
   },
   "design_history": [
     {
