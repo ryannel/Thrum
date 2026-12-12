@@ -2518,7 +2518,7 @@
     {
       "id": "WP46",
       "name": "Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2564,7 +2564,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP46.2 and WP46.3 question 8 can't be met as written because the procedural low deck has no cache voxels by design. A planner either amends question 8 to exclude deck-height samples (recommended) or puts the deck in the weather volume's residency.",
+        "work": {
+          "commit": "97dbe8f2eafa3d76a9a735c4a1f89586f767c8c5",
+          "branch": "build/clouds-ba218dcb",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP46-handoff.md"
+      }
     },
     {
       "id": "WP47",
