@@ -281,6 +281,10 @@ fn proof_driver() {
 #[cfg(target_os = "macos")]
 fn driver(gpu: &thrum_test_support::Gpu) {
     let mode = std::env::var("THRUM_WATER_PROOF").expect("mode");
+    water_scene::quality::set_launch(
+        water_scene::settings::quality_from_variables(|name| std::env::var(name).ok())
+            .expect("THRUM_WATER_QUALITY names a preset or setting=level pairs"),
+    );
     let directory = PathBuf::from(std::env::var("THRUM_WATER_OUTPUT").expect("output"));
     std::fs::create_dir_all(&directory).expect("output folder");
     if mode == "wp7-capture" {
@@ -704,6 +708,16 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     let report = fixture.report.lock().expect("water report");
                     arm["water_vertices"] = json!(report.vertices);
                     arm["water_resources"] = json!(report.resources);
+                    arm["water_quality"] = json!(report.quality.as_ref().map(|quality| json!({
+                        "asked": quality.asked.to_string(),
+                        "runs": quality.runs.to_string(),
+                        "lowered": quality.lowered.iter().map(|lowered| json!({
+                            "setting": lowered.setting.name(),
+                            "asked": lowered.asked,
+                            "runs": lowered.runs,
+                            "reason": lowered.reason,
+                        })).collect::<Vec<_>>(),
+                    })));
                 }
                 if whitewater {
                     arm["foam"] = json!(foam);

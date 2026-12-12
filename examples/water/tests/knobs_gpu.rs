@@ -221,3 +221,138 @@ fn gale_body_answers_match_checkpoint() {
     eprintln!("GALE_BODY_RECEIPT {record}");
 }
 }
+
+thrum_test_support::macos_gpu_test! {
+fn preset_change_keeps_query_answers_and_wake() {
+    // WP36.2: in a Gale with the craft under way, the preset goes Ultra, Low, Ultra while the
+    // water runs. Query answers equal a run held at High, the wake survives each change, and
+    // the submission after each change's reset reports valid history again.
+    use std::time::Duration;
+    use support::optics::{Rig, camera, sun, water_with_spectrum};
+    use thrum_app::sky::StillWorld;
+    use thrum_render::runtime::FrameWorld;
+    use thrum_water::interaction::{BodyPressure, Limits};
+    use thrum_water::quality::{Preset, Selection};
+    use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
+
+    let Some(gpu) = thrum_test_support::gpu("water preset change", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    const STEP: Duration = Duration::from_nanos(16_666_667);
+    const SPEED: f64 = 12.0;
+    const LOW_AT: u64 = 48;
+    const ULTRA_AT: u64 = 96;
+    const CHECKPOINTS: [u64; 3] = [LOW_AT + 8, ULTRA_AT + 8, 140];
+    let forcing = water_scene::island::Wind::Gale.forcing();
+    let spectrum = thrum_sea_model::Spectrum::build(&forcing).expect("Gale spectrum");
+    let run = |change: bool| {
+        let (device, queue) = gpu.device(
+            thrum_test_support::Profile::Portable,
+            &thrum_test_support::Restriction::default(),
+        );
+        let caps = thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+        let mut profile = water_scene::profile(&spectrum);
+        profile.smallest_force_wavelength_m = Some(0.30);
+        profile.query = Some(QueryLimits { points: 8, max_age: 4 });
+        profile.interaction = Some(Limits::default());
+        profile.optics = Some(thrum_water::Optics::default());
+        profile.underwater = true;
+        profile.caustics = true;
+        profile.shafts = true;
+        let mut water = water_with_spectrum(Some((-60.0, [-400.0; 2], 800.0)), profile, spectrum.clone())
+            .with_crest_wind([19.0, 0.0]);
+        water.enable_foam([19.0, 0.0]).expect("Gale foam");
+        let water = water.with_quality(if change { Preset::Ultra } else { Preset::High });
+        let control = water.quality_control();
+        let report = water.report();
+        let queries = water.query_mailbox().expect("query mailbox");
+        let wake = water.interaction_mailbox().expect("interaction mailbox");
+        let view = camera([-20.0, 9.0, -14.0], [20.0, 0.0, 0.0], 1.0, 1.0 / 1024.0);
+        let mut rig = Rig::with_scene((device, queue, caps), &view, sun(40.0, 0.0), &[], None, [96, 54],
+            |scene| scene.sun_path = water.sun_path_provider());
+        *rig.host.world_mut() = StillWorld::with_tick_duration(STEP).expect("60 Hz clock");
+        rig.host.set_scene_contribution(Box::new(water)).expect("prepare Gale water");
+        rig.host.set_timing_requested(false);
+        let mut answers = Vec::new();
+        let mut history = Vec::new();
+        let mut resolved = Vec::new();
+        for tick in 0..=CHECKPOINTS[2] {
+            #[expect(clippy::cast_precision_loss, reason = "a short controlled run")]
+            let x = SPEED * tick as f64 * STEP.as_secs_f64();
+            wake.post_bodies(tick, Some(1), vec![BodyPressure {
+                id: 1,
+                place: [x, 0.0],
+                heading: 0.0,
+                footprint: [2.5, 0.9],
+                force: 4.0e4,
+            }]);
+            if change && tick == LOW_AT {
+                control.request(Preset::Low);
+            }
+            if change && tick == ULTRA_AT {
+                control.request(Preset::Ultra);
+            }
+            rig.frame_at(STEP * u32::try_from(tick).expect("short run"));
+            let submitted = report.lock().expect("water report");
+            history.push(submitted.submitted_surface_history_valid);
+            resolved.push(submitted.quality.as_ref().map(|quality| quality.runs));
+            drop(submitted);
+            if CHECKPOINTS.contains(&tick) {
+                let endpoint = <StillWorld as FrameWorld>::source(rig.host.world());
+                let use_endpoint = thrum_render::extract::SourceTick { tick: endpoint.tick + 1, ..endpoint };
+                // Points in the wake behind the craft, beside it and ahead of it.
+                let points = [-6.0, -3.0, 0.0, 4.0].iter().flat_map(|&behind| {
+                    [0.0, 3.0].map(|side| QueryPoint {
+                        position: [(x + behind) as f32, side],
+                        radius: 0.0,
+                        use_tick: use_endpoint.tick,
+                    })
+                }).collect();
+                queries.post(endpoint, vec![BodyQuery { id: 1, generation: 1, points }]);
+                rig.host.ask_tick_stage().expect("submit body query");
+                rig.device.poll(wgpu::PollType::wait_indefinitely()).expect("query completion");
+                let batch = queries.drain(use_endpoint, STEP).pop().expect("query answer");
+                assert!(!batch.held, "answer at tick {tick} is fresh");
+                answers.push((tick, batch.points));
+            }
+        }
+        assert!(rig.host.contribution_error().is_none(), "{:?}", rig.host.contribution_error());
+        (answers, history, resolved)
+    };
+    let (held, held_history, held_quality) = run(false);
+    let (changed, changed_history, changed_quality) = run(true);
+    assert!(held_quality.iter().all(|runs| *runs == Some(Selection::from(Preset::High))));
+    assert!(held_history[1..].iter().all(|valid| *valid == Some(true)), "{held_history:?}");
+    let at = |tick: u64| usize::try_from(tick).expect("tick index");
+    assert_eq!(changed_quality[at(LOW_AT) - 1], Some(Preset::Ultra.into()));
+    assert_eq!(changed_quality[at(LOW_AT)], Some(Preset::Low.into()));
+    assert_eq!(changed_quality[at(ULTRA_AT)], Some(Preset::Ultra.into()));
+    for change in [LOW_AT, ULTRA_AT] {
+        eprintln!(
+            "PRESET_CHANGE tick {change}: history before {:?}, at {:?}, after {:?}",
+            changed_history[at(change) - 1], changed_history[at(change)], changed_history[at(change) + 1]
+        );
+        assert_eq!(changed_history[at(change) - 1], Some(true));
+        assert_eq!(changed_history[at(change)], Some(false), "the change resets history");
+        assert_eq!(changed_history[at(change) + 1], Some(true), "the next submission is valid");
+    }
+    assert_eq!(held.len(), changed.len());
+    for ((tick, a), (_, b)) in held.iter().zip(&changed) {
+        assert_eq!(a.len(), b.len());
+        let wake: f32 = b.iter().map(|answer| answer.wake_height.abs()).fold(0.0, f32::max);
+        eprintln!("PRESET_CHANGE checkpoint {tick}: largest wake height {wake:.4} m");
+        assert!(wake > 1.0e-3, "the wake is still in the interaction levels at tick {tick}");
+        for (a, b) in a.iter().zip(b) {
+            assert_eq!(a.index, b.index);
+            assert_eq!(a.point.position, b.point.position);
+            assert_eq!(a.point.use_tick, b.point.use_tick);
+            assert_eq!(a.surface, b.surface, "tick {tick}");
+            assert_eq!(a.sources, b.sources, "tick {tick}");
+            assert_eq!(a.supported, b.supported, "tick {tick}");
+            assert_eq!(a.wake_height.to_bits(), b.wake_height.to_bits(), "tick {tick}");
+            assert_eq!(a.wave_heights.map(f32::to_bits), b.wave_heights.map(f32::to_bits), "tick {tick}");
+            assert_eq!(a.bed, b.bed, "tick {tick}");
+        }
+    }
+}
+}

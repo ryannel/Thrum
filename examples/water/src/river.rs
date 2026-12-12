@@ -363,7 +363,8 @@ fn build_selection(
         });
     }
     let fallback = crate::floating::fallback(&spectrum, profile.waves.choppiness)?;
-    let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?;
+    let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
+        .with_quality(crate::quality::launch());
     if falls {
         let records = files
             .iter()
@@ -471,7 +472,8 @@ pub fn build_controls_world(store: Option<&Path>) -> Result<ControlsWorld, Box<d
         points: 24,
         max_age: 8,
     });
-    let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?;
+    let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
+        .with_quality(crate::quality::launch());
     let (z, x) = forcing.wind_direction.sin_cos();
     let wind = glam::DVec2::new(x, z) * forcing.wind_speed;
     let input = water.enable_foam(wind.as_vec2().to_array())?;

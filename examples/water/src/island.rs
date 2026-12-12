@@ -916,7 +916,8 @@ fn build_island(
             )
         })
         .transpose()?;
-    let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
+    let mut water =
+        Water::mapped(Arc::clone(&map), spectrum, profile)?.with_quality(crate::quality::launch());
     configure(&mut water);
     let probes = if foam {
         water.enable_foam(wind.velocity())?;
@@ -928,6 +929,7 @@ fn build_island(
         None
     };
     let report = water.report();
+    let quality_control = water.quality_control();
     let basin_gains = map.lock().expect("island map").body(1).expect("lake").gains;
     let display_map = Arc::clone(&map);
     let mut controls = Controls::new();
@@ -1082,9 +1084,18 @@ fn build_island(
     } else {
         CAMERAS[3]
     };
+    // The mirror island offers the water quality choice and shows what resolved.
+    let quality = mirror
+        .then(|| crate::quality::QualityControl::new(&mut controls, quality_control))
+        .transpose()?
+        .map(Arc::new);
+    let panel_quality = quality.clone();
     let game = SkyGame::new(controls, initial_camera, move |c, sky| {
         if let Some(overlay) = &overlay {
             overlay.apply(c);
+        }
+        if let Some(quality) = &panel_quality {
+            quality.apply(c);
         }
         if let (Some(read), Some(weather)) = (&rain_controls, &weather) {
             *weather.lock().expect("yard weather") = read(c);
@@ -1251,6 +1262,17 @@ fn build_island(
             field,
             Arc::clone(&map),
         )?
+    } else {
+        game
+    };
+    let game = if let Some(quality) = quality {
+        let status = Arc::clone(&report);
+        game.with_status_readouts(move |controls| {
+            quality.show(
+                controls,
+                status.lock().expect("water report").quality.as_ref(),
+            );
+        })
     } else {
         game
     };

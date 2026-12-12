@@ -65,6 +65,7 @@ fn main() {
         return;
     }
     let settings = settings();
+    water_scene::quality::set_launch(quality());
     #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
     if matches!(settings, Settings::OpenSea)
         && page_query()
@@ -253,6 +254,18 @@ fn settings() -> Settings {
 #[cfg(target_arch = "wasm32")]
 fn settings() -> Settings {
     Settings::from_query(&page_query())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn quality() -> thrum_water::quality::Selection {
+    water_scene::settings::quality_from_variables(|name| std::env::var(name).ok())
+        .expect("THRUM_WATER_QUALITY names a preset or setting=level pairs")
+}
+
+#[cfg(target_arch = "wasm32")]
+fn quality() -> thrum_water::quality::Selection {
+    water_scene::settings::quality_from_query(&page_query())
+        .expect("quality= names a preset or setting=level pairs")
 }
 
 #[cfg(not(target_arch = "wasm32"))]

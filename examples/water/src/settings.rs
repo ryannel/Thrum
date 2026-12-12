@@ -58,6 +58,36 @@ const ISLAND: (&str, &str) = ("island", "THRUM_WATER_ISLAND");
 const OPTICS: (&str, &str) = ("optics", "THRUM_WATER_OPTICS");
 const SURF: (&str, &str) = ("surf", "THRUM_WATER_SURF");
 const RAIN: (&str, &str) = ("rain", "THRUM_WATER_RAIN");
+const QUALITY: (&str, &str) = ("quality", "THRUM_WATER_QUALITY");
+
+/// The water quality named by `THRUM_WATER_QUALITY`: a preset (`low`, `medium`, `high`,
+/// `ultra`) or `setting=level` pairs. None names High.
+///
+/// # Errors
+/// Names a value that is neither.
+pub fn quality_from_variables(
+    variable: impl Fn(&str) -> Option<String>,
+) -> Result<thrum_water::quality::Selection, String> {
+    parse_quality(variable(QUALITY.1))
+}
+
+/// The water quality named by the page's `quality=` parameter.
+///
+/// # Errors
+/// Names a value that is neither a preset nor `setting=level` pairs.
+pub fn quality_from_query(query: &str) -> Result<thrum_water::quality::Selection, String> {
+    parse_quality(query_value(query, QUALITY.0))
+}
+
+fn parse_quality(value: Option<String>) -> Result<thrum_water::quality::Selection, String> {
+    value.map_or_else(
+        || Ok(thrum_water::quality::Selection::default()),
+        |value| {
+            thrum_water::quality::Selection::parse(&value.replace("%3D", "=").replace("%2C", ","))
+                .ok_or_else(|| format!("unknown water quality {value:?}"))
+        },
+    )
+}
 
 pub(crate) fn query_value(query: &str, key: &str) -> Option<String> {
     query
@@ -322,6 +352,24 @@ mod tests {
         sky.sun_elevation_degrees = controls.get(manual);
         apply_solar_time(&controls, &mut sky);
         assert_eq!(sky.sun_elevation_degrees.to_bits(), (-5.0_f32).to_bits());
+    }
+
+    #[test]
+    fn quality_launch_value_names_a_preset_or_levels() {
+        use thrum_water::quality::{Preset, Selection, Setting};
+        assert_eq!(quality_from_query(""), Ok(Selection::default()));
+        assert_eq!(
+            quality_from_query("?quality=ultra"),
+            Ok(Preset::Ultra.into())
+        );
+        assert_eq!(
+            quality_from_variables(|name| (name == "THRUM_WATER_QUALITY").then(|| "Low".into())),
+            Ok(Preset::Low.into())
+        );
+        let custom = quality_from_query("?quality=shafts%3D0%2Cfoam%3D1").expect("levels");
+        assert_eq!(custom.level(Setting::Shafts), 0);
+        assert_eq!(custom.level(Setting::Foam), 1);
+        assert!(quality_from_query("?quality=extreme").is_err());
     }
 
     fn floating(query: &str) -> Floating {

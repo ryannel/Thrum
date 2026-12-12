@@ -571,23 +571,28 @@ def showcase_gale_pair(take, extent, resolved):
     return {'phases': arms, 'investigations': investigations, 'submitted': take}
 
 
-def measure_showcase_gale():
+def measure_showcase_gale(quality=None):
     extent = showcase_gale_extent()
     commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
 
     def load():
         return run(['uptime'], capture_output=True, text=True).stdout.strip()
 
+    view = 'chase' if quality else 'overhead'
     record = dict(commit=commit, extent=extent, target='mac-metal', capture=False,
                   host=platform.platform(), load_before=load(), recipes={},
-                  route={'wind': 'gale', 'view': 'overhead', 'speed_mps': 12})
+                  route={'wind': 'gale', 'view': view, 'speed_mps': 12})
+    if quality:
+        record['quality'] = quality
     scratch = ROOT / 'tmp/waters-wp11'
     scratch.mkdir(parents=True, exist_ok=True)
     env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_WATER_')}
     env.update(THRUM_WATER_PROOF='gale-recipe-cost', THRUM_WATER_COMMIT=commit,
                THRUM_REQUIRE_GPU='1', THRUM_WATER_PRESENTATION='recipe', THRUM_WATER_FOAM='gale',
-               THRUM_WATER_VIEW='overhead', THRUM_WATER_SPEED='12', THRUM_WATER_LOCATION='sea')
-    destination = WORKING / 'WP11'
+               THRUM_WATER_VIEW=view, THRUM_WATER_SPEED='12', THRUM_WATER_LOCATION='sea')
+    if quality:
+        env['THRUM_WATER_QUALITY'] = quality
+    destination = WORKING / ('WP36' if quality else 'WP11')
     destination.mkdir(parents=True, exist_ok=True)
     incomplete = {}
     with tempfile.TemporaryDirectory(prefix='gale-showcase-', dir=scratch) as out:
@@ -603,7 +608,8 @@ def measure_showcase_gale():
                  THRUM_WATER_RECIPE=alias, THRUM_ASSET_STORE=store, THRUM_WATER_OUTPUT=staging))
             take = json.loads((staging / 'gale-recipe-cost.json').read_text())
             assert take['commit'] == commit
-            raw = destination / f'gale-showcase-{commit[:12]}-{device}.json'
+            suffix = f'-{quality}' if quality else ''
+            raw = destination / f'gale-showcase-{commit[:12]}{suffix}-{device}.json'
             raw.write_text(json.dumps(take, indent=2) + '\n')
             try:
                 pair = showcase_gale_pair(take, extent, resolved)
@@ -611,9 +617,17 @@ def measure_showcase_gale():
                 # A refusal is retained on its own target and does not erase the other recipe.
                 incomplete[device] = str(error) or 'scene or timing receipt did not validate'
                 pair = {'submitted': take, 'unqualified': incomplete[device]}
+            if quality and 'unqualified' not in pair:
+                resolved_quality = take['arms'][0].get('water_quality') or {}
+                if resolved_quality.get('asked') != quality:
+                    incomplete[device] = f'water prepared {resolved_quality} for {quality}'
             record['recipes'][device] = dict(pair, load_before=before, load_after=load())
     record['load_after'] = load()
-    path = destination / f'gale-showcase-{commit[:12]}.json'
+    suffix = f'-{quality}' if quality else ''
+    path = destination / f'gale-showcase-{commit[:12]}{suffix}.json'
+    if quality:
+        path.write_text(json.dumps(record, indent=2) + '\n')
+        return record, path, incomplete
     path.write_text(json.dumps(record, indent=2) + '\n')
     if incomplete:
         raise SystemExit(f'Unqualified paired recipe record at {path.relative_to(ROOT)}: {incomplete}')
@@ -2228,6 +2242,82 @@ def mirror_cost():
     print(f'PASS paired 1440p Metal mirror cost record: {path.relative_to(ROOT)}')
 
 
+PRESETS = ['low', 'medium', 'high', 'ultra']
+
+
+def preset_rows(record):
+    """One row per recipe and phase: the whole frame beside the water-absent run, by pass."""
+    rows = {}
+    for device, pair in record['recipes'].items():
+        if 'phases' not in pair:
+            rows[device] = {'unqualified': pair.get('unqualified')}
+            continue
+        rows[device] = {}
+        for phase, label in (('step', 'tick frames'), ('repeat', 'repeat frames')):
+            wet, absent = (pair['phases'][arm][phase] for arm in ('full', 'absent'))
+            water_passes = {name: ms for name, ms in wet['passes_ms'].items()
+                            if name not in absent['passes_ms']}
+            span = wet['gpu_ms']
+            rows[device][label] = {
+                'gpu_span_ms': span,
+                'water_absent_gpu_span_ms': absent['gpu_ms'],
+                'water_passes_ms': dict(sorted(water_passes.items(), key=lambda pair: -pair[1])),
+                'all_passes_ms': wet['passes_ms'],
+                'beside_display_8_33_ms': span - 1000 / 120,
+                'beside_floor_33_3_ms': span - 1000 / 30,
+                'inside_display': span <= 1000 / 120,
+                'inside_floor': span <= 1000 / 30,
+            }
+    return rows
+
+
+def measure_showcase_quality():
+    """WP36.5: the paired Showcase-extent Gale chase at each preset on both Mac recipes."""
+    summary = {'presets': {}, 'targets_ms': {'display_120hz': 1000 / 120, 'floor_30fps': 1000 / 30},
+               'note': ('Taken under the gpu lock while other builders work, with the machine loaded. '
+                        'No figure here decides the item; each tripwire carries its investigation.')}
+    failures = {}
+    for preset in PRESETS:
+        record, path, incomplete = measure_showcase_gale(preset)
+        if incomplete:
+            failures[preset] = incomplete
+        investigations = []
+        for device, pair in record['recipes'].items():
+            for item in pair.get('investigations', []):
+                investigations.append(dict(item, recipe=device))
+            for phase in ('step', 'repeat'):
+                if 'phases' not in pair:
+                    continue
+                wet = pair['phases']['full'][phase]
+                if wet['gpu_ms'] > 1000 / 30:
+                    hot = sorted(wet['passes_ms'].items(), key=lambda row: -row[1])[:5]
+                    investigations.append({
+                        'tripwire': 'the 33.3 ms floor', 'recipe': device, 'phase': phase,
+                        'largest_passes_ms': dict(hot),
+                        'water_absent_gpu_ms': pair['phases']['absent'][phase]['gpu_ms'],
+                        'disposition': ('The named passes say where the frame goes; the water-absent '
+                                        'run separates the scene. Speed at each preset is WP37.'),
+                    })
+        summary['presets'][preset] = {
+            'record': str(path.relative_to(ROOT)), 'commit': record['commit'],
+            'load_before': record['load_before'], 'load_after': record['load_after'],
+            'recipes': preset_rows(record), 'investigations': investigations,
+        }
+    summary['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    path = WORKING / 'WP36' / f'gale-quality-{summary["commit"][:12]}.json'
+    path.write_text(json.dumps(summary, indent=2) + '\n')
+    for preset, entry in summary['presets'].items():
+        for device, phases in entry['recipes'].items():
+            for label, row in phases.items():
+                if isinstance(row, dict) and 'gpu_span_ms' in row:
+                    print(f"{preset:7} {device:10} {label:13} span {row['gpu_span_ms']:6.2f} ms "
+                          f"(absent {row['water_absent_gpu_span_ms']:5.2f}) "
+                          f"display {row['beside_display_8_33_ms']:+6.2f} floor {row['beside_floor_33_3_ms']:+6.2f}")
+    if failures:
+        raise SystemExit(f'Unqualified preset records at {path.relative_to(ROOT)}: {failures}')
+    print(f'PASS four presets on both recipes at Showcase extent: {path.relative_to(ROOT)}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['record', 'check', 'running'])
@@ -2235,7 +2325,13 @@ def main():
     parser.add_argument('--arm', choices=['open-water'])
     parser.add_argument('--extent', choices=['showcase'])
     parser.add_argument('--recipes', action='store_true')
+    parser.add_argument('--quality', choices=['all'])
     args = parser.parse_args()
+    if args.quality:
+        if (args.scene, args.extent, args.recipes, args.arm) != ('gale', 'showcase', True, None) or args.action == 'running':
+            parser.error('--quality all takes the paired Showcase Gale record at each preset')
+        measure_showcase_quality()
+        return
     if args.extent or args.recipes:
         if (args.scene, args.extent, args.recipes, args.arm) != ('gale', 'showcase', True, None) or args.action == 'running':
             parser.error('--extent showcase --recipes selects the paired Gale record')

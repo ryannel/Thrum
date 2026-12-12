@@ -291,7 +291,8 @@ fn build_scene(
     } else {
         Water::new(Arc::clone(&map), 0, spectrum, profile)?
     }
-    .with_crest_wind(wind.velocity());
+    .with_crest_wind(wind.velocity())
+    .with_quality(crate::quality::launch());
     let foam_input = whitewater
         .then(|| water.enable_foam(wind.velocity()))
         .transpose()?;
@@ -379,6 +380,11 @@ fn build_scene(
     } else {
         None
     };
+    let quality = Arc::new(crate::quality::QualityControl::new(
+        &mut controls,
+        water.quality_control(),
+    )?);
+    let panel_quality = Arc::clone(&quality);
     let query_status = controls.table("water.query", "Water query")?;
     let speed_control = controls
         .slider("craft.speed", "Craft speed", 0.0..=15.0)
@@ -465,6 +471,7 @@ fn build_scene(
         if let Some(overlay) = &overlay {
             overlay.apply(controls);
         }
+        panel_quality.apply(controls);
         *current_speed.lock().expect("speed control") = (
             controls.get(speed_control),
             heading_control.map_or(0.0, |turn| controls.get(turn)),
@@ -676,6 +683,10 @@ fn build_scene(
                 ]);
             }
             controls.show_rows(query_status, rows);
+            quality.show(
+                controls,
+                status_report.lock().expect("water report").quality.as_ref(),
+            );
             #[cfg(target_arch = "wasm32")]
             browser_status(stats, wake, &status_fleet.lock().expect("floating fleet"));
         })

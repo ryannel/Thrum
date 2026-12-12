@@ -717,6 +717,19 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mut applied = "";
     let mut cut = None;
     let mut profile_change = None;
+    // WP36: scripted edits of the panel's water quality choice, as `seconds:preset` pairs.
+    let quality_changes: Vec<(f64, String)> = std::env::var("THRUM_WATER_QUALITY_CHANGES")
+        .ok()
+        .map(|text| {
+            text.split(',')
+                .filter_map(|pair| {
+                    let (at, preset) = pair.split_once(':')?;
+                    Some((at.parse().ok()?, preset.to_owned()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut quality_applied = Vec::new();
     let mut weather_edits = Vec::new();
     let mut sweep_checkpoint = 0.0_f64;
     let mut sweep_revisions = Vec::new();
@@ -733,6 +746,19 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         if gale_pan_hitch && (0.4..0.7).contains(&elapsed) {
             std::thread::sleep(Duration::from_secs_f64(0.7 - elapsed));
             continue;
+        }
+        if let Some((_, preset)) = quality_changes
+            .get(quality_applied.len())
+            .filter(|(at, _)| elapsed >= *at)
+        {
+            runtime
+                .parameters(&json!({ "water.quality": preset }).to_string())
+                .expect("water quality choice");
+            quality_applied.push(json!({
+                "driver_elapsed": elapsed,
+                "next_capture_index": submitted,
+                "preset": preset,
+            }));
         }
         if history_transitions && elapsed >= 0.30 && cut.is_none() {
             runtime
@@ -1397,6 +1423,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         }
     }
     receipt["profile_change"] = json!(profile_change);
+    receipt["water_quality"] = json!(water_scene::quality::launch().to_string());
+    receipt["water_quality_changes"] = json!(quality_applied);
     if let Some(live) = live_gale {
         receipt["live_gale"] = live;
     }

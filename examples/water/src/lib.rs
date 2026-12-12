@@ -8,6 +8,7 @@ pub mod lens_probe;
 mod live_wind;
 #[cfg(target_arch = "wasm32")]
 pub use live_wind::prepare_water_forcing;
+pub mod quality;
 pub mod river;
 pub mod settings;
 use std::{
@@ -129,11 +130,12 @@ fn open_water_with_spectrum(
     };
     profile.optics = optics.then(thrum_water::Optics::default);
     let water = if whitewater {
-        let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
+        let mut water =
+            Water::mapped(Arc::clone(&map), spectrum, profile)?.with_quality(quality::launch());
         water.enable_foam([0.0; 2])?;
         water
     } else {
-        Water::new(Arc::clone(&map), 0, spectrum, profile)?
+        Water::new(Arc::clone(&map), 0, spectrum, profile)?.with_quality(quality::launch())
     };
     Ok((water, map))
 }

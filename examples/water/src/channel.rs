@@ -219,6 +219,7 @@ fn build_scene(
     let (z, x) = forcing.wind_direction.sin_cos();
     let wind = glam::DVec2::new(x, z) * forcing.wind_speed;
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?
+        .with_quality(crate::quality::launch())
         .with_crest_wind(wind.as_vec2().to_array());
     let hulls = water.enable_foam(wind.as_vec2().to_array())?;
     let report = water.report();

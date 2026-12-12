@@ -383,7 +383,8 @@ fn build(
             ))
         })
         .transpose()?;
-    let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
+    let mut water =
+        Water::mapped(Arc::clone(&map), spectrum, profile)?.with_quality(crate::quality::launch());
     if let Some((_, _, field, overlay)) = &live {
         water = water
             .with_live_waves(Arc::clone(field))?
