@@ -2916,6 +2916,165 @@
       }
     },
     {
+      "id": "WP38",
+      "name": "A hull throws spray from its bow and a rooster tail behind it, and what drops in raises a splash",
+      "status": "not_started",
+      "depends_on": [
+        "PARTICLES:WP1"
+      ],
+      "quality_bar": "Grand Theft Auto VI's speedboats, jet skis and airboats in its trailers set how thrown water behaves: spray that grows with speed, leans in a turn, hangs as mist and ends when the craft stops. Sea of Thieves' bow spray seen from the deck sets how it is lit: the colour of the foam beside it, bright against a low Sun.",
+      "items": [
+        {
+          "id": "WP38.1",
+          "statement": "Thrown water's causes become births on the CPU alone. A craft at rest gives none. From 3 m/s to 15 m/s the count of births a tick rises with speed, and it is none again once the craft is at rest. A hull's births leave with the water's velocity at the contact plus a throw outward and upward, on the side the hull turns toward more than the other, and each names the level of the body it rose from. An impulse record gives one burst whose count and speed rise with the impulse. Every birth carries its cause's stable ID, and the same ticks give the same births whatever the camera does. With the Thrown water setting off, or the capability left out of the profile, no kind is declared and no birth is posted. At every level the prepared physical profile and the query's admitted bands are equal. Guard: CPU tests in `thrum-water`, with no device.",
+          "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib thrown_water | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP38.2",
+          "statement": "On portable Metal, with the craft under way at sea: every body's query answers equal those of a run with thrown water off; two frames submitted at one tick, alpha and camera are equal byte for byte with spray in the air; and a profile without the capability creates no particle pass or resource and draws the bytes it drew before this work package. The Thrown water setting's levels resolve to the particle budget, and changing the level under way keeps the wake and the foam. Guard: Metal cases in water-scene. Only a device shows that particles in the frame leave the water's GPU state and its held frames as they were.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^thrown_water_gpu::/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Does `thrum-water` draw no particle itself, and post births and declare kinds only through `thrum-particles`' types? 2. Does `thrum-particles` have no dependency on `thrum-water`? 3. Is every birth made from a cause the water already holds (a body reaction or an impulse record), with nothing read back from the GPU?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP38.3",
+          "statement": "On the Apple recipe with MetalFX at the 67% render scale and on the portable recipe with TAAU, the craft throws spray that reads as the water it rides. Record: T2 `realtime` sequences from the deck at 2 m and the chase at 18 m, at noon and at low Sun: the craft from rest to 15 m/s and back to rest, a hard turn at speed, a run in a Breeze and one in a Gale, and a stone and a float dropped into the calm lake; `fixed` stills at native size at the bow and at the stern.",
+          "inspect": "Watch each sequence at 1x and native size, as a player would, before opening any still. 1. Seen whole, would the craft and its spray pass in a shipped high-end game, as a speedboat's do in Grand Theft Auto VI's trailers? Say what gives it away where it would not. 2. Is there no spray at rest, does it grow from 3 m/s to 15 m/s, and does it die away within about a second of the craft stopping? 3. Does spray leave the bow along the hull's sides and a rooster tail rise behind the stern, each starting at the waterline and not in the air or under the surface? 4. In the hard turn, does the spray lean to the outside of the turn and stay attached to the hull? 5. In the Gale, does the mist go downwind while the heavy drops fall back near the craft? 6. Is the spray the colour of the foam beside it at noon, and does it brighten against the low Sun behind it without glowing in shade? 7. Do the stone and the float each raise a splash that rises, opens and falls back within about a second, larger for the heavier one? 8. Where spray falls back, is the surface marked with foam and never left untouched under a heavy fall? 9. Is there no hard line where spray meets the water or the hull, and no shimmer, ghost or smear behind the craft on either recipe?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP38.4",
+          "statement": "In hardware Chrome the craft's spray and a dropped stone's splash read as on the Mac. Record: T2 `realtime` sequences of the chase from rest to 15 m/s and back, a hard turn, and the stone, at noon.",
+          "inspect": "Watch each sequence at 1x. 1. Seen whole, would this pass as a craft's spray in a shipped high-end game? 2. Does spray grow with speed, lean in the turn and end when the craft stops? 3. Does the stone raise a splash that falls back? 4. Is there no hard line at the water and no shimmer, ghost or smear?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP38.5",
+          "statement": "At the showcase's extent on both of the Mac's recipes, capture off, the craft at 15 m/s in the Trade chase has a paired cost record at each level of the Thrown water setting: the whole frame's GPU span on tick frames and on repeat frames beside the same view with thrown water off, and the particle pass by name. Each tripwire it trips has its investigation beside it. No figure in the record decides this item. The public water guide says what thrown water is, what a game supplies for it (body records, impulses and `PARTICLES` in its scene) and that it changes no query. Record: taken under the `gpu` lock while others build, with the load on the machine.",
+          "check": "sh -c 'python3 scripts/water_cost.py check --scene spray --extent showcase --recipes --quality all && grep -qi \"thrown water\" docs/sdk/water.md'",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP40",
+      "name": "Breaking crests and the breaker on the beach throw spray that the wind carries, drawn as particles in place of the crest spray pass",
+      "status": "not_started",
+      "depends_on": [
+        "PARTICLES:WP2"
+      ],
+      "quality_bar": "Grand Theft Auto VI's speedboats, jet skis and airboats in its trailers set how thrown water behaves: spray that grows with speed, leans in a turn, hangs as mist and ends when the craft stops. Sea of Thieves' bow spray seen from the deck sets how it is lit: the colour of the foam beside it, bright against a low Sun. For spray off breaking waves it is Sea of Thieves' storm sea, where spray and foam show which way the wind blows. The Gale chase at High is no worse than WP36.3's recording of it.",
+      "items": [
+        {
+          "id": "WP40.1",
+          "statement": "On portable Metal in a Gale, the water lends a birth field written from the same breaking as its foam births: particles are born where crests break and along the breaker's collapse and nowhere on unbroken water, the count of blocking reads stays zero, and every body's query answers equal those of a run with thrown water off. With the Thrown water setting off no field is written. At every level the frame records no crest spray pass. Two frames submitted at one tick, alpha and camera in the Gale are equal byte for byte. Guard: Metal cases in water-scene. Only a device shows where GPU-made births land.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^crest_spray_gpu::/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP40.2",
+          "statement": "On the Apple recipe with MetalFX at the 67% render scale and on the portable recipe with TAAU, breaking waves throw spray the wind carries, and the Gale at High is no worse than it was. Record: T2 `realtime` sequences of the Gale chase at High and at Ultra beside WP36.3's recordings of the same view, the Gale from the deck at 2 m with the wind then turned 90 degrees, a Strong sea from 40 m, and the Trade beach from the sand; `fixed` stills at native size at a breaking lip and at the breaker's collapse.",
+          "inspect": "Watch each sequence at 1x and native size before opening any still, the Gale chase beside WP36.3's recording. 1. Seen whole, would this sea pass in a shipped high-end game, as Sea of Thieves' storm sea does? Say what gives it away where it would not. 2. In the Gale chase at High, is the spray off the crests at least as good as in WP36.3's recording: as much of it, as well attached to the lips, no coarser and no flatter? The answer must be yes. 3. Does spray leave a crest where and when it breaks, and is unbroken water free of it? 4. Does it trail downwind, and after the wind turns 90 degrees does new spray follow the new wind within a few seconds? 5. On the beach, does the breaker's collapse throw spray along its line that falls back into the white water? 6. Is spray the colour of the foam under it and never brighter than it in shade? 7. From 40 m, does spray thin with distance with no line where it stops? 8. Is there no shimmer, ghost or smear in motion on either recipe?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP40.3",
+          "statement": "In hardware Chrome the Gale's crests and the Trade beach throw spray as on the Mac. Record: T2 `realtime` sequences of the Gale chase and the Trade beach at High.",
+          "inspect": "Watch both at 1x beside WP36.4's recording of the Gale chase. 1. Seen whole, would this pass in a shipped high-end game? 2. Is the spray off the crests at least as good as in WP36.4's recording? 3. Does spray leave breaking crests and the breaker's collapse and go downwind? 4. Is there no shimmer, ghost or smear?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP40.4",
+          "statement": "At the showcase's extent on both of the Mac's recipes, capture off, the Gale chase has a paired cost record at each level of the Thrown water setting, beside the last record of the same view with the crest spray pass: the whole frame's GPU span on tick frames and on repeat frames, and the particle pass by name. Each tripwire it trips has its investigation beside it. No figure in the record decides this item. The maturity ledger's water row says that crest spray is drawn by `PARTICLES`. Record: taken under the `gpu` lock while others build, with the load on the machine.",
+          "check": "python3 scripts/water_cost.py check --scene gale-particles --extent showcase --recipes --quality all",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP39",
+      "name": "On a Mac that traces rays, water reflects the scene by ray: rough water carries a broken image of its bank, and water at any level reflects what the camera cannot see",
+      "status": "not_started",
+      "depends_on": [
+        "RAY-TRACING:WP8"
+      ],
+      "quality_bar": "Grand Theft Auto VI's ray-traced reflections on rivers and small water, as Digital Foundry's analysis describes them, set what a ray adds: scenery off screen, on water at any level, broken up by the waves. Red Dead Redemption 2's still lakes set how a calm reflection joins its bank. On the calm lake it is no worse than the mirror views WP14 accepted.",
+      "items": [
+        {
+          "id": "WP39.1",
+          "statement": "The Reflections setting has at least one level that traces rays, above its mirror-view levels, and Ultra holds the highest. High holds none. Where the device did not enable ray queries, on the portable recipe and in Chrome, a ray level resolves to the highest mirror-view level, and the resolved selection names what was asked, what runs and why. A scene resolved to a ray level declares no mirror view. A profile without scene reflection has no ray level at any preset. Guard: CPU tests of the resolved preparation in `thrum-water`, with no device.",
+          "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib ray_reflection | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP39.2",
+          "statement": "On the Apple recipe on Metal, at a ray level, with a sea, a lake and a pond at three levels in one view, all flat, and a red panel standing above each wholly outside the frame: the water under each panel carries its reflection, red the largest channel, where the same view at High shows it on two levels only. When a panel moves, its reflection on flat water is at the new place in the next submitted frame. A cut and a change of extent reset the gather's history. With the level off, the frame records no ray pass, the scene makes no request for the radiance at a hit, and the bytes equal those drawn before this work package. Guard: Metal cases in water-scene. Only a device traces a ray.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^ray_reflection_gpu::/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Does the water take a hit's colour from the scene's own colour where the hit is on screen with agreeing depth, from `RAY-TRACING`'s radiance elsewhere, and from the environment product on a miss, in that order? 2. Does the water call `RAY-TRACING`'s one function for the radiance at a hit, with no shading of a hit of its own? 3. Is the gather's history the water's own, reset by the frame's reset flag as its other histories are?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP39.3",
+          "statement": "On the Apple recipe with MetalFX at the 67% render scale, at the highest Reflections level, water reflects by ray what the other providers cannot, and what they can at least as well. Record: T2 `realtime` sequences of the dawn lake hold with the craft crossing, beside WP36.3's recording of it at High; the lake's bank in a Breeze from 2 m; the lake, the channel and the pond in one view from 40 m, looking down so their banks are above the frame; the craft passing above the frame while its reflection crosses the lake; a pan that takes the bank out of the frame and back; the sea under the island in a Trade wind; and the lake at dusk and at night. `fixed` stills at native size at the waterline and where the bank leaves the frame.",
+          "inspect": "Watch each sequence at 1x and native size, as a player would, before opening any still. 1. Seen whole, would these reflections pass in a shipped high-end game, as Grand Theft Auto VI's do on its rivers and small water? Say what gives it away where they would not. 2. On the calm lake, do the far shore, the ridge and the tree each meet their reflection at the waterline, with no grain on the still water, and is the view at least as good as WP36.3's recording at High? 3. In the Breeze, does the bank's reflection stretch toward the viewer and break up with the waves, and does any grain read as glitter on the water and not as noise that crawls? 4. From 40 m, do all three levels reflect scenery that is above the frame? 5. Is the craft reflected where it is while it is off screen, moving with it, with no trail behind its reflection? 6. As the bank leaves the frame and returns, does its reflection stay, with no step in brightness, colour or detail at the frame's edge that draws the eye? 7. At dusk and at night, does the reflection dim with the scene, with nothing black that should be lit and nothing lit by a Sun that has set? 8. In motion and after a cut, is there no ghost or smear, and does the reflection settle within a second?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP39.4",
+          "statement": "At the showcase's extent on the Apple recipe, capture off, the dawn lake hold, the three-level view and the Gale chase each have a paired cost record at each ray level beside the highest mirror-view level: the whole frame's GPU span on tick frames and on repeat frames, the ray, gather and mirror-view passes by name, and each span beside 8.33 ms and 33.3 ms. For each view the record says whether the ray level is a measured win over the mirror views, a loss, or inside the spread between a level's own two runs. No figure in the record decides this item, and no default changes. The maturity ledger's water row records reflection by ray as run on this Mac and not a default, and the public water guide says what the ray levels are, where they resolve lower and what a reflection off screen leaves out. Record: taken under the `gpu` lock while others build, with the load on the machine.",
+          "check": "sh -c 'python3 scripts/water_cost.py check --scene ray-reflection --extent showcase && grep -qi \"reflection by ray\" docs/sdk/water.md'",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP35",
       "name": "The finished racer Gale holds up under MetalFX from the chase camera and from 40 m",
       "status": "parked",

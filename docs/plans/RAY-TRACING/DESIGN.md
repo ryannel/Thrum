@@ -1,6 +1,7 @@
-# Ray tracing: traced shadows and ambient occlusion on the Mac
+# Ray tracing: traced shadows, ambient occlusion and the radiance at a hit on the Mac
 
-19 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+19 November 2026. Revised 12 December 2026 for the owner's decision of that day: reflections by ray are
+wanted, so this module [shades what a ray hits](#radiance-at-a-hit-wp8). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 planning probes: [the API](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md),
 [the ray's origin](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/OFFSET.md) and
@@ -32,6 +33,13 @@ feature is missing. Drop adapter-keyed automatic promotion and recipe-difference
 promotes nothing. The measured win the lead's task asks of a default is owed by whoever later makes one. The
 timing the lead calls whole-frame is taken as two figures, [a timed-pass span and the frame's CPU time](#cost-account),
 and the span is named for what it measures.
+
+The owner, 12 December 2026, as the lead's task gives it: "Ray-traced reflections on water: yes, try them,
+under the same quality-settings rule", where the rule is "Never delete meaningful quality because it is
+expensive: keep it as a setting more powerful machines can enable." This reverses
+[decisions 23 and 31](../ARCHITECTURE.md#owner-decisions), which kept rays to shadows and occlusion. Water
+makes the reflected ray and uses the answer ([its design](../WATERS/DESIGN.md#reflection-by-ray-wp39)); this
+module says what the ray sees.
 
 Mesh shaders are [MESH-SHADING](../MESH-SHADING/DESIGN.md). This design is ray tracing.
 
@@ -66,6 +74,8 @@ that cast shadows, and props that sit on the ground. Everything else in the fram
 6. An opt-in a person makes for a machine with one setting, a fallback to the map frame wherever rays cannot
    run, and this Mac's record: how the final build looks as that setting launches it, and a paired frame
    timing beside shadow maps.
+7. The radiance at a hit: what a ray sent by another module's pass sees, lit by this frame's Sun and sky, for
+   reflections (WP8, added 12 December 2026).
 
 **Not built**, with the reason:
 
@@ -74,12 +84,15 @@ that cast shadows, and props that sit on the ground. Everything else in the fram
   it needs a measured win, which this module does not claim
   ([open for the human](PLAN.md#open-for-the-human)).
 
-- **Reflections by ray, and global illumination.** Both shade what a ray hits: they need a hit's material,
-  its vertex attributes and its lighting inside the tracing shader, which the visibility effects here do not.
-  Reflection's consumer is water, whose mirror lookup is `WATERS` WP14 on `SCENE-VIEWS`; neither is built. No
-  material in the showcase valley is smooth enough to mirror its surroundings. Global illumination is a
-  radiance cache with state of its own. Each is a later plan on the structure this module builds
+- **Global illumination.** It is a radiance cache with state of its own, on hit shading. A later plan on
+  the structure and on [the radiance at a hit](#radiance-at-a-hit-wp8)
   ([open for the human](PLAN.md#open-for-the-human)).
+- **A reflection itself.** This module gives the radiance at a hit and draws no reflection. Which rays are
+  sent, how they are gathered and where the answer goes are the caller's: water's, in `WATERS` WP39.
+  Reflections on glossy props and ground have no caller, and no material in the showcase valley is smooth
+  enough to want one.
+- **A hit's full material.** A hit is shaded from one colour for its instance and its triangle's normal, with
+  no texture, material hook or normal map ([why](#radiance-at-a-hit-wp8)).
 - **Rays for volumes.** The air's Sun shadow, and any fog or cloud sample, reads the caster height map and the
   cascades as today. A volume takes many samples along each view ray, which rays cannot pay for.
 - **Rays in a secondary view.** A view of `SCENE-VIEWS` keeps its own cascade and the map method, whatever the
@@ -102,11 +115,14 @@ that cast shadows, and props that sit on the ground. Everything else in the fram
 | **R2 No acne, no gap, no leak** | Receivers at grazing light, thin casters, where a prop meets the ground | Sun elevation 1° to 90°; receivers 0.5 m to 20 km from the camera; coordinates to 20 km from the scene's origin | A bias tuned on one view, or one so large that it steps over a nearby caster. Rejected by inspection across the range and by a panel close to a wall, far from the origin |
 | **R3 A shadow softens with distance from its caster** | A balloon's shadow on the valley floor, a ridge's shadow at low Sun, a prop's own base, another body's shadow across a rounded prop | Caster 0.1 m to 3 km from the receiver; the Sun's disc cut by a ridge at sunset | A blur of constant width, or grain in place of softness. Rejected by frames inspected at rest and in motion |
 | **R4 Things are grounded** | Under and between props, in creases of terrain, in shade and under an overcast sky | Occluders from contact to the scene's declared radius | Darkening that follows the screen and not the scene: halos at silhouettes, occlusion that vanishes when the occluder leaves the view. Rejected by turning the camera so the occluder is off screen |
+| **R6 A ray sees the lit scene** | Whatever a reflected ray reaches: terrain, props, movers and cooked meshes, on screen or off | Hits from 1 m to the far ridge; the Sun from overhead to below the horizon; a hit in another body's shadow; a mover; an edited mesh; coordinates to 20 km from the origin | A hit shaded with a fixed light, or with last frame's pose. Rejected by a panel whose colour is known, in Sun and in shadow, by a mover's hit at the pose the frame draws, and by the traced reflection view beside the drawn frame |
 | **R5 Nothing else moves** | The frame with no request; Chrome; the simulator; the portable recipe; a Mac that cannot trace | Every scene on main | A request that defaults on, a launch that fails where rays are missing, or an opt-in that draws maps on a Mac that traces because nothing chose its recipe. Rejected by the exact baselines, by counting created resources, and by launching the one setting where it can be met and where it cannot |
 
 The bar is ray-traced shadows and occlusion as shipped high-end games show them, such as Cyberpunk 2077's
 ray-traced Sun and local shadows and Metro Exodus Enhanced Edition's grounded ambient light, smooth at the
-display's full refresh.
+display's full refresh. For R6 it is the world a shipped game's ray-traced reflection shows on its default
+setting, as Unreal's Lumen reflections do from their surface cache: recognisably the same scene under the same
+light, with less surface detail.
 
 ## Research and selection
 
@@ -151,6 +167,15 @@ Read for this design, 17 and 18 November 2026:
   point. A fragment has them. A pass that rebuilds its point from depth does not, which is what
   [the passage](#a-rounded-meshs-own-facets) has to answer.
 
+- **What a reflected ray is shaded with in shipped engines** (read 12 December 2026). Unreal's Lumen
+  reflections [trace the screen first](https://dev.epicgames.com/documentation/unreal-engine/lumen-technical-details-in-unreal-engine)
+  and shade what a ray hits from the surface cache by default, a simplified copy of the scene's lighting,
+  with Hit Lighting, which evaluates the material at the hit, as the costlier setting "for higher quality". So
+  a simplified hit under a screen lookup is the shipped default, and the full material is the upper level.
+  Here a cooked material is a WGSL hook with its own textures, compiled into its own pipeline
+  (`thrum-asset-gpu`'s `material.rs`), so the full material at a hit would bring every material's code and
+  textures into the tracing shader.
+
 **What was selected, and what else was weighed.**
 
 | Decision | Selected | Weighed and not selected |
@@ -161,6 +186,7 @@ Read for this design, 17 and 18 November 2026:
 | How a coarse rounded mesh loses its false facets | One excused passage through the receiving surface, judged from what the ray itself reports. Inline, the fragment's reach decides it. The visibility pass has no reach, so it records a dipped ray both ways and the fragment picks the value its own passage bears out | Moving the origin onto the implied surface, as Hanika does: right for the inline ray, but the pass has no vertex normals, so its disc rays would still strike the receiver and the penumbra would be lost there. Skipping nearby hits on the receiving instance by their facing, which WP3 first built: it erased a sheet joined into the same mesh. One soft value with the passage excused at any distance: past an open rim it excused a joined panel metres away, and the panel's soft edge went hard. A forward target that carries the implied surface's height or the disc ray's raw result to the pass: it changes every forward pipeline in the engine |
 | How many structures | One for the scene, rebuilt each frame | One for still geometry and one for movers: this adapter has room, but every ray would walk both. It is the named candidate if the rebuild shows as a tripwire, and WP1's record of a still scene beside a moving one says what it could save |
 | What the structure holds | Every opaque thing in the scene, on screen or off | What the frame's passes draw: a lamp's ray, a Sun ray at low Sun and an occlusion ray all reach geometry that no camera or cascade volume holds |
+| What a hit is shaded with (WP8) | One colour for the instance and the triangle's own normal, lit by this frame's Sun with a shadow ray and by the sky's diffuse light. The caller takes the screen's colour where the hit is on screen | The full material at the hit: every material hook and texture inside the tracing shader, through binding arrays, and a second compilation of each. It is the named upper level if the simplified hit fails its inspection off screen. A cache of lit radiance on cards or probes, as Lumen's surface cache is: state of its own, which global illumination would bring |
 | What turns a ray effect on | A launch and a scene that ask, with a fallback to the map frame and a record for this Mac | A rule that makes the traced Sun shadow the default where a sitting measured it no slower and better looking, keyed to the adapter. Two design reviews found that it could promote a slower frame from a sum of pass times, credit rays with a difference between two recipes, and qualify a 40-core M3 Max from a 30-core one's sitting under one adapter name. For effects a scene chooses, that machinery guards less than it costs |
 
 ## Proof
@@ -567,6 +593,80 @@ mailbox's prepared resource handles. The mailbox keeps its weather input and pub
 at the existing submission boundary. A dropped candidate leaves the accepted cloud state, history and
 mailbox usable. The Maps retry follows the same rule with its own surface and the same accepted state.
 
+### Radiance at a hit (WP8)
+
+**What it is.** One operation of the `raytrace` module's shader text. Given an origin, a direction and a
+reach, it traces one closest-hit ray and returns whether it hit, how far along the ray, and the light that
+leaves the hit toward the origin. The light is in the scene target's encoding, as a forward fragment writes
+it, and has passed through the air along the ray. A miss returns no light, and the caller reads the
+environment reflection product, as its reflections do today.
+
+**Who calls it.** A contribution that asked for it when the scene was prepared, from a pass of its own at or
+after the after-opaque stage, in a compute or a fragment stage. The scene lends it the scene structure, the
+hit table and the function's text, as it lends the environment products. The first caller is water
+(`WATERS` WP39). The origin is the caller's: a surface drawn after opaque geometry lifts its own origin off
+itself, and [the lift](#where-a-ray-starts) is offered as a function for it.
+
+**A hit's surface is simplified.** It has two properties and no others:
+
+- **A reflection colour**: one linear colour for each ray instance, standing for its material as seen from a
+  distance. The contribution that offers the instance gives it with the instance
+  ([ruling 14](../ARCHITECTURE.md#seam-rulings-for-track-5)). An entity's is its mesh row's base colour. A
+  cooked placement's is the mean of its material's base colour, taken when the material becomes resident. An
+  instance that gives none is mid-grey.
+- **The triangle's own normal**, in world space, facing the ray. How the function finds it, from the mesh's
+  own buffers or from a record built with the mesh structure, is the builder's choice. Whatever it reads is
+  part of the mesh's residency and is replaced with the mesh.
+
+A hit reads no texture, material hook, normal map, roughness or emission. What that loses is surface detail in
+a reflection, and it shows most on mirror-still water close to its bank. A caller restores it where it shows
+by taking the scene's own colour for a hit that is on screen, which water does. The full material at a hit is
+[the upper level that was weighed](#research-and-selection), and would be a later work package if the
+simplified hit fails off screen.
+
+**How a hit is lit.** As the forward pass lights a matte surface, from the same inputs:
+
+- the Sun's raw illuminance through the Sun-path optical depth, by the cosine at the triangle's normal, times
+  the Sun's visibility from one any-hit ray toward the Sun's centre, against instances whose mask casts
+  shadows. That ray starts from a point computed at the end of a long ray, so its lift is larger than a raster
+  fragment's: the count is the builder's by eye, and the evidence states it;
+- the sky's diffuse light at the normal, from the incident diffuse product, with no ambient occlusion;
+- both times the reflection colour;
+- then the air between the hit and the origin, once.
+
+A hit has no sky, exposure or cloud shade of its own (C08). Lamps do not light a hit: their clusters belong to
+the camera's view, and a hit may lie outside it. A hit shows no reflection of its own, and water is not in the
+structure, so nothing bounces twice.
+
+**The hit table.** With the scene structure, the structure pass writes one record for each instance: its
+reflection colour and what the function needs to find its triangles' normals. It is rebuilt each frame from
+the set the frame shows, so an edited mesh and a mover are shaded as the frame draws them.
+
+**The mask** gains a third bit: the instance is reflected. Everything opaque sets it today.
+
+**Demand.** The radiance at a hit is a scene request beside the others, resolved before anything is
+allocated. It is met on a device generation that enabled ray queries, on a recipe that lists ray effects, in
+a scene whose contributions support candidate preparation, exactly as
+[traced visibility](#selection-fallback-and-the-opt-in) is. Where it is met the scene has ray demand. Where
+it is not, it resolves to off with the reason, the asking contribution is prepared without it, and the report
+says so. A scene that does not ask has no hit table, pipeline or shader text for it and draws today's bytes.
+It needs no other ray effect: a scene on `Maps` may ask.
+
+**Quality values.** The reach is the caller's argument. Whether a hit traces its Sun shadow is a runtime
+value, declared as the others are; without it a hit in shadow is lit as if in the Sun, which is a lower level
+and never the default.
+
+**The traced reflection view.** A diagnostic beside [the traced view](#proof): primary rays from the camera,
+each shaded by the radiance at its hit. Next to the drawn frame it shows what a reflection will be given: the
+same valley under the same light, with flat colours. It is how WP8 is inspected, with no water in the scene.
+
+**Check that it can work.** wgpu's committed intersection carries the instance's custom data, the primitive
+index, the barycentrics, which face was met and the object-to-world transform, and the traced view already
+reads the first, so the table lookup and the normal's transform are available in WGSL. This adapter offers
+binding arrays of buffers and textures (`wgpu-hal`'s Metal adapter, argument buffers tier 2), should the
+builder read mesh buffers directly. A hit costs two rays. What a full extent of them costs is not known, so
+WP8's first item measures it before anything is tuned, and no bound is set here.
+
 <a id="selection-fallback-and-promotion"></a>
 
 ### Selection, fallback and the opt-in
@@ -828,6 +928,7 @@ Defined here, listed in [the module list](../ARCHITECTURE.md#interfaces-track-5)
 - **Ray instances**: how a contribution puts its geometry in the scene structure.
 - **Traced visibility**: the Sun shadow method and the lamp-shadow and ambient-occlusion requests of a scene,
   and what they resolve to.
+- **Radiance at a hit**: what a ray sent by a contribution's own pass sees, from WP8.
 
 ## Shared files and exact baselines
 
@@ -883,6 +984,10 @@ it for each method, and no sentence drawn from it speaks of the whole frame's GP
   in-range lamp a pixel faces. Ambient occlusion: one ray for each four pixels. The filter's passes.
 - **Saved on `Traced`.** The two cascade passes and the blocker search, while no volume reads the cascades.
 
+- **Radiance at a hit.** For each ray a caller sends: one closest-hit ray, one table read, and for a hit
+  that faces the Sun one any-hit ray. The hit table is one record for each instance, written each frame. WP8
+  records a full extent and a half extent of rays in the valley.
+
 If the soft path's inline ray shows as a tripwire, the named candidate is to trace it only against instances
 that moved, through a third mask bit.
 
@@ -915,6 +1020,12 @@ that moved, through a third mask bit.
    `REVIEW-RENDER` and `MESH-SHADING` all work in `thrum-render`, `thrum-app` or `thrum-asset-gpu`. This
    module's changes add to those files; a builder integrates on what has landed and rewrites nothing another
    work package holds.
+7. **A simplified hit reads as a different world.** One colour for an instance makes a textured hillside
+   one shade under its lighting. On rough water that is hidden; on still water it shows where the screen
+   cannot supply the colour. WP8 inspects it in the traced reflection view and `WATERS` WP39 on water. The
+   remedies in order: a colour for each triangle in place of each instance, then the full material.
+8. **A shadow ray from a far hit leaks or self-shadows.** The lift grows with the ray's length. WP8 inspects
+   hits on the far ridge at low Sun.
 
 ## Proof and builder handoff
 

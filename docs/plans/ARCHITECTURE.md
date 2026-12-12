@@ -16,7 +16,7 @@
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and WP17 and SIM-3D WP3 for route streaming in WP10 |
 | 13 | SHOWCASE | The V1 exit and then the forest valley showcase on Mac and in Chrome | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look, CONTENT-LOOP WP9 for WP10's two close rocks; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close; ATMOSPHERE WP19 and WP20, APPLE-TILE WP17, APPLE-PRESENTATION WP21 and WP22 and PLATFORM-RUNTIME-MAC WP5 before the WP8 sitting; APPLE-PRESENTATION WP24 and WP25, ATMOSPHERE WP21 and WP22 and APPLE-TILE WP18 before the final visual retake; after the exit GAME-SPLIT WP4, TERRAIN WP2 and WP3, VEGETATION WP2 and WP4 and FOREST-ASSETS WP8 for WP15, FAUNA WP2, CREATOR WP6 and CLOUDS WP27 for WP16, APPLE-PRESENTATION WP17 for WP17 |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
-| 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close |
+| 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close; PARTICLES WP1 for hull spray and splashes and WP2 for spray off breaking waves; RAY-TRACING WP8 for reflection by ray |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close |
@@ -32,7 +32,7 @@
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename |
-| 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, and props are grounded by ray-traced ambient occlusion; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close |
+| 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, props are grounded by ray-traced ambient occlusion, and a reflected ray sees the lit scene, which water uses for its reflections; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close |
 | 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
@@ -51,6 +51,7 @@
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start |
+| 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5 and APPLE-PRESENTATION WP3 to start |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
 are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
@@ -2712,7 +2713,7 @@ design gives the research.
 | Lamps cast no shadow | `RAY-TRACING`: one ray for each lamp a surface faces | Raster needs a shadow map for each lamp. A ray needs none |
 | Nothing darkens where objects meet | `RAY-TRACING`: ambient occlusion by ray. From 27 November 2026 the default path has a screen-space method, `ATMOSPHERE` WP14's, and the ray is the higher tier that replaces it ([decision 34](#owner-decisions)) | The scene's own geometry, including what is off screen, which the screen-space method cannot see |
 | A cooked mesh costs one Metal draw for each meshlet, rejected ones included, and its shadows draw it whole | `MESH-SHADING`: the object stage culls and the mesh stage draws, in one draw for each placement | wgpu has no GPU-counted multi-draw on Metal, and the stages are the public way to draw a GPU-chosen set |
-| Reflections of scenery, on water and on glossy things | Not planned | They shade what a ray hits. The consumer is water's mirror lookup, `WATERS` WP14 on `SCENE-VIEWS`, which is not built; [owner decision 23](#owner-decisions) stands until a plan replaces it |
+| Reflections of scenery on water | `RAY-TRACING` WP8: the radiance at a hit, which `WATERS` WP39 calls. Added 12 December 2026, when the owner reversed [decision 23](#owner-decisions) | A ray reaches scenery off screen on water at any level and follows each pixel's slope on rough water, which mirror views and the screen cannot. Reflections on glossy props and ground are not planned: nothing in the valley is mirror-like |
 | Light bounced from the ground and walls | Not planned | A radiance cache with state of its own, on hit shading. A later module on `RAY-TRACING`'s structure |
 | The exit scene's 10,000 entities drawn a meshlet at a time | Not planned yet | It changes `CULLING`'s route, whose every mode is byte-equal to an oracle. `MESH-SHADING` WP3's record decides whether it is planned |
 
@@ -2731,7 +2732,7 @@ at once, and so that one path failing to measure a win does not hold the other.
 
 | Module | Owns (state and code) | Design |
 |---|---|---|
-| `RAY-TRACING` | The mesh structures and the scene structure; ray instances and their masks; the traced method of the scene's Sun visibility; lamp shadows; the traced visibility pass with its history, soft Sun shadows and the traced method of the scene's ambient occlusion, which is `ATMOSPHERE`'s from its WP14; this Mac's opt-in record for ray paths (a `raytrace` module in `thrum-render`, and [ruled changes](#seam-rulings-for-track-5) elsewhere) | [Design](RAY-TRACING/DESIGN.md) |
+| `RAY-TRACING` | The mesh structures and the scene structure; ray instances and their masks; the traced method of the scene's Sun visibility; lamp shadows; the traced visibility pass with its history, soft Sun shadows and the traced method of the scene's ambient occlusion, which is `ATMOSPHERE`'s from its WP14; from its WP8 the hit table and the radiance at a hit; this Mac's opt-in record for ray paths (a `raytrace` module in `thrum-render`, and [ruled changes](#seam-rulings-for-track-5) elsewhere) | [Design](RAY-TRACING/DESIGN.md) |
 | `MESH-SHADING` | The object and mesh stage shaders and pipelines of the cooked draw; a mesh's meshlet storage on the GPU; this Mac's opt-in record for the mesh stages (files of its own in `thrum-asset-gpu`, and [ruled changes](#seam-rulings-for-track-5) elsewhere) | [Design](MESH-SHADING/DESIGN.md) |
 
 ### Off the critical path
@@ -2849,14 +2850,31 @@ belongs to its owner: later work there keeps its tests passing.
     proving ground). The production list includes cooked geometry and `Shade`. `Shade` stages for traced and
     Maps surfaces through the [WP3 preparation boundary](RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3)
     and keeps its cloud lighting and Sun-path product. `CLOUDS` WP7 provides the overcast preset for inspection.
+14. **A reflection colour and a reflected bit on ray instances** (`RAY-TRACING` WP8; `contribution.rs`,
+    `synthetic/mesh_arena.rs` and `thrum-asset-gpu`'s `ray_mesh.rs` and `material.rs`). In a scene that resolved
+    [the radiance at a hit](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), each ray instance a contribution
+    offers also carries one linear reflection colour, and its mask a third bit that says it is reflected. An
+    entity's colour is its mesh row's base colour. A cooked placement's is the mean of its material's base
+    colour, taken when the material becomes resident and replaced with it. An instance that gives none is
+    mid-grey and reflected. In any other scene the offer, the arena and cooked residency are as they were,
+    on any device. Added 12 December 2026.
+15. **The radiance at a hit, lent to a contribution** (`RAY-TRACING` WP8; the contribution seam and the scene
+    surface). A contribution may ask for the radiance at a hit when the scene is prepared. Where the request
+    resolves, the scene lends the contribution's own passes, at or after the after-opaque stage, the scene
+    structure, the hit table and the function's WGSL, as it lends the environment products, and the graph
+    orders those passes after the structure build. Where it does not resolve the contribution is prepared
+    without it. The function is `RAY-TRACING`'s: a caller composes it and writes no hit shading of its own.
+    `WATERS` WP39 is the first caller and changes nothing in `thrum-render`'s `raytrace` module. A view of
+    `SCENE-VIEWS` is still drawn with no rays (ruling 9). Added 12 December 2026.
 
 ### Interfaces (track 5)
 
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | **Hardware features at launch**: a launch names the hardware features it wants, each as required or preferred, and one function makes the device. A required name is enabled or the launch is refused by name. A preferred name never fails a launch: it is left out where the adapter does not offer it or the device request with it fails. The registry records what was enabled and why any name was not. Default: none. No host adds either name unasked | `RAY-TRACING:WP1`, `MESH-SHADING:WP1` → hosts, tests, captures | C04, [RAY-TRACING](RAY-TRACING/DESIGN.md#hardware-features-at-launch) |
-| **Ray instances**: a contribution offers each frame, for each opaque thing it holds in the scene, drawn or not, a mesh structure, a transform and a mask (casts shadows, occludes ambient light); the scene structure is rebuilt from them each frame | `RAY-TRACING:WP2` → `CONTENT-LOOP`'s cooked contribution; any later contribution with opaque geometry | [RAY-TRACING](RAY-TRACING/DESIGN.md#the-structure-wp1-wp2) |
+| **Ray instances**: a contribution offers each frame, for each opaque thing it holds in the scene, drawn or not, a mesh structure, a transform and a mask (casts shadows, occludes ambient light, and from `RAY-TRACING:WP8` is reflected), and from that work package a reflection colour; the scene structure is rebuilt from them each frame | `RAY-TRACING:WP2` → `CONTENT-LOOP`'s cooked contribution; any later contribution with opaque geometry | [RAY-TRACING](RAY-TRACING/DESIGN.md#the-structure-wp1-wp2) |
 | **Traced visibility**: a scene's preparation takes the Sun's shadow method (`Maps` or `Traced` with penumbra on or off), lamp shadows and ambient occlusion with a radius. Admission before allocation requires ray queries, the Apple tile recipe and candidate preparation support from every contribution. If admission or traced preparation fails, the scene draws Maps with lamp shadows off and reports why; its occlusion is off, and from `ATMOSPHERE` WP14 the screen-space method at the same radius (the ambient occlusion row of [Interfaces](#interfaces)). Ordinary Maps callers keep the existing rebuild hooks. Ray effects are off by default | `RAY-TRACING:WP3` (Sun, lamps), `WP4` (penumbra), `WP5` (ambient occlusion) → games, the proving ground | C04, C08, [Selection](RAY-TRACING/DESIGN.md#selection-fallback-and-the-opt-in), [contribution admission](RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3) |
+| **Radiance at a hit**: a contribution asks when the scene is prepared, and from its own pass at or after the after-opaque stage sends a ray with an origin, a direction and a reach. It gets back whether the ray hit, how far, and the light leaving the hit toward the origin, in the scene target's encoding and through the air along the ray: the hit instance's one reflection colour on its triangle's own normal, lit by this frame's Sun through one shadow ray and by the sky's diffuse light. No texture, lamp or second bounce. A miss returns no light. Met only where traced visibility is; elsewhere the request resolves to off with the reason and the contribution is prepared without it. Default: nobody asks | `RAY-TRACING:WP8` → `WATERS:WP39`; `RIVERS` and `PUDDLES` through `WATERS` | C04, C08, [RAY-TRACING](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), [rulings 14 and 15](#seam-rulings-for-track-5) |
 | **Cooked draw path**: `Direct`, `Indirect` or `MeshStages`, resolved from the registry for the scene and for each mesh, and reported with the reason where it did not resolve as asked. `Auto` is `COOKED-DRAW`'s selection on every device and never the stages. `MeshStages` is met only on a device that enabled the stages and on the Apple tile recipe. Anywhere else, which includes the portable recipe whether named or resolved, and where a stage pipeline fails to build, the scene draws what `Auto` draws. It is not refused | `MESH-SHADING:WP1`, on `COOKED-DRAW`'s selection → games, the proving ground | C04, [MESH-SHADING](MESH-SHADING/DESIGN.md#selection-fallback-and-the-opt-in) |
 
 
@@ -4107,6 +4125,129 @@ in [the SDK's plan](GAME-SDK/PLAN.md) and get items after the owner's approval.
 | Cooked skeleton, skin, clip and skinned draw | FAUNA WP1, then ANIMATION | ANIMATION, FAUNA |
 
 
+## Track 11: water to the bar of Grand Theft Auto VI
+
+Added 12 December 2026, from the owner's words that day as the lead's task gives them:
+
+> we want GTA VI-quality water. [...] (1) Keep the 120 Hz target, but be realistic: full effects may not reach
+> it on this Mac, so water gets quality settings. 30 fps is the floor, even if it may not be reachable here
+> yet; see how far we can get. Never delete meaningful quality because it is expensive: keep it as a setting
+> more powerful machines can enable. (2) Spray, splashes and other particles: the planner decides where they
+> fit in the engine, including a new module if that is best. (3) Ray-traced reflections on water: yes, try
+> them, under the same quality-settings rule.
+
+[The lead's research](WATERS/DESIGN.md#the-bar-of-12-december-2026-grand-theft-auto-vi) was judged as evidence
+in `WATERS`' design: nothing is published about how that game's water works, so the bar is what it is seen to
+do, and Thrum's water already carries most of it. Three things were missing, and each of the owner's decisions
+answers one.
+
+### Where each decision goes
+
+| Decision | What it needs | Module and work package |
+|---|---|---|
+| (1) Quality settings, 120 Hz the target and 30 frames a second the floor | Presets from Low to Ultra that change no query, then the cost cut at the same look and recorded at each preset | `WATERS` WP36 and WP37, planned before this track and unchanged by it |
+| (2) Spray, splashes and other particles | An owner for particles | A new module, `PARTICLES`: WP1 and WP2 |
+| | Water's causes, kinds and births | `WATERS` WP38 (hulls and impacts) and WP40 (breaking waves), which replaces the crest spray pass |
+| (3) Ray-traced reflections on water | What a reflected ray sees | `RAY-TRACING` WP8, the radiance at a hit |
+| | The rays, their gather and their place among the water's reflections | `WATERS` WP39 |
+
+### Why one new module
+
+A module is cut round state. Particles bring state no module owns: the births whose particles are alive. The
+engine requirements name the responsibility, V5 Effects, and water is one user among several
+([`PARTICLES`' design](PARTICLES/DESIGN.md#the-request) gives the reasons). Reflection by ray brings no new
+module: the structure a reflected ray is traced against is `RAY-TRACING`'s, and so is what the ray sees.
+
+| Module | Owns (state and code) | Design |
+|---|---|---|
+| `PARTICLES` | Particle kinds as data; the births held for each kind; how a particle moves, is lit and is drawn; the particle budget (a new crate, `thrum-particles`, and an example scene of its own) | [Design](PARTICLES/DESIGN.md) |
+
+`WATERS` keeps what only water knows: where it throws water and how hard, the look of its spray as two
+kinds, and the reflected ray and its gather. `RAY-TRACING` gains the hit table and the radiance at a hit
+([track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac)).
+
+### Off the V1 path (track 11)
+
+Nothing here is on the road to the V1 exit or the forest showcase. A scene that declares no particle kind and
+asks for no radiance at a hit draws the bytes it draws today, on every device, and no registered exact
+baseline moves. No ray effect becomes a default: reflection by ray is a level of water's Reflections setting
+above the default preset, and making it a default is [the owner's](#owner-decisions-track-11).
+
+### Build order (track 11)
+
+`PARTICLES` WP1 and `RAY-TRACING` WP8 can start at once, in different crates, beside `WATERS` WP36. Then:
+
+| Step | Work package | The owner can see |
+|---|---|---|
+| 1 | `WATERS` WP36, WP37 | Water at four presets, and how near each comes to 120 Hz and to 30 frames a second |
+| 1 | `PARTICLES` WP1 | A fountain of lit spray on the Mac and in Chrome |
+| 1 | `RAY-TRACING` WP8 | The valley as a reflected ray sees it |
+| 2 | `PARTICLES` WP2 | Spray born from a field, thinned by a budget |
+| 2 | `WATERS` WP38, after `PARTICLES` WP1 | A craft that throws spray and a stone that splashes |
+| 3 | `WATERS` WP40, after `PARTICLES` WP2 | Spray off breaking crests and the beach's breaker |
+| 3 | `WATERS` WP39, after `RAY-TRACING` WP8 | Water that reflects by ray on this Mac |
+
+<a id="seam-rulings-for-track-11"></a>
+
+### Seam rulings for track 11
+
+Each is built by the work package named, with the behaviour the builder's design defines. No item of an
+owning module changes and no exact comparison is loosened.
+
+1. **Who depends on whom** (`PARTICLES` WP1, `WATERS` WP38; `.config/architecture.toml`). `thrum-particles`
+   depends on `thrum-render`'s contribution seam and on no module that uses it. A module that gives kinds
+   and births, `thrum-water` first, may depend on `thrum-particles` for those types. `thrum-particles` never
+   reads the water map, a body record or a wave.
+2. **Births** (`PARTICLES` WP1 for records, WP2 for fields). A birth record is a tick value under C02: posted
+   with the tick, committed with it, independent of the camera. A birth field is a texture its provider
+   writes in its own pass and lends read-only, with its mapping to the world, as products are lent today.
+   If `EFFECT-GRAPH` as built cannot lend one contribution's texture to another's pass, `PARTICLES` WP2 adds
+   that to the contribution seam with `EFFECT-GRAPH`'s tests kept passing, and it then belongs to
+   `EFFECT-GRAPH`. Nothing is read back from the GPU to make a birth.
+3. **The particle pass in the frame** (`PARTICLES` WP1). One pass at the after-opaque stage, after the
+   water's surface pass: `PARTICLES` follows `WATERS` and precedes `CLOUDS` in a scene's contribution list.
+   It reads scene depth, which water has written, and writes scene colour and the reactive target under C07.
+   It writes no depth and no motion, and it is in no secondary view and no ray structure.
+4. **Light** (`PARTICLES` WP1). A particle is lit from `ATMOSPHERE`'s lent products, the Sun-path optical
+   depth and the lent Sun visibility, and takes the lent aerial transport once (C08). It has no sky,
+   exposure or shadow of its own.
+5. **The budget** (`PARTICLES` WP2). One quality knob through the contribution seam, stepped by
+   `APPLE-PRESENTATION`'s governor as any knob is. Water's Thrown water setting resolves to it
+   ([WATERS](WATERS/DESIGN.md#quality-settings-and-presets-wp36)).
+6. **The crest spray pass** (`WATERS` WP40). Water's own pass for windblown crest spray is removed when
+   particles draw that spray at least as well, by WP40's inspection, and not otherwise.
+7. **Reflection by ray** is ruled in track 5: [rulings 14 and 15](#seam-rulings-for-track-5).
+
+<a id="interfaces-track-11"></a>
+
+### Interfaces (track 11)
+
+| Interface | Provider → consumers | Defined in |
+|---|---|---|
+| **Particle kinds and births**: a module or a game declares a kind as data when the scene is prepared (how a particle of it moves, looks and takes light, and its capacity), and posts births with the tick: a kind, a stable cause ID, a tick, a place, a velocity, their spreads, a count and an ending level. A provider may instead lend a birth field, a texture of rate and velocity with its mapping to the world, which is sampled on the GPU with nothing read back. A particle's whole life is a function of its birth and its age, so the same births give the same particles on every device. Births over a kind's capacity are refused and counted. Nothing a game reads comes from a particle. A scene that declares no kind is unchanged | `PARTICLES:WP1` (records), `PARTICLES:WP2` (fields) → `WATERS:WP38` and `WP40`; games; later `RIVERS`, `PUDDLES` and the racer | C02, C06, C07, C08, [PARTICLES](PARTICLES/DESIGN.md#kinds-and-births) |
+| **Particle budget**: one quality knob for a scene, from none to full. A lower budget draws a subset of the particles drawn at full and moves no birth; at none no pass is recorded; changing it creates nothing | `PARTICLES:WP2` → the governor, `WATERS`' Thrown water setting, games | C04, [PARTICLES](PARTICLES/DESIGN.md#the-budget) |
+| **Radiance at a hit** | `RAY-TRACING:WP8` → `WATERS:WP39` | [Interfaces (track 5)](#interfaces-track-5) |
+
+<a id="later-track-11"></a>
+
+### Later (track 11)
+
+Waiting, each with the module that will own it:
+
+| Piece | Owner when it is planned |
+|---|---|
+| Rain falling in the air and its splashes | `PUDDLES`, as a kind and births on `PARTICLES`, with a seam to `CLOUDS` ([decision 27](#owner-decisions)) |
+| The spray at a waterfall's foot moved onto `PARTICLES`, and mist drifting off a fall | `RIVERS` for the foot; the mist is the weather's ([decision 24](#owner-decisions)) |
+| Dust, sparks and tyre or skid spray | The racer's plan, on `PARTICLES` |
+| Reeds parted by a hull, as an airboat does | `VEGETATION`, reading water's body records |
+| Particles that react after birth: bouncing, pushed by a hull, following a current | `PARTICLES`, as a stepped pool beside its own |
+| Decals, trails and ribbons, the rest of V5 Effects | `PARTICLES` |
+| Bubbles under water and drops on a lens that has surfaced | `WATERS`, on `PARTICLES` |
+| Lamps that light spray, and lamps that light what a reflected ray hits | `PARTICLES` and `RAY-TRACING` |
+| Full materials at a reflected hit | `RAY-TRACING`, if the flat-coloured hit fails off screen |
+| Reflections by ray on glossy props and ground, and global illumination | `RAY-TRACING`, when a scene has something to show them |
+| Shelter behind buildings and harbour walls, lamps under water, many waters in one large map | `WATERS`, when a scene has them |
+
 ## Owner decisions
 
 Nothing below is decided by this plan.
@@ -4136,7 +4277,9 @@ For [water as one system](#water-as-one-system), each recorded as an assumption 
     as the plan's assumptions say: surf from wave theory and not from a baked simulation, with no spray;
     mirrors for two water levels in a view, through a new module, `SCENE-VIEWS`; and under water with the
     Sun's net of light, shafts and a picture that darkens with depth by a quarter of the light lost, and
-    with no drops on the lens, particles or bubbles.
+    with no drops on the lens, particles or bubbles. On 12 December 2026 the owner asked for spray and
+    ray-traced reflections ([decisions 81 to 84](#owner-decisions-track-11)); drops on the lens and bubbles
+    stay unplanned.
 
 For [the atmosphere as a whole](#the-atmosphere-as-a-whole), each recorded as an assumption in
 [CLOUDS' plan](CLOUDS/PLAN.md#open-for-the-human) or [ATMOSPHERE's](ATMOSPHERE/PLAN.md#open-for-the-owner):
@@ -4152,13 +4295,18 @@ For `SCENE-VIEWS`, each recorded as an assumption in [its plan](SCENE-VIEWS/PLAN
 
 22. **What a reflection leaves out.** No sky, water, clouds or fog of its own, nothing below a least size,
     and Sun shadows from one cascade. Each is a cost the owner can choose to pay.
-23. **No ray-traced reflection.** Reflections are rasterised on every device, the Mac included.
+23. **Ray-traced reflection on water: reversed by the owner on 12 December 2026.** It read "No ray-traced
+    reflection. Reflections are rasterised on every device, the Mac included." The owner: "Ray-traced
+    reflections on water: yes, try them, under the same quality-settings rule." A view of `SCENE-VIEWS` is
+    still rasterised, and where rays run water draws no mirror view ([decision 82](#owner-decisions-track-11)).
 
 For `RIVERS`, each recorded as an assumption in [its plan](RIVERS/PLAN.md#open-for-the-human):
 
 24. **No mist at a waterfall.** A fall has its sheet, its plunge, its foam and its rings, and nothing that
     drifts off it or hangs in the air. From 27 November 2026 a heavy fall also has spray at its foot, thrown up
     where the water lands and falling back within half the fall's height, which the fall draws itself.
+    From 12 December 2026 particles have an owner, `PARTICLES`; whether the fall's foot moves to it is for
+    `RIVERS`' next plan, and nothing of `RIVERS` changes until then.
     Mist is a medium in the air, which is the weather's through `ATMOSPHERE`'s view volume, so it needs a seam
     with `CLOUDS` after its WP14. The owner can ask for it; the fall record already carries what it needs.
 25. **A river that answers its lake.** Raising a lake swells its outlet, by the outlet's own sill, at once along
@@ -4172,6 +4320,8 @@ For `PUDDLES`, each recorded as an assumption in [its plan](PUDDLES/PLAN.md#open
 27. **No rain in the air.** Rain is seen by what it does to the ground and the water: no streaks, splashes,
     drops on the lens or sound. Those need an owner for particles and a seam with the weather, which `CLOUDS`
     does not plan. The owner can ask for it; the rain record and the exposure field hold what it would read.
+    From 12 December 2026 particles have an owner, `PARTICLES`, so rain in the air would be a kind and a
+    source of births planned in `PUDDLES` on that module. It is still not planned.
 28. **Rain and drying are the game's two rates**, uniform over a scene, falling straight, and tied to neither
     the clouds nor the Sun.
 29. **Puddles only where a game marks ground for them.** Elsewhere ground wets and shines and holds no puddle.
@@ -4182,9 +4332,14 @@ For [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), each recorded a
 [RAY-TRACING's plan](RAY-TRACING/PLAN.md#open-for-the-human) or
 [MESH-SHADING's](MESH-SHADING/PLAN.md#open-for-the-human):
 
-31. **What rays are spent on.** Shadows from the Sun and lamps, soft Sun shadows and ambient occlusion.
-    Reflections by ray and global illumination are not planned; decision 23 stands. The owner can ask for
-    either, as a later plan on the same structure.
+31. **What rays are spent on.** Shadows from the Sun and lamps, soft Sun shadows and ambient occlusion, and
+    from 12 December 2026 reflections on water, which the owner asked for: "Ray-traced reflections on water:
+    yes, try them". `RAY-TRACING` WP8 shades what a reflected ray hits. Global illumination is not planned.
+    The owner can ask for it, as a later plan on the same structure.
+    [The hardware-native decision](../design/decisions/HARDWARE-NATIVE-ENGINE.md)'s line "Ray query serves
+    shadows and ambient occlusion. Reflections by ray, GI and the rest [...] stay after V1 and unplanned" is
+    amended by the same words, and `RAY-TRACING` WP8 writes the amendment there. Its readiness constraints
+    were written for a bindless material table at a hit, which WP8 does not use.
 32. **What the mesh stages draw.** Cooked placements. Whether the exit scene's 10,000 entities follow is
     decided by the next plan from `MESH-SHADING` WP3's record. The owner can ask for them now.
 33. **Nothing in track 5 is a default.** No ray effect and no mesh-stage path is on by default on any
@@ -4383,6 +4538,25 @@ For [track 10](#track-10-game-ai):
 80. **More names**: step view, routine value, held body, steering answer, game speed, day clock, pace scale,
     line bias and a gate's leaf, all proposed in [the glossary](GLOSSARY.md). **The vision and scope
     document** does not carry the third round. Adding it is the owner's page.
+
+<a id="owner-decisions-track-11"></a>
+
+For [track 11](#track-11-water-to-the-bar-of-grand-theft-auto-vi), each recorded as an assumption in
+[PARTICLES' plan](PARTICLES/PLAN.md#open-for-the-user), [RAY-TRACING's](RAY-TRACING/PLAN.md#open-for-the-human)
+or [WATERS'](WATERS/PLAN.md#open-for-the-human):
+
+81. **Particles are a module of their own**, and a particle never reacts after it is born: it flies, slows,
+    goes with the wind and ends. That keeps spray cheap and still when time is held. The owner can ask for
+    particles that bounce or follow a current, as a later plan beside it.
+82. **Where reflection by ray sits.** On the Apple recipe only, as the top levels of water's Reflections
+    setting, in Ultra and not in High, with no mirror view drawn where rays run. Making it a default on
+    this Mac, or anywhere, is the owner's choice from `WATERS` WP39's record.
+83. **What a reflection off screen shows.** One flat colour for each object, lit by the right Sun, shadow
+    and sky, with no texture, and no light from lamps. Water shows the real picture for whatever is also on
+    screen. The owner can ask for full materials in reflections, at a higher cost.
+84. **The present crest spray** is replaced by particles only if they look at least as good in the Gale.
+85. **More names**: particle kind, particle birth, birth field, particle budget, radiance at a hit,
+    reflection colour and reflection by ray, all proposed in [the glossary](GLOSSARY.md).
 
 For [track 3](#track-3-2d-and-online-play):
 
@@ -5048,3 +5222,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-10 SHOWCASE WP15 unblocked from `needs_dependency`: three sessions tuned the game and stopped on deliveries it only composes. TERRAIN gains WP3 (a riffle that breaks white by its bed, and bank and cliff materials, as a new valley root), FOREST-ASSETS gains WP7 (the ground kit of materials and cover forms) and WP8 (close crowns for the climb), and VEGETATION gains WP4 (a continuous forest floor derived round the eye). WP15 depends on TERRAIN WP3, VEGETATION WP4 and FOREST-ASSETS WP8. No interface changed: RIVERS' breaking band and solver, the C05 valley binding's shape and the plant family format stay as they are. No building work package or item was touched.
 - 2026-12-10 The owner approved the game AI design of [track 10](#track-10-game-ai), recorded as "Fold in, then unpark". The work packages of NAVIGATION, NPC and ANIMATION that waited for it are Not Started in each plan's order. NAVIGATION WP6 and NPC WP7 and WP9 stay parked until a game or scene asks, and FAUNA WP3 and FOREST-ASSETS WP6 stay parked until a planner reopens them. No design, item or dependency changed.
 - 2026-12-11 Owner, as the lead gave it: "Yes, plan it", of a shared build cache per module. `GATE-TIME` gains WP34, first in its queue, and [ruling 17 of track 6](#seam-rulings-for-track-6): a builder's `target` is a link to its module's bounded cache, one checkout owns it at a time, and a takeover keeps only third-party output, because Cargo 1.100 ran one checkout's binaries for another when two shared a target directory. No other module's work package, item or dependency changed.
+- 2026-12-12 Added [track 11](#track-11-water-to-the-bar-of-grand-theft-auto-vi) from the owner's three decisions on water of that day, after `WATERS`' design review found they stopped at that module's edge. One new module, `PARTICLES`, row 51. Owner decisions 23 and 31 are reversed in the owner's words, with the matching `SCENE-VIEWS` assumption. `RAY-TRACING` gains WP8, the radiance at a hit, ahead of its WP6, with rulings 14 and 15 of track 5. `WATERS` WP38 and WP39 get items and a new WP40 takes spray off breaking waves. Decisions 81 to 85. No building work package or item changed, and no item of `WATERS` WP36, WP37 or WP11 or of `RAY-TRACING` WP6.

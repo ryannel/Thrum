@@ -9,10 +9,10 @@
 - Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
 - Assumption: the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
 - Assumption: water quality is four presets, Low to Ultra, over seven settings. High is today's water and the default; this Mac's default is the owner's choice from WP37's record. [Quality settings](DESIGN.md#quality-settings-and-presets-wp36)
-- Assumption: particles belong to a new engine module, and water gives it causes. WP38 waits for a planner of the whole project. [Thrown water](DESIGN.md#thrown-water-spray-and-splashes-wp38)
-- Assumption: reflection by ray runs on the Apple recipe only, with `RAY-TRACING` shading the hit. WP39 waits for that. [Reflection by ray](DESIGN.md#reflection-by-ray-wp39)
+- Assumption: spray and splashes are drawn by a new module, `PARTICLES`. Spray off breaking waves (WP40) replaces the present crest spray only if it looks at least as good. [Thrown water](DESIGN.md#thrown-water-spray-and-splashes-wp38)
+- Assumption: reflection by ray runs on the Apple recipe only, in Ultra and not in High, and a default is the owner's choice. Off screen it shows flat-coloured stand-ins. [Reflection by ray](DESIGN.md#reflection-by-ray-wp39)
 - Assumption: shelter behind buildings, lamps under water and many waters in one large map are not planned here. [The bar](DESIGN.md#the-bar-of-12-december-2026-grand-theft-auto-vi)
-- Assumption: WP11's one panel sitting follows WP36 and WP37 and runs at the default preset.
+- Assumption: WP11's one panel sitting follows WP36 and WP37 and runs at the default preset. WP38, WP40 and WP39 follow it.
 - Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
 - Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
 
@@ -143,8 +143,8 @@ WP35 follows the accepted treatment on Apple.
 
 ## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
 
-High prepares what the water prepares today, so no exact baseline moves. Level values are yours, by
-measurement and by eye. Keep WP36.3's recordings: WP37 is judged beside them.
+High prepares what the water prepares today. Level values are yours, by measurement and by eye. Keep
+WP36.3's recordings: WP37 and WP40 are judged beside them.
 [Design](DESIGN.md#quality-settings-and-presets-wp36)
 
 ## WP37 Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record
@@ -156,14 +156,26 @@ for no quiet machine. [Measured account](DESIGN.md#speed-at-each-preset-wp37)
 
 After WP36 and WP37 land, confirm .2's and .8's views on that revision before the sitting.
 
-1. Confirm .1’s prerequisites. Re-establish .1, .3–.5 and .9–.10 from the [indexed proofs](../../../.orchestrate/evidence/WATERS/WP11-handoff.md)
-   where their inputs still match. Record parked Gale work in the ledger.
-2. After WP34 lands, inspect .2’s MetalFX matrix and .8’s whole island. Merge any resulting visual changes
-   and confirm affected views on the final merged revision.
-3. With the other items satisfied, pin that revision for .6. The lead builds and cooks, then runs both capture-off
-   recipes together through `scripts/panel_sitting.py`. Export and investigate after the quiet window,
-   then attach the device result to the ledger for the measured revision.
+1. Re-establish .1, .3–.5 and .9–.10 from the [indexed proofs](../../../.orchestrate/evidence/WATERS/WP11-handoff.md)
+   where their inputs still match, and confirm .2's and .8's views on the final merged revision.
+2. Pin that revision for .6. The lead builds and cooks, runs both capture-off recipes together through
+   `scripts/panel_sitting.py`, then attaches the device result to the ledger.
    [Sitting procedure](../../../.orchestrate/evidence/WATERS/WP11/attended-run.md)
+
+## WP38 A hull throws spray from its bow and a rooster tail behind it, and what drops in raises a splash
+
+Causes are WP6's body reaction and impulse records. `thrum-water` takes
+`thrum-particles` for its types ([ruling 1](../ARCHITECTURE.md#seam-rulings-for-track-11)).
+[Design](DESIGN.md#thrown-water-spray-and-splashes-wp38)
+
+## WP40 Breaking crests and the breaker on the beach throw spray that the wind carries, drawn as particles in place of the crest spray pass
+
+Remove the crest spray pass only if WP40.2's second point passes; otherwise keep it and end `BLOCKED` with
+the paired views. [Design](DESIGN.md#thrown-water-spray-and-splashes-wp38)
+
+## WP39 On a Mac that traces rays, water reflects the scene by ray: rough water carries a broken image of its bank, and water at any level reflects what the camera cannot see
+
+Set the levels' extents from `RAY-TRACING` WP8's cost record. [Design](DESIGN.md#reflection-by-ray-wp39)
 
 ## WP35 The finished racer Gale holds up under MetalFX from the chase camera and from 40 m
 
@@ -173,7 +185,3 @@ WP35.2 takes the low-Sun craft sequence from WP11.7. [Prior Apple views](../../.
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
 Parked. For a later revisit, resume at `4643da8d1450` on `build/waters`. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)
-
-## WP38 A hull throws spray from its bow and a rooster tail behind it, breaking crests throw spray the wind carries, and what drops in raises a splash
-
-## WP39 On a Mac that traces rays, water reflects the scene by ray: rough water carries a broken image of its bank, and water at any level reflects what the camera cannot see

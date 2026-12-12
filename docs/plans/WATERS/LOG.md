@@ -2857,3 +2857,6 @@
   sitting measures the final assembly. Particles go to a new engine module with water giving causes (WP38), and
   reflection by ray has `RAY-TRACING` shading the hit (WP39). Both wait for a planner of the whole project. The
   "hull spray stays parked" assumption is answered. [Design](DESIGN.md#the-bar-of-12-december-2026-grand-theft-auto-vi)
+- 2026-12-12 Design review of that plan, Must Fix 1: the module list still refused reflections by ray and named no particle owner. [Review](../../../.orchestrate/evidence/WATERS/design-review.md)
+- 2026-12-12 User, as the lead's task gives it: "(2) Spray, splashes and other particles: the planner decides where they fit in the engine, including a new module if that is best."
+- 2026-12-12 Plan, by a planner of the whole project: particles are a new module, `PARTICLES`, and `RAY-TRACING` WP8 gives the radiance at a hit ([track 11](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi)). WP38 is hull spray and splashes, a new WP40 is spray off breaking waves in place of the crest spray pass, and WP39 is reflection by ray; all three have items and follow WP11. Water takes the screen's colour for a hit that is on screen, and draws no mirror view where rays run. No Done work package and no item of WP36, WP37 or WP11 changed.

@@ -1395,10 +1395,79 @@ Proposed: the planner chose the four names.
 ### Thrown water
 
 Water that leaves the surface as spray or a splash and falls back: a hull's bow spray and rooster tail, spray
-from a breaking crest, the splash of something dropped in. `WATERS` states its causes and a particle owner
+from a breaking crest, the splash of something dropped in. `WATERS` states its causes and `PARTICLES`
 draws it. Defined in [the water design](WATERS/DESIGN.md#thrown-water-spray-and-splashes-wp38).
 
 - **Source** — coined for the water design; the field says spray and splash for its kinds.
 
 Proposed: the planner chose the name.
 
+### Particle kind
+
+The data that says how one sort of particle moves, looks and takes light, with the most of it alive at once:
+water's drops and its mist are two kinds. The module whose look it is declares it when a scene is prepared.
+Defined in [the particles design](PARTICLES/DESIGN.md#kinds-and-births).
+
+- **Source** — coined; engines say emitter or effect for a kind together with its source, which are apart here.
+
+Proposed: the planner chose the name.
+
+### Particle birth
+
+One record that says this many particles of a kind leave this place with this velocity on this tick, for a
+stable cause ID. A module or a game posts births with the tick, and a particle's whole life follows from its
+birth. Not a [cause](#thrown-water), which is what the owning module knows before it makes births. Defined in
+[the particles design](PARTICLES/DESIGN.md#kinds-and-births).
+
+- **Source** — the field's term (spawn, birth).
+
+Proposed: the planner chose the name.
+
+### Birth field
+
+Particle births held as a texture on the GPU, with its mapping to the world: a rate and a velocity at each
+texel. The provider writes it and `PARTICLES` samples it there, with nothing read back. Defined in
+[the particles design](PARTICLES/DESIGN.md#kinds-and-births).
+
+- **Source** — coined, after the water's foam births.
+
+Proposed: the planner chose the name.
+
+### Particle budget
+
+The [quality setting](#quality-setting) of `PARTICLES`: how many of a scene's particles are drawn, from none to
+full. A lower budget draws a subset of the same particles and moves no birth. Defined in
+[the particles design](PARTICLES/DESIGN.md#the-budget).
+
+- **Source** — the field's term.
+
+Proposed: the planner chose the name.
+
+### Radiance at a hit
+
+What a ray sent by a module's own pass sees: whether it hit, how far, and the light leaving the hit toward the
+ray's origin. `RAY-TRACING` provides it and water's reflection by ray calls it. Defined in
+[the ray tracing design](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8).
+
+- **Source** — the field's terms (radiance; hit shading, hit lighting).
+
+Proposed: the planner chose the name.
+
+### Reflection colour
+
+The one linear colour a ray instance gives to stand for its material where a ray hits it, in place of its
+textures. Defined in [the ray tracing design](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8).
+
+- **Source** — coined; Unreal's surface cache holds the like for a whole card.
+
+Proposed: the planner chose the name.
+
+### Reflection by ray
+
+Water's reflection of the scene found by tracing a ray from each water pixel, on a device that traces rays:
+the upper levels of water's Reflections setting. Called ray-traced reflection in the field. Defined in
+[the water design](WATERS/DESIGN.md#reflection-by-ray-wp39).
+
+- **Source** — the field's term is ray-traced reflection; the short form follows this plan's "by ray".
+
+Proposed: the planner chose the name.

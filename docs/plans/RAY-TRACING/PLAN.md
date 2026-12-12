@@ -1,7 +1,7 @@
 # RAY-TRACING plan
 
-Ray-traced shadows and ambient occlusion on the Mac, through wgpu's ray queries, with the portable methods as
-fallback and reference. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
+Ray-traced shadows and ambient occlusion on the Mac, and the lit colour a reflected ray sees, through wgpu's
+ray queries, with the portable methods as fallback and reference. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
 [log](LOG.md) · [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac)
 
 Before any work package, read [Proof](DESIGN.md#proof), [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff),
@@ -12,7 +12,8 @@ that work on this Mac.
 
 ## Open for the human
 
-- Assumption: "ray tracing" is planned as shadows from the Sun and from lamps, soft Sun shadows and ambient occlusion. Reflections by ray and global illumination are not planned. Both must shade what a ray hits, the valley has nothing mirror-like, and the water mirror that reflections would replace is not built yet. Each would be a later plan on the structure built here.
+- Assumption: "ray tracing" is planned as shadows from the Sun and from lamps, soft Sun shadows, ambient occlusion and, from 12 December 2026, what a reflected ray sees, which water uses for its reflections. Global illumination is not planned. Reflections on glossy props and ground are not planned either: the valley has nothing mirror-like.
+- Assumption: what a reflected ray hits off screen shows in one flat colour for each object, rightly lit and shadowed, with no texture and no lamp light. Water shows the real picture for whatever is also on screen. Full materials would be a later, costlier level.
 - Assumption: nothing here is on the road to the V1 exit, and no piece earns a place on it. Every effect is off unless a scene asks, the exit's three rows are not touched, and the last work package waits for `SHOWCASE` WP8.
 - Assumption: nothing ray-traced is on by default, on this Mac or any other. A person turns it on with one launch setting, and on a machine that cannot trace rays the same launch draws shadow maps and says why. That setting gives traced, soft Sun shadows; lamp shadows and traced ambient occlusion are separate settings. The last work package records how the valley looks as that setting launches it on this Mac, and with every effect on, and what it costs beside shadow maps, timed while other builders work, and claims no measured win. The other choice is to make traced Sun shadows the default on this Mac, in the showcase too. That changes the V1 exit and needs the measured win.
 - Assumption: ray effects exist only on the Apple tile recipe, so the one setting also moves a launch that names no recipe from the portable recipe, today's default, to Apple tile, on a Mac that traces rays and supports that recipe. The portable recipe stays the reference on this Mac: a launch that names it draws shadow maps with the setting on, and reports why.
@@ -49,6 +50,13 @@ Built before WP5. In `crates/thrum-render/tests/ray_structure_lifecycle_gpu.rs`,
 put a macOS condition on that import. `TEST-SUPPORT`'s `whole-file-gpu-gate` rule refuses an OS condition on
 the module as a whole. `v1-game`'s dev-dependency that turns the feature on is `GAME-SPLIT`'s and stays.
 [The log](LOG.md) has the cause.
+
+## WP8 A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky
+
+Built before WP6, which waits for a sitting, and needs nothing of its opt-in. `view.wgsl` in `thrum-render`'s
+`synthetic/raytrace` is the traced view this one stands beside. [Rulings 14 and 15](../ARCHITECTURE.md#seam-rulings-for-track-5)
+say what changes in `contribution.rs` and `thrum-asset-gpu`'s `ray_mesh.rs`. Take WP8.1's record first: `WATERS`
+WP39, the first caller, plans its extent from it. [Design](DESIGN.md#radiance-at-a-hit-wp8)
 
 ## WP5 Props and terrain are grounded: sky light is dimmed in creases and where things stand close together
 

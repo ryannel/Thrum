@@ -267,14 +267,13 @@
   contact can be much darker when traced, from an occluder outside the frame or a lamp's shadow. The capture's
   report and the frame's pass names prove the replacement, and WP5's lists judge the contact.
   [The design](DESIGN.md#selection-fallback-and-the-opt-in) says the same. No Done work package changed.
-- 2026-12-09 WP6 checkpoint on `e2df3ab888`. Verified WP6.6 (`ray_quality_knobs_gpu` on Metal: all 7 ray knobs,
-  selective history invalidation, zero play allocations), WP6.1 (`tests/fixtures/ray-tracing/opt-in-record.json`,
-  8 paired + 4 extra capture-off runs on Apple M3 Max 30-core GPU, passing `scripts/ray_tracing_cost.py check`),
-  WP6.3 and WP6.4 (shared T2 capture session, native-size crops, rest diffs, and verified replacement of all 5
-  screen-space occlusion passes), WP6.7 (`docs/RAY-TRACING.md`), and WP6.8 (`docs/design/maturity.json`).
-  WP6.5 (attended built-in-panel presented-interval sitting) and WP6.2 (`scripts/ray_tracing_proof.py launch`,
-  whose AppKit/CoreGraphics `virtual-display` helper stalled in `CGSDisplayInitialize`/`CGSScoreboard` while the
-  session's display was unavailable) remain open and require the unlocked/awake Mac display sitting.
+- 2026-12-09 WP6 checkpoint on `e2df3ab888`. WP6.1, WP6.3, WP6.4, WP6.6, WP6.7 and WP6.8 verified on Apple
+  M3 Max Metal. WP6.5 and WP6.2 remain open: both need the awake built-in display.
   [WP6.1 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md) ·
   [WP6.3 & WP6.4 captures](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md) ·
   [WP6.6 log](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.6-knobs.log).
+- 2026-12-12 User, as the lead's task gives it: "Ray-traced reflections on water: yes, try them, under the same quality-settings rule." This reverses decisions 23 and 31 of the module list.
+- 2026-12-12 Plan: WP8 added before WP6, the radiance at a hit. A hit is shaded from one reflection colour for
+  its instance and its triangle's normal, lit by this frame's Sun with a shadow ray and by the sky; water
+  (`WATERS` WP39) sends the rays and takes the screen's colour where the hit is on screen. Rulings 14 and 15 of
+  track 5. No Done work package and no item of WP6 changed. [Design](DESIGN.md#radiance-at-a-hit-wp8)

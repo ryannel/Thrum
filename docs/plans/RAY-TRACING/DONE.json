@@ -599,6 +599,63 @@
       ]
     },
     {
+      "id": "WP8",
+      "name": "A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The world a shipped game's ray-traced reflection shows on its default setting, as Unreal's Lumen reflections do from their surface cache: recognisably the same scene under the same Sun, shadow and sky, with flat surface colour in place of texture, and nothing black, missing, leaking or a frame late.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "The cost of the radiance at a hit is on record before it is tuned: in the populated valley on the Apple tile recipe, capture off, a ray for every pixel at 1280\u00d7720 and at half that extent, with the hit's Sun shadow traced and without, each beside the same frame with no such rays, as the design's two figures (the timed-pass span and frame CPU time) and the tracing pass by name, with the machine's load. Each tripwire of the design's cost account that the record trips has its investigation beside it. No figure in the record decides this item.",
+          "check": "python3 scripts/ray_tracing_cost.py radiance",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "Rays whose answer is plain from how the scene was built come back right on Metal. A ray through the middle of a panel reports a hit at the panel's distance, and one that passes it by more than its size reports a miss with no light. A red panel facing the Sun returns light whose red channel is the largest; the same panel with a wall between it and the Sun returns less light than in the Sun and more than none; with the Sun below the horizon it returns the sky's light alone. A moving entity is hit at the pose the frame draws. An edited mesh is hit, in the frame the edit shows, where its new triangles are and with its new colour. An instance that clears the reflected bit is not hit. Guard: Metal cases in `thrum-render`. Only a device traces a ray.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-render --features creation-counters --test ray_hit_radiance_gpu",
+          "ask": "Each needs a yes. 1. Is there one function for the radiance at a hit, which every caller composes, and does it take the Sun, the Sun-path optical depth, the sky's diffuse light and the air from the scene's own lent products, with no sky, exposure or shade of its own? 2. Does a hit read only its instance's reflection colour and its triangle's normal, with no texture or material hook? 3. Is the hit table rebuilt from the same set of instances as the scene structure in the same frame?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "The radiance at a hit is a request a scene's contribution makes. A scene in which none asks creates no hit table, pipeline or shader text for it and draws the bytes it drew before this work package, on a device that enabled ray queries too. A scene on `Maps` that asks is given it with no other ray effect. Where the device did not enable ray queries, where the recipe is portable, and where a contribution lacks candidate preparation, the request resolves to off, the asking contribution is prepared without it and still draws, and the report gives what was asked, what it resolved to and which of the three reasons applies. A replaced device rebuilds the table before its first ready frame. Guard: Metal cases in `thrum-render`, with the unmet cases forced through the registry.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-render --features creation-counters --test ray_hit_radiance_selection_gpu",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "In the populated valley, the traced reflection view shows the same valley as the drawn frame under the same light, in flat colours: every ridge, prop and mover is there and where the frame draws it, lit and shadowed by this frame's Sun, tinted by the sky in shade and hazed with distance. Record: paired `fixed` stills of the drawn frame and the traced reflection view at the noon, low-Sun and dusk stops, whole and as native-size crops at a prop's base, a ridge's shadow edge and the far ridge; one `realtime` sequence of the view with movers crossing.",
+          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, is the traced reflection view recognisably the same valley under the same light as the drawn frame beside it, as a shipped game's ray-traced reflection of a scene is? Say what gives it away where it is not. 2. Is every ridge, prop and balloon of the drawn frame present, with none missing, doubled or misplaced? 3. Do Sun-lit faces and shadowed faces fall where they do in the drawn frame, with a ridge's shadow and a prop's own shadow in the same places? 4. Is shade tinted by the sky and never black, and is the far ridge hazed as it is in the drawn frame? 5. On the far ridge at low Sun, is there no speckle of false shadow and no light leaking through a ridge? 6. At dusk, is the view dimmer in step with the drawn frame, with no surface lit by a Sun that has set? 7. In the sequence, is each mover where the drawn frame has it, with no frame of lag and no flicker?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "The public documentation says how a contribution asks for the radiance at a hit and calls it, what a hit is shaded with and what it leaves out (textures, lamps, a second bounce), how an instance gives its reflection colour and clears the reflected bit, and what the request resolves to where rays cannot run. The maturity ledger has a row for the radiance at a hit with implementation, correctness, visuals and device kept apart, recorded as run on this Mac and not a default. The hardware-native decision's record of 17 November 2026 gains a dated amendment in the owner's words of 12 December 2026: ray queries on the Apple tile recipe also serve reflections on water, shaded from a reflection colour and with no bindless material table, and its readiness constraints stay for work that shades a hit with its full material.",
+          "check": "sh -c 'grep -qi \"radiance at a hit\" docs/RAY-TRACING.md && grep -qi \"reflection colour\" docs/RAY-TRACING.md && grep -qi \"radiance at a hit\" docs/design/maturity.json && grep -q \"12 December 2026\" docs/design/decisions/HARDWARE-NATIVE-ENGINE.md'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps",
       "status": "blocked",

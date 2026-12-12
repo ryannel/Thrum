@@ -1,0 +1,112 @@
+{
+  "module": "PARTICLES",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "A fountain throws lit drops and mist that arc, drift with the wind and fall back, on the Mac and in Chrome, and the picture holds still when time is held",
+      "status": "not_started",
+      "depends_on": [
+        "EFFECT-GRAPH:WP3",
+        "ATMOSPHERE:WP5",
+        "APPLE-PRESENTATION:WP3"
+      ],
+      "quality_bar": "Thrown water as shipped high-end games show it: the spray Grand Theft Auto VI's speedboats and airboats throw in its trailers, and Sea of Thieves' bow spray seen from the deck. Drops and mist read as lit water in the air, never as white sprites.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "A particle's place is a function of its birth record and its age alone. With no drag it follows the parabola its birth velocity and gravity give; with drag its velocity approaches the wind's; past its lifetime, or below the level its birth names, it is absent. A particle's draw from its birth's spreads depends only on the cause ID, the tick and its index, so two runs that post the same births at different frame rates hold the same particles. Births beyond a kind's capacity are refused and counted, and the births already held are kept. Guard: CPU tests in `thrum-particles`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-particles --test it -E 'test(/^motion::/) | test(/^births::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "On Metal, in a scene with one kind and a steady source: two frames submitted at one tick, alpha and camera are equal byte for byte, and so are two taken while time is held; a discarded frame commits no birth; a replaced device starts with no particle and creates its pipelines before its first ready frame; a capture leaves the births as they were. A scene that declares no kind creates no particle pass, pipeline or resource and draws the bytes it drew before this work package. Guard: Metal cases in `thrum-particles`. Only a device shows what a submitted frame holds and what was created.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-particles --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^gpu_time::/) | test(/^gpu_absent::/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Is every particle's place computed from its birth record and the frame's display time, with no particle state written from one frame or tick to the next? 2. Does the pass take its Sun, sky light, Sun visibility and air from `ATMOSPHERE`'s lent products and the scene's own, with no sky, exposure or shadow of its own? 3. Does `thrum-particles` depend on no module that uses it?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "On the Apple recipe with MetalFX and on the portable recipe with TAAU, the fountain reads as water thrown into the air: drops arc and fall back, mist hangs and drifts, both follow the wind, and both take the light of the place they are in. Record: T2 `realtime` sequences of the fountain at noon, at low Sun from in front and from behind, and at dusk, in calm and with the wind raised under way, with a slow orbit; one sequence in which time is held and released; `fixed` stills at native size where the spray meets the ground and crosses the wall's shadow.",
+          "inspect": "Watch each sequence at 1x and native size, as a player would, before opening any still. 1. Seen whole, would this pass as spray in a shipped high-end game, as a speedboat's does in Grand Theft Auto VI's trailers? Say what gives it away where it would not. 2. Do drops leave fast, arc, and fall back, and does the arc lengthen when the launch speed is raised? 3. When the wind is raised, does the mist lean and drift downwind while the heavy drops are carried less? 4. Is spray in the wall's shadow darker than spray in the Sun beside it, and does spray against a low Sun behind it glow at its edges? 5. At dusk, is the spray the colour of the sky's light and not white? 6. Where spray meets the ground or passes behind the wall, is there no hard line and no spray drawn in front of what hides it? 7. In motion on both recipes, is there no shimmer, ghost or smear behind the spray as the camera orbits? 8. While time is held, is the picture still, and does it carry on unbroken when released?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.4",
+          "statement": "In hardware Chrome the fountain reads as the same spray. Record: T2 `realtime` sequences at noon and at low Sun with the wind raised under way, and one hold.",
+          "inspect": "Watch each sequence at 1x. 1. Seen whole, would this pass as spray in a shipped high-end game? 2. Do drops arc and fall and mist drift with the wind, as on the Mac? 3. Is spray in shadow darker than spray in the Sun, with no hard line at the ground? 4. Is there no shimmer, ghost or smear in motion, and is a held picture still?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "Particles are born from a field on the GPU with nothing read back, a quality knob and the governor thin them without moving a birth, and what they cost is on record",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Thrown water as shipped high-end games show it: the spray Grand Theft Auto VI's speedboats and airboats throw in its trailers, and Sea of Thieves' bow spray seen from the deck. Drops and mist read as lit water in the air, never as white sprites. A lower budget is the same spray with less of it, as a shipped game's lower effects setting is.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "The particle budget sets which of a birth's particles are drawn by a fixed order among them: the particles kept at any budget are a subset of those kept at full, with the same places at every age. At none, nothing is kept. Guard: CPU tests in `thrum-particles`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-particles --test it -E 'test(/^budget::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "On Metal, a provider's birth field lit in one region gives particles born inside that region and none outside it, with the velocity the field states, on the tick the field was written, and the count of blocking reads stays zero. The budget is listed and set through the contribution seam's quality knobs by a caller that knows nothing of particles: changing it while the scene runs creates no pipeline and no resource, at none the frame records no particle pass, and under the governor it steps down from its set value and back and never above it. Guard: Metal cases in `thrum-particles`. Only a device shows where GPU-made births land and what a knob creates.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-particles --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^gpu_field::/) | test(/^gpu_budget::/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "On the Apple recipe with MetalFX, a line of spray born from a field and the fountain beside it hold up at every budget: less spray at a lower budget and nothing broken. Record: T2 `realtime` sequences of both at full, at each lower level the builder sets and at none, and one that steps the budget down and up under way; `fixed` stills at native size where spray crosses a silhouette.",
+          "inspect": "Watch each sequence at 1x and native size before opening any still. 1. Seen whole at full, would this pass as spray in a shipped high-end game? 2. Does spray from the field rise along the lit line and nowhere else, and move with the line when it moves? 3. At each lower budget, is it the same spray with less of it, with no patterned gaps, banding or blocky edges? 4. Where spray crosses a silhouette in front of it or behind it, is there no halo, bright or dark fringe or blocky edge at any budget? 5. When the budget changes under way, does the picture settle within a second with no flash?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "In hardware Chrome the field's spray and the budget behave as on the Mac: births land where the field says, and at none no particle pass is recorded.",
+          "check": "node scripts/check_particles_browser.mjs --case field-budget",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "At the showcase's extent on both of the Mac's recipes, capture off, the fountain and the field's line at capacity have a paired cost record at each budget: the whole frame's GPU span beside the same frame with no particles, the particle pass by name, and the share of the screen the spray covers. Each tripwire it trips has its investigation beside it. No figure in the record decides this item. The maturity ledger has a row for particles with implementation, correctness, visuals and device kept apart, and the public guide says how a module or a game declares a kind, posts births, lends a field and sets the budget, and that no particle is read by a game. Record: taken under the `gpu` lock while others build, with the load on the machine.",
+          "check": "sh -c 'python3 scripts/particles_cost.py check && grep -qi \"particle budget\" docs/sdk/particles.md && grep -qi \"birth\" docs/sdk/particles.md && grep -q \"particles\" docs/design/maturity.json'",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}
