@@ -426,3 +426,12 @@ loss after the present call. Times are relative to the measured arm's start.
   cases (all 16), `kept`, and the five WP11.3 arms. The build made one creation on host 37280. Profiles and
   UUID mapping entries did not grow. Not seen: the kept display across a system sleep, or across Screen
   Sharing. [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md)
+
+- 2026-12-12 WP11 builder, after the merge check failed. test_04's flake came from the rig: the leases'
+  ancestor chain ran above the test, so it is now kept up to the test process. Found and fixed: `kern.boottime`
+  drifted within the boot (`.559816` to `.636072`) and reset the count, so the boot is now named by
+  `kern.bootsessionuuid`; records keyed by the old boot time still count (case 17). By the lead's decision
+  (a deviation from WP11.2's "never wakes the display"), `kept` may wake a sleeping panel once with
+  `caffeinate -u -t 3` at its start. Part 4 waits for 60 s with no input and repeats an attempt only after a
+  logged outside wake, because someone at the Mac woke the panel in three runs. All three items pass again
+  on this boot's one creation. [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md)
