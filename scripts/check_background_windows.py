@@ -1301,6 +1301,8 @@ class Shared:
 
     def window_seen(self, dest, log):
         """(lease receipt, first submission, sample) once the outside observer sees the window in its area."""
+        if not (dest / "lease.json").exists():
+            return None
         lease = json.loads((dest / "lease.json").read_text())
         window = sockets.Log(dest / "window.jsonl").events("first_submission")
         if not window:
@@ -1314,10 +1316,11 @@ class Shared:
         rows = sockets.Log(dest / "window.jsonl")
         receipts = check_game(rows, window["pid"], settled=False)
         check_in_area(receipts + rows.events("first_submission"), screen, lease)
+        # A window the observer lists before AppKit has sized it (0x0) occupies no area yet.
         seen = [row for row in log.events("stack")
-                if any(win["pid"] == window["pid"] for win in row["windows"])]
-        assert seen and all(observed_in_area(row, window, lease) for row in seen
-                            if any(win["number"] == window["number"] for win in row["windows"])), dest
+                if any(win["pid"] == window["pid"] and win["number"] == window["number"]
+                       and win["bounds"]["Width"] and win["bounds"]["Height"] for win in row["windows"])]
+        assert seen and all(observed_in_area(row, window, lease) for row in seen), dest
         assert not any(row["front"] in (window["pid"], run_pid) for row in log.events("stack")), dest
         frames = sockets.Log(dest / "game.jsonl").events("frame")
         return frames
@@ -1458,9 +1461,7 @@ def shared(output, observer, program, stage):
     # leases then hold it awake for their lives only.
     result["panel_awake_at_start"] = json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]
     if not result["panel_awake_at_start"]:
-        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
-        wait(lambda: json.loads(subprocess.check_output([observer, "console"], text=True))["awake"],
-             "the panel's wake", seconds=10)
+        wake_panel(observer)
         initial = screens(observer)
         result["initial_screens"] = initial
     before = display_records()
@@ -1468,10 +1469,7 @@ def shared(output, observer, program, stage):
     log = sockets.Log(output / "workspace.jsonl")
     try:
         with process([observer, "lifetime", 1], log.path):
-            ready = await_observer(log)
-            persistent = {row["id"]: row for row in ready["displays"] if not row["temporary"]}
-            first = wait(lambda: log.events("stack"), "window server sample")[0]
-            original = {row["id"]: row["bounds"] for row in first["display_bounds"] if row["id"] in persistent}
+            await_observer(log)
             check.query("part 1")
             result["part1"] = check.part1()
             check.query("part 2")
@@ -1480,9 +1478,19 @@ def shared(output, observer, program, stage):
             result["part3"] = check.part3(log)
             check.query("part 4")
             result["part4"] = check.part4(log)
-            for row in log.events("stack"):
-                current = {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] in persistent}
-                assert current == original, (row, original)
+            # The owner's displays, as they stand whenever the shared display is online. A lease holds
+            # the panel awake; between leases a sleeping panel can leave the list, and macOS may list a
+            # placeholder with a new ID each time it sleeps, which is not one of the owner's displays.
+            shared_ids = {lease["display_id"] for lease in check.leases}
+            leased = [row for row in log.events("stack") if shared_ids & set(row["online"])]
+            assert leased, "no window-server sample while the shared display was online"
+            def owner_displays(row):
+                return {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] not in shared_ids}
+            original = owner_displays(leased[0])
+            for row in leased:
+                assert owner_displays(row) == original and row["main"] == leased[0]["main"], (row, original)
+            result["between_lease_display_sets"] = sorted({tuple(sorted(row["online"])) for row in log.events("stack")
+                                                           if not shared_ids & set(row["online"])})
             last_host = result["part4"]["after_host_kill"]["host_pid"]
             idle = background_launch._host_module().IDLE
             wait(lambda: not live_pid(last_host) and background_launch.host_status() is None,
@@ -1499,9 +1507,16 @@ def shared(output, observer, program, stage):
     after = screens(observer)
     shared_after = [row for row in after if row.get("shared")]
     assert len(shared_after) <= (1 if screen_sharing else 0), shared_after
-    for display, row in persistent.items():
-        match = next((entry for entry in after if entry["id"] == display), None)
-        assert match and all(match[key] == row[key] for key in ("frame", "scale", "builtin", "main")), (row, match)
+    # Once the last lease ends the panel may sleep again, and while it sleeps macOS can list a
+    # placeholder in its place that a short wake does not restore; an owner display that is listed must
+    # keep its bounds, and one that is not is recorded.
+    result["owner_displays_not_listed_after"] = sorted(set(original) - {row["id"] for row in after})
+    # AppKit frames are y-up from the main display's bottom; window-server bounds are y-down from its top.
+    main_height = next(row["frame"][3] for row in after if row["main"])
+    after_bounds = {row["id"]: [row["frame"][0], main_height - row["frame"][1] - row["frame"][3],
+                                row["frame"][2], row["frame"][3]] for row in after if row["id"] in original}
+    assert all(original[display] == bounds for display, bounds in after_bounds.items()), (after_bounds, original)
+    assert not [row for row in after if row["builtin"] and row["id"] not in original], (after, original)
     # One display UUID for every lease, the recorded one, with one profile and one mapping entry.
     uuids = {lease["uuid"] for lease in check.leases}
     displays = {lease["display_id"] for lease in check.leases}
@@ -1522,6 +1537,17 @@ def shared(output, observer, program, stage):
                   areas=len(background_launch._host_module().AREAS), after_screens=after,
                   persistent_bounds=original, pids={k: sorted(v) for k, v in check.pids.items()})
     return result
+
+
+def wake_panel(observer):
+    """A short wake, no hold (AGENTS.md): caffeinate -u, then cycle the display if that is not enough."""
+    awake = lambda: json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]
+    subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
+    if not awake():
+        subprocess.run(["/usr/bin/pmset", "displaysleepnow"], check=True)
+        time.sleep(3)
+        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
+    wait(awake, "the panel's wake", seconds=10)
 
 
 @contextmanager
