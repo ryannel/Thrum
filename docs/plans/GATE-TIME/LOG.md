@@ -645,3 +645,9 @@
   ten tests (`APPLE-TILE`); `long-tests` failed four runs in a row on `thrum-engine` `multiplayer,dev`
   (`dev_authority::host_setting_burst…`, `GAME-SDK`) and once on `thrum-matches` with an address in use
   (`MATCH-HOSTING`); merges also conflict in `docs/design/maturity.json`, which this module does not own.
+- 2026-12-12 Design review of WP36 to WP42: one Must Fix. A commit with its own pass entry answered from the
+  record, so the script's re-test of the last passing commit could never fail, and a machine change would be
+  blamed on the first code commit after it. Now a failing run leaves a failure record (WP40), and a run on
+  that commit or any ancestor really runs: everything from WP40, only what failed from WP42. WP40.1, WP41.1
+  (3) and WP42.1 restated.
+  [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-2026-12-12.md).

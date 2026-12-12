@@ -9,12 +9,13 @@ Work in the order below and preserve the engine behaviour each test asserts.
 - Assumption: a release point is the V1 exit's closing record or anything published. Every tier runs on one commit there. SHOWCASE's next replan adds the long tests to its closing work package.
 - Assumption: macOS keeps checking each new binary. The owner decides any change to the builders' Developer Tools permissions.
 - Assumption: the targeted merge rule covers script suites. A merge runs the suites that read its changed inputs. Main runs them all each hour.
-- Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main, as for any other missed edge.
+- Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main.
 - Assumption: the merge cache may keep one whole test build, about 14 GB, above the 30 GB free-space floor.
-- Assumption: a module's build cache is capped at 24 GiB and removed after 48 hours unused. WP34 records the measured working set, and the owner or lead may change either number.
+- Assumption: a module's build cache is capped at 24 GiB and removed after 48 hours unused. The owner or lead may change either number.
 - Assumption: the whole CPU workspace runs on main every four hours, not hourly. A test the merge selection missed can sit on main for about four and a half hours. The GPU check stays hourly.
 - Assumption: a check on main's tip judges only what differs from the nearest commit a check passed on. `workspace-tests` then finds a test that fails on main outside a merge's selection, not the next Ready for Review.
 - Assumption: a case a busy Mac stops twice in a main-branch check leaves the run unjudged. A real hang then waits for a quiet run.
+- Assumption: the pass record does not know the machine. After a macOS or tool update, the fault is found at the next commit that reaches a package.
 
 ## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -120,12 +121,12 @@ Work in the order below and preserve the engine behaviour each test asserts.
 
 ## WP36 A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict
 
-Build after `PLATFORM-RUNTIME-MAC` WP9, then WP37 to WP42 in order, each from its part of
-[the design](DESIGN.md#machine-time-for-the-checks).
+Build after `PLATFORM-RUNTIME-MAC` WP9, from [the design](DESIGN.md#machine-time-for-the-checks).
 
 ## WP37 A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it
 
 Reuse WP35's busy measure and fixture. If a case in WP37.2 was renamed, replay its replacement and say so.
+Ask the lead to hold builders for the quiet control.
 
 ## WP38 A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads
 
@@ -144,12 +145,10 @@ Tell the lead to fast-forward the main checkout when a settings line lands, here
 ## WP41 The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile
 
 The scheduler's environment may not name the orchestrate script: `scripts/test_gpu_tests_schedule.py` shows
-one way to find it. If a scheduled run cannot reach the `lock` command by any route, write the proposal in the log and
-end `BLOCKED` with the settings lines unchanged.
+one way to find it. If a scheduled run cannot reach the `lock` command, end `BLOCKED` with the settings lines unchanged.
 
 ## WP42 Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again
 
-Whether failure entries expire is yours.
 
 ## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
 

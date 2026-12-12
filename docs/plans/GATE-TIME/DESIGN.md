@@ -12,7 +12,7 @@ post-WP25 window opens. Revised 4 December after that window missed both bounds.
 [WP26](#wp26-overlap-the-workspace-test-build-and-test-execution) qualifies a change to the test runner
 before the post-WP26 window opens. The [7 December GPU-free merge decision](#gpu-free-merge-check) sets the next change to these tiers.
 Revised 11 December after the merge's check failed about two runs in five on a Mac loaded by compilers:
-[WP35](#thread-pools-and-retries-when-the-mac-has-more-work-than-processors) goes before WP34.
+[WP35](#thread-pools-and-retries-when-the-mac-has-more-work-than-processors) answers it.
 Revised 12 December for [the machine time the checks take](#machine-time-for-the-checks), which WP36 to WP42
 build after `PLATFORM-RUNTIME-MAC` WP9.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
@@ -1851,6 +1851,21 @@ command. Each takes what differs from its nearest passing ancestor and puts it t
 No main-branch check selects by package. The device cases and the long tests ran in no merge, and a selection
 there would need a second whole run to cover what it missed.
 
+**A failure is recorded too.** A pass entry says the commit passed on the machine as it was then. A macOS,
+Xcode or tool update can make a case fail on every commit, and the script finds that by running the command
+again on the last passing commit before it traces: a failure there ends the trace with no commit blamed. That
+commit has a pass entry, so the record alone would answer for it without running anything, and the first code
+commit after it would be blamed. So a run of the three commands that exits 1 records **the failure record**
+beside the pass record: the command and the commit. While a failure record is in force, a run of that command
+on its commit or on any ancestor of it takes nothing from the pass record. It runs everything the command runs
+today, whether or not the ancestor has an entry of its own, and exits by what it ran. A failure there leaves
+the ancestor's pass entry as it was. A run that exits 75 records nothing. A run on a commit that is neither
+the failing commit nor its ancestor ignores the record, so main's later tips are judged as above. The record
+stays in force at least until a later run of the command passes on its commit or on a descendant of it. A
+record can only make a run do real work. When records are dropped is the builder's, within that rule. A
+failing run on a builder's branch leaves one too, and whether to keep records for main's commits only is
+the builder's.
+
 **The schedule.** `gpu-tests` stays hourly: the owner's budget of 7 December is about two hours from merge to
 detection of a GPU-only regression, and nothing here widens it. `workspace-tests` moves to every four hours.
 It finds one kind of fault, a test the merge selection missed, and hourly runs spent 90 hours in the week
@@ -1867,7 +1882,8 @@ first and take the slot themselves, through the orchestrate script's `lock` comm
 and the two settings lines carry no lock. `./dev gpu-tests` holds it for its device pass. `./dev long-tests`
 takes it for one listed binary or one feature line at a time and gives it back between them, which keeps every
 hold under the thirty-minute hold limit and lets a builder's device check run between two long binaries. A
-line that the device-case inventory shows needs no device takes no slot.
+line that the device-case inventory shows needs no device takes no slot, and a line the inventory does not
+cover takes one.
 
 A run that is not granted a slot within the wait the command allows exits 75, as an unavailable device does. That wait
 now counts against the settings line's timeout, so the builder chooses the two together.
@@ -1879,13 +1895,16 @@ slot itself only when it is run as the main-branch check, and how it knows is th
 
 The script confirms a failure by running the command again on the same commit, then traces it by running the
 command on earlier commits. Each of those runs is the whole command today: an hour under the GPU for
-`long-tests`. From WP42 a failing run of the three commands also records what failed: the cases, the long
-binaries or feature lines, and the steps. A later run on the same commit, or on an ancestor of it with no pass
-entry, runs only those and says so. A recorded case that does not exist at an ancestor counts as passing
-there, so a trace ends on the commit that added it. On the failing commit itself, a narrowed run that passes
-completes the first run, and the two together write the pass entry. On an ancestor a narrowed run writes none.
-`--whole` runs everything whatever is recorded. A run on a commit that is neither that commit nor its ancestor
-ignores the record.
+`long-tests`. From WP42 [the failure record](#a-main-branch-check-with-nothing-new-to-judge-ends-at-once-wp40)
+also holds what failed: the cases, the long binaries or feature lines, and the steps. A later run on the
+failing commit, or on any ancestor of it, runs only those and says so, where from WP40 it ran everything. That
+includes an ancestor with a pass entry of its own, which is the last passing commit the script tests again
+before it traces: the recorded cases really run there, so a fault that came from the machine still fails
+there and no commit is blamed. A recorded case that does not exist at an ancestor counts as passing there, so
+a trace ends on the commit that added it. On the failing commit itself, a narrowed run that passes completes
+the first run, and the two together write the pass entry. On an ancestor a narrowed run writes no entry and
+changes none. `--whole` runs everything whatever is recorded. A run on a commit that is neither the failing
+commit nor its ancestor ignores the record.
 
 ## Interfaces
 
@@ -1905,7 +1924,7 @@ ignores the record.
 | The module build cache: in a builder's turn the checkout's `target` is a link to the module's folder under the settings' `Build output:` root. One checkout owns it at a time, workspace-package output never passes between checkouts, and the cap and idle removal bound it. Only the build-cache helper reads `ORCHESTRATE_BUILD_OUTPUT` ([design](#module-build-cache-for-builder-checkouts)) | Every builder, and any module whose tool builds under `target/`. A tool builds under its checkout's `target/` and never under the variable. A tool that needs a real directory at `target`, or resolves the link and walks out of it, is repaired by its owner. The lead sets the settings line and may delete a module's folder while that module has no builder |
 | A step's inputs, from WP38: a guard step of `./dev check` runs when the change touches what it reads, and its controls when the change touches the guard itself ([design](#a-check-runs-only-the-steps-its-change-can-affect-wp38)) | The module that owns a guard or a script suite. The landing that gives one a new read outside what the selection derives declares it where the selection keeps its rules. `./dev selection` prints the steps a change runs |
 | The three verdicts of a main-branch check, from WP37: exit 0, exit 1 and exit 75 for a case stopped twice on a busy Mac, an unavailable device or a slot not granted ([design](#a-main-branch-check-tells-load-from-a-fault-wp37)) | The lead, who follows up a run that stays unjudged, and the module that receives a failing case: a failure on main is an assertion, a runner error or a case that is slow on a quiet Mac |
-| The pass record, from WP39: one entry for each command that exited 0 on a clean committed tree. `./dev check` on a checkout equal to main, and the three main-branch commands from WP40, judge only what differs from their nearest passing ancestor ([design](#the-pass-record-and-a-checkout-that-equals-main-wp39)) | Every builder, the script's runs of the test command on main, and the lead, who may delete the store: every command then runs whole once |
+| The pass record, from WP39: one entry for each command that exited 0 on a clean committed tree. `./dev check` on a checkout equal to main, and the three main-branch commands from WP40, judge only what differs from their nearest passing ancestor. From WP40 a run of those three that exits 1 leaves a failure record, and a run on that commit or an ancestor of it really runs, whatever the pass record holds ([design](#the-pass-record-and-a-checkout-that-equals-main-wp39)) | Every builder, the script's runs of the test command on main, and the lead, who may delete the store: every command then runs whole once |
 | The GPU slot of a main-branch check, from WP41: `./dev gpu-tests` and `./dev long-tests` take `gpu` themselves around device execution, and their settings lines name no lock | The lead, who tunes the `gpu` capacity, and every builder waiting for a slot |
 
 ## Whose code this is built in
@@ -1972,9 +1991,9 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP37 | The device runner, the long-test command, the workspace rerun and their tests in `tools/xtask/src/`; the `gpu-tests`, `main-tier` and `workspace-rerun` profiles and their comments in `.config/nextest.toml`; the incident paragraphs of the test tiers in `ORCHESTRATE.md` and the matching rows of `CONTRIBUTING.md`; the replay record in the working folder | WP36 | The device cases are their modules'. No case changes. `CLOUDS` and `WATERS` own the cases the replay runs |
 | WP38 | The selection and the step dispatch of the check in `tools/xtask/src/`, with their tests and the `selection` output; the declared inputs of suites and guards there; in `ORCHESTRATE.md`, the Merge row and the bullets *The merge tier is targeted* and *A shared input selects everything*; the matching paragraphs of `CONTRIBUTING.md`; the audit and the timing record in the working folder | WP37 | The guards and the thirty suites belong to their modules: this work package reads them and edits none. `SIM-2D` owns the 2D profile guard, `GAME-SDK` the SDK guards |
 | WP39 | The pass record and the change of a checkout equal to main in `tools/xtask/src/`, with their tests; `scripts/merge_verify.py` and its suite only where the launcher must hand the record's place to the check; in `ORCHESTRATE.md`, the bullet *The risk the selection accepts*; the matching paragraph of `CONTRIBUTING.md` | WP38 | The script's own reuse of a merge's pass is unchanged. Merge verification, batches and the main-branch checks each run in a checkout of their own and share the one store |
-| WP40 | The three main-branch commands' use of the pass record in `tools/xtask/src/`, with tests; `scripts/test_gpu_tests_schedule.py`; the `workspace-tests` line, the Main row and the `gpu-tests` incident paragraph in `ORCHESTRATE.md`; the cadence cells of `CONTRIBUTING.md` | WP39 | The lead fast-forwards the main checkout after the settings line lands, because the scheduler reads it there |
+| WP40 | The three main-branch commands' use of the pass record, and the failure record, in `tools/xtask/src/`, with tests; `scripts/test_gpu_tests_schedule.py`; the `workspace-tests` line, the Main row and the `gpu-tests` incident paragraph in `ORCHESTRATE.md`; the cadence cells of `CONTRIBUTING.md` | WP39 | The lead fast-forwards the main checkout after the settings line lands, because the scheduler reads it there |
 | WP41 | The device runner and the long-test command in `tools/xtask/src/`, with tests; a helper under `scripts/` if the lock command is reached through one; `scripts/test_gpu_tests_schedule.py`; the `gpu-tests` and `long-tests` lines and the bullet *A lock is about capacity* in `ORCHESTRATE.md`; the matching rows of `CONTRIBUTING.md`; the run record in the working folder | WP40 | The quiet motion batch counts an hourly runner by its run lock, not by the `gpu` lock, and is unchanged. The lead fast-forwards the main checkout after the lines land |
-| WP42 | The failure entries of the pass record and the narrowed run of the three commands in `tools/xtask/src/`, with tests and help text; the tracing sentences of `CONTRIBUTING.md` | WP41 | The script's confirming run and its trace call the commands unchanged |
+| WP42 | What failed, added to the failure record, and the narrowed run of the three commands in `tools/xtask/src/`, with tests and help text; the tracing sentences of `CONTRIBUTING.md` | WP41 | The script's confirming run and its trace call the commands unchanged |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
@@ -2112,5 +2131,5 @@ records: WP37's loaded replay of the cases stopped on 11 and 12 December with a 
 a plans-only check and a one-package check before and after, and WP41's one run of `./dev gpu-tests
 --workspace` through the installed script, read against the lock ledger. A reviewer reads the code for two
 questions the design rests on: whether any step can be skipped for a change that reaches it (WP38), and whether
-any run but a clean pass can write a pass entry (WP39). No item waits for a scheduled run on main, and the
+any run but a clean pass can write a pass entry (WP39). Fixtures show the last passing commit really run again once a descendant has failed (WP40, WP42). No item waits for a scheduled run on main, and the
 week after WP42 is compared with this one by the lead, from the same ledgers.
