@@ -25,7 +25,7 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   publishing or irreversible actions, and continue with unblocked work meanwhile.
 - For unattended Mac windows use `python3 scripts/background_launch.py -- cargo run --locked -p v1-game`
   or pass your own native command after `--`. The wrapper creates and removes the run's temporary
-  virtual display, and ends the run after 30 minutes (`--limit SECONDS` for more) or when its launching
+  virtual display, and ends the run after 30 minutes (`--limit SECONDS` for less) or when its launching
   shell exits. It is for runs that need the real window: a game run that does not test its window runs
   off-screen (MCP's `offscreen` target, `thrum shot`, T2 engine capture). Build before the wrapper, not inside it. Orchestrate roles default to the background window policy, and native check/capture
   tools allocate their display. Use foreground windows only for attended qualification.

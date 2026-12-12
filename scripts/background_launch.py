@@ -85,7 +85,9 @@ def display_metadata(base=None):
 DEADLINE = "THRUM_LEASE_DEADLINE"
 DEFAULT_LIMIT = 30 * 60
 # A lease may name up to two hours only while the helper holds no display-sleep
-# assertion, because with the assertion every lease is a display hold.
+# assertion, because with the assertion every lease is a display hold. The
+# measurement in tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json
+# keeps the assertion: a leased window presents nothing once the panel sleeps.
 SLEEP_ASSERTION = True
 MAX_LIMIT = DEFAULT_LIMIT if SLEEP_ASSERTION else 2 * 60 * 60
 FORCED_ENDS = ("limit", "run_gone")

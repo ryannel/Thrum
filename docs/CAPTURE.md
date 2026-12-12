@@ -61,9 +61,11 @@ keep concurrent multi-display leases and strict removal checks.
 Every lease ends. The `virtual-display` helper ends it, and stops the run's processes, when the first of these
 happens: the launcher closes its pipe or dies, the lease's limit passes, or a process of the run that launched it
 exits (its ancestors up to `launchd`, identified by start time, so a detached launch ends with its shell). The
-limit is 30 minutes unless a caller names another with `--limit SECONDS` (or `limit=` in `native_entry` and
-`virtual_display`); a nested call keeps its outer lease's deadline, in `THRUM_LEASE_DEADLINE`. A limit above the
-maximum, or of zero or less, is refused before a display is allocated. When the helper ends a lease itself, the
+limit is 30 minutes unless a caller names a shorter one with `--limit SECONDS` (or `limit=` in `native_entry`
+and `virtual_display`); a nested call keeps its outer lease's deadline, in `THRUM_LEASE_DEADLINE`. A limit above
+30 minutes, or of zero or less, is refused before a display is allocated. The helper holds a display-sleep
+assertion for the lease, because a leased window presents nothing once the built-in panel sleeps
+(`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`); the 30-minute ceiling bounds that hold. When the helper ends a lease itself, the
 launcher stops its command, prints a release receipt naming the reason (`limit` or `run_gone`) and exits 124;
 a launcher that does not finish within ten seconds is killed. If the helper dies, the launcher stops its command
 and exits nonzero. Build before a lease, never inside one: the lease should cover only the windows. The scripts

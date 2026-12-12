@@ -1,0 +1,921 @@
+{
+  "measured": "2026-12-12T01:54:55+0100",
+  "revision": "c38b0ece1770bdfabfd280458f2fe79ed0176041",
+  "session": "local (Screen Sharing disconnected)",
+  "screens": [
+    {
+      "builtin": 1,
+      "id": 1,
+      "main": 1,
+      "name": "Built-in Retina Display"
+    }
+  ],
+  "game": "v1-game release, portable recipe, baseline window, THRUM_V1_FRAMES=1800",
+  "rule": "drop the assertion when both no-assertion arms keep the panel asleep throughout, submit at least 90% of the control's frames and produce the capture",
+  "arms": [
+    {
+      "arm": "control",
+      "assertion": true,
+      "panel_asleep_at_allocation": false,
+      "lease": {
+        "display_id": 42,
+        "helper_pid": 56030,
+        "limit_seconds": 1800,
+        "name": "T-2aa45e302c",
+        "refresh_hz": 60,
+        "refresh_timing": "simulated",
+        "result": "ready",
+        "sleep_assertion": true,
+        "lease_deadline": 1797038504.926
+      },
+      "window": {
+        "active": false,
+        "display": 42,
+        "event": "first_submission",
+        "frame": [
+          2112.0,
+          257.0,
+          960.0,
+          572.0
+        ],
+        "key": false,
+        "level": 0,
+        "number": 4763,
+        "ordered": true,
+        "pid": 56070,
+        "policy": 1,
+        "screen": [
+          1728.0,
+          0.0,
+          1728.0,
+          1117.0
+        ],
+        "time": 233903.62692483337,
+        "visible": true
+      },
+      "capture_exit": 0,
+      "interval": [
+        233905.70962025,
+        233917.959871875
+      ],
+      "game_exit": 1,
+      "panel_samples": [
+        {
+          "t": 233905.7575113334,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233906.03252787504,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233906.28873608337,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233906.54416691672,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233906.82587966672,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233907.1306646667,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233907.6038714167,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233907.86834100005,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233908.1207054584,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233908.37601425004,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233908.6267778334,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233908.88211675006,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233909.1381388334,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233909.40622512504,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233909.6745395834,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233909.92716762505,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233910.20369358337,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233910.53519400005,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233910.91495254173,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233911.18051925005,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233911.43931341672,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233911.72170725005,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233912.00749325004,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233912.56113104173,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233912.86490104173,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233913.17005675004,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233913.42459579173,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233913.6780524167,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233913.9334491667,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233914.1894236667,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233914.45745820837,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233914.74084391672,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233915.03964687506,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233915.30634829172,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233915.58730800005,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233916.1347396667,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233916.3921269167,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233916.64750870838,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233916.9292216667,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233917.28645500005,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        },
+        {
+          "t": 233917.71815420839,
+          "asleep": false,
+          "screen_locked": false,
+          "builtin": 1
+        }
+      ],
+      "submissions": 253,
+      "display_link_callbacks": 735,
+      "frames_journal_rows": 640,
+      "interval_s": 12.25,
+      "game_summary": "v1-game: 1800 presented frames unavailable: presented=638, tick=1799, display_link_callbacks=1794, render_callbacks=640, unavailable=1, occluded=1, surface_faults=0, pre_acquire_epoch_changes=0, drawable_acquire_attempts=639, device_losses=0, configuration_error=false, dropped_views=1, dropped_stale_views=0, dropped_surface=1",
+      "capture": {
+        "width": 1920,
+        "height": 1144,
+        "distinct_colours": 2863
+      },
+      "capture_produced": true
+    },
+    {
+      "arm": "asleep_before",
+      "assertion": false,
+      "panel_asleep_at_allocation": true,
+      "lease": {
+        "display_id": 44,
+        "helper_pid": 64036,
+        "limit_seconds": 1800,
+        "name": "T-2341a7486f",
+        "refresh_hz": 60,
+        "refresh_timing": "simulated",
+        "result": "ready",
+        "sleep_assertion": false,
+        "lease_deadline": 1797038580.724
+      },
+      "first_submission": "none within 90 s",
+      "window": null,
+      "capture_exit": "not attempted: the window never submitted a frame",
+      "interval": [
+        234071.136126083,
+        234083.150124541
+      ],
+      "game_exit": 1,
+      "teardown_error": "Display 44 is still online after its helper exited",
+      "panel_samples": [
+        {
+          "t": 234071.14468212504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234071.4543218334,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234071.7301712917,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234072.06197362504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234072.32227216673,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234072.63332320837,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234072.93434950005,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234073.20021541673,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234073.4669898334,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234073.80410162505,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234074.1054349584,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234074.58043216672,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234074.84450675006,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234075.09610741673,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234075.34688187504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234075.59786400004,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234075.87964704173,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234076.1979788334,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234076.50637508338,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234076.78262750004,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234077.11537945838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234077.37712783337,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234077.79018816672,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234078.10031075004,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234078.35730529172,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234078.64550625006,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234078.99120341672,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234079.26373295838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234079.5283802084,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234079.84367187505,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234080.1360895834,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234080.3948944167,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234080.6552220417,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234080.93175291672,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234081.19703054172,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234081.4688728334,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234081.71940245837,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234082.04718979172,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234082.42970404172,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234082.6871385834,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 234082.98429008338,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        }
+      ],
+      "submissions": 0,
+      "display_link_callbacks": 0,
+      "frames_journal_rows": 1794,
+      "interval_s": 12.014,
+      "game_summary": "v1-game: 1800 presented frames unavailable: presented=0, tick=1799, display_link_callbacks=1794, render_callbacks=1794, unavailable=1794, occluded=1794, surface_faults=0, pre_acquire_epoch_changes=0, drawable_acquire_attempts=1794, device_losses=0, configuration_error=false, dropped_views=1794, dropped_stale_views=0, dropped_surface=1794",
+      "capture_produced": false
+    },
+    {
+      "arm": "asleep_during",
+      "assertion": false,
+      "panel_asleep_at_allocation": false,
+      "lease": {
+        "display_id": 43,
+        "helper_pid": 58588,
+        "limit_seconds": 1800,
+        "name": "T-caf44f5698",
+        "refresh_hz": 60,
+        "refresh_timing": "simulated",
+        "result": "ready",
+        "sleep_assertion": false,
+        "lease_deadline": 1797038539.466
+      },
+      "window": {
+        "active": false,
+        "display": 43,
+        "event": "first_submission",
+        "frame": [
+          2112.0,
+          257.0,
+          960.0,
+          572.0
+        ],
+        "key": false,
+        "level": 0,
+        "number": 4822,
+        "ordered": true,
+        "pid": 58732,
+        "policy": 1,
+        "screen": [
+          1728.0,
+          0.0,
+          1728.0,
+          1117.0
+        ],
+        "time": 233938.66921016673,
+        "visible": true
+      },
+      "capture_exit": 1,
+      "interval": [
+        233941.429066708,
+        233953.968483958
+      ],
+      "game_exit": 1,
+      "teardown_error": "Display 43 is still online after its helper exited",
+      "panel_samples": [
+        {
+          "t": 233941.68203283337,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233941.98057995838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233942.3180735834,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233942.66193770838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233942.9797655417,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233943.2345519584,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233943.5325806667,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233943.79209308338,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233944.05244250005,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233944.45891145838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233944.88413054173,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233945.1352634584,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233945.4098560834,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233945.74342545838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233946.01245437504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233946.36507212505,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233946.62098245838,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233946.88337683337,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233947.15263670837,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233947.43572150005,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233947.8226335834,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233948.11790908338,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233948.47224525004,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233948.76147537504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233949.01337150004,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233949.2698674167,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233949.62005575004,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233950.04150429173,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233950.3241157917,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233950.62744954173,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233950.9561962084,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233951.26112362504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233951.5221170834,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233951.7841821667,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233952.08692604172,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233952.37357112506,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233952.72140145837,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233953.03691791673,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233953.33538929172,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233953.63816512504,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        },
+        {
+          "t": 233953.9003185417,
+          "asleep": true,
+          "screen_locked": true,
+          "builtin": 1
+        }
+      ],
+      "submissions": 0,
+      "display_link_callbacks": 0,
+      "frames_journal_rows": 52,
+      "interval_s": 12.539,
+      "game_summary": "v1-game: 1800 presented frames unavailable: presented=48, tick=1799, display_link_callbacks=153, render_callbacks=52, unavailable=3, occluded=2, surface_faults=1, pre_acquire_epoch_changes=0, drawable_acquire_attempts=51, device_losses=0, configuration_error=false, dropped_views=4, dropped_stale_views=0, dropped_surface=4",
+      "capture_produced": false
+    }
+  ],
+  "failures": {
+    "asleep_before": [
+      "submitted 0 of control's 253",
+      "window capture produced no output"
+    ],
+    "asleep_during": [
+      "submitted 0 of control's 253",
+      "window capture produced no output"
+    ]
+  },
+  "decision": "keep",
+  "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/sleep-measurement/20261212-015137 (raw panel samples, frame and display-link journals, captures, the measuring tools)",
+  "conditions": "Taken under load with the gpu lock, as ORCHESTRATE.md's timing rule asks: load average 40, the long-tests and gpu-tests main-branch checks holding the gpu lock (load.txt). The control's count is therefore below a quiet machine's; the decision does not hinge on it, because both no-assertion arms submitted no frame.",
+  "observations": [
+    "With the panel asleep and no assertion, the session reports CGSSessionScreenIsLocked in every sample of both no-assertion arms, the game's window is occluded and AppKit delivers no display-link callback that presents: asleep_before never submitted a first frame within 90 s; asleep_during stopped submitting when the panel slept.",
+    "In both no-assertion arms the leased display stayed in the OS display list after its helper exited while the panel slept, and left it when the panel next woke; with the assertion held (control) it left at once."
+  ]
+}
