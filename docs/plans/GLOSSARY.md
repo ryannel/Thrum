@@ -1327,8 +1327,8 @@ Proposed: the planner carried the name from the Mac runtime's design, so other m
 ### Shared virtual display
 
 The one virtual display every unattended Mac window opens on, whichever builder, main check or tool launched
-it. It has one **display identity**, exists while any **virtual-display lease** is held and for a minute after
-the last, and is created only by the **display host**. Not a display made for one run, which the tools no
+it. It has one **display identity**, is created only by the **display host**, and once created stays until
+logout or restart, within the **display creation budget**. Not a display made for one run, which the tools no
 longer create. Defined in
 [the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
 
@@ -1339,7 +1339,7 @@ Proposed: the planner chose the name.
 ### Display host
 
 The one process per user that creates the **shared virtual display** and grants its **run areas**. The first
-lease that finds none starts it, and it exits when no lease has held the display for a minute. Not a service or
+lease that finds none starts it, and it keeps the display until logout or restart. Not a service or
 a login item, and not the per-lease helper, which watches one run. Defined in
 [the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
 
@@ -1367,6 +1367,18 @@ time. Defined in
 [the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
 
 - **Source** — the field's term: macOS and EDID identify a display by vendor, product and serial.
+
+Proposed: the planner chose the name.
+
+### Display creation budget
+
+The most times the **display host** may create the **shared virtual display** in one boot of the Mac, five.
+Each creation loads macOS's display services until the next restart, so past the budget the host creates
+nothing and every **virtual-display lease** is refused with a clear reason. Not the number of leases or runs,
+which is unlimited once the display exists. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#a-display-kept-for-the-boot-and-a-creation-budget-wp11).
+
+- **Source** — the owner's words of 12 December 2026: "a small per-boot budget".
 
 Proposed: the planner chose the name.
 

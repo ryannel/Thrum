@@ -385,3 +385,22 @@ loss after the present call. Times are relative to the measured arm's start.
   one UUID, one profile and unchanged record counts. The `launchers` arm lost its 1x capture; `bounded` is left
   for WP9. With no display of ours online the panel leaves the list for a renumbered "(AirPlay)" display, so the
   WP10.3 arms ran beside a bystander lease. [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/proof.md)
+
+- 2026-12-12 Third wedge, root cause found. Every `CGVirtualDisplay` created leaves WindowServer polling
+  `colorsync.displayservices` until WindowServer restarts; WP10's host removed the display after an idle minute
+  and recreated it on the next lease, so one boot made 33 displays and the request queue outgrew the daemons.
+  [Investigation](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/colorsync-load.md)
+
+- 2026-12-12 Owner: fix this properly; a boot creates the shared display at most a handful of times, the
+  tooling refuses beyond a small per-boot budget and when the ColorSync daemons are overloaded, and old
+  checkouts can't create per-run displays. Planner: WP11 added before WP9. The host keeps the display until
+  logout or restart; a per-boot creation budget of five and a ColorSync load gate refuse further creations;
+  WP10 checkouts are refused through the shared per-user state and older ones are named by a checkout audit;
+  live checks no longer kill the host or wait for it to exit. WP10's plan note shrunk to its review link.
+  [Design](DESIGN.md#a-display-kept-for-the-boot-and-a-creation-budget-wp11)
+
+- 2026-12-12 Planner: WP2's and WP10's plan notes shrunk to their review links, as both are done. WP2's
+  protocol stays in [the design](DESIGN.md#wp2-and-wp3-qualification-protocol); its stop rules (six trace
+  recordings across WP2.5 and WP2.2, no security setting changed for empty display tables) are in git history
+  before this date.
+

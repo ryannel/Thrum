@@ -39,7 +39,7 @@
         {
           "id": "WP1.2",
           "statement": "All 2,073,600 paused pixels match before/after recovery and the same binary's arm-disabled control; independent normal-speed review identifies composited camera response after replacement submit/present in both loss rows.",
-          "inspect": "Review the original arm-disabled, paused-loss and running-loss recordings at 1\u00d7 beside the proposed Ground E noon reference. Inspect the pre-loss valley, recovery transition and post-replacement E response in both loss rows, using decoded transition frames as well as the complete motion. Confirm intact composition and an actual composited camera shift while the control holds framing; record capture gaps without treating recording PTS as panel cadence.",
+          "inspect": "Review the original arm-disabled, paused-loss and running-loss recordings at 1× beside the proposed Ground E noon reference. Inspect the pre-loss valley, recovery transition and post-replacement E response in both loss rows, using decoded transition frames as well as the complete motion. Confirm intact composition and an actual composited camera shift while the control holds framing; record capture gaps without treating recording PTS as panel cadence.",
           "ask": "Do the raw readbacks and audit establish equality of all 8,294,400 RGBA bytes across pre-loss, post-loss and arm-disabled paused endpoints, with matching acknowledged state and build identity?",
           "target": "mac-metal",
           "evidence": ".orchestrate/evidence/render/mac-m1-recovery/README.md",
@@ -195,14 +195,14 @@
       "id": "WP5",
       "name": "The Mac window admits numbered frames while completed renders await timing readback",
       "status": "done",
-      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback\u2019s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
+      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback’s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
       "depends_on": [
         "APPLE-PRESENTATION:WP21"
       ],
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor\u2019s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
+          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor’s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib --no-tests=fail -E \"test(numbered_window_admission)\"",
           "ask": "Do the ordinary render actor and the admission tests exercise a free target with two pending reports, a fourth prospective report, an expired or served target, and resumption after a drain? Does each request retire its own target with the correct reason, with tick-only work progressing and the encode reserve observed?",
@@ -375,6 +375,55 @@
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/proof.md#wp103-second-rerun-bare-on-40c4ad968 (commit 40c4ad968)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md"
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP11",
+      "name": "A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge",
+      "status": "not_started",
+      "quality_bar": "However many runs, checks and tools open background windows in one boot of the Mac, and however far apart, the shared display is created once when nothing goes wrong and never more than the display creation budget. When the budget is spent or the ColorSync daemons are already busy, a run is refused at once with the reason and the remedy, and the Mac keeps answering. A checkout that predates this work creates no display, or is named by the audit before it can. There is still no root step, no login item and no sleep assertion outside a lease; a run's windows stay off the owner's screen and the built-in panel can sleep while the display is kept.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "With display allocation, the boot time and the ColorSync reading faked, in a state folder of the test's own, so no test creates a display: (1) a display host with no lease held, taken well past the idle minute WP10 used, has neither removed the display nor exited, and holds no sleep assertion; (2) leases one after another with idle gaps longer than that minute, then leases together, are all granted by one host with one display creation; (3) the host adds to the per-boot creation record before it starts the creation, so a creation that fails or kills the host is still counted; (4) with five creations recorded for the current boot, a new host creates nothing and each lease returns the deferred result (exit 75) naming the budget, the count and the remedy to restart the Mac; (5) creations recorded under an earlier boot time are not counted; (6) a creation record that cannot be read is treated as a spent budget and the refusal names the file; (7) no argument, environment variable or file raises the budget or skips the record; (8) with the ColorSync reading at or above the threshold, a new host creates nothing and each lease returns the deferred result naming the reading, the threshold and the remedy, and with the reading unavailable it creates nothing and says why; (9) a lease to a host that already has the display is granted with the budget spent and the reading above the threshold; (10) after a refusal the host answers the waiting leases and exits, and no process starts another host unless a new lease asks; (11) a lease with a different protocol version returns the deferred result naming the stop command, and the running host and its display are untouched; (12) the stop command is refused while a lease is held, and with none held it removes the display and ends the host, after which the next lease's creation is counted; (13) the status report gives the current boot's creation count, the budget and the last reading; (14) WP10's display host, read from git at `602f571f3` with its allocation faked, creates no display against the per-user state as this tooling leaves it, both while a new host runs and with none running, and a WP10 lease ends nonzero before its command starts; (15) the checkout audit, given one checkout with the scripts of `602f571f3^`, one with those of `602f571f3`, one with a games-repository copy of `v1-game/scripts/virtual_display.m`, and one with the current scripts, names the first three, passes the fourth and exits nonzero, and changes no file in any of them; (16) the threshold in the source equals the reading before any creation plus the budget times the rise one creation caused, computed from the tracked readings under `tests/fixtures/platform-runtime-mac/`, and is below the tracked overloaded reading; (17) the other cases of `SharedDisplayTests`, apart from WP10's idle-exit case that (1) replaces, still pass.",
+          "check": "python3 scripts/test_background_launch.py DisplayBudgetTests SharedDisplayTests VirtualDisplayPolicyTests LeaseLifetimeTests",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/background_launch.py",
+            "scripts/display_host.py",
+            "scripts/virtual_display.m",
+            "scripts/test_background_launch.py",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Is the display host still the only code that creates a virtual display, and does every path to a creation pass the creation record and the ColorSync reading first, with the record written before the creation and keyed by the kernel's boot time? Is there no path left that removes the display or ends the host because no lease is held? Can no input, in this repository or the games repository, raise the budget, skip the gate, or replace a running host without the stop command? Does the reading need no root and change nothing, and does nothing in the change need root, restart a system daemon, edit or delete macOS's display records, install a login item, or hold a sleep assertion outside a lease? Do the tracked readings hold what was measured on this Mac, with the threshold derived from them by the design's rule?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "On the live Mac in a boot where the load gate admits a creation, whether or not `Screen Sharing Virtual Display` is connected, one check that creates at most one display, and none when a display host is already running. Before it leases anything it confirms that no `virtual-display` helper from another checkout is running and that a display-list query answers within 10 seconds, and records the boot time, the boot's creation count and the ColorSync reading; when the query does not answer or the gate refuses, it creates nothing and exits nonzero with the reading. (1) One lease around a command that exits at once exits 0. (2) After at least 90 seconds with no lease held, the same host process is running, the shared display is online with the same display ID, and `pmset -g assertions` lists no assertion owned by the host or a helper. (3) Twelve leases one after another, then one more lease than the display has run areas started together, each opening an ordinary game window that submits for at least five seconds: every run exits 0, every lease reports the same host process, display ID and display UUID as part 1, and no window is on another display or takes focus. (4) When the built-in panel is online: after `pmset displaysleepnow`, with no lease held, the panel reads asleep at every sample of a ten-second interval, and the host and the shared display are still there after it; with Screen Sharing connected and no built-in panel online this part is recorded as not applicable. After part 4: the boot's creation count is at most one more than before the check, and the same as before it when a host was running at the start; the host and the shared display remain; no helper or game process of the check remains; displays other than the shared display keep their IDs and arrangement; the numbers of ColorSync display profiles and of WindowServer UUID mapping entries are the same as before the check; and the ColorSync reading taken at the end is below the threshold. The check never kills or stops the host and never wakes the display. It records which session it ran in, each lease's host process, display ID, UUID and area, the counts and readings before and after, and the time of each display-list query.",
+          "check": "python3 scripts/test_background_launch.py DisplayBudgetTests && python3 scripts/check_background_windows.py kept",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "With a display host running, the `shared`, `native`, `match`, `lifetime` and `unavailable` arms of `scripts/check_background_windows.py`, run one after another, all pass, and the boot's creation count is the same after the five as before them. No arm of that script, `bounded` and `launchers` included, kills the host, runs the stop command or waits for the host to exit; each arm fails when the boot's creation count rose while it ran with a host running at its start, or rose by more than one otherwise. The `shared` arm still proves, live, the leases in a row, the leases together with one more than the run areas, and the launcher and helper kills beside a bystander; what it asserted about the host's idle exit and the host's kill is asserted by WP11.1's faked cases. `docs/CAPTURE.md` and AGENTS.md say that the shared display is kept until logout or restart, name the display creation budget and the load gate with what a refusal looks like and its remedy, give the status, stop and checkout-audit commands, and say that a builder whose checkout the audit names takes `main` before it opens a window.",
+          "check": "python3 scripts/test_background_launch.py DisplayBudgetTests && python3 scripts/check_background_windows.py shared && python3 scripts/check_background_windows.py native && python3 scripts/check_background_windows.py match && python3 scripts/check_background_windows.py lifetime && python3 scripts/check_background_windows.py unavailable",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "ask": "Comparing each arm of `scripts/check_background_windows.py` with its version before this work package: is every assertion still made, apart from those about the host exiting after an idle minute and the live kill of the host, with none weakened, skipped or deleted? Does WP11.1 cover, with allocation faked, each assertion that was removed from the live arms? Does no script or test in this repository kill or stop the per-user display host, or wait for it to exit?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

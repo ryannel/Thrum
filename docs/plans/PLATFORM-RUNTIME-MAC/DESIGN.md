@@ -224,12 +224,12 @@ leave a game running with no display. The teardown order stays as it is.
 A forced end releases the lease's hold exactly as a clean one does. Since
 [WP10](#one-shared-virtual-display-wp10) the hold is a run area of the shared display, so the proof of a bounded
 lease is the same in either session: the helper has exited, the run's windows are on no display, the helper's
-assertion is gone, the area is free for the next lease, and no display was added. The display itself stays while
-other runs hold it and for a minute after the last. The live proof runs unattended in whichever session the Mac
+assertion is gone, the area is free for the next lease, and no display was added. The display itself stays, as
+[WP11](#a-display-kept-for-the-boot-and-a-creation-budget-wp11) describes. The live proof runs unattended in whichever session the Mac
 is in and never waits for Screen Sharing to disconnect; only the sleep measurement below needs it disconnected.
 
 **Checks that do not test a window render off-screen.** A lease needs the shared display, which adds a screen
-beside the owner's while any run holds it, and it needs WindowServer to keep drawing. A proof needs a lease only when it asserts on a real
+beside the owner's, and it needs WindowServer to keep drawing. A proof needs a lease only when it asserts on a real
 window, surface presentation, cadence or screen recording. Everything else uses the existing off-screen paths
 (`thrum-app`'s off-screen adapter, the SDK tool's off-screen mode and MCP target, T2 engine capture), which need
 no display and run while the display sleeps. Thirteen sites outside this module's own check script lease a
@@ -306,6 +306,11 @@ each creating its own display on a different identity; all three helpers timed o
 and the Mac was rebooted a second time. What is known to be safe on this Mac is therefore one identity, and one
 display created at a time. The design does only that.
 
+[WP11](#a-display-kept-for-the-boot-and-a-creation-budget-wp11) replaces three things in this section: the
+removal of the display after an idle minute, the automatic start of a new host with a new display whenever one
+is gone, and the live proofs that waited for the host to exit or killed it. Where this section and WP11
+disagree, WP11 holds.
+
 **One display, one identity, one process that creates it.**
 
 - The **shared virtual display** has one identity, fixed in the source: vendor 505, product 1, serial
@@ -318,9 +323,8 @@ display created at a time. The design does only that.
   run that started it, and needs nothing from that run's checkout once it is running.
 - A lease never creates a display. It asks the host for a hold over a per-user local connection, and the open
   connection is the hold, so the kernel releases it when the holder dies.
-- When no hold has existed for one minute, the host removes the display and exits. Runs that follow one another
-  reuse the display without a display being added or removed, and an idle Mac has no extra display and no process
-  of ours. Nothing is installed: no login item, no service, no root.
+- The host keeps the display for the rest of the boot, as WP11 describes. Runs that follow one another reuse
+  it without a display being added or removed. Nothing is installed: no login item, no service, no root.
 
 **Run areas.** macOS can stop presenting a window that other windows fully cover, so runs that share a display
 must not cover each other. The display is a two-by-two grid of four **run areas**, each 1728×1117 points at
@@ -373,19 +377,19 @@ host, so a fault-injected run never touches the shared display.
 | --- | --- |
 | A game hangs, a launcher is killed or stopped, the limit passes, the launching run ends | As WP9: the helper stops the run and releases its hold. The area is free and the display stays for the other runs. |
 | A lease's helper is killed | Its connection closes without a release message. The host stops that run's process group itself and grants the area again only once that is done. |
-| The host dies or is killed | The display goes. Every helper sees its connection close and ends its lease at once with the reason `display_gone`, stopping its run so no window stays on the owner's screen; the launcher exits nonzero. The next lease starts a new host with the same identity. |
+| The host dies or is killed | The display goes. Every helper sees its connection close and ends its lease at once with the reason `display_gone`, stopping its run so no window stays on the owner's screen; the launcher exits nonzero. The next lease starts a new host with the same identity, which creates the display again only within WP11's creation budget and load gate. |
 | Several leases start and no host is running | Each may try to start one. The kernel lock admits one, and the others connect to it. |
 | A lease arrives as the host is exiting | Its connection fails or closes before a grant. It starts over, within its five-minute wait. |
 | The Mac restarts | Nothing to recover. Locks and connections end with the kernel. A lock file or socket file left on disk is not a host; only a held lock is. The first lease starts a host. |
 | macOS will not create or configure the display | The host creates nothing more, releases any partial allocation and exits. Each waiting lease returns the deferred result naming the failed operation, the macOS version and the remedy, before any game window opens. |
 | Display queries are not answering | Before it creates a display the host times one display-list query. With no answer in 10 seconds it creates nothing, and leases return the deferred result saying display services are not answering. A wedged Mac is never pushed further. |
 | The display reports an unexpected UUID | A per-user record, outside any checkout and surviving a restart, holds the one UUID the shared display has been given. If the display reports another, the host removes it and grants nothing, and leases return the deferred result naming the cause and the remedy (update the helper for this macOS). The record never holds a second UUID, so a change in macOS shows as a named failure on the first run. |
-| The host and a helper come from checkouts that disagree on their protocol | They exchange a version first. On a mismatch the lease returns the deferred result naming the checkout to update. |
+| The host and a helper come from checkouts that disagree on their protocol | They exchange a version first. On a mismatch the lease returns the deferred result naming the checkout to update. The running host is never replaced automatically, as WP11 describes. |
 
 **Screen Sharing.** WindowServer's single `T-*` slot beside `Screen Sharing Virtual Display` fits one shared
-display, so leases no longer serialize there and the slot lock goes. After the host exits, WindowServer may keep
-the helperless display listed until the next host creates the same identity. Not measured: that the same identity
-replaces it cleanly. The live proof passes in that session too.
+display, so leases no longer serialize there and the slot lock goes. After a host has gone, WindowServer may
+keep the helperless display listed until the next host creates the same identity. Not measured: that the same
+identity replaces it cleanly. The live proof passes in that session too.
 
 **What this replaces.** One display per run, per-run display names, the wait for a new display in the screen
 list and for its removal at each lease's end (WP6); the Screen Sharing slot lock and replacement checks (WP7).
@@ -395,9 +399,8 @@ settled about a lease's end are unchanged.
 
 **Limits.** No step needs root. The tools never delete or edit macOS's display records, never restart a system
 daemon and never wake the display. Records made before WP10 stay; clearing them is a one-time choice for the
-owner and nothing depends on it. A checkout from before WP10 still creates a display per run, and so does the
-games repository until its copy is removed, so every worktree and the games repository's `main` take this change
-before they open another window.
+owner and nothing depends on it. A checkout from before WP10 still creates a display per run; WP11 says how
+those are found and stopped.
 
 **Proving it without risking the Mac.** Tests fake the display allocation and never create a display. Live
 proofs go through the host like any run, so they too create one display at a time. A live proof first times a
@@ -405,6 +408,117 @@ display-list query and confirms no helper from an older checkout is running; it 
 parts, and at the first one that takes over 10 seconds it creates nothing further, ends its leases and reports an
 unhealthy Mac. That result is reported, not retried. Each live item's command runs the shared-display CPU
 tests first, so trying it on a checkout without WP10 fails there and opens nothing.
+
+### A display kept for the boot, and a creation budget (WP11)
+
+Owner, 12 December 2026, after the Mac wedged a third time: fix this properly; the goal is an efficient,
+reliable delivery process. The outcome asked for: a boot creates the shared display at most a handful of times
+however many runs, checks and tools use it; the tooling refuses to create more beyond a small per-boot budget
+and when the ColorSync daemons are already overloaded, failing clearly instead of wedging the Mac; old
+checkouts can't create per-run displays. Kept from before: no root, no takeover of the owner's screen, and the
+real display can still sleep.
+
+**What went wrong, the third time.** WP10 fixed the identity, so macOS's records stopped growing, but its host
+removed the display after an idle minute and the next lease created it again. On this macOS every
+`CGVirtualDisplay` that is created leaves WindowServer asking `colorsync.displayservices` for display profiles
+about twice every 5.05 seconds, and removing the display does not stop it: the requests continue until
+WindowServer restarts. On the morning of 12 December one boot created 33 displays (3 by a checkout from before
+WP10, 30 by the host in 94 minutes). WindowServer then asked about 13 times a second, display services could
+answer about 9 with one display online and about 4.6 with two, the queue in WindowServer grew without bound,
+and display queries hung. Restarting the daemons did nothing, because the queue is in WindowServer.
+([Investigation](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/colorsync-load.md), copied from
+`tmp/display-investigation/colorsync-load.md` in the main checkout by WP11's builder.) The harm is per creation
+and lasts the boot, so the design counts creations and makes them rare.
+
+**The display is kept.** Once created, the shared display stays until the user logs out or the Mac restarts.
+The display host has no idle exit: with no lease held it keeps the display and waits, holding no sleep
+assertion and doing no periodic work. A boot in which nothing goes wrong therefore creates the display once,
+however many leases, checks and tools use it and however far apart. The display is removed only when the host
+ends: at logout or shutdown, when it is killed, or by the stop command below.
+
+**The creation budget.** A per-user record, beside the UUID record and outside any checkout, counts the
+displays the host has created in the current boot, which it tells from earlier boots by the kernel's boot time.
+The host adds to the record before it creates a display, so a creation that crashes the host is still counted.
+The budget is five creations a boot, a constant in the source that no argument, environment variable or file
+raises. With the budget spent the host creates nothing: each lease returns the deferred result (exit 75) naming
+the budget, the count and the remedy, which is to restart the Mac, and no game window opens. A record the host
+cannot read counts as a spent budget, and the refusal names the file. Five allows the first creation, a host
+that crashed or was stopped a few times, and nothing like the cycle that wedged the Mac: by the measurements
+above five creations bring WindowServer to about 2.4 requests a second, half of what display services can
+answer with two displays online.
+
+**The load gate.** The budget counts only what the host created. A display created by anything else, such as
+an old checkout, loads WindowServer the same, so before each creation the host also reads how busy the ColorSync
+daemons are and creates nothing when they are already as busy as a spent budget would make them. The reading
+is taken without root and changes nothing: either the rate at which `colorsync.displayservices` logs display
+requests, or the processor share of `colorsync.displayservices` and `colorsyncd`, over a few seconds. The
+builder chooses the one that separates the readings below most clearly and fixes it and its threshold as
+constants. Three readings on this Mac set the threshold, kept as test data under
+`tests/fixtures/platform-runtime-mac/`:
+
+| Reading | When | Known so far |
+| --- | --- | --- |
+| Overloaded | the wedged boot of 12 December | about 8.9 requests a second, served back to back; display services at about 60% of a processor and `colorsyncd` at about 37% |
+| Healthy, no creation yet | after a restart, before the first creation | about 0.4 requests a second on the earlier boot |
+| Healthy, one creation | the same boot, the shared display online | not measured |
+
+The threshold is the reading a spent budget would give: the reading before any creation plus five times the
+rise the one creation caused. It must lie below the overloaded reading. If it does not, the builder lowers the
+budget until it does, to no fewer than three, and logs the readings; if three does not fit either, the builder
+stops and reports them. At or above the threshold the host creates nothing and each lease returns the deferred
+result naming the reading, the threshold and the remedy (restart the Mac; do not retry). When the reading
+cannot be taken, the host also creates nothing and says why. The gate and the budget apply only to a creation:
+a lease to a host that already has the display is granted whatever the reading and the count, because it adds
+no load.
+
+A refusal is never retried by the tools. A host that refuses answers the leases that are waiting and exits, as
+WP10's refusals do, and nothing starts hosts in a loop. A lease's status report gives the boot's creation
+count, the budget and the last reading, so a builder or the lead can see how much is left.
+
+**Replacing the host.** A running host keeps the code it started with for the rest of the boot. When a lease
+from a checkout with a different protocol meets it, the lease returns the deferred result and names the stop
+command; nothing replaces a host automatically, because two checkouts taking turns would spend the budget. The
+stop command ends the host on request, refuses while any lease is held, and says that the next lease will
+spend one creation. The protocol changes only when a lease and a host could no longer understand each other.
+
+**Old checkouts.** Two kinds of older code can still create a display.
+
+- A checkout with WP10 but not WP11 (`602f571f3` up to WP11's merge) creates a display through its own host and
+  removes it after a minute. It shares this design's per-user state, and WP11 uses that: the new host holds the
+  lock the old host needs for as long as it lives, a new host answers an old lease with a protocol mismatch,
+  and when no new host is running the state is left in a form the old host cannot start from. So a WP10
+  checkout creates no display whether or not a new host is running, and its lease ends nonzero before any
+  window opens. The new tooling keeps the one UUID record.
+- A checkout from before WP10 compiles its own helper and creates a display per run. It shares nothing with
+  this design, so nothing outside it can refuse on its behalf. Such a checkout is stopped by being found: a
+  checkout audit lists every worktree of this repository and of the games repository, and any other path it is
+  given, and names each one whose scripts can create a display other than through the current host. It exits
+  nonzero when it names any. It reads files and changes none. The lead runs it before builders start again
+  after WP11 merges, and brings each named worktree up to `main` or removes it; `docs/CAPTURE.md` and AGENTS.md
+  say that a builder whose checkout the audit names takes `main` before it opens a window. On 12 December
+  eight of the repository's fifteen worktrees were of this kind. A display such a checkout creates anyway is
+  caught by the load gate, which then refuses further creations by the host.
+
+**What is unchanged.** The identity, the run areas, the selector, the helper's role, WP9's lease ends and the
+failure table of WP10 stand, apart from the rows this section names. A host that dies still takes the display
+with it, and the next lease starts a new host; that creation is counted and gated like any other.
+
+**Not measured.** Whether the kept display survives the Mac sleeping and waking, and Screen Sharing connecting
+and disconnecting. If either removes it, the host ends as for any lost display and the next creation is
+counted, so the worst case is a spent budget and a clear refusal, not a wedged Mac. The builder logs either
+if it is seen. Whether an idle kept display lets the built-in panel sleep is measured by WP11's live proof.
+
+**Proving it without creating many displays.** Every case that involves a host dying, a spent budget, a busy
+reading, a second boot, an old checkout or the stop command is proved with allocation, the boot time and the
+reading faked, in a state folder of the test's own, and creates no display. The WP10 host is exercised from
+its own source at `602f571f3`, read from git, with its allocation faked. The live proof creates at most one
+display, and none when a host is already running. From WP11 on, no live check kills the host, stops it or
+waits for it to exit: the arms of `scripts/check_background_windows.py` run on whatever host is running and
+each one asserts that the boot's creation count rose by at most one while it ran, and not at all when a host
+was running at its start. The parts of the `shared` arm that waited for the idle exit and killed the host are
+replaced by the faked cases. WP11's whole build stays within one boot's budget. The live proof needs a boot in
+which the gate admits a creation, so the Mac is restarted after the 12 December overload before it runs; if
+the gate refuses, the builder records the reading and stops, and does not ask for anything to be killed.
 
 ## Ownership and lifetime
 

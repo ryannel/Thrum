@@ -15,9 +15,14 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   gave no number.
 - Assumption: "the launching run is gone" means any process that was an ancestor of the launcher when the lease
   began has exited, so a window launched and deliberately detached from its shell ends with that shell.
-- Assumption: the shared display exists only while runs need it. It is removed a minute after the last lease
-  ends and made again by the next, with the same identity, rather than kept on the Mac for good. The owner asked
-  for one shared display and did not say whether it stays while idle.
+- Assumption: once a run has needed a window, the shared display stays beside the owner's screen until logout
+  or restart, with no run holding it. The owner asked that a boot create it at most a handful of times; keeping
+  it is the only way found, and it means an extra screen in the display arrangement all day.
+- Assumption: the display creation budget is five a boot. The owner said "a small per-boot budget" and gave no
+  number. Past it every background window is refused until the Mac restarts.
+- Assumption: a checkout from before WP10 is stopped by an audit the lead runs before builders start again, not
+  by the tools refusing it, because such a checkout shares nothing the tools can reach without root. The load
+  gate is the backstop. A checkout with WP10 is refused outright.
 - Assumption: four runs hold the shared display at once, each in its own area, and a fifth waits up to five
   minutes for one before it is deferred. The owner gave no number.
 - Assumption: display records made before WP10 stay, because removing them needs root.
@@ -31,48 +36,8 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 ## WP1 The same Mac game resumes after graphics loss: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m1-the-same-mac-game-resumes-after-graphics-loss-done)
 
-## WP2 The cooked valley presents smoothly on built-in ProMotion
-
-The [13 November current-build proof](../../../.orchestrate/evidence/render/mac-m2-20261113/README.md) supplies fresh motion,
-window replacement and matched cadence arms from the merged `7a791b20` source.
-
-Needs `T2-CAPTURE:WP0` only; no item waits on `APPLE-TILE`. Each item's full protocol is in
-[the design](DESIGN.md#wp2-and-wp3-qualification-protocol), and the done-when file owns the criteria. Cadence is
-judged from the OS-reported presented time of each game drawable, because both 11 November traces had empty
-display tables for a cause that is not authorization
-([diagnosis](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/m2-display-event-diagnosis.md)).
-[The attended runbook](../../../.orchestrate/evidence/render/mac-m2-presented-20261111/RUNBOOK.md) holds the tested collection commands; its
-trace steps are replaced by WP2.4 and WP2.5. For the attended items the owner unlocks the Mac and wakes the
-built-in panel, and nothing else. Verdicts on `0d53d3aa` qualify only that build
-([history](../../../.orchestrate/evidence/render/mac-m2-pan/README.md)).
-
-- [x] WP2.1, unattended: current-build runtime content motion over the two-second 0°–36° noon pan and both
-      one-second holds, with denied Screen Recording preflights and console state recorded as a witness only.
-- [x] WP2.3, attended setup: the shared T2 tap on the real CAMetalLayer window, with output correspondence,
-      lease, replacement, stale-generation refusal and capture-OFF direct-path proofs.
-- [x] WP2.4, unattended: one reusable command that turns a trace's `ca-client-presented-handler` rows into
-      presented intervals per drawable. On the retained 11 November tables it finds the three known two-refresh
-      intervals and joins drawable 545's to the game's own present-call gap. No recording is needed.
-- [x] WP2.5, attended setup: a fresh recording of the release game whose retained rows span both `MacM2Whole`
-      markers, with every submission joined, the time conversion validated against the markers and the display
-      tables' row counts recorded.
-- [x] WP2.2, attended setup: after WP2.3, WP2.4 and WP2.5, three matched arms on WP2.1's build, with the normal
-      AppKit slider action: capture ON untraced, capture ON traced, capture OFF traced. The OFF arm gives the
-      cadence result, with each interval over one refresh period listed and investigated.
-- [x] Callback target, opportunity, acquisition and submit, GPU timestamps, engine image time, movie PTS and
-      OS-reported presented time recorded as separate measurements, with unmatched samples.
-
-Stop rules:
-- Six trace recordings are granted across WP2.5 and WP2.2, each at most 16 seconds with at most 75 seconds of
-  finalization, under the `gpu` lock. An WP2.5 recording that meets every OFF-arm condition may serve as that arm.
-  When the six are used without both items passing, stop with them open; more recordings need a scoped re-plan.
-- A recording that is windowed short of the markers changes the recording configuration, not the witness. Do not
-  repeat an unchanged configuration.
-- Empty Instruments display tables are recorded and do not block. Do not change Developer mode or any other
-  security setting to chase them.
-- A locked or sleeping display, an uncovered interval or ambiguous attribution leaves WP2.5 or WP2.2 open. It does
-  not block unattended visual work.
-- WP2 closes only when all five items pass independent review. WP2.3, WP2.4 and WP2.5 pass before WP2.2's final run.
+## WP2 The cooked valley presents smoothly on built-in ProMotion: done
+[record and review](../../../.orchestrate/evidence/render/mac-m2-20261113/README.md)
 
 ## WP3 After the Apple tile change, the cooked valley still moves and presents smoothly on built-in ProMotion
 
@@ -110,29 +75,36 @@ release revision and ordinary configuration for WP8.6.
 ## WP6 Builders can run Thrum on a chosen display while the owner works: done
 [design](DESIGN.md#background-windows-for-automated-runs-wp6), whose display per run WP10 replaces
 
-## WP10 Every background window shares one virtual display, however many runs use it at once
+## WP10 Every background window shares one virtual display, however many runs use it at once: done
+[review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md)
 
-Build [the shared virtual display](DESIGN.md#one-shared-virtual-display-wp10) in `scripts/background_launch.py`,
-`scripts/virtual_display.m` and `thrum-app`'s background placement, on WP9's merged code. This builds first and
-alone: every other builder is held until it merges, because a checkout without it still creates a display per
-run.
+## WP11 A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge
 
-- The uncommitted pool work in `/Users/ryannel/Workspace/thrum-platform-runtime-mac-c1f56609` is superseded.
-- Order the work so the Mac is never at risk: the CPU tests with allocation faked pass before any display is
-  created; then one lease alone; then the `shared` arm. Before the first live run, time one display query and
-  check that no `virtual-display` process from another checkout is running.
-- Measure once whether macOS accepts the four-area mode, as the design says, and log the grid you fixed.
-- If a live run reports an unhealthy Mac, or a display query takes over 10 seconds at any point, stop creating
-  displays and report it with the query times. Do not retry, restart a daemon or ask for a reboot.
-- The games repository's change is part of this work. Keep the launcher functions the game calls under their
-  present names, so the game runs against a checkout with or without WP10. Commit and push it to that
-  repository's `main` before asking for review, because WP10.1's case 17 and both asks read it.
-- Under Screen Sharing it is not measured that a new host's display replaces the helperless one left by the
-  last. If it does not, stop and report the measurement.
+Build [the kept display and the creation budget](DESIGN.md#a-display-kept-for-the-boot-and-a-creation-budget-wp11)
+in `scripts/display_host.py`, `scripts/background_launch.py`, `scripts/virtual_display.m` and
+`scripts/check_background_windows.py`. This builds first and alone: every other builder is held until it
+merges.
+
+- Copy `tmp/display-investigation/colorsync-load.md` from the main checkout
+  (`/Users/ryannel/Workspace/thrum`) into this module's evidence folder as `WP11/colorsync-load.md` first; the
+  design links it there.
+- Order the work so the Mac is never at risk. Do not run `scripts/check_background_windows.py` or open any
+  window from a checkout whose host still has the idle exit. The faked cases of WP11.1 pass first. Only then
+  take a reading, and only if the gate admits, run `kept`, then WP11.3's arms on the host `kept` left running.
+- The whole build may create the display three times in one boot at most. Read the boot's count from the
+  status report before each live run. If a live run would exceed that, stop and report.
+- The live items need a boot in which the gate admits a creation. The boot of 12 December that began at
+  05:44 is overloaded and will not. If the gate refuses, record the reading, which is the overloaded row of the
+  tracked readings measured for real, and end `BLOCKED: the Mac needs a restart`. Do not kill a process,
+  restart a daemon or delete a macOS record.
+- The reading with no creation yet can only be taken before the boot's first creation, so take it before
+  `kept` runs.
+- If a display-list query takes over 10 seconds at any point, stop creating displays and report the times.
+- The games repository needs no change: its scripts lease through this checkout's launcher. The audit reads it.
 
 ## WP9 A background window never outlives its run or keeps the display awake
 
-WP9's code is merged at `5a0f5be26` and its four items passed for the builder before the Mac wedged. After WP10,
-what is left is to move the `bounded` arm onto the shared display and prove the items again. Do not repeat the
-sleep measurement. The design is
+WP9's code is merged at `5a0f5be26` and its four items passed for the builder before the Mac wedged. After WP11,
+what is left is to move the `bounded` arm onto the shared display and prove the items again. The arm runs on the
+host that is running and never kills it, stops it or waits for it to exit. Do not repeat the sleep measurement. The design is
 [bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9).
