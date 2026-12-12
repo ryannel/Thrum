@@ -445,6 +445,9 @@ impl SceneContribution for SceneContributions {
             .max()
             .unwrap_or_default()
     }
+    fn wants_reprepare(&self) -> bool {
+        self.entries.iter().any(|entry| entry.wants_reprepare())
+    }
     fn effect_graph(&self) -> super::EffectGraph {
         Self::combined_graph(self.entries.iter().map(|entry| entry.effect_graph()))
     }

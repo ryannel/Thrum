@@ -998,6 +998,30 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.contribution_error.as_deref()
     }
 
+    /// Re-prepare the attached scene contribution in place, along the path a visual
+    /// republication takes, for a change of what it declares, such as a quality preset.
+    /// Reconstruction history is reset. A contribution without one is left as it is.
+    ///
+    /// # Errors
+    /// Reports why the contribution refused re-preparation; it is then detached, as after any
+    /// failed rebuild, and the base scene remains usable.
+    pub fn reprepare_scene_contribution(&mut self) -> Result<(), FrameError> {
+        if self.contribution.is_none() {
+            return Ok(());
+        }
+        self.contribution_error = None;
+        self.rebuild_contribution();
+        self.reset_replacement_history();
+        self.request_history_reset(true);
+        if let Some(governor) = &mut self.governor {
+            governor.refresh();
+        }
+        match &self.contribution_error {
+            Some(error) => Err(FrameError::Scene(error.clone())),
+            None => Ok(()),
+        }
+    }
+
     /// Rebuild members before accepting their new generation's declarations. Optional
     /// content can refuse reconstruction; the base scene remains usable when detached.
     fn rebuild_contribution(&mut self) {
@@ -2198,6 +2222,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             report.dropped_view = true;
             report.wall = wall_start.elapsed();
             return Ok(report);
+        }
+        if self
+            .contribution
+            .as_ref()
+            .is_some_and(|contribution| contribution.wants_reprepare())
+        {
+            // A refusal detaches the contribution and is reported by `contribution_error`.
+            drop(self.reprepare_scene_contribution());
         }
         let Some(slot_index) = self.admissible_slot() else {
             self.dropped_views += 1;

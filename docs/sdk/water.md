@@ -39,6 +39,59 @@ transform length, workgroup memory, storage and sampled-texture limits against t
 device. Follow a preparation error naming the refused capability rather than assuming that a
 feature available on one recipe is available on every device.
 
+## Choose how much water to draw
+
+A **quality setting** is one named choice for one costly part of how water is presented, with
+ordered levels from least to most. A **quality preset** sets all seven settings at once. Both sit
+beside the profile and apart from it: the profile says which capabilities a scene has, the
+quality says how much of each a machine draws.
+
+| Setting (`quality::Setting`) | What its levels govern | What the lowest level gives up |
+|---|---|---|
+| Surface detail | Mesh density, the long-wave cache's reach, the cadence of display-only cascades | A coarser outer mesh and a shorter cache; a float still sits on the surface that is drawn |
+| Reflections | The screen's trace and the mirror views: none, one or two, and their extent | Mirror views; the sky and the screen's trace remain |
+| See-through water | The gather's resolution and the sight depth | A half-resolution gather and less sight depth; the bed still shows in the shallows |
+| Caustics | The caustic window, its rungs and its cadence | Off: no caustic pass or resource, and no Sun-path factor |
+| Shafts | March steps and resolution | Off |
+| Foam | Level size and cadence of the foam stocks | The coarsest level; births, transport and ageing are unchanged |
+| Thrown water | Crest spray | Off: no spray is emitted or drawn |
+
+| Preset (`quality::Preset`) | What it is |
+|---|---|
+| Low | Every setting at its lowest level: the least water that still reads as the same water |
+| Medium | Every setting one level up: reduced reflections, see-through, caustics, shafts and foam |
+| High | The default. The water as it was accepted before presets existed |
+| Ultra | Every setting at its highest level. Today that is High with full-quality shafts |
+
+**No preset changes what a query returns.** The map, waves, interaction waves, surf, the bands
+admitted to the body query and every answer are the same at Low as at Ultra, on every device, so
+a float rides the same sea whatever the player chooses.
+
+Name one when you build the water, or ask for another while it runs:
+
+```rust
+use thrum_water::quality::{Preset, Selection, Setting};
+
+let water = Water::mapped(map, spectrum, profile)?.with_quality(Preset::Medium);
+// Or a level for each setting, over High:
+let custom = Selection::from(Preset::High).with(Setting::Shafts, 0);
+let control = water.quality_control(); // keep before moving the water into the host
+
+// Later, from the game's controls; the host re-prepares the water before its next frame:
+control.request(Preset::Low);
+```
+
+With none named the water is High. A level that is off declares no pass and no resource, and a
+capability the profile leaves out stays out at every preset. A level the device cannot run
+resolves to the highest it can; `Water::quality()` and `WaterReport::quality` name what was asked,
+what runs and why each lowered setting runs lower. With the quality governor on, each knob starts
+at the preset's value and is only ever lowered from it. A change while running re-prepares
+presentation and resets reconstruction history; interaction waves, the query's mailbox and ring,
+and the foam stocks are kept, so a wake already laid stays and no float moves. Ask for
+`sun_path_provider()` after choosing the quality: a scene launched with caustics off has none.
+`Selection::parse` reads a preset name or `setting=level` pairs, as the water scene's
+`THRUM_WATER_QUALITY` launch value and `quality=` page parameter do.
+
 ## Lighting, mirrors and depth
 
 - `Profile::optics` sets the water and enables see-through and bounded scene and body reflection.

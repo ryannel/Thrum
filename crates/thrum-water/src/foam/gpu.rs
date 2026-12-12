@@ -92,6 +92,7 @@ pub(crate) struct Foam {
     pipelines: [wgpu::ComputePipeline; 3],
     prepare_shore_births: Option<wgpu::ComputePipeline>,
     emit_spray: Option<wgpu::ComputePipeline>,
+    spray_on: bool,
     committed: Option<Frame>,
     recorded: Option<Frame>,
     step: bool,
@@ -388,6 +389,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             pipelines,
             prepare_shore_births,
             emit_spray,
+            spray_on: true,
             committed: None,
             recorded: None,
             step: false,
@@ -642,7 +644,13 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     }
 
     pub(crate) fn has_spray(&self) -> bool {
-        self.emit_spray.is_some()
+        self.emit_spray.is_some() && self.spray_on
+    }
+
+    /// Emit and draw crest spray only while thrown water is on. Its records are kept, so a
+    /// later change of quality turns it back on without re-preparing the stocks.
+    pub(crate) fn set_spray(&mut self, on: bool) {
+        self.spray_on = on;
     }
 
     pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
@@ -659,7 +667,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         }
         pass.set_pipeline(held);
         pass.dispatch_workgroups(1, 1, 1);
-        if let Some(pipeline) = &self.emit_spray
+        if let Some(pipeline) = self.emit_spray.as_ref().filter(|_| self.spray_on)
             && self.whitewater.wind[0].hypot(self.whitewater.wind[1]) > 12.0
         {
             pass.set_pipeline(pipeline);

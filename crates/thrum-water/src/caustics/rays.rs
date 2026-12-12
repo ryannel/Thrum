@@ -20,6 +20,7 @@ pub(super) struct Rays {
 impl Rays {
     const NODES: [u32; 3] = [545 * 545, 289 * 289, 161 * 161];
     const COUNT: u32 = Self::NODES[0] + Self::NODES[1] + Self::NODES[2];
+    pub(super) const BYTES: u64 = Self::COUNT as u64 * size_of::<[f32; 4]>() as u64;
 
     pub(super) fn render_layout(
         device: &thrum_render::runtime::DeviceSite,
@@ -39,7 +40,7 @@ impl Rays {
         (entries, bindings): (&[wgpu::BindGroupLayoutEntry], &[wgpu::BindGroupEntry<'_>]),
     ) -> Result<Self, String> {
         let device = surface.device;
-        let size = u64::from(Self::COUNT) * size_of::<[f32; 4]>() as u64;
+        let size = Self::BYTES;
         if size > surface.limits.max_storage_buffer_binding_size
             || size > surface.limits.max_buffer_size
         {

@@ -98,6 +98,34 @@ pub(super) struct Prepared {
     pub(super) surface_indices: [usize; 2],
     pub(super) hollow_tiles: Option<hollow_tiles::HollowTiles>,
 }
+/// Tick state kept when only presentation is re-prepared, as for a change of quality: the
+/// map, the wave field, interaction waves, the body query's readback ring and the foam stocks.
+#[derive(Default)]
+pub(super) struct Carried {
+    map: Option<MapGpu>,
+    surf: Option<SurfGpu>,
+    ambient: Option<thrum_sea::Ambient>,
+    parameters: Option<wgpu::Buffer>,
+    interaction: Option<Interaction>,
+    query: Option<Readback>,
+    foam: Option<Foam>,
+}
+
+impl Prepared {
+    /// Release presentation and keep the tick's state for the next preparation.
+    pub(super) fn into_carried(self) -> Carried {
+        Carried {
+            map: self.map,
+            surf: self.surf,
+            ambient: self.ambient,
+            parameters: Some(self.parameters),
+            interaction: self.interaction,
+            query: self.query,
+            foam: self.foam,
+        }
+    }
+}
+
 pub(super) struct UnderwaterPipelines {
     pub(super) surface: wgpu::RenderPipeline,
     pub(super) river: Option<wgpu::RenderPipeline>,
@@ -603,19 +631,27 @@ pub(super) fn new(
     whitewater: Option<(foam::Whitewater, foam::Report)>,
     measure_surf_work: bool,
     (falls, gather_tap): (Option<&falls::Falls>, Option<&optics::GatherTap>),
+    (thrown_water, carried): (bool, Option<Carried>),
 ) -> Result<Prepared, String> {
     let device = surface.device;
-    let map_gpu = mapped
-        .then_some(map)
-        .map(|map| MapGpu::new(device, surface.queue, map))
-        .transpose()
-        .map_err(|e| e.to_string())?;
-    let surf = map
-        .surf_profile()
-        .filter(|_| mapped && !profile.omit_waves)
-        .map(|profile| SurfGpu::new(device, surface.queue, map, profile))
-        .transpose()
-        .map_err(|error| error.to_string())?;
+    let carried = carried.unwrap_or_default();
+    let map_gpu = match carried.map {
+        Some(map) => Some(map),
+        None => mapped
+            .then_some(map)
+            .map(|map| MapGpu::new(device, surface.queue, map))
+            .transpose()
+            .map_err(|e| e.to_string())?,
+    };
+    let surf = match carried.surf {
+        Some(surf) => Some(surf),
+        None => map
+            .surf_profile()
+            .filter(|_| mapped && !profile.omit_waves)
+            .map(|profile| SurfGpu::new(device, surface.queue, map, profile))
+            .transpose()
+            .map_err(|error| error.to_string())?,
+    };
     let tidal_grid = mapped && map.surf_profile().is_none() && has_tidal_join(map);
     let overlay_depth = field_overlay.and_then(|_| Depth::new(surface));
     let overlay_surf = surf.as_ref().filter(|_| field_overlay.is_some());
@@ -670,6 +706,8 @@ pub(super) fn new(
         .flatten();
     let ambient = if profile.omit_waves {
         None
+    } else if let Some(ambient) = carried.ambient {
+        Some(ambient)
     } else {
         Some(
             if let Some(flow) = flow_profile {
@@ -719,20 +757,25 @@ pub(super) fn new(
             )
         })
         .transpose()?;
-    let interaction = interaction.map(|mailbox| {
-        Interaction::new(
-            device,
-            mailbox,
-            previous_interaction.unwrap_or_default(),
-            map_gpu.as_ref().is_some_and(MapGpu::has_rivers) && map_gpu::varying_river_current(map),
-        )
+    let interaction = carried.interaction.or_else(|| {
+        interaction.map(|mailbox| {
+            Interaction::new(
+                device,
+                mailbox,
+                previous_interaction.unwrap_or_default(),
+                map_gpu.as_ref().is_some_and(MapGpu::has_rivers)
+                    && map_gpu::varying_river_current(map),
+            )
+        })
     });
     let marker_capacity = mailbox
         .as_ref()
         .filter(|_| field_overlay.is_some())
         .map(QueryMailbox::marker_capacity)
         .filter(|&count| count > 0);
-    let query = if let Some(mailbox) = mailbox {
+    let query = if let Some(query) = carried.query {
+        Some(query)
+    } else if let Some(mailbox) = mailbox {
         mailbox.set_rain_tracks(map_gpu.as_ref());
         let rivers = map_gpu.as_ref().is_some_and(MapGpu::has_rivers);
         query::validate(
@@ -780,11 +823,13 @@ pub(super) fn new(
             .is_some_and(|map| map.hollows_entry().is_some());
     let wet_ground = projection.filter(|_| standing_film || mapped && whitewater.is_some());
     let gathers = profile.optics.is_some() || standing_film;
-    let parameters = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("water parameters"),
-        size: size_of::<Parameters>() as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
+    let parameters = carried.parameters.unwrap_or_else(|| {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("water parameters"),
+            size: size_of::<Parameters>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
     });
     let mut entries: Vec<_> = (0..5)
         .filter(|&binding| {
@@ -829,27 +874,33 @@ pub(super) fn new(
         map_gpu.as_ref().zip(map_view.as_ref()),
         interaction.as_ref(),
     );
-    let foam = whitewater.map(|(settings, report)| {
-        if flow.is_some() {
-            bindings[1].resource = wgpu::BindingResource::TextureView(
-                ambient.as_ref().expect("flow bands").query_view(),
-            );
-        }
-        Foam::new(
-            device,
-            settings,
-            report,
-            &entries,
-            &bindings,
-            interaction.is_some(),
-            surf.as_ref(),
-            map_gpu.as_ref(),
-            flow,
-            plunge_capacity,
-            ambient.is_some(),
-            (live_waves || static_crests) && surf.is_none() && flow.is_none(),
-        )
+    let carried_foam = carried.foam;
+    let mut foam = carried_foam.or_else(|| {
+        whitewater.map(|(settings, report)| {
+            if flow.is_some() {
+                bindings[1].resource = wgpu::BindingResource::TextureView(
+                    ambient.as_ref().expect("flow bands").query_view(),
+                );
+            }
+            Foam::new(
+                device,
+                settings,
+                report,
+                &entries,
+                &bindings,
+                interaction.is_some(),
+                surf.as_ref(),
+                map_gpu.as_ref(),
+                flow,
+                plunge_capacity,
+                ambient.is_some(),
+                (live_waves || static_crests) && surf.is_none() && flow.is_none() && thrown_water,
+            )
+        })
     });
+    if let Some(foam) = &mut foam {
+        foam.set_spray(thrown_water);
+    }
     let shared_samplers = rain
         .as_ref()
         .map(|_| field_samplers(surface, f32::from(thrum_sea::rain::WIND_BASE_MIP), true));

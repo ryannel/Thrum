@@ -15,6 +15,7 @@ pub mod map_gpu;
 mod optics;
 mod overlay;
 mod prepare;
+pub mod quality;
 pub mod query;
 mod rain;
 mod records;
@@ -167,6 +168,8 @@ pub struct MirrorViewDraw {
 /// Preparation facts read by diagnostics without retaining GPU resources.
 #[derive(Clone, Debug, Default)]
 pub struct WaterReport {
+    /// The quality selection asked for and the one that runs, at the last preparation.
+    pub quality: Option<quality::Resolved>,
     /// Resolved water and wave kernel path. No value before successful preparation.
     pub kernel_path: Option<&'static str>,
     /// Prepared vertices, including the horizon skirt.
@@ -244,7 +247,14 @@ pub struct Water {
     offshore_displacement: [f32; 2],
     surf_cache_bounds: Option<[f32; 3]>,
     lens_horizontal: f64,
+    /// What the effective profile is resolved from: the scene's own profile.
+    requested: Profile,
+    /// The scene's profile with the presentation capabilities the quality selection leaves off.
     profile: Profile,
+    quality: quality::Resolved,
+    quality_support: quality::Support,
+    quality_request: quality::Control,
+    thrown_water: bool,
     query: Option<query::QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
     interaction_tap: Option<interaction::WitnessTap>,
@@ -344,6 +354,7 @@ impl Water {
             query.set_live_forcing(Arc::clone(&field), self.display_only);
         }
         self.live_waves = Some(live_waves::LiveWaves::new(field));
+        self.apply_quality();
         Ok(self)
     }
 
@@ -366,7 +377,78 @@ impl Water {
         if !self.profile.omit_waves && x.hypot(z).is_finite() && x.hypot(z) > 8.0 {
             self.crest_wind = Some(metres_per_second);
         }
+        self.apply_quality();
         self
+    }
+
+    /// Draw the water at a quality preset, or at a level for each quality setting. With none
+    /// named the water is [`quality::Preset::High`]. The physical profile, and so every body
+    /// query's answer, is the same at every selection.
+    #[must_use]
+    pub fn with_quality(mut self, selection: impl Into<quality::Selection>) -> Self {
+        *self
+            .quality_request
+            .0
+            .lock()
+            .expect("water quality request") = None;
+        self.quality.asked = selection.into();
+        self.apply_quality();
+        self
+    }
+
+    /// The quality selection asked for and the one that runs. Before the first preparation it
+    /// is resolved with no device limit.
+    #[must_use]
+    pub fn quality(&self) -> &quality::Resolved {
+        &self.quality
+    }
+
+    /// A handle that asks for another quality selection while the water runs. The host
+    /// re-prepares the water's presentation before its next frame and resets reconstruction
+    /// history; the tick's state (interaction waves, the query's mailbox and ring, and the foam
+    /// stocks) is kept.
+    #[must_use]
+    pub fn quality_control(&self) -> quality::Control {
+        self.quality_request.clone()
+    }
+
+    fn present(&self) -> quality::Present {
+        quality::Present {
+            optics: self.requested.optics.is_some(),
+            mirrors: self.requested.scene_mirror,
+            caustics: self.requested.caustics,
+            shafts: self.requested.shafts,
+            foam: self.foam.is_some(),
+            thrown_water: self.foam.is_some()
+                && (self.crest_wind.is_some() || self.live_waves.is_some()),
+        }
+    }
+
+    /// Resolve the asked selection and set the effective profile and every knob from it.
+    fn apply_quality(&mut self) {
+        let resolved = quality::resolve(self.quality.asked, self.present(), self.quality_support);
+        let runs = resolved.runs;
+        let mut profile = self.requested;
+        profile.scene_mirror &= runs.level(quality::Setting::Reflections) > 0;
+        profile.caustics &= runs.level(quality::Setting::Caustics) > 0;
+        profile.shafts &= runs.level(quality::Setting::Shafts) > 0;
+        self.profile = profile;
+        self.thrown_water = runs.level(quality::Setting::ThrownWater) > 0;
+        self.light_quality = profile
+            .caustics
+            .then(|| quality::shape(&caustics::quality::settings(profile.shafts), &runs));
+        self.optics_quality = profile
+            .optics
+            .map(|_| quality::shape(&optics::quality_settings(), &runs));
+        self.mirror_quality = profile
+            .scene_mirror
+            .then(|| quality::shape(&optics::mirror::quality(), &runs));
+        self.foam_quality = self
+            .foam
+            .as_ref()
+            .map(|_| quality::shape(&foam::quality(), &runs));
+        self.cache_quality = quality::shape(&wave_quality::settings(), &runs);
+        self.quality = resolved;
     }
 
     #[expect(
@@ -519,7 +601,7 @@ impl Water {
                     mailbox
                 }
             });
-        Ok(Self {
+        let mut water = Self {
             report: Arc::default(),
             map,
             mapped,
@@ -552,7 +634,12 @@ impl Water {
             lens_horizontal,
             underwater,
             spectrum,
+            requested: profile,
             profile,
+            quality: quality::Resolved::default(),
+            quality_support: quality::Support::default(),
+            quality_request: quality::Control::default(),
+            thrown_water: true,
             query,
             interaction: profile
                 .interaction
@@ -586,9 +673,14 @@ impl Water {
             previous: None,
             recorded: None,
             invalid: true,
-        })
+        };
+        water.apply_quality();
+        Ok(water)
     }
-    /// The direct-Sun provider to register on the scene with this contribution.
+    /// The direct-Sun provider to register on the scene with this contribution. Ask for it after
+    /// choosing the quality: with caustics off there is none, and no Sun-path factor is read.
+    /// A scene launched with caustics off and changed to a caustic level while running draws
+    /// caustics without the Sun path's shadowing, and no shafts, until it registers this.
     #[must_use]
     pub fn sun_path_provider(&self) -> Option<thrum_render::sun_path::SunPathProvider> {
         self.profile.caustics.then(caustics::provider)
@@ -662,7 +754,7 @@ impl Water {
                 self.profile.waves.choppiness,
             ),
         });
-        self.foam_quality.get_or_insert_with(foam::quality);
+        self.apply_quality();
         Ok(input)
     }
     /// Attach a diagnostic receiver for submitted foam banks.
@@ -954,6 +1046,25 @@ impl SceneContribution for Water {
         &mut self,
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
+        // A requested quality change re-prepares presentation and keeps the tick's state.
+        let requested = self
+            .quality_request
+            .0
+            .lock()
+            .expect("water quality request")
+            .take();
+        let support = quality::Support::from_limits(&surface.limits);
+        if let Some(selection) = requested {
+            self.quality.asked = selection;
+        }
+        let resolved = quality::resolve(self.quality.asked, self.present(), support);
+        self.quality_support = support;
+        if requested.is_some() || resolved != self.quality {
+            self.apply_quality();
+        }
+        let carried = requested
+            .and_then(|_| self.prepared.take())
+            .map(prepare::Prepared::into_carried);
         let map = self.map.lock().map_err(|_| {
             thrum_render::runtime::FrameError::Scene(WaterError::UnavailableMap.to_string())
         })?;
@@ -982,10 +1093,12 @@ impl SceneContribution for Water {
                     .map(|whitewater| (whitewater, foam.unwrap_or_default())),
                 self.surf_tap.as_ref().is_some_and(|tap| tap.1),
                 (self.falls.as_ref(), self.gather_tap.as_ref()),
+                (self.thrown_water, carried),
             )
             .map_err(thrum_render::runtime::FrameError::Scene)?,
         );
         *self.report.lock().expect("water report") = WaterReport {
+            quality: Some(self.quality.clone()),
             kernel_path: Some("portable-wgsl"),
             vertices: self.vertices(),
             hollow_surface_vertices: 0,
@@ -1046,6 +1159,9 @@ impl SceneContribution for Water {
                 .map(|shafts| shafts.texture().clone());
         }
         Ok(())
+    }
+    fn wants_reprepare(&self) -> bool {
+        self.quality_request.pending().is_some()
     }
     fn quality_knobs(&self) -> Vec<QualityKnob> {
         self.rain_quality

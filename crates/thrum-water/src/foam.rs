@@ -8,6 +8,8 @@ use std::sync::{
 };
 
 pub(crate) use gpu::Foam;
+/// Active foam cells along each axis of a level at the full foam level size.
+pub(crate) const LEVEL_SIDE: u32 = gpu::SIDE;
 
 #[derive(Clone, Copy)]
 pub(super) struct Budget {

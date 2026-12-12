@@ -6,6 +6,9 @@ pub(crate) mod quality;
 mod rays;
 pub(crate) mod shafts;
 
+/// Bytes of the caustic ray storage buffer.
+pub(crate) const RAY_BYTES: u64 = rays::Rays::BYTES;
+
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
 use std::sync::{Arc, Mutex};

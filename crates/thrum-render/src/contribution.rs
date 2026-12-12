@@ -858,6 +858,12 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn commit_quality_knobs(&mut self) -> QualityInvalidation {
         QualityInvalidation::None
     }
+    /// Whether the contribution asks to be re-prepared before the next frame, because what it
+    /// declares has changed, as a quality preset does. The host re-prepares it along the path
+    /// a visual republication takes and resets reconstruction history.
+    fn wants_reprepare(&self) -> bool {
+        false
+    }
     /// Draw a declared late pass. The renderer binds the view at group 0 and requested
     /// inputs at group 1. Scene composition writes linear colour, unjittered pixel
     /// motion (previous minus current), and reactive coverage. Invalid motion is
