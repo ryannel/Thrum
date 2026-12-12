@@ -5092,30 +5092,30 @@
       }
     },
     "WP38": {
-      "definitions": "05c6a620731c6abd11125895ae96dcdccaab4f1e0114a59b37ee2caf5c655e5b",
+      "definitions": "8c570b3633f146056c8183b4d305106e449bd0df227e43a48804517f6b0945f4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-",
-        "at": "2026-12-12T07:41:04Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-12T08:00:45Z"
       }
     },
     "WP40": {
-      "definitions": "a5aac5d42c94ba91a164a57a69bc3e5bff67d4f20923b7edd63bc8e4c562d5fb",
+      "definitions": "398fc46c629afe6e1ae6666174749257eba9e12779a55582c6dea49d8efb7d70",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-",
-        "at": "2026-12-12T07:41:04Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-12T08:00:45Z"
       }
     },
     "WP39": {
-      "definitions": "41463f9f9ec5f622a805cc14e340533a54abecb075e3df3e4e8f1e24d318c3ee",
+      "definitions": "3e754c4353a2596be04487a29c7ed1aed8c13cccda4366ac7b0f551f4015219d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-",
-        "at": "2026-12-12T07:41:04Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-12T08:00:45Z"
       }
     }
   },
@@ -5487,11 +5487,15 @@
     {
       "task": "Owner (12 Dec): we want GTA VI-quality water. Research comparing GTA VI's water with ours is at tmp/water-research/gta6-water.md in the main checkout; judge it as evidence. The owner's decisions, which override earlier decisions and assumptions that conflict with them: (1) Keep the 120 Hz target, but be realistic: full effects may not reach it on this Mac, so water gets quality settings. 30 fps is the floor, even if it may not be reachable here yet; see how far we can get. Never delete meaningful quality because it is expensive: keep it as a setting more powerful machines can enable. (2) Spray, splashes and other particles: the planner decides where they fit in the engine, including a new module if that is best. (3) Ray-traced reflections on water: yes, try them, under the same quality-settings rule. A WATERS planner stopped because this crosses modules: it needs the shared decisions it names reversed, a radiance-at-a-hit interface and work package in RAY-TRACING, the particle owner settled, and then WATERS' own work packages. Make those cross-module changes, then plan WATERS' part. Do not run anything that opens windows or creates virtual displays while planning.",
       "at": "2026-12-12T07:41:04Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-12T08:00:45Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T07:41:04Z"
+    "at": "2026-12-12T08:00:45Z"
   },
   "design_history": [
     {
