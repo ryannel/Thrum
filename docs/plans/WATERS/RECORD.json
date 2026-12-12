@@ -21,7 +21,11 @@
       "output": 1994,
       "turns": 1
     },
-    "at": "2026-12-07T07:26:04Z"
+    "at": "2026-12-07T07:26:04Z",
+    "items_owed": [
+      "WP36",
+      "WP37"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5072,6 +5076,24 @@
         "task": "WATERS WP11 ended Blocked on an attended panel sitting, but its handoff (.orchestrate/evidence/WATERS/WP11-handoff.md) s",
         "at": "2026-12-07T07:16:20Z"
       }
+    },
+    "WP36": {
+      "definitions": "b32045b91969b7d42c040ceb4bb9f3e70b04a21876f1d3cce05315250a3831c6",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner (12 Dec): we want GTA VI-quality water. Research on how GTA VI's water compares with ours is at tmp/water-research",
+        "at": "2026-12-12T07:13:54Z"
+      }
+    },
+    "WP37": {
+      "definitions": "d97ebc757822c1f0e41ec029cf75478ab6371e83c9bda24982727bae811edd5a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner (12 Dec): we want GTA VI-quality water. Research on how GTA VI's water compares with ours is at tmp/water-research",
+        "at": "2026-12-12T07:13:54Z"
+      }
     }
   },
   "tasks": [
@@ -5434,11 +5456,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-07T07:23:46Z"
+    },
+    {
+      "task": "Owner (12 Dec): we want GTA VI-quality water. Research on how GTA VI's water compares with ours is at tmp/water-research/gta6-water.md in the main checkout; judge it as evidence. Owner decisions on it: (1) Keep the 120 Hz target, but be realistic: full effects may not reach it on this Mac, so water gets quality settings. 30 fps is the floor, even if it may not be reachable here yet; see how far we can get. Never delete meaningful quality because it is expensive: keep it as a setting that more powerful machines can enable. (2) Spray, splashes and other particles: decide where they fit in the engine, in Waters or elsewhere. (3) Ray-traced reflections on water: yes, try them, under the same quality-settings rule. Plan the changes this needs to the Waters design and work packages, and to other modules where the work belongs to them. Do not run anything that opens windows or creates virtual displays while planning.",
+      "at": "2026-12-12T07:13:54Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-07T07:23:46Z"
+    "host": "claude",
+    "at": "2026-12-12T07:13:54Z"
   },
   "design_history": [
     {
