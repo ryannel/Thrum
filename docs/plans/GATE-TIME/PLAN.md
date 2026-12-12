@@ -12,6 +12,9 @@ Work in the order below and preserve the engine behaviour each test asserts.
 - Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main, as for any other missed edge.
 - Assumption: the merge cache may keep one whole test build, about 14 GB, above the 30 GB free-space floor.
 - Assumption: a module's build cache is capped at 24 GiB and removed after 48 hours unused. WP34 records the measured working set, and the owner or lead may change either number.
+- Assumption: the whole CPU workspace runs on main every four hours, not hourly. A test the merge selection missed can sit on main for about four and a half hours. The GPU check stays hourly.
+- Assumption: a check on main's tip judges only what differs from the nearest commit a check passed on. `workspace-tests` then finds a test that fails on main outside a merge's selection, not the next Ready for Review.
+- Assumption: a case a busy Mac stops twice in a main-branch check leaves the run unjudged. A real hang then waits for a quiet run.
 
 ## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -88,62 +91,65 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP26 Selected tests start while the remaining workspace test binaries build: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP26-review.md)
 
-## WP28 Device tests are identifiable and their workspace count can only fall
+## WP28 Device tests are identifiable and their workspace count can only fall: done
+[review record](RECORD.json)
 
-Build next. Inventory actual device use and ratchet the count while WP27 finishes its admission repair.
+## WP27 Independent checkouts can verify concurrently and a queued check judges its requested inputs: done
+[review record](RECORD.json)
 
-## WP27 Independent checkouts can verify concurrently and a queued check judges its requested inputs
+## WP29 An hourly main check covers device tests and builders can select touched crates: done
+[review record](RECORD.json)
 
-Use the ordinary Mac launcher for the two overlap trials. Keep the command logs on one clock so the
-reviewer can compare admission, case execution and exit across worktrees. Exercise checkout reuse and
-queued caller inputs in the admission fixtures. Update the contributor guide's FIFO paragraph with the
-[checkout and capacity rules](DESIGN.md#broad-verification-admission-and-early-guards).
+## WP30 Shared render changes get a GPU check under one minute before review: done
+[review record](RECORD.json)
 
-## WP29 An hourly main check covers device tests and builders can select touched crates
+## WP31 Shared render contracts fail on CPU in a small world: done
+[review record](RECORD.json)
 
-Prove the command and empty-history failure handling locally. After landing, the lead retains the first
-complete scheduled pass on main for the WP32 cutover.
+## WP32 Merge and builder checks finish without acquiring or waiting for the GPU: done
+[review record](RECORD.json)
 
-## WP30 Shared render changes get a GPU check under one minute before review
+## WP33 Repeat failures reach their owners with evidence and the queue cost is measured: done
+[review record](RECORD.json)
 
-Qualify the explicit touched-crate selector, the combined short check for shared render and GPU crates,
-and the module proof before review. WP32 covers the ordinary builder command.
+## WP35 A merge's check passes on a Mac loaded by compilers: tests that are fast alone are no longer stopped for the time the load took: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP35-review.md)
 
-## WP31 Shared render contracts fail on CPU in a small world
+## WP34 A builder run reuses its module's build cache, and each module's build output stays under a fixed size: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP34-review.md)
 
-Use production extraction, synthetic scene application and WGSL layout validation. Trace the existing
-V1 publication and slot-churn tests alongside the two-slot case.
+## WP36 A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict
 
-## WP32 Merge and builder checks finish without acquiring or waiting for the GPU
+Build after `PLATFORM-RUNTIME-MAC` WP9, then WP37 to WP42 in order, each from its part of
+[the design](DESIGN.md#machine-time-for-the-checks).
 
-Verify the hourly scheduler has a complete passing ancestor and prepare retention for the post-WP32 window.
-Switch both entry points together. Trace GPU admission requests and device attempts on both CPU routes
-and follow the core-only and shared sea edits through the ordinary builder workflow.
+## WP37 A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it
 
-## WP33 Repeat failures reach their owners with evidence and the queue cost is measured
+Reuse WP35's busy measure and fixture. If a case in WP37.2 was renamed, replay its replacement and say so.
 
-Route confirmed incidents through the lead. Use the existing archives for the four-day follow-up.
+## WP38 A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads
 
-## WP35 A merge's check passes on a Mac loaded by compilers: tests that are fast alone are no longer stopped for the time the load took
+Edit no guard and no suite. WP24's audit in the evidence folder shows how the first nine suites were established.
 
-Build first, before WP34: the test command fails about two runs in five on the loaded Mac until this lands.
-Read [the design](DESIGN.md#thread-pools-and-retries-when-the-mac-has-more-work-than-processors), which holds
-the 11 December measurements. The width of one and the thirty-second stop are settled; how the runner passes
-the width, the measure of a busy Mac and its threshold are yours. Once the river cases run one thread wide
-their weight of four reserves capacity they no longer use, so lower it if the replay shows the check gains by
-it, in both profiles together. `test_exact_baselines.CaptureTiers.test_legacy_capture_cleanup` missed its
-15-second wait once in 17 logged runs that day; it is `BASELINE-GUARD`'s suite and is not part of this.
+## WP39 A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace
 
-## WP34 A builder run reuses its module's build cache, and each module's build output stays under a fixed size
+Main takes about 200 commits a day, so search far enough back. Merge
+verification runs the check through `scripts/merge_verify.py` in its own checkout: its passes must reach the
+same store.
 
-Build first. Read [the design](DESIGN.md#module-build-cache-for-builder-checkouts): the link, the one owner and
-the takeover rule are settled, and the helper's shape, the command's name and how a takeover clears
-path-package output are yours. `.gitignore` ignores `**/target/`, which does not match a link, and an
-untracked `target` would send every merge check of an attached checkout to the slow fallback. Set the
-`Build output:` line only after WP34.1 and WP34.2 pass, and tell the lead to fast-forward the main checkout.
-Before that line is set, point `scripts/match_hosting_linux.py` at its checkout's `target/`: it is the one tool
-that reads `ORCHESTRATE_BUILD_OUTPUT` itself, and its Mac build and its evidence stay otherwise as they are.
-If a tool cannot work through a link, write the proposal in the log before choosing another route.
+## WP40 A main-branch check with nothing new to judge ends in seconds, and the whole CPU workspace runs on main every four hours where it ran every hour
+
+Tell the lead to fast-forward the main checkout when a settings line lands, here and in WP41.
+
+## WP41 The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile
+
+The scheduler's environment may not name the orchestrate script: `scripts/test_gpu_tests_schedule.py` shows
+one way to find it. If a scheduled run cannot reach the `lock` command by any route, write the proposal in the log and
+end `BLOCKED` with the settings lines unchanged.
+
+## WP42 Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again
+
+Whether failure entries expire is yours.
 
 ## WP5 The first 20 Rust landings after the GPU-free default meet the five-minute target
 

@@ -624,23 +624,24 @@
   against `cargo metadata`: 51 packages, all path packages or their dependents (`wgpu`, `wgpu-core-deps-apple`).
   `release` now says the link returns at the next `./dev`. The cap stays 24 GiB for the lead.
   [Record](../../../.orchestrate/evidence/GATE-TIME/WP34/record.md).
-- 2026-12-11 WP35 built (Claude Opus 5.5). `./dev check` sets `RAYON_NUM_THREADS=1` for every test process on both
-  passes, as a builder's check and as the merge's check, and check-all, long-tests and gpu-tests remove it. A serial
-  retry runs on to thirty seconds when the mean runnable threads outside the case in its first ten seconds exceed the
-  processor count (libproc, sampled every 100 ms), and it reports that mean. Fourteen `RayonForced` tests in
-  `thrum-core` and `v1-game` now run on their own four-wide pool with weight four in both profiles. The river weight
-  stays at four: the quiet replay showed no gain at one. Verified: under 43 spinning processes the runner before
-  this work stopped all eight replay cases twice and exited 1. With this work, three loaded runs passed every river
-  case first time in at most 4.9 s, and the match-proof and rain cases passed on their retries at 13.3–24.5 s with busy
-  45.7–50.4 reported. The quiet control passed all eight first time. Not shown: how often a real compiler load
-  reaches the threshold. [Record](../../../.orchestrate/evidence/GATE-TIME/WP35/record.md).
+- 2026-12-11 WP35 built (Claude Opus 5.5). `./dev check` runs every test process with Rayon one thread wide, and a
+  serial retry runs to thirty seconds when the Mac is measured busy. Fourteen `RayonForced` tests ask for their own
+  four-wide pool; the river weight stays at four. Three loaded replays passed where the runner before stopped all
+  eight cases twice. Not shown: how often a real compiler load reaches the threshold.
+  [Record](../../../.orchestrate/evidence/GATE-TIME/WP35/record.md).
 - 2026-12-11 WP34 rebuilt after [review 2](../../../.orchestrate/evidence/GATE-TIME/WP34-review.md) (Claude Opus
-  5.5). Each cache owner now gets an output folder with a fresh name, so a stale link (a cleared and recreated
-  module, a moved worktree) leads nowhere instead of into a later owner's output. Verified: two new suite cases,
-  clear-then-attach and `git worktree move` then takeover, fail on the reviewed helper and pass now. Run 11 was a real
-  takeover from a warm cache: `./dev check` exit 0, and its `Compiling` list was 62 packages, all path packages or
-  `wgpu`/`wgpu-core-deps-apple`. Run 10 compiled registry packages because it built against a cold cache; that it was
-  cold is established, and that the cap trim made it cold is suspected. Seen and left to the lead: the script's
-  `check` gave this worktree a branch-suffixed cache (`GATE-TIME-CFB620C3`), review 2's Suggestion 2.
+  5.5). Each cache owner now gets an output folder with a fresh name, so a stale link leads nowhere. Run 11, a real
+  takeover from a warm cache, compiled only path packages and `wgpu`. Left to the lead: the script's `check` gave
+  this worktree a branch-suffixed cache, review 2's Suggestion 2.
   [Record](../../../.orchestrate/evidence/GATE-TIME/WP34/record.md),
   [stale links](../../../.orchestrate/evidence/GATE-TIME/WP34/stale-links.md).
+- 2026-12-12 Owner: "make the delivery, build and orchestration process as efficient as possible; its
+  performance is the project's bottleneck." The lead's task: plan Thrum's own tooling, tests and settings "so
+  the merge check and the main-branch checks cost far less machine time and fail only for real faults", after
+  the display fix. Planned WP36 to WP42 after `PLATFORM-RUNTIME-MAC` WP9. `gpu-tests` stays hourly inside the
+  owner's two-hour budget; `workspace-tests` moves to four hours, an assumption for the owner. The week's
+  figures and the study's corrections are in [the design](DESIGN.md#what-the-weeks-records-show).
+- 2026-12-12 For other owners, from the same read: `test_apple_tile_matrix_selection.py` takes 235 to 433 s for
+  ten tests (`APPLE-TILE`); `long-tests` failed four runs in a row on `thrum-engine` `multiplayer,dev`
+  (`dev_authority::host_setting_burst…`, `GAME-SDK`) and once on `thrum-matches` with an address in use
+  (`MATCH-HOSTING`); merges also conflict in `docs/design/maturity.json`, which this module does not own.

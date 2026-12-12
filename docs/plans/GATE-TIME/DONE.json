@@ -1574,6 +1574,201 @@
       "diagnosed_for_planner_finding": true
     },
     {
+      "id": "WP36",
+      "name": "A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict",
+      "status": "not_started",
+      "depends_on": [
+        "PLATFORM-RUNTIME-MAC:WP9"
+      ],
+      "quality_bar": "As quick to say no as a well-kept CI's first job: a check that cannot pass stops and names the step, and leaves nothing running.",
+      "items": [
+        {
+          "id": "WP36.1",
+          "statement": "Under `THRUM_MERGE_VERIFY=1`, the first step of `./dev check` to fail ends the check. A fixture of stand-in steps shows: (1) rustfmt is dispatched no later than any step that compiles; (2) when rustfmt fails, no step that had not started is dispatched; (3) when a step fails in one lane while steps run in two others, those steps are stopped and no later step of any lane is dispatched; (4) the error names the failed step and no other; (5) a stand-in step that starts a child process which would run for a minute is stopped together with that child, and neither is alive when the check returns; (6) when every step passes, each selected step is dispatched exactly once; (7) without the variable, a failed step in one lane leaves the other lanes to finish and the error names every failed step, as before. Guard: schedule tests in xtask whose names contain `first_failure`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/first_failure/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP36.2",
+          "statement": "Two branches cut from one commit that each add different lines to `.config/device-tests.tsv`, one a device case and one a CPU case in the same package, combine with `git merge` and with `git rebase` in either order with no conflict, and the inventory guard accepts the combined file with no hand edit. The guard still fails a combined file that holds a line for a case which no longer exists, and one that lacks a line for a case which does. Guard: cases in `scripts/test_gpu_tests_schedule.py` whose names contain `inventory_merges`, run in `./dev check` when the inventory or the suite changes.",
+          "check": "python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py -k inventory_merges",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP37",
+      "name": "A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it",
+      "status": "not_started",
+      "quality_bar": "As trustworthy as a red build on a well-run main branch: a failure names a fault someone can fix, and a busy machine is reported as a busy machine.",
+      "items": [
+        {
+          "id": "WP37.1",
+          "statement": "In `./dev gpu-tests`, in the feature lines of `./dev long-tests` and in `./dev check-all`, a fixture that supplies the clock and WP35's measure of a busy Mac shows: (1) a case stopped by its time limit is run once more alone after the others, and when it passes the command exits 0 and its closing lines name the case and both times; (2) a case stopped again while measured busy makes the command exit 75 and name the case and the measured value; (3) a case stopped again while measured quiet makes it exit 1; (4) a case that fails an assertion makes it exit 1 and is not run again; (5) one case as in (2) and one as in (4) in the same run exit 1; (6) a run with no stopped case takes no measurement and exits as before; (7) an unavailable device still exits 75. Guard: runner tests in xtask whose names contain `load_verdict`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/load_verdict/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP37.2",
+          "statement": "A loaded replay on this Mac runs three device cases through `./dev gpu-tests`' own runner under the shared `gpu` lock, while processes outside the run keep at least three runnable threads for each processor: `thrum-clouds::it` `between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`, `thrum-clouds` `shade::tests::reader_knob_selects_the_formation_walk_in_the_submitted_view` and `water-scene::governor_gpu` `water_governor_steps_down_and_recovers_without_changing_queries`. In each of three loaded runs the command exits 0 or 75 and never 1, and each exit 75 names its case and the measured value. In a quiet control run it exits 0 with every case passing its first attempt. The record lists each script suite or guard that the kept `workspace-tests` logs of 5 to 12 December show failing on its own wait or time limit, with its owning module. `ORCHESTRATE.md`'s hourly `gpu-tests` incidents and the matching rows of `CONTRIBUTING.md` state the three verdicts. Record: the four runs' logs with the load during each, in the evidence folder.",
+          "ask": "From the logs: was the outside load at least three runnable threads a processor through each loaded run? Did each loaded run exit 0 or 75, with the case and the measured value named at every 75, and did the quiet control pass every case first time? Read the runner: can a run in which any case failed an assertion exit 75? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` give the three verdicts as the design does?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP38",
+      "name": "A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads",
+      "status": "not_started",
+      "quality_bar": "As targeted as the Rust tests already are: a plans-only change is checked by the guards and suites that read plans, and a step never skips a change that reaches it.",
+      "items": [
+        {
+          "id": "WP38.1",
+          "statement": "`./dev check` chooses its steps by the change, and `./dev selection` prints them. The selection's own tests show, for a change of: (1) one file under `docs/plans/`: the exact-baseline guard, the repository guards and the docs checks run, and rustfmt, the three Clippy steps, the test build, doc tests, the 2D profile guard, the two game SDK guards and the external game rules suite do not; (2) one Rust file of a package no guard reads: rustfmt, the three Clippy steps, the test build and doc tests run whole, and the 2D profile guard's controls do not; (3) one Rust file of a package the 2D profile guard reads: that guard's check runs; (4) `scripts/sim2d_profile.py` or a file under `.config/sim2d-profile/`: that guard's check and its controls run, and no Clippy step of the workspace does; (5) `scripts/sdk_surface.py`: the SDK surface guard's check and controls run; (6) each shared input the selection lists: every step runs; (7) a path with no rule: every step runs; (8) a checkout whose change cannot be computed: every step runs. Guard: selection tests in xtask whose names contain `step_selection`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/step_selection/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP38.2",
+          "statement": "Each of the thirty script suites that ran on every merge on 12 December 2026 for lack of established inputs has its inputs established, derived or declared, or stays on every merge with the read that cannot be bounded named in the audit: `test_apple_presentation.py`, `test_apple_tile_matrix_selection.py`, `test_background_launch.py`, `test_browser_capture_shutdown.mjs`, `test_browser_capture_upload.mjs`, `test_cloud_cadence_capture.py`, `test_evidence_store.py`, `test_game_gate.py`, `test_host_lifecycle.py`, `test_mac_m2_window.py`, `test_mac_numbered_window_audit.py`, `test_merge_window.py`, `test_panel_sitting.py`, `test_render2d.py`, `test_repo_check.py`, `test_scene_package.py`, `test_sdk_guides.py`, `test_session_match.py`, `test_shape_ratchet.py`, `test_shape_rules.py`, `test_showcase_frames.py`, `test_sim2d_conformance.py`, `test_sim3d_conformance.py`, `test_simulator_lifecycle.py`, `test_status_cost_shutdown.mjs`, `test_t2_capture.py`, `test_vegetation_cost.py`, `test_verification_admission.py`, `test_wasm_receipt.mjs` and `test_water_cost.py`. The audit gives, for each suite, the paths and packages it reads and how that was found. On this Mac beside builders, the record gives the wall time and step times of `./dev check` for a change of one file under `docs/plans/` and for a change of one Rust file in a package nothing depends on, each on the commit before this work and with it. `ORCHESTRATE.md`'s test tiers and `CONTRIBUTING.md` say which steps a change selects and where a guard's or a suite's input is declared. Record: the audit and the four timed runs' logs, in the evidence folder.",
+          "ask": "Choose three suites the audit gives established inputs and one guard step. Read each one's source and the files it reaches: does it read a tracked path outside the inputs the selection now holds for it? In the selection's code, can any step be skipped for a change that touches a shared input, a path with no rule, or a change that cannot be computed? Do the four logs show the plans-only check running no step that compiles Rust with this work, and the same steps as before for the Rust change? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` state the rule as the design's table does?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP39",
+      "name": "A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace",
+      "status": "not_started",
+      "quality_bar": "As careful as a build cache that is trusted for correctness: an entry exists only for a clean pass, and a missing or unreadable entry costs time, never a wrong verdict.",
+      "items": [
+        {
+          "id": "WP39.1",
+          "statement": "The pass record holds one entry for each run of the test command that exited 0 on a clean committed tree, and `./dev check` on a checkout that does not differ from main uses it. Scratch repositories show: (1) the tip's own tree has an entry: no step runs, the output names the entry, exit 0; (2) the nearest ancestor with an entry is two commits back and those commits change only files under `docs/plans/`: the check selects as for that change and runs no Rust test; (3) the commits since that ancestor change a package: its tests and its dependents' are selected; (4) they change a shared input: the whole workspace; (5) no ancestor within the search has an entry: the whole workspace, with the reason printed; (6) a run that fails, a run stopped by a signal and a run on a tree with an uncommitted or untracked file each leave no entry; (7) an entry written from one worktree is read from another, and after the first is removed; (8) an entry that cannot be parsed is treated as absent; (9) a checkout that differs from main takes its change from the merge base, as before, whatever the record holds. Guard: tests in xtask whose names contain `pass_record`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/pass_record/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP39.2",
+          "statement": "Every write of a pass entry follows a run of the whole command the entry names that exited 0 on a tree with no uncommitted or untracked change, and nothing but the record's own code writes the store. `ORCHESTRATE.md`'s paragraph on the risk the selection accepts and the matching paragraph of `CONTRIBUTING.md` say that a check on main's tip judges what differs from its nearest passing ancestor, that a test failing on main outside a merge's selection no longer fails other modules' Ready for Review, and that `workspace-tests` is where such a test is found.",
+          "ask": "Trace every place the pass record is written. Can a run that failed, was stopped, exited 75, ran with a flag that narrows it, or ran on a tree with uncommitted or untracked changes leave an entry that a later run trusts? Can an entry for one command be read as another's? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` state the changed risk as the design does?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP40",
+      "name": "A main-branch check with nothing new to judge ends in seconds, and the whole CPU workspace runs on main every four hours where it ran every hour",
+      "status": "not_started",
+      "quality_bar": "As frugal as a scheduled job that knows what it last proved: it does no work to repeat a verdict, and it never calls a change judged that it did not run.",
+      "items": [
+        {
+          "id": "WP40.1",
+          "statement": "`./dev gpu-tests --workspace`, `./dev long-tests` and `./dev check-all` each write a pass entry for their own command and judge what differs from their nearest passing ancestor. Scratch repositories show, for each of the three: (1) the commits since that ancestor change only files under `docs/`: `gpu-tests --workspace` and `long-tests` exit 0, start no build and name the ancestor, and `check-all` runs the steps `./dev check` runs for that change and no Rust test; (2) they change one Rust file of any package: the command runs everything it runs today; (3) they change a shared input, or a path with no rule: everything; (4) no ancestor has an entry for that command: everything; (5) an entry for another of the three commands, or for the test command, is not used; (6) a run that exits 1 or 75 writes no entry. Guard: tests in xtask whose names contain `since_pass`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/since_pass/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP40.2",
+          "statement": "`ORCHESTRATE.md` declares the main-branch check `gpu-tests` no further apart than two hours and `workspace-tests` every four hours, and `scripts/test_gpu_tests_schedule.py` holds each line to its own bound: `gpu-tests` at most 7,200 s, `workspace-tests` at most 14,400 s, and no assertion that the two are equal. The Main row and the paragraph on the risk the selection accepts in `ORCHESTRATE.md`'s test tiers, and the cadence cells of `CONTRIBUTING.md`, give four hours for the whole CPU workspace and still give about two hours for a GPU-only regression. Guard: the schedule suite, run in `./dev check` when `ORCHESTRATE.md` changes.",
+          "check": "python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py && grep -Eq '^- \\*\\*Main-branch check workspace-tests:\\*\\* `\\./dev check-all`; every 4h;' ORCHESTRATE.md && grep -Eq '^- \\*\\*Main-branch check gpu-tests:\\*\\* .*; every (1h|2h|[0-9]+m);' ORCHESTRATE.md",
+          "reads": [
+            "ORCHESTRATE.md",
+            "scripts/test_gpu_tests_schedule.py",
+            "scripts/device_tests.py",
+            ".config/device-tests.tsv",
+            ".config/draw-probe-tests.txt"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP41",
+      "name": "The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile",
+      "status": "not_started",
+      "quality_bar": "As considerate as a well-behaved job on a shared device: it prepares off the device, takes its turn for the work that needs it, and gives the turn back.",
+      "items": [
+        {
+          "id": "WP41.1",
+          "statement": "Run as the main-branch checks, `./dev gpu-tests --workspace` and `./dev long-tests` take the `gpu` slot themselves through the orchestrate script's `lock` command. With a stand-in for that command which logs each request and release, fixtures show: (1) every build step finishes before the first request; (2) `gpu-tests --workspace` holds the slot for its device pass and for nothing else; (3) `long-tests` requests the slot once for each listed binary or feature line that the device-case inventory shows holds a device case, releases it before the next, and requests none for a line with no device case; (4) a run that ends early because nothing differs from its passing ancestor makes no request; (5) a request not granted within the command's wait makes it exit 75; (6) with no lock command to reach, the command exits 75 and starts no device case; (7) `./dev gpu-tests` run by a builder, with `--changed`, `-p` or `--short`, makes no request of its own. `ORCHESTRATE.md`'s lines for `gpu-tests` and `long-tests` name no lock, its bullet on locks says these two commands take their own, and `scripts/test_gpu_tests_schedule.py` asserts the `gpu-tests` line has no lock and asks the command to take its own. Guard: tests in xtask whose names contain `gpu_slot`, and the schedule suite, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/gpu_slot/)' && python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py && ! grep -E '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*.*; lock gpu' ORCHESTRATE.md && test \"$(grep -Ec '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*' ORCHESTRATE.md)\" = 2",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP41.2",
+          "statement": "One run on this Mac of `./dev gpu-tests --workspace`, started as the settings line starts it and through the installed orchestrate script, exits 0 or 75. The script's lock ledger shows its `gpu` holds beginning after the run's last build step ended, and no hold longer than the thirty-minute hold limit. Record: the run's log and the ledger lines for it, in the evidence folder.",
+          "ask": "Match the run's log to the lock ledger by time: did every `gpu` hold begin after the last build step ended and end when the device pass ended? Was any hold over thirty minutes? If the run exited 75, does the log give the reason, and is it one the design allows?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP42",
+      "name": "Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again",
+      "status": "not_started",
+      "quality_bar": "As focused as a bisect run by hand: each step asks only whether the failure is present at this commit, and a narrowed run is never mistaken for a whole one.",
+      "items": [
+        {
+          "id": "WP42.1",
+          "statement": "A failing run of `./dev gpu-tests --workspace`, `./dev long-tests` or `./dev check-all` records what failed: the cases, the long binaries or feature lines, and the steps. Scratch repositories show, for each of the three: (1) a second run on the failing commit runs only what was recorded and says so; (2) when that run passes, the command exits 0 and writes the commit's pass entry; (3) when it fails, the command exits 1 and the record is unchanged; (4) a run on an ancestor of the failing commit that has no pass entry runs only what was recorded, exits by that result and writes no pass entry; (5) a recorded case that does not exist at the ancestor counts as passing there; (6) a run on a commit that is neither the failing commit nor its ancestor ignores the record; (7) `--whole` runs everything whatever is recorded; (8) a run that exits 75 records no failure. `CONTRIBUTING.md` says how a failure on main is confirmed and traced and how to run the whole command by hand. Guard: tests in xtask whose names contain `retrace`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/retrace/)'",
+          "ask": "Read how a narrowed run decides its exit and what it writes. Can a narrowed run on an ancestor write a pass entry, or a narrowed pass on the failing commit write one when the first run there did not run every other case? Can a failure record left by one commit narrow a later run on a descendant or an unrelated commit? Does `CONTRIBUTING.md` describe confirming, tracing and `--whole` as built?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP5",
       "name": "The first 20 Rust landings after the GPU-free default meet the five-minute target",
       "status": "parked",

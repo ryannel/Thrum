@@ -1483,3 +1483,13 @@ the upper levels of water's Reflections setting. Called ray-traced reflection in
 - **Source** — the field's term is ray-traced reflection; the short form follows this plan's "by ray".
 
 Proposed: the planner chose the name.
+
+### Pass record
+
+The store in which a check command notes each commit it passed on: one entry for a run that exited 0 on a clean
+committed tree. A later run of the same command judges only what differs from the nearest such commit. Defined
+in [the gate-time design](GATE-TIME/DESIGN.md#the-pass-record-and-a-checkout-that-equals-main-wp39).
+
+- **Source** — coined for the checks' tooling; build systems call the idea a test-result cache.
+
+Proposed: the planner chose the name.
