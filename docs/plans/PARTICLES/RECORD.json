@@ -1,6 +1,28 @@
 {
   "module": "PARTICLES",
-  "design": null,
+  "design": {
+    "verdict": "ok",
+    "review": ".orchestrate/evidence/PARTICLES/design-review.md",
+    "commit": "81bb6b20d118ef61739db6c5924b4d8ade187e34",
+    "hash": "be512bf61ae8609552020f84322672835386bea2b1aa6988a56033cf3a1157b6",
+    "by": "review",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
+    "path": "headless",
+    "usage": {
+      "input": 75600,
+      "cached": 1007434,
+      "output": 11550,
+      "cost_usd": 1.037159,
+      "turns": 1
+    },
+    "at": "2026-12-12T08:50:33Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "e3021b1edf72a22b134a8a434ae15f343d25387a17c3441d3d4e1b046c5496b6",
