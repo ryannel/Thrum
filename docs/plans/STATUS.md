@@ -17,7 +17,9 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PLATFORM-RUNTIME-MAC assumes: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: a virtual-display lease lasts 30 minutes unless its caller names a limit, which may be at most two ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: "the launching run is gone" means any process that was an ancestor of the launcher when the lease ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
-- PLATFORM-RUNTIME-MAC assumes: the shared display exists only while runs need it. It is removed a minute after the last lease ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
+- PLATFORM-RUNTIME-MAC assumes: once a run has needed a window, the shared display stays beside the owner's screen until logout ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
+- PLATFORM-RUNTIME-MAC assumes: the display creation budget is five a boot. The owner said "a small per-boot budget" and gave no ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
+- PLATFORM-RUNTIME-MAC assumes: a checkout from before WP10 is stopped by an audit the lead runs before builders start again, not ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: four runs hold the shared display at once, each in its own area, and a fifth waits up to five ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: display records made before WP10 stay, because removing them needs root. ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: WP10 does not rerun the V1 showcase game's own window commands (`mac`, `exit`, `frames`) on the ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
@@ -465,6 +467,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Display host (the planner chose the name)
 - A name in the glossary waits for your agreement: Run area (the planner chose the name)
 - A name in the glossary waits for your agreement: Display identity (the planner chose the name)
+- A name in the glossary waits for your agreement: Display creation budget (the planner chose the name)
 - A name in the glossary waits for your agreement: Quality setting (the planner chose the name and the seven water settings)
 - A name in the glossary waits for your agreement: Quality preset (the planner chose the four names)
 - A name in the glossary waits for your agreement: Thrown water (the planner chose the name)
@@ -478,7 +481,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- A background window never outlives its run or keeps the display awake (PLATFORM-RUNTIME-MAC WP9): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
+- PLATFORM-RUNTIME-MAC's design: Design Ready for Review · [design](PLATFORM-RUNTIME-MAC/DESIGN.md) · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - WATERS's design: Design Changes Requested · [design](WATERS/DESIGN.md) · [plan](WATERS/PLAN.md)
 - Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46): Not Started · [plan](CLOUDS/PLAN.md)
 - RAY-TRACING's design: Design Ready for Review · [design](RAY-TRACING/DESIGN.md) · [plan](RAY-TRACING/PLAN.md)
@@ -577,7 +580,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP9 of 10 · In Progress |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | Design Ready for Review |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
