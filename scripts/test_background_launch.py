@@ -31,8 +31,8 @@ import display_host  # noqa: E402
 
 FAKE_ID = 4242
 KNOWN_UUID = "C3BD1722-E9CE-4CD4-9ACC-4115902043E2"
-# A boot time no Mac has had, so no test counts against the real boot's record.
-FAKE_BOOT = "1000000000.000001"
+# A boot session UUID no Mac has had, so no test counts against the real boot's record.
+FAKE_BOOT = "00000000-0000-4000-8000-000000000001"
 
 # The host's display child, faked: it checks it holds the host's lock as the real one does,
 # records what it was asked, and holds its "display" until the host closes its input. TEST_DISPLAY_FAIL
@@ -79,7 +79,7 @@ import display_host
 def _event(event, **extra):
     with open(os.environ['TEST_EVENTS'], 'a') as f:
         f.write(json.dumps({'event': event, 'pid': os.getpid(), 't': time.time(), **extra}) + '\\n')
-display_host.boot_time = lambda: os.environ['TEST_BOOT_TIME']
+display_host.boot_id = lambda: os.environ['TEST_BOOT']
 def _reading(window=None):
     path = os.environ.get('TEST_READING_FILE')
     value = open(path).read().strip() if path else os.environ['TEST_READING']
@@ -243,7 +243,7 @@ class Rig:
                     if not key.startswith(("THRUM_", "TEST_")) and key != "ORCHESTRATE_ROLE"}
         self.env.update(THRUM_BACKGROUND="1", TEST_STATE=str(self.state), TEST_EVENTS=str(self.events_path),
                         TEST_HELPER=str(helper_binary()))
-        self.env.update({"TEST_BOOT_TIME": FAKE_BOOT, "TEST_READING": "0.4", "TEST_ANCESTOR_ROOT": str(os.getpid()),
+        self.env.update({"TEST_BOOT": FAKE_BOOT, "TEST_READING": "0.4", "TEST_ANCESTOR_ROOT": str(os.getpid()),
                          **env})
 
     def launch(self, name, *command, env=None, args=(), hold_flags=()):
@@ -796,7 +796,7 @@ class DisplayBudgetTests(unittest.TestCase):
         self.assertIn("static const NSUInteger kCreationBudget = 5;", source)
         # The check is the display mode's own, run through the `counted` mode, which creates nothing.
         binary = helper_binary()
-        boot = display_host.boot_time()
+        boot = display_host.boot_id()
         mine = {"host_pid": os.getpid()}
         with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             state = Path(tmp)
@@ -1095,6 +1095,24 @@ sys.exit(background_launch.main())
         self.assertAlmostEqual(display_host.READING_THRESHOLD, round(expected, 2), places=2)
         self.assertLess(display_host.READING_THRESHOLD, overloaded)
         self.assertGreaterEqual(display_host.CREATION_BUDGET, 3)
+
+    def test_17_the_boot_is_named_by_its_session_uuid_and_a_drifted_boot_time_record_still_counts(self):
+        # macOS moves kern.boottime by fractions of a second within a boot when it corrects the clock.
+        boot = display_host.boot_id()
+        self.assertRegex(boot, r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
+        self.assertEqual(display_host.boot_id(), boot)
+        now = display_host.boot_time()
+        mine = {"host_pid": os.getpid()}
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            state = Path(tmp)
+            record = state / "creations.json"
+            for label, recorded, counted in (("this boot", boot, 2), ("drifted boot time", f"{now - 0.076:.6f}", 2),
+                                             ("an earlier boot's time", f"{now - 86400:.6f}", 0),
+                                             ("another boot", "00000000-0000-4000-8000-000000000002", 0)):
+                with self.subTest(record=label):
+                    record.write_text(json.dumps({"boot": recorded, "creations": [mine, mine]}))
+                    self.assertEqual(len(display_host.read_record(state, boot)["creations"]), counted)
+                    self.assertEqual(display_host.record_status(state, boot)["creations"], counted)
 
 
 class VirtualDisplayPolicyTests(unittest.TestCase):

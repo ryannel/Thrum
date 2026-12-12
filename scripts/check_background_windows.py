@@ -1579,7 +1579,7 @@ def admission(binary):
     budget and the ColorSync reading a new host would check. Raises Refused or Unhealthy."""
     host = background_launch._host_module()
     seconds, listed = host.query_displays(binary)
-    row = {"boot": host.boot_time(), "creations": creation_count(), "budget": host.CREATION_BUDGET,
+    row = {"boot": host.boot_id(), "boot_time": host.boot_time(), "creations": creation_count(), "budget": host.CREATION_BUDGET,
            "threshold": host.READING_THRESHOLD, "query_s": round(seconds, 3), "query_time": time.time()}
     if listed is None:
         raise Unhealthy(json.dumps({**row, "reason": "a display-list query did not answer within "

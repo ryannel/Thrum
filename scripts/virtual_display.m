@@ -357,11 +357,11 @@ static NSString *counted_creation(int lock) {
     if (!data) return [@"no record at " stringByAppendingString:recordPath];
     id record = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     if (![record isKindOfClass:NSDictionary.class]) return @"the record cannot be read";
-    struct timeval boot;
-    size_t size = sizeof(boot);
-    if (sysctlbyname("kern.boottime", &boot, &size, NULL, 0) != 0) return @"the boot time is unknown";
-    NSString *bootText = [NSString stringWithFormat:@"%ld.%06d", (long)boot.tv_sec, (int)boot.tv_usec];
-    if (![record[@"boot"] isEqual:bootText]) return @"the record is for another boot";
+    // The boot session UUID names this boot; the boot time drifts within a boot as the clock is corrected.
+    char boot[64] = {0};
+    size_t size = sizeof(boot) - 1;
+    if (sysctlbyname("kern.bootsessionuuid", boot, &size, NULL, 0) != 0) return @"the boot is unknown";
+    if (![record[@"boot"] isEqual:@(boot)]) return @"the record is for another boot";
     NSArray *creations = record[@"creations"];
     if (![creations isKindOfClass:NSArray.class] || creations.count == 0) return @"the record counts no creation";
     if (creations.count > kCreationBudget) return @"the boot's creation budget is spent";

@@ -113,7 +113,7 @@ def creator_findings(source):
     if body is None:
         return ["it creates a display without checking a creation record"]
     checks = body.group(1)
-    missing = [what for what, needle in (("the boot time", "kern.boottime"), ("the record", "creations.json"),
+    missing = [what for what, needle in (("the boot", "kern.bootsessionuuid"), ("the record", "creations.json"),
                                          ("the budget", "kCreationBudget"), ("the host", "getppid()"),
                                          ("the host's lock", "display.lock"))
                if needle not in checks]

@@ -10,7 +10,7 @@ is gone.
 The host keeps the display until the user logs out, the Mac restarts, the host is killed or the
 stop command ends it: every creation leaves WindowServer polling ColorSync for the rest of the
 boot, so a boot creates the display as few times as possible. Before each creation the host
-counts it in a per-user record keyed by the kernel's boot time, refuses once the boot's budget
+counts it in a per-user record keyed by the kernel's boot session UUID, refuses once the boot's budget
 is spent, and refuses when the ColorSync daemons are already as busy as a spent budget would
 make them. A refusal is answered to the waiting leases and the host exits; nothing retries.
 
@@ -115,13 +115,34 @@ class _Timeval(ctypes.Structure):
 
 
 def boot_time():
-    """The kernel's boot time, which tells this boot of the Mac from every earlier one."""
+    """The kernel's boot time in seconds. macOS moves it by fractions of a second when it corrects the
+    clock, so it dates a boot but does not name one."""
     libc = ctypes.CDLL(None, use_errno=True)
     value = _Timeval()
     size = ctypes.c_size_t(ctypes.sizeof(value))
     if libc.sysctlbyname(b"kern.boottime", ctypes.byref(value), ctypes.byref(size), None, ctypes.c_size_t(0)):
         raise OSError(ctypes.get_errno(), "sysctl kern.boottime failed")
-    return f"{value.sec}.{value.usec:06d}"
+    return value.sec + value.usec / 1e6
+
+
+def boot_id():
+    """The kernel's boot session UUID, which names this boot of the Mac and stays fixed for all of it."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    value = ctypes.create_string_buffer(64)
+    size = ctypes.c_size_t(len(value))
+    if libc.sysctlbyname(b"kern.bootsessionuuid", value, ctypes.byref(size), None, ctypes.c_size_t(0)):
+        raise OSError(ctypes.get_errno(), "sysctl kern.bootsessionuuid failed")
+    return value.value.decode()
+
+
+# Records written before the boot was named by its session UUID were keyed by the boot time, which
+# drifts by fractions of a second within a boot; such a record is this boot's when its time is this close.
+LEGACY_BOOT = re.compile(r"\d+\.\d{6}")
+LEGACY_BOOT_TOLERANCE = 60
+
+
+def _same_legacy_boot(recorded):
+    return bool(LEGACY_BOOT.fullmatch(recorded)) and abs(float(recorded) - boot_time()) < LEGACY_BOOT_TOLERANCE
 
 
 class ReadingUnavailable(Exception):
@@ -189,20 +210,22 @@ def read_record(state, boot):
                                   "spent. " + REMEDY_RESTART + " After the restart, move the unreadable file "
                                   "aside so a new record starts.")}) from None
     if record["boot"] != boot:
+        if _same_legacy_boot(record["boot"]):
+            return {**record, "boot": boot}
         return {"boot": boot, "creations": [], "last_reading": record.get("last_reading")}
     return record
 
 
 def record_status(state, boot=None):
     """The boot's creation count, the budget and the last reading, read without changing anything."""
-    boot = boot_time() if boot is None else boot
+    boot = boot_id() if boot is None else boot
     try:
         record = read_record(state, boot)
     except Refused as refused:
         return {"boot": boot, "creations": None, "budget": CREATION_BUDGET, "record_error": refused.row}
     return {"boot": boot, "creations": len(record["creations"]), "budget": CREATION_BUDGET,
             "threshold": READING_THRESHOLD, "last_reading": record.get("last_reading"),
-            "last_refusal": record.get("last_refusal") if record.get("boot") == boot else None}
+            "last_refusal": record.get("last_refusal")}
 
 
 def screens_command(binary):
@@ -383,7 +406,7 @@ class Host:
         """The budget and the load gate, then the creation counted. Every creation passes here first:
         the record is read and the reading taken before anything is created, and the creation is
         written to the record, flushed to disk, before the display child starts."""
-        self.boot = boot_time()
+        self.boot = boot_id()
         record = read_record(self.state, self.boot)
         count = len(record["creations"])
         if count >= CREATION_BUDGET:
@@ -623,7 +646,7 @@ class Host:
         self.failure = row
         log(self.state, event="refused", **row)
         try:
-            boot = self.boot or boot_time()
+            boot = self.boot or boot_id()
             record = read_record(self.state, boot)
             record["last_refusal"] = {**row, "time": round(time.time(), 3), "host_pid": os.getpid()}
             _write_json(paths(self.state)["record"], record)

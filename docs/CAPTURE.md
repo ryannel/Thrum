@@ -61,7 +61,7 @@ it keeps it, holding no sleep assertion and doing no periodic work, until the us
 the host is killed or the stop command ends it. A boot in which nothing goes wrong creates the display once.
 
 **The display creation budget and the load gate.** Before each creation the host counts it in the boot's
-creation record (`creations.json` in the same folder, keyed by the kernel's boot time) and refuses once five
+creation record (`creations.json` in the same folder, keyed by the kernel's boot session UUID) and refuses once five
 creations have been made this boot; a record it cannot read counts as a spent budget. It also reads how busy
 `colorsync.displayservices` is (display-profile requests a second, from the unified log, without root) and
 refuses at or above the threshold a spent budget would give, or when the reading cannot be taken. Neither applies
