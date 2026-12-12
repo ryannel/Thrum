@@ -449,7 +449,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- A background window never outlives its run or keeps the display awake (PLATFORM-RUNTIME-MAC WP9): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46): Not Started · [plan](CLOUDS/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - Look down at a forest floor of litter, moss, grass and seedlings (FOREST-ASSETS WP7): In Progress · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP7-review.md)
@@ -540,16 +539,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A host refuses a new player at the game’s limit and keeps a returning player’s slot (SESSION WP9), 5 Dec · review `.orchestrate/evidence/SESSION/WP9-review.md` (cleared)
 - A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count (GATE-TIME WP25), 5 Dec · review `.orchestrate/evidence/GATE-TIME/WP25-review.md` (cleared)
 - The ridge at dawn and the foreground at dusk change light continuously at the authored rate (ATMOSPHERE WP22), 5 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP22-review.md` (cleared)
-- A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test (GAME-SDK WP13), 5 Dec
-- The bright core of the setting Sun retains detail in SDR on Mac and Chrome (APPLE-PRESENTATION WP24), 5 Dec · review `.orchestrate/evidence/APPLE-PRESENTATION/WP24-review.md` (cleared)
-- The moonless exit shows depth from the near ground to the ridge (ATMOSPHERE WP21), 5 Dec · review `.orchestrate/evidence/ATMOSPHERE/WP21-review.md` (cleared)
 
 ## All modules
 
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP9 of 9 · Not Started |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP9 of 9 · Blocked: Needs Access |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
