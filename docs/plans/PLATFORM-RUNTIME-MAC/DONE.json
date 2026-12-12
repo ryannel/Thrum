@@ -338,7 +338,7 @@
     {
       "id": "WP10",
       "name": "Every background window shares one virtual display, however many runs use it at once",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "However many unattended window runs a Mac does, at once or over days, there is one virtual display with one identity, and only one process ever creates it, for runs from this repository and from the games repository alike. A crashed run, a killed tool or a restart leaves nothing the next run must clean up, and macOS keeps one ColorSync profile and one WindowServer UUID mapping entry for the display. There is no root step, no login item, and no process or display of ours once no run has needed a window for a minute. A run's windows still stay off the owner's screen, take no focus, and keep the display awake only for the life of their lease.",
       "items": [
         {

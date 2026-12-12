@@ -686,6 +686,33 @@
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
         "at": "2026-12-12T05:17:32Z"
+      },
+      "ready_for_review": {
+        "commit": "e96a04a2f409f895950f49b986d2167c7144f659",
+        "checked": "e96a04a2f409f895950f49b986d2167c7144f659",
+        "at": "2026-12-12T06:56:06Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 487836,
+          "cached": 26831707,
+          "output": 208516,
+          "cost_usd": 13.680722,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 487836,
+          "cached": 26831707,
+          "output": 208516,
+          "cost_usd": 13.680722,
+          "turns": 3
+        }
       }
     }
   },
