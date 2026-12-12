@@ -406,7 +406,7 @@
     {
       "id": "WP3",
       "name": "Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "NAVIGATION:WP2",
         "NAVIGATION:WP7"

@@ -269,6 +269,35 @@
         "by": "plan",
         "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
         "at": "2026-12-09T21:47:13Z"
+      },
+      "ready_for_review": {
+        "commit": "509c3307ced8425a6909e104c963177eb29ba0e1",
+        "checked": "509c3307ced8425a6909e104c963177eb29ba0e1",
+        "at": "2026-12-12T00:58:19Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 578268,
+          "cached": 48262254,
+          "output": 10302,
+          "incomplete_turns": 6,
+          "turns": 6,
+          "cost_usd": 28.801497
+        },
+        "session_usage": {
+          "input": 578268,
+          "cached": 48262254,
+          "output": 10302,
+          "incomplete_turns": 6,
+          "turns": 6,
+          "cost_usd": 28.801497
+        }
       }
     },
     "WP4": {
