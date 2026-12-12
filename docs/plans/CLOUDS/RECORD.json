@@ -4761,12 +4761,12 @@
       }
     },
     "WP46": {
-      "definitions": "bd0493e519a9515c1785da46f3e601cb72a82ec18e51cf981f1c5c0ee45f23e7",
+      "definitions": "4a1b6b84b2aba20a073642f4daaeaed5f507a923402c5568fa9d2075bc9cc5e5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampl",
-        "at": "2026-12-12T00:42:34Z"
+        "task": "CLOUDS WP46 is blocked: WP46.2 and WP46.3 question 8 can't be met as written, because the procedural low deck has no cac",
+        "at": "2026-12-12T23:46:50Z"
       }
     },
     "WP47": {
@@ -5111,11 +5111,15 @@
     {
       "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampling the design describes. Read .orchestrate/evidence/CLOUDS/WP29-handoff.md in that worktree and the unmerged branch build/clouds-ba218dcb at 371bfa9489d5. Lead decision: split the light cache and the cheaper density sampling into their own work packages before WP29, each a bounded piece a builder can finish and prove in one run, with WP29 keeping the 8.33 ms whole-frame item. Keep the finished WP29 work.",
       "at": "2026-12-12T00:42:34Z"
+    },
+    {
+      "task": "CLOUDS WP46 is blocked: WP46.2 and WP46.3 question 8 can't be met as written, because the procedural low deck has no cache voxels by design. The builder's handoff (.orchestrate/evidence/CLOUDS/WP46-handoff.md) gives the evidence and two ways out: amend question 8 to exclude deck-height samples (its recommendation), or put the deck in the weather volume's residency. Settle it so WP46 can finish, keeping what question 8 is meant to protect.",
+      "at": "2026-12-12T23:46:50Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T00:42:34Z"
+    "at": "2026-12-12T23:46:50Z"
   },
   "design_history": [
     {
