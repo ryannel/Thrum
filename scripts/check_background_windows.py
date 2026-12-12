@@ -1112,6 +1112,10 @@ def unavailable(output, observer, physical):
     # display while the observer is running.
     log = sockets.Log(output / "workspace.jsonl")
     records = {}
+    # Build the capture entry point's binary first: its deferral is timed, and a clean checkout's
+    # first release build of the game would otherwise run inside that wait.
+    import apple_presentation
+    apple_presentation.mac_binary(**apple_presentation.WINDOW_BUILDS.get("extent", {}))
     with process([observer, "lifetime", physical["index"]], log.path):
         await_observer(log)
         wait(lambda: log.events("stack"), "window server sample before fault injection")
