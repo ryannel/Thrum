@@ -18,7 +18,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PLATFORM-RUNTIME-MAC assumes: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: a virtual-display lease lasts 30 minutes unless its caller names a limit, which may be at most two ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: "the launching run is gone" means any process that was an ancestor of the launcher when the lease ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
-- PLATFORM-RUNTIME-MAC assumes: the lease tools may register at most 32 display identities on a Mac, and a lease that finds all ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
+- PLATFORM-RUNTIME-MAC assumes: at most six leases hold a display at once on a Mac, and a seventh is deferred. The owner gave no ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: display records made before WP10 stay, because removing them needs root. ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - T2-CAPTURE assumes: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame. ([plan](T2-CAPTURE/PLAN.md))
