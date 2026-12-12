@@ -312,8 +312,8 @@ display created at a time. The design does only that.
   `0x54480001`, which this Mac already knows as UUID `C3BD1722-E9CE-4CD4-9ACC-4115902043E2`. Its name and its one
   mode are constants too. No argument, environment variable, fault mode, process ID, time or random value enters
   any of them.
-- The **display host** is the only code in the repository that creates a virtual display. There is at most one
-  per user, held by a kernel lock for the host's life, so two displays are never created at once whatever starts
+- The **display host** is the only code that creates a virtual display, in this repository and in the games
+  repository (`/Users/ryannel/Workspace/thrum-games`). There is at most one per user, held by a kernel lock for the host's life, so two displays are never created at once whatever starts
   together. The first lease that finds no host starts one. The host belongs to no run: it survives the end of the
   run that started it, and needs nothing from that run's checkout once it is running.
 - A lease never creates a display. It asks the host for a hold over a per-user local connection, and the open
@@ -325,12 +325,31 @@ display created at a time. The design does only that.
 **Run areas.** macOS can stop presenting a window that other windows fully cover, so runs that share a display
 must not cover each other. The display is a two-by-two grid of four **run areas**, each 1728×1117 points at
 HiDPI, the size a lease's own display had, so no proof's window sizes or drawable sizes change. A lease holds one
-area, the host is the one authority for which are held, and two leases held together never hold the same one. The
-lease's environment carries the area beside the display selector, and `thrum-app` places an unattended window
-inside the area where it used the selected screen's visible frame. Within its area a run arranges its own windows
-as before, and a window fully covered there is still deferred as WP6 describes. The area travels wherever the
-selector does: to children, peers, watch restarts and across `open` to LaunchServices bundles. An unattended
-window told to use the shared display without an area refuses to open and says so.
+area, the host is the one authority for which are held, and two leases held together never hold the same one.
+`thrum-app` places an unattended window inside the area where it used the selected screen's visible frame: the
+area less any part of it the menu bar covers, so a window in the top row is never pushed into the area below.
+Within its area a run arranges its own windows as before, and a window fully covered there is still deferred as
+WP6 describes.
+
+**The area is part of the display selector.** A lease puts the shared display and its area in the one value of
+`THRUM_DISPLAY`, and adds no other variable for it. Many scripts copy a fixed list of lease variables to their
+children (`THRUM_BACKGROUND`, `THRUM_DISPLAY`, `THRUM_VIRTUAL_DISPLAY_ID`): `with_lease`, both `open_background`
+forwarders, `scripts/apple_presentation.py`, `scripts/game_ui.py`, `scripts/run_v1_showcase.py` and the game's
+`scripts/game.py` among them. Because the area is inside a value they all already pass, none of them changes and
+a caller written later cannot drop it. The area therefore reaches children, peers, watch restarts and
+LaunchServices bundles across `open` exactly as the selector does. A `THRUM_DISPLAY` value that selects the
+shared display by its name alone or by index carries no area, and an unattended window given one refuses to open
+and says so. A selector for any other display reads as WP6 describes.
+
+**The games repository creates no display.** The V1 showcase game carries its own copy of the WP6 launcher and
+helper (`v1-game/scripts/background_launch.py` and `v1-game/scripts/virtual_display.m`, whose identity is its
+process ID), and `v1-game/scripts/game.py` and `v1-game/scripts/showcase_frames.py` lease through it. WP10 removes
+both copies. The game's scripts lease through `scripts/background_launch.py` of the Thrum checkout they run
+against: the sibling `thrum` folder they already use as the engine, which under `scripts/game_gate.py` is the
+checkout being verified. A game window is then a lease like any other, with the same host, areas, limits and
+failures, and the game follows the engine's launcher with no copy to keep in step. The game's
+`scripts/background_launch.mjs` only forwards the lease variables across `open` and stays. A game added to the
+games repository leases the same way; no file there may name the `CGVirtualDisplay` API.
 
 When every area is held, a lease waits for the next one freed, for up to five minutes, then returns the deferred
 result (exit 75) naming the full display. The lease limit runs from the grant. A caller can no longer choose the
@@ -376,8 +395,9 @@ settled about a lease's end are unchanged.
 
 **Limits.** No step needs root. The tools never delete or edit macOS's display records, never restart a system
 daemon and never wake the display. Records made before WP10 stay; clearing them is a one-time choice for the
-owner and nothing depends on it. A checkout from before WP10 still creates a display per run, so every worktree
-takes this change before it opens another window.
+owner and nothing depends on it. A checkout from before WP10 still creates a display per run, and so does the
+games repository until its copy is removed, so every worktree and the games repository's `main` take this change
+before they open another window.
 
 **Proving it without risking the Mac.** Tests fake the display allocation and never create a display. Live
 proofs go through the host like any run, so they too create one display at a time. A live proof first times a

@@ -370,3 +370,11 @@ loss after the present call. Times are relative to the measured arm's start.
   arms for about two minutes before it was stopped, which made per-run displays and added three profiles (527 to
   530). No process was left and a display query answered in 0.02 s afterwards. The live items' commands now
   start with the shared-display CPU tests, so an unbuilt checkout cannot repeat this.
+
+- 2026-12-12 Planner, after the round 3 design review of WP10 (2 Must Fix). Must Fix 1: WP10 now removes the
+  game's own launcher and helper in the games repository, whose scripts lease through the engine checkout's
+  launcher; WP10.1 case 17 and the WP10.1 and WP10.3 asks cover that repository. Must Fix 2: the run area is
+  part of the `THRUM_DISPLAY` value, with no new variable, so no forwarding script changes (WP10.1 cases 14 and
+  15). Suggestions 3 (release proved by the host's report, in WP9.2 and WP10.2) and 4 (placement less the menu
+  bar) taken; 1, 2 and 5 not.
+  [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)

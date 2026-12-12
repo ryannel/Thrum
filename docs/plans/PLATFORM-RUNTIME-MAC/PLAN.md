@@ -21,6 +21,9 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 - Assumption: four runs hold the shared display at once, each in its own area, and a fifth waits up to five
   minutes for one before it is deferred. The owner gave no number.
 - Assumption: display records made before WP10 stay, because removing them needs root.
+- Assumption: WP10 does not rerun the V1 showcase game's own window commands (`mac`, `exit`, `frames`) on the
+  shared display. It proves that the games repository creates no display and leases through the engine's
+  launcher; the game's next gate run is the first live game window on it.
 
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
@@ -115,14 +118,15 @@ alone: every other builder is held until it merges, because a checkout without i
 run.
 
 - The uncommitted pool work in `/Users/ryannel/Workspace/thrum-platform-runtime-mac-c1f56609` is superseded.
-  Its constant identity 1 is the shared display's identity; its pool, ledger of six and concurrent creation are
-  not.
 - Order the work so the Mac is never at risk: the CPU tests with allocation faked pass before any display is
   created; then one lease alone; then the `shared` arm. Before the first live run, time one display query and
   check that no `virtual-display` process from another checkout is running.
 - Measure once whether macOS accepts the four-area mode, as the design says, and log the grid you fixed.
 - If a live run reports an unhealthy Mac, or a display query takes over 10 seconds at any point, stop creating
   displays and report it with the query times. Do not retry, restart a daemon or ask for a reboot.
+- The games repository's change is part of this work. Keep the launcher functions the game calls under their
+  present names, so the game runs against a checkout with or without WP10. Commit and push it to that
+  repository's `main` before asking for review, because WP10.1's case 17 and both asks read it.
 - Under Screen Sharing it is not measured that a new host's display replaces the helperless one left by the
   last. If it does not, stop and report the measurement.
 
