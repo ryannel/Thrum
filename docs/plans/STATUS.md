@@ -21,6 +21,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PLATFORM-RUNTIME-MAC assumes: the shared display exists only while runs need it. It is removed a minute after the last lease ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: four runs hold the shared display at once, each in its own area, and a fifth waits up to five ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - PLATFORM-RUNTIME-MAC assumes: display records made before WP10 stay, because removing them needs root. ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
+- PLATFORM-RUNTIME-MAC assumes: WP10 does not rerun the V1 showcase game's own window commands (`mac`, `exit`, `frames`) on the ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
 - T2-CAPTURE assumes: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: a validated Chrome capture can pass after TERM or KILL during requested shutdown if all owned processes are confirmed gone, cleanup succeeds, and the launcher records both denied permission preflights. ([plan](T2-CAPTURE/PLAN.md))
