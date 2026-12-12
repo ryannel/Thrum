@@ -671,7 +671,43 @@
     },
     "WP9": {
       "definitions": "f2b33153d6232a85d03690c0f4ac842d433b468dbc6307d67935f0bff3805766",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "c16886c5bf997f6d336f50b89b08642ccd78cca6",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "fail",
+            "WP9.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Kept lease sites still compile the game inside their lease",
+              "item": "WP9.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9 fails on one item. The bounded lease works: it passed live on the shared display from my build of `c16886c5b`, with the panel asleep at the start. WP9.1, WP9.2 and WP9.4 pass. WP9.3 fails its ask \"Does no kept site hold its lease across a build or package step?\". Six of the kept SDK sites still compile the game inside their lease through `thrum run` or MCP's start. `sdk_crowd_match.py windowed` does a cold build of the peer, into a fresh target directory, while it holds the lease. The design says \"A lease never spans a build or package step\".",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 133192,
+            "cached": 3381084,
+            "output": 24077,
+            "cost_usd": 2.222997,
+            "turns": 1
+          },
+          "at": "2026-12-12T22:07:30Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
