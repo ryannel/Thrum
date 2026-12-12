@@ -337,3 +337,11 @@ loss after the present call. Times are relative to the measured arm's start.
   identically on base `970accc6a`, a GAME-SDK matter: `sdk_crowd_match.py windowed` (late join times out) and
   `sdk_publish_ready.py mac-metal` (`cargo package`).
   [Evidence and findings](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
+
+- 2026-12-12 Owner: "get the display handling fixed. Our virtual-display leases wedged macOS display services
+  and locked up the whole Mac, forcing a reboot." Outcome: "background windows can run for days of builds without
+  leaving anything behind that grows or slows the Mac, without needing root, and still don't take over the
+  owner's screen or keep it awake." Planned as WP10, placed ahead of WP9. A planner probe after the reboot found
+  the display UUID follows vendor, product and serial, and a reused identity adds no record, so a lease borrows
+  one of 32 fixed identities, with a ledger that refuses a 33rd UUID. The old records stay (root).
+  [Probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)

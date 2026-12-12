@@ -1323,3 +1323,15 @@ off-screen. Defined in
 - **Source** — the field's term (a lease is a hold that expires), as WP6 and WP7 already use it.
 
 Proposed: the planner carried the name from the Mac runtime's design, so other modules' callers share it.
+
+### Display identity
+
+The vendor, product and serial numbers a virtual display reports to macOS, which keeps a record for each one it
+has ever seen. A **virtual-display lease** borrows one of a fixed pool of identities and returns it when the
+lease ends, so the records on a Mac stop growing. Not the display's name, which only selects it, and not its
+display ID, which macOS assigns anew each time. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#reused-display-identities-wp10).
+
+- **Source** — the field's term: macOS and EDID identify a display by vendor, product and serial.
+
+Proposed: the planner chose the name.

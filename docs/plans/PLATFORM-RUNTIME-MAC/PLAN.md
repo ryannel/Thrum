@@ -15,6 +15,9 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   gave no number.
 - Assumption: "the launching run is gone" means any process that was an ancestor of the launcher when the lease
   began has exited, so a window launched and deliberately detached from its shell ends with that shell.
+- Assumption: the lease tools may register at most 32 display identities on a Mac, and a lease that finds all
+  held is deferred. The owner gave no number.
+- Assumption: display records made before WP10 stay, because removing them needs root.
 
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
@@ -122,6 +125,15 @@ The [design](DESIGN.md#background-windows-for-automated-runs-wp6) covers the lau
   before its virtual display does.
 - WP6.6 exercises an unavailable private API and verifies that the tool reports the remedy before
   it opens any game window.
+
+## WP10 Background windows run for days of builds without leaving display records that grow on the Mac
+
+Build [reused display identities](DESIGN.md#reused-display-identities-wp10) in `scripts/background_launch.py`
+and `scripts/virtual_display.m`, on WP9's merged code. The WP9 builder's
+[unproven patch](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/identity-slots.patch) shows one way to
+hold an identity, and the [probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)
+lists what is not yet measured. Time one display query before a live run, so a wedged Mac is not read as a
+failure. Other worktrees lease with the old helper until they take this change.
 
 ## WP9 A background window never outlives its run or keeps the display awake
 

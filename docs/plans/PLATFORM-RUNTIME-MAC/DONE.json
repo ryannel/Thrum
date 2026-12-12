@@ -336,6 +336,42 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP10",
+      "name": "Background windows run for days of builds without leaving display records that grow on the Mac",
+      "status": "not_started",
+      "quality_bar": "However many unattended window runs a Mac does, the display records macOS keeps for them stop at a fixed small number, with no root step, no cleanup job and nothing left running between leases. A lease still leaves the owner's screen, focus and display sleep exactly as WP6, WP7 and WP9 left them.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "In the lease tools, with display allocation faked: (1) a lease takes the lowest-numbered free identity of a fixed pool of 32, and the vendor, product and serial it gives the display are constants of that identity, the same in every run and process; (2) two leases held together hold different identities; (3) an identity is free again once its lease's helper has exited, and the next lease takes it; (4) after the launcher is killed, its identity stays held until the helper exits; (5) with all 32 held, a lease allocates no display and returns the deferred result (exit 75) naming the exhausted pool; (6) a lease whose display reports a UUID already in the per-user ledger, or a new one while the ledger holds fewer than 32, proceeds and the ledger then holds that UUID once; (7) a lease whose display reports a UUID not in a ledger that already holds 32 releases the display, starts no wrapped command, leaves the ledger unchanged and returns the deferred result naming the cause and the remedy; (8) the existing lease cases in the same file still pass.",
+          "check": "python3 scripts/test_background_launch.py DisplayIdentityTests VirtualDisplayPolicyTests ScreenSharingKernelLockTests LeaseLifetimeTests SleepAssertionTests",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/background_launch.py",
+            "scripts/virtual_display.m",
+            "scripts/test_background_launch.py",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Is every virtual display the repository creates given an identity from the pool, with no path, fallback or fault mode that builds one from a process ID, time or random value? Is the hold on an identity released by the kernel when the helper exits, rather than by code that a kill can skip? Do the pool's holds and the ledger live per user outside any checkout, and does the ledger survive a reboot? Does nothing in the change need root, delete or edit macOS's display records, restart a system daemon, or leave a process or display alive between leases?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "On the live Mac, whether or not `Screen Sharing Virtual Display` is connected, one check runs two parts and reads each lease's display UUID from the OS while the lease is held. (1) Forty leases one after another, alternating the HiDPI and 1x scales, each around a command that exits at once: all forty exit 0 with `ready` and `released` receipts, and between them they report at most 32 distinct display UUIDs. (2) Three leases started together, each opening an ordinary game window: each window is on its own lease's display and makes surface submissions there, none is on the main screen or takes focus, and all three runs exit 0; with Screen Sharing not connected the three leases overlap and report three different UUIDs. After both parts: every UUID reported is in the per-user ledger, the ledger holds at most 32, `/Library/ColorSync/Profiles/Displays` holds at most one profile for each UUID reported, no helper process of the check's runs remains, `pmset -g assertions` lists no assertion owned by one, and displays other than leased `T-*` displays keep their IDs and arrangement. The check records which session it ran in, the UUID of every lease, and the profile count before and after, and passes in either session.",
+          "check": "python3 scripts/check_background_windows.py identity",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP9",
       "name": "A background window never outlives its run or keeps the display awake",
       "status": "blocked",

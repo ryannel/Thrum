@@ -282,6 +282,54 @@ lease may then name a limit above the default, because every lease is a display 
 repeated by any check; a record under `tests/fixtures/platform-runtime-mac/` holds the three arms and the decision, and the helper's ready receipt
 states whether it holds the assertion so a test can compare the two.
 
+### Reused display identities (WP10)
+
+Owner, 12 December 2026: "Our virtual-display leases wedged macOS display services and locked up the whole Mac,
+forcing a reboot." The outcome asked for: "background windows can run for days of builds without leaving
+anything behind that grows or slows the Mac, without needing root, and still don't take over the owner's screen
+or keep it awake."
+
+**Cause.** macOS keeps a record for every display identity it has ever seen: a ColorSync profile in
+`/Library/ColorSync/Profiles/Displays` and entries in
+`/Library/Preferences/com.apple.windowserver.displays.plist`, both owned by root and never pruned. The helper has
+given every lease a new identity since WP6 (`serialNum = getpid()`), so the records grew with every run, to 787
+display UUIDs and 522 profiles, until `colorsync.displayservices` spun and every display query hung
+([handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md)).
+
+**Measured on this Mac** (macOS 26.6.2,
+[probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)): a virtual display's UUID is
+a function of its vendor, product and serial numbers, and its name does not enter it. Leasing a known identity
+again adds no profile and no WindowServer record; a new name on a known identity renames its one profile. Each
+new identity costs one profile and its WindowServer entries for good.
+
+**A lease borrows an identity; it never makes one.** The lease tools own a fixed pool of 32 display identities,
+each a constant vendor, product and serial. No value that differs between runs (a process ID, a time, a random
+number) enters an identity. A lease takes the lowest-numbered free identity, so a Mac's runs keep to the fewest
+identities and the fewest sets of displays online together, and holds it until its helper has exited. The hold is
+released by the kernel, as the Screen Sharing slot lock is, so a killed launcher cannot free an identity whose
+display is still listed, and a dead helper cannot keep one. Two leases held together never share an identity.
+When every identity is held, a lease allocates no display and returns the deferred result (exit 75) naming the
+exhausted pool; it never falls back to a new identity. The pool and its holds are per user and outside any
+checkout, so every worktree on the Mac shares them. The display's name stays a selector for `THRUM_DISPLAY`,
+unique among the displays online, and is no part of the identity.
+
+**A hard stop behind the pool.** That the UUID follows the identity is observed behaviour of a private API and
+may change with macOS. The tools therefore keep a per-user ledger, outside any checkout and surviving a reboot,
+of the display UUIDs their leases have been given. When a lease's display reports a UUID that is not in the
+ledger and the ledger already holds 32, the lease releases the display, opens no game window and returns the
+deferred result naming the cause and the remedy (update the helper for this macOS). The records the tools add to
+a Mac are thereby bounded by the ledger whatever macOS does, and a change in macOS shows as a named failure on
+the first run rather than a locked Mac some days later.
+
+**Limits.** No step needs root. The tools never delete or edit macOS's display records, never restart a system
+daemon, and add no long-lived process, login item or display that outlives a lease. Records made before WP10
+stay; clearing them is a one-time choice for the owner and nothing in the build depends on it. Everything WP6,
+WP7 and WP9 settled holds unchanged: one display per run, nonactivating windows off the owner's screen, the
+teardown order and receipts, the Screen Sharing slot lock, the lease limit and the watch on the launching run,
+and the sleep assertion held only for the life of a lease. Under Screen Sharing the last helperless `T-*`
+display stays listed until the next allocation, and that next lease will usually ask for the same identity; the
+live proof must pass in that session too.
+
 ## Ownership and lifetime
 
 Core's `ClockedWorld` and native `WorldLane` own authoritative time and tick admission under
