@@ -349,6 +349,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Codex planner:** gpt-6.2-astra high
 - **Antigravity permissions:** skip-permissions
 - **Claude permissions:** bypassPermissions
+- **Pre-queue check:** cargo fmt --all --check
 
 ## Native motion qualification
 
