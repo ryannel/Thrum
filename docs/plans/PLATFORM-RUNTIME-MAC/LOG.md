@@ -379,14 +379,9 @@ loss after the present call. Times are relative to the measured arm's start.
   bar) taken; 1, 2 and 5 not.
   [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)
 
-- 2026-12-12 WP10 builder. One shared virtual display (`Thrum Shared Display`, one constant identity) with a
-  per-user display host (`scripts/display_host.py`) as its only creator; leases hold one of four run areas,
-  carried in `THRUM_DISPLAY`, and the fifth waits. The games repository's own helper and launcher are gone
-  (`thrum-games` `6e21e7f`). macOS accepted the 3456x2234-point HiDPI mode at 60 Hz, so the grid is two by two
-  of 1728x1117. WP10.2 passed with one UUID, one profile, one mapping entry and unchanged record counts (530
-  profiles, 794 mapping entries); WP10.3's four arms passed on the shared display. The `launchers` arm (out of
-  scope) no longer captures at 1x or retries a paired screen, and the WP9 `bounded` arm is left for WP9. Mac
-  state recorded: with no display of ours online the panel leaves the display list for a renumbered
-  "(AirPlay)" display, and returns, unlit until cycled, while the shared display is online; the WP10.3 arms
-  ran beside a bystander lease with the AGENTS.md display cycle.
-  [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/proof.md)
+- 2026-12-12 WP10 builder. One shared virtual display with one identity, created only by the per-user display
+  host; leases hold one of four 1728x1117 run areas (macOS accepted the 3456x2234-point mode) and the fifth
+  waits. The games repository's helper and launcher are gone (`thrum-games` `6e21e7f`). WP10.1–WP10.3 pass with
+  one UUID, one profile and unchanged record counts. The `launchers` arm lost its 1x capture; `bounded` is left
+  for WP9. With no display of ours online the panel leaves the list for a renumbered "(AirPlay)" display, so the
+  WP10.3 arms ran beside a bystander lease. [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/proof.md)
