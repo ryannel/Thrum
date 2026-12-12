@@ -404,3 +404,12 @@ loss after the present call. Times are relative to the measured arm's start.
   recordings across WP2.5 and WP2.2, no security setting changed for empty display tables) are in git history
   before this date.
 
+
+- 2026-12-12 Planner, after WP11's design review (1 Must Fix). Must Fix 1: WP11.1 case 15 now runs the checkout
+  audit over the display scripts at each of the nine revisions from `d0650f6bc` to `602f571f3`, named, plus the
+  games-repository copy and the current scripts, and WP11.1's ask asks whether the audit decides by what a
+  checkout's code can do rather than by recognising files; the design says the same. Suggestions taken: 1 (the
+  order of the tracked readings, in the plan note), 3 (the status report names the host's checkout and commit,
+  case 13), 5 (note the display ID across a system sleep) and 6 (scratch clones are passed by path). Not
+  taken: 2 and 4.
+  [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)

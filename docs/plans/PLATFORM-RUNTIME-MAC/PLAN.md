@@ -89,16 +89,22 @@ merges.
   (`/Users/ryannel/Workspace/thrum`) into this module's evidence folder as `WP11/colorsync-load.md` first; the
   design links it there.
 - Order the work so the Mac is never at risk. Do not run `scripts/check_background_windows.py` or open any
-  window from a checkout whose host still has the idle exit. The faked cases of WP11.1 pass first. Only then
-  take a reading, and only if the gate admits, run `kept`, then WP11.3's arms on the host `kept` left running.
+  window from a checkout whose host still has the idle exit. The faked cases of WP11.1 pass first, apart from
+  case 16, which waits for the tracked readings. Only then take a reading, and only if the gate admits, run
+  `kept`, then WP11.3's arms on the host `kept` left running.
 - The whole build may create the display three times in one boot at most. Read the boot's count from the
   status report before each live run. If a live run would exceed that, stop and report.
 - The live items need a boot in which the gate admits a creation. The boot of 12 December that began at
   05:44 is overloaded and will not. If the gate refuses, record the reading, which is the overloaded row of the
   tracked readings measured for real, and end `BLOCKED: the Mac needs a restart`. Do not kill a process,
   restart a daemon or delete a macOS record.
-- The reading with no creation yet can only be taken before the boot's first creation, so take it before
-  `kept` runs.
+- The tracked readings come in this order, which spends one creation. Take the reading with no creation yet
+  before the boot's first creation. Set a provisional threshold from the investigation's measured rise (about
+  2 requests per 5.05 s for each creation). Run one ordinary lease, which creates the display, and take the
+  one-creation reading. Derive the threshold from the two tracked readings; only then does WP11.1's case 16
+  pass. Run `kept` on the host that lease left running, so it creates nothing.
+- If the Mac sleeps (system sleep, not display sleep) during the build, note the host's display ID before and
+  after in the proof; the design lists it as not measured.
 - If a display-list query takes over 10 seconds at any point, stop creating displays and report the times.
 - The games repository needs no change: its scripts lease through this checkout's launcher. The audit reads it.
 

@@ -473,7 +473,9 @@ no load.
 
 A refusal is never retried by the tools. A host that refuses answers the leases that are waiting and exits, as
 WP10's refusals do, and nothing starts hosts in a loop. A lease's status report gives the boot's creation
-count, the budget and the last reading, so a builder or the lead can see how much is left.
+count, the budget and the last reading, so a builder or the lead can see how much is left, and the checkout and
+commit the running host started from, so a reviewer can see whether a live proof exercised the code under
+review.
 
 **Replacing the host.** A running host keeps the code it started with for the rest of the boot. When a lease
 from a checkout with a different protocol meets it, the lease returns the deferred result and names the stop
@@ -492,8 +494,12 @@ spend one creation. The protocol changes only when a lease and a host could no l
 - A checkout from before WP10 compiles its own helper and creates a display per run. It shares nothing with
   this design, so nothing outside it can refuse on its behalf. Such a checkout is stopped by being found: a
   checkout audit lists every worktree of this repository and of the games repository, and any other path it is
-  given, and names each one whose scripts can create a display other than through the current host. It exits
-  nonzero when it names any. It reads files and changes none. The lead runs it before builders start again
+  given, and names each one whose scripts can create a display other than through the current host. It decides
+  by what the code in the checkout can do, not by recognising known files or revisions: a checkout passes only
+  when nothing in it creates a virtual display except a display host that speaks the current protocol, so a
+  worktree at any revision from `d0650f6bc` (WP6, the first to create a display) up to WP11's merge is named,
+  as is a copy of the helper anywhere in the games repository. It exits nonzero when it names any. It reads
+  files and changes none. A scratch clone is not a worktree, so the lead passes its path. The lead runs it before builders start again
   after WP11 merges, and brings each named worktree up to `main` or removes it; `docs/CAPTURE.md` and AGENTS.md
   say that a builder whose checkout the audit names takes `main` before it opens a window. On 12 December
   eight of the repository's fifteen worktrees were of this kind. A display such a checkout creates anyway is
