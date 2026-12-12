@@ -898,9 +898,11 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                         empty = wait(empty_with_display, "all run windows gone", seconds=10)
                         def freed_with_neighbor():
                             freed = area_released(lease, run.pid)
-                            sample = freed and next((row for row in reversed(log.events("stack"))
-                                                     if row["time"] > empty["time"]
-                                                     and observed_in_area(row, peer_window, peer)), None)
+                            # The observer logs changes only, so the latest sample, which may be the
+                            # windows-gone one itself, is the current state: the neighbor must be in it.
+                            latest = log.events("stack")[-1]
+                            sample = freed and latest["time"] >= empty["time"] and \
+                                observed_in_area(latest, peer_window, peer) and latest
                             return sample and {"freed": freed, "neighbor": sample}
                         gone = wait(freed_with_neighbor, "run area freed with neighbor still live", seconds=10)
                         assert other.poll() is None
