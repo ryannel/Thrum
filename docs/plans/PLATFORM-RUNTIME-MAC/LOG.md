@@ -352,3 +352,21 @@ loss after the present call. Times are relative to the measured arm's start.
   owner's displays), and WP10.2 proves, by UUID, one mapping entry each and no two arrangements for one set.
   Suggestion 3 is met by the smaller ledger; the Screen Sharing fallback and more glossary entries were not taken.
   [Plist layout](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)
+
+- 2026-12-12 WP10 builder's first live run, read by the planner. On the pool of six, forty leases in a row on
+  identity 1 all passed with one UUID. Three leases then started together, each creating a display on a different
+  identity; all three helpers timed out, display queries hung and the Mac was rebooted a second time.
+  [Run](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity/20261212-045054/)
+
+- 2026-12-12 Owner, after two reboots: "We want 1 virtual display that's shared and a robust mechanism in place
+  for its use across multiple builders." All work is held until it is built. WP10 is replanned: one display with
+  one constant identity, created only by a per-user display host that starts on demand and exits a minute after
+  the last lease; each lease holds one of four run areas, and a fifth waits. The pool, the ledger of six and
+  WP7's Screen Sharing slot lock go. WP9.1 and WP9.2 are reworded to match (the release of a lease is its area
+  freed, not a display removed), which sets WP9 back to be proved again after WP10; WP9.1 also now states the
+  30-minute maximum its measurement set. [Design](DESIGN.md#one-shared-virtual-display-wp10)
+
+- 2026-12-12 Planner's fault while replanning: trying WP10's checks ran the old `native`, `match` and `lifetime`
+  arms for about two minutes before it was stopped, which made per-run displays and added three profiles (527 to
+  530). No process was left and a display query answered in 0.02 s afterwards. The live items' commands now
+  start with the shared-display CPU tests, so an unbuilt checkout cannot repeat this.

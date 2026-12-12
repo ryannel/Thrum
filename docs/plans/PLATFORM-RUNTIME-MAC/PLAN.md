@@ -15,8 +15,11 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   gave no number.
 - Assumption: "the launching run is gone" means any process that was an ancestor of the launcher when the lease
   began has exited, so a window launched and deliberately detached from its shell ends with that shell.
-- Assumption: at most six leases hold a display at once on a Mac, and a seventh is deferred. The owner gave no
-  number.
+- Assumption: the shared display exists only while runs need it. It is removed a minute after the last lease
+  ends and made again by the next, with the same identity, rather than kept on the Mac for good. The owner asked
+  for one shared display and did not say whether it stays while idle.
+- Assumption: four runs hold the shared display at once, each in its own area, and a fifth waits up to five
+  minutes for one before it is deferred. The owner gave no number.
 - Assumption: display records made before WP10 stay, because removing them needs root.
 
 ## WP0 The Mac qualification plan passes independent review: done
@@ -98,49 +101,34 @@ Integrate [the numbered window policy](DESIGN.md#numbered-admission-in-the-ordin
 after APPLE-PRESENTATION WP21. Exercise the actor without a panel sitting. Give SHOWCASE the
 release revision and ordinary configuration for WP8.6.
 
-## WP7 Unattended Mac window launches and checks succeed while Screen Sharing is connected
+## WP7 Unattended Mac window launches and checks succeed while Screen Sharing is connected: done
+[design](DESIGN.md#virtual-display-leases-under-screen-sharing-wp7), whose slot lock WP10 replaces
 
-Implement [virtual-display leases under Screen Sharing](DESIGN.md#virtual-display-leases-under-screen-sharing-wp7)
-in `scripts/background_launch.py` and `scripts/virtual_display.m` ahead of WP6 so unattended native window
-commands and checks run cleanly while `Screen Sharing Virtual Display` is active. Keep WP6's physical-panel
-checks unchanged. For WP7.2's live proof script under `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP7/`, reuse
-`session_windowed.build` (`match-proof`) and `scripts/background_windows_observer.swift`.
+## WP6 Builders can run Thrum on a chosen display while the owner works: done
+[design](DESIGN.md#background-windows-for-automated-runs-wp6), whose display per run WP10 replaces
 
-## WP6 Builders can run Thrum on a chosen display while the owner works
+## WP10 Every background window shares one virtual display, however many runs use it at once
 
-Resume from the [builder handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-handoff.md)
-at `6daeee81e`. Use the existing background policy and display selector. Repository tools create
-one temporary virtual display per unattended native window run and own its cleanup.
-The [design](DESIGN.md#background-windows-for-automated-runs-wp6) covers the launchers and failure cases.
+Build [the shared virtual display](DESIGN.md#one-shared-virtual-display-wp10) in `scripts/background_launch.py`,
+`scripts/virtual_display.m` and `thrum-app`'s background placement, on WP9's merged code. This builds first and
+alone: every other builder is held until it merges, because a checkout without it still creates a display per
+run.
 
-- WP6.1 proves two overlapping games stay nonactivating and submit on the virtual display while
-  the built-in panel is fully covered.
-- WP6.2 exercises the existing name and index selectors, invalid inputs and multi-screen layouts.
-- WP6.3 checks the normal launch, restart and capture paths, including SDK input. Physical refresh
-  and smoothness sittings still select the built-in panel. Virtual-display timing is simulated.
-- WP6.4 covers only the client on the virtual display, then runs the full SESSION match on a fresh
-  display and checks both peers' submissions.
-- WP6.5 checks cleanup after completion, a game crash and abrupt launcher death, including cleanup
-  during a concurrent run. After launcher SIGKILL, the observer must see the run's windows disappear
-  before its virtual display does.
-- WP6.6 exercises an unavailable private API and verifies that the tool reports the remedy before
-  it opens any game window.
-
-## WP10 Background windows run for days of builds without leaving display records that grow on the Mac
-
-Build [reused display identities](DESIGN.md#reused-display-identities-wp10) in `scripts/background_launch.py`
-and `scripts/virtual_display.m`, on WP9's merged code. The WP9 builder's
-[unproven patch](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/identity-slots.patch) shows one way to
-hold an identity, and the [probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)
-lists what is not yet measured and the WindowServer plist's layout. Time one display query before a live run,
-so a wedged Mac is not read as a failure. If WP10.2 finds two arrangements for one set of displays, stop and
-report the measurement, because the pool then bounds nothing. Other worktrees lease with the old helper until they take this change.
+- The uncommitted pool work in `/Users/ryannel/Workspace/thrum-platform-runtime-mac-c1f56609` is superseded.
+  Its constant identity 1 is the shared display's identity; its pool, ledger of six and concurrent creation are
+  not.
+- Order the work so the Mac is never at risk: the CPU tests with allocation faked pass before any display is
+  created; then one lease alone; then the `shared` arm. Before the first live run, time one display query and
+  check that no `virtual-display` process from another checkout is running.
+- Measure once whether macOS accepts the four-area mode, as the design says, and log the grid you fixed.
+- If a live run reports an unhealthy Mac, or a display query takes over 10 seconds at any point, stop creating
+  displays and report it with the query times. Do not retry, restart a daemon or ask for a reboot.
+- Under Screen Sharing it is not measured that a new host's display replaces the helperless one left by the
+  last. If it does not, stop and report the measurement.
 
 ## WP9 A background window never outlives its run or keeps the display awake
 
-Build [bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
-in `scripts/background_launch.py` and `scripts/virtual_display.m`. Take the sleep measurement first, because its
-result decides whether the assertion code stays and whether a caller may raise its limit. It is the only item
-that needs Screen Sharing disconnected; WP9.2's live proof runs in whichever session the Mac is in. Moving a
-caller off-screen changes how another module's proof launches, never what it asserts; a proof you cannot move
-without rewording its owner's item stays leased and goes in the log.
+WP9's code is merged at `5a0f5be26` and its four items passed for the builder before the Mac wedged. After WP10,
+what is left is to move the `bounded` arm onto the shared display and prove the items again. Do not repeat the
+sleep measurement. The design is
+[bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9).

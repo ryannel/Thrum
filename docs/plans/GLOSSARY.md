@@ -1313,24 +1313,58 @@ Proposed: the planner chose the name.
 
 ### Virtual-display lease
 
-One unattended run's hold on a temporary virtual display, taken through `scripts/background_launch.py` so a
-real Mac window can open without touching the owner's screen. A lease always ends: when its command exits, when
-its launcher dies, when its **lease limit** passes, or when the run that launched it is gone. Ending it stops
-the run's processes and releases the display. A check that tests no window takes no lease and renders
-off-screen. Defined in
+One unattended run's hold on a **run area** of the **shared virtual display**, taken through
+`scripts/background_launch.py` so a real Mac window can open without touching the owner's screen. A lease always
+ends: when its command exits, when its launcher dies, when its **lease limit** passes, or when the run that
+launched it is gone. Ending it stops the run's processes and frees the area. A check that tests no window takes
+no lease and renders off-screen. Defined in
 [the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9).
 
 - **Source** — the field's term (a lease is a hold that expires), as WP6 and WP7 already use it.
 
 Proposed: the planner carried the name from the Mac runtime's design, so other modules' callers share it.
 
+### Shared virtual display
+
+The one virtual display every unattended Mac window opens on, whichever builder, main check or tool launched
+it. It has one **display identity**, exists while any **virtual-display lease** is held and for a minute after
+the last, and is created only by the **display host**. Not a display made for one run, which the tools no
+longer create. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
+
+- **Source** — the owner's words of 12 December 2026: "1 virtual display that's shared".
+
+Proposed: the planner chose the name.
+
+### Display host
+
+The one process per user that creates the **shared virtual display** and grants its **run areas**. The first
+lease that finds none starts it, and it exits when no lease has held the display for a minute. Not a service or
+a login item, and not the per-lease helper, which watches one run. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
+
+- **Source** — the field's term: a host process owns a resource that clients share.
+
+Proposed: the planner chose the name.
+
+### Run area
+
+The part of the **shared virtual display** one **virtual-display lease** holds, the size of a whole display a
+run used to get, where that run's windows are placed so another run's windows cannot cover them. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
+
+- **Source** — the planner's name; window managers call a like region a tile, which the engine already uses for
+  Apple GPU tiles.
+
+Proposed: the planner chose the name.
+
 ### Display identity
 
 The vendor, product and serial numbers a virtual display reports to macOS, which keeps a record for each one it
-has ever seen. A **virtual-display lease** borrows one of a fixed pool of identities and returns it when the
-lease ends, so the records on a Mac stop growing. Not the display's name, which only selects it, and not its
-display ID, which macOS assigns anew each time. Defined in
-[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#reused-display-identities-wp10).
+has ever seen. The **shared virtual display** has one, fixed in the source, so the records on a Mac stop
+growing. Not the display's name, which only selects it, and not its display ID, which macOS assigns anew each
+time. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#one-shared-virtual-display-wp10).
 
 - **Source** — the field's term: macOS and EDID identify a display by vendor, product and serial.
 

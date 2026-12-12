@@ -34,7 +34,9 @@ captures and headless-only commands need no display.
 
 **Temporary virtual display.** The owner's decision on 5 December was “Tools make the hidden screen.”
 A short-lived repository test helper probes the private `CGVirtualDisplay` API at runtime and owns one
-extended, unmirrored display per run. It needs no installed app, driver, privileged service or owner setup.
+extended, unmirrored display per run. Since [WP10](#one-shared-virtual-display-wp10) every run shares one
+display and holds a run area of it, and this section's per-run display, its creation and its removal read as
+that area. It needs no installed app, driver, privileged service or owner setup.
 Keep its source, binary and private API references out of engine crates, SDK packages, games and exports.
 DeskPad demonstrates creating the display, applying a mode and obtaining its native display ID.
 [DeskPad display creation](https://github.com/Stengo/DeskPad/blob/main/DeskPad/Frontend/Screen/ScreenViewController.swift)
@@ -140,6 +142,9 @@ capture function. A 120 Hz setting on it cannot qualify the built-in panel's ref
 
 ### Virtual-display leases under Screen Sharing (WP7)
 
+[WP10](#one-shared-virtual-display-wp10) replaces this section's slot lock and replacement checks: one shared
+display fits WindowServer's single slot. The two WindowServer behaviours below still hold.
+
 While macOS High-Performance Screen Sharing is connected, WindowServer exposes `Screen Sharing Virtual Display`
 (`CGDisplayIsBuiltin == 0`) as the active session screen with no built-in physical panel online. In that session
 WindowServer exhibits two `CGVirtualDisplay` behaviors:
@@ -214,20 +219,17 @@ stops the launcher, which otherwise waits for ever on a command that no longer e
 chance to print a release receipt naming the reason (`limit` or `run_gone`) and exit nonzero, and is killed if it
 does not. The helper exits within 30 seconds of the end condition whatever the drain reported, so a failed drain
 cannot extend a lease. The reverse also holds: a launcher whose helper has died stops its command rather than
-leave a game running with no display. WP6's and WP7's teardown order, receipts and Screen Sharing slot lock stay
-as they are.
+leave a game running with no display. The teardown order stays as it is.
 
-A forced end releases the display exactly as a clean one does, so what "released" looks like depends on the
-session, as [WP7](#virtual-display-leases-under-screen-sharing-wp7) records. With Screen Sharing not connected,
-the display ID leaves the OS display list. With Screen Sharing connected, WindowServer keeps the last helperless
-`T-*` display listed until the next allocation replaces it, so the proof of a bounded lease there is that the
-helper has exited, the run's windows are on no display, the helper's assertion is gone, and at most one `T-*`
-display stays listed however many leases have ended. The live proof runs unattended in whichever session the
-Mac is in and never waits for Screen Sharing to disconnect; only the sleep measurement below needs it
-disconnected.
+A forced end releases the lease's hold exactly as a clean one does. Since
+[WP10](#one-shared-virtual-display-wp10) the hold is a run area of the shared display, so the proof of a bounded
+lease is the same in either session: the helper has exited, the run's windows are on no display, the helper's
+assertion is gone, the area is free for the next lease, and no display was added. The display itself stays while
+other runs hold it and for a minute after the last. The live proof runs unattended in whichever session the Mac
+is in and never waits for Screen Sharing to disconnect; only the sleep measurement below needs it disconnected.
 
-**Checks that do not test a window render off-screen.** A lease adds and removes a display, which rearranges the
-owner's screen, and it needs WindowServer to keep drawing. A proof needs a lease only when it asserts on a real
+**Checks that do not test a window render off-screen.** A lease needs the shared display, which adds a screen
+beside the owner's while any run holds it, and it needs WindowServer to keep drawing. A proof needs a lease only when it asserts on a real
 window, surface presentation, cadence or screen recording. Everything else uses the existing off-screen paths
 (`thrum-app`'s off-screen adapter, the SDK tool's off-screen mode and MCP target, T2 engine capture), which need
 no display and run while the display sleeps. Thirteen sites outside this module's own check script lease a
@@ -282,65 +284,107 @@ lease may then name a limit above the default, because every lease is a display 
 repeated by any check; a record under `tests/fixtures/platform-runtime-mac/` holds the three arms and the decision, and the helper's ready receipt
 states whether it holds the assertion so a test can compare the two.
 
-### Reused display identities (WP10)
+### One shared virtual display (WP10)
 
-Owner, 12 December 2026: "Our virtual-display leases wedged macOS display services and locked up the whole Mac,
-forcing a reboot." The outcome asked for: "background windows can run for days of builds without leaving
-anything behind that grows or slows the Mac, without needing root, and still don't take over the owner's screen
-or keep it awake."
+Owner, 12 December 2026, after two reboots: "We want 1 virtual display that's shared and a robust mechanism in
+place for its use across multiple builders." The outcome asked for: no run ever creates a new display identity;
+the Mac stays healthy over days of builds; no root; background windows still don't take over the owner's screen
+or keep it awake. This section replaces the display-per-run lease of WP6 and WP7 and the identity pool first
+planned for WP10.
 
-**Cause.** macOS keeps records for every display it has ever seen, in three stores owned by root and never
-pruned. Two hold one record for each display identity: a ColorSync profile in
-`/Library/ColorSync/Profiles/Displays`, and a UUID mapping entry in
-`/Library/Preferences/com.apple.windowserver.displays.plist`. The third, in the same plist, holds one
-arrangement for each set of displays that has been online together. The helper has given every lease a new
-identity since WP6 (`serialNum = getpid()`), so all three grew with every run, to 787 display UUIDs and 522
+**What went wrong, twice.** macOS keeps a ColorSync profile and a WindowServer UUID mapping entry for every
+display identity (vendor, product and serial) it has ever seen, root-owned and never pruned. The helper gave
+every lease a new identity (`serialNum = getpid()`), so both grew with every run, to 787 display UUIDs and 522
 profiles, until `colorsync.displayservices` spun and every display query hung
-([handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md)).
+([handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md)). After that reboot a
+[probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md) showed that the display UUID
+follows the identity and that leasing a known identity again adds no record. The first WP10 build then gave
+leases a pool of six constant identities. Its
+[live run](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity/20261212-045054/) leased one identity
+forty times in a row without fault, every lease reporting the same UUID. It then started three leases together,
+each creating its own display on a different identity; all three helpers timed out, display queries hung again,
+and the Mac was rebooted a second time. What is known to be safe on this Mac is therefore one identity, and one
+display created at a time. The design does only that.
 
-**Measured on this Mac** (macOS 26.6.2,
-[probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)): a virtual display's UUID is
-a function of its vendor, product and serial numbers, and its name does not enter it. Leasing a known identity
-again adds no profile and no WindowServer record; a new name on a known identity renames its one profile. Each
-new identity costs one profile and one UUID mapping entry for good. The plist, read after the probe, holds 789
-mapping entries, one for each display UUID, and 11 arrangements, each for a different set of display UUIDs; a
-display's scale is a value inside an arrangement, not part of what selects it. So the arrangements a Mac can
-collect number one for each set of displays that can be online together, which a pool of *n* identities bounds
-at 2^*n* − 1 sets of leased displays beside each set of the owner's own. Not yet measured live: that leasing
-several identities together, or one identity at two scales, adds no second arrangement for a set already
-recorded. WP10's live proof measures it.
+**One display, one identity, one process that creates it.**
 
-**A lease borrows an identity; it never makes one.** The lease tools own a fixed pool of six display identities,
-each a constant vendor, product and serial. No value that differs between runs (a process ID, a time, a random
-number) enters an identity. Six is the bound on all three stores: at most six profiles, six UUID mapping
-entries, and 63 arrangements beside each set of the owner's own displays, whatever order leases start and end
-in. A larger pool would bound the first two and leave the arrangements free to grow for years. A lease takes
-the lowest-numbered free identity, so a Mac's runs in practice keep to far fewer sets than the bound, and holds
-it until its helper has exited. The live proof counts only records that carry a UUID its own leases reported,
-because other worktrees add records while it runs. The hold is
-released by the kernel, as the Screen Sharing slot lock is, so a killed launcher cannot free an identity whose
-display is still listed, and a dead helper cannot keep one. Two leases held together never share an identity.
-When every identity is held, a lease allocates no display and returns the deferred result (exit 75) naming the
-exhausted pool; it never falls back to a new identity. The pool and its holds are per user and outside any
-checkout, so every worktree on the Mac shares them. The display's name stays a selector for `THRUM_DISPLAY`,
-unique among the displays online, and is no part of the identity.
+- The **shared virtual display** has one identity, fixed in the source: vendor 505, product 1, serial
+  `0x54480001`, which this Mac already knows as UUID `C3BD1722-E9CE-4CD4-9ACC-4115902043E2`. Its name and its one
+  mode are constants too. No argument, environment variable, fault mode, process ID, time or random value enters
+  any of them.
+- The **display host** is the only code in the repository that creates a virtual display. There is at most one
+  per user, held by a kernel lock for the host's life, so two displays are never created at once whatever starts
+  together. The first lease that finds no host starts one. The host belongs to no run: it survives the end of the
+  run that started it, and needs nothing from that run's checkout once it is running.
+- A lease never creates a display. It asks the host for a hold over a per-user local connection, and the open
+  connection is the hold, so the kernel releases it when the holder dies.
+- When no hold has existed for one minute, the host removes the display and exits. Runs that follow one another
+  reuse the display without a display being added or removed, and an idle Mac has no extra display and no process
+  of ours. Nothing is installed: no login item, no service, no root.
 
-**A hard stop behind the pool.** That the UUID follows the identity is observed behaviour of a private API and
-may change with macOS. The tools therefore keep a per-user ledger, outside any checkout and surviving a reboot,
-of the display UUIDs their leases have been given. When a lease's display reports a UUID that is not in the
-ledger and the ledger already holds six, the lease releases the display, opens no game window and returns the
-deferred result naming the cause and the remedy (update the helper for this macOS). The records the tools add to
-a Mac are thereby bounded by the ledger whatever macOS does, and a change in macOS shows as a named failure on
-the first run rather than a locked Mac some days later.
+**Run areas.** macOS can stop presenting a window that other windows fully cover, so runs that share a display
+must not cover each other. The display is a two-by-two grid of four **run areas**, each 1728×1117 points at
+HiDPI, the size a lease's own display had, so no proof's window sizes or drawable sizes change. A lease holds one
+area, the host is the one authority for which are held, and two leases held together never hold the same one. The
+lease's environment carries the area beside the display selector, and `thrum-app` places an unattended window
+inside the area where it used the selected screen's visible frame. Within its area a run arranges its own windows
+as before, and a window fully covered there is still deferred as WP6 describes. The area travels wherever the
+selector does: to children, peers, watch restarts and across `open` to LaunchServices bundles. An unattended
+window told to use the shared display without an area refuses to open and says so.
+
+When every area is held, a lease waits for the next one freed, for up to five minutes, then returns the deferred
+result (exit 75) naming the full display. The lease limit runs from the grant. A caller can no longer choose the
+display's scale, because the display has one mode.
+
+Not measured: that macOS accepts the four-area mode (6912×4468 pixels). The build measures it once. If macOS
+refuses it, the grid is the larger of two areas stacked (3456×4468 pixels) and one area that it accepts, fixed as
+a constant from then on, and everything else here holds with more waiting.
+
+**The helper keeps its WP9 role.** Each lease still has its own `virtual-display` helper, the lease's watchdog:
+it ends the lease on the launcher's death, the limit or the launching run's end, stops the run's processes,
+confirms its windows are gone, and holds the display-sleep assertion for the life of the lease and no longer. The
+one change is that it asks the host for an area instead of creating a display. The helper, not the launcher,
+holds the connection, so a killed launcher's area stays held until its windows are drained. The host never holds
+a sleep assertion. A simulated fault (`THRUM_VIRTUAL_DISPLAY_FAULT`) is answered by the helper before it asks the
+host, so a fault-injected run never touches the shared display.
+
+**What happens when something fails.**
+
+| Event | Outcome |
+| --- | --- |
+| A game hangs, a launcher is killed or stopped, the limit passes, the launching run ends | As WP9: the helper stops the run and releases its hold. The area is free and the display stays for the other runs. |
+| A lease's helper is killed | Its connection closes without a release message. The host stops that run's process group itself and grants the area again only once that is done. |
+| The host dies or is killed | The display goes. Every helper sees its connection close and ends its lease at once with the reason `display_gone`, stopping its run so no window stays on the owner's screen; the launcher exits nonzero. The next lease starts a new host with the same identity. |
+| Several leases start and no host is running | Each may try to start one. The kernel lock admits one, and the others connect to it. |
+| A lease arrives as the host is exiting | Its connection fails or closes before a grant. It starts over, within its five-minute wait. |
+| The Mac restarts | Nothing to recover. Locks and connections end with the kernel. A lock file or socket file left on disk is not a host; only a held lock is. The first lease starts a host. |
+| macOS will not create or configure the display | The host creates nothing more, releases any partial allocation and exits. Each waiting lease returns the deferred result naming the failed operation, the macOS version and the remedy, before any game window opens. |
+| Display queries are not answering | Before it creates a display the host times one display-list query. With no answer in 10 seconds it creates nothing, and leases return the deferred result saying display services are not answering. A wedged Mac is never pushed further. |
+| The display reports an unexpected UUID | A per-user record, outside any checkout and surviving a restart, holds the one UUID the shared display has been given. If the display reports another, the host removes it and grants nothing, and leases return the deferred result naming the cause and the remedy (update the helper for this macOS). The record never holds a second UUID, so a change in macOS shows as a named failure on the first run. |
+| The host and a helper come from checkouts that disagree on their protocol | They exchange a version first. On a mismatch the lease returns the deferred result naming the checkout to update. |
+
+**Screen Sharing.** WindowServer's single `T-*` slot beside `Screen Sharing Virtual Display` fits one shared
+display, so leases no longer serialize there and the slot lock goes. After the host exits, WindowServer may keep
+the helperless display listed until the next host creates the same identity. Not measured: that the same identity
+replaces it cleanly. The live proof passes in that session too.
+
+**What this replaces.** One display per run, per-run display names, the wait for a new display in the screen
+list and for its removal at each lease's end (WP6); the Screen Sharing slot lock and replacement checks (WP7).
+A release receipt reports the area freed, not a display removed. What WP6 settled about the window itself
+(nonactivating, ordered behind, never on the owner's screen, occlusion reported and deferred) and what WP9
+settled about a lease's end are unchanged.
 
 **Limits.** No step needs root. The tools never delete or edit macOS's display records, never restart a system
-daemon, and add no long-lived process, login item or display that outlives a lease. Records made before WP10
-stay; clearing them is a one-time choice for the owner and nothing in the build depends on it. Everything WP6,
-WP7 and WP9 settled holds unchanged: one display per run, nonactivating windows off the owner's screen, the
-teardown order and receipts, the Screen Sharing slot lock, the lease limit and the watch on the launching run,
-and the sleep assertion held only for the life of a lease. Under Screen Sharing the last helperless `T-*`
-display stays listed until the next allocation, and that next lease will usually ask for the same identity; the
-live proof must pass in that session too.
+daemon and never wake the display. Records made before WP10 stay; clearing them is a one-time choice for the
+owner and nothing depends on it. A checkout from before WP10 still creates a display per run, so every worktree
+takes this change before it opens another window.
+
+**Proving it without risking the Mac.** Tests fake the display allocation and never create a display. Live
+proofs go through the host like any run, so they too create one display at a time. A live proof first times a
+display-list query and confirms no helper from an older checkout is running; it repeats the query between its
+parts, and at the first one that takes over 10 seconds it creates nothing further, ends its leases and reports an
+unhealthy Mac. That result is reported, not retried. Each live item's command runs the shared-display CPU
+tests first, so trying it on a checkout without WP10 fails there and opens nothing.
 
 ## Ownership and lifetime
 
