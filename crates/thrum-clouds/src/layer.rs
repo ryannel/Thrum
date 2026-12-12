@@ -861,13 +861,6 @@ impl Layer {
         self.local_light_age = age;
     }
 
-    /// The selection word the recording wrote for the trace: 0 the local
-    /// light cache, 1 the taps.
-    #[cfg(test)]
-    pub(crate) fn light_word(&self) -> u32 {
-        u32::from(!self.light_cache.cached())
-    }
-
     /// The local light cache's selection, fill, size and fallbacks so far.
     pub(crate) fn light_record(&self) -> Option<light_cache::LightRecord> {
         self.fill_light.is_some().then_some(self.light_record)

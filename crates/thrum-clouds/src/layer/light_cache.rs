@@ -238,12 +238,6 @@ impl LightCache {
         self.selection = selection;
     }
 
-    /// Whether the recording reads the cache.
-    #[cfg(test)]
-    pub(crate) fn cached(&self) -> bool {
-        self.cached
-    }
-
     /// Take the last completed fallback count, then copy out the next.
     pub(crate) fn submitted(&mut self, ordinal: u32, record: &mut LightRecord) {
         let Ok(mut readback) = self.readback.lock() else {

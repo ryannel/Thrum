@@ -102,6 +102,7 @@ impl SceneContribution for Observed {
                 .expect("reader")
                 .push((volume.walks_formations(), volume.reader_word()));
         }
+        self.shade.submitted(history);
         if let Some((_, words)) = &self.local_light {
             let sky = self
                 .shade
@@ -109,9 +110,14 @@ impl SceneContribution for Observed {
                 .as_ref()
                 .and_then(|gpu| gpu.sky.as_ref())
                 .expect("visible clouds");
-            words.lock().expect("local light").push(sky.light_word());
+            // Read after `submitted`, which records the selection the
+            // recording just used.
+            let record = sky.light_record().expect("local light record");
+            words
+                .lock()
+                .expect("local light")
+                .push(u32::from(!record.cached));
         }
-        self.shade.submitted(history);
     }
 }
 
@@ -524,14 +530,15 @@ fn valley_plume_stage_comparison() {
     }
 }
 
-/// WP43: the heaped density reader knob reaches the view the shaders read on
-/// every commit, even though it invalidates nothing.
+/// WP43 and WP46: the heaped density reader knob and the `cloud local light`
+/// knob reach what the shaders read on every commit, even though neither
+/// invalidates anything. One device test covers both knobs.
 #[test]
-fn reader_knob_selects_the_formation_walk_in_the_submitted_view() {
+fn heaped_knobs_reach_the_submitted_recording() {
     let Some(thrum_test_support::Opened {
         gpu, device, queue, ..
     }) = thrum_test_support::open(
-        "cloud heaped reader knob",
+        "cloud heaped knobs",
         None,
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
@@ -557,127 +564,47 @@ fn reader_knob_selects_the_formation_walk_in_the_submitted_view() {
         side: 4,
     }];
     c.volume.coarse_slots = 16;
-    let shade = Shade::new(c)
-        .expect("shade")
-        .with_heaped_form(HeapedForm::Plumes)
-        .with_sky(crate::SkyProfile {
-            extent: [258, 258],
-            step: 42.0,
-            light_samples: 0,
-            refresh_stride: 1,
-        })
-        .expect("sky");
-    assert_eq!(
-        shade
-            .quality_knobs()
-            .iter()
-            .find(|knob| knob.name == quality::READER)
-            .map(|knob| knob.value),
-        Some(0),
-        "coarse levels declare the reader knob, sparse by default"
-    );
-    shade.input().publish(Arc::new(state)).expect("weather");
-    let reader = Arc::new(Mutex::new(Vec::new()));
-    let observed = Observed {
-        probe: None,
-        shade,
-        output: Arc::new(Mutex::new(None)),
-        buffers: Arc::new(Mutex::new(None)),
-        reader: Some(Arc::clone(&reader)),
-        local_light: None,
+    let sky = crate::SkyProfile {
+        extent: [258, 258],
+        step: 42.0,
+        light_samples: 0,
+        refresh_stride: 1,
     };
-    pollster::block_on(fixture::run(
-        &device,
-        &caps,
-        &queue,
-        Box::new(observed),
-        [0.0, 1200.0, 0.0],
-        [0.0, 1800.0, -3000.0],
-        [0.0, 0.5, 0.866],
-    ));
-    let records = reader.lock().expect("reader").clone();
-    assert!(!records.is_empty(), "a submitted recording");
-    assert!(
-        records.iter().all(|&(walks, word)| walks && word == 1),
-        "the walk selection reaches the submitted view: {records:?}"
-    );
-}
-
-/// WP46: the `cloud local light` knob reaches the selection word the trace
-/// reads on every commit, even though it invalidates nothing.
-#[test]
-fn local_light_knob_selects_the_taps_in_the_submitted_header() {
-    let Some(thrum_test_support::Opened {
-        gpu, device, queue, ..
-    }) = thrum_test_support::open(
-        "cloud local light knob",
-        None,
-        thrum_test_support::Profile::Portable,
-        &thrum_test_support::Restriction::default(),
-    )
-    else {
-        return;
-    };
-    let caps = thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
-    let state = State::new(
-        thrum_cloud_model::Parameters {
-            coverage: 0.45,
-            kind: 1.0,
-            wind: [0.0; 2],
-            time_scale: 1.0,
-        },
-        5.0,
-        0,
-    )
-    .expect("static weather");
-    let mut c = config();
-    c.volume.coarse = vec![crate::CoarseLevel {
-        voxel: [200.0, 100.0],
-        side: 4,
-    }];
-    c.volume.coarse_slots = 16;
-    let shade = Shade::new(c.clone())
-        .expect("shade")
-        .with_heaped_form(HeapedForm::Plumes)
-        .with_sky(crate::SkyProfile {
-            extent: [258, 258],
-            step: 42.0,
-            light_samples: 0,
-            refresh_stride: 1,
-        })
-        .expect("sky");
-    assert_eq!(
-        shade
-            .quality_knobs()
-            .iter()
-            .find(|knob| knob.name == quality::LOCAL_LIGHT)
-            .map(|knob| knob.value),
-        Some(0),
-        "coarse levels declare the local light knob, the cache by default"
-    );
-    drop(shade);
     for value in [0, 1] {
         let shade = Shade::new(c.clone())
             .expect("shade")
             .with_heaped_form(HeapedForm::Plumes)
-            .with_sky(crate::SkyProfile {
-                extent: [258, 258],
-                step: 42.0,
-                light_samples: 0,
-                refresh_stride: 1,
-            })
+            .with_sky(sky)
             .expect("sky");
+        let knob = |name| {
+            shade
+                .quality_knobs()
+                .iter()
+                .find(|knob| knob.name == name)
+                .map(|knob| knob.value)
+        };
+        assert_eq!(
+            knob(quality::READER),
+            Some(0),
+            "coarse levels declare the reader knob, sparse by default"
+        );
+        assert_eq!(
+            knob(quality::LOCAL_LIGHT),
+            Some(0),
+            "coarse levels declare the local light knob, the cache by default"
+        );
         shade
             .input()
             .publish(Arc::new(state.clone()))
             .expect("weather");
+        let reader = Arc::new(Mutex::new(Vec::new()));
         let words = Arc::new(Mutex::new(Vec::new()));
         let observed = Observed {
             probe: None,
             shade,
             output: Arc::new(Mutex::new(None)),
             buffers: Arc::new(Mutex::new(None)),
-            reader: None,
+            reader: Some(Arc::clone(&reader)),
             local_light: Some((value, Arc::clone(&words))),
         };
         pollster::block_on(fixture::run(
@@ -689,11 +616,17 @@ fn local_light_knob_selects_the_taps_in_the_submitted_header() {
             [0.0, 1800.0, -3000.0],
             [0.0, 0.5, 0.866],
         ));
+        let records = reader.lock().expect("reader").clone();
+        assert!(!records.is_empty(), "a submitted recording");
+        assert!(
+            records.iter().all(|&(walks, word)| walks && word == 1),
+            "the walk selection reaches the submitted view: {records:?}"
+        );
         let words = words.lock().expect("local light").clone();
         assert!(!words.is_empty(), "a submitted recording");
         assert!(
             words.iter().all(|&word| word == value),
-            "knob {value} reaches the submitted header: {words:?}"
+            "local light knob {value} reaches the submitted header: {words:?}"
         );
     }
 }
