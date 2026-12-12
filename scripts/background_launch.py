@@ -3,19 +3,17 @@
 import argparse
 import ctypes
 from contextlib import contextmanager
-import fcntl
 import json
 import os
-import platform
 from pathlib import Path
 import select
 import signal
+import socket
 import subprocess
 import sys
 import threading
 import time
 import tempfile
-import uuid
 
 
 def requested(base=None):
@@ -77,7 +75,9 @@ def open_background(bundle, *args, base=None):
 def display_metadata(base=None):
     child = os.environ if base is None else base
     if requested(child) and child.get(VIRTUAL_ID):
-        return {"display_id": int(child[VIRTUAL_ID]), "display_name": child["THRUM_DISPLAY"],
+        name, area = parse_selector(child["THRUM_DISPLAY"])
+        return {"display_id": int(child[VIRTUAL_ID]), "display_name": name,
+                **({"run_area": area["area"], "area_rect": area["rect"]} if area else {}),
                 "refresh_timing": "simulated"}
     return {}
 
@@ -90,7 +90,7 @@ DEFAULT_LIMIT = 30 * 60
 # keeps the assertion: a leased window presents nothing once the panel sleeps.
 SLEEP_ASSERTION = True
 MAX_LIMIT = DEFAULT_LIMIT if SLEEP_ASSERTION else 2 * 60 * 60
-FORCED_ENDS = ("limit", "run_gone")
+FORCED_ENDS = ("limit", "run_gone", "display_gone")
 LEASE_ENDED_EXIT = 124
 
 
@@ -209,8 +209,46 @@ def _ending_on_signal(enabled):
 
 
 SCREEN_SHARING_DISPLAY_NAME = "Screen Sharing Virtual Display"
-REMOVAL_WAIT = 8.0
-SCREEN_SHARING_REMOVAL_WAIT = 0.5
+HOST_SCRIPT = Path(__file__).with_name("display_host.py")
+CHECKOUT = Path(__file__).resolve().parent.parent
+# A lease waits this long for a run area, or for a host to answer, before it is deferred.
+AREA_WAIT = 5 * 60
+HELPER_WAIT = 20
+
+
+def _host_module():
+    """The display host's constants, loaded from this checkout whatever ``sys.path`` holds."""
+    import importlib.util
+    module = sys.modules.get("display_host")
+    if module is not None and Path(getattr(module, "__file__", "")).resolve() == HOST_SCRIPT.resolve():
+        return module
+    spec = importlib.util.spec_from_file_location("display_host", HOST_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def state_directory():
+    return _host_module().state_directory()
+
+
+AREA_MARK = "#area="
+
+
+def selector(name, area, rect):
+    """The ``THRUM_DISPLAY`` value for a run area: the display's name, the area's number and its
+    rectangle in points from the display's top-left corner. Every script that passes
+    ``THRUM_DISPLAY`` on passes the area with it."""
+    return f"{name}{AREA_MARK}{area}:{','.join(str(int(value)) for value in rect)}"
+
+
+def parse_selector(value):
+    """(display name, {"area": n, "rect": [x, y, w, h]} or None) from a ``THRUM_DISPLAY`` value."""
+    if value is None or AREA_MARK not in value:
+        return value, None
+    name, _, area = value.rpartition(AREA_MARK)
+    number, _, rect = area.partition(":")
+    return name, {"area": int(number), "rect": [int(part) for part in rect.split(",")]}
 
 
 def online_displays():
@@ -225,28 +263,12 @@ def online_displays():
     return set(displays[:count.value])
 
 
-def _screen_sharing_lock_path():
-    return Path("/tmp") / f"thrum-virtual-display-slot-{os.getuid()}.lock"
-
-
-def _acquire_screen_sharing_lock():
-    path = _screen_sharing_lock_path()
-    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-    except BaseException:
-        os.close(fd)
-        raise
-    return fd
-
-
 def _compile_helper(directory):
     source = Path(__file__).with_name("virtual_display.m")
     binary = Path(directory) / "virtual-display"
     subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                     "-framework", "AppKit", "-framework", "CoreGraphics", "-framework", "IOKit",
-                    source, "-o", binary], check=True)
+                    "-framework", "ColorSync", source, "-o", binary], check=True)
     return binary
 
 
@@ -255,30 +277,134 @@ def _query_screens(binary, timeout=20):
     return json.loads(output).get("screens", [])
 
 
-def _screen_sharing_active(binary):
-    return any(screen.get("name") == SCREEN_SHARING_DISPLAY_NAME for screen in _query_screens(binary))
+def _host_command(binary):
+    return [sys.executable, "-I", str(HOST_SCRIPT), "--binary", str(binary), "--checkout", str(CHECKOUT)]
 
 
-def _wait_for_removal(display_id, *, timeout=REMOVAL_WAIT, allow_lingering=False):
-    deadline = time.monotonic() + timeout
-    while display_id in online_displays():
-        if time.monotonic() >= deadline:
-            if allow_lingering:
-                return False
-            raise RuntimeError(f"Display {display_id} is still online after its helper exited")
+def _start_host(binary):
+    """Start a display host in its own session, tied to no run and no caller's output."""
+    return subprocess.Popen(_host_command(binary), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+
+
+def _socket_path():
+    host = _host_module()
+    return host.paths(state_directory())["socket"]
+
+
+def host_status(timeout=5):
+    """The running host's report of its display and areas, or None when no host is running."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(timeout)
+            conn.connect(str(_socket_path()))
+            conn.sendall(b'{"op": "status"}\n')
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = conn.recv(65536)
+                if not chunk:
+                    return None
+                data += chunk
+            return json.loads(data)
+    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, socket.timeout):
+        return None
+
+
+def _freed(area, owner, timeout=10):
+    """Whether the host reports this lease's area no longer held by its run."""
+    end = time.monotonic() + timeout
+    while True:
+        status = host_status()
+        if status is None:
+            return True  # No host holds anything.
+        row = status["areas"][area - 1]
+        if row["state"] == "free" or row["pgid"] != owner:
+            return True
+        if time.monotonic() >= end:
+            return False
         time.sleep(.025)
-    return True
+
+
+def _deferred(row):
+    text = json.dumps(row)
+    print(text, file=sys.stderr, flush=True)
+    return DisplayDeferred(text)
+
+
+def _acquire(binary, owner, helper):
+    """Ask the display host for a run area, starting a host when none answers.
+
+    Returns (grant, connection). The connection is the hold. Raises DisplayDeferred when the
+    host refuses, or when no area is granted within the wait.
+    """
+    host = _host_module()
+    path = host.paths(state_directory())["socket"]
+    started = time.monotonic()
+    deadline = started + AREA_WAIT
+    spawned = None
+    queued = None
+    while True:
+        if time.monotonic() >= deadline:
+            raise _deferred({"result": "deferred", "operation": "wait for a run area",
+                             "reason": "display_full" if queued else "display host did not answer",
+                             "display": host.SHARED_NAME, "areas": len(host.AREAS),
+                             "waited_s": round(time.monotonic() - started, 1),
+                             "remedy": "Every run area of the shared display stayed held. Retry once a run ends."})
+        if helper.poll() is not None:
+            raise RuntimeError(f"Virtual display helper exited while waiting for an area ({helper.returncode})")
+        conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            conn.connect(str(path))
+        except (FileNotFoundError, ConnectionRefusedError):
+            conn.close()
+            # No host answers. Start one unless the one this lease started is still starting.
+            if spawned is None or spawned.poll() is not None:
+                spawned = _start_host(binary)
+            time.sleep(.1)
+            continue
+        try:
+            conn.sendall((json.dumps({"op": "hello", "version": host.PROTOCOL, "pgid": owner, "helper": helper.pid,
+                                      "checkout": str(CHECKOUT)}) + "\n").encode())
+            buffer = b""
+            while time.monotonic() < deadline:
+                if helper.poll() is not None:
+                    raise RuntimeError(f"Virtual display helper exited while waiting ({helper.returncode})")
+                if not select.select([conn], [], [], 1)[0]:
+                    continue
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break  # The host closed before a grant, as when it is exiting. Start over.
+                buffer += chunk
+                while b"\n" in buffer:
+                    line, buffer = buffer.split(b"\n", 1)
+                    row = json.loads(line)
+                    if row.get("result") == "granted":
+                        result, conn = (row, conn), None
+                        return result
+                    if row.get("result") == "queued":
+                        if queued is None:
+                            print(json.dumps({**row, "result": "waiting"}), file=sys.stderr, flush=True)
+                        queued = row
+                    elif row.get("result") == "deferred":
+                        raise _deferred(row)
+        except (ConnectionResetError, BrokenPipeError):
+            pass
+        finally:
+            if conn is not None:
+                conn.close()
+        time.sleep(.1)
 
 
 @contextmanager
-def virtual_display(base=None, *, existing=False, hidpi=True, limit=None):
-    """Own one extended display until this outermost native command ends.
+def virtual_display(base=None, *, existing=False, limit=None):
+    """Hold one run area of the shared display until this outermost native command ends.
 
-    Only the launcher holds the helper's stdin writer. Its private process group
-    gives the helper authority to reap inherited native children on launcher death.
-    The helper also ends the lease when ``limit`` seconds pass (30 minutes by
-    default) or when a process of the launching run exits. A nested call reuses
-    its outer lease and its deadline.
+    Only the launcher holds the helper's socket. Its private process group gives the helper
+    authority to reap inherited native children on launcher death. The helper, not the
+    launcher, holds the connection to the display host, so a killed launcher's area stays held
+    until its run is drained. The helper also ends the lease when ``limit`` seconds pass
+    (30 minutes by default), when a process of the launching run exits, or when the display
+    goes. A nested call reuses its outer lease, its area and its deadline.
     """
     limit = lease_limit(limit)
     child = environment(base)
@@ -288,12 +414,11 @@ def virtual_display(base=None, *, existing=False, hidpi=True, limit=None):
     owner = os.getpid()
     if os.getpgrp() != owner:
         os.setpgid(0, 0)
-    source = Path(__file__).with_name("virtual_display.m")
-    scratch = source.parent.parent / "tmp" / "virtual-display"
+    scratch = CHECKOUT / "tmp" / "virtual-display"
     scratch.mkdir(parents=True, exist_ok=True)
     directory = tempfile.TemporaryDirectory(dir=scratch)
-    lock_fd = None
     helper = None
+    ours = None
     watch = None
     ready = {}
     main_thread = threading.current_thread() is threading.main_thread()
@@ -301,120 +426,84 @@ def virtual_display(base=None, *, existing=False, hidpi=True, limit=None):
     signals.__enter__()
     try:
         binary = _compile_helper(directory.name)
-        screen_sharing = _screen_sharing_active(binary)
-        if screen_sharing:
-            lock_fd = _acquire_screen_sharing_lock()
-        name = f"T-{uuid.uuid4().hex[:10]}"
-        popen_kwargs = dict(
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            text=True,
-            start_new_session=True,
-        )
-        if lock_fd is not None:
-            popen_kwargs["pass_fds"] = (lock_fd,)
+        ours, theirs = socket.socketpair()
         ancestors = ",".join(f"{pid}:{sec}:{usec}" for pid, sec, usec in launch_ancestors())
-        lease_deadline = time.time() + limit
-        helper = subprocess.Popen([binary, str(owner), name, child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
-                                   "2" if hidpi else "1", f"{limit:g}", ancestors], **popen_kwargs)
-        if not select.select([helper.stdout], [], [], 20)[0]:
+        try:
+            helper = subprocess.Popen([binary, "lease", str(owner), child.get("THRUM_VIRTUAL_DISPLAY_FAULT", ""),
+                                       f"{limit:g}", ancestors], stdin=theirs, stdout=subprocess.PIPE, text=True,
+                                      start_new_session=True)
+        finally:
+            theirs.close()
+        if not select.select([helper.stdout], [], [], HELPER_WAIT)[0]:
             raise RuntimeError("Timed out waiting for the virtual display helper")
         line = helper.stdout.readline()
         if not line:
-            raise RuntimeError(f"Virtual display helper exited before discovery ({helper.wait(timeout=2)})")
-        ready = json.loads(line)
-        if ready["result"] != "ready":
+            raise RuntimeError(f"Virtual display helper exited before its lease ({helper.wait(timeout=2)})")
+        first = json.loads(line)
+        if first["result"] != "waiting":
+            # A simulated fault is answered by the helper before the host is asked.
             print(line.rstrip(), file=sys.stderr, flush=True)
             raise DisplayDeferred(line.rstrip())
-        deadline = time.monotonic() + 8
-        # NSScreen caches its initial view in a short command's AppKit process.
-        # Ask fresh clients within one deadline, the same view that the next game
-        # will have. A busy WindowServer can delay an individual client without
-        # making the display undiscoverable.
-        while True:
-            remaining = deadline - time.monotonic()
-            try:
-                screens = _query_screens(binary, timeout=max(.5, min(3, remaining)))
-            except subprocess.TimeoutExpired:
-                screens = []
-            found = any(screen.get("id") == ready["display_id"] and screen.get("name") == name
-                        for screen in screens)
-            lingering = [screen for screen in screens
-                         if screen_sharing and screen.get("name", "").startswith("T-")
-                         and screen.get("id") != ready["display_id"]]
-            if found and not lingering:
-                break
-            if time.monotonic() >= deadline:
-                operation = ("wait for prior T-* virtual display replacement"
-                             if found and lingering else "wait for NSScreen ID and localized name")
-                failure = json.dumps({
-                    "result": "deferred", "operation": operation,
-                    "macOS": platform.mac_ver()[0],
-                    "remedy": "Rerun on a macOS build supporting CGVirtualDisplay or update the repository helper.",
-                    "display_id": ready["display_id"],
-                })
-                print(failure, file=sys.stderr, flush=True)
-                raise DisplayDeferred(failure)
-            time.sleep(.05)
-        ready["lease_deadline"] = round(lease_deadline, 3)
-        child.update(THRUM_DISPLAY=name, THRUM_BACKGROUND="1", **{VIRTUAL_ID: str(ready["display_id"]),
-                                                                   DEADLINE: f"{lease_deadline:.3f}"})
+        grant, conn = _acquire(binary, owner, helper)
+        try:
+            socket.send_fds(ours, [json.dumps(grant).encode()], [conn.fileno()])
+        finally:
+            conn.close()
+        if not select.select([helper.stdout], [], [], HELPER_WAIT)[0]:
+            raise RuntimeError("Timed out waiting for the virtual display helper's ready")
+        line = helper.stdout.readline()
+        if not line or json.loads(line).get("result") != "ready":
+            raise RuntimeError(f"Virtual display helper failed after the grant: {line!r}")
+        lease_deadline = time.time() + limit
+        ready = {**{key: value for key, value in grant.items() if key != "result"}, **json.loads(line),
+                 "lease_deadline": round(lease_deadline, 3)}
+        ready["selector"] = selector(grant["name"], grant["area"], grant["area_rect"])
+        child.update(THRUM_DISPLAY=ready["selector"], THRUM_BACKGROUND="1",
+                     **{VIRTUAL_ID: str(ready["display_id"]), DEADLINE: f"{lease_deadline:.3f}"})
         print(json.dumps(ready), file=sys.stderr, flush=True)
         if hasattr(helper.stdout, "fileno"):
             watch = _HelperWatch(helper, main_thread)
         yield child, ready
     finally:
         try:
-            if helper is not None:
+            if ours is not None:
                 if watch is not None:
                     watch.closing = True
-                helper.stdin.close()
+                ours.close()
+            if helper is not None:
                 try:
-                    # A forced end drains for up to 8 s and waits up to 10 s for this pipe.
-                    rc = helper.wait(timeout=35)
+                    # A forced end drains for up to 8 s, waits up to 15 s for the host and 10 s for this socket.
+                    rc = helper.wait(timeout=40)
                     if watch is not None:
                         watch.join(5)
                         rows = [row for row in watch.rows if row.get("result") != "ending"]
                         result = json.dumps(rows[-1]) if rows else ""
                     else:
-                        result = helper.stdout.read().strip()
+                        result = helper.stdout.read().strip().splitlines()
+                        result = result[-1] if result else ""
                 finally:
                     helper.stdout.close()
                 if watch is not None and watch.helper_gone:
                     print(json.dumps({"result": "helper_gone", "display_id": ready.get("display_id"),
-                                      "helper_exit": rc, "reason": "helper_gone"}), file=sys.stderr, flush=True)
+                                      "area": ready.get("area"), "helper_exit": rc, "reason": "helper_gone"}),
+                          file=sys.stderr, flush=True)
                     raise LeaseEnded("helper_gone")
-                if display_id := ready.get("display_id"):
-                    record = json.loads(result) if result else {"display_id": display_id}
-                    drained_failed = record.get("drained") is False
-                    clean_exit = (rc == 0 and record.get("drained") is True) or (
-                        rc == 75 and not drained_failed
-                    )
-                    if rc not in (0, 75):
-                        raise RuntimeError(f"Virtual display helper failed (exit {rc})")
-                    if drained_failed:
-                        raise RuntimeError(f"Virtual display helper failed to drain windows (display {display_id})")
-                    if rc == 0 and record.get("drained") is not True:
-                        raise RuntimeError(
-                            f"Virtual display helper exited 0 without drain receipt (display {display_id})"
-                        )
-                    teardown_screen_sharing = _screen_sharing_active(binary)
-                    allow_lingering = teardown_screen_sharing and clean_exit
-                    removed = _wait_for_removal(
-                        display_id,
-                        timeout=SCREEN_SHARING_REMOVAL_WAIT if allow_lingering else REMOVAL_WAIT,
-                        allow_lingering=allow_lingering,
-                    )
-                    print(json.dumps({**record, "result": "released" if rc == 0 else "removed_after_failure",
-                                      "removed": removed}), file=sys.stderr, flush=True)
+                if ready:
+                    record = json.loads(result) if result else {}
+                    release = {**record, "result": "released", "display_id": ready["display_id"],
+                               "uuid": ready.get("uuid"), "area": ready["area"],
+                               "freed": record.get("reason") != "display_gone" and _freed(ready["area"], owner)}
+                    print(json.dumps(release), file=sys.stderr, flush=True)
+                    if rc != 0 or record.get("drained") is not True:
+                        raise RuntimeError(f"Virtual display helper failed to drain its run (exit {rc}, {record})")
                     if record.get("reason") in FORCED_ENDS:
                         raise LeaseEnded(record["reason"])
+                    if release["freed"] is not True:
+                        raise RuntimeError(f"The display host did not report area {ready['area']} free: {release}")
                 elif rc not in (0, 75):
                     raise RuntimeError(f"Virtual display helper failed (exit {rc})")
         finally:
             directory.cleanup()
-            if lock_fd is not None:
-                os.close(lock_fd)
             signals.__exit__(None, None, None)
 
 
@@ -460,7 +549,7 @@ def native_entry(*, existing=False, force_background=False, limit=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run an unattended native window command on a temporary macOS display.")
+    parser = argparse.ArgumentParser(description="Run an unattended native window command in a run area of the shared virtual display.")
     parser.add_argument("--existing", action="store_true", help="use THRUM_DISPLAY or the primary screen without allocating")
     parser.add_argument("--record", type=Path, help="write the allocated display receipt here")
     parser.add_argument("--limit", type=float, metavar="SECONDS",

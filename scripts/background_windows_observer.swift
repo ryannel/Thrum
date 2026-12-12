@@ -16,14 +16,16 @@ func emit(_ row: [String: Any]) {
 let displays = screens.enumerated().map { index, screen in
     let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! UInt32
     let name = screen.localizedName
-    // Match the repository helper's descriptor and generated name, not all
-    // external or virtual monitors. Other pre-existing screens must persist.
-    let temporary = CGDisplayVendorNumber(id) == 505 && CGDisplayModelNumber(id) == 1 &&
-        name.range(of: "^T-[0-9a-f]{10}$", options: .regularExpression) != nil
+    // Match the repository's descriptor and name, not all external or virtual
+    // monitors. Other pre-existing screens must persist. `T-*` displays are the
+    // per-run displays of checkouts from before the shared display.
+    let ours = CGDisplayVendorNumber(id) == 505 && CGDisplayModelNumber(id) == 1
+    let shared = ours && name == "Thrum Shared Display"
+    let temporary = shared || (ours && name.range(of: "^T-[0-9a-f]{10}$", options: .regularExpression) != nil)
     return ["index": index + 1, "id": id, "name": name, "frame": bounds(screen.frame),
             "visible": bounds(screen.visibleFrame), "scale": screen.backingScaleFactor,
             "builtin": CGDisplayIsBuiltin(id) == 1, "main": CGMainDisplayID() == id,
-            "temporary": temporary] as [String: Any]
+            "temporary": temporary, "shared": shared] as [String: Any]
 }
 if arguments.count == 2 && arguments.first == "settings" {
     let inputs = ProcessInfo.processInfo.environment
@@ -49,7 +51,7 @@ if arguments == ["console"] {
 guard let mode = arguments.first, ["witness", "cover", "observe", "physical-cover", "lifetime"].contains(mode),
       let index = arguments.dropFirst().first.flatMap(Int.init),
       screens.indices.contains(index - 1) else {
-    fatalError("usage: observer screens | console | (witness | cover | observe) display-index [width height]")
+    fatalError("usage: observer screens | console | (witness | cover | observe | physical-cover | lifetime) display-index [run-area]")
 }
 
 let workspace = NSWorkspace.shared
@@ -61,7 +63,16 @@ let token = workspace.notificationCenter.addObserver(forName: NSWorkspace.didAct
     }
 }
 let screen = screens[index - 1]
-let visible = screen.visibleFrame
+// An optional run area, "x,y,width,height" in points from the display's top-left corner:
+// overlays then stay inside it, less any part the menu bar covers, as thrum-app places windows.
+var visible = screen.visibleFrame
+if let area = arguments.dropFirst(2).first {
+    let v = area.split(separator: ",").compactMap { Double($0) }
+    precondition(v.count == 4, "run area must be x,y,width,height")
+    let f = screen.frame
+    visible = NSRect(x: f.minX + v[0], y: f.maxY - v[1] - v[3], width: v[2], height: v[3])
+        .intersection(screen.visibleFrame)
+}
 func overlay(_ area: NSRect) -> NSPanel {
     let panel = NSPanel(contentRect: area, styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)

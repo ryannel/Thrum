@@ -185,6 +185,75 @@ fn choose(screens: &[Screen], selector: Option<&str>) -> Result<usize, String> {
     })
 }
 
+/// The shared virtual display's name. A lease's `THRUM_DISPLAY` names it with one run area.
+const SHARED_DISPLAY: &str = "Thrum Shared Display";
+const AREA_MARK: &str = "#area=";
+
+/// One run area of a display: its number and its rectangle in points, `[x, y, width, height]`
+/// from the display's top-left corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Area {
+    number: u32,
+    rect: [f64; 4],
+}
+
+/// Split a `THRUM_DISPLAY` value into its display selector and any run area it carries.
+fn split_selector(text: &str) -> Result<(&str, Option<Area>), String> {
+    let Some((name, area)) = text.rsplit_once(AREA_MARK) else {
+        return Ok((text, None));
+    };
+    let malformed = || format!("THRUM_DISPLAY {text:?} carries a malformed run area");
+    let (number, rect) = area.split_once(':').ok_or_else(malformed)?;
+    let number = number.parse::<u32>().map_err(|_| malformed())?;
+    let values = rect
+        .split(',')
+        .map(|value| value.parse::<f64>().map_err(|_| malformed()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let rect: [f64; 4] = values.try_into().map_err(|_| malformed())?;
+    if rect[2] <= 0.0 || rect[3] <= 0.0 {
+        return Err(malformed());
+    }
+    Ok((name, Some(Area { number, rect })))
+}
+
+/// A window on the shared display needs its lease's run area, which a name or index alone lacks.
+fn missing_area(screen: &Screen, selector: Option<&str>) -> Option<String> {
+    (screen.name == SHARED_DISPLAY).then(|| {
+        format!(
+            "THRUM_DISPLAY {:?} selects the {SHARED_DISPLAY} without a run area. A run on the shared \
+             display holds one area: lease it through scripts/background_launch.py, which sets \
+             THRUM_DISPLAY to the display's name with its area",
+            selector.unwrap_or_default()
+        )
+    })
+}
+
+/// The run area in AppKit coordinates, less any part the menu bar or Dock covers.
+fn area_frame(frame: NSRect, visible: NSRect, area: Area) -> Result<NSRect, String> {
+    let [x, y, width, height] = area.rect;
+    if x < 0.0 || y < 0.0 || x + width > frame.size.width || y + height > frame.size.height {
+        return Err(format!(
+            "run area {} {:?} lies outside its display ({} x {} points)",
+            area.number, area.rect, frame.size.width, frame.size.height
+        ));
+    }
+    let left = (frame.origin.x + x).max(visible.origin.x);
+    let right = (frame.origin.x + x + width).min(visible.origin.x + visible.size.width);
+    // AppKit's y axis points up from the display's bottom edge.
+    let top = (frame.origin.y + frame.size.height - y).min(visible.origin.y + visible.size.height);
+    let bottom = (frame.origin.y + frame.size.height - y - height).max(visible.origin.y);
+    if right <= left || top <= bottom {
+        return Err(format!(
+            "run area {} has no visible part on its display",
+            area.number
+        ));
+    }
+    Ok(NSRect::new(
+        NSPoint::new(left, bottom),
+        NSSize::new(right - left, top - bottom),
+    ))
+}
+
 fn place(visible: NSRect, size: NSSize, offset: Option<[i32; 2]>) -> NSRect {
     let spare = [
         (visible.size.width - size.width).max(0.0),
@@ -338,6 +407,13 @@ impl Background {
                     .ok_or("THRUM_DISPLAY must be a display name or index in Unicode")
             })
             .transpose()?;
+        let (selector, area) = match selector {
+            Some(text) => {
+                let (selector, area) = split_selector(text)?;
+                (Some(selector), area)
+            }
+            None => (None, None),
+        };
         let index = if options.built_in && selector.is_none() {
             screens
                 .iter()
@@ -349,7 +425,15 @@ impl Background {
         if options.built_in && !built_in(screens[index].id) {
             return Err("THRUM_DISPLAY does not select the required built-in display".into());
         }
-        let screen = screens.swap_remove(index);
+        let mut screen = screens.swap_remove(index);
+        match area {
+            Some(area) => screen.visible = area_frame(screen.frame, screen.visible, area)?,
+            None => {
+                if let Some(error) = missing_area(&screen, selector) {
+                    return Err(error);
+                }
+            }
+        }
         let journal = options
             .journal
             .as_ref()
@@ -557,5 +641,71 @@ mod tests {
                 .unwrap_err()
                 .contains("ambiguous")
         );
+    }
+
+    #[test]
+    fn a_run_area_rides_in_the_selector_and_bounds_placement() {
+        let value = "Thrum Shared Display#area=2:1728,0,1728,1117";
+        let (name, area) = split_selector(value).unwrap();
+        assert_eq!(name, SHARED_DISPLAY);
+        let area = area.unwrap();
+        assert_eq!(area.number, 2);
+        assert_eq!(area.rect, [1728.0, 0.0, 1728.0, 1117.0]);
+        assert_eq!(split_selector("Extended").unwrap(), ("Extended", None));
+        assert_eq!(split_selector("2").unwrap(), ("2", None));
+        for malformed in [
+            "Thrum Shared Display#area=",
+            "Thrum Shared Display#area=x:0,0,1,1",
+            "Thrum Shared Display#area=1:0,0,1",
+            "Thrum Shared Display#area=1:0,0,0,10",
+        ] {
+            assert!(split_selector(malformed).unwrap_err().contains("malformed"));
+        }
+        // The shared display sits right of a primary display; a menu bar covers its top 37 points.
+        let frame = NSRect::new(NSPoint::new(1920.0, -1234.0), NSSize::new(3456.0, 2234.0));
+        let visible = NSRect::new(NSPoint::new(1920.0, -1234.0), NSSize::new(3456.0, 2197.0));
+        let top_right = area_frame(frame, visible, area).unwrap();
+        assert_eq!(rect(top_right), [3648.0, -117.0, 1728.0, 1080.0]);
+        let bottom_left = Area {
+            number: 3,
+            rect: [0.0, 1117.0, 1728.0, 1117.0],
+        };
+        assert_eq!(
+            rect(area_frame(frame, visible, bottom_left).unwrap()),
+            [1920.0, -1234.0, 1728.0, 1117.0]
+        );
+        // A top-row window stays in its area: placement never crosses into the area below.
+        let window = place(top_right, NSSize::new(1280.0, 720.0), Some([32, 24]));
+        let [x, y, w, h] = rect(window);
+        assert!(x >= 3648.0 && x + w <= 3648.0 + 1728.0 && y >= -117.0 && y + h <= 963.0);
+        let outside = Area {
+            number: 5,
+            rect: [3000.0, 0.0, 1728.0, 1117.0],
+        };
+        assert!(
+            area_frame(frame, visible, outside)
+                .unwrap_err()
+                .contains("outside")
+        );
+    }
+
+    #[test]
+    fn the_shared_display_without_an_area_is_refused_by_name_and_by_index() {
+        let frame = NSRect::new(NSPoint::ZERO, NSSize::new(3456.0, 2234.0));
+        let screens = [Screen {
+            id: 7,
+            name: SHARED_DISPLAY.into(),
+            frame,
+            visible: frame,
+            scale: 2.0,
+        }];
+        for selector in [SHARED_DISPLAY, "1"] {
+            let (name, area) = split_selector(selector).unwrap();
+            assert_eq!(area, None);
+            let index = choose(&screens, Some(name)).unwrap();
+            let error = missing_area(&screens[index], Some(name)).unwrap();
+            assert!(error.contains("without a run area"), "{error}");
+        }
+        assert!(missing_area(&screens[0], None).is_some());
     }
 }

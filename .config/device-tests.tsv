@@ -38,7 +38,9 @@ skylark::it	skylark_rules::enters_a_route_reads_settings_and_runs_the_pickup_gro
 skylark::it	skylark_rules::spikes_kill_the_hero_and_expiry_cuts_to_the_last_flag	cpu	workspace	examples/skylark/tests/skylark_rules.rs
 skylark::it	skylark_rules::two_ticks_of_coyote_time_jump_but_eight_ticks_are_too_late	cpu	workspace	examples/skylark/tests/skylark_rules.rs
 thrum-app	app::background::tests::automation_defaults_leave_ordinary_owner_launches_interactive	cpu	workspace	crates/thrum-app/src/app/background.rs
+thrum-app	app::background::tests::a_run_area_rides_in_the_selector_and_bounds_placement	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::exact_names_and_indices_use_appkit_screen_order	cpu	workspace	crates/thrum-app/src/app/background.rs
+thrum-app	app::background::tests::the_shared_display_without_an_area_is_refused_by_name_and_by_index	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::edit_flow::tests::a_frame_in_flight_during_an_edit_cannot_revert_it	cpu	workspace	crates/thrum-app/src/app/edit_flow/tests.rs
 thrum-app	app::edit_flow::tests::an_edit_cancelled_by_gpu_replacement_is_applied_after_recovery	cpu	workspace	crates/thrum-app/src/app/edit_flow/tests.rs
 thrum-app	app::interface::tests::picture_point_uses_the_picture_still_on_screen_in_both_directions	cpu	workspace	crates/thrum-app/src/app/interface.rs

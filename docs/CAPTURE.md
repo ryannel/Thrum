@@ -39,37 +39,46 @@ python3 scripts/background_launch.py -- cargo run --locked -p v1-game
 python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum run'
 ```
 
-The wrapper and standalone unattended native check/capture entry points create a temporary extended
-display, route native children and watch replacements to it, and remove it when the run ends.
-The standalone `python3 scripts/sdk_mcp.py mac-metal` proof does the same. When driving the
-installed MCP server directly from a different repository proof, use the wrapper. No owner display
-or extra app is needed. A private API setup failure exits 75 before opening game UI
-and reports the operation, macOS version and how to retry. Receipts identify the display and label
-its refresh timing simulated. For a native backing-grid capture without a fullscreen arm, use
-`python3 scripts/apple_presentation.py extent --target mac-metal --window-only --output tmp/native-window-grid`.
+Every unattended window shares one virtual display, `Thrum Shared Display`: one constant identity
+(vendor, product, serial, name), one WindowServer UUID and one ColorSync profile, however many runs use it at
+once or over days. Its 3456x2234-point HiDPI mode is split into four run areas of 1728x1117 points, two by two.
+A lease holds one run area, and the wrapper passes it to the run in the value of `THRUM_DISPLAY`
+(`Thrum Shared Display#area=N:x,y,w,h`); `thrum-app` places the run's windows inside that area, below the menu
+bar, and refuses the shared display named without an area. When every area is held, a lease waits for the next
+area a release frees; one that waits five minutes returns the deferred result (exit 75) naming the full display.
 
-While macOS High-Performance Screen Sharing is connected (`Screen Sharing Virtual Display` online),
-WindowServer provides a single temporary `T-*` display slot and may keep the last exited helper's
-display ID listed until the next allocation replaces it or Screen Sharing disconnects. Outer
-`background_launch.py` leases serialize across processes and worktrees on a per-user lock inherited
-only by the `virtual-display` helper (so abrupt launcher death still drains windows before the next
-lease allocates), verify that the new display replaces any earlier `T-*` display without piling up,
-and emit `"removed": false` on a clean helper exit when WindowServer defers unplug. Nested calls
-reuse their outer lease without taking the lock, and sessions without `Screen Sharing Virtual Display`
-keep concurrent multi-display leases and strict removal checks.
+Only the display host creates the display. It is a per-user process (`scripts/display_host.py`) that the first
+lease starts when none answers; it holds a lock and a socket in `~/Library/Application Support/Thrum/virtual-display/`,
+records the display's UUID there, grants areas, frees an area only once its run's processes and its
+`virtual-display` helper are gone, and removes the display and exits a minute after the last lease ends. Each
+lease's helper holds its connection to the host; if the host dies, every helper ends its lease with the reason
+`display_gone`. A killed launcher, helper or host, or a restart, leaves nothing the next lease must clean up. The
+host refuses, and creates nothing, when the display-list query does not answer within 10 seconds or the display
+reports a UUID other than the recorded one. There is no Screen Sharing slot lock: leases from any session share the one display.
+
+A Thrum checkout from before the shared display creates a temporary display per run; take this change before
+opening a window from it. A game in the games repository carries no display helper of its own: it leases through
+the Thrum checkout's `scripts/background_launch.py`, which `scripts/game_gate.py` stages beside it.
+
+The standalone unattended native check/capture entry points and `python3 scripts/sdk_mcp.py mac-metal` lease
+the same way. When driving the installed MCP server directly from a different repository proof, use the wrapper.
+No owner display or extra app is needed. A private API setup failure exits 75 before opening game UI and reports
+the operation, macOS version and how to retry. Receipts identify the display, the run area and the lease's UUID
+and label its refresh timing simulated. For a native backing-grid capture without a fullscreen arm, use
+`python3 scripts/apple_presentation.py extent --target mac-metal --window-only --output tmp/native-window-grid`.
 
 Every lease ends. The `virtual-display` helper ends it, and stops the run's processes, when the first of these
 happens: the launcher closes its pipe or dies, the lease's limit passes, or a process of the run that launched it
 exits (its ancestors up to `launchd`, identified by start time, so a detached launch ends with its shell). The
 limit is 30 minutes unless a caller names a shorter one with `--limit SECONDS` (or `limit=` in `native_entry`
 and `virtual_display`); a nested call keeps its outer lease's deadline, in `THRUM_LEASE_DEADLINE`. A limit above
-30 minutes, or of zero or less, is refused before a display is allocated. The helper holds a display-sleep
+30 minutes, or of zero or less, is refused before a run area is requested. The helper holds a display-sleep
 assertion for the lease, because a leased window presents nothing once the built-in panel sleeps
 (`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`); the 30-minute ceiling bounds that hold. When the helper ends a lease itself, the
 launcher stops its command, prints a release receipt naming the reason (`limit` or `run_gone`) and exits 124;
 a launcher that does not finish within ten seconds is killed. If the helper dies, the launcher stops its command
 and exits nonzero. Build before a lease, never inside one: the lease should cover only the windows. The scripts
-that lease a display are listed, with why each needs a real window, in
+that lease a run area are listed, with why each needs a real window, in
 `tests/fixtures/platform-runtime-mac/lease-sites.json`; `scripts/test_background_launch.py LeaseCallerTests`
 fails for a new one until it is listed there.
 

@@ -126,6 +126,46 @@ def display_for(observer, receipt):
     return next(row for row in screens(observer) if row["id"] == receipt["display_id"])
 
 
+def area_bounds(screen, rect):
+    """A run area in AppKit coordinates less what the menu bar covers: where thrum-app places a window."""
+    fx, fy, fw, fh = screen["frame"]
+    vx, vy, vw, vh = screen["visible"]
+    x, y, w, h = rect
+    left, right = max(fx + x, vx), min(fx + x + w, vx + vw)
+    top, bottom = min(fy + fh - y, vy + vh), max(fy + fh - y - h, vy)
+    return [left, bottom, right - left, top - bottom]
+
+
+def inside(frame, bounds):
+    x, y, w, h = frame
+    bx, by, bw, bh = bounds
+    return bx <= x and x + w <= bx + bw and by <= y and y + h <= by + bh
+
+
+def area_argument(lease):
+    return ",".join(str(value) for value in lease["area_rect"])
+
+
+def check_in_area(windows, screen, lease):
+    """Every receipt's window lies on the shared display, wholly inside its lease's run area."""
+    bounds = area_bounds(screen, lease["area_rect"])
+    for row in windows:
+        assert row["display"] == lease["display_id"], row
+        assert inside(row["frame"], bounds), ("window outside its run area", row["frame"], bounds, lease["area"])
+    return bounds
+
+
+def area_released(lease, pgid):
+    """The host's report that a lease's area is no longer held by its run, or None while it is."""
+    status = background_launch.host_status()
+    if status is None:
+        return {"host": "exited"}
+    row = status["areas"][lease["area"] - 1]
+    if row["state"] == "free" or row["pgid"] != pgid:
+        return {**row, "host_pid": status["host_pid"], "time": time.monotonic()}
+    return None
+
+
 def check_physical_cover(log, submissions, physical):
     ready = log.events("ready")[0]
     cover, probe = ready["physical_cover"], ready["physical_probe"]
@@ -181,12 +221,15 @@ def native(stage, output, observer, program, physical):
                 submissions.extend(journal.events("first_submission"))
             assert all(row["wants_focus"] and row["wants_top"] for row in windows if row["event"] == "game")
             assert all(row["display"] == screen["id"] for row in windows + submissions)
+            area = check_in_area(windows + submissions, screen, receipt)
             games = [row for row in windows if row["event"] == "game"]
             assert max(row["frame"][0] for row in games) < min(row["frame"][0] + row["frame"][2] for row in games)
             check_stack(log, windows)
             check_physical_cover(log, submissions, physical)
+    # The area is free once the run's windows are gone and the lease has ended.
+    freed = wait(lambda: area_released(receipt, os.getpgrp()), "the native run's area freed")
     return {"pids": starts, "windows": windows, "submissions": submissions, "screen": screen,
-            "physical_screen": physical, "lease": receipt}
+            "physical_screen": physical, "lease": receipt, "area_bounds": area, "area_freed": freed}
 
 
 def display_fixture(output):
@@ -221,7 +264,11 @@ def displays(output, observer, program, target_id):
             game_log = dest / "process.log"
             with process(args, game_log, env=dict(env, THRUM_DISPLAY=selector, THRUM_WINDOW_REPORT=str(path))) as probe:
                 pid = probe.pid
-                if arm in {"name", "index"}:
+                if arm in {"name", "index"} and screen.get("shared"):
+                    # A window on the shared display needs its lease's run area, which a name or index lacks.
+                    assert probe.wait(timeout=20) != 0 and not path.exists()
+                    assert "without a run area" in game_log.read_text(), game_log.read_text()
+                elif arm in {"name", "index"}:
                     journal = sockets.Log(path)
                     wait(lambda: journal.events("settled"), f"actual window on the display selected by {arm}")
                     row = check_game(journal, pid, draw=False)[0]
@@ -236,7 +283,7 @@ def displays(output, observer, program, target_id):
                         assert f"{option['name']} (ID {option['id']})" in answer, answer
             time.sleep(0.2)
             check_no_activation(log, [pid])
-            if arm.startswith(("unknown", "invalid")):
+            if arm.startswith(("unknown", "invalid")) or screen.get("shared"):
                 assert not any(win["pid"] == pid for entry in log.events("stack") for win in entry["windows"])
     return arms
 
@@ -252,7 +299,8 @@ def match(output, observer):
         with background_launch.virtual_display(clean_env()) as (env, lease), ExitStack() as witness:
             screen = display_for(observer, lease)
             leases[arm] = lease
-            witness.enter_context(process([observer, observer_mode, screen["index"]], workspace))
+            witness.enter_context(process([observer, observer_mode, screen["index"], area_argument(lease)],
+                                          workspace))
             await_observer(log)
             path = dest / "command.log"
             command = [sys.executable, ROOT / "scripts/session_match.py", "windowed", "--target",
@@ -280,6 +328,7 @@ def match(output, observer):
                 (dest / "deferral.json").write_text(json.dumps(record, indent=2))
                 check_no_activation(log, list(pids.values()))
                 assert all(row["display"] == screen["id"] for row in receipts), receipts
+                check_in_area(receipts, screen, lease)
                 check_stack(log, receipts)
             else:
                 assert rc == 0 and summary.exists(), path
@@ -298,11 +347,16 @@ def match(output, observer):
                 receipts = [row for name, pid in pids.items()
                             for row in check_game(sockets.Log(raw / f"{name}.window.jsonl"), pid)]
                 assert all(row["display"] == screen["id"] for row in receipts), receipts
+                check_in_area(receipts, screen, lease)
                 check_stack(log, receipts)
             exited = record["children"] if arm == "covered" else pids.values()
             for pid in exited:
                 assert subprocess.run(["/bin/kill", "-0", str(pid)], capture_output=True).returncode, pid
-    assert leases["covered"]["name"] != leases["exposed"]["name"]
+        # Each arm's area is free once its run's windows are gone.
+        leases[arm]["area_freed"] = wait(lambda: area_released(lease, os.getpgrp()), f"{arm} area freed")
+    # Both runs leased the one shared display.
+    assert leases["covered"]["display_id"] == leases["exposed"]["display_id"], leases
+    assert leases["covered"]["uuid"] == leases["exposed"]["uuid"], leases
     return {"displays": leases, "deferral": "covered/deferral.json", "match": "exposed/match.json"}
 
 
@@ -346,7 +400,7 @@ def command_display(path):
                 for row in [json.loads(line)] if row.get("result") in {"ready", "released"}]
     assert len(receipts) == 2, receipts
     ready, released = receipts
-    assert ready["display_id"] == released["display_id"] and released["removed"], receipts
+    assert ready["display_id"] == released["display_id"] and released["freed"], receipts
     return ready
 
 
@@ -390,29 +444,13 @@ def measure(*args, **kwargs):
     return {"entered_window_measurement": True}
 hook = {"governor": "apple_governor_proof.mac_governor",
         "paired": "apple_paired_proof.mac_paired"}[mode]
-check_output = subprocess.check_output
-screen_attempts = 0
-
-def discover(command, **kwargs):
-    global screen_attempts
-    # Discovery queries carry a short per-client timeout; the Screen Sharing
-    # probe before allocation keeps the default and is left alone.
-    if mode == "paired" and command[1:] == ["screens"] and kwargs.get("timeout", 20) <= 3:
-        screen_attempts += 1
-        if screen_attempts == 1:
-            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-    return check_output(command, **kwargs)
-
-with patch(hook, side_effect=measure) as called, patch("subprocess.check_output", side_effect=discover):
+# The display host, not the lease, confirms a fresh AppKit client sees the display.
+with patch(hook, side_effect=measure) as called:
     apple_presentation.main()
     called.assert_called_once()
-if mode == "paired":
-    assert screen_attempts >= 2
-    print(f"Retried timed-out NSScreen probe ({screen_attempts} attempts)")
 
 """
     results = {}
-    baseline = background_launch.online_displays()
     for mode in ("governor", "paired"):
         dest = output / f"{mode}-dispatch"
         driver = output / f"{mode}-dispatch.log"
@@ -423,8 +461,7 @@ if mode == "paired":
         report = json.loads((dest / f"{mode}.json").read_text())
         assert report["entered_window_measurement"] and report["display_id"] == lease["display_id"]
         assert report["display_name"] == lease["name"] and report["refresh_timing"] == "simulated"
-        assert lease["display_id"] not in baseline | background_launch.online_displays()
-        assert lease["display_id"] not in {row["id"] for row in screens(observer)}
+        # command_display asserted the host reported the run's area freed.
         results[mode] = str((dest / f"{mode}.json").relative_to(output))
     return results
 
@@ -541,15 +578,8 @@ def window_entrypoints(stage, output, observer):
     ]
     outputs = {label: window_entrypoint(stage, output, label, script, args, summary)
                for label, script, args, summary in entries}
-    assert outputs["window-check"]["display"]["name"] != outputs["window-capture"]["display"]["name"]
-    _, script, args, summary = entries[1]
-    with background_launch.virtual_display(clean_env(), hidpi=False) as (env, lease):
-        screen = display_for(observer, lease)
-        assert screen["scale"] == 1 and screen["frame"][2:] == [1280, 720], screen
-        other = [row for row in screens(observer) if row["builtin"]]
-        assert len(other) == 1 and other[0]["scale"] != screen["scale"], other
-        outputs["window-capture-1x"] = window_entrypoint(
-            stage, output, "window-capture-1x", script, args, summary, env=env, screen=screen)
+    # Both runs leased the one shared display. It has one 2x mode, so no caller chooses a 1x display.
+    assert outputs["window-check"]["display"]["display_id"] == outputs["window-capture"]["display"]["display_id"]
     return outputs
 
 
@@ -638,6 +668,25 @@ def observed_on_display(sample, window, display):
     return False
 
 
+def observed_in_area(sample, window, lease):
+    """The outside observer saw the window wholly inside its lease's run area of the shared display."""
+    display = next((row["bounds"] for row in sample["display_bounds"] if row["id"] == lease["display_id"]), None)
+    if display is None:
+        return False
+    x, y, width, height = lease["area_rect"]
+    area = [display[0] + x, display[1] + y, width, height]
+    for row in sample["windows"]:
+        if row["pid"] == window["pid"] and row["number"] == window["number"]:
+            bounds = row["bounds"]
+            return inside([bounds["X"], bounds["Y"], bounds["Width"], bounds["Height"]], area)
+    return False
+
+
+def ready_row(lines):
+    rows = [json.loads(row) for row in lines if row.startswith("{") and row.endswith("}")]
+    return next((row for row in rows if row.get("result") == "ready"), None)
+
+
 def live_wrapper(run, output, log):
     wait(lambda: (output / "lease.json").exists(), "allocated run display")
     assert run.poll() is None
@@ -647,8 +696,8 @@ def live_wrapper(run, output, log):
     assert window["display"] == lease["display_id"] and window["pid"] != run.pid
     def on_display():
         return next((sample for sample in log.events("stack")
-                     if observed_on_display(sample, window, lease["display_id"])), None)
-    return lease, window, wait(on_display, "outside WindowServer observer saw the live run window")
+                     if observed_in_area(sample, window, lease)), None)
+    return lease, window, wait(on_display, "outside WindowServer observer saw the live run window in its area")
 
 
 def interrupted_match(output, log):
@@ -662,8 +711,7 @@ def interrupted_match(output, log):
             if run.poll() is not None:
                 raise RuntimeError(f"windowed match exited before SIGKILL proof: {driver}")
             lines = driver.read_text().splitlines()
-            lease = next((json.loads(row) for row in lines if row.startswith('{"display_id"')
-                          and row.endswith("}") and '"result": "ready"' in row), None)
+            lease = ready_row(lines)
             stage = next((Path(row.split(" in ", 1)[1]) for row in lines
                           if row.startswith("Windowed mac-metal steady in ")), None)
             if not (lease and stage):
@@ -684,18 +732,16 @@ def interrupted_match(output, log):
             groups = {pid: os.getpgid(pid) for pid in pids}
             assert all(live_pid(pid) for pid in pids)
             before = wait(lambda: next((row for row in log.events("stack") if all(
-                observed_on_display(row, window, display) for window in windows)), None),
-                "outside observer saw both live match windows")
+                observed_in_area(row, window, lease) for window in windows)), None),
+                "outside observer saw both live match windows in their area")
             killed = time.monotonic()
             run.kill()
             assert run.wait(timeout=6) == -signal.SIGKILL
             empty = wait(lambda: next((row for row in log.events("stack")
                 if row["time"] >= killed and display in row["online"] and not any(
                     win["pid"] in pids or win["group"] == run.pid for win in row["windows"])), None),
-                "all match windows gone before unplug", seconds=10)
-            gone = wait(lambda: next((row for row in log.events("stack")
-                if row["time"] > empty["time"] and display not in row["online"]), None),
-                "match display removed", seconds=10)
+                "all match windows gone", seconds=10)
+            gone = wait(lambda: area_released(lease, run.pid), "match area freed", seconds=10)
             wait(lambda: not any(live_pid(pid) for pid in pids | {lease["helper_pid"]}),
                  "both peers, relay and display helper exited", seconds=10)
             assert set(groups.values()) == {run.pid}, groups
@@ -704,7 +750,7 @@ def interrupted_match(output, log):
                 shutil.copy2(match / name, output)
             shutil.rmtree(match.parent)
             return {"lease": lease, "windows": windows, "relay": relay, "groups": groups,
-                    "before": before, "windows_gone": empty, "display_gone": gone,
+                    "before": before, "windows_gone": empty, "area_freed": gone,
                     "remaining_processes": [], "published_match": False}
         finally:
             # A failed proof must not leave the escaped relay it just detected.
@@ -760,8 +806,7 @@ with background_launch.native_entry(), ExitStack() as stack:
                 return [events[0] for events in journals]
 
         windows = wait(sdk_windows, "both SDK subprocesses submitted on Metal")
-        lease = next(json.loads(line) for line in driver.read_text().splitlines()
-                     if line.startswith("{") and '"result": "ready"' in line)
+        lease = ready_row(driver.read_text().splitlines())
         display = lease["display_id"]
         pids = {window["pid"] for window in windows}
         groups = {pid: os.getpgid(pid) for pid in pids}
@@ -773,22 +818,20 @@ with background_launch.native_entry(), ExitStack() as stack:
         assert len(pids) == 2 and set(groups.values()) == {run.pid}, groups
         assert all(window["display"] == display for window in windows), windows
         before = wait(lambda: next((row for row in log.events("stack") if all(
-            observed_on_display(row, window, display) for window in windows)), None),
-            "outside observer saw both SDK windows")
+            observed_in_area(row, window, lease) for window in windows)), None),
+            "outside observer saw both SDK windows in their area")
         killed = time.monotonic()
         run.kill()
         assert run.wait(timeout=6) == -signal.SIGKILL
         empty = wait(lambda: next((row for row in log.events("stack")
             if row["time"] >= killed and display in row["online"] and not any(
                 win["pid"] in pids or win["group"] == run.pid for win in row["windows"])), None),
-            "SDK windows gone before unplug", seconds=10)
-        gone = wait(lambda: next((row for row in log.events("stack")
-            if row["time"] > empty["time"] and display not in row["online"]), None),
-            "SDK display removed", seconds=10)
+            "SDK windows gone", seconds=10)
+        gone = wait(lambda: area_released(lease, run.pid), "SDK area freed", seconds=10)
         wait(lambda: not any(live_pid(pid) for pid in pids | {lease["helper_pid"]}),
              "SDK games and display helper exited", seconds=10)
         return {"lease": lease, "windows": windows, "groups": groups,
-                "before": before, "windows_gone": empty, "display_gone": gone,
+                "before": before, "windows_gone": empty, "area_freed": gone,
                 "remaining_processes": []}
 
 
@@ -825,10 +868,8 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                               "pre-existing lease online at observer startup")
         release.touch()
         assert previous.wait(timeout=20) == 0
-        after_release = wait(lambda: next((row for row in log.events("stack")
-                                           if row["time"] > before_release["time"]
-                                           and independent not in row["online"]), None),
-                             "independent lease went offline without affecting the check")
+        after_release = wait(lambda: area_released(lease, previous.pid),
+                             "independent lease's area freed without affecting the check")
         for arm in ("normal", "game-crash", "launcher-kill"):
             dest = output / arm
             dest.mkdir()
@@ -845,7 +886,8 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                     with process(wrapper(program, concurrent, release=release_peer), concurrent / "launcher.log",
                                  env=clean_env(THRUM_WINDOW_REPORT=str(concurrent / "window.jsonl"))) as other:
                         peer, peer_window, peer_before = live_wrapper(other, concurrent, log)
-                        assert peer["display_id"] != display
+                        # The neighbor shares the display in another run area.
+                        assert peer["display_id"] == display and peer["area"] != lease["area"], (peer, lease)
                         killed = time.monotonic()
                         run.kill()
                         assert run.wait(timeout=6) == -signal.SIGKILL
@@ -853,26 +895,29 @@ def lifetime_observed(output, observer, program, physical, previous, lease, rele
                             return next((row for row in log.events("stack") if row["time"] >= killed
                                          and display in row["online"] and not any(
                                              win["pid"] == window["pid"] or win["group"] == run.pid for win in row["windows"])), None)
-                        empty = wait(empty_with_display, "all run windows gone before unplug", seconds=10)
-                        def gone_with_neighbor():
-                            return next((row for row in log.events("stack") if row["time"] > empty["time"]
-                                         and display not in row["online"] and peer["display_id"] in row["online"]
-                                         and observed_on_display(row, peer_window, peer["display_id"])), None)
-                        gone = wait(gone_with_neighbor, "run ID removed with neighbor still live", seconds=10)
+                        empty = wait(empty_with_display, "all run windows gone", seconds=10)
+                        def freed_with_neighbor():
+                            freed = area_released(lease, run.pid)
+                            sample = freed and next((row for row in reversed(log.events("stack"))
+                                                     if row["time"] > empty["time"]
+                                                     and observed_in_area(row, peer_window, peer)), None)
+                            return sample and {"freed": freed, "neighbor": sample}
+                        gone = wait(freed_with_neighbor, "run area freed with neighbor still live", seconds=10)
                         assert other.poll() is None
                         release_peer.touch()
                         assert other.wait(timeout=20) == 0
                         wait(lambda: not live_pid(peer["helper_pid"]) and not live_pid(peer_window["pid"]) and
-                             peer["display_id"] not in background_launch.online_displays(), "neighbor teardown")
-                    records[arm] = {"before": before, "windows_gone": empty, "display_gone": gone,
+                             area_released(peer, other.pid), "neighbor teardown")
+                    records[arm] = {"before": before, "windows_gone": empty, "area_freed": gone,
                                     "other": peer, "other_before": peer_before}
                 else:
                     if arm == "game-crash":
                         os.kill(window["pid"], signal.SIGKILL)
                     assert run.wait(timeout=20) == (137 if arm == "game-crash" else 0)
                     records[arm] = {"before": before}
-                wait(lambda: not live_pid(lease["helper_pid"]) and not live_pid(window["pid"]) and
-                     display not in background_launch.online_displays(), f"{arm} teardown", seconds=10)
+                records[arm]["area_freed"] = wait(
+                    lambda: not live_pid(lease["helper_pid"]) and not live_pid(window["pid"]) and
+                    area_released(lease, run.pid), f"{arm} teardown", seconds=10)
                 records[arm].update(lease=lease, game=window)
         full_match = interrupted_match(output / "windowed-match-kill", log)
         sdk = interrupted_sdk_windows(output / "sdk-window-kill", log, program)
@@ -1057,14 +1102,8 @@ def check_display_deferral(log, fault, operation):
     rows = [json.loads(line) for line in log.read_text().splitlines() if line.startswith("{")]
     row = rows[0]
     assert row["result"] == "deferred" and row["operation"] == operation and row["macOS"] and row["remedy"], row
-    display = row["display_id"]
-    if fault == "mode":
-        assert display and len(rows) == 2, rows
-        cleanup = rows[1]
-        assert cleanup["result"] == "removed_after_failure" and cleanup["removed"], cleanup
-        assert cleanup["display_id"] == display and display not in background_launch.online_displays(), rows
-    else:
-        assert not display and len(rows) == 1, rows
+    # The lease's helper answers a simulated fault before the display host is asked: no area, no display.
+    assert len(rows) == 1 and "display_id" not in row and "area" not in row, rows
     return rows
 
 
@@ -1103,12 +1142,386 @@ def unavailable(output, observer, physical):
                 assert not target.exists() or (target.is_dir() and not list(target.iterdir())), target
                 tools[name] = check_display_deferral(dest / f"{name}.log", fault, operation)
             assert not (dest / "window.jsonl").exists()
+            # No faulted run reached the display host.
+            assert not [row for row in host_events("granted", since=time.time() - 120) if row["pgid"] in groups]
             assert not any(win["group"] in groups or win["pid"] in groups
                            for sample in log.events("stack") for win in sample["windows"])
             records[fault] = {"deferral": rows[0], "cleanup": rows[1:],
                               "start": before, "end": after, "entrypoints": tools,
                               "launcher_groups": groups}
     return records
+
+
+# WP10: the shared virtual display. macOS keeps a ColorSync profile and a WindowServer UUID
+# mapping entry for every display identity it has seen, and an arrangement for every set of
+# displays seen online together. The shared display has one identity, so none of them may grow.
+SHARED_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/shared"
+PROFILES = Path("/Library/ColorSync/Profiles/Displays")
+WINDOWSERVER_DISPLAYS = Path("/Library/Preferences/com.apple.windowserver.displays.plist")
+SEQUENTIAL_LEASES = 20
+SUBMIT_SECONDS = 5
+KILL_GRACE = 30
+
+
+class Unhealthy(Exception):
+    """A display-list query did not answer within the host's limit: create nothing further."""
+
+
+def display_records():
+    """Profile file names, UUID mapping entries (each as the set of strings it holds) and arrangements."""
+    with WINDOWSERVER_DISPLAYS.open("rb") as stream:
+        plist = plistlib.load(stream)
+    mapping = plist.get("DisplayUUIDMappings_v3", {}).get("UUIDEntryMap", {})
+    configs = plist.get("DisplayAnyUserSets", {}).get("Configs", [])
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                yield from strings(item)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                yield key
+                yield from strings(item)
+
+    return {
+        "profiles": sorted(path.name for path in PROFILES.iterdir()),
+        "mappings": [set(strings({key: entry})) for key, entry in mapping.items()],
+        "arrangements": [frozenset(row.get("UUID") for row in config.get("DisplayConfig", []) if row.get("UUID"))
+                         for config in configs],
+    }
+
+
+def record_counts(records):
+    return {"profiles": len(records["profiles"]), "uuid_mapping_entries": len(records["mappings"]),
+            "arrangements": len(records["arrangements"])}
+
+
+def foreign_helpers():
+    """`virtual-display` processes that are not this checkout's leases or the per-user display host's."""
+    listing = subprocess.run(["/bin/ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True,
+                             check=True).stdout
+    allowed = (str(ROOT / "tmp/virtual-display") + "/", str(background_launch.state_directory()) + "/")
+    found = []
+    for line in listing.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        program = command.split(" ", 1)[0]
+        if Path(program).name == "virtual-display" and not program.startswith(allowed):
+            found.append({"pid": int(pid), "command": command})
+    return found
+
+
+def host_events(event=None, since=0):
+    path = background_launch._host_module().paths(background_launch.state_directory())["log"]
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
+    return [row for row in rows if row["time"] >= since and (event is None or row["event"] == event)]
+
+
+def owned_assertions(pids):
+    listing = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, text=True,
+                             check=True).stdout
+    return [line.strip() for line in listing.splitlines()
+            if any(line.strip().startswith(f"pid {pid}(") for pid in pids)]
+
+
+class Shared:
+    """WP10.2's four parts, with a display-list query before each."""
+
+    def __init__(self, output, observer, program, stage):
+        self.output, self.observer, self.program = output, observer, program
+        self.binary = background_launch._compile_helper(stage)
+        self.queries = []
+        self.leases = []
+        self.pids = {"host": set(), "helper": set(), "game": set(), "launcher": set()}
+
+    def query(self, label):
+        seconds, listed = background_launch._host_module().query_displays(self.binary)
+        row = {"before": label, "seconds": round(seconds, 3), "answered": listed is not None, "time": time.time()}
+        self.queries.append(row)
+        print(f"display-list query before {label}: {row['seconds']} s", flush=True)
+        if listed is None:
+            raise Unhealthy(f"display-list query before {label} did not answer within "
+                            f"{background_launch._host_module().QUERY_TIMEOUT:g} s")
+        return listed
+
+    def lease_command(self, dest, *command):
+        dest.mkdir(parents=True, exist_ok=True)
+        return [sys.executable, ROOT / "scripts/background_launch.py", "--record", dest / "lease.json", "--",
+                *command]
+
+    def note(self, dest, label):
+        rows = [json.loads(line) for line in (dest / "launcher.log").read_text().splitlines()
+                if line.startswith("{")]
+        ready = next(row for row in rows if row.get("result") == "ready")
+        self.pids["host"].add(ready["host_pid"])
+        self.pids["helper"].add(ready["helper_pid"])
+        lease = {"label": label, "display_id": ready["display_id"], "uuid": ready["uuid"], "area": ready["area"],
+                 "area_rect": ready["area_rect"], "host_pid": ready["host_pid"],
+                 "waited": any(row.get("result") == "waiting" for row in rows)}
+        self.leases.append(lease)
+        return ready, rows
+
+    def quick(self, dest, label):
+        """One lease around a command that exits at once."""
+        with process(self.lease_command(dest, "/usr/bin/true"), dest / "launcher.log", env=clean_env()) as run:
+            self.pids["launcher"].add(run.pid)
+            rc = run.wait(timeout=120)
+        assert rc == 0, (label, rc, (dest / "launcher.log").read_text()[-2000:])
+        ready, rows = self.note(dest, label)
+        release = rows[-1]
+        assert release["result"] == "released" and release["freed"] and release["area"] == ready["area"], rows
+        return ready, rows
+
+    def part1(self):
+        dest = self.output / "part1"
+        ready, rows = self.quick(dest, "part1")
+        released = time.monotonic()
+        idle = background_launch._host_module().IDLE
+        wait(lambda: not live_pid(ready["host_pid"]) and background_launch.host_status() is None,
+             "the host's exit after the idle minute", seconds=idle + 30)
+        return {"ready": ready, "released": rows[-1], "host_exit_after_s": round(time.monotonic() - released, 1)}
+
+    def part2(self):
+        runs = []
+        for index in range(SEQUENTIAL_LEASES):
+            ready, rows = self.quick(self.output / "part2" / f"lease-{index + 1:02}", f"part2-{index + 1}")
+            runs.append({"display_id": ready["display_id"], "uuid": ready["uuid"], "area": ready["area"],
+                         "host_pid": ready["host_pid"]})
+        assert len({run["display_id"] for run in runs}) == 1, runs
+        assert len({run["host_pid"] for run in runs}) == 1, runs
+        created = [row for row in host_events("display_created") if row["host_pid"] == runs[0]["host_pid"]]
+        assert len(created) == 1, created
+        return {"leases": runs, "display_created": created}
+
+    def window_lease(self, dest, frames, release=None):
+        env = clean_env(THRUM_WINDOW_REPORT=str(dest / "window.jsonl"), THRUM_FRAMES=str(frames))
+        dest.mkdir(parents=True, exist_ok=True)
+        return process(wrapper(self.program, dest, release=release), dest / "launcher.log", env=env)
+
+    def window_seen(self, dest, log):
+        """(lease receipt, first submission, sample) once the outside observer sees the window in its area."""
+        lease = json.loads((dest / "lease.json").read_text())
+        window = sockets.Log(dest / "window.jsonl").events("first_submission")
+        if not window:
+            return None
+        window = window[0]
+        sample = next((row for row in log.events("stack") if observed_in_area(row, window, lease)), None)
+        return sample and (lease, window, sample)
+
+    def check_window(self, dest, log, lease, window, screen, run_pid):
+        """Inside its area on the shared display whenever observed, never focused, and submitting there."""
+        rows = sockets.Log(dest / "window.jsonl")
+        receipts = check_game(rows, window["pid"], settled=False)
+        check_in_area(receipts + rows.events("first_submission"), screen, lease)
+        seen = [row for row in log.events("stack")
+                if any(win["pid"] == window["pid"] for win in row["windows"])]
+        assert seen and all(observed_in_area(row, window, lease) for row in seen
+                            if any(win["number"] == window["number"] for win in row["windows"])), dest
+        assert not any(row["front"] in (window["pid"], run_pid) for row in log.events("stack")), dest
+        frames = sockets.Log(dest / "game.jsonl").events("frame")
+        return frames
+
+    def part3(self, log):
+        areas = len(background_launch._host_module().AREAS)
+        screen = None
+        count = areas + 1
+        frames = 60 * (SUBMIT_SECONDS + 2)
+        status = []
+        with ExitStack() as stack:
+            runs = []
+            for index in range(count):
+                dest = self.output / "part3" / f"window-{index + 1}"
+                run = stack.enter_context(self.window_lease(dest, frames))
+                self.pids["launcher"].add(run.pid)
+                runs.append((dest, run))
+            deadline = time.monotonic() + 300
+            while any(run.poll() is None for _, run in runs):
+                assert time.monotonic() < deadline, "part 3 leases did not finish"
+                if (row := background_launch.host_status()) is not None:
+                    status.append({"time": time.time(), "areas": row["areas"], "waiting": row["waiting"]})
+                    if screen is None and any(area["state"] == "held" for area in row["areas"]):
+                        screen = next((entry for entry in screens(self.observer) if entry.get("shared")), None)
+                time.sleep(.1)
+            for dest, run in runs:
+                assert run.returncode == 0, (dest.name, run.returncode, (dest / "launcher.log").read_text()[-2000:])
+        held = [sum(area["state"] != "free" for area in row["areas"]) for row in status]
+        assert held and max(held) <= areas, held
+        assert screen is not None, "the shared display was never listed while leases held it"
+        results = []
+        for dest, run in runs:
+            ready, rows = self.note(dest, f"part3-{dest.name}")
+            lease = json.loads((dest / "lease.json").read_text())
+            window = sockets.Log(dest / "window.jsonl").events("first_submission")[0]
+            self.pids["game"].add(window["pid"])
+            submitted = self.check_window(dest, log, lease, window, screen, run.pid)
+            span = (submitted[-1]["wall_us"] - submitted[0]["wall_us"]) / 1e6 if submitted else 0
+            assert span >= SUBMIT_SECONDS, (dest.name, span, len(submitted))
+            results.append({"lease": dest.name, "area": lease["area"], "display_id": lease["display_id"],
+                            "pgid": run.pid, "waited": any(row.get("result") == "waiting" for row in rows),
+                            "frames": len(submitted), "submitting_s": round(span, 2)})
+        assert sum(result["waited"] for result in results) >= 1, results
+        # Leases held together hold different areas: the host's grants and frees, by run.
+        pgids = {result["pgid"] for result in results}
+        spans = {}
+        for row in host_events(since=status[0]["time"] - 60 if status else 0):
+            if row.get("pgid") in pgids and row["event"] in ("granted", "freed"):
+                spans.setdefault(row["pgid"], {})[row["event"]] = (row["time"], row["area"])
+        for a in pgids:
+            for b in pgids - {a}:
+                (start_a, area_a), (end_a, _) = spans[a]["granted"], spans[a]["freed"]
+                (start_b, area_b), (end_b, _) = spans[b]["granted"], spans[b]["freed"]
+                if start_a < end_b and start_b < end_a:
+                    assert area_a != area_b, (a, b, spans)
+        check_no_activation(log, list(self.pids["game"]))
+        return {"areas": areas, "leases": results, "most_held_at_once": max(held), "host_samples": len(status),
+                "shared_screen": screen}
+
+    def kill_run(self, label, log, bystander, how):
+        dest = self.output / "part4" / label
+        with self.window_lease(dest, 100000) as run:
+            self.pids["launcher"].add(run.pid)
+            lease, window, _ = wait(lambda: self.window_seen(dest, log), f"{label} window in its area", seconds=120)
+            self.note(dest, f"part4-{label}")
+            self.pids["game"].add(window["pid"])
+            killed = time.time()
+            killed_mono = time.monotonic()
+            os.kill(run.pid if how == "launcher" else lease["helper_pid"], signal.SIGKILL)
+            gone = wait(lambda: not any(live_pid(pid) for pid in (window["pid"], lease["helper_pid"], run.pid)) and
+                        not any(win["pid"] == window["pid"] or win["group"] == run.pid
+                                for win in (log.events("stack") or [{"windows": []}])[-1]["windows"]),
+                        f"{label} processes and windows gone", seconds=KILL_GRACE)
+            freed = wait(lambda: area_released(lease, run.pid), f"{label} area freed", seconds=KILL_GRACE)
+            within = round(time.monotonic() - killed_mono, 2)
+            assert within <= KILL_GRACE, within
+        after = self.output / "part4" / f"{label}-next"
+        ready, rows = self.quick(after, f"part4-{label}-next")
+        assert not any(row.get("result") == "waiting" for row in rows), rows
+        # The bystander stayed in its area and kept submitting.
+        b_lease, b_window, b_dest, b_run = bystander
+        assert b_run.poll() is None, "the bystander's run ended"
+        latest = wait(lambda: next((row for row in reversed(log.events("stack"))
+                                    if row["time"] > killed_mono and observed_in_area(row, b_window, b_lease)), None),
+                      "bystander still in its area after the kill")
+        frames = wait(lambda: [row for row in sockets.Log(b_dest / "game.jsonl").events("frame")
+                               if row["wall_us"] / 1e6 > killed + 1], "bystander still submitting")
+        return {"lease": lease, "killed": how, "gone_within_s": within, "area_freed": freed,
+                "next_lease_area": ready["area"], "next_waited": False, "bystander_frames_after": len(frames),
+                "bystander_sample": latest["time"], "process_check": bool(gone)}
+
+    def part4(self, log):
+        dest = self.output / "part4" / "bystander"
+        release = dest / "release"
+        dest.mkdir(parents=True)
+        result = {}
+        with self.window_lease(dest, 100000, release=release) as run:
+            self.pids["launcher"].add(run.pid)
+            lease, window, _ = wait(lambda: self.window_seen(dest, log), "bystander window in its area", seconds=120)
+            self.note(dest, "part4-bystander")
+            self.pids["game"].add(window["pid"])
+            bystander = (lease, window, dest, run)
+            result["launcher_kill"] = self.kill_run("launcher-kill", log, bystander, "launcher")
+            result["helper_kill"] = self.kill_run("helper-kill", log, bystander, "helper")
+            self.query("part 4 host kill")
+            status = background_launch.host_status()
+            host_pid = status["host_pid"]
+            self.pids["host"].add(host_pid)
+            killed = time.monotonic()
+            os.kill(host_pid, signal.SIGKILL)
+            code = run.wait(timeout=KILL_GRACE)
+            assert code != 0, code
+            text = (dest / "launcher.log").read_text()
+            assert "lease ended: display_gone" in text, text[-2000:]
+            def no_window():
+                latest = log.events("stack")[-1]
+                return not any(win["pid"] == window["pid"] or win["group"] == run.pid for win in latest["windows"])
+            wait(no_window, "no bystander window on any display", seconds=KILL_GRACE)
+            assert time.monotonic() - killed <= KILL_GRACE
+            result["host_kill"] = {"host_pid": host_pid, "bystander_exit": code,
+                                   "windows_gone_s": round(time.monotonic() - killed, 2)}
+        ready, _ = self.quick(self.output / "part4" / "after-host-kill", "part4-after-host-kill")
+        assert ready["host_pid"] != host_pid
+        result["after_host_kill"] = {"host_pid": ready["host_pid"], "area": ready["area"]}
+        return result
+
+
+def shared(output, observer, program, stage):
+    initial = screens(observer)
+    screen_sharing = any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME for row in initial)
+    check = Shared(output, observer, program, stage)
+    result = {"session": "screen_sharing" if screen_sharing else "local", "initial_screens": initial,
+              "queries": check.queries}
+    foreign = foreign_helpers()
+    assert not foreign, ("virtual-display helpers from another checkout are running", foreign)
+    # A leased window presents nothing while the panel sleeps (WP9), and a sleeping panel leaves the
+    # display list. Wake it once, briefly, so the check starts from the owner's real displays; the
+    # leases then hold it awake for their lives only.
+    result["panel_awake_at_start"] = json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]
+    if not result["panel_awake_at_start"]:
+        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
+        wait(lambda: json.loads(subprocess.check_output([observer, "console"], text=True))["awake"],
+             "the panel's wake", seconds=10)
+        initial = screens(observer)
+        result["initial_screens"] = initial
+    before = display_records()
+    result["counts_before"] = record_counts(before)
+    log = sockets.Log(output / "workspace.jsonl")
+    try:
+        with process([observer, "lifetime", 1], log.path):
+            ready = await_observer(log)
+            persistent = {row["id"]: row for row in ready["displays"] if not row["temporary"]}
+            first = wait(lambda: log.events("stack"), "window server sample")[0]
+            original = {row["id"]: row["bounds"] for row in first["display_bounds"] if row["id"] in persistent}
+            check.query("part 1")
+            result["part1"] = check.part1()
+            check.query("part 2")
+            result["part2"] = check.part2()
+            check.query("part 3")
+            result["part3"] = check.part3(log)
+            check.query("part 4")
+            result["part4"] = check.part4(log)
+            for row in log.events("stack"):
+                current = {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] in persistent}
+                assert current == original, (row, original)
+            last_host = result["part4"]["after_host_kill"]["host_pid"]
+            idle = background_launch._host_module().IDLE
+            wait(lambda: not live_pid(last_host) and background_launch.host_status() is None,
+                 "the last host's exit after the idle minute", seconds=idle + 30)
+            time.sleep(2)
+    except Unhealthy as unhealthy:
+        result.update(result="unhealthy_mac", reason=str(unhealthy))
+        (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        raise SystemExit(f"unhealthy Mac: {unhealthy}; see {output}")
+    # Nothing of the check remains.
+    ours = set().union(*check.pids.values())
+    assert not [pid for pid in ours if live_pid(pid)], {k: [p for p in v if live_pid(p)] for k, v in check.pids.items()}
+    assert not owned_assertions(ours), owned_assertions(ours)
+    after = screens(observer)
+    shared_after = [row for row in after if row.get("shared")]
+    assert len(shared_after) <= (1 if screen_sharing else 0), shared_after
+    for display, row in persistent.items():
+        match = next((entry for entry in after if entry["id"] == display), None)
+        assert match and all(match[key] == row[key] for key in ("frame", "scale", "builtin", "main")), (row, match)
+    # One display UUID for every lease, the recorded one, with one profile and one mapping entry.
+    uuids = {lease["uuid"] for lease in check.leases}
+    displays = {lease["display_id"] for lease in check.leases}
+    record = background_launch._host_module().paths(background_launch.state_directory())["uuid"].read_text().strip()
+    assert uuids == {record}, (uuids, record)
+    records = display_records()
+    profiles = [name for name in records["profiles"] if record in name]
+    mappings = [entry for entry in records["mappings"] if record in entry]
+    ours_arrangements = [arrangement for arrangement in records["arrangements"] if record in arrangement]
+    assert len(profiles) == 1, profiles
+    assert len(mappings) == 1, len(mappings)
+    assert len(set(ours_arrangements)) == len(ours_arrangements), [sorted(a) for a in ours_arrangements]
+    counts_after = record_counts(records)
+    assert counts_after["profiles"] == result["counts_before"]["profiles"], (result["counts_before"], counts_after)
+    assert counts_after["uuid_mapping_entries"] == result["counts_before"]["uuid_mapping_entries"], counts_after
+    result.update(counts_after=counts_after, uuid=record, display_ids=sorted(displays), profiles=profiles,
+                  arrangements_with_uuid=[sorted(a) for a in ours_arrangements], leases=check.leases,
+                  areas=len(background_launch._host_module().AREAS), after_screens=after,
+                  persistent_bounds=original, pids={k: sorted(v) for k, v in check.pids.items()})
+    return result
 
 
 @contextmanager
@@ -1131,10 +1544,10 @@ def awake(observer, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded"))
+                                        "bounded", "shared"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    root = BOUNDED_EVIDENCE if args.arm == "bounded" else EVIDENCE / args.arm
+    root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE}.get(args.arm, EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
     SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -1146,8 +1559,15 @@ def main():
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
         program = stage / "match-proof"
-        if args.arm in {"native", "displays", "lifetime", "bounded"}:
+        if args.arm in {"native", "displays", "lifetime", "bounded", "shared"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
+        if args.arm == "shared":
+            # Runs in whichever session the Mac is in. Leases hold the display awake for their lives only.
+            result = shared(output, observer, program, stage)
+            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            print(os.path.relpath(output, ROOT))
+            return
         if args.arm == "bounded":
             # Runs in whichever session the Mac is in, and neither wakes nor holds the display.
             result = bounded(output, observer, program)
