@@ -751,12 +751,12 @@
       }
     },
     "WP11": {
-      "definitions": "7889335c65d3657f6857e566ee3bbbc0fb4295480474eca2a113836070ebdb80",
+      "definitions": "ff6ecc4eb4386372f1f24f7f9596a1f7f295c0fa0dc27d6bc5713e1614a79da7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Root cause found (read tmp/display-investigation/colorsync-load.md in the main checkout): every CGVirtualDisplay created",
-        "at": "2026-12-12T08:01:25Z"
+        "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
+        "at": "2026-12-12T08:29:10Z"
       }
     }
   },
@@ -840,11 +840,15 @@
     {
       "task": "Root cause found (read tmp/display-investigation/colorsync-load.md in the main checkout): every CGVirtualDisplay created and removed leaves WindowServer polling colorsync.displayservices every ~2.5 s until reboot. The shared display (WP10) still gets removed after 60 s idle and recreated on the next lease, so ~33 displays were created this boot, the request queue in WindowServer grows without bound, and the Mac wedges. Owner (12 Dec): fix this properly; the goal is an efficient, reliable delivery process. Outcome: a boot creates the shared display at most a handful of times however many runs, checks and tools use it; the tooling refuses to create more beyond a small per-boot budget and when the ColorSync daemons are already overloaded, failing clearly instead of wedging the Mac; old checkouts can't create per-run displays. Keep the owner's earlier requirements: no root, no takeover of the owner's screen, the real display can still sleep. All builders are paused until this is built, so plan it to build first and alone, provable without creating many displays.",
       "at": "2026-12-12T08:01:25Z"
+    },
+    {
+      "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-12T08:29:10Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T08:01:25Z"
+    "at": "2026-12-12T08:29:10Z"
   },
   "design_history": [
     {
