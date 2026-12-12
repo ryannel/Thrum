@@ -164,8 +164,8 @@ After WP36 and WP37 land, confirm .2's and .8's views on that revision before th
 
 ## WP38 A hull throws spray from its bow and a rooster tail behind it, and what drops in raises a splash
 
-Causes are WP6's body reaction and impulse records. `thrum-water` takes
-`thrum-particles` for its types ([ruling 1](../ARCHITECTURE.md#seam-rulings-for-track-11)).
+Causes are WP6's body reaction and impulse records. The Thrown water setting is off or on here; WP40 adds
+the budget.
 [Design](DESIGN.md#thrown-water-spray-and-splashes-wp38)
 
 ## WP40 Breaking crests and the breaker on the beach throw spray that the wind carries, drawn as particles in place of the crest spray pass

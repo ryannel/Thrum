@@ -2430,7 +2430,7 @@ contracts force: nothing a game reads may move.
   | Caustics | The window, the count of rungs and the cadence | Off: no caustic pass or resource, and no Sun-path factor read |
   | Shafts | Steps and resolution | Off |
   | Foam | Level size and cadence of the foam stocks | The coarsest level; births, transport and ageing are unchanged |
-  | Thrown water | The crest spray pass until WP40 retires it; from WP38 the particle budget of [thrown water](#thrown-water-spray-and-splashes-wp38) | Off: no kind is declared and no birth is posted |
+  | Thrown water | The crest spray pass until WP40 retires it; from WP38 whether [thrown water](#thrown-water-spray-and-splashes-wp38) is on, and from WP40 the level of the particle budget it draws at | Off: no kind is declared and no birth is posted |
 
 - **A quality preset** sets all seven at once. There are four.
   - **Ultra** holds every setting at its highest level: everything this design describes, at its authored
@@ -2561,8 +2561,9 @@ Water says where it throws water and how hard, and gives the look of its spray a
 - **Births from records (WP38).** On each tick water turns each hull cause and each impact into
   [births](../PARTICLES/DESIGN.md#kinds-and-births), posted with the tick. A hull's births leave with the
   water's own velocity at the contact plus a throw outward and upward along the hull's side, and their count
-  follows what the reaction displaces, so spray grows with speed, leans in a turn and ends when the craft
-  stops. An impact is one burst whose speed and count follow the impulse. Each birth names the level of the
+  on each side follows what the reaction displaces on that side, so spray grows with speed, leans in a turn
+  and ends when the craft stops. No side is fixed by rule: the side that displaces more throws more, and by
+  eye that is the outside of a hard turn, where the hull slides into the water. An impact is one burst whose speed and count follow the impulse. Each birth names the level of the
   body it rose from, where its particles end.
 - **Births from a field (WP40).** Crests and the breaker are held as fields on the GPU, so water writes a
   [birth field](../PARTICLES/DESIGN.md#kinds-and-births) beside its foam births, from the same breaking, and
@@ -2571,7 +2572,11 @@ Water says where it throws water and how hard, and gives the look of its spray a
   and an impact, from the cause itself, because no particle is read. Rings from falling spray are not planned.
 - **Nothing a game reads moves.** Every cause carries a stable ID and none depends on the camera. Thrown water
   never changes what a query returns (C04).
-- **Its amount is the Thrown water setting**, which resolves to `PARTICLES`' budget. Off declares no kind and
+- **Its amount is the Thrown water setting**, which resolves to `PARTICLES`' budget. The budget is
+  `PARTICLES` WP2's, so the link is built in WP40, which waits for it, and covers the spray of hulls and
+  impacts as well as that of crests. In WP38, which waits only for `PARTICLES` WP1, the setting is off or on:
+  every level but Off posts the same births, bounded by each kind's capacity. High resolves to a budget at
+  which the Gale chase holds as much crest spray as WP36.3's recording. Off declares no kind and
   posts no birth. A scene whose profile leaves the capability out, or whose list has no `PARTICLES`, prepares
   nothing for it and draws as before.
 - **The crest spray pass is retired by WP40**, and only by a look that is at least as good: WP40's inspection
@@ -2599,9 +2604,10 @@ screen's trace on the open sea, so inland and near water come first here too.
 
 - *This module* makes the ray and uses the answer. A ray leaves the displaced surface along the reflected
   direction, drawn from the slope the water resolves at that pixel and the spread of the slopes it does not.
-  Still water needs one ray a pixel. Rough water takes one ray a pixel at a reduced extent and gathers over
-  time and over neighbours with like depth and normal, in a history the water owns and resets as its other
-  histories are. Digital Foundry called Grand Theft Auto VI's water "a bit noisy"; grain that reads as
+  Still water needs one ray a pixel and takes nothing from the history, so what it reflects is this frame's.
+  Rough water takes one ray a pixel at a reduced extent and gathers over time and over neighbours with like
+  depth and normal, in a history the water owns and resets as its other histories are, and drops a pixel's
+  history where the hit's distance has changed. Digital Foundry called Grand Theft Auto VI's water "a bit noisy"; grain that reads as
   glitter on rough water is acceptable, and grain on still water is not.
 - *`RAY-TRACING`* says what the ray sees: [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8),
   from its WP8. It returns whether the ray hit, how far, and the hit's light: one flat colour for the object,
@@ -2850,7 +2856,7 @@ every scene composes the shader text and draws the bytes it does today.
 Asked on 12 December 2026 and settled in [track 11 of the module list](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi):
 
 9. An owner for particles that reads [the causes of thrown water](#thrown-water-spray-and-splashes-wp38):
-   [`PARTICLES`](../PARTICLES/DESIGN.md). WP38 waits for its WP1 and WP40 for its WP2. `thrum-water` may
+   [`PARTICLES`](../PARTICLES/DESIGN.md). WP38 waits for its WP1 and WP40 for its WP2, which holds the budget. `thrum-water` may
    depend on `thrum-particles` for the types of a kind and a birth, and never the reverse.
 10. The radiance a reflected ray sees, callable from the water's own pass:
     [`RAY-TRACING` WP8](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), for WP39. Owner decisions 23 and 31
