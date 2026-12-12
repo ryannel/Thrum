@@ -383,7 +383,7 @@
     {
       "id": "WP9",
       "name": "A background window never outlives its run or keeps the display awake",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "No unattended window run can hold a virtual display or keep the Mac's display awake past its limit or past the run that launched it, whatever the game does. A check that does not test a real window, presentation, cadence or screen recording adds no display at all and works while the display sleeps. The display-sleep assertion stays only if one measurement on this Mac shows it is needed. Existing proofs keep their assertions, and WP10's shared display and its run areas are unchanged.",
       "items": [
         {
@@ -447,17 +447,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_access",
-        "what": "the Mac's display services are wedged (`colorsync.displayservices` spinning; one display-list call took 528 s), so no leased window can allocate in time. Restarting the ColorSync daemons needs root; see `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md`.",
-        "work": {
-          "commit": "5a0f5be26f94216975b6c132250bbfba58d72824",
-          "branch": "build/platform-runtime-mac-c1f56609",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
