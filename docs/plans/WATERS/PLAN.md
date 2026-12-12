@@ -154,7 +154,7 @@ for no quiet machine. [Measured account](DESIGN.md#speed-at-each-preset-wp37)
 
 ## WP11 Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence
 
-After WP36 and WP37 land, confirm .2's and .8's views on that revision before the sitting.
+After WP36 and WP37 land:
 
 1. Re-establish .1, .3–.5 and .9–.10 from the [indexed proofs](../../../.orchestrate/evidence/WATERS/WP11-handoff.md)
    where their inputs still match, and confirm .2's and .8's views on the final merged revision.
@@ -175,7 +175,8 @@ the paired views. [Design](DESIGN.md#thrown-water-spray-and-splashes-wp38)
 
 ## WP39 On a Mac that traces rays, water reflects the scene by ray: rough water carries a broken image of its bank, and water at any level reflects what the camera cannot see
 
-Set the levels' extents from `RAY-TRACING` WP8's cost record. [Design](DESIGN.md#reflection-by-ray-wp39)
+Set the levels' extents from `RAY-TRACING` WP8's cost record. Keep `RAY-TRACING` WP9's candidate preparation
+working for what this adds. [Design](DESIGN.md#reflection-by-ray-wp39)
 
 ## WP35 The finished racer Gale holds up under MetalFX from the chase camera and from 40 m
 

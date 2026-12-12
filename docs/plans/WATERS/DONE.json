@@ -3042,13 +3042,15 @@
       "name": "On a Mac that traces rays, water reflects the scene by ray: rough water carries a broken image of its bank, and water at any level reflects what the camera cannot see",
       "status": "not_started",
       "depends_on": [
-        "RAY-TRACING:WP8"
+        "RAY-TRACING:WP8",
+        "RAY-TRACING:WP9",
+        "PARTICLES:WP1"
       ],
       "quality_bar": "Grand Theft Auto VI's ray-traced reflections on rivers and small water, as Digital Foundry's analysis describes them, set what a ray adds: scenery off screen, on water at any level, broken up by the waves. Red Dead Redemption 2's still lakes set how a calm reflection joins its bank. On the calm lake it is no worse than the mirror views WP14 accepted.",
       "items": [
         {
           "id": "WP39.1",
-          "statement": "The Reflections setting has at least one level that traces rays, above its mirror-view levels, and Ultra holds the highest. High holds none. Where the device did not enable ray queries, on the portable recipe and in Chrome, a ray level resolves to the highest mirror-view level, and the resolved selection names what was asked, what runs and why. A scene resolved to a ray level declares no mirror view. A profile without scene reflection has no ray level at any preset. Guard: CPU tests of the resolved preparation in `thrum-water`, with no device.",
+          "statement": "The Reflections setting has at least one level that traces rays, above its mirror-view levels, and Ultra holds the highest. High holds none. A ray level resolves to the highest mirror-view level in each of four cases: the device did not enable ray queries; the recipe is portable; the build is for Chrome; a contribution in the scene lacks candidate preparation. In each the resolved selection names what was asked, what runs and which case applies. A scene resolved to a ray level declares no mirror view. A profile without scene reflection has no ray level at any preset. Guard: CPU tests of the resolved preparation in `thrum-water`, with no device.",
           "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib ray_reflection | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
           "target": "mac-metal",
           "builder_result": "open",
@@ -3058,7 +3060,7 @@
         },
         {
           "id": "WP39.2",
-          "statement": "On the Apple recipe on Metal, at a ray level, with a sea, a lake and a pond at three levels in one view, all flat, and a red panel standing above each wholly outside the frame: the water under each panel carries its reflection, red the largest channel, where the same view at High shows it on two levels only. When a panel moves, its reflection on flat water is at the new place in the next submitted frame. A cut and a change of extent reset the gather's history. With the level off, the frame records no ray pass, the scene makes no request for the radiance at a hit, and the bytes equal those drawn before this work package. Guard: Metal cases in water-scene. Only a device traces a ray.",
+          "statement": "On the Apple recipe on Metal, at a ray level, with a sea, a lake and a pond at three levels in one view, all flat, and a red panel standing above each wholly outside the frame: the water under each panel carries its reflection, red the largest channel, where the same view at High shows it on two levels only. When a panel moves, its reflection on flat water is at the new place in the next submitted frame. A cut and a change of extent reset the gather's history. With the craft and floats in the scene and thrown water on, the ray level still resolves as asked. With the level off, the frame records no ray pass, the scene makes no request for the radiance at a hit, and the bytes equal those drawn before this work package. Guard: Metal cases in water-scene. Only a device traces a ray.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^ray_reflection_gpu::/)' --no-tests=fail",
           "ask": "Each needs a yes. 1. Does the water take a hit's colour from the scene's own colour where the hit is on screen with agreeing depth, from `RAY-TRACING`'s radiance elsewhere, and from the environment product on a miss, in that order? 2. Does the water call `RAY-TRACING`'s one function for the radiance at a hit, with no shading of a hit of its own? 3. Is the gather's history the water's own, reset by the frame's reset flag as its other histories are?",
           "lock": "gpu",

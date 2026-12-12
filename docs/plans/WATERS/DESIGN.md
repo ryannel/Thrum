@@ -23,7 +23,8 @@ gets [quality settings](#quality-settings-and-presets-wp36), [its cost is cut at
 [reflection by ray](#reflection-by-ray-wp39) is planned. Revised the same day after that revision's review,
 by a planner of the whole project: particles belong to [`PARTICLES`](../PARTICLES/DESIGN.md), `RAY-TRACING` gives
 [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), and WP38, WP40 and WP39 have their
-items.
+items. Revised the same day after `RAY-TRACING`'s review: [where reflection by ray runs](#reflection-by-ray-wp39)
+names candidate preparation and who gives it.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
 [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C06, C07, C08, C09 and C12 in
 [CONTRACTS](../../design/CONTRACTS.md) and [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
@@ -2626,14 +2627,26 @@ screen's trace on the open sea, so inland and near water come first here too.
   resolved to a ray level declares no mirror view and pays for none. That is what makes a ray comparable in
   cost with the mirrors it replaces.
 - Water is drawn after opaque geometry and is not in the structure, so water does not reflect in water. The
-  craft and floats are scene geometry and are. The underside of the surface, seen from under water, is not
+  craft and floats are scene geometry and are: `RAY-TRACING` WP9 puts them there, and WP39 gives each its
+  reflection colour. The underside of the surface, seen from under water, is not
   traced.
 
 **Where it runs.** On the Apple recipe on a Mac that traces rays, which this M3 Max is, as the upper levels of
 the Reflections setting. The builder sets how many ray levels there are and what each traces, from
 [`RAY-TRACING` WP8's cost record](../RAY-TRACING/PLAN.md) and by eye; the highest is in Ultra. On the portable
 recipe, in Chrome and on a device with no ray query, those levels resolve to the mirror views and the screen,
-and the resolved selection says so. A ray level enters High, or any default, only by a paired measured win
+and the resolved selection says so.
+
+A fourth condition is the scene's. The radiance at a hit is met only in a scene whose every contribution
+supports [candidate preparation](../RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3), the water
+included. [`RAY-TRACING` WP9](../RAY-TRACING/DESIGN.md#water-scenes-admit-ray-demand-wp9) gives it to the water
+and to the water scene's craft and floats, in this module's files, and WP39 waits for it. `PARTICLES` WP1
+gives it to the particle contribution, so thrown water and a ray level run together. WP39 keeps it for
+whatever it adds to the water's prepared state. Where a scene holds a contribution without it, a game's own
+for one, the ray levels resolve to the mirror views and the screen, and the resolved selection names that
+reason.
+
+A ray level enters High, or any default, only by a paired measured win
 over the mirror views with the look at least as good
 ([the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)), and that choice is the
 owner's from WP39's record. WP39 promotes nothing.

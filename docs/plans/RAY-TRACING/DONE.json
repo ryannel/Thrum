@@ -638,7 +638,7 @@
         {
           "id": "WP8.4",
           "statement": "In the populated valley, the traced reflection view shows the same valley as the drawn frame under the same light, in flat colours: every ridge, prop and mover is there and where the frame draws it, lit and shadowed by this frame's Sun, tinted by the sky in shade and hazed with distance. Record: paired `fixed` stills of the drawn frame and the traced reflection view at the noon, low-Sun and dusk stops, whole and as native-size crops at a prop's base, a ridge's shadow edge and the far ridge; one `realtime` sequence of the view with movers crossing.",
-          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, is the traced reflection view recognisably the same valley under the same light as the drawn frame beside it, as a shipped game's ray-traced reflection of a scene is? Say what gives it away where it is not. 2. Is every ridge, prop and balloon of the drawn frame present, with none missing, doubled or misplaced? 3. Do Sun-lit faces and shadowed faces fall where they do in the drawn frame, with a ridge's shadow and a prop's own shadow in the same places? 4. Is shade tinted by the sky and never black, and is the far ridge hazed as it is in the drawn frame? 5. On the far ridge at low Sun, is there no speckle of false shadow and no light leaking through a ridge? 6. At dusk, is the view dimmer in step with the drawn frame, with no surface lit by a Sun that has set? 7. In the sequence, is each mover where the drawn frame has it, with no frame of lag and no flicker?",
+          "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, is the traced reflection view recognisably the same valley under the same light as the drawn frame beside it, as a shipped game's ray-traced reflection of a scene is? Say what gives it away where it is not. 2. Is every ridge, prop and balloon of the drawn frame present, with none missing, doubled or misplaced? 3. Do Sun-lit faces and shadowed faces fall where they do in the drawn frame, with a ridge's shadow and a prop's own shadow in the same places? 4. Is shade tinted by the sky and never black, and is the far ridge hazed as it is in the drawn frame? 5. On the far ridge at low Sun, is there no speckle of false shadow and no light leaking through a ridge? 6. At dusk, is the view dimmer in step with the drawn frame? 7. In the sequence, is each mover where the drawn frame has it, with no frame of lag and no flicker?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -649,6 +649,37 @@
           "id": "WP8.5",
           "statement": "The public documentation says how a contribution asks for the radiance at a hit and calls it, what a hit is shaded with and what it leaves out (textures, lamps, a second bounce), how an instance gives its reflection colour and clears the reflected bit, and what the request resolves to where rays cannot run. The maturity ledger has a row for the radiance at a hit with implementation, correctness, visuals and device kept apart, recorded as run on this Mac and not a default. The hardware-native decision's record of 17 November 2026 gains a dated amendment in the owner's words of 12 December 2026: ray queries on the Apple tile recipe also serve reflections on water, shaded from a reflection colour and with no bindless material table, and its readiness constraints stay for work that shades a hit with its full material.",
           "check": "sh -c 'grep -qi \"radiance at a hit\" docs/RAY-TRACING.md && grep -qi \"reflection colour\" docs/RAY-TRACING.md && grep -qi \"radiance at a hit\" docs/design/maturity.json && grep -q \"12 December 2026\" docs/design/decisions/HARDWARE-NATIVE-ENGINE.md'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP9",
+      "name": "A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was",
+      "status": "not_started",
+      "depends_on": [],
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "On the Apple tile recipe on Metal with ray queries enabled, a water scene whose list holds the water with a mirror view declared and the craft-and-floats draw, and which asks for the scene structure alone, resolves the request as asked: the report gives no reason, and the frame records the structure pass. The same list with no ray request is prepared through the ordinary rebuild hooks and draws the bytes it drew before this work package. When the traced attempt is made to fail, the first submission reports `PreparationFailed`, the water still draws, and its image bytes equal the first submission of the same operation with no ray request. A change of extent with ray demand keeps the mirror view and the structure, and a replaced device has both before its first ready frame. Guard: Metal cases in water-scene. Only a device prepares a traced candidate.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^ray_admission_gpu::/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Do the water and the craft-and-floats draw each prepare a candidate from a shared borrow of their accepted state, writing only resources the candidate owns? 2. Is each one's commit infallible, with every fallible step, GPU error scopes included, finished before it? 3. Does a dropped candidate leave the water's accepted resources, its histories and its mirror views as they were? 4. Is the ordinary `rebuild` path of both unchanged for a scene with no ray demand?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "In the same scene with ray demand, the craft and each float are in the scene structure at the pose the frame draws. In the traced view, the pixel at the middle of the craft's hull shows a hit at the hull's distance and a pixel of open water beside it shows none; after the craft moves by more than its length, the same holds at its new place in the first frame that draws it there. The water's surface is not in the structure. Guard: Metal cases in water-scene. Only a device traces a ray.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^ray_instances_gpu::/)' --no-tests=fail",
+          "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""

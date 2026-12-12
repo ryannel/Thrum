@@ -1,7 +1,8 @@
 # Ray tracing: traced shadows, ambient occlusion and the radiance at a hit on the Mac
 
 19 November 2026. Revised 12 December 2026 for the owner's decision of that day: reflections by ray are
-wanted, so this module [shades what a ray hits](#radiance-at-a-hit-wp8). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+wanted, so this module [shades what a ray hits](#radiance-at-a-hit-wp8). Revised the same day after that
+revision's review: [a scene with water in it admits ray demand](#water-scenes-admit-ray-demand-wp9), from WP9. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 planning probes: [the API](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md),
 [the ray's origin](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/OFFSET.md) and
@@ -652,6 +653,10 @@ it is not, it resolves to off with the reason, the asking contribution is prepar
 says so. A scene that does not ask has no hit table, pipeline or shader text for it and draws today's bytes.
 It needs no other ray effect: a scene on `Maps` may ask.
 
+The third condition is the one a caller can fail by its own presence: the asking contribution is a leaf of
+the list, so it must support candidate preparation itself. Water, the first caller, does from
+[WP9](#water-scenes-admit-ray-demand-wp9).
+
 **Quality values.** The reach is the caller's argument. Whether a hit traces its Sun shadow is a runtime
 value, declared as the others are; without it a hit in shadow is lit as if in the Sun, which is a lower level
 and never the default.
@@ -666,6 +671,45 @@ reads the first, so the table lookup and the normal's transform are available in
 binding arrays of buffers and textures (`wgpu-hal`'s Metal adapter, argument buffers tier 2), should the
 builder read mesh buffers directly. A hit costs two rays. What a full extent of them costs is not known, so
 WP8's first item measures it before anything is tuned, and no bound is set here.
+
+### Water scenes admit ray demand (WP9)
+
+**Why.** [Contribution admission](#scene-preparation-and-maps-fallback-wp3) gives a list ray demand only if
+every leaf supports candidate preparation. On main two leaves do: the cooked contribution and the cloud
+`Shade`. `thrum_water::Water` and the water scene's craft-and-floats draw (`examples/water/src/floating/draw.rs`)
+do not, so a scene with water in it resolves every ray request to off, and with it the request water itself
+makes. The admission rule stays as WP3 built it. WP9 opts those two in, as WP3 did the cooked contribution and
+WP5 the cloud `Shade` ([ruling 16](../ARCHITECTURE.md#seam-rulings-for-track-5)).
+
+**Who opts in what.**
+
+| Leaf of a water scene | Opted in by |
+|---|---|
+| `thrum_water::Water` | WP9 |
+| The water scene's craft-and-floats draw | WP9 |
+| The cooked contribution, the cloud `Shade` | Done: WP3, WP5 |
+| The particle contribution, in a scene with thrown water | `PARTICLES` WP1, which builds it with candidate preparation from the start |
+| A game's own contribution | The game. Until it does, the scene's ray requests resolve to off with the reason, as today |
+
+**The water's candidate.** `Water` prepares through [the WP3 boundary](#scene-preparation-and-maps-fallback-wp3),
+for a traced and for a Maps surface. Its `rebuild` already makes its whole prepared state from the surface and
+from inputs it holds, so the candidate is that prepared state made from a shared borrow, with the secondary
+view bindings of any mirror view it declares, and commit installs it. Until commit the accepted prepared
+state, its histories (interaction, foam, the lens and the gathers), its mirror views and the water report
+stay live and unchanged, and a dropped candidate leaves them usable. Every fallible step, GPU error scopes
+included, ends before commit. What a committed candidate keeps of the accepted histories is what `rebuild`
+keeps today: this work package changes no reset rule. The ordinary Maps path with no ray demand keeps
+`rebuild` and draws today's bytes.
+
+**The craft and floats.** The draw opts in the same way. With ray demand it also offers
+[ray instances](#the-structure-wp1-wp2) for the craft and each float at the pose the frame draws, with a mesh
+structure built from its own vertices, casting shadows and occluding ambient light. From WP8 they are
+reflected, in mid-grey until `WATERS` WP39 gives each its reflection colour. The water's surface offers no
+instance: it is drawn after opaque geometry and is in no structure.
+
+**Proof.** WP9 needs no ray effect and nothing of WP8. It asks for the structure alone, which changes no
+shading, so the water frame can be compared byte for byte with the same scene without the request, and
+[the traced view](#proof) shows the craft and floats in the structure.
 
 <a id="selection-fallback-and-promotion"></a>
 
@@ -853,7 +897,8 @@ hooks. A new object-safe hook exposes candidate preparation and defaults to unsu
 opted-in member prepares from a shared borrow of its accepted state and returns a candidate with the
 resources and declarations it will install. Its infallible commit takes that candidate and installs it on
 the member. WP3 opts the cooked contribution in for both traced and Maps candidates. WP5 opts the
-[valley's cloud provider](#ambient-occlusion-wp5) in through the same hook. A `SceneContributions` list admits
+[valley's cloud provider](#ambient-occlusion-wp5) in through the same hook, and WP9
+[the water and the water scene's craft and floats](#water-scenes-admit-ray-demand-wp9). A `SceneContributions` list admits
 candidate preparation only if every leaf opts in, including leaves in nested lists. The empty list is eligible.
 Admission reads support before any traced preparation or call to `rebuild`. Detached visual and device
 preparation carry that decision with their host identity. Check that identity before publication so a change
@@ -928,7 +973,8 @@ Defined here, listed in [the module list](../ARCHITECTURE.md#interfaces-track-5)
 - **Ray instances**: how a contribution puts its geometry in the scene structure.
 - **Traced visibility**: the Sun shadow method and the lamp-shadow and ambient-occlusion requests of a scene,
   and what they resolve to.
-- **Radiance at a hit**: what a ray sent by a contribution's own pass sees, from WP8.
+- **Radiance at a hit**: what a ray sent by a contribution's own pass sees, from WP8. Water can ask for it
+  from WP9, which gives the water scene's contributions candidate preparation.
 
 ## Shared files and exact baselines
 
@@ -1026,6 +1072,12 @@ that moved, through a third mask bit.
    remedies in order: a colour for each triangle in place of each instance, then the full material.
 8. **A shadow ray from a far hit leaks or self-shadows.** The lift grows with the ray's length. WP8 inspects
    hits on the far ridge at low Sun.
+9. **A leaf without candidate preparation turns every ray effect off, silently to the eye.** The report names
+   it. WP9 covers the water scene's leaves and `PARTICLES` WP1 its own; `WATERS` WP39.2 proves the ray level
+   resolves with all of them in one scene. A contribution added to a water scene later must opt in too.
+10. **Lamps do not light a hit.** At dusk and at night a lamp-lit object off screen reflects by Sun and sky
+    alone, which is nearly black. `WATERS` WP39 inspects it at dusk and at night; the remedy is the full
+    material's upper level.
 
 ## Proof and builder handoff
 

@@ -277,3 +277,11 @@
   its instance and its triangle's normal, lit by this frame's Sun with a shadow ray and by the sky; water
   (`WATERS` WP39) sends the rays and takes the screen's colour where the hit is on screen. Rulings 14 and 15 of
   track 5. No Done work package and no item of WP6 changed. [Design](DESIGN.md#radiance-at-a-hit-wp8)
+- 2026-12-12 Design review Must Fix 1: water, the first caller of the radiance at a hit, lacked candidate
+  preparation, so a scene with water resolved every ray request to off. WP9 is added after WP8 and before
+  WP6: it opts `Water` and the water scene's craft-and-floats draw in and puts the craft and floats in the
+  structure (ruling 16 of track 5). `PARTICLES` WP1 opts its own contribution in, and `WATERS` WP39 waits
+  for WP9 and names the condition. The admission rule is unchanged. Suggestions taken: the lamp assumption
+  says what reflects dark at night, WP8.4's dusk line drops the set Sun, and the glossary gains hit table,
+  traced reflection view and candidate preparation. No Done work package and no item of WP6 changed.
+  [Review](../../../.orchestrate/evidence/RAY-TRACING/design-review.md) · [Design](DESIGN.md#water-scenes-admit-ray-demand-wp9)

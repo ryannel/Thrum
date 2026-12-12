@@ -13,7 +13,7 @@ that work on this Mac.
 ## Open for the human
 
 - Assumption: "ray tracing" is planned as shadows from the Sun and from lamps, soft Sun shadows, ambient occlusion and, from 12 December 2026, what a reflected ray sees, which water uses for its reflections. Global illumination is not planned. Reflections on glossy props and ground are not planned either: the valley has nothing mirror-like.
-- Assumption: what a reflected ray hits off screen shows in one flat colour for each object, rightly lit and shadowed, with no texture and no lamp light. Water shows the real picture for whatever is also on screen. Full materials would be a later, costlier level.
+- Assumption: what a reflected ray hits off screen shows in one flat colour for each object, rightly lit and shadowed, with no texture and no lamp light. So at dusk and at night, something lit only by lamps and off screen reflects nearly black. Water shows the real picture for whatever is also on screen. Full materials would be a later, costlier level.
 - Assumption: nothing here is on the road to the V1 exit, and no piece earns a place on it. Every effect is off unless a scene asks, the exit's three rows are not touched, and the last work package waits for `SHOWCASE` WP8.
 - Assumption: nothing ray-traced is on by default, on this Mac or any other. A person turns it on with one launch setting, and on a machine that cannot trace rays the same launch draws shadow maps and says why. That setting gives traced, soft Sun shadows; lamp shadows and traced ambient occlusion are separate settings. The last work package records how the valley looks as that setting launches it on this Mac, and with every effect on, and what it costs beside shadow maps, timed while other builders work, and claims no measured win. The other choice is to make traced Sun shadows the default on this Mac, in the showcase too. That changes the V1 exit and needs the measured win.
 - Assumption: ray effects exist only on the Apple tile recipe, so the one setting also moves a launch that names no recipe from the portable recipe, today's default, to Apple tile, on a Mac that traces rays and supports that recipe. The portable recipe stays the reference on this Mac: a launch that names it draws shadow maps with the setting on, and reports why.
@@ -43,12 +43,8 @@ that work on this Mac.
 
 [review](../../../.orchestrate/evidence/RAY-TRACING/WP4-review.md)
 
-## WP7 The renderer's tests type-check for Linux and Windows again with its counters on, so the cross-target check on main passes
+## WP7 The renderer's tests type-check for Linux and Windows again with its counters on, so the cross-target check on main passes: done
 
-Built before WP5. In `crates/thrum-render/tests/ray_structure_lifecycle_gpu.rs`, `mod metal` compiles wherever
-`creation-counters` is on and imports `super::ray_support`, which is declared only on macOS. The other ray tests
-put a macOS condition on that import. `TEST-SUPPORT`'s `whole-file-gpu-gate` rule refuses an OS condition on
-the module as a whole. `v1-game`'s dev-dependency that turns the feature on is `GAME-SPLIT`'s and stays.
 [The log](LOG.md) has the cause.
 
 ## WP8 A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky
@@ -58,12 +54,17 @@ Built before WP6, which waits for a sitting, and needs nothing of its opt-in. `v
 say what changes in `contribution.rs` and `thrum-asset-gpu`'s `ray_mesh.rs`. Take WP8.1's record first: `WATERS`
 WP39, the first caller, plans its extent from it. [Design](DESIGN.md#radiance-at-a-hit-wp8)
 
-## WP5 Props and terrain are grounded: sky light is dimmed in creases and where things stand close together
+## WP9 A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was
 
-`indirect_radiance` is in `synthetic_environment.wgsl` and `synthetic_plain.wgsl`. Microsoft's real-time denoised ambient occlusion sample is the reference for the filter.
-The production list is assembled by `examples/v1-game/src/clouds.rs`. Its `Shade::rebuild_for_attachment`
-can take the accepted weather map before validation, and cloud setup currently submits noise work directly.
-Use [the candidate preparation boundary](DESIGN.md#scene-preparation-and-maps-fallback-wp3) for this opt-in.
+Built before WP6 and beside WP8, of which it needs nothing. `thrum-water`'s `Water` and
+`examples/water/src/floating/draw.rs` are `WATERS`' files, changed here under
+[ruling 16](../ARCHITECTURE.md#seam-rulings-for-track-5): change nothing the water draws. `CookedAssets` and
+`Shade` show an opted-in member, and WP3.15's test how a traced attempt is made to fail.
+[Design](DESIGN.md#water-scenes-admit-ray-demand-wp9)
+
+## WP5 Props and terrain are grounded: sky light is dimmed in creases and where things stand close together: done
+
+[Metal proof](../../../.orchestrate/evidence/RAY-TRACING/WP5/README.md)
 
 ## WP6 A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps
 

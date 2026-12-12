@@ -1465,6 +1465,38 @@ ray's origin. `RAY-TRACING` provides it and water's reflection by ray calls it. 
 
 Proposed: the planner chose the name.
 
+### Candidate preparation
+
+How a scene contribution prepares its resources for a new scene apart from the state it is drawing with, so
+the host can drop the attempt and leave the live scene untouched, or commit it without failure. A scene is
+given a ray effect only if every contribution in it supports this. Defined in
+[the ray tracing design](RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3).
+
+- **Source** — coined, after two-phase commit's prepare and commit.
+
+Proposed: the planner chose the name.
+
+### Hit table
+
+One record for each ray instance, written with the scene structure each frame: the instance's
+[reflection colour](#reflection-colour) and what finds its triangles' normals. The
+[radiance at a hit](#radiance-at-a-hit) reads it. Defined in
+[the ray tracing design](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8).
+
+- **Source** — coined; the field's nearest term is a hit group's shader record.
+
+Proposed: the planner chose the name.
+
+### Traced reflection view
+
+A diagnostic picture of a scene made of primary rays from the camera, each shaded by the
+[radiance at a hit](#radiance-at-a-hit): what a reflection will be given. Not the traced view, which shows
+what the structure holds. Defined in [the ray tracing design](RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8).
+
+- **Source** — coined.
+
+Proposed: the planner chose the name.
+
 ### Reflection colour
 
 The one linear colour a ray instance gives to stand for its material where a ray hits it, in place of its

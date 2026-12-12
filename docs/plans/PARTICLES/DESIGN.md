@@ -171,6 +171,12 @@ later plan. Particles cast no shadow and are in no ray structure or mirror view.
 - **Where in the frame.** One pass at the after-opaque stage, after the water's surface pass. It reads scene
   depth, which the water has written, and writes scene colour and the reactive target (C07). It writes no depth
   and no motion. In a scene's contribution list the module follows `WATERS` and precedes `CLOUDS`.
+- **Beside ray effects.** The particle contribution supports
+  [candidate preparation](../RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3) from WP1, for a
+  traced and for a Maps surface, so a scene with particles in it can still be given a ray effect, water's
+  reflection by ray first. It prepares from a shared borrow, writes only what the candidate owns, and its
+  commit cannot fail. The births it holds are not part of a candidate: an attempt, kept or dropped, moves
+  none. The hook exists only off the web, as the seam declares it.
 - **Against surfaces.** A particle is hidden by nearer depth and fades over a short distance as it nears a
   surface behind it, so there is no hard line where spray meets the water, a hull or the ground.
 - **Order.** Premultiplied blending, with no sort of each particle. Kinds are drawn in their declared order.

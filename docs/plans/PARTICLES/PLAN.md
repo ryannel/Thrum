@@ -21,6 +21,8 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 The module's own example scene is new and small: a fountain on bare ground with a wall that shades half of
 it, a wind control and a hold control, under the engine's sky. `examples/mirror` and `examples/water` show how
 an example takes the sky, the typed controls and T2 capture. Births here are records only; the field is WP2.
+`CookedAssets` in `thrum-asset-gpu` and `Shade` in `thrum-clouds` show a contribution with candidate
+preparation, and `RAY-TRACING` WP3.15's test how a traced attempt is made to fail.
 
 ## WP2 Particles are born from a field on the GPU with nothing read back, a quality knob and the governor thin them without moving a birth, and what they cost is on record
 

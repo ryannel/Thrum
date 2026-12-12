@@ -8,7 +8,8 @@
       "depends_on": [
         "EFFECT-GRAPH:WP3",
         "ATMOSPHERE:WP5",
-        "APPLE-PRESENTATION:WP3"
+        "APPLE-PRESENTATION:WP3",
+        "RAY-TRACING:WP3"
       ],
       "quality_bar": "Thrown water as shipped high-end games show it: the spray Grand Theft Auto VI's speedboats and airboats throw in its trailers, and Sea of Thieves' bow spray seen from the deck. Drops and mist read as lit water in the air, never as white sprites.",
       "items": [
@@ -51,6 +52,15 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP1.5",
+          "statement": "A scene with particles in it can still trace rays. On the Apple tile recipe on Metal with ray queries enabled, a scene whose list holds the particle contribution with one kind and a steady source, and which asks for the scene structure alone, resolves the request as asked and the report gives no reason. When the traced attempt is made to fail, the first submission reports `PreparationFailed` and its image bytes equal the first submission of the same operation with no ray request. The births held before either attempt are held after it. Guard: Metal cases in `thrum-particles`. Only a device prepares a traced candidate.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-particles --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^gpu_candidate::/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,
