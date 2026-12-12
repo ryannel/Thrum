@@ -123,7 +123,7 @@ def main():
                               WILDLIFE_PART, WILDLIFE_PART // 2),
             "herd-walk-finish": ((6.0, g(6.0, 16.0) + 14.0, 16.0), (-6.0, g(-6.0, 2.0), 2.0),
                                  WILDLIFE_PART, WILDLIFE_PART // 2),
-            "flock-circle": ((40.0, g(40.0, 17.0) + 3.0, 17.0), (20.0, g(20.0, 8.0) + 10.0, 8.0),
+            "flock-circle": ((40.0, g(40.0, 17.0) + 3.0, 17.0), (18.0, g(18.0, 6.0) + 20.0, 6.0),
                              WILDLIFE_PART, WILDLIFE_PART // 2),
         }
     binding = args.output / "binding"
