@@ -399,8 +399,8 @@
             "tests/fixtures/platform-runtime-mac/"
           ],
           "ask": "Is the display host still the only code that creates a virtual display, and does every path to a creation pass the creation record and the ColorSync reading first, with the record written before the creation and keyed by the kernel's boot time? Is there no path left that removes the display or ends the host because no lease is held? Can no input, in this repository or the games repository, raise the budget, skip the gate, or replace a running host without the stop command? Does the reading need no root and change nothing, and does nothing in the change need root, restart a system daemon, edit or delete macOS's display records, install a login item, or hold a sleep assertion outside a lease? Does the checkout audit decide by what a checkout's code can do, naming any checkout whose scripts create a virtual display other than through a display host speaking the current protocol, rather than by recognising known files, hashes or revisions? Do the tracked readings hold what was measured on this Mac, with the threshold derived from them by the design's rule?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md#wp111-pass (cpu-tests.log)",
           "verdict": "",
           "review": ""
         },
@@ -410,8 +410,8 @@
           "check": "python3 scripts/test_background_launch.py DisplayBudgetTests && python3 scripts/check_background_windows.py kept",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/kept/20261212-201844/result.json",
           "verdict": "",
           "review": ""
         },
@@ -422,8 +422,8 @@
           "target": "mac-metal",
           "lock": "gpu",
           "ask": "Comparing each arm of `scripts/check_background_windows.py` with its version before this work package: is every assertion still made, apart from those about the host exiting after an idle minute and the live kill of the host, with none weakened, skipped or deleted? Does WP11.1 cover, with allocation faked, each assertion that was removed from the live arms? Does no script or test in this repository kill or stop the per-user display host, or wait for it to exit?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md#wp113-pass (wp11.3-check.log)",
           "verdict": "",
           "review": ""
         }

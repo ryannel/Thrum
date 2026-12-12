@@ -17,13 +17,38 @@
   },
   {
    "reading": "healthy, no creation",
-   "value": null,
-   "note": "Not measured yet: taken after a restart, before the boot's first creation."
+   "value": 0.396,
+   "note": "After the restart, before the boot's first creation; three windows 25 s apart read the same. colorsync.displayservices at about 0.2% of a processor.",
+   "requests": 8,
+   "window_s": 20.2,
+   "measured": "2026-12-12T19:59:35+0100",
+   "boot": "1797080131.559816",
+   "creations_this_boot": 0,
+   "repeats": [
+    0.396,
+    0.396,
+    0.396
+   ]
   },
   {
    "reading": "healthy, one creation",
-   "value": null,
-   "note": "Not measured yet: taken in the same boot with the shared display online after one creation."
+   "value": 0.594,
+   "note": "Same boot, the shared display (ID 6) online after one creation by the display host, with no lease held; three windows read the same, about a minute after the creation.",
+   "requests": 12,
+   "window_s": 20.2,
+   "measured": "2026-12-12T20:01:54+0100",
+   "boot": "1797080131.559816",
+   "creations_this_boot": 1,
+   "repeats": [
+    0.594,
+    0.594,
+    0.594
+   ]
   }
- ]
+ ],
+ "threshold": {
+  "value": 1.39,
+  "budget": 5,
+  "computed": "0.396 + 5 x (0.594 - 0.396) = 1.386"
+ }
 }

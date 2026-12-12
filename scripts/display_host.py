@@ -77,7 +77,7 @@ REMEDY_RESTART = ("Restart the Mac (or log out and in), which restarts WindowSer
 READING_UNIT = "display-profile requests per second"
 READING_WINDOW = 4 * 5.05
 READING_TIMEOUT = 60.0
-READING_THRESHOLD = 2.37
+READING_THRESHOLD = 1.39
 READING_PREDICATE = ('process == "colorsync.displayservices" AND '
                      'eventMessage CONTAINS "received XPC_DISPLAY_INFO_REQUEST"')
 STOP_COMMAND = "python3 scripts/display_host.py stop"

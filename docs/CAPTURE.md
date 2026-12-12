@@ -72,7 +72,7 @@ deferred result (exit 75) before any window opens, and the host exits; nothing r
 {"result": "deferred", "operation": "create the shared display", "reason": "display creation budget spent",
  "budget": 5, "creations": 5, "remedy": "Restart the Mac (or log out and in), ... Do not retry: ..."}
 {"result": "deferred", "operation": "create the shared display", "reason": "ColorSync daemons overloaded",
- "reading": 9.65, "threshold": 2.37, "unit": "display-profile requests per second", "remedy": "Restart the Mac ..."}
+ "reading": 9.65, "threshold": 1.39, "unit": "display-profile requests per second", "remedy": "Restart the Mac ..."}
 ```
 
 The remedy is to restart the Mac (or log out and in); do not retry, kill a process, restart a daemon or delete

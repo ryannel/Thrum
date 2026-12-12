@@ -420,3 +420,9 @@ loss after the present call. Times are relative to the measured arm's start.
   faked. Not run: case 16, WP11.2 and WP11.3. This boot reads 9.65–9.95 requests/s against a provisional 2.37,
   so the Mac needs a restart. Case 16 is skipped only under the merge check until the readings are tracked.
   [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md)
+
+- 2026-12-12 WP11 builder, after the restart. Readings tracked: 0.396/s before any creation and 0.594/s
+  after one, so the threshold is 1.39 and the budget stays 5. All three items pass for the builder: the CPU
+  cases (all 16), `kept`, and the five WP11.3 arms. The build made one creation on host 37280. Profiles and
+  UUID mapping entries did not grow. Not seen: the kept display across a system sleep, or across Screen
+  Sharing. [Proof](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md)
