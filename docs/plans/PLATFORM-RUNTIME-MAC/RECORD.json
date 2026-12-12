@@ -677,7 +677,40 @@
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
         "at": "2026-12-12T05:17:32Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "60db8d55c86118d2e5b590bb53a9f7dad2d3e568",
+        "checked": "60db8d55c86118d2e5b590bb53a9f7dad2d3e568",
+        "at": "2026-12-12T22:03:12Z",
+        "reused": [
+          "WP9.1",
+          "WP9.2",
+          "WP9.3",
+          "WP9.4"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 91323,
+          "cached": 2601701,
+          "output": 16087,
+          "cost_usd": 1.5724,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 91323,
+          "cached": 2601701,
+          "output": 16087,
+          "cost_usd": 1.5724,
+          "turns": 1
+        }
+      }
     },
     "WP10": {
       "definitions": "74ac2b157f988aec528307f5d17ea70fc3920f4c97935cde90fed2e3607479b4",
