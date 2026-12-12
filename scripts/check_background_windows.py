@@ -2,11 +2,13 @@
 """Prove the unattended launch policy using actual AppKit windows and submitted Metal frames."""
 
 import argparse
+import datetime
 from contextlib import ExitStack, contextmanager
 import hashlib
 import json
 import os
 import plistlib
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -1529,6 +1531,35 @@ KEPT_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/kept"
 KEPT_IDLE = 90
 KEPT_SEQUENTIAL = 12
 SLEEP_SAMPLES = 10
+SLEEP_ATTEMPTS = 3
+INPUT_IDLE = 60
+INPUT_IDLE_WAIT = 15 * 60  # within the gpu lock's 30 minutes
+
+
+def input_idle_seconds():
+    """Seconds since the last keyboard, trackpad or mouse input (IOHIDSystem's HIDIdleTime)."""
+    text = subprocess.run(["/usr/sbin/ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True,
+                          timeout=30).stdout
+    match = re.search(r'"HIDIdleTime" = (\d+)', text)
+    return int(match.group(1)) / 1e9 if match else 0.0
+# What the power log names as a wake from outside the check: input on the Mac's own keyboard or
+# trackpad (or another device), or a user-activity assertion such as another check's caffeinate -u.
+OUTSIDE_WAKE = re.compile(r"(TurnedOn|Created) UserIsActive|Display is turned on")
+
+
+def outside_wakes(since):
+    """Power-log lines since ``since`` that turned the display on or declared user activity."""
+    lines = []
+    for line in subprocess.run(["/usr/bin/pmset", "-g", "log"], capture_output=True, text=True,
+                               timeout=60).stdout.splitlines():
+        try:
+            stamp = datetime.datetime.strptime(line[:25], "%Y-%m-%d %H:%M:%S %z")
+        except ValueError:
+            continue
+        if stamp >= since and OUTSIDE_WAKE.search(line) and "Thrum shared display lease" not in line:
+            lines.append(" ".join(line.split()))
+    # A wake the log shows only as the display turning on has no outside cause.
+    return lines if any("UserIsActive" in line for line in lines) else []
 
 
 def creation_count():
@@ -1613,11 +1644,24 @@ class Kept(Shared):
 
 def kept(output, observer, program, stage):
     check = Kept(output, observer, program, stage)
+    # A leased window presents nothing while the panel sleeps (WP9), and this check runs unattended.
+    # The lead allowed one short wake at the start, only when the panel is asleep (a deviation from
+    # WP11.2's "never wakes the display"): no hold and no other wake during the check.
+    awake_at_start = panel_awake(observer)
+    woke = None
+    if not awake_at_start:
+        subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
+        woke = {"time": time.time(), "command": "caffeinate -u -t 3"}
+        try:
+            wait(lambda: panel_awake(observer), "the panel's wake", seconds=10)
+        except RuntimeError:
+            raise SystemExit("kept: created nothing; the panel did not wake from one caffeinate -u -t 3")
     initial = screens(observer)
     screen_sharing = any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME for row in initial)
     foreign = foreign_helpers()
     result = {"session": "screen_sharing" if screen_sharing else "local", "initial_screens": initial,
-              "foreign_helpers": foreign, "queries": check.queries}
+              "foreign_helpers": foreign, "queries": check.queries, "panel_awake_at_start": awake_at_start,
+              "start_wake": woke}
     assert not foreign, ("virtual-display helpers from another checkout are running", foreign)
     try:
         before = admission(check.binary)
@@ -1677,18 +1721,35 @@ def kept(output, observer, program, stage):
             check.query("part 4")
             panel = [row for row in screens(observer) if row["builtin"]]
             if panel:
-                subprocess.run(["/usr/bin/pmset", "displaysleepnow"], check=True)
-                time.sleep(2)
-                samples = []
-                for _ in range(SLEEP_SAMPLES + 1):
-                    samples.append({"time": time.time(),
-                                    "awake": json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]})
-                    time.sleep(1)
-                assert not any(sample["awake"] for sample in samples), samples
+                # The check never wakes the panel here. Someone at the Mac, or another check's short wake,
+                # can: an attempt woken from outside, as the power log names it, is recorded and repeated.
+                attempts = []
+                for _ in range(SLEEP_ATTEMPTS):
+                    # Never sleep the panel under someone using the Mac: start once its input is idle.
+                    idle_wait = time.monotonic()
+                    while input_idle_seconds() < INPUT_IDLE:
+                        assert time.monotonic() - idle_wait < INPUT_IDLE_WAIT, \
+                            ("someone is using the Mac: no idle input for part 4", attempts)
+                        time.sleep(5)
+                    since = datetime.datetime.now().astimezone().replace(microsecond=0)
+                    subprocess.run(["/usr/bin/pmset", "displaysleepnow"], check=True)
+                    time.sleep(2)
+                    samples = []
+                    for _ in range(SLEEP_SAMPLES + 1):
+                        samples.append({"time": time.time(), "awake": panel_awake(observer)})
+                        time.sleep(1)
+                    attempt = {"waited_for_idle_s": round(time.monotonic() - idle_wait, 1), "samples": samples}
+                    attempts.append(attempt)
+                    if not any(sample["awake"] for sample in samples):
+                        break
+                    attempt["outside_wakes"] = outside_wakes(since)
+                    assert attempt["outside_wakes"], ("the panel woke with no outside cause", attempts)
+                    time.sleep(2)
+                assert not any(sample["awake"] for sample in samples), attempts
                 status = background_launch.host_status()
                 assert status and status["host_pid"] == host_pid and status["display_id"] == display_id, status
                 assert display_id in background_launch.online_displays()
-                result["part4"] = {"applicable": True, "samples": samples, "host_pid": host_pid,
+                result["part4"] = {"applicable": True, "samples": samples, "attempts": attempts, "host_pid": host_pid,
                                    "display_id": display_id}
             else:
                 assert screen_sharing, "no built-in panel online outside Screen Sharing"
@@ -1727,6 +1788,10 @@ def kept(output, observer, program, stage):
                          "reading": end_reading, "counts": records_after},
                   leases=check.leases, owner_displays=owner, pids={k: sorted(v) for k, v in check.pids.items()})
     return result
+
+
+def panel_awake(observer):
+    return json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]
 
 
 def wake_panel(observer):
