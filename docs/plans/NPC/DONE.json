@@ -418,8 +418,8 @@
           "statement": "On the Mac, in the proving ground's valley, a herd finds its way from the ridge to the riverbank on NAVIGATION's paths, keeps together, avoids the boulders, the posts and its own members, stays on the navigation mesh and settles at the bank, and a flock circles above the stand that stands in for trees.",
           "inspect": "Run the proving ground on the Mac with the wildlife selection: a herd of at least 30 animals sent from the ridge to the riverbank through the stand of posts and past the bank boulders, and a flock of at least 50 birds circling above the stand. Inspect T2 stills and T2 realtime sequences of the herd from the ridge, from above and at walking height beside it, and of the flock from the valley floor and from the ridge, at normal size. The scenery, the stand-in animal and bird models and how legs and wings move are not judged: judge how the animals move as groups. 1. Seen whole, as a player crossing the valley would see them, would the herd and the flock pass as wildlife in the reference? 2. Does the herd travel as a loose group whose members keep their own spacing and pace, neither a marching grid nor one single file, and does it stay one herd round the boulders and through the stand? 3. Does every animal pass obstacles and other animals without touching them, without stopping dead and without shaking from side to side? 4. Does every animal stay on ground it could walk: none in the deep river, none up a cliff, none through a boulder, post or the closed log? 5. At the riverbank, does the herd slow, spread along the bank and come to rest, with no animal shuffling on the spot or pushed about by its neighbours? 6. Does the flock wheel as one body that stretches and gathers as it turns, with birds that differ in place and pace, and no bird that snaps to a new heading? 7. Does the flock stay above the canopy height over the stand and lift over the ridge, with no bird passing through the ground or a post?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Mac, binary from 9cb62486e: 6 T2 fixed views and 4 T2 realtime takes (herd of 32 from the ridge, above, at walking height and at the bank; flock of 56 from the floor and the ridge), each manifest complete, judged against the 7 points in .orchestrate/evidence/NPC/WP3/inspect-mac.md, all pass; takes in .orchestrate/evidence/NPC/WP3/mac/.",
           "verdict": "",
           "review": ""
         },
@@ -428,8 +428,8 @@
           "statement": "In hardware Chrome, in the proving ground's valley, a herd finds its way from the ridge to the riverbank on NAVIGATION's paths, keeps together, avoids the boulders, the posts and its own members, stays on the navigation mesh and settles at the bank, and a flock circles above the stand that stands in for trees.",
           "inspect": "Run the proving ground in hardware Chrome with the wildlife selection: a herd of at least 30 animals sent from the ridge to the riverbank through the stand of posts and past the bank boulders, and a flock of at least 50 birds circling above the stand. Inspect T2 fixed views and T2 realtime sequences of the herd from the ridge, from above and at walking height beside it, and of the flock from the valley floor and from the ridge, at normal size. The scenery, the stand-in animal and bird models and how legs and wings move are not judged: judge how the animals move as groups. 1. Seen whole, as a player crossing the valley would see them, would the herd and the flock pass as wildlife in the reference? 2. Does the herd travel as a loose group whose members keep their own spacing and pace, neither a marching grid nor one single file, and does it stay one herd round the boulders and through the stand? 3. Does every animal pass obstacles and other animals without touching them, without stopping dead and without shaking from side to side? 4. Does every animal stay on ground it could walk: none in the deep river, none up a cliff, none through a boulder, post or the closed log? 5. At the riverbank, does the herd slow, spread along the bank and come to rest, with no animal shuffling on the spot or pushed about by its neighbours? 6. Does the flock wheel as one body that stretches and gathers as it turns, with birds that differ in place and pace, and no bird that snaps to a new heading? 7. Does the flock stay above the canopy height over the stand and lift over the ridge, with no bird passing through the ground or a post?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Hardware Chrome, proving web build from 9cb62486e (13c928f6e for the later takes): the same 6 T2 fixed views and 4 T2 realtime takes, each manifest complete, stills matching the Mac's to a mean difference under 0.34 of 255, judged in .orchestrate/evidence/NPC/WP3/inspect-chrome.md, all pass; takes in .orchestrate/evidence/NPC/WP3/chrome/.",
           "verdict": "",
           "review": ""
         },
@@ -438,8 +438,8 @@
           "statement": "The wildlife selection connects the engine's modules as the design says, shown headless on a short crossing that passes a bank boulder and the edge of the stand: each herd member holds a NAVIGATION route to the bank goal and walks to the corner that route gives, with no path held or followed by the selection's own code, avoidance's edge source is NAVIGATION's boundary-edge query, connected as boundary edges, the herd's body radius is the radius the mesh was built for, and each body is carried by SIM-3D's kinematic move. Over the crossing, of a herd of at least 20: every member ends within the arrival distance the test states of the bank goal; in every tick every member has a nearest point on the navigation mesh, no two members are nearer than the sum of their radii to the test's stated tolerance, and none is inside a boulder or post; a route whose path went stale when the fallen-log gate closed searched again and the herd went round. Of a flock of at least 20: no bird is below the ground or below the canopy height over the stand in any tick. Two runs give the same world digest on every tick. What `ForestValley::collision()` returns is the same with the selection on and off, and the proving ground is allowed `thrum-npc`. Guard: the wildlife selection tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^npc_valley::/)' --no-tests=fail && python3 -c \"import tomllib; p = tomllib.load(open('.config/architecture.toml', 'rb'))['packages']; assert 'thrum-npc' in p['v1-game']['allowed_workspace_dependencies']; assert 'thrum-nav' not in p['thrum-npc']['allowed_workspace_dependencies']\"",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 13c928f6e the check command passes: 7 npc_valley tests (routes and corners from NAVIGATION, boundary edges, mesh radius, move_shape; per-tick mesh, overlap and solid witnesses; the log's stale routes searched again; flock above ground and canopy and together; same digest every tick; collision unchanged) and the architecture assertions; ./dev check passes at 9cb62486e.",
           "verdict": "",
           "review": ""
         },
@@ -448,8 +448,8 @@
           "statement": "On the Mac the valley herd's cost is on record from two separate release runs of the wildlife selection, each with the source revision and the machine's load: for a tick of the crossing, the time of the neighbour pass, of steering, of avoidance and of the path questions, with the neighbours read, the edges read from NAVIGATION, the paths asked for and the next-corner questions asked. The figures are taken while other builders work. They are a record and claim nothing about speed. The command fails on a missing row, count, revision or load, and never on a time. Record: the valley herd's cost record.",
           "check": "python3 scripts/npc_conformance.py costs --check .orchestrate/evidence/NPC/WP3/costs.json",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Two clean release runs at 9cb62486e with revision and load (34 to 58), every pass's time and the four counts, in .orchestrate/evidence/NPC/WP3/costs.json; npc_conformance.py costs --check passes.",
           "verdict": "",
           "review": ""
         }

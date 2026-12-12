@@ -90,3 +90,26 @@
     - The crowd digests were re-retained; Chrome and the simulator reproduce them. The doorway rows were retaken.
   - Suspected, not proved: the 64-per-group doorway lock (10 of 128 through) is opposing streams, not the exact-width fit.
   - Suggestions 1 to 3 taken; 4 (when an arriving character becomes standing) left for WP3.
+- 2026-12-12 WP3 built by Claude Opus 5.5 ([notes](../../../.orchestrate/evidence/NPC/WP3/notes.md)). Added the wildlife selection to `examples/v1-game` (`src/wildlife.rs` and `wildlife/{herd,flock,drive}.rs`), switched on by `THRUM_WILDLIFE=1` natively and `--wildlife on` in Chrome, with `scripts/nav_valley_routes.py --wildlife` views, the `wildlife_cost` example and `costs --work-package WP3` in the conformance command.
+  - Verified at `13c928f6e` (binary from `9cb62486e`):
+    - WP3.3's check passes: 7 `npc_valley` tests. The herd holds one NAVIGATION route a member and walks to `next_step`'s corner; avoidance reads `boundary_edges` as boundary edges; bodies move by `move_shape`. Every tick: no member off the mesh, no pair overlap past 0.01, no reach into a boulder or post past 0.01. The falling log made routes stale and the herd went round. The flock stays above ground and canopy, keeps within 30 m of its middle and on its circuit. Two runs give the same digest every tick.
+    - WP3.4's record has two clean release runs with revision and load, and passes its check.
+    - `./dev check` passes.
+    - Mac and Chrome stills of every view match (mean difference under 0.34 of 255). The T2 stills and realtime takes were judged against the seven points in `inspect-mac.md` and `inspect-chrome.md`.
+  - The selection's own host rules, beyond the design, each added because the crossing failed without it:
+    - every member gets a mesh-checked place on the bank 2 m from the others;
+    - a member held below 0.4 m/s for 45 ticks asks for its route again;
+    - a member held up on the bank stands where it is;
+    - the log's tiles are rebuilt at once after `piece_changed`.
+  - Deviations:
+    - The herd starts on the ridge's western slope at the top of the stand, [29, 12], not on the crest. The crest is too steep for the walker, and its pockets are cut off from the valley.
+    - The animals and birds are drawn as stand-in solids through the navigation overlay, not the clearing's fixture animal. Models are not judged.
+  - Found and fixed by measurement, not by the tests:
+    - the herd's facing flipped (7,893 reversals over a crossing, now 11);
+    - birds snapped from a near stop (3,184 bird-ticks above 8 rad/s, now none);
+    - a bird could reach a hillside, so a floor guard now holds birds 2 m up, lifting at most 0.11 m in 0.76% of bird-ticks.
+
+    An intermediate fix, `73ab8ecbd`, dispersed the flock, and the flock test passed because it checked only height. The test now checks the flock's spread too.
+  - Found, not fixed: ORCA returns no velocity to a walker boxed in at the boulder gap. Over a crossing, 9 walking stalls last 30 ticks or more, and there are 70 one-tick stops from above 0.6 m/s. 31 of 32 members stand by tick 3,900 and all by about 4,800.
+  - Suspected, not proved, for NAVIGATION: avoidance can carry a body past a post-side corner, so the route's next corner lies behind the post with no new search. The host's re-ask covers it.
+  - Probably true, not measured: the realtime takes failed twice from "world overload" under load averages of about 88 and passed on retry, which suggests machine load, not the selection. The costs were taken under load averages of 34 to 58.
