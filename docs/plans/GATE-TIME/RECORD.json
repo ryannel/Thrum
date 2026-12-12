@@ -3869,30 +3869,30 @@
       }
     },
     "WP40": {
-      "definitions": "b72ca0fcc058e0e11287d25941589a5e0ae5f8f9cf90dc13e2ba482fdec848b9",
+      "definitions": "6fd9cd0507b3986108c66acfbf1b11454af3e9a80e81e5260cf5559a9e4ad7c4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): make the delivery, build and orchestration process as efficient as possible; its performance is the proj",
-        "at": "2026-12-12T08:20:36Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-12T08:32:58Z"
       }
     },
     "WP41": {
-      "definitions": "bcf40cb87380988cfcce7804a1526d4fcb19745b87e35281a79951bbf6d5faee",
+      "definitions": "c0c05df95dcdb917e50aba6f67e9c992efd119ffcf374895fc3872947ed89456",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): make the delivery, build and orchestration process as efficient as possible; its performance is the proj",
-        "at": "2026-12-12T08:20:36Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-12T08:32:58Z"
       }
     },
     "WP42": {
-      "definitions": "13967a5dcd0734e33c8b270754a4879424ca5ee1e16010c8f103493b83e20985",
+      "definitions": "289a0d45e60e0dd2c86769ef88a99e0e9656732e62df8615575ee88557e30d4f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec): make the delivery, build and orchestration process as efficient as possible; its performance is the proj",
-        "at": "2026-12-12T08:20:36Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-12-12T08:32:58Z"
       }
     }
   },
@@ -4067,11 +4067,15 @@
     {
       "task": "Owner (12 Dec): make the delivery, build and orchestration process as efficient as possible; its performance is the project's bottleneck. A measurement of the last week is at tmp/delivery-efficiency/bottlenecks.md in the main checkout: judge it as evidence. Plan the parts that belong to Thrum's own tooling, tests and settings so the merge check and the main-branch checks cost far less machine time and fail only for real faults, freeing the Mac for more builders. Changes to the orchestrate scripts and skills are being handled separately and are not yours. Keep the owner's standing rules: fast merge-tier tests, long and device tests on main, failures caught within the detection budget the owner set unless you show a better trade. Plan it to build soon after the display fix.",
       "at": "2026-12-12T08:20:36Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-12T08:32:58Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T08:20:36Z"
+    "at": "2026-12-12T08:32:58Z"
   },
   "design_history": [
     {

@@ -1698,7 +1698,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/since_pass/)'",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP40.2",
@@ -1713,7 +1715,9 @@
           ],
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1731,7 +1735,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/gpu_slot/)' && python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py && ! grep -E '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*.*; lock gpu' ORCHESTRATE.md && test \"$(grep -Ec '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*' ORCHESTRATE.md)\" = 2",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP41.2",
