@@ -25,8 +25,13 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   publishing or irreversible actions, and continue with unblocked work meanwhile.
 - For unattended Mac windows use `python3 scripts/background_launch.py -- cargo run --locked -p v1-game`
   or pass your own native command after `--`. The wrapper leases one run area of the shared virtual
-  display, which a per-user display host creates and removes; it waits when every area is held, and ends the run after 30 minutes (`--limit SECONDS` for less) or when its launching
-  shell exits. It is for runs that need the real window: a game run that does not test its window runs
+  display, which a per-user display host creates and keeps until logout or restart; it waits when every area is
+  held, and ends the run after 30 minutes (`--limit SECONDS` for less) or when its launching shell exits. A boot
+  may create the display five times (the display creation budget), and the host refuses a creation while the
+  ColorSync daemons are overloaded (the load gate): the lease exits 75 naming the reason; the remedy is a restart,
+  never a retry. `python3 scripts/display_host.py status`, `stop` (only with no lease held) and `audit` report,
+  end the host and name stale checkouts; a builder whose checkout the audit names takes `main` before it opens a
+  window. It is for runs that need the real window: a game run that does not test its window runs
   off-screen (MCP's `offscreen` target, `thrum shot`, T2 engine capture). Build before the wrapper, not inside it. Orchestrate roles default to the background window policy, and native check/capture
   tools lease their area. Games lease through this checkout's wrapper. Use foreground windows only for attended qualification.
   See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).

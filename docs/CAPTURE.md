@@ -49,16 +49,53 @@ area a release frees; one that waits five minutes returns the deferred result (e
 
 Only the display host creates the display. It is a per-user process (`scripts/display_host.py`) that the first
 lease starts when none answers; it holds a lock and a socket in `~/Library/Application Support/Thrum/virtual-display/`,
-records the display's UUID there, grants areas, frees an area only once its run's processes and its
-`virtual-display` helper are gone, and removes the display and exits a minute after the last lease ends. Each
-lease's helper holds its connection to the host; if the host dies, every helper ends its lease with the reason
-`display_gone`. A killed launcher, helper or host, or a restart, leaves nothing the next lease must clean up. The
-host refuses, and creates nothing, when the display-list query does not answer within 10 seconds or the display
-reports a UUID other than the recorded one. There is no Screen Sharing slot lock: leases from any session share the one display.
+records the display's UUID there, grants areas, and frees an area only once its run's processes and its
+`virtual-display` helper are gone. Each lease's helper holds its connection to the host; if the host dies, every
+helper ends its lease with the reason `display_gone`. A killed launcher, helper or host, or a restart, leaves
+nothing the next lease must clean up. There is no Screen Sharing slot lock: leases from any session share the one
+display.
 
-A Thrum checkout from before the shared display creates a temporary display per run; take this change before
-opening a window from it. A game in the games repository carries no display helper of its own: it leases through
-the Thrum checkout's `scripts/background_launch.py`, which `scripts/game_gate.py` stages beside it.
+**The display is kept until logout or restart.** Every display created leaves WindowServer asking the ColorSync
+daemons for profiles for the rest of the boot, so the host never removes the display because no lease is held:
+it keeps it, holding no sleep assertion and doing no periodic work, until the user logs out, the Mac restarts,
+the host is killed or the stop command ends it. A boot in which nothing goes wrong creates the display once.
+
+**The display creation budget and the load gate.** Before each creation the host counts it in the boot's
+creation record (`creations.json` in the same folder, keyed by the kernel's boot time) and refuses once five
+creations have been made this boot; a record it cannot read counts as a spent budget. It also reads how busy
+`colorsync.displayservices` is (display-profile requests a second, from the unified log, without root) and
+refuses at or above the threshold a spent budget would give, or when the reading cannot be taken. Neither applies
+to a lease that finds the display already there. A refusal is answered to every waiting lease, which returns the
+deferred result (exit 75) before any window opens, and the host exits; nothing retries. It looks like this:
+
+```json
+{"result": "deferred", "operation": "create the shared display", "reason": "display creation budget spent",
+ "budget": 5, "creations": 5, "remedy": "Restart the Mac (or log out and in), ... Do not retry: ..."}
+{"result": "deferred", "operation": "create the shared display", "reason": "ColorSync daemons overloaded",
+ "reading": 9.65, "threshold": 2.37, "unit": "display-profile requests per second", "remedy": "Restart the Mac ..."}
+```
+
+The remedy is to restart the Mac (or log out and in); do not retry, kill a process, restart a daemon or delete
+macOS's display records. The host also refuses, and creates nothing, when the display-list query does not answer
+within 10 seconds or the display reports a UUID other than the recorded one.
+
+- `python3 scripts/display_host.py status` gives the boot's creation count, the budget, the last reading and
+  threshold, and the running host's process, display, areas, and the checkout and commit it started from.
+- `python3 scripts/display_host.py stop` ends the host and removes the display, only when no lease is held; the
+  next lease then spends one creation. A running host keeps the code it started with: a lease from a checkout
+  with another protocol is refused naming this command, and nothing replaces a host automatically. No check or
+  script stops, kills or waits for the host.
+- `python3 scripts/display_host.py audit [PATH ...]` names every worktree of this repository and of the games
+  repository, and any path given (pass scratch clones by path), whose code can create a virtual display other
+  than through a display host speaking the current protocol. It reads files, changes none and exits 1 when it
+  names any.
+
+**A builder whose checkout the audit names takes `main` before it opens a window.** A checkout from before the
+shared display creates a display per run, and one from the first shared-display build creates one each time its
+host starts; neither is counted by the budget, though the load gate sees what they leave. A checkout of that
+first build is refused through the shared state, before its command starts. A game in the games repository
+carries no display helper of its own: it leases through the Thrum checkout's `scripts/background_launch.py`,
+which `scripts/game_gate.py` stages beside it.
 
 The standalone unattended native check/capture entry points and `python3 scripts/sdk_mcp.py mac-metal` lease
 the same way. When driving the installed MCP server directly from a different repository proof, use the wrapper.

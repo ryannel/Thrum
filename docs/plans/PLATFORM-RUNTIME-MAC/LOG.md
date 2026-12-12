@@ -413,3 +413,18 @@ loss after the present call. Times are relative to the measured arm's start.
   case 13), 5 (note the display ID across a system sleep) and 6 (scratch clones are passed by path). Not
   taken: 2 and 4.
   [Review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md)
+
+- 2026-12-12 WP11 builder, first session (merged, not proved live). Built: the host keeps the display with no
+  idle exit; a per-boot creation record (`creations.json`, keyed by `kern.boottime`) written and flushed before
+  each creation, a budget of five, and a ColorSync load gate (requests a second logged by
+  `colorsync.displayservices`, read with `log show` over four 5.05 s periods, no root); the helper's display
+  mode also refuses a creation the record does not count; protocol 2; `display_host.py status`, `stop` and
+  `audit` (`scripts/display_audit.py`, which judges a checkout by whether its native code instantiates
+  `CGVirtualDisplay` outside a gated protocol-2 host). WP10 checkouts are refused through the shared state:
+  `host.lock` is kept a directory and `host.sock` points at the running host or is a plain file. The `kept`
+  arm is written; the `shared` arm no longer kills the host or waits for its exit, and every arm fails when the
+  boot's creation count rises by more than it may. Verified: WP11.1 cases 1–15 and 17 pass with everything
+  faked (three runs); the audit names 13 of the 15 worktrees on this Mac. Not verified: case 16, WP11.2 and
+  WP11.3, because this boot (05:44) reads 9.65–9.95 requests a second against a provisional threshold of 2.37,
+  so the gate refuses and the Mac needs a restart. The threshold is provisional, from the investigation's
+  measured rise. [Proof so far](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/proof.md)

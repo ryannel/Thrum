@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """CPU tests for the shared virtual display: scripts/background_launch.py leases, scripts/display_host.py
-and the helper in scripts/virtual_display.m. No test creates a display: the host's display child and its
-display-list query are replaced by fakes, and the real helper creates none."""
+and the helper in scripts/virtual_display.m. No test creates a display: the host's display child, its
+display-list query, the boot time and the ColorSync reading are replaced by fakes, each test has a state
+folder of its own, and the real helper creates none."""
 
 import atexit
 from contextlib import ExitStack, redirect_stderr
@@ -30,16 +31,29 @@ import display_host  # noqa: E402
 
 FAKE_ID = 4242
 KNOWN_UUID = "C3BD1722-E9CE-4CD4-9ACC-4115902043E2"
+# A boot time no Mac has had, so no test counts against the real boot's record.
+FAKE_BOOT = "1000000000.000001"
 
 # The host's display child, faked: it checks it holds the host's lock as the real one does,
-# records what it was asked, and holds its "display" until the host closes its input.
+# records what it was asked, and holds its "display" until the host closes its input. TEST_DISPLAY_FAIL
+# makes it fail as macOS might ("refuse"), or kill the host before it is ready ("kill-host", once).
 FAKE_DISPLAY = """
-import fcntl, json, os, sys, time
+import fcntl, json, os, signal, sys, time
 def log(event, **extra):
     with open(os.environ['TEST_EVENTS'], 'a') as f:
         f.write(json.dumps({'event': event, 'pid': os.getpid(), 'ppid': os.getppid(), 't': time.time(), **extra}) + '\\n')
 fcntl.flock(int(sys.argv[2]), fcntl.LOCK_EX | fcntl.LOCK_NB)
 log('create', argv=sys.argv[1:], display_id=%d)
+fail = os.environ.get('TEST_DISPLAY_FAIL', '')
+if fail == 'refuse':
+    print(json.dumps({'result': 'deferred', 'operation': 'applySettings', 'macOS': 'faked'}), flush=True)
+    sys.exit(75)
+marker = os.path.join(os.path.dirname(os.environ['TEST_EVENTS']), 'killed-host')
+if fail == 'kill-host' and not os.path.exists(marker):
+    open(marker, 'w').close()
+    log('kill_host', host=os.getppid())
+    os.kill(os.getppid(), signal.SIGKILL)
+    sys.exit(1)
 print(json.dumps({'result': 'ready', 'display_id': %d, 'uuid': os.environ.get('TEST_UUID', '%s'),
                   'name': 'Thrum Shared Display', 'display_pid': os.getpid()}), flush=True)
 sys.stdin.read()
@@ -57,16 +71,47 @@ print(json.dumps({'screens': [{'id': 1, 'name': 'Built-in Retina Display'},
                               {'id': %d, 'name': 'Thrum Shared Display'}]}))
 """ % FAKE_ID
 
+# The boot time and the ColorSync reading, faked in every process that reads them. The reading is
+# taken from TEST_READING_FILE on each call when set, so a test can change it under a running host.
+FAKES = """
+import json, os, sys, time
+import display_host
+def _event(event, **extra):
+    with open(os.environ['TEST_EVENTS'], 'a') as f:
+        f.write(json.dumps({'event': event, 'pid': os.getpid(), 't': time.time(), **extra}) + '\\n')
+display_host.boot_time = lambda: os.environ['TEST_BOOT_TIME']
+def _reading(window=None):
+    path = os.environ.get('TEST_READING_FILE')
+    value = open(path).read().strip() if path else os.environ['TEST_READING']
+    _event('reading', value=value)
+    if value == 'unavailable':
+        raise display_host.ReadingUnavailable('log show is not available (faked)')
+    return {'value': float(value), 'unit': display_host.READING_UNIT, 'requests': 0, 'window_s': 20.2,
+            'time': round(time.time(), 3), 'read_s': 0.0, 'method': 'faked'}
+display_host.colorsync_reading = _reading
+"""
+
 HOST_DRIVER = """
 import os, sys
 sys.path.insert(0, %r)
-import display_host
 here = os.path.dirname(os.path.abspath(__file__))
+exec(open(os.path.join(here, 'fakes.py')).read())
 display_host.display_command = lambda binary, fd: [sys.executable, os.path.join(here, 'fake_display.py'), 'display', str(fd)]
 display_host.screens_command = lambda binary: [sys.executable, os.path.join(here, 'fake_screens.py')]
-for name in ('IDLE', 'QUERY_TIMEOUT', 'PROTOCOL'):
+for name in ('QUERY_TIMEOUT', 'PROTOCOL'):
     if 'TEST_HOST_' + name in os.environ:
         setattr(display_host, name, type(getattr(display_host, name))(float(os.environ['TEST_HOST_' + name])))
+if 'TEST_CLOCK_SCALE' in os.environ:
+    # Once it serves, the host's clock runs this many times faster than real time.
+    import types
+    serve, scale = display_host.Host.serve, float(os.environ['TEST_CLOCK_SCALE'])
+    def scaled(self, listener):
+        real = time.monotonic
+        base = real()
+        display_host.time = types.SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith('__')})
+        display_host.time.monotonic = lambda: base + (real() - base) * scale
+        return serve(self, listener)
+    display_host.Host.serve = scaled
 sys.exit(display_host.main(sys.argv[1:]))
 """ % str(SCRIPTS_DIR)
 
@@ -74,8 +119,9 @@ LAUNCHER_DRIVER = """
 import os, sys
 from pathlib import Path
 sys.path.insert(0, %r)
-import background_launch
 here = os.path.dirname(os.path.abspath(__file__))
+exec(open(os.path.join(here, 'fakes.py')).read())
+import background_launch
 state = Path(os.environ['TEST_STATE'])
 background_launch.state_directory = lambda: state
 background_launch._compile_helper = lambda directory: Path(os.environ['TEST_HELPER'])
@@ -176,18 +222,19 @@ class Rig:
         # A short path: a local socket's path is limited to 104 bytes.
         self.dir = Path(tempfile.mkdtemp(prefix="wp10-", dir="/tmp"))
         self.runs = []
+        self.hosts = []
         test.addCleanup(self.close)
         self.state = self.dir / "state"
         self.events_path = self.dir / "events.jsonl"
         for name, text in (("fake_display.py", FAKE_DISPLAY), ("fake_screens.py", FAKE_SCREENS),
-                           ("host_driver.py", HOST_DRIVER), ("launcher_driver.py", LAUNCHER_DRIVER),
-                           ("hold.py", HOLD)):
+                           ("fakes.py", FAKES), ("host_driver.py", HOST_DRIVER),
+                           ("launcher_driver.py", LAUNCHER_DRIVER), ("hold.py", HOLD)):
             (self.dir / name).write_text(text)
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("THRUM_", "TEST_")) and key != "ORCHESTRATE_ROLE"}
         self.env.update(THRUM_BACKGROUND="1", TEST_STATE=str(self.state), TEST_EVENTS=str(self.events_path),
                         TEST_HELPER=str(helper_binary()))
-        self.env.update({"TEST_HOST_IDLE": "5", **env})
+        self.env.update({"TEST_BOOT_TIME": FAKE_BOOT, "TEST_READING": "0.4", **env})
 
     def launch(self, name, *command, env=None, args=(), hold_flags=()):
         command = command or (sys.executable, str(self.dir / "hold.py"), name, str(self.dir), *hold_flags)
@@ -201,10 +248,12 @@ class Rig:
         return run
 
     def host(self, *args, env=None):
-        return subprocess.Popen([sys.executable, str(self.dir / "host_driver.py"), "--binary", str(helper_binary()),
+        proc = subprocess.Popen([sys.executable, str(self.dir / "host_driver.py"), "--binary", str(helper_binary()),
                                  "--state", str(self.state), "--checkout", "test-host-checkout", *args],
                                 env={**self.env, **(env or {})}, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.hosts.append(proc)
+        return proc
 
     def record(self, name):
         path = self.dir / f"{name}.json"
@@ -226,6 +275,26 @@ class Rig:
     def status(self):
         with mock.patch.object(background_launch, "state_directory", return_value=self.state):
             return background_launch.host_status()
+
+    def command(self, *args, env=None):
+        """``display_host.py status|stop`` against this rig's state, as a person would run it."""
+        return subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_host.py"), *args, "--state", str(self.state)],
+                              env={**self.env, **(env or {})}, capture_output=True, text=True, timeout=30)
+
+    def stop(self):
+        return self.command("stop")
+
+    def report(self):
+        return json.loads(self.command("status").stdout)
+
+    def creations(self):
+        path = display_host.paths(self.state)["record"]
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def write_creations(self, count, boot=FAKE_BOOT, **extra):
+        self.state.mkdir(parents=True, exist_ok=True)
+        rows = [{"time": 1.0 + index, "host_pid": 1, "checkout": "earlier", "commit": ""} for index in range(count)]
+        display_host.paths(self.state)["record"].write_text(json.dumps({"boot": boot, "creations": rows, **extra}))
 
     def host_pids(self):
         return {row["host_pid"] for row in self.host_log("started")}
@@ -251,6 +320,11 @@ class Rig:
             try:
                 os.kill(pid, signal.SIGKILL)
             except OSError:
+                pass
+        for proc in self.hosts:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
                 pass
         shutil.rmtree(self.dir, ignore_errors=True)
 
@@ -420,28 +494,6 @@ class SharedDisplayTests(unittest.TestCase):
         self.assertNotEqual(after.row("ready")["host_pid"], host_pid)
         self.assertEqual(len(rig.events("create")), 2)
 
-    def test_08_the_host_exits_after_the_idle_minute_and_a_late_lease_gets_a_new_host(self):
-        self.assertEqual(display_host.IDLE, 60)
-        rig = Rig(self, TEST_HOST_IDLE="1.5", TEST_REMOVE_DELAY="1.0")
-        first = rig.launch("first", sys.executable, "-c", "pass")
-        self.assertEqual(first.wait(), 0, first.text())
-        host_pid = first.row("ready")["host_pid"]
-        released = time.time()
-        time.sleep(.8)
-        self.assertTrue(alive(host_pid), "the host left before the idle minute")
-        self.assertFalse(rig.events("remove"))
-        until(lambda: rig.host_log("idle_exit"), "the idle exit", seconds=5)
-        self.assertGreaterEqual(rig.host_log("idle_exit")[0]["time"] - released, 1.4)
-        # Arrives while the host removes its display and exits.
-        late = rig.launch("late", sys.executable, "-c", "pass")
-        self.assertEqual(late.wait(), 0, late.text())
-        self.assertNotEqual(late.row("ready")["host_pid"], host_pid)
-        creates, removes = rig.events("create"), rig.events("remove")
-        self.assertEqual(len(creates), 2)
-        self.assertLessEqual(removes[0]["t"], creates[1]["t"], "two displays existed at once")
-        until(lambda: not alive(late.row("ready")["host_pid"]), "the second host's idle exit", seconds=6)
-        self.assertFalse(display_host.paths(rig.state)["socket"].exists())
-
     def test_09_files_left_by_a_restart_are_not_a_host(self):
         rig = Rig(self)
         rig.state.mkdir(parents=True)
@@ -456,12 +508,14 @@ class SharedDisplayTests(unittest.TestCase):
         self.assertEqual(run.wait(), 0, run.text())
 
     def test_10_the_first_uuid_is_recorded_and_a_different_one_is_refused(self):
-        rig = Rig(self, TEST_HOST_IDLE="0.2")
+        rig = Rig(self)
         record = display_host.paths(rig.state)["uuid"]
         for attempt in range(2):
             run = rig.launch(f"same{attempt}", sys.executable, "-c", "pass")
             self.assertEqual(run.wait(), 0, run.text())
             self.assertEqual(record.read_text().strip(), KNOWN_UUID)
+            # The host keeps its display; the stop command ends it so the next lease creates it again.
+            self.assertEqual(rig.stop().returncode, 0)
             until(lambda: not alive(run.row("ready")["host_pid"]), "the host's exit")
         other = rig.launch("other", sys.executable, "-c", "pass",
                            env={"TEST_UUID": "AD884E06-38F2-4575-8815-C3F634AAF75A"})
@@ -579,6 +633,458 @@ class SharedDisplayTests(unittest.TestCase):
                                     capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         self.assertEqual(loaded.returncode, 0, loaded.stderr)
         self.assertEqual(Path(loaded.stdout.strip()).resolve(), (SCRIPTS_DIR / "background_launch.py").resolve())
+
+
+WP10_REVISION = "602f571f3"
+# The display scripts at each revision from the first that created a display (WP6) to WP10.
+DISPLAY_REVISIONS = ("d0650f6bc", "3a384a543", "77ecf8e88", "28bf3c4fd", "6bb1aa28b", "f8f41aedf", "5efd058a2",
+                     "dfd136367", "602f571f3")
+GAMES_HELPER_REVISION = "59c1727"
+READINGS = SCRIPTS_DIR.parent / "tests/fixtures/platform-runtime-mac/colorsync-readings.json"
+
+
+def git_show(repository, revision, path):
+    return subprocess.run(["git", "-C", str(repository), "show", f"{revision}:{path}"], capture_output=True,
+                          check=True).stdout
+
+
+def assertions_owned_by(pids):
+    """Lines of ``pmset -g assertions`` that name one of these processes."""
+    text = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, text=True, timeout=30).stdout
+    return [line for line in text.splitlines() if any(re.search(rf"\bpid {pid}\b", line) for pid in pids)]
+
+
+class DisplayBudgetTests(unittest.TestCase):
+    """WP11.1: the display is kept for the boot, creations are counted and budgeted, and a busy ColorSync
+    refuses a creation. Allocation, the boot time and the reading are faked, in each test's own state."""
+
+    def test_01_with_no_lease_held_the_host_keeps_its_display_well_past_the_old_idle_minute(self):
+        self.assertFalse(hasattr(display_host, "IDLE"), "the host still has an idle time")
+        import inspect
+        serve = inspect.getsource(display_host.Host.serve)
+        self.assertIn("select(0.05 if self.stopping else None)", serve)
+        # The host's clock runs 100 times faster: 2.5 s here is over four minutes for the host.
+        rig = Rig(self, TEST_CLOCK_SCALE="100")
+        first = rig.launch("first", sys.executable, "-c", "pass")
+        self.assertEqual(first.wait(), 0, first.text())
+        host_pid = first.row("ready")["host_pid"]
+        display_pid = rig.events("create")[0]["pid"]
+        time.sleep(2.5)
+        self.assertTrue(alive(host_pid), "the host exited with no lease held")
+        self.assertTrue(alive(display_pid), "the display was removed with no lease held")
+        self.assertEqual(rig.events("remove"), [])
+        self.assertEqual([row for row in rig.host_log() if row["event"] in ("idle_exit", "exit")], [])
+        self.assertEqual(assertions_owned_by([host_pid, display_pid]), [])
+        status = rig.report()
+        self.assertEqual((status["host_pid"], status["display_id"]), (host_pid, FAKE_ID))
+
+    def test_02_leases_apart_and_together_are_granted_by_one_host_with_one_creation(self):
+        rig = Rig(self, TEST_CLOCK_SCALE="100")
+        hosts = set()
+        for index in range(3):
+            run = rig.launch(f"apart{index}", sys.executable, "-c", "pass")
+            self.assertEqual(run.wait(), 0, run.text())
+            hosts.add(run.row("ready")["host_pid"])
+            time.sleep(1.0)  # 100 s of the host's clock, more than WP10's idle minute
+        together = [rig.launch(f"together{index}") for index in range(4)]
+        for run in together:
+            hosts.add(run.ready()["host_pid"])
+        for run in together:
+            run.release()
+        for run in together:
+            self.assertEqual(run.wait(), 0, run.text())
+        self.assertEqual(len(hosts), 1, hosts)
+        self.assertEqual(len(rig.events("create")), 1)
+        self.assertEqual(len(rig.creations()["creations"]), 1)
+        self.assertEqual(rig.creations()["boot"], FAKE_BOOT)
+
+    def test_03_a_creation_is_counted_before_it_starts_even_when_it_fails_or_kills_the_host(self):
+        rig = Rig(self, TEST_DISPLAY_FAIL="refuse")
+        run = rig.launch("refused", sys.executable, "-c", "pass")
+        self.assertEqual(run.wait(), 75, run.text())
+        self.assertEqual(run.row("deferred")["operation"], "applySettings")
+        record = rig.creations()
+        self.assertEqual(len(record["creations"]), 1)
+        self.assertLess(record["creations"][0]["time"], rig.events("create")[0]["t"])
+        # A creation that kills its host is counted too; the next host creates the display and counts again.
+        rig = Rig(self, TEST_DISPLAY_FAIL="kill-host")
+        run = rig.launch("killer", sys.executable, "-c", "pass")
+        self.assertEqual(run.wait(), 0, run.text())
+        killed = rig.events("kill_host")[0]["host"]
+        record = rig.creations()["creations"]
+        self.assertEqual([row["host_pid"] for row in record], [killed, run.row("ready")["host_pid"]])
+        self.assertEqual(len(rig.events("create")), 2)
+
+    def test_04_with_the_budget_spent_a_new_host_creates_nothing_and_names_the_remedy(self):
+        self.assertEqual(display_host.CREATION_BUDGET, 5)
+        rig = Rig(self)
+        rig.write_creations(5)
+        runs = [rig.launch(f"lease{index}") for index in range(2)]
+        for run in runs:
+            self.assertEqual(run.wait(), 75, run.text())
+            deferred = run.row("deferred")
+            self.assertEqual((deferred["reason"], deferred["budget"], deferred["creations"]),
+                             ("display creation budget spent", 5, 5), deferred)
+            self.assertIn("Restart the Mac", deferred["remedy"])
+            self.assertIsNone(rig.record(run.name), "the command started")
+        self.assertEqual(rig.events("create"), [])
+        self.assertEqual(rig.events("reading"), [], "a spent budget needs no reading")
+        self.assertEqual(len(rig.creations()["creations"]), 5)
+
+    def test_05_creations_recorded_under_an_earlier_boot_are_not_counted(self):
+        rig = Rig(self)
+        rig.write_creations(5, boot="999999999.000001")
+        run = rig.launch("new-boot", sys.executable, "-c", "pass")
+        self.assertEqual(run.wait(), 0, run.text())
+        record = rig.creations()
+        self.assertEqual((record["boot"], len(record["creations"])), (FAKE_BOOT, 1))
+
+    def test_06_a_record_that_cannot_be_read_is_a_spent_budget_naming_the_file(self):
+        for label, write in (("garbled", lambda path: path.write_text("{not json")),
+                             ("wrong shape", lambda path: path.write_text('{"boot": 1}')),
+                             ("unreadable", lambda path: (path.write_text("{}"), path.chmod(0)))):
+            with self.subTest(record=label):
+                rig = Rig(self)
+                rig.state.mkdir(parents=True)
+                path = display_host.paths(rig.state)["record"]
+                write(path)
+                before = path.stat()
+                run = rig.launch("lease", sys.executable, "-c", "pass")
+                self.assertEqual(run.wait(), 75, run.text())
+                deferred = run.row("deferred")
+                self.assertEqual(deferred["reason"], "creation record unreadable")
+                self.assertEqual(deferred["file"], str(path))
+                self.assertIn(str(path), deferred["remedy"])
+                self.assertEqual(rig.events("create"), [])
+                after = path.stat()
+                self.assertEqual((before.st_size, before.st_mtime_ns), (after.st_size, after.st_mtime_ns))
+                path.chmod(0o600)
+
+    def test_07_no_argument_environment_variable_or_file_raises_the_budget_or_skips_the_record(self):
+        source = (SCRIPTS_DIR / "display_host.py").read_text()
+        self.assertEqual(re.findall(r"^CREATION_BUDGET\s*=.*$", source, re.MULTILINE), ["CREATION_BUDGET = 5"])
+        self.assertEqual(len(re.findall(r"\bCREATION_BUDGET\s*=", source)), 1)
+        for forbidden in ("os.environ", "getenv"):
+            self.assertNotIn(forbidden, source)
+        launcher = (SCRIPTS_DIR / "background_launch.py").read_text()
+        self.assertNotIn("CREATION_BUDGET", launcher)
+        rig = Rig(self)
+        rig.write_creations(5, budget=99, skip_record=True)
+        help_text = subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_host.py"), "--help"],
+                                   capture_output=True, text=True).stdout
+        self.assertNotRegex(help_text, r"budget|skip|record|force")
+        unknown = rig.host("--budget", "99")
+        self.assertNotEqual(unknown.wait(timeout=10), 0)
+        tries = {"THRUM_DISPLAY_BUDGET": "99", "THRUM_CREATION_BUDGET": "99", "CREATION_BUDGET": "99",
+                 "THRUM_SKIP_DISPLAY_BUDGET": "1", "THRUM_DISPLAY_FORCE": "1"}
+        run = rig.launch("forced", sys.executable, "-c", "pass", env=tries)
+        self.assertEqual(run.wait(), 75, run.text())
+        self.assertEqual(run.row("deferred")["reason"], "display creation budget spent")
+        self.assertEqual(rig.events("create"), [])
+        # The helper's display mode refuses any creation the host's record does not count, whatever starts it.
+        source = (SCRIPTS_DIR / "virtual_display.m").read_text()
+        self.assertIn("static const NSUInteger kCreationBudget = 5;", source)
+        # The check is the display mode's own, run through the `counted` mode, which creates nothing.
+        binary = helper_binary()
+        boot = display_host.boot_time()
+        mine = {"host_pid": os.getpid()}
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            state = Path(tmp)
+            for label, lock_name, record, why in (
+                    ("counted", "display.lock", {"boot": boot, "creations": [mine] * 5}, None),
+                    ("over budget", "display.lock", {"boot": boot, "creations": [mine] * 6}, "budget is spent"),
+                    ("earlier boot", "display.lock", {"boot": "1.000001", "creations": [mine]}, "another boot"),
+                    ("another host", "display.lock", {"boot": boot, "creations": [{"host_pid": 1}]}, "not counted by"),
+                    ("no creation", "display.lock", {"boot": boot, "creations": []}, "counts no creation"),
+                    ("garbled", "display.lock", "{", "cannot be read"),
+                    ("no record", "display.lock", None, "no record"),
+                    ("WP10's lock", "host.lock", {"boot": boot, "creations": [mine]}, "not the display host's lock")):
+                with self.subTest(helper=label):
+                    path = state / "creations.json"
+                    if record is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        path.write_text(record if isinstance(record, str) else json.dumps(record))
+                    lock = os.open(state / lock_name, os.O_CREAT | os.O_RDWR, 0o600)
+                    try:
+                        result = subprocess.run([binary, "counted", str(lock)], capture_output=True, text=True,
+                                                stdin=subprocess.DEVNULL, pass_fds=(lock,), timeout=10)
+                    finally:
+                        os.close(lock)
+                    answer = json.loads(result.stdout)
+                    if why is None:
+                        self.assertEqual((result.returncode, answer), (0, {"counted": True}))
+                    else:
+                        self.assertEqual((result.returncode, answer["counted"]), (1, False), answer)
+                        self.assertIn(why, answer["why"])
+            # The display mode itself refuses before it creates; this record fails two checks at once.
+            (state / "creations.json").write_text(json.dumps({"boot": "1.000001", "creations": [{"host_pid": 1}]}))
+            lock = os.open(state / "display.lock", os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                result = subprocess.run([binary, "display", str(lock)], capture_output=True, text=True,
+                                        stdin=subprocess.DEVNULL, pass_fds=(lock,), timeout=10)
+            finally:
+                os.close(lock)
+            self.assertEqual((result.returncode, result.stdout), (64, ""), result)
+            self.assertIn("does not count this creation", result.stderr)
+        display = source[source.index("static int display(int argc"):source.index("static int describe(void)")]
+        self.assertLess(display.index("counted_creation(lock)"), display.index("NSClassFromString"))
+
+    def test_08_a_busy_or_unknown_colorsync_reading_creates_nothing(self):
+        threshold = display_host.READING_THRESHOLD
+        for value in (f"{threshold}", f"{threshold * 3}"):
+            with self.subTest(reading=value):
+                rig = Rig(self, TEST_READING=value)
+                runs = [rig.launch(f"lease{index}") for index in range(2)]
+                for run in runs:
+                    self.assertEqual(run.wait(), 75, run.text())
+                    deferred = run.row("deferred")
+                    self.assertEqual((deferred["reason"], deferred["reading"], deferred["threshold"]),
+                                     ("ColorSync daemons overloaded", float(value), threshold), deferred)
+                    self.assertIn("Restart the Mac", deferred["remedy"])
+                    self.assertIsNone(rig.record(run.name))
+                self.assertEqual(rig.events("create"), [])
+                record = rig.creations()
+                self.assertEqual(record["creations"], [])
+                self.assertEqual(record["last_reading"]["value"], float(value))
+        rig = Rig(self, TEST_READING="unavailable")
+        run = rig.launch("unknown", sys.executable, "-c", "pass")
+        self.assertEqual(run.wait(), 75, run.text())
+        deferred = run.row("deferred")
+        self.assertEqual(deferred["reason"], "ColorSync reading unavailable")
+        self.assertIn("faked", deferred["why"])
+        self.assertEqual(rig.events("create"), [])
+
+    def test_09_a_lease_to_a_host_with_the_display_is_granted_whatever_the_count_and_reading(self):
+        rig = Rig(self)
+        reading = rig.dir / "reading"
+        reading.write_text("0.4")
+        rig.env["TEST_READING_FILE"] = str(reading)
+        first = rig.launch("first", sys.executable, "-c", "pass")
+        self.assertEqual(first.wait(), 0, first.text())
+        reading.write_text("50")
+        record = rig.creations()
+        record["creations"] = record["creations"] * 5
+        display_host.paths(rig.state)["record"].write_text(json.dumps(record))
+        second = rig.launch("second", sys.executable, "-c", "pass")
+        self.assertEqual(second.wait(), 0, second.text())
+        self.assertEqual(second.row("ready")["host_pid"], first.row("ready")["host_pid"])
+        self.assertEqual(second.row("ready")["creations"], 5)
+        self.assertEqual(len(rig.events("create")), 1)
+        self.assertEqual(len(rig.events("reading")), 1)
+
+    def test_10_a_refusing_host_answers_the_waiting_leases_exits_and_nothing_starts_another(self):
+        rig = Rig(self)
+        rig.write_creations(5)
+        runs = [rig.launch(f"lease{index}") for index in range(3)]
+        for run in runs:
+            self.assertEqual(run.wait(), 75, run.text())
+            self.assertEqual(run.row("deferred")["reason"], "display creation budget spent")
+        started = rig.host_pids()
+        self.assertLessEqual(len(started), len(runs))
+        until(lambda: not any(alive(pid) for pid in started), "the refusing hosts' exit", seconds=10)
+        time.sleep(2)
+        self.assertEqual(rig.host_pids(), started, "a host started with no lease asking")
+        self.assertTrue(rig.host_log("refused"))
+        # A new lease asks again, and is refused again.
+        again = rig.launch("again", sys.executable, "-c", "pass")
+        self.assertEqual(again.wait(), 75, again.text())
+        self.assertGreater(len(rig.host_pids()), len(started))
+        self.assertEqual(rig.events("create"), [])
+
+    def test_11_a_lease_of_another_protocol_is_refused_naming_the_stop_command_and_the_host_is_untouched(self):
+        rig = Rig(self, TEST_HOST_PROTOCOL="99")
+        host = rig.host()
+        until(lambda: rig.events("create") and rig.status(), "the other protocol's host and display")
+        run = rig.launch("mismatch", sys.executable, "-c", "pass")
+        self.assertEqual(run.wait(), 75, run.text())
+        deferred = run.row("deferred")
+        self.assertEqual((deferred["reason"], deferred["host_version"], deferred["lease_version"]),
+                         ("protocol mismatch", 99, display_host.PROTOCOL))
+        self.assertEqual(deferred["stop_command"], display_host.STOP_COMMAND)
+        self.assertIn(display_host.STOP_COMMAND, deferred["remedy"])
+        self.assertIsNone(rig.record("mismatch"))
+        time.sleep(.5)
+        self.assertIsNone(host.poll())
+        self.assertEqual(rig.status()["host_pid"], host.pid)
+        self.assertEqual((len(rig.events("create")), rig.events("remove")), (1, []))
+
+    def test_12_the_stop_command_is_refused_while_a_lease_is_held_and_otherwise_ends_the_host(self):
+        rig = Rig(self)
+        held = rig.launch("held")
+        host_pid = held.ready()["host_pid"]
+        refused = rig.stop()
+        self.assertEqual(refused.returncode, 1, refused)
+        answer = json.loads(refused.stdout)
+        self.assertEqual((answer["result"], answer["reason"]), ("refused", "a lease is held"))
+        self.assertTrue(alive(host_pid))
+        self.assertEqual(rig.events("remove"), [])
+        held.release()
+        self.assertEqual(held.wait(), 0, held.text())
+        stopped = rig.stop()
+        self.assertEqual(stopped.returncode, 0, stopped)
+        answer = json.loads(stopped.stdout)
+        self.assertEqual(answer["result"], "stopping")
+        self.assertIn("spends one creation", answer["note"])
+        until(lambda: not alive(host_pid), "the stopped host's exit")
+        self.assertEqual(len(rig.events("remove")), 1)
+        after = rig.launch("after", sys.executable, "-c", "pass")
+        self.assertEqual(after.wait(), 0, after.text())
+        self.assertNotEqual(after.row("ready")["host_pid"], host_pid)
+        self.assertEqual(len(rig.creations()["creations"]), 2)
+        self.assertEqual(json.loads(rig.stop().stdout)["result"], "stopping")
+
+    def test_13_the_status_report_gives_the_count_budget_reading_and_the_hosts_checkout_and_commit(self):
+        rig = Rig(self)
+        idle = rig.report()
+        self.assertEqual((idle["host_pid"], idle["creations"], idle["budget"]), (None, 0, 5))
+        checkout = str(SCRIPTS_DIR.parent)
+        host = rig.host("--checkout", checkout)
+        until(lambda: rig.status(), "the host")
+        report = rig.report()
+        commit = subprocess.check_output(["git", "-C", checkout, "rev-parse", "HEAD"], text=True).strip()
+        self.assertEqual((report["host_pid"], report["checkout"], report["commit"]), (host.pid, checkout, commit))
+        self.assertEqual((report["creations"], report["budget"], report["boot"]), (1, 5, FAKE_BOOT))
+        self.assertEqual(report["last_reading"]["value"], 0.4)
+        self.assertEqual(report["last_reading"]["threshold"], display_host.READING_THRESHOLD)
+        run = rig.launch("lease", sys.executable, "-c", "pass")
+        self.assertEqual(run.wait(), 0, run.text())
+        ready = run.row("ready")
+        self.assertEqual((ready["creations"], ready["budget"], ready["host_commit"]), (1, 5, commit))
+
+    def _wp10(self, rig):
+        """WP10's display scripts from git, driven with its allocation faked, against the rig's state."""
+        old = rig.dir / "wp10"
+        (old / "scripts").mkdir(parents=True)
+        for name in ("display_host.py", "background_launch.py", "virtual_display.m"):
+            (old / "scripts" / name).write_bytes(git_show(SCRIPTS_DIR.parent, WP10_REVISION, f"scripts/{name}"))
+        binary = old / "virtual-display"
+        subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-O2", "-framework", "AppKit", "-framework", "CoreGraphics",
+                        "-framework", "IOKit", "-framework", "ColorSync", str(old / "scripts/virtual_display.m"),
+                        "-o", str(binary)], check=True, capture_output=True)
+        here = str(rig.dir)
+        (old / "host_driver.py").write_text(f"""
+import os, sys
+sys.path.insert(0, {str(old / 'scripts')!r})
+import display_host
+display_host.display_command = lambda binary, fd: [sys.executable, {here!r} + '/fake_display.py', 'display', str(fd)]
+display_host.screens_command = lambda binary: [sys.executable, {here!r} + '/fake_screens.py']
+sys.exit(display_host.main(sys.argv[1:]))
+""")
+        (old / "launcher_driver.py").write_text(f"""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, {str(old / 'scripts')!r})
+import background_launch
+state = Path(os.environ['TEST_STATE'])
+background_launch.state_directory = lambda: state
+background_launch._compile_helper = lambda directory: Path({str(binary)!r})
+background_launch._host_command = lambda binary: [sys.executable, {str(old / 'host_driver.py')!r},
+    '--binary', str(binary), '--state', str(state), '--checkout', 'wp10-checkout']
+background_launch.AREA_WAIT = 20
+sys.argv = ['background_launch.py', *sys.argv[1:]]
+sys.exit(background_launch.main())
+""")
+        return old, binary
+
+    def _wp10_lease_and_host(self, rig, old, binary, label):
+        creates = len(rig.events("create"))
+        host = subprocess.run([sys.executable, str(old / "host_driver.py"), "--binary", str(binary), "--state",
+                               str(rig.state), "--checkout", "wp10-checkout"], env=rig.env, capture_output=True,
+                              text=True, timeout=30, stdin=subprocess.DEVNULL)
+        started = time.monotonic()
+        lease = subprocess.run([sys.executable, str(old / "launcher_driver.py"), "--", sys.executable,
+                                str(rig.dir / "hold.py"), f"wp10-{label}", str(rig.dir)], env=rig.env,
+                               capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        self.assertEqual(len(rig.events("create")), creates, f"WP10 created a display ({label})")
+        self.assertNotEqual(lease.returncode, 0, lease.stderr)
+        self.assertIsNone(rig.record(f"wp10-{label}"), "the WP10 lease's command started")
+        return host, lease, time.monotonic() - started
+
+    def test_14_a_wp10_host_creates_no_display_and_a_wp10_lease_ends_before_its_command(self):
+        rig = Rig(self)
+        # The per-user state as WP10 left it: its lock file, a stale socket and the UUID record.
+        rig.state.mkdir(parents=True)
+        where = display_host.paths(rig.state)
+        where["legacy_lock"].write_text("")
+        where["uuid"].write_text(KNOWN_UUID + "\n")
+        old, binary = self._wp10(rig)
+        run = rig.launch("current")
+        current_host = run.ready()["host_pid"]
+        self.assertTrue(where["legacy_lock"].is_dir())
+        host, lease, _ = self._wp10_lease_and_host(rig, old, binary, "while-running")
+        self.assertNotEqual(host.returncode, 0, host.stderr)
+        self.assertIn("IsADirectoryError", host.stderr)
+        deferred = [json.loads(line) for line in lease.stderr.splitlines() if line.startswith('{"result": "deferred"')]
+        self.assertEqual(deferred[-1]["reason"], "protocol mismatch", lease.stderr)
+        self.assertEqual(lease.returncode, 75)
+        self.assertTrue(alive(current_host))
+        self.assertEqual(rig.status()["host_pid"], current_host)
+        run.release()
+        self.assertEqual(run.wait(), 0, run.text())
+        # With no current host running.
+        self.assertEqual(rig.stop().returncode, 0)
+        until(lambda: not alive(current_host), "the current host's exit")
+        self.assertTrue(where["legacy_socket"].is_file() and not where["legacy_socket"].is_symlink())
+        host, lease, seconds = self._wp10_lease_and_host(rig, old, binary, "none-running")
+        self.assertNotEqual(host.returncode, 0, host.stderr)
+        self.assertIn("Socket operation on non-socket", lease.stderr)
+        self.assertLess(seconds, 15)
+        self.assertEqual(where["uuid"].read_text().strip(), KNOWN_UUID)
+        self.assertEqual(len(rig.events("create")), 1)
+
+    def test_15_the_checkout_audit_names_every_checkout_that_can_create_a_display_and_changes_nothing(self):
+        root = SCRIPTS_DIR.parent
+        import game_gate
+        games = game_gate.games_repository(root)
+        with tempfile.TemporaryDirectory(prefix="wp11-audit-") as directory:
+            base = Path(directory)
+            checkouts = []
+            for revision in DISPLAY_REVISIONS:
+                checkout = base / f"thrum-{revision}"
+                checkout.mkdir()
+                archive = subprocess.run(["git", "-C", str(root), "archive", revision, "scripts"],
+                                         capture_output=True, check=True).stdout
+                subprocess.run(["tar", "-x", "-C", str(checkout)], input=archive, check=True)
+                checkouts.append(checkout)
+            copy = base / "thrum-games-copy" / "v1-game" / "scripts"
+            copy.mkdir(parents=True)
+            (copy / "virtual_display.m").write_bytes(
+                git_show(games, GAMES_HELPER_REVISION, "v1-game/scripts/virtual_display.m"))
+            checkouts.append(base / "thrum-games-copy")
+            current = base / "thrum-current"
+            shutil.copytree(SCRIPTS_DIR, current / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+            checkouts.append(current)
+
+            def snapshot():
+                return {str(path): (path.stat().st_mtime_ns, path.stat().st_size, path.read_bytes())
+                        for path in base.rglob("*") if path.is_file()}
+
+            before = snapshot()
+            result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_host.py"), "audit", "--only", "--json",
+                                     *map(str, checkouts)], capture_output=True, text=True, timeout=120)
+            self.assertEqual(snapshot(), before, "the audit changed a file")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        rows = {row["path"]: row for row in map(json.loads, result.stdout.splitlines())}
+        for checkout in checkouts[:-1]:
+            row = rows[str(checkout)]
+            self.assertEqual(row["verdict"], "named", row)
+            self.assertTrue(row["findings"], row)
+        self.assertEqual(rows[str(current)]["verdict"], "pass", rows[str(current)])
+        self.assertEqual(rows[str(current)]["creators"], ["scripts/virtual_display.m"])
+
+    def test_16_the_threshold_is_the_reading_a_spent_budget_would_give(self):
+        readings = json.loads(READINGS.read_text())
+        rows = {row["reading"]: row for row in readings["readings"]}
+        before, one, overloaded = (rows[name]["value"] for name in ("healthy, no creation", "healthy, one creation",
+                                                                    "overloaded"))
+        self.assertTrue(None not in (before, one, overloaded), f"a tracked reading is not measured yet: {READINGS}")
+        self.assertEqual(readings["unit"], display_host.READING_UNIT)
+        expected = before + display_host.CREATION_BUDGET * (one - before)
+        self.assertAlmostEqual(display_host.READING_THRESHOLD, round(expected, 2), places=2)
+        self.assertLess(display_host.READING_THRESHOLD, overloaded)
+        self.assertGreaterEqual(display_host.CREATION_BUDGET, 3)
 
 
 class VirtualDisplayPolicyTests(unittest.TestCase):

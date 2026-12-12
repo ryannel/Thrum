@@ -5,19 +5,33 @@ run area over a per-user local connection. The open connection is the hold, so t
 it when its holder dies. The host is held by a kernel lock for its life, so of several started
 together one runs and the others exit. It creates the display through its own ``virtual-display
 display`` child, which inherits that lock, so no second display can be created until the first
-is gone. When no connection has existed for the idle minute it removes the display and exits.
+is gone.
+
+The host keeps the display until the user logs out, the Mac restarts, the host is killed or the
+stop command ends it: every creation leaves WindowServer polling ColorSync for the rest of the
+boot, so a boot creates the display as few times as possible. Before each creation the host
+counts it in a per-user record keyed by the kernel's boot time, refuses once the boot's budget
+is spent, and refuses when the ColorSync daemons are already as busy as a spent budget would
+make them. A refusal is answered to the waiting leases and the host exits; nothing retries.
 
 The host belongs to no run. It needs nothing from the checkout that started it once running:
 this module imports only the standard library, and it runs from a private copy of the helper.
 Nothing here needs root, holds a sleep assertion, or deletes or edits macOS's display records.
+
+Commands: ``status`` reports the running host and the boot's creation record; ``stop`` ends the
+host when no lease is held; ``audit [PATH ...]`` names every checkout whose code can create a
+virtual display other than through a display host speaking this protocol.
 """
 
 import argparse
+import ctypes
+import datetime
 import fcntl
 import json
 import os
 from pathlib import Path
 import platform
+import re
 import selectors
 import shutil
 import signal
@@ -26,7 +40,10 @@ import subprocess
 import sys
 import time
 
-PROTOCOL = 1
+# The protocol between leases and the host. 2: the kept display, the creation budget and the stop
+# command. A host never replaces another automatically, so this changes only when a lease and a host
+# could no longer understand each other.
+PROTOCOL = 2
 # The shared display's one mode is 3456x2234 points: a two-by-two grid of run areas of
 # 1728x1117 points, the size a lease's own display had. Rectangles are x, y, width and height
 # in points from the display's top-left corner.
@@ -36,7 +53,6 @@ GRID = (2, 2)
 AREAS = [(column * AREA_POINTS[0], row * AREA_POINTS[1], *AREA_POINTS)
          for row in range(GRID[1]) for column in range(GRID[0])]
 SHARED_NAME = "Thrum Shared Display"
-IDLE = 60.0
 QUERY_TIMEOUT = 10.0
 DISPLAY_READY_TIMEOUT = 30.0
 VISIBLE_WAIT = 8.0
@@ -47,6 +63,26 @@ REMEDY_UUID = ("macOS gave the shared display a different UUID than the one reco
 REMEDY_UNHEALTHY = ("Display services are not answering. The host created nothing. Do not retry in a loop; "
                     "report the Mac as unhealthy.")
 
+# The creation budget: displays the host may create in one boot of the Mac. A constant: no argument,
+# environment variable or file raises it. Each creation leaves WindowServer asking ColorSync display
+# services for profiles about twice every 5.05 s until WindowServer restarts.
+CREATION_BUDGET = 5
+REMEDY_RESTART = ("Restart the Mac (or log out and in), which restarts WindowServer and clears the load every "
+                  "display creation leaves. Do not retry: the tools refuse until then.")
+# The load gate: the rate at which colorsync.displayservices logs display-profile requests from
+# WindowServer, read from the unified log without root over four of its 5.05 s periods. The
+# threshold is the reading a spent budget would give: the reading before any creation plus the budget
+# times the rise one creation caused, from the readings tracked in
+# tests/fixtures/platform-runtime-mac/colorsync-readings.json.
+READING_UNIT = "display-profile requests per second"
+READING_WINDOW = 4 * 5.05
+READING_TIMEOUT = 60.0
+READING_THRESHOLD = 2.37
+READING_PREDICATE = ('process == "colorsync.displayservices" AND '
+                     'eventMessage CONTAINS "received XPC_DISPLAY_INFO_REQUEST"')
+STOP_COMMAND = "python3 scripts/display_host.py stop"
+AUDIT_COMMAND = "python3 scripts/display_host.py audit"
+
 
 def state_directory():
     """Per user and outside any checkout, so every checkout shares one host and one record."""
@@ -54,8 +90,13 @@ def state_directory():
 
 
 def paths(state):
-    return {"lock": state / "host.lock", "socket": state / "host.sock", "uuid": state / "display-uuid",
-            "log": state / "host.log"}
+    """The host's files. ``host.lock`` and ``host.sock`` are the names a WP10 host and lease use:
+    ``host.lock`` is kept a directory, which a WP10 host cannot open, and ``host.sock`` points at
+    the running host, which answers a WP10 lease with a protocol mismatch, or is a plain file that
+    a WP10 lease cannot connect to. The UUID record is shared with WP10."""
+    return {"lock": state / "display.lock", "socket": state / "display.sock", "uuid": state / "display-uuid",
+            "log": state / "host.log", "record": state / "creations.json",
+            "legacy_lock": state / "host.lock", "legacy_socket": state / "host.sock"}
 
 
 def log(state, **row):
@@ -67,6 +108,101 @@ def log(state, **row):
             stream.write(json.dumps({"time": round(time.time(), 3), "host_pid": os.getpid(), **row}) + "\n")
     except OSError:
         pass
+
+
+class _Timeval(ctypes.Structure):
+    _fields_ = [("sec", ctypes.c_long), ("usec", ctypes.c_int32)]
+
+
+def boot_time():
+    """The kernel's boot time, which tells this boot of the Mac from every earlier one."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    value = _Timeval()
+    size = ctypes.c_size_t(ctypes.sizeof(value))
+    if libc.sysctlbyname(b"kern.boottime", ctypes.byref(value), ctypes.byref(size), None, ctypes.c_size_t(0)):
+        raise OSError(ctypes.get_errno(), "sysctl kern.boottime failed")
+    return f"{value.sec}.{value.usec:06d}"
+
+
+class ReadingUnavailable(Exception):
+    pass
+
+
+def _log_time(stamp):
+    return datetime.datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S.%f").timestamp()
+
+
+def colorsync_reading(window=None):
+    """How busy the ColorSync display services are: display-profile requests a second over the last
+    ``window`` seconds, counted in the unified log. Needs no root and changes nothing."""
+    window = READING_WINDOW if window is None else window
+    end = time.time()
+    command = ["/usr/bin/log", "show", "--last", f"{int(window) + 2}s", "--info", "--style", "compact",
+               "--predicate", READING_PREDICATE]
+    started = time.monotonic()
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=READING_TIMEOUT,
+                                stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise ReadingUnavailable(f"the unified log did not answer within {READING_TIMEOUT:g} s") from None
+    except OSError as failure:
+        raise ReadingUnavailable(f"the unified log could not be read: {failure}") from None
+    if result.returncode != 0:
+        raise ReadingUnavailable(f"log show exited {result.returncode}: {result.stderr.strip()[:200]}")
+    stamps = []
+    for line in result.stdout.splitlines():
+        match = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)", line)
+        if match and "XPC_DISPLAY_INFO_REQUEST" in line:
+            stamps.append(_log_time(match.group(1)))
+    requests = sum(1 for stamp in stamps if end - window <= stamp <= end)
+    return {"value": round(requests / window, 3), "unit": READING_UNIT, "requests": requests,
+            "window_s": window, "time": round(end, 3), "read_s": round(time.monotonic() - started, 3),
+            "method": "log show: " + READING_PREDICATE}
+
+
+# The per-boot creation record --------------------------------------------------------------------
+def _write_json(path, value):
+    partial = path.with_name(path.name + ".partial")
+    with partial.open("w") as stream:
+        stream.write(json.dumps(value, indent=1) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    partial.replace(path)
+
+
+def read_record(state, boot):
+    """The creation record for this boot, or raises Refused when it cannot be read. A record from an
+    earlier boot counts nothing."""
+    path = paths(state)["record"]
+    if not path.exists() and not path.is_symlink():
+        return {"boot": boot, "creations": []}
+    try:
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict) or not isinstance(record.get("boot"), str) or \
+                not isinstance(record.get("creations"), list):
+            raise ValueError("not a creation record")
+    except (OSError, ValueError) as failure:
+        raise Refused({"result": "deferred", "operation": "read the display creation record",
+                       "reason": "creation record unreadable", "file": str(path), "error": str(failure),
+                       "budget": CREATION_BUDGET,
+                       "remedy": (f"The record {path} could not be read, so the boot's creation budget counts as "
+                                  "spent. " + REMEDY_RESTART + " After the restart, move the unreadable file "
+                                  "aside so a new record starts.")}) from None
+    if record["boot"] != boot:
+        return {"boot": boot, "creations": [], "last_reading": record.get("last_reading")}
+    return record
+
+
+def record_status(state, boot=None):
+    """The boot's creation count, the budget and the last reading, read without changing anything."""
+    boot = boot_time() if boot is None else boot
+    try:
+        record = read_record(state, boot)
+    except Refused as refused:
+        return {"boot": boot, "creations": None, "budget": CREATION_BUDGET, "record_error": refused.row}
+    return {"boot": boot, "creations": len(record["creations"]), "budget": CREATION_BUDGET,
+            "threshold": READING_THRESHOLD, "last_reading": record.get("last_reading"),
+            "last_refusal": record.get("last_refusal") if record.get("boot") == boot else None}
 
 
 def screens_command(binary):
@@ -218,8 +354,8 @@ class Stopping:
 
 
 class Host:
-    def __init__(self, state, binary, checkout):
-        self.state, self.binary, self.checkout = state, binary, checkout
+    def __init__(self, state, binary, checkout, commit=""):
+        self.state, self.binary, self.checkout, self.commit = state, binary, checkout, commit
         self.selector = selectors.DefaultSelector()
         self.clients = {}
         self.areas = [None] * len(AREAS)
@@ -228,8 +364,9 @@ class Host:
         self.display = None
         self.ready = None
         self.failure = None
-        self.idle_since = time.monotonic()
+        self.stop_requested = False
         self.queries = []
+        self.boot = None
 
     # The display ---------------------------------------------------------------------------
     def query(self):
@@ -242,12 +379,51 @@ class Host:
                            "macOS": platform.mac_ver()[0], "remedy": REMEDY_UNHEALTHY})
         return screens
 
+    def admit_creation(self):
+        """The budget and the load gate, then the creation counted. Every creation passes here first:
+        the record is read and the reading taken before anything is created, and the creation is
+        written to the record, flushed to disk, before the display child starts."""
+        self.boot = boot_time()
+        record = read_record(self.state, self.boot)
+        count = len(record["creations"])
+        if count >= CREATION_BUDGET:
+            raise Refused({"result": "deferred", "operation": "create the shared display",
+                           "reason": "display creation budget spent", "budget": CREATION_BUDGET,
+                           "creations": count, "boot": self.boot, "file": str(paths(self.state)["record"]),
+                           "remedy": REMEDY_RESTART})
+        try:
+            reading = colorsync_reading()
+        except ReadingUnavailable as unavailable:
+            record["last_reading"] = {"value": None, "unit": READING_UNIT, "time": round(time.time(), 3),
+                                      "unavailable": str(unavailable)}
+            _write_json(paths(self.state)["record"], record)
+            raise Refused({"result": "deferred", "operation": "read the ColorSync load",
+                           "reason": "ColorSync reading unavailable", "why": str(unavailable),
+                           "threshold": READING_THRESHOLD, "unit": READING_UNIT,
+                           "remedy": ("The host creates nothing when it cannot tell how busy the ColorSync "
+                                      "daemons are. Check that `log show` works for this user; if the Mac is "
+                                      "slow to answer, " + REMEDY_RESTART)}) from None
+        record["last_reading"] = {**reading, "threshold": READING_THRESHOLD}
+        log(self.state, event="reading", **record["last_reading"])
+        if reading["value"] >= READING_THRESHOLD:
+            _write_json(paths(self.state)["record"], record)
+            raise Refused({"result": "deferred", "operation": "create the shared display",
+                           "reason": "ColorSync daemons overloaded", "reading": reading["value"],
+                           "threshold": READING_THRESHOLD, "unit": READING_UNIT, "creations": count,
+                           "budget": CREATION_BUDGET, "remedy": REMEDY_RESTART})
+        self.query()
+        record["creations"].append({"time": round(time.time(), 3), "host_pid": os.getpid(),
+                                    "checkout": self.checkout, "commit": self.commit,
+                                    "reading": reading["value"]})
+        _write_json(paths(self.state)["record"], record)
+        log(self.state, event="creation_counted", creations=len(record["creations"]), budget=CREATION_BUDGET)
+
     def start_display(self, lock_fd):
         if display_command is _REAL_DISPLAY_COMMAND and self.state != state_directory():
             # Only the per-user host creates a real display; another state directory is for tests.
             raise Refused({"result": "deferred", "operation": "create the shared display",
                            "reason": "not the per-user display host", "remedy": "Lease through the per-user host."})
-        self.query()
+        self.admit_creation()
         self.display, ready = create_display(self.binary, lock_fd, self.state)
         log(self.state, event="display_created", **ready)
         record = paths(self.state)["uuid"]
@@ -338,14 +514,34 @@ class Host:
         if op == "status":
             client.send(self.status())
             return
+        if op == "stop":
+            held = [index + 1 for index, holder in enumerate(self.areas) if holder is not None]
+            if held or self.waiting:
+                client.send({"result": "refused", "operation": "stop the display host",
+                             "reason": "a lease is held", "held_areas": held, "waiting": len(self.waiting),
+                             "remedy": "Stop the host only when no lease is held or waiting."})
+                return
+            count = record_status(self.state, self.boot).get("creations")
+            client.send({"result": "stopping", "host_pid": os.getpid(), "display_id": (self.ready or {}).get("display_id"),
+                         "creations": count, "budget": CREATION_BUDGET,
+                         "note": (f"The display is removed. The next lease starts a new host, which spends one "
+                                  f"creation of this boot's budget ({count} of {CREATION_BUDGET} spent).")})
+            log(self.state, event="stop_requested")
+            self.stop_requested = True
+            return
         if op == "hello":
             if message.get("version") != PROTOCOL:
                 client.send({"result": "deferred", "operation": "protocol version",
                              "reason": "protocol mismatch", "host_version": PROTOCOL,
                              "lease_version": message.get("version"), "host_checkout": self.checkout,
-                             "lease_checkout": message.get("checkout"),
-                             "remedy": (f"Update the older of {self.checkout} and {message.get('checkout')} to "
-                                        "the current main. A running host exits a minute after its last lease.")})
+                             "host_commit": self.commit, "lease_checkout": message.get("checkout"),
+                             "stop_command": STOP_COMMAND,
+                             "remedy": (f"The running display host ({self.checkout} at {self.commit or 'unknown'}) "
+                                        f"speaks protocol {PROTOCOL}; this lease ({message.get('checkout')}) speaks "
+                                        f"{message.get('version')}. Bring the older checkout up to main. Nothing "
+                                        "replaces a running host automatically: to replace it, run "
+                                        f"`{STOP_COMMAND}` from the newer checkout when no lease is held; the next "
+                                        "lease then spends one creation of the boot's budget.")})
                 self.drop(client)
                 return
             if self.failure is not None:
@@ -373,7 +569,10 @@ class Host:
             client.area = index
             row = {"result": "granted", "area": index + 1, "area_rect": list(AREAS[index]),
                    "areas": len(AREAS), "display_id": self.ready["display_id"], "uuid": self.ready["uuid"],
-                   "name": self.ready["name"], "display_points": list(DISPLAY_POINTS), "host_pid": os.getpid()}
+                   "name": self.ready["name"], "display_points": list(DISPLAY_POINTS), "host_pid": os.getpid(),
+                   "host_checkout": self.checkout, "host_commit": self.commit,
+                   **{key: value for key, value in record_status(self.state, self.boot).items()
+                      if key in ("boot", "creations", "budget", "last_reading")}}
             log(self.state, event="granted", area=index + 1, pgid=client.hello["pgid"])
             if not client.send(row):
                 self.drop(client)
@@ -388,26 +587,23 @@ class Host:
 
     def status(self):
         return {"result": "status", "host_pid": os.getpid(), "protocol": PROTOCOL, "checkout": self.checkout,
-                "display_id": (self.ready or {}).get("display_id"), "uuid": (self.ready or {}).get("uuid"),
+                "commit": self.commit, "display_id": (self.ready or {}).get("display_id"),
+                "uuid": (self.ready or {}).get("uuid"),
                 "areas": [{"area": index + 1, "rect": list(AREAS[index]),
                            "state": ("free" if holder is None else "stopping" if holder == "stopping" else "held"),
                            "pgid": holder.hello["pgid"] if isinstance(holder, Client) else
                            (self.stopping[index].pgid if index in self.stopping else None)}
                           for index, holder in enumerate(self.areas)],
-                "waiting": len(self.waiting), "queries": self.queries}
+                "waiting": len(self.waiting), "queries": self.queries,
+                **{key: value for key, value in record_status(self.state, self.boot).items()}}
 
     # The loop ------------------------------------------------------------------------------
     def serve(self, listener):
+        """Serve leases until the display goes or the stop command is accepted. With no lease held
+        the host keeps the display and blocks: no idle exit, no periodic work."""
         self.selector.register(listener, selectors.EVENT_READ, "listener")
-        while True:
-            busy = self.clients or self.stopping
-            if busy:
-                self.idle_since = time.monotonic()
-            elif time.monotonic() - self.idle_since >= IDLE:
-                log(self.state, event="idle_exit")
-                return "idle"
-            timeout = 0.05 if self.stopping else max(0.05, IDLE - (time.monotonic() - self.idle_since))
-            for key, _ in self.selector.select(min(timeout, 1.0)):
+        while not self.stop_requested:
+            for key, _ in self.selector.select(0.05 if self.stopping else None):
                 if key.data == "listener":
                     self.accept(listener)
                 elif key.data == "display":
@@ -419,11 +615,20 @@ class Host:
                     if client is not None:
                         self.read(client)
             self.advance()
+        return "stopped"
 
     def refuse_all(self, listener, row, linger=1.0):
-        """Answer every lease that asks within a short linger, then let the host exit."""
+        """Answer every lease that asks within a short linger, then let the host exit. The refusal is
+        kept in the record, so a lease whose host exited before it connected reports it too."""
         self.failure = row
         log(self.state, event="refused", **row)
+        try:
+            boot = self.boot or boot_time()
+            record = read_record(self.state, boot)
+            record["last_refusal"] = {**row, "time": round(time.time(), 3), "host_pid": os.getpid()}
+            _write_json(paths(self.state)["record"], record)
+        except (Refused, OSError):
+            pass
         self.selector.register(listener, selectors.EVENT_READ, "listener")
         end = time.monotonic() + linger
         while time.monotonic() < end or self.clients:
@@ -438,12 +643,66 @@ class Host:
                         self.read(client)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--binary", type=Path, required=True, help="the compiled scripts/virtual_display.m")
-    parser.add_argument("--checkout", default="", help="the checkout that started this host, for reports")
-    parser.add_argument("--state", type=Path, default=None, help=argparse.SUPPRESS)
-    args = parser.parse_args(argv)
+RETIRED_TEXT = ("This display host protocol is retired. The Thrum checkout that tried to use it predates the kept "
+                "shared display (PLATFORM-RUNTIME-MAC WP11) and must be brought up to main before it opens a "
+                "window. Run `python3 scripts/display_host.py audit` from a current checkout.\n")
+
+
+def retire_legacy(state):
+    """Leave the per-user state in a form a WP10 host cannot start from and a WP10 lease cannot use.
+
+    Returns None, or a refusal row when a WP10 host is running now (it holds ``host.lock``)."""
+    where = paths(state)
+    lock = where["legacy_lock"]
+    if lock.is_symlink():
+        lock.unlink()
+    elif lock.exists() and not lock.is_dir():
+        fd = os.open(lock, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return {"result": "deferred", "operation": "start the display host",
+                        "reason": "an older display host is running",
+                        "remedy": ("A display host from a checkout before WP11 holds the shared display and removes "
+                                   "it a minute after its last lease. Bring every checkout up to main (see "
+                                   f"`{AUDIT_COMMAND}`) and lease again once that host has exited.")}
+            lock.unlink()
+        finally:
+            os.close(fd)
+    try:
+        lock.mkdir(mode=0o700)
+    except FileExistsError:
+        if not lock.is_dir() or lock.is_symlink():
+            return {"result": "deferred", "operation": "start the display host",
+                    "reason": "an older display host is starting", "remedy": f"Run `{AUDIT_COMMAND}`."}
+    return None
+
+
+def point_legacy_socket(state, live):
+    """``host.sock`` points at this host's socket while it runs, and is a plain file otherwise."""
+    where = paths(state)
+    partial = where["legacy_socket"].with_name("host.sock.partial")
+    try:
+        partial.unlink()
+    except FileNotFoundError:
+        pass
+    if live:
+        partial.symlink_to(where["socket"].name)
+    else:
+        partial.write_text(RETIRED_TEXT)
+    partial.replace(where["legacy_socket"])
+
+
+def _commit_of(checkout):
+    try:
+        return subprocess.run(["git", "-C", checkout, "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=10, stdin=subprocess.DEVNULL).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def serve_host(args):
     state = args.state or state_directory()
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     where = paths(state)
@@ -457,6 +716,8 @@ def main(argv=None):
     os.set_inheritable(lock_fd, False)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    commit = args.commit if args.commit is not None else (_commit_of(args.checkout) if args.checkout else "")
+    legacy = retire_legacy(state)
     # Run from a private copy, so the checkout that started this host may go.
     private = state / f"bin-{os.getpid()}"
     private.mkdir(exist_ok=True)
@@ -475,14 +736,19 @@ def main(argv=None):
     os.chmod(where["socket"], 0o600)
     listener.listen(64)
     listener.setblocking(False)
-    log(state, event="started", checkout=args.checkout, protocol=PROTOCOL)
-    host = Host(state, binary, args.checkout)
+    if legacy is None:
+        point_legacy_socket(state, live=True)
+    log(state, event="started", checkout=args.checkout, commit=commit, protocol=PROTOCOL)
+    host = Host(state, binary, args.checkout, commit)
     outcome = "failed"
     try:
         try:
+            if legacy is not None:
+                raise Refused(legacy)
             host.start_display(lock_fd)
         except Refused as refused:
             host.refuse_all(listener, refused.row)
+            outcome = "refused"
             return 0
         outcome = host.serve(listener)
     finally:
@@ -497,12 +763,76 @@ def main(argv=None):
             where["socket"].unlink()
         except FileNotFoundError:
             pass
+        if legacy is None:
+            try:
+                point_legacy_socket(state, live=False)
+            except OSError:
+                pass
         for client in list(host.clients.values()):
             client.conn.close()
         remove_display(host.display)
         log(state, event="exit", outcome=outcome)
         shutil.rmtree(private, ignore_errors=True)
     return 0
+
+
+def _ask(state, op, timeout=10):
+    """One request to the running host: its answer, or None when no host is running."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(timeout)
+            conn.connect(str(paths(state)["socket"]))
+            conn.sendall((json.dumps({"op": op}) + "\n").encode())
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = conn.recv(65536)
+                if not chunk:
+                    return None
+                data += chunk
+            return json.loads(data)
+    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, socket.timeout):
+        return None
+
+
+def status_command(state):
+    """The running host's report, or the boot's record when no host is running."""
+    report = _ask(state, "status")
+    if report is None:
+        report = {"result": "status", "host_pid": None, **record_status(state)}
+    print(json.dumps(report, indent=1))
+    return 0
+
+
+def stop_command(state):
+    """End the running host on request. Refused while a lease is held."""
+    answer = _ask(state, "stop")
+    if answer is None:
+        print(json.dumps({"result": "no host", "note": "No display host is running; nothing was stopped."}))
+        return 0
+    print(json.dumps(answer, indent=1))
+    return 0 if answer.get("result") == "stopping" else 1
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["audit"]:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("display_audit", Path(__file__).with_name("display_audit.py"))
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        return audit.main(argv[1:])
+    if argv[:1] in (["status"], ["stop"]):
+        parser = argparse.ArgumentParser(prog=f"display_host.py {argv[0]}")
+        parser.add_argument("--state", type=Path, default=None, help=argparse.SUPPRESS)
+        args = parser.parse_args(argv[1:])
+        state = args.state or state_directory()
+        return status_command(state) if argv[0] == "status" else stop_command(state)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--binary", type=Path, required=True, help="the compiled scripts/virtual_display.m")
+    parser.add_argument("--checkout", default="", help="the checkout that started this host, for reports")
+    parser.add_argument("--commit", default=None, help="the commit that checkout was at, for reports")
+    parser.add_argument("--state", type=Path, default=None, help=argparse.SUPPRESS)
+    return serve_host(parser.parse_args(argv))
 
 
 if __name__ == "__main__":

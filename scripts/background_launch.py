@@ -214,6 +214,9 @@ CHECKOUT = Path(__file__).resolve().parent.parent
 # A lease waits this long for a run area, or for a host to answer, before it is deferred.
 AREA_WAIT = 5 * 60
 HELPER_WAIT = 20
+# A lease starts at most this many hosts. A host that loses the start race to another exits at once;
+# one that refuses records why. Nothing starts hosts in a loop.
+HOST_STARTS = 5
 
 
 def _host_module():
@@ -338,10 +341,13 @@ def _acquire(binary, owner, helper):
     host refuses, or when no area is granted within the wait.
     """
     host = _host_module()
-    path = host.paths(state_directory())["socket"]
+    state = state_directory()
+    path = host.paths(state)["socket"]
     started = time.monotonic()
+    asked = time.time()
     deadline = started + AREA_WAIT
     spawned = None
+    starts = 0
     queued = None
     while True:
         if time.monotonic() >= deadline:
@@ -359,7 +365,18 @@ def _acquire(binary, owner, helper):
             conn.close()
             # No host answers. Start one unless the one this lease started is still starting.
             if spawned is None or spawned.poll() is not None:
+                if spawned is not None:
+                    # A host that refused and exited before this lease connected left its refusal
+                    # in the record. It is reported, not retried.
+                    refusal = host.record_status(state).get("last_refusal")
+                    if refusal and refusal.get("time", 0) >= asked - 1:
+                        raise _deferred({key: value for key, value in refusal.items() if key != "time"})
+                if starts >= HOST_STARTS:
+                    raise _deferred({"result": "deferred", "operation": "start the display host",
+                                     "reason": "display host did not answer", "starts": starts,
+                                     "remedy": "Run `python3 scripts/display_host.py status` and report what it says."})
                 spawned = _start_host(binary)
+                starts += 1
             time.sleep(.1)
             continue
         try:

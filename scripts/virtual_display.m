@@ -5,7 +5,10 @@
 //   screens | policy | screen ID NAME   read-only queries.
 //   describe                            the shared display's descriptor, built but never created.
 //   display LOCK-FD                     create the one shared display. Only the display host runs this,
-//                                       passing its held single-instance lock (scripts/display_host.py).
+//                                       passing its held single-instance lock (scripts/display_host.py),
+//                                       after it has counted the creation in the boot's creation record.
+//   counted LOCK-FD                     whether the creation record beside that lock counts a creation by
+//                                       this process's parent; the display mode's own check, creating nothing.
 //   lease OWNER FAULT LIMIT ANCESTORS   one lease's watchdog. Stdin is a socket on which the launcher
 //                                       passes the host connection once the host grants a run area.
 #import <AppKit/AppKit.h>
@@ -56,6 +59,9 @@ static const unsigned int kPointsWide = 3456, kPointsHigh = 2234, kRefresh = 60;
 // Whether a lease holds kIOPMAssertionTypeNoDisplaySleep. Decided once by the
 // WP9 measurement in tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json.
 static const BOOL kHoldsSleepAssertion = YES;
+// Displays the host may create in one boot of the Mac; the same constant as CREATION_BUDGET in
+// scripts/display_host.py. The display mode refuses a creation the host's record does not count.
+static const NSUInteger kCreationBudget = 5;
 // How long a forced end waits for the launcher to close the pipe before killing it.
 static const double kLauncherGrace = 10;
 
@@ -338,6 +344,33 @@ static NSString *uuid_of(CGDirectDisplayID displayID) {
     return text;
 }
 
+// Whether the host's creation record, beside its lock, counts this creation: written for this boot
+// of the Mac, within the budget, its last entry made by this process's parent, the host. Returns nil
+// when it does, or why not.
+static NSString *counted_creation(int lock) {
+    char lockPath[MAXPATHLEN];
+    if (fcntl(lock, F_GETPATH, lockPath) != 0) return @"the lock's path is unknown";
+    NSString *path = @(lockPath);
+    if (![path.lastPathComponent isEqualToString:@"display.lock"]) return @"not the display host's lock";
+    NSString *recordPath = [path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"creations.json"];
+    NSData *data = [NSData dataWithContentsOfFile:recordPath];
+    if (!data) return [@"no record at " stringByAppendingString:recordPath];
+    id record = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![record isKindOfClass:NSDictionary.class]) return @"the record cannot be read";
+    struct timeval boot;
+    size_t size = sizeof(boot);
+    if (sysctlbyname("kern.boottime", &boot, &size, NULL, 0) != 0) return @"the boot time is unknown";
+    NSString *bootText = [NSString stringWithFormat:@"%ld.%06d", (long)boot.tv_sec, (int)boot.tv_usec];
+    if (![record[@"boot"] isEqual:bootText]) return @"the record is for another boot";
+    NSArray *creations = record[@"creations"];
+    if (![creations isKindOfClass:NSArray.class] || creations.count == 0) return @"the record counts no creation";
+    if (creations.count > kCreationBudget) return @"the boot's creation budget is spent";
+    NSDictionary *last = creations.lastObject;
+    if (![last isKindOfClass:NSDictionary.class] || [last[@"host_pid"] intValue] != getppid())
+        return @"the last creation was not counted by this display host";
+    return nil;
+}
+
 // Create the shared display for the display host, hold it until the host closes stdin, then remove it.
 static int display(int argc, char **argv) {
     if (argc != 3) return 64;
@@ -348,6 +381,12 @@ static int display(int argc, char **argv) {
     struct stat info;
     if (lock < 3 || fstat(lock, &info) != 0 || !S_ISREG(info.st_mode) || flock(lock, LOCK_EX | LOCK_NB) != 0) {
         fprintf(stderr, "virtual-display display: only the display host, holding its lock, creates the display\n");
+        return 64;
+    }
+    NSString *uncounted = counted_creation(lock);
+    if (uncounted) {
+        fprintf(stderr, "virtual-display display: the creation record does not count this creation (%s)\n",
+                uncounted.UTF8String);
         return 64;
     }
     signal(SIGPIPE, SIG_IGN);
@@ -462,6 +501,11 @@ int main(int argc, char **argv) {
                     return 0;
             }
             return 1;
+        }
+        if (argc == 3 && strcmp(argv[1], "counted") == 0) {
+            NSString *uncounted = counted_creation(atoi(argv[2]));
+            emit(uncounted ? @{@"counted": @NO, @"why": uncounted} : @{@"counted": @YES});
+            return uncounted ? 1 : 0;
         }
         if (argc >= 2 && strcmp(argv[1], "display") == 0) return display(argc, argv);
         if (argc >= 2 && strcmp(argv[1], "lease") == 0) return lease(argc, argv);

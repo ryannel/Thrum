@@ -1282,11 +1282,7 @@ class Shared:
     def part1(self):
         dest = self.output / "part1"
         ready, rows = self.quick(dest, "part1")
-        released = time.monotonic()
-        idle = background_launch._host_module().IDLE
-        wait(lambda: not live_pid(ready["host_pid"]) and background_launch.host_status() is None,
-             "the host's exit after the idle minute", seconds=idle + 30)
-        return {"ready": ready, "released": rows[-1], "host_exit_after_s": round(time.monotonic() - released, 1)}
+        return {"ready": ready, "released": rows[-1]}
 
     def part2(self):
         runs = []
@@ -1296,9 +1292,7 @@ class Shared:
                          "host_pid": ready["host_pid"]})
         assert len({run["display_id"] for run in runs}) == 1, runs
         assert len({run["host_pid"] for run in runs}) == 1, runs
-        created = [row for row in host_events("display_created") if row["host_pid"] == runs[0]["host_pid"]]
-        assert len(created) == 1, created
-        return {"leases": runs, "display_created": created}
+        return {"leases": runs, "creations": creation_count()}
 
     def window_lease(self, dest, frames, release=None):
         env = clean_env(THRUM_WINDOW_REPORT=str(dest / "window.jsonl"), THRUM_FRAMES=str(frames))
@@ -1431,26 +1425,11 @@ class Shared:
             bystander = (lease, window, dest, run)
             result["launcher_kill"] = self.kill_run("launcher-kill", log, bystander, "launcher")
             result["helper_kill"] = self.kill_run("helper-kill", log, bystander, "helper")
-            self.query("part 4 host kill")
-            status = background_launch.host_status()
-            host_pid = status["host_pid"]
-            self.pids["host"].add(host_pid)
-            killed = time.monotonic()
-            os.kill(host_pid, signal.SIGKILL)
+            # The host is never killed or stopped here: what happens when it dies is proved with its
+            # allocation faked (scripts/test_background_launch.py SharedDisplayTests.test_07).
+            release.touch()
             code = run.wait(timeout=KILL_GRACE)
-            assert code != 0, code
-            text = (dest / "launcher.log").read_text()
-            assert "lease ended: display_gone" in text, text[-2000:]
-            def no_window():
-                latest = log.events("stack")[-1]
-                return not any(win["pid"] == window["pid"] or win["group"] == run.pid for win in latest["windows"])
-            wait(no_window, "no bystander window on any display", seconds=KILL_GRACE)
-            assert time.monotonic() - killed <= KILL_GRACE
-            result["host_kill"] = {"host_pid": host_pid, "bystander_exit": code,
-                                   "windows_gone_s": round(time.monotonic() - killed, 2)}
-        ready, _ = self.quick(self.output / "part4" / "after-host-kill", "part4-after-host-kill")
-        assert ready["host_pid"] != host_pid
-        result["after_host_kill"] = {"host_pid": ready["host_pid"], "area": ready["area"]}
+            assert code == 0, (code, (dest / "launcher.log").read_text()[-2000:])
         return result
 
 
@@ -1497,22 +1476,20 @@ def shared(output, observer, program, stage):
                 assert owner_displays(row) == original and row["main"] == leased[0]["main"], (row, original)
             result["between_lease_display_sets"] = sorted({tuple(sorted(row["online"])) for row in log.events("stack")
                                                            if not shared_ids & set(row["online"])})
-            last_host = result["part4"]["after_host_kill"]["host_pid"]
-            idle = background_launch._host_module().IDLE
-            wait(lambda: not live_pid(last_host) and background_launch.host_status() is None,
-                 "the last host's exit after the idle minute", seconds=idle + 30)
             time.sleep(2)
     except Unhealthy as unhealthy:
         result.update(result="unhealthy_mac", reason=str(unhealthy))
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         raise SystemExit(f"unhealthy Mac: {unhealthy}; see {output}")
-    # Nothing of the check remains.
-    ours = set().union(*check.pids.values())
+    # Nothing of the check remains but the host, which keeps the display and holds no assertion.
+    ours = set().union(*(pids for kind, pids in check.pids.items() if kind != "host"))
     assert not [pid for pid in ours if live_pid(pid)], {k: [p for p in v if live_pid(p)] for k, v in check.pids.items()}
-    assert not owned_assertions(ours), owned_assertions(ours)
+    assert not owned_assertions(ours | check.pids["host"]), owned_assertions(ours | check.pids["host"])
+    status = background_launch.host_status()
+    assert status is not None and status["host_pid"] in check.pids["host"], status
     after = screens(observer)
     shared_after = [row for row in after if row.get("shared")]
-    assert len(shared_after) <= (1 if screen_sharing else 0), shared_after
+    assert [row["id"] for row in shared_after] == [status["display_id"]], (shared_after, status)
     # Once the last lease ends the panel may sleep again, and while it sleeps macOS can list a
     # placeholder in its place that a short wake does not restore; an owner display that is listed must
     # keep its bounds, and one that is not is recorded.
@@ -1542,6 +1519,213 @@ def shared(output, observer, program, stage):
                   arrangements_with_uuid=[sorted(a) for a in ours_arrangements], leases=check.leases,
                   areas=len(background_launch._host_module().AREAS), after_screens=after,
                   persistent_bounds=original, pids={k: sorted(v) for k, v in check.pids.items()})
+    return result
+
+
+# WP11: the shared display is kept for the boot, and every creation is counted against a budget. No
+# arm kills the display host, stops it or waits for it to exit; each runs on whatever host is running and
+# fails when the boot's creation count rose while it ran by more than it may.
+KEPT_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11/kept"
+KEPT_IDLE = 90
+KEPT_SEQUENTIAL = 12
+SLEEP_SAMPLES = 10
+
+
+def creation_count():
+    """The current boot's display creations, from the host's per-user record."""
+    host = background_launch._host_module()
+    status = host.record_status(background_launch.state_directory())
+    assert status["creations"] is not None, ("the display creation record cannot be read", status)
+    return status["creations"]
+
+
+class Refused(Exception):
+    """The budget or the load gate would refuse a creation: create nothing."""
+
+
+def admission(binary):
+    """What a lease would meet now, read without creating anything: the running host, or the creation
+    budget and the ColorSync reading a new host would check. Raises Refused or Unhealthy."""
+    host = background_launch._host_module()
+    seconds, listed = host.query_displays(binary)
+    row = {"boot": host.boot_time(), "creations": creation_count(), "budget": host.CREATION_BUDGET,
+           "threshold": host.READING_THRESHOLD, "query_s": round(seconds, 3), "query_time": time.time()}
+    if listed is None:
+        raise Unhealthy(json.dumps({**row, "reason": "a display-list query did not answer within "
+                                    f"{host.QUERY_TIMEOUT:g} s"}))
+    status = background_launch.host_status()
+    row["host_running"] = status is not None
+    row["host"] = status and {key: status.get(key) for key in ("host_pid", "display_id", "uuid", "checkout", "commit",
+                                                              "protocol")}
+    try:
+        row["reading"] = host.colorsync_reading()
+    except host.ReadingUnavailable as unavailable:
+        row["reading"] = {"value": None, "unavailable": str(unavailable)}
+    if status is None:
+        if row["creations"] >= host.CREATION_BUDGET:
+            raise Refused(json.dumps({**row, "reason": "display creation budget spent", "remedy": host.REMEDY_RESTART}))
+        if row["reading"]["value"] is None or row["reading"]["value"] >= host.READING_THRESHOLD:
+            raise Refused(json.dumps({**row, "reason": "the ColorSync load gate would refuse a creation",
+                                      "remedy": host.REMEDY_RESTART}))
+    return row
+
+
+@contextmanager
+def creations_bounded(arm, binary, output):
+    """The arm may raise the boot's creation count by one, and not at all when a host was running."""
+    try:
+        before = admission(binary)
+    except (Refused, Unhealthy) as refused:
+        (output / "refused.json").write_text(str(refused) + "\n")
+        raise SystemExit(f"{arm}: created nothing; {refused}")
+    (output / "admission.json").write_text(json.dumps(before, indent=2) + "\n")
+    yield before
+    after = creation_count()
+    allowed = 0 if before["host_running"] else 1
+    assert after - before["creations"] <= allowed, (arm, "the boot's display creation count rose by",
+                                                    after - before["creations"], "allowed", allowed)
+
+
+def host_children(host_pid):
+    listing = subprocess.run(["/bin/ps", "-axo", "pid=,ppid="], capture_output=True, text=True, check=True).stdout
+    return {int(pid) for pid, ppid in (line.split() for line in listing.splitlines()) if int(ppid) == host_pid}
+
+
+class Kept(Shared):
+    """WP11.2: one boot's display, kept with no lease held, through many leases and a sleeping panel."""
+
+    def window_run(self, dest, label, log, screen):
+        frames = 60 * (SUBMIT_SECONDS + 2)
+        with self.window_lease(dest, frames) as run:
+            self.pids["launcher"].add(run.pid)
+            rc = run.wait(timeout=300)
+        assert rc == 0, (label, rc, (dest / "launcher.log").read_text()[-2000:])
+        ready, _ = self.note(dest, label)
+        lease = json.loads((dest / "lease.json").read_text())
+        window = sockets.Log(dest / "window.jsonl").events("first_submission")[0]
+        self.pids["game"].add(window["pid"])
+        submitted = self.check_window(dest, log, lease, window, screen, run.pid)
+        span = (submitted[-1]["wall_us"] - submitted[0]["wall_us"]) / 1e6 if submitted else 0
+        assert span >= SUBMIT_SECONDS, (label, span, len(submitted))
+        return {"label": label, "host_pid": ready["host_pid"], "display_id": ready["display_id"],
+                "uuid": ready["uuid"], "area": ready["area"], "frames": len(submitted), "submitting_s": round(span, 2)}
+
+
+def kept(output, observer, program, stage):
+    check = Kept(output, observer, program, stage)
+    initial = screens(observer)
+    screen_sharing = any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME for row in initial)
+    foreign = foreign_helpers()
+    result = {"session": "screen_sharing" if screen_sharing else "local", "initial_screens": initial,
+              "foreign_helpers": foreign, "queries": check.queries}
+    assert not foreign, ("virtual-display helpers from another checkout are running", foreign)
+    try:
+        before = admission(check.binary)
+    except (Refused, Unhealthy) as refused:
+        result.update(result="refused", reason=str(refused))
+        (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        raise SystemExit(f"kept: created nothing; {refused}")
+    result["before"] = before
+    check.queries.append({"before": "admission", "seconds": before["query_s"], "answered": True,
+                          "time": before["query_time"]})
+    records_before = record_counts(display_records())
+    result["counts_before"] = records_before
+    log = sockets.Log(output / "workspace.jsonl")
+    try:
+        with process([observer, "lifetime", 1], log.path):
+            await_observer(log)
+            # Part 1: one lease around a command that exits at once.
+            check.query("part 1")
+            ready, rows = check.quick(output / "part1", "part1")
+            first = {key: ready[key] for key in ("host_pid", "display_id", "uuid", "area", "creations", "budget")}
+            result["part1"] = {**first, "released": rows[-1]}
+            host_pid, display_id = ready["host_pid"], ready["display_id"]
+            # Part 2: no lease held for at least KEPT_IDLE seconds.
+            idle_from = time.monotonic()
+            while time.monotonic() - idle_from < KEPT_IDLE:
+                time.sleep(5)
+            check.query("part 2 check")
+            status = background_launch.host_status()
+            listed = [row for row in screens(observer) if row.get("shared")]
+            children = host_children(host_pid)
+            held = owned_assertions({host_pid, *children, *check.pids["helper"]})
+            assert live_pid(host_pid) and status and status["host_pid"] == host_pid, status
+            assert [row["id"] for row in listed] == [display_id], listed
+            assert status["display_id"] == display_id and not any(a["state"] != "free" for a in status["areas"])
+            assert not held, held
+            result["part2"] = {"idle_s": round(time.monotonic() - idle_from, 1), "host_pid": host_pid,
+                               "display_id": display_id, "host_children": sorted(children), "assertions": held}
+            # Part 3: leases one after another, then one more than the run areas together.
+            check.query("part 3")
+            screen = listed and next(row for row in screens(observer) if row.get("shared"))
+            sequential = []
+            for index in range(KEPT_SEQUENTIAL):
+                dest = output / "part3" / f"sequential-{index + 1:02}"
+                sequential.append(check.window_run(dest, f"part3-sequential-{index + 1}", log, screen))
+                if index % 4 == 3:
+                    check.query(f"part 3 after {index + 1} leases")
+            together = Shared.part3(check, log)
+            for run in sequential:
+                assert (run["host_pid"], run["display_id"], run["uuid"]) == \
+                    (host_pid, display_id, first["uuid"]), (run, first)
+            for lease in check.leases:
+                assert (lease["host_pid"], lease["display_id"], lease["uuid"]) == \
+                    (host_pid, display_id, first["uuid"]), (lease, first)
+            check_no_activation(log, list(check.pids["game"]))
+            result["part3"] = {"sequential": sequential, "together": together}
+            # Part 4: the built-in panel sleeps with no lease held, and the display is kept.
+            check.query("part 4")
+            panel = [row for row in screens(observer) if row["builtin"]]
+            if panel:
+                subprocess.run(["/usr/bin/pmset", "displaysleepnow"], check=True)
+                time.sleep(2)
+                samples = []
+                for _ in range(SLEEP_SAMPLES + 1):
+                    samples.append({"time": time.time(),
+                                    "awake": json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]})
+                    time.sleep(1)
+                assert not any(sample["awake"] for sample in samples), samples
+                status = background_launch.host_status()
+                assert status and status["host_pid"] == host_pid and status["display_id"] == display_id, status
+                assert display_id in background_launch.online_displays()
+                result["part4"] = {"applicable": True, "samples": samples, "host_pid": host_pid,
+                                   "display_id": display_id}
+            else:
+                assert screen_sharing, "no built-in panel online outside Screen Sharing"
+                result["part4"] = {"applicable": False, "reason": "Screen Sharing connected; no built-in panel online"}
+    except Unhealthy as unhealthy:
+        result.update(result="unhealthy_mac", reason=str(unhealthy))
+        (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        raise SystemExit(f"unhealthy Mac: {unhealthy}; see {output}")
+    # After part 4.
+    after_count = creation_count()
+    allowed = 0 if before["host_running"] else 1
+    assert after_count - before["creations"] <= allowed, (before["creations"], after_count, allowed)
+    status = background_launch.host_status()
+    assert status and status["host_pid"] == host_pid and status["display_id"] == display_id, status
+    ours = set().union(*(pids for kind, pids in check.pids.items() if kind != "host"))
+    assert not [pid for pid in ours if live_pid(pid)], {k: [p for p in v if live_pid(p)] for k, v in check.pids.items()}
+    # Displays other than the shared display keep their IDs and arrangement, read from the window server
+    # (the panel may be asleep, so the AppKit list is not asked to show it).
+    def others(row):
+        return {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] != display_id}
+    stacks = log.events("stack")
+    awake_rows = [row for row in stacks if display_id in row["online"]]
+    assert awake_rows, "no window-server sample with the shared display online"
+    owner = others(awake_rows[0])
+    for row in awake_rows:
+        assert all(row_bounds == owner[key] for key, row_bounds in others(row).items() if key in owner), (row, owner)
+        assert set(others(row)) <= set(owner) | set(row["online"]), (row, owner)
+    records_after = record_counts(display_records())
+    assert records_after["profiles"] == records_before["profiles"], (records_before, records_after)
+    assert records_after["uuid_mapping_entries"] == records_before["uuid_mapping_entries"], (records_before, records_after)
+    host = background_launch._host_module()
+    end_reading = host.colorsync_reading()
+    assert end_reading["value"] < host.READING_THRESHOLD, end_reading
+    result.update(after={"creations": after_count, "host": {key: status.get(key) for key in
+                                                            ("host_pid", "display_id", "uuid", "checkout", "commit")},
+                         "reading": end_reading, "counts": records_after},
+                  leases=check.leases, owner_displays=owner, pids={k: sorted(v) for k, v in check.pids.items()})
     return result
 
 
@@ -1576,10 +1760,11 @@ def awake(observer, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded", "shared"))
+                                        "bounded", "shared", "kept"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE}.get(args.arm, EVIDENCE / args.arm)
+    root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE}.get(args.arm,
+                                                                                             EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
     SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -1591,52 +1776,65 @@ def main():
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
         program = stage / "match-proof"
-        if args.arm in {"native", "displays", "lifetime", "bounded", "shared"}:
+        if args.arm in {"native", "displays", "lifetime", "bounded", "shared", "kept"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
-        if args.arm == "shared":
-            # Runs in whichever session the Mac is in. Leases hold the display awake for their lives only.
-            result = shared(output, observer, program, stage)
+        if args.arm == "kept":
+            # Never kills or stops the host and never wakes the display; part 4 lets the panel sleep.
+            result = kept(output, observer, program, stage)
             summary = {**metadata, **result, "result": "pass", "arm": args.arm}
             (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
             print(os.path.relpath(output, ROOT))
             return
-        if args.arm == "bounded":
-            # Runs in whichever session the Mac is in, and neither wakes nor holds the display.
-            result = bounded(output, observer, program)
-            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
-            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
-            print(os.path.relpath(output, ROOT))
-            return
-        with awake(observer, output):
-            if args.arm == "native":
-                result = native(stage, output, observer, program, next(row for row in all_screens if row["builtin"]))
-            elif args.arm == "displays":
-                display_fixture(output)
-                # Select a hardware secondary if present. A temporary display
-                # from a different proof may detach at any time, so don't borrow it.
-                current = screens(observer)
-                attached = [row for row in current if not row["temporary"]]
-                if len(attached) > 1:
-                    secondary = output / "secondary"
-                    secondary.mkdir()
-                    result = {"secondary": displays(secondary, observer, program, attached[1]["id"])}
-                else:
-                    initial = output / "initial"
-                    initial.mkdir()
-                    result = {"initial": displays(initial, observer, program, attached[0]["id"])}
-                    secondary = output / "secondary"
-                    secondary.mkdir()
-                    with background_launch.virtual_display(clean_env()) as (_, lease):
-                        result["secondary"] = displays(secondary, observer, program, lease["display_id"])
-                result["fixture"] = "fixture.log"
-            elif args.arm == "match":
-                result = match(output, observer)
-            elif args.arm == "lifetime":
-                result = lifetime(output, observer, program, next(row for row in all_screens if row["builtin"]))
-            elif args.arm == "unavailable":
-                result = unavailable(output, observer, next(row for row in all_screens if row["builtin"]))
+        with creations_bounded(args.arm, background_launch._compile_helper(stage), output) as admitted:
+            metadata["admission"] = admitted
+            run_arm(args, stage, output, observer, program, all_screens, metadata)
+
+
+def run_arm(args, stage, output, observer, program, all_screens, metadata):
+    if args.arm == "shared":
+        # Runs in whichever session the Mac is in. Leases hold the display awake for their lives only.
+        result = shared(output, observer, program, stage)
+        summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+        (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(os.path.relpath(output, ROOT))
+        return
+    if args.arm == "bounded":
+        # Runs in whichever session the Mac is in, and neither wakes nor holds the display.
+        result = bounded(output, observer, program)
+        summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+        (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(os.path.relpath(output, ROOT))
+        return
+    with awake(observer, output):
+        if args.arm == "native":
+            result = native(stage, output, observer, program, next(row for row in all_screens if row["builtin"]))
+        elif args.arm == "displays":
+            display_fixture(output)
+            # Select a hardware secondary if present. A temporary display
+            # from a different proof may detach at any time, so don't borrow it.
+            current = screens(observer)
+            attached = [row for row in current if not row["temporary"]]
+            if len(attached) > 1:
+                secondary = output / "secondary"
+                secondary.mkdir()
+                result = {"secondary": displays(secondary, observer, program, attached[1]["id"])}
             else:
-                result = launchers(stage, output, observer, next(row for row in all_screens if row["builtin"]))
+                initial = output / "initial"
+                initial.mkdir()
+                result = {"initial": displays(initial, observer, program, attached[0]["id"])}
+                secondary = output / "secondary"
+                secondary.mkdir()
+                with background_launch.virtual_display(clean_env()) as (_, lease):
+                    result["secondary"] = displays(secondary, observer, program, lease["display_id"])
+            result["fixture"] = "fixture.log"
+        elif args.arm == "match":
+            result = match(output, observer)
+        elif args.arm == "lifetime":
+            result = lifetime(output, observer, program, next(row for row in all_screens if row["builtin"]))
+        elif args.arm == "unavailable":
+            result = unavailable(output, observer, next(row for row in all_screens if row["builtin"]))
+        else:
+            result = launchers(stage, output, observer, next(row for row in all_screens if row["builtin"]))
     summary = {**metadata, **result, "result": "pass", "arm": args.arm}
     (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(os.path.relpath(output, ROOT))

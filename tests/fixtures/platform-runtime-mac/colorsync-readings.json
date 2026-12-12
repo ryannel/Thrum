@@ -1,0 +1,29 @@
+{
+ "unit": "display-profile requests per second",
+ "method": "scripts/display_host.py colorsync_reading: `log show --last 22s --info` with the predicate process == \"colorsync.displayservices\" AND eventMessage CONTAINS \"received XPC_DISPLAY_INFO_REQUEST\", counting the requests in the last 20.2 s (four 5.05 s periods). No root; changes nothing.",
+ "rule": "threshold = healthy, no creation + CREATION_BUDGET x (healthy, one creation - healthy, no creation), below overloaded (docs/plans/PLATFORM-RUNTIME-MAC/DESIGN.md, WP11)",
+ "macOS": "26.6.2",
+ "readings": [
+  {
+   "reading": "overloaded",
+   "value": 9.653,
+   "requests": 195,
+   "window_s": 20.2,
+   "measured": "2026-12-12T09:43:45+0100",
+   "boot": "1797050695.878486",
+   "creations_this_boot": "about 33 (3 before WP10, 30 by the WP10 host)",
+   "revision": "9e7c320dbaaf219c73912522d46ce61734db8ab1",
+   "note": "The wedged boot of 12 December 05:44. colorsync.displayservices at 64% of a processor and colorsyncd at 37%, serving back to back."
+  },
+  {
+   "reading": "healthy, no creation",
+   "value": null,
+   "note": "Not measured yet: taken after a restart, before the boot's first creation."
+  },
+  {
+   "reading": "healthy, one creation",
+   "value": null,
+   "note": "Not measured yet: taken in the same boot with the shared display online after one creation."
+  }
+ ]
+}
