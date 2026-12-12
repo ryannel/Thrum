@@ -1,14 +1,27 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "by": "human decision",
-    "words": "Fold in, then unpark",
-    "at": "2026-12-10T22:35:24Z",
     "verdict": "ok",
-    "hash": "07c1c6da6c0d2a25908aaa64051a364eabd7f37beb13352848d7a7284752ff34",
-    "items_owed": [
-      "WP45"
-    ]
+    "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+    "commit": "6619eb07ebe350abb5380e61748ef725a64067d0",
+    "hash": "8fb6d7c3b56b7dbcbb56c90ab8b3e1cabe5a2efa84d3389a07f05a89b08c8125",
+    "by": "review",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
+    "path": "headless",
+    "usage": {
+      "input": 69885,
+      "cached": 884945,
+      "output": 12825,
+      "cost_usd": 0.992441,
+      "turns": 1
+    },
+    "at": "2026-12-12T23:11:31Z"
   },
   "work_packages": {
     "WP1": {
@@ -6756,7 +6769,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-60.md",
       "commit": "63fa9b4ed752871a3f666c56b7faab512c3caab8",
       "hash": "07c1c6da6c0d2a25908aaa64051a364eabd7f37beb13352848d7a7284752ff34",
       "by": "review",
@@ -6776,6 +6789,16 @@
         "turns": 1
       },
       "at": "2026-12-10T22:23:00Z"
+    },
+    {
+      "by": "human decision",
+      "words": "Fold in, then unpark",
+      "at": "2026-12-10T22:35:24Z",
+      "verdict": "ok",
+      "hash": "07c1c6da6c0d2a25908aaa64051a364eabd7f37beb13352848d7a7284752ff34",
+      "items_owed": [
+        "WP45"
+      ]
     }
   ],
   "decisions": [
