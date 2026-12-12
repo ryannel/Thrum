@@ -113,7 +113,9 @@ def check_game(log, pid, *, controls=False, draw=True, settled=True, multiple=Fa
         return [row for row in rows if row["event"] == event]
     kinds = ["game"] + (["settled"] if settled else []) + (["first_submission"] if draw else [])
     assert all(events(kind) for kind in kinds), rows
-    assert not any(row["active"] or row["key"] or row["event"] == "became_key" or row["policy"] != 1
+    # The game runs as an accessory app (policy 1). AppKit can report prohibited (2) for a moment; neither
+    # can activate or take focus. Only a regular app (0) could.
+    assert not any(row["active"] or row["key"] or row["event"] == "became_key" or row["policy"] not in (1, 2)
                    for row in rows), rows
     assert all(row["ordered"] and row["level"] == 0 for row in events("game")), rows
     panels = events("controls")
