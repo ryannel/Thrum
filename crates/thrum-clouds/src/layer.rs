@@ -15,6 +15,7 @@ use thrum_render::{
 #[cfg(test)]
 pub(crate) mod diagnostic;
 pub(crate) mod light;
+pub(crate) mod light_cache;
 mod overlay;
 pub(crate) mod prepare;
 #[cfg(not(target_arch = "wasm32"))]
@@ -157,6 +158,13 @@ pub(crate) struct Layer {
     detail_noise: Noise,
     trace: wgpu::ComputePipeline,
     trace_sparse: Option<[wgpu::ComputePipeline; 2]>,
+    /// The local light cache's fill, sharing the trace's bindings.
+    fill_light: Option<wgpu::ComputePipeline>,
+    light_cache: light_cache::LightCache,
+    local_light: light_cache::LocalLight,
+    /// Weather seconds before the cache refreshes unchanged light.
+    local_light_age: f64,
+    light_record: light_cache::LightRecord,
     compose: wgpu::RenderPipeline,
     field_pipeline: wgpu::RenderPipeline,
     field_overlay: crate::FieldOverlay,
@@ -585,6 +593,9 @@ impl Layer {
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
+        if self.fill_light.is_some() {
+            self.upload_light(weather, state, frame, inverse_raster, travel, reset);
+        }
         if let Some(rejected) = self.temporal.rejected() {
             self.queue.write_buffer(rejected, 0, &[0; 4]);
         }
@@ -593,6 +604,54 @@ impl Layer {
             overlay.upload(&self.queue, frame, environment, reset);
         }
         Ok(())
+    }
+
+    /// Schedule the local light cache's fill for this frame and write its header.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "extinction is a small shader coefficient"
+    )]
+    fn upload_light(
+        &mut self,
+        weather: &WeatherMap,
+        state: &State,
+        frame: &ContributionFrame,
+        inverse_raster: Mat4,
+        travel: [f64; 2],
+        reset: bool,
+    ) {
+        let Some(environment) = frame.environment else {
+            return;
+        };
+        let (_, kind) = weather.density_data(state);
+        let (fine, coarse) = weather.volume.light_levels();
+        let volume_anchor = weather.volume.anchor;
+        let camera = [
+            f64::from(frame.camera[0]) - travel[0] - volume_anchor[0],
+            f64::from(frame.camera[2]) - travel[1] - volume_anchor[1],
+        ];
+        self.light_cache.set_selection(self.local_light);
+        self.light_cache.upload(
+            &self.queue,
+            &light_cache::Frame {
+                tick: frame.time.tick,
+                weather_time: state.time(),
+                newest_key: weather
+                    .volume
+                    .published_keys()
+                    .map_or(0, |(_, keys)| keys.stamps[1].tick),
+                path: environment.true_sun.toward_sun,
+                extinction: kind.extinction() as f32,
+                pixel_angle: pixel_angle(inverse_raster, frame.camera, self.active_extent()[1]),
+                camera,
+                anchor: volume_anchor,
+                reset,
+                capture: frame.time.capture,
+                age: self.local_light_age,
+                fine: &fine,
+                coarse: coarse.as_ref(),
+            },
+        );
     }
 
     pub(crate) fn invalidate_ground(&mut self) {
@@ -651,6 +710,9 @@ impl Layer {
             pass.set_bind_group(3, &shapes.group, &[]);
         } else if let Some(land) = self.temporal.land_group() {
             pass.set_bind_group(3, land, &[]);
+        }
+        if let Some(fill) = &self.fill_light {
+            self.light_cache.encode(pass, fill);
         }
         let [width, height] = self.active_extent();
         if self.stops == Stops::SparseSky
@@ -751,6 +813,9 @@ impl Layer {
                 self.lighting.ambient.size(),
             ),
         ];
+        if self.fill_light.is_some() {
+            resources.push(("cloud local light cache".into(), self.light_cache.bytes()));
+        }
         if let Some(overlay) = &self.overlay {
             resources.push((
                 "cloud sky overlay".into(),
@@ -788,6 +853,24 @@ impl Layer {
     pub(crate) fn invalidate(&mut self) {
         self.temporal.clock.invalidate();
         self.committed = None;
+    }
+
+    /// Select where lit valley samples take their local light.
+    pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64) {
+        self.local_light = light;
+        self.local_light_age = age;
+    }
+
+    /// The selection word the recording wrote for the trace: 0 the local
+    /// light cache, 1 the taps.
+    #[cfg(test)]
+    pub(crate) fn light_word(&self) -> u32 {
+        u32::from(!self.light_cache.cached())
+    }
+
+    /// The local light cache's selection, fill, size and fallbacks so far.
+    pub(crate) fn light_record(&self) -> Option<light_cache::LightRecord> {
+        self.fill_light.is_some().then_some(self.light_record)
     }
 
     pub(crate) fn set_overlay_cadence(&mut self, slices: u32) {
@@ -912,4 +995,17 @@ pub(crate) fn sun_source(group: u32) -> String {
         include_str!("layer/sun.wgsl"),
         include_str!("layer/sun_windows.wgsl"),
     )
+}
+
+/// The angle one raster row spans at the view's centre, for the local light
+/// cache's fill footprint.
+#[expect(clippy::cast_precision_loss, reason = "raster rows are small")]
+fn pixel_angle(inverse_raster: Mat4, camera: [f32; 3], rows: u32) -> f32 {
+    let camera = Vec3::from_array(camera);
+    let ray = |v: f32| {
+        let clip = inverse_raster * glam::Vec4::new(0.0, 1.0 - 2.0 * v, 0.0, 1.0);
+        (clip.truncate() / clip.w - camera).normalize_or_zero()
+    };
+    let rows = rows.max(1) as f32;
+    (ray(0.5 + 1.0 / rows) - ray(0.5)).length().max(1.0 / rows)
 }

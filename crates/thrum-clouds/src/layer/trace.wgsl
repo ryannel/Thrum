@@ -363,8 +363,24 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                     let refine_light = smoothstep(0.012, 0.08, transmission);
                     var sun_depths=vec2(0.0);
                     var diffuse=vec3(0.0,0.0,1.0);
+                    // The valley's local light comes from the local light cache:
+                    // one read at each cache level the sample blends. The tap
+                    // path remains as the `cloud local light` knob's diagnostic.
+                    let low_source = valley_plume && (daylight < 1.0 || !sunlit) && low_sun_env > 0.0;
+                    let cached = valley_plume && cloud_light_cache_selected();
+                    var cache = cloud_light_cache_none();
+                    if cached && ((sunlit && daylight < 1.0) || low_source || (daylight > 0.0 && sunlit)) {
+                        cache = cloud_light_cache_read(point, at);
+                    }
+                    // Where daylight and low Sun blend, the daylight light
+                    // reuses the low-Sun path's Sun depth: one Sun-path read.
+                    var shared_sun = -1.0;
                     if sunlit && daylight < 1.0 {
-                        if valley_plume {
+                        if cached {
+                            sun_depths = cloud_valley_low_cached(world, point, cache, at, twilight, refine_light);
+                            shared_sun = sun_depths.x;
+                            diffuse = vec3(sun_depths, 1.0);
+                        } else if valley_plume {
                             sun_depths = cloud_valley_low_sun(point, world, material_footprint, at, twilight, refine_light);
                             diffuse = vec3(sun_depths, 1.0);
                         } else if sparse && cloud.light_samples == 0u {
@@ -408,10 +424,16 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                         low_solar *= mix(1.0, exp(-shelter) * (1.0 - 0.24 * exposed_fringe), twilight);
                     }
                     var source = vec3(0.0);
-                    if valley_plume && (daylight < 1.0 || !sunlit) && low_sun_env > 0.0 {
+                    if low_source {
+                        var low_light = CloudLowLight(0.0, vec3(0.0), 0.0);
+                        if cached {
+                            low_light = cloud_valley_low_cached_light(cache, at, transmission);
+                        } else {
+                            low_light = cloud_valley_low_taps(point, material_footprint, at, transmission, twilight);
+                        }
                         source = cloud_valley_low_source(
-                            point, material_footprint, at, transmission, solar, phase,
-                            upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight,
+                            point, low_light, solar, phase,
+                            upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
                             horizon_light, ray_sky,
                         );
                     } else if daylight < 1.0 || !sunlit {
@@ -437,8 +459,13 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                         }
                     }
                     if daylight > 0.0 && sunlit {
-                        let heaped_source = cloud_daylight_source(point, world, material_footprint,
-                            at, transmission, solar, phase, upper_sigma, fog_depth);
+                        var day_light = CloudDaylightLight(0.0, 0.0, vec3(0.0));
+                        if cached {
+                            day_light = cloud_daylight_cached(world, cache, at, transmission, shared_sun);
+                        } else {
+                            day_light = cloud_daylight_taps(point, world, material_footprint, at, transmission);
+                        }
+                        let heaped_source = cloud_daylight_source(day_light, solar, phase, upper_sigma, fog_depth);
                         source = mix(source, heaped_source, daylight);
                     }
                     radiance += detailed_sigma * source;

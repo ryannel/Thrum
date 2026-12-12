@@ -1852,6 +1852,22 @@ impl BrowserGame {
             .map_err(js_error)
     }
 
+    /// Stage the local light selection for the cloud inspection: 0 the cache,
+    /// 1 the taps, 2 alternating.
+    /// # Errors
+    /// Refuses a sky without the local light cache or an unknown selection.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_local_light(&mut self, value: u32) -> Result<(), JsValue> {
+        let shell = &mut self.page.shell;
+        let knob = shell
+            .host()
+            .quality_knobs()
+            .into_iter()
+            .find(|knob| knob.name.ends_with("cloud local light"))
+            .ok_or_else(|| js_error("cloud local light is unavailable"))?;
+        shell.set_quality_knob(&knob.name, value).map_err(js_error)
+    }
+
     /// Cloud GPU resource residency breakdown in bytes for a submitted capture.
     #[cfg(feature = "proving")]
     pub fn cloud_capture_resource_bytes(&self) -> Option<String> {

@@ -116,6 +116,8 @@ pub fn apply_cloud_quality(host: &mut Host) -> Result<(), CloudQualityError> {
         ("THRUM_CLOUD_LIGHT_SAMPLES", "cloud local light samples"),
         // 0 coarse levels, 1 the formation-walk diagnostic, 2 alternating.
         ("THRUM_CLOUD_HEAPED_READER", "cloud heaped density reader"),
+        // 0 the local light cache, 1 the taps, 2 alternating every 120 ticks.
+        ("THRUM_CLOUD_LOCAL_LIGHT", "cloud local light"),
         // 1 switches one cloud source off at a time, 60 ticks each (diagnostic).
         ("THRUM_CLOUD_COST_ATTRIBUTION", "cloud cost attribution"),
     ] {

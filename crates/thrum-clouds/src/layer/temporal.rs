@@ -430,6 +430,11 @@ impl Layer {
         if let Some(sample) = self.pending.take() {
             self.committed = Some(sample);
             self.ordinal = self.ordinal.wrapping_add(1);
+            if self.fill_light.is_some() {
+                self.light_cache.record_into(&mut self.light_record);
+                self.light_cache
+                    .submitted(self.ordinal, &mut self.light_record);
+            }
         }
         self.temporal.clock.submitted();
     }

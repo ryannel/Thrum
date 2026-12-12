@@ -385,6 +385,34 @@ pub(crate) fn heaped_report(input: &thrum_clouds::WeatherInput) -> Option<serde_
             "largest_storage_binding": coarse.largest_binding,
             "storage_binding_limit": coarse.binding_limit,
         })),
+        "local_light": light_report(input),
+    }))
+}
+
+/// The local light selection, fill, size and fallbacks for a run record.
+fn light_report(input: &thrum_clouds::WeatherInput) -> Option<serde_json::Value> {
+    let light = input.light_record()?;
+    #[expect(clippy::cast_precision_loss, reason = "record means")]
+    let fill_mean = if light.cache_frames == 0 {
+        0.0
+    } else {
+        light.nodes_filled as f64 / light.cache_frames as f64
+    };
+    Some(serde_json::json!({
+        "selection": if light.cached { "cache" } else { "taps" },
+        "cache_frames": light.cache_frames,
+        "tap_frames": light.tap_frames,
+        "nodes_filled_mean": fill_mean,
+        "nodes_filled_peak": light.nodes_filled_peak,
+        "nodes": light.nodes,
+        "bytes": light.bytes,
+        "storage_binding_limit": light.binding_limit,
+        "fallback_samples": light.fallback_samples,
+        "last_fallback_frame": light.last_fallback_frame,
+        "deck_samples": light.deck_samples,
+        "last_deck_frame": light.last_deck_frame,
+        "fine_filling": light.fine_filling,
+        "bricks_waiting": light.bricks_waiting,
     }))
 }
 

@@ -181,6 +181,18 @@ impl Layer {
         ];
         let use_textures = weather.volume.use_textures();
         trace_entries.extend(crate::WeatherVolume::read_layout(20, 21, 22, use_textures));
+        trace_entries.push(binding::storage(23, wgpu::ShaderStages::COMPUTE, false, 0));
+        let light_cache = {
+            let (fine, coarse) = weather.volume.light_levels();
+            super::light_cache::LightCache::new(
+                device,
+                surface.queue,
+                &fine,
+                coarse
+                    .map(|bricks| bricks.slots)
+                    .filter(|_| stops == Stops::SparseSky),
+            )
+        };
         if ground.is_some() {
             trace_entries.extend(GroundField::layout(FIRST));
             trace_entries.extend(LightTable::layout());
@@ -234,6 +246,10 @@ impl Layer {
             },
         ]);
         entries.extend(weather.volume.read_entries(20, 21, 22));
+        entries.push(wgpu::BindGroupEntry {
+            binding: 23,
+            resource: light_cache.buffer.as_entire_binding(),
+        });
         if let Some((field, phases, band, _)) = ground {
             entries.extend(field.entries(FIRST));
             entries.extend(phases.entries(band));
@@ -277,7 +293,7 @@ impl Layer {
                 use_textures,
             )
         });
-        let (trace, trace_sparse) =
+        let (trace, trace_sparse, fill_light) =
             trace_pipelines(device, &source, &pipeline_layout, stops == Stops::SparseSky);
         let (field_layout, field_group) = field_bindings(
             device,
@@ -337,6 +353,17 @@ impl Layer {
                 detail_noise,
                 trace,
                 trace_sparse,
+                fill_light,
+                light_cache: {
+                    let mut cache = light_cache;
+                    if let Some(layer) = accepted {
+                        cache.set_selection(layer.local_light);
+                    }
+                    cache
+                },
+                local_light: accepted.map_or_else(Default::default, |layer| layer.local_light),
+                local_light_age: accepted.map_or(4.0, |layer| layer.local_light_age),
+                light_record: super::light_cache::LightRecord::default(),
                 compose,
                 field_pipeline,
                 field_overlay: crate::FieldOverlay::Off,
@@ -364,7 +391,11 @@ fn trace_pipelines(
     source: &str,
     pipeline_layout: &wgpu::PipelineLayout,
     sparse_stops: bool,
-) -> (wgpu::ComputePipeline, Option<[wgpu::ComputePipeline; 2]>) {
+) -> (
+    wgpu::ComputePipeline,
+    Option<[wgpu::ComputePipeline; 2]>,
+    Option<wgpu::ComputePipeline>,
+) {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(TRACE),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -386,7 +417,8 @@ fn trace_pipelines(
             make("cloud trace surface", "trace_surface"),
         ]
     });
-    (trace, sparse)
+    let fill = sparse_stops.then(|| make("cloud local light cache", "fill_light_cache"));
+    (trace, sparse, fill)
 }
 
 const TRACE_SHADER: &str = concat!(
@@ -394,6 +426,7 @@ const TRACE_SHADER: &str = concat!(
     include_str!("billow.wgsl"),
     "@group(1) @binding(0) var scene_depth:texture_depth_2d;\n",
     include_str!("trace_library.wgsl"),
+    include_str!("light_cache.wgsl"),
     include_str!("stop_pixels.wgsl"),
     include_str!("trace_stops.wgsl"),
     include_str!("trace.wgsl"),

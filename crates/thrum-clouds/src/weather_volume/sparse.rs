@@ -37,6 +37,20 @@ pub struct CoarseLevel {
     pub side: u32,
 }
 
+/// The resident bricks the local light cache follows.
+pub(crate) struct LightBricks<'a> {
+    pub slots: u32,
+    pub levels: Vec<LightBrickLevel<'a>>,
+}
+
+/// One coarse level's window and page entries: empty, a slot plus one, or missing.
+pub(crate) struct LightBrickLevel<'a> {
+    pub voxel: [f64; 2],
+    pub side: u32,
+    pub origin: [i32; 2],
+    pub entries: &'a [u32],
+}
+
 /// Residency and fill counts of the sparse coarse levels.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CoarseRecord {
@@ -823,6 +837,27 @@ impl Sparse {
             pool_bytes: bytes * if textures { 2 } else { 1 },
             largest_binding: 0,
             binding_limit: 0,
+        }
+    }
+
+    /// The recording's resident bricks, for the local light cache: each
+    /// level's voxel, brick side, layers, window origin in bricks and page
+    /// entries, and the pool's slot count.
+    pub(super) fn light_bricks(&self) -> LightBricks<'_> {
+        let state = self.state();
+        LightBricks {
+            slots: self.pool.slots,
+            levels: state
+                .levels
+                .iter()
+                .zip(&self.levels)
+                .map(|(state, level)| LightBrickLevel {
+                    voxel: level.voxel,
+                    side: level.side,
+                    origin: state.origin,
+                    entries: &state.entries,
+                })
+                .collect(),
         }
     }
 

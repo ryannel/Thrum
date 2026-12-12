@@ -132,6 +132,7 @@ pub struct HeapedRecord {
 #[derive(Default)]
 struct Mailbox {
     heaped: HeapedRecord,
+    light: Option<crate::LightRecord>,
     field_overlay: crate::FieldOverlay,
     ground: Option<(wgpu::Texture, wgpu::Buffer)>,
     condensate: Option<crate::GroundProducts>,
@@ -188,6 +189,10 @@ impl WeatherInput {
     /// Distant heaped density reader, fill and residency over submitted frames.
     pub fn heaped_record(&self) -> Option<HeapedRecord> {
         self.0.lock().ok().map(|mailbox| mailbox.heaped)
+    }
+    /// The local light cache's selection, fill, size and fallbacks over submitted frames.
+    pub fn light_record(&self) -> Option<crate::LightRecord> {
+        self.0.lock().ok()?.light
     }
     /// Placement and lease outcomes observed by the latest submitted frame.
     pub fn shapes_report(&self) -> Option<ShapesReport> {
@@ -463,6 +468,7 @@ impl SceneContribution for Shade {
             // A knob that invalidates nothing, such as the heaped reader
             // selection, still takes effect from the next recording.
             self.apply_reader();
+            self.apply_local_light();
         } else {
             self.apply_quality();
         }
@@ -856,6 +862,9 @@ impl SceneContribution for Shade {
             if let Some(sky) = &mut gpu.sky {
                 sky.submitted();
                 sky.overlay_submitted();
+                if let Ok(mut input) = self.input.0.lock() {
+                    input.light = sky.light_record();
+                }
             }
             let shapes_report = gpu.shapes.as_mut().map(|shapes| {
                 let mut report = shapes.submitted(history_advanced);

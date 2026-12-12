@@ -11,6 +11,7 @@ mod weather;
 mod weather_volume;
 
 pub use ground::{GroundConfig, GroundField, GroundProducts};
+pub use layer::light_cache::{LightRecord, LocalLight};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]
 pub use shade::{CloudSubmission, HeapedRecord, VolumeSubmission};
@@ -45,6 +46,7 @@ pub fn form_digest() -> &'static str {
             include_str!("weather_volume/far.rs"),
             include_str!("layer/trace.wgsl"),
             include_str!("layer/trace_library.wgsl"),
+            include_str!("layer/light_cache.wgsl"),
             include_str!("layer/source_light.wgsl"),
             include_str!("layer/sun.wgsl"),
             include_str!("layer/sun_windows.wgsl"),

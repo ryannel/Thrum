@@ -11,6 +11,7 @@ use crate::{Error, RowStamp, weather::resolve_type};
 use atlas::Atlas;
 use keys::KEY_COUNT;
 use schedule::{Published, Recording, Schedule};
+pub(crate) use sparse::LightBricks;
 pub use sparse::{CoarseLevel, CoarseRecord};
 use thrum_cloud_model::{Field, HeapedForm, Profile, State, Type};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
@@ -89,6 +90,17 @@ pub struct WeatherVolumeProfile {
     pub coarse: Vec<CoarseLevel>,
     /// Bricks the coarse levels' pool holds.
     pub coarse_slots: u32,
+}
+
+/// A fine level as the local light cache sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct FineLight {
+    /// Columns along each side of the level's window.
+    pub size: u32,
+    /// Heights in each column.
+    pub heights: u32,
+    /// The window's origin in columns.
+    pub origin: [i32; 2],
 }
 
 /// How readers take heaped density outside the fine levels.
@@ -1005,6 +1017,26 @@ impl WeatherVolume {
             .iter()
             .flat_map(|level| [&level.job_buffer, &level.geometry_buffer])
             .chain(self.sparse.iter().flat_map(sparse::Sparse::buffers))
+    }
+
+    /// The levels the local light cache follows in this recording: each fine
+    /// level's column count, height count and window origin in columns, then
+    /// the coarse levels' resident bricks.
+    pub(crate) fn light_levels(&self) -> (Vec<FineLight>, Option<LightBricks<'_>>) {
+        let fine = self
+            .levels
+            .iter()
+            .map(|level| FineLight {
+                size: self.profile.size,
+                heights: level.blocks * 4,
+                origin: if self.prepared {
+                    level.pending_origin
+                } else {
+                    level.origin
+                },
+            })
+            .collect();
+        (fine, self.sparse.as_ref().map(sparse::Sparse::light_bricks))
     }
 
     /// Residency, slots, fills and pool bytes of the sparse coarse levels.

@@ -57,14 +57,15 @@ fn observe() {
                 sun_depths = cloud_valley_low_sun(point, world, material_footprint, at, twilight, refine_light);
                 if daylight < 1.0 || !any(solar > vec3(0.0)) {
                     source = cloud_valley_low_source(
-                        point, material_footprint, at, transmission, solar, phase,
-                        sigma, sun_depths.x, column.yz, sun_alignment, twilight,
+                        point, cloud_valley_low_taps(point, material_footprint, at, transmission, twilight),
+                        solar, phase, sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
                         horizon_light, ray_sky,
                     );
                 }
                 if daylight > 0.0 && any(solar > vec3(0.0)) {
-                    let heaped = cloud_daylight_source(point, world, material_footprint,
-                        at, transmission, solar, phase, sigma, 0.0);
+                    let heaped = cloud_daylight_source(
+                        cloud_daylight_taps(point, world, material_footprint, at, transmission),
+                        solar, phase, sigma, 0.0);
                     source = mix(source, heaped, daylight);
                 }
             } else {

@@ -11,6 +11,9 @@ pub(super) const REFRESH: &str = "cloud refresh exponent";
 pub(super) const LIGHT: &str = "cloud local light samples";
 pub(super) const READER: &str = "cloud heaped density reader";
 pub(super) const ATTRIBUTION: &str = "cloud cost attribution";
+pub(super) const LOCAL_LIGHT: &str = "cloud local light";
+/// Weather seconds before the local light cache refreshes unchanged light.
+pub(super) const LOCAL_LIGHT_AGE: &str = "cloud local light age";
 /// Ticks each reader holds when the diagnostic selection alternates them.
 const ALTERNATE_TICKS: u64 = 120;
 const SCALE: &str = "cloud layer scale";
@@ -59,6 +62,28 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
             QualityInvalidation::None,
         )
     });
+    // The tap path is the local light cache's diagnostic selection, never a
+    // governor step.
+    let local_light = coarse_levels.then(|| {
+        knob(
+            LOCAL_LIGHT,
+            "Valley local light: 0 the local light cache, 1 the local light taps, 2 alternating every 120 ticks",
+            0,
+            0..=2,
+            QualityInvalidation::None,
+        )
+    });
+    // The refresh age trades the fill's steady cost against how long light
+    // may lag a sky that changes without a new key; a governor step.
+    let local_light_age = coarse_levels.then(|| {
+        knob(
+            LOCAL_LIGHT_AGE,
+            "Weather seconds before the local light cache refreshes unchanged light",
+            4,
+            1..=16,
+            QualityInvalidation::None,
+        )
+    });
     // The in-run cost attribution is a diagnostic too (`attribution.rs`).
     let attribution = coarse_levels.then(|| {
         knob(
@@ -73,6 +98,8 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
         std::iter::once(age(WEATHER))
             .chain(SUN.map(age))
             .chain(reader)
+            .chain(local_light)
+            .chain(local_light_age)
             .chain(attribution)
             .collect(),
     )
@@ -206,8 +233,33 @@ impl Shade {
         });
     }
 
+    /// Select the valley's local light and its refresh age from their knobs.
+    pub(super) fn apply_local_light(&mut self) {
+        let value = |name| {
+            self.quality
+                .knobs()
+                .iter()
+                .find(|knob| knob.name == name)
+                .map(|knob| knob.value)
+        };
+        let (selection, age) = (value(LOCAL_LIGHT), value(LOCAL_LIGHT_AGE));
+        if let Some(layer) = self.gpu.as_mut().and_then(|gpu| gpu.sky.as_mut()) {
+            layer.set_local_light(
+                match selection {
+                    None | Some(0) => crate::LocalLight::Cache,
+                    Some(1) => crate::LocalLight::Taps,
+                    Some(_) => {
+                        crate::LocalLight::Alternate(crate::layer::light_cache::ALTERNATE_TICKS)
+                    }
+                },
+                f64::from(age.unwrap_or(4)),
+            );
+        }
+    }
+
     pub(super) fn apply_quality(&mut self) {
         self.apply_reader();
+        self.apply_local_light();
         let Some(gpu) = &mut self.gpu else {
             return;
         };

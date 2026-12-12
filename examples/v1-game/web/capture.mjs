@@ -795,6 +795,7 @@ async function captureCloudView(view, extent) {
   if (view.refresh_stride !== undefined) {
     game.cloud_capture_refresh_stride(view.refresh_stride);
   }
+  if (view.local_light !== undefined) game.cloud_capture_local_light(view.local_light);
   record.cloud_settings = JSON.parse(game.cloud_capture_settings() ?? 'null');
   record.cloud_resource_bytes = JSON.parse(game.cloud_capture_resource_bytes() ?? 'null');
   record.held_warmup_submissions = Number(game.presented() - warmupStart);
@@ -976,6 +977,7 @@ async function captureCloudView(view, extent) {
   record.renderer_omissions = game.submitted_capture_omissions();
   record.end_ms = performance.now();
   record.final_report = JSON.parse(game.route_report(0));
+  if (query.has('cloud-view')) record.final_cloud_settings = JSON.parse(game.cloud_capture_settings() ?? 'null');
   if (scene === 'vegetation') record.vegetation = JSON.parse(game.vegetation_report());
   if ((mode === 'fixed' ? record.images.length !== 1 : record.images.length < 2)
       || record.renderer_omissions || record.export_omissions || exportError) {
