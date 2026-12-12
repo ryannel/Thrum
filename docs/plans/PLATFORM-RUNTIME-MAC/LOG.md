@@ -331,17 +331,9 @@ loss after the present call. Times are relative to the measured arm's start.
   (design and WP9.3's ask), a `virtual-display lease` glossary entry, and the plan's repeated measurement
   guidance removed. Not taken: a moved site run with the panel asleep.
 
-- 2026-12-12 WP9 builder. Leases are bounded by the helper: the launcher's pipe, a 30-minute limit and a watch on
-  the launching run's ancestors (pid and start time, through `sysctl` so root-owned ancestors such as `login` are
-  read). Verified: the WP9.1 and WP9.3 tests pass; the four-arm bounded check passed in the local session with
-  every forced end inside a second. The sleep measurement keeps the assertion. Without it, once the built-in panel
-  slept the session read as locked, the leased window was occluded and submitted no frame in either arm (control
-  253 under load). Those arms' displays also stayed listed after their helpers exited until the panel next woke.
-  So no lease may name a limit above 30 minutes, which supersedes WP9.1's "two hours carried as given".
-  Ten lease sites moved their builds ahead of the lease and each ran once after the change. Two of them fail
-  identically on the base `970accc6a`, so the failures predate WP9 and belong to GAME-SDK:
-  `sdk_crowd_match.py windowed` times out on the second Mac's late join, and `sdk_publish_ready.py mac-metal`
-  fails in `cargo package` with no matching package `thrum-engine`. Probably true, not verified: `thrum run`
-  and MCP's start still compile the game inside their lease, and MESH-SHADING WP3.2 and GAME-SDK WP5.11 have
-  window-free proofs that could run off-screen; the site record notes both for their planners.
-  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/)
+- 2026-12-12 WP9 builder. The helper now ends every lease at the launcher's exit, a 30-minute limit or the
+  launching run's end. The sleep measurement keeps the assertion: without it a leased window submitted no frame
+  once the panel slept, so no lease may exceed 30 minutes, superseding WP9.1's two hours. Two narrowed sites fail
+  identically on base `970accc6a`, a GAME-SDK matter: `sdk_crowd_match.py windowed` (late join times out) and
+  `sdk_publish_ready.py mac-metal` (`cargo package`).
+  [Evidence and findings](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
