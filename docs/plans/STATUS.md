@@ -498,7 +498,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3): Not Started · [plan](NAVIGATION/PLAN.md)
 - Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome (NPC WP3): In Progress · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP3-review.md)
 - An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing (ANIMATION WP8): In Progress · [plan](ANIMATION/PLAN.md) · [latest review](../../.orchestrate/evidence/ANIMATION/WP8-review.md)
-- PARTICLES's design: Design Ready for Review · [design](PARTICLES/DESIGN.md) · [plan](PARTICLES/PLAN.md)
+- A fountain throws lit drops and mist that arc, drift with the wind and fall back, on the Mac and in Chrome, and the picture holds still when time is held (PARTICLES WP1): Not Started · [plan](PARTICLES/PLAN.md)
 
 ### Recently done
 
@@ -635,4 +635,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP3 of 7 · Not Started |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP3 of 12 · In Progress |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP8 of 10 · In Progress |
-| 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | Design Ready for Review |
+| 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Not Started |
