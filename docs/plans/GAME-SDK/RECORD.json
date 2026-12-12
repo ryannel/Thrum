@@ -5,7 +5,10 @@
     "words": "Fold in, then unpark",
     "at": "2026-12-10T22:35:24Z",
     "verdict": "ok",
-    "hash": "07c1c6da6c0d2a25908aaa64051a364eabd7f37beb13352848d7a7284752ff34"
+    "hash": "07c1c6da6c0d2a25908aaa64051a364eabd7f37beb13352848d7a7284752ff34",
+    "items_owed": [
+      "WP45"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4954,6 +4957,15 @@
         "checked": "44d012cd7d5d0cacbb2de78f0fd56f5aec7bf723",
         "at": "2026-12-10T13:51:50Z"
       }
+    },
+    "WP45": {
+      "definitions": "4b7958031c0c1fd0e47cb5cdedd0890b3e4f973a728c39aa99d535d123ef7279",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "PLATFORM-RUNTIME-MAC WP9 is blocked on GAME-SDK: `thrum run` recompiles proc-macro2 on every run, so the second of two r",
+        "at": "2026-12-12T23:07:54Z"
+      }
     }
   },
   "tasks": [
@@ -5185,11 +5197,15 @@
     {
       "task": "The main-branch check long-tests fails since commit 44775c8737ca (GAME-SDK WP31: ignore unauthoritative guest in-game panel edits and cap host actions per tick). The test thrum-engine game::multiplayer::tests::dev_authority::host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_shared_edit (features multiplayer,dev) fails deterministically in 0.03-0.06 s on both attempts at load 41 and 66, so it is not load. Record: .git/orchestrate/main-checks/long-tests/runs/1796852528672-3c8efc12d10b.json. Decide whether the code or the test is wrong, and plan the smallest fix before the first unfinished work package in GAME-SDK.",
       "at": "2026-12-10T12:56:24Z"
+    },
+    {
+      "task": "PLATFORM-RUNTIME-MAC WP9 is blocked on GAME-SDK: `thrum run` recompiles proc-macro2 on every run, so the second of two runs in a row is not a no-op. WP9's handoff (.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md) has the evidence. Add the work package that makes a repeat `thrum run` compile nothing, and make WP9 depend on it. GATE-TIME's efficiency work packages wait on WP9, so this is on the critical path.\n\nA planner limited to GAME-SDK stopped. The end of its report:\nuilt.\n\n**What the whole-project planner must still do**\n- Add `\"depends_on\": [\"GAME-SDK:WP45\"]` to PLATFORM-RUNTIME-MAC WP9 in `docs/plans/PLATFORM-RUNTIME-MAC/DONE.json`. No item statement or proof changes.\n- Carry the four GAME-SDK files above as written.\n\n**Other faults noticed, not fixed**\n- GAME-SDK's `PLAN.md` still shows WP43, WP42 and WP18 with builder notes and no `: done`, though the done-when file has them Done.\n- WP9's handoff leaves a planner question open in PLATFORM-RUNTIME-MAC: whether the hot-reload rebuilds inside the `sdk_outside_game` and `sdk_tools_page` leases are an agreed exception to WP9.3.\n- The handoff notes `thrum` has no build-only command, so WP9 pre-builds by killing `thrum run` when its build ends.\n\n**For the lead to check**\n- Assumptions: none added to `Open for the user`. Two readings I chose in the design:\n  - \"Compiles nothing\" means Cargo's own account of units that are not fresh.\n  - The check's two dependency-free helper programs, which the tool compiles directly with `rustc`, are outside the claim.\n- Decisions left for the user, names proposed, references chosen: none.\n- WP45 is new, so it waits for a design review before a builder starts, and WP9 and GATE-TIME's efficiency work wait behind it.\n\nBLOCKED: needs PLATFORM-RUNTIME-MAC's files \u2014 add `GAME-SDK:WP45` to WP9's `depends_on` in `docs/plans/PLATFORM-RUNTIME-MAC/DONE.json`; the GAME-SDK side (WP45 in `DONE.json`, `PLAN.md`, `DESIGN.md`, `LOG.md`) is written and can be reused as is. What it wrote is kept in the latest stash, 'planner: PLATFORM-RUNTIME-MAC WP9 is blocked on GAME-SDK: `thrum run`'; reuse what holds up.",
+      "at": "2026-12-12T23:07:54Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T12:56:24Z"
+    "at": "2026-12-12T23:07:54Z"
   },
   "design_history": [
     {

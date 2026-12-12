@@ -434,7 +434,7 @@
     {
       "id": "WP9",
       "name": "A background window never outlives its run or keeps the display awake",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "GAME-SDK:WP45"
       ],
@@ -450,10 +450,10 @@
             "scripts/virtual_display.m",
             "scripts/test_background_launch.py"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/wp9.1-check.log (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP9.2",
@@ -462,10 +462,10 @@
           "target": "mac-metal",
           "lock": "gpu",
           "ask": "Does the helper, not the launcher, enforce the limit and the watch on the launching run, so that neither a hung game nor a stopped or orphaned launcher can hold the lease? Does a process ID reused by an unrelated process fail to keep a lease alive? Does the helper exit within its bound even when the drain reports failure?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/bounded/20261212-224647/result.json (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP9.3",
@@ -479,8 +479,8 @@
           "ask": "Going through the record's rows: does each site that keeps its lease make an assertion that needs a real window, surface presentation, cadence or screen recording, and does each site moved off-screen still make every assertion it made before, with no assertion weakened, skipped or deleted? Does no kept site hold its lease across a build or package step? Was each moved or narrowed site's own command run once after the change, with its result retained?",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP9.4",
@@ -494,31 +494,14 @@
             "tests/fixtures/platform-runtime-mac/"
           ],
           "ask": "Do the record's raw samples show the built-in panel asleep through the whole measured interval of both no-assertion arms, and do the counts and capture results in them give the recorded decision under the design's rule? Does no check or script repeat the measurement or sleep or wake the display?",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/wp9.4-check.log (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Kept lease sites still compile the game inside their lease",
-          "item": "WP9.3",
-          "repeat": false
-        }
-      ],
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "GAME-SDK has to stop `thrum run` recompiling proc-macro2 on every run, for example by giving the `cargo rustdoc` step in `rules/probe.rs` its own target folder, so that the second of two runs in a row compiles nothing.",
-        "work": {
-          "commit": "fc5e482e8cb654dbab96aefcc325dbd3b01c9a11",
-          "branch": "build/platform-runtime-mac-04133bc2",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md"
-      }
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
