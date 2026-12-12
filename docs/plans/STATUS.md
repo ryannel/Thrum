@@ -489,7 +489,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- PLATFORM-RUNTIME-MAC WP11 A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge: Blocked: Needs Context: the Mac needs a restart; this boot is overloaded and the load gate refuses, and a restart lets the next builder take the healthy readings and run WP11.2 and WP11.3. The lead finds the missing fact, or asks you for it
+- A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge (PLATFORM-RUNTIME-MAC WP11): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): Not Started · [plan](WATERS/PLAN.md)
 - Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46): Not Started · [plan](CLOUDS/PLAN.md)
 - A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky (RAY-TRACING WP8): Not Started · [plan](RAY-TRACING/PLAN.md)
@@ -576,18 +576,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A change to what a stationary character reads corrects its predicted steps (SESSION WP10), 6 Dec · review `.orchestrate/evidence/SESSION/WP10-review.md` (cleared)
 - A fair bank grows over the ridge without bobbing (CLOUDS WP37), 5 Dec · review `.orchestrate/evidence/CLOUDS/WP37-review.md` (cleared)
 - Match tests get a fresh run folder after an interrupted run (MATCH-HOSTING WP0), 5 Dec
-- A cooked placement can bind a shared rock detail normal map (CONTENT-LOOP WP11), 5 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP11-review.md` (cleared)
-- Selected tests start while the remaining workspace test binaries build (GATE-TIME WP26), 5 Dec · review `.orchestrate/evidence/GATE-TIME/WP26-review.md` (cleared)
-- See a close spruce and a distinct mid-distance crown from the forest floor (FOREST-ASSETS WP4), 5 Dec · review `.orchestrate/evidence/FOREST-ASSETS/WP4-review.md` (cleared)
-- A readdressed join ticket still checks the host's identity when packets from the previous client arrive late (TRANSPORT WP3), 5 Dec · review `.orchestrate/evidence/TRANSPORT/WP3-review.md` (cleared)
-- Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera (WATERS WP33), 5 Dec · review `.orchestrate/evidence/WATERS/WP33-review.md` (cleared)
 
 ## All modules
 
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP11 of 11 · Blocked: Needs Context |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP11 of 11 · In Progress |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
