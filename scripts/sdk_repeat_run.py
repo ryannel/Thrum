@@ -140,6 +140,27 @@ def run_once(log, tool, game, command, env, record):
             "compiled": [unit for call in calls for unit in call["work"]]}
 
 
+def binding_generator(log, game, env, folder):
+    """Put the wasm-bindgen matching this game's fresh resolution first on the tool's PATH."""
+    resolved = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--filter-platform", "wasm32-unknown-unknown"],
+        cwd=game, env=env, text=True, stderr=subprocess.DEVNULL))
+    (version,) = {p["version"] for p in resolved["packages"] if p["name"] == "wasm-bindgen"}
+    command = folder / "path" / "wasm-bindgen"
+    if command.exists() and subprocess.run([command, "--version"], capture_output=True,
+                                           text=True).stdout.split()[1:2] == [version]:
+        return
+    # Cached outside the scratch folder, by version, so later proofs reuse it.
+    install = Path(tempfile.gettempdir()) / "thrum-binding-generators" / version
+    binary = install / "bin/wasm-bindgen"
+    if not binary.is_file():
+        setup = dict(os.environ, CARGO_TARGET_DIR=str(install.parent / "build"))
+        outside.run(log, ["cargo", "install", "--locked", "--debug", "--version", f"={version}",
+                          "--root", install, "--bin", "wasm-bindgen", "wasm-bindgen-cli"], folder, setup)
+    command.unlink(missing_ok=True)
+    shutil.copy2(binary, command)
+
+
 def refusal(log, tool, game, env, folder):
     """A copied multiplayer game whose root gains a macro that emits `fn rules` is refused."""
     copy = folder / "repeat-multiplayer-refused"
@@ -192,9 +213,7 @@ def main():
                     path.unlink()
                 elif path.exists():
                     shutil.rmtree(path)
-            tool, revision, env, bindgen = outside.installed(folder, log)
-            if bindgen:
-                (folder / "path" / "wasm-bindgen").symlink_to(bindgen)
+            tool, revision, env, _ = outside.installed(folder, log)
             stand_in_folder(folder, env)
             state.write_text(json.dumps({"tool": str(tool), "revision": revision, "env": env}))
         if args.tool:
@@ -213,6 +232,8 @@ def main():
             results = report["games"][template] = {}
             for command in commands:
                 label = " ".join(command)
+                if "--web" in command:
+                    binding_generator(log, game, game_env, folder)
                 runs = []
                 for attempt in (1, 2):
                     record = folder / f"{name}-{label.replace(' ', '_')}-{attempt}.jsonl"
