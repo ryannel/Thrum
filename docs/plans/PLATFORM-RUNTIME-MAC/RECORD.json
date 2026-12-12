@@ -670,22 +670,22 @@
       }
     },
     "WP9": {
-      "definitions": "21e1da11a42d6b48894ad7b53222da1f27d0a5881368461f82b5d0cfd98abf38",
+      "definitions": "f2b33153d6232a85d03690c0f4ac842d433b468dbc6307d67935f0bff3805766",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec, after two reboots): 'We want 1 virtual display that's shared and a robust mechanism in place for its use ",
-        "at": "2026-12-12T05:08:24Z"
+        "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
+        "at": "2026-12-12T05:17:32Z"
       },
       "ends_stretch": true
     },
     "WP10": {
-      "definitions": "3706d47db7e77699f2917922d78ce130e02966780e79cc4fa73a4d3e2a992797",
+      "definitions": "74ac2b157f988aec528307f5d17ea70fc3920f4c97935cde90fed2e3607479b4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner (12 Dec, after two reboots): 'We want 1 virtual display that's shared and a robust mechanism in place for its use ",
-        "at": "2026-12-12T05:08:24Z"
+        "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
+        "at": "2026-12-12T05:17:32Z"
       }
     }
   },
@@ -761,11 +761,15 @@
     {
       "task": "Owner (12 Dec, after two reboots): 'We want 1 virtual display that's shared and a robust mechanism in place for its use across multiple builders.' Replan WP10 around exactly that, replacing the per-run lease and the identity-pool plan: one virtual display with a single stable identity, shared by every background window from any number of concurrent builders, main checks and tools, with a mechanism that stays correct when runs crash, overlap or the Mac restarts. The current per-lease design wedged colorsync.displayservices and display queries twice today and forced two reboots; all work is held until this fix is built. Outcome: no run ever creates a new display identity; the Mac stays healthy over days of builds; no root needed; background windows still don't take over the owner's screen or keep it awake. While planning, do not create virtual displays or run anything that opens windows. Plan WP10 to build first, alone, and be provable safely.",
       "at": "2026-12-12T05:08:24Z"
+    },
+    {
+      "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-12T05:17:32Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T05:08:24Z"
+    "at": "2026-12-12T05:17:32Z"
   },
   "design_history": [
     {
