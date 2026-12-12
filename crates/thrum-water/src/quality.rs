@@ -420,10 +420,12 @@ fn knob_values(setting: Setting, level: u8) -> &'static [(&'static str, u32)] {
             ("water.visual_cascade_cadence", 1),
             ("water.surface_mesh_density", 2),
         ],
+        // Low keeps the trace's whole reach and slope so a far shore on screen still reflects;
+        // it saves its cost in coarser steps and in drawing no mirror view.
         (Setting::Reflections, 0) => &[
             ("water.reflection_steps", 16),
-            ("water.reflection_reach", 75),
-            ("water.reflection_slope_allowance", 75),
+            ("water.reflection_reach", 100),
+            ("water.reflection_slope_allowance", 100),
             ("water.reflection_mirror_limit", 100),
         ],
         (Setting::Reflections, 1) => &[
