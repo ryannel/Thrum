@@ -15,8 +15,8 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   gave no number.
 - Assumption: "the launching run is gone" means any process that was an ancestor of the launcher when the lease
   began has exited, so a window launched and deliberately detached from its shell ends with that shell.
-- Assumption: the lease tools may register at most 32 display identities on a Mac, and a lease that finds all
-  held is deferred. The owner gave no number.
+- Assumption: at most six leases hold a display at once on a Mac, and a seventh is deferred. The owner gave no
+  number.
 - Assumption: display records made before WP10 stay, because removing them needs root.
 
 ## WP0 The Mac qualification plan passes independent review: done
@@ -132,8 +132,9 @@ Build [reused display identities](DESIGN.md#reused-display-identities-wp10) in `
 and `scripts/virtual_display.m`, on WP9's merged code. The WP9 builder's
 [unproven patch](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/identity-slots.patch) shows one way to
 hold an identity, and the [probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)
-lists what is not yet measured. Time one display query before a live run, so a wedged Mac is not read as a
-failure. Other worktrees lease with the old helper until they take this change.
+lists what is not yet measured and the WindowServer plist's layout. Time one display query before a live run,
+so a wedged Mac is not read as a failure. If WP10.2 finds two arrangements for one set of displays, stop and
+report the measurement, because the pool then bounds nothing. Other worktrees lease with the old helper until they take this change.
 
 ## WP9 A background window never outlives its run or keeps the display awake
 

@@ -289,23 +289,35 @@ forcing a reboot." The outcome asked for: "background windows can run for days o
 anything behind that grows or slows the Mac, without needing root, and still don't take over the owner's screen
 or keep it awake."
 
-**Cause.** macOS keeps a record for every display identity it has ever seen: a ColorSync profile in
-`/Library/ColorSync/Profiles/Displays` and entries in
-`/Library/Preferences/com.apple.windowserver.displays.plist`, both owned by root and never pruned. The helper has
-given every lease a new identity since WP6 (`serialNum = getpid()`), so the records grew with every run, to 787
-display UUIDs and 522 profiles, until `colorsync.displayservices` spun and every display query hung
+**Cause.** macOS keeps records for every display it has ever seen, in three stores owned by root and never
+pruned. Two hold one record for each display identity: a ColorSync profile in
+`/Library/ColorSync/Profiles/Displays`, and a UUID mapping entry in
+`/Library/Preferences/com.apple.windowserver.displays.plist`. The third, in the same plist, holds one
+arrangement for each set of displays that has been online together. The helper has given every lease a new
+identity since WP6 (`serialNum = getpid()`), so all three grew with every run, to 787 display UUIDs and 522
+profiles, until `colorsync.displayservices` spun and every display query hung
 ([handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md)).
 
 **Measured on this Mac** (macOS 26.6.2,
 [probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)): a virtual display's UUID is
 a function of its vendor, product and serial numbers, and its name does not enter it. Leasing a known identity
 again adds no profile and no WindowServer record; a new name on a known identity renames its one profile. Each
-new identity costs one profile and its WindowServer entries for good.
+new identity costs one profile and one UUID mapping entry for good. The plist, read after the probe, holds 789
+mapping entries, one for each display UUID, and 11 arrangements, each for a different set of display UUIDs; a
+display's scale is a value inside an arrangement, not part of what selects it. So the arrangements a Mac can
+collect number one for each set of displays that can be online together, which a pool of *n* identities bounds
+at 2^*n* − 1 sets of leased displays beside each set of the owner's own. Not yet measured live: that leasing
+several identities together, or one identity at two scales, adds no second arrangement for a set already
+recorded. WP10's live proof measures it.
 
-**A lease borrows an identity; it never makes one.** The lease tools own a fixed pool of 32 display identities,
+**A lease borrows an identity; it never makes one.** The lease tools own a fixed pool of six display identities,
 each a constant vendor, product and serial. No value that differs between runs (a process ID, a time, a random
-number) enters an identity. A lease takes the lowest-numbered free identity, so a Mac's runs keep to the fewest
-identities and the fewest sets of displays online together, and holds it until its helper has exited. The hold is
+number) enters an identity. Six is the bound on all three stores: at most six profiles, six UUID mapping
+entries, and 63 arrangements beside each set of the owner's own displays, whatever order leases start and end
+in. A larger pool would bound the first two and leave the arrangements free to grow for years. A lease takes
+the lowest-numbered free identity, so a Mac's runs in practice keep to far fewer sets than the bound, and holds
+it until its helper has exited. The live proof counts only records that carry a UUID its own leases reported,
+because other worktrees add records while it runs. The hold is
 released by the kernel, as the Screen Sharing slot lock is, so a killed launcher cannot free an identity whose
 display is still listed, and a dead helper cannot keep one. Two leases held together never share an identity.
 When every identity is held, a lease allocates no display and returns the deferred result (exit 75) naming the
@@ -316,7 +328,7 @@ unique among the displays online, and is no part of the identity.
 **A hard stop behind the pool.** That the UUID follows the identity is observed behaviour of a private API and
 may change with macOS. The tools therefore keep a per-user ledger, outside any checkout and surviving a reboot,
 of the display UUIDs their leases have been given. When a lease's display reports a UUID that is not in the
-ledger and the ledger already holds 32, the lease releases the display, opens no game window and returns the
+ledger and the ledger already holds six, the lease releases the display, opens no game window and returns the
 deferred result naming the cause and the remedy (update the helper for this macOS). The records the tools add to
 a Mac are thereby bounded by the ledger whatever macOS does, and a change in macOS shows as a named failure on
 the first run rather than a locked Mac some days later.

@@ -345,3 +345,10 @@ loss after the present call. Times are relative to the measured arm's start.
   the display UUID follows vendor, product and serial, and a reused identity adds no record, so a lease borrows
   one of 32 fixed identities, with a ledger that refuses a 33rd UUID. The old records stay (root).
   [Probe](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)
+
+- 2026-12-12 Planner, after the WP10 design review (1 Must Fix). Must Fix 1: nothing proved the WindowServer
+  records stop growing. The plist holds one UUID mapping entry per display UUID and one arrangement per set of
+  displays online together, so the pool and ledger are now six (at most 63 arrangements beside each set of the
+  owner's displays), and WP10.2 proves, by UUID, one mapping entry each and no two arrangements for one set.
+  Suggestion 3 is met by the smaller ledger; the Screen Sharing fallback and more glossary entries were not taken.
+  [Plist layout](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/identity-probe.md)
