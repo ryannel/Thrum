@@ -681,7 +681,35 @@
     },
     "WP10": {
       "definitions": "74ac2b157f988aec528307f5d17ea70fc3920f4c97935cde90fed2e3607479b4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "43f2619368324602bddf286106e93dae5be800fc",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass"
+          },
+          "summary": "WP10 passes. I re-ran all three item checks on this Mac from commit 43f261936, and all passed. The CPU suite with display allocation faked passed (34 Python cases and 4 `thrum-app` cases). The live `shared` check passed under `gpu.alone`. The `native`, `match`, `lifetime` and `unavailable` arms passed under `gpu`. I also read the host, helper, launcher, `thrum-app` placement, the changed arms and the games-repository change. I found no defect against an item, the quality bar, or the vision and scope document. The findings below are all Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 171370,
+            "cached": 5949628,
+            "output": 27284,
+            "cost_usd": 3.106126,
+            "turns": 1
+          },
+          "at": "2026-12-12T07:15:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
@@ -713,6 +741,13 @@
           "cost_usd": 13.680722,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "43f2619368324602bddf286106e93dae5be800fc",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md",
+        "checked": "e96a04a2f409f895950f49b986d2167c7144f659",
+        "at": "2026-12-12T07:15:32Z"
       }
     }
   },

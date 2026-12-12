@@ -338,7 +338,7 @@
     {
       "id": "WP10",
       "name": "Every background window shares one virtual display, however many runs use it at once",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "However many unattended window runs a Mac does, at once or over days, there is one virtual display with one identity, and only one process ever creates it, for runs from this repository and from the games repository alike. A crashed run, a killed tool or a restart leaves nothing the next run must clean up, and macOS keeps one ColorSync profile and one WindowServer UUID mapping entry for the display. There is no root step, no login item, and no process or display of ours once no run has needed a window for a minute. A run's windows still stay off the owner's screen, take no focus, and keep the display awake only for the life of their lease.",
       "items": [
         {
@@ -349,8 +349,8 @@
           "ask": "Is the display host the only code that creates a virtual display, in this repository and in the games repository (`/Users/ryannel/Workspace/thrum-games`, at its `main`), and are its vendor, product, serial, name and mode constants that no input reaches? Are the host's single-instance lock and every lease's hold released by the kernel when their process dies, rather than by code a kill can skip? Do the host's lock, connection and UUID record live per user outside any checkout, does the record survive a restart, and can the host keep running after the checkout that started it is deleted? Does nothing in the change need root, delete or edit macOS's display records, restart a system daemon, install a login item, hold a sleep assertion outside a lease, or keep a process or display alive more than the idle minute after the last lease? Is the run area carried only inside the `THRUM_DISPLAY` value, so that `scripts/apple_presentation.py`, `scripts/game_ui.py`, `scripts/run_v1_showcase.py` and the game's `scripts/game.py`, which copy `THRUM_BACKGROUND`, `THRUM_DISPLAY` and `THRUM_VIRTUAL_DISPLAY_ID` and nothing else, pass it on without a change?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/proof.md#wp101-cpu-display-allocation-faked (cpu/wp10.1.log, commit 41f4a49f0)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md"
         },
         {
           "id": "WP10.2",
@@ -361,8 +361,8 @@
           "alone": true,
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/shared/20261212-065840/result.json (commit 41f4a49f0)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md"
         },
         {
           "id": "WP10.3",
@@ -373,8 +373,8 @@
           "ask": "Comparing each of the four arms with its version before this work package: is every assertion still made, apart from those about a per-run display's creation and removal, with none weakened, skipped or deleted? Does no script or test in this repository or in the games repository (`/Users/ryannel/Workspace/thrum-games`, at its `main`) create a virtual display other than through the display host?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10/proof.md#wp103-second-rerun-bare-on-40c4ad968 (commit 40c4ad968)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md"
         }
       ],
       "failed_reviews": 0,
