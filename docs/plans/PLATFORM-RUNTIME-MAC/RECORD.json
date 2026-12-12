@@ -752,7 +752,35 @@
     },
     "WP11": {
       "definitions": "ff6ecc4eb4386372f1f24f7f9596a1f7f295c0fa0dc27d6bc5713e1614a79da7",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "85774c514aa88f5ae7bdf158002d35a873f8cdeb",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11-review.md",
+          "items": {
+            "WP11.1": "pass",
+            "WP11.2": "pass",
+            "WP11.3": "pass"
+          },
+          "summary": "WP11 passes. The shared display is now kept for the boot. Creations are counted before they start, against a fixed budget of five, and gated on a ColorSync reading that needs no root. WP10 and earlier checkouts are refused through the shared state or named by the audit. I re-ran all three item checks from this commit on the live Mac: 44 faked cases, `kept`, and the five WP11.3 arms. All passed on the running host, and the boot's creation count stayed at 1 throughout. There are no Must Fixes. The Suggestions below are mostly wording that a planner should bring into line with what was built, plus one design premise that today's log contradicts.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 158393,
+            "cached": 4574093,
+            "output": 25486,
+            "cost_usd": 2.691323,
+            "turns": 1
+          },
+          "at": "2026-12-12T21:43:25Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for chang",
@@ -784,6 +812,13 @@
           "cost_usd": 16.660729,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "85774c514aa88f5ae7bdf158002d35a873f8cdeb",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11-review.md",
+        "checked": "352f717f74f7c117d99d3cf5958bb61a0e0bf25e",
+        "at": "2026-12-12T21:43:25Z"
       }
     }
   },
