@@ -114,3 +114,8 @@ WP9's code is merged at `5a0f5be26` and its four items passed for the builder be
 what is left is to move the `bounded` arm onto the shared display and prove the items again. The arm runs on the
 host that is running and never kills it, stops it or waits for it to exit. Do not repeat the sleep measurement. The design is
 [bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9).
+
+Waits for GAME-SDK WP45: until a repeat `thrum run` compiles nothing, no build before a lease can make the leased
+run's build fresh, so WP9.3 cannot pass. The fix for the review's finding is on branch
+`build/platform-runtime-mac-04133bc2`, not merged; the
+[handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md) lists what to rerun once WP45 is Done.

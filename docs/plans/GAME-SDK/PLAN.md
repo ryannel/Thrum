@@ -93,17 +93,21 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
 
-## WP43 The guest's in-game panel test passes with a screen built in
+## WP43 The guest's in-game panel test passes with a screen built in: done
 
-In `crates/thrum/src/game/multiplayer/tests/dev_authority.rs` the `play`-only assertion expects 4 where `Feel.speed`'s default is 2; correct the test, not `panel_edit_from_screen`.
+[Items](DONE.json)
 
-## WP42 The workspace type-checks on Linux and Windows again with sound in the SDK
+## WP42 The workspace type-checks on Linux and Windows again with sound in the SDK: done
 
-Gate `sound/output/store.rs` and its caller `verify_music` to the targets `crates/thrum/Cargo.toml` gives `thrum-asset`; don't widen the dependency table.
+[Items](DONE.json)
 
-## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight
+## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight: done
 
-Enable `sound` by default while keeping `Audio`, `Sound`, `Music` and `TestScreen` without it; use test module `sound_mix` (`SPLIT-SCREEN` WP3 reserves `local_audio`); run Mac/Chrome (`WP18.3`, `chrome` lock) and simulator (`WP18.4`, `simulator` lock) sound-output checks separately.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
+
+## WP45 A second `thrum run` of an unchanged game starts without compiling anything again
+
+Blocks PLATFORM-RUNTIME-MAC WP9, whose [handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md) has the measurement. [Design](DESIGN.md#a-repeat-run-builds-on-the-last-one-wp45). `scripts/sdk_repeat_run.py` builds real games, so it stays out of `./dev check`; it needs no window if it stops each `thrum run` when its game build ends.
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 

@@ -443,3 +443,4 @@ loss after the present call. Times are relative to the measured arm's start.
   items pass again at `b208d6013` on this boot's one creation; the forced ends finished 0.10–0.13 s after their
   end condition. Not seen: the arm in a Screen Sharing session.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
+- 2026-12-13 WP9 now depends on GAME-SDK WP45, at the lead's task. WP9 is Blocked because `thrum run` rebuilds `proc-macro2` and what is built on it on every run, so a kept lease site's first build in its lease always compiles. WP45 makes a repeat run compile nothing. No item of WP9 changed.

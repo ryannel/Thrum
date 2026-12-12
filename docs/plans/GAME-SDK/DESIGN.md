@@ -7842,6 +7842,35 @@ file scoped to one invocation meets that bound. Selecting only the dependencies 
 also meets it. Preserve the flat `deps/` layout used by package tests and the existing compiler
 modes, including JSON diagnostics, metadata-only checks and compilation of a binary.
 
+## A repeat run builds on the last one (WP45)
+
+`thrum run`, `serve`, `check` and `shot` all pass through the rules check before they build the game.
+For a game whose root module holds an item a macro could expand, the check asks the compiler for the
+root's items: `check_root_name` in `tools/thrum-cli/src/rules/probe.rs` runs `cargo rustdoc` with
+`RUSTC_BOOTSTRAP` set, in the game's own target folder. `proc-macro2`'s build script asks Cargo to run
+it again when that variable changes, so the step rebuilds `proc-macro2` and everything built on it, and
+the declaration probe that follows, without the variable, rebuilds them a second time. Measured on a
+warm `multiplayer` game on 12 December 2026: 21 crates in the first step and 74 in the second, on every
+run. A game maker pays that on each `thrum run`, and PLATFORM-RUNTIME-MAC WP9 cannot build a game
+before its display lease, because the leased run always compiles.
+
+The rule: **nothing the rules check does may change what the game's shared build is keyed on.** The
+steps of one command, and the same command run twice, must leave Cargo's record of the game's
+dependencies as the game build left it. A step that needs a compiler environment or flags the game
+build does not use either works in a folder of its own under the game's target folder, or gets its
+answer without them. The builder chooses which, by what the first run and the repeat run then cost.
+The same rule covers every other variable or flag the check sets for one step only, such as
+`THRUM_WEB_RULES_PROBE`, which `thrum`'s own build script watches.
+
+What stays as it is: the tool needs only the stable toolchain; the check refuses the same games with
+the same messages, the root-name refusal with its file and line among them; the receipt of checked
+rules and the digest the game is built with are unchanged.
+
+What counts as compiling is Cargo's own account: a unit Cargo does not report as fresh. The check's
+two small helper programs, which the tool compiles itself with `rustc` and which have no dependencies,
+are outside it. WP45.1 measures a command up to the end of its game build, which is where a leased run
+must already be fresh.
+
 ## What the next work packages start from
 
 **WP3.** Once [RENDER-2D WP7](../RENDER-2D/DESIGN.md#3-sprite-rows) lands, route Skylark's cooked hero through the
