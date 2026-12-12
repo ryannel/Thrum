@@ -22,7 +22,10 @@
       "cost_usd": 0.406189,
       "turns": 1
     },
-    "at": "2026-12-11T20:15:07Z"
+    "at": "2026-12-11T20:15:07Z",
+    "items_owed": [
+      "WP10"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -678,6 +681,15 @@
         "at": "2026-12-11T20:13:42Z"
       },
       "ends_stretch": true
+    },
+    "WP10": {
+      "definitions": "746244fe4e458aa437bf571bffce251eb888cb999e113db2dc0489f4ce2f7854",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner (12 Dec): get the display handling fixed. Our virtual-display leases wedged macOS display services and locked up t",
+        "at": "2026-12-12T03:27:29Z"
+      }
     }
   },
   "tasks": [
@@ -740,11 +752,15 @@
     {
       "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-11T20:13:42Z"
+    },
+    {
+      "task": "Owner (12 Dec): get the display handling fixed. Our virtual-display leases wedged macOS display services and locked up the whole Mac, forcing a reboot. Every lease registers a new display identity, and macOS keeps them all (787 display UUIDs, 522 ColorSync profiles), until colorsync.displayservices spins and display queries hang. Outcome: background windows can run for days of builds without leaving anything behind that grows or slows the Mac, without needing root, and still don't take over the owner's screen or keep it awake. The WP9 builder's handoff and an unproven patch are in .orchestrate/evidence/PLATFORM-RUNTIME-MAC/ in /Users/ryannel/Workspace/thrum-platform-runtime-mac-c1f56609. Plan it so it builds next, ahead of other Platform runtime work.",
+      "at": "2026-12-12T03:27:29Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-11T20:13:42Z"
+    "at": "2026-12-12T03:27:29Z"
   },
   "design_history": [
     {
