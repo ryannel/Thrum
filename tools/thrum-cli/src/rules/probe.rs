@@ -10,26 +10,66 @@ use serde_json::Value;
 use super::{Cargo, Result, has_kind, text};
 
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
+const RUSTDOC: &str = include_str!("../../support/rules-rustdoc.rs");
 const PROBE: &str = include_str!("../../support/rules-entry.rs.in");
+/// Selects the compile of the game binary that also emits the probe library. Stable, so a
+/// repeat check of an unchanged game finds that compile fresh.
+const MARKER: &str = "--cfg=thrum_rules_probe";
 
-fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Command {
+/// The target folder the probe's own Cargo steps use.
+///
+/// A web game's host-side probe sets `THRUM_WEB_RULES_PROBE`, which the SDK's build scripts watch,
+/// so it works in a folder of its own: the game's shared build never sees that variable change.
+fn probe_target(cargo: &Cargo<'_>) -> Result<PathBuf> {
+    let target = Path::new(text(cargo.metadata, "target_directory")?);
+    Ok(if cargo.web {
+        target.join("rules-web-probe")
+    } else {
+        target.to_owned()
+    })
+}
+
+fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Result<Command> {
     let mut command = cargo.command(subcommand);
     // Compile the actual game's rules and validate them on the host. A web
     // game's Metal feature must not require patched crates for this helper.
     if cargo.web {
-        command.env("THRUM_WEB_RULES_PROBE", "1");
+        let folder = probe_target(cargo)?;
+        command
+            .env("THRUM_WEB_RULES_PROBE", "1")
+            .env("CARGO_BUILD_BUILD_DIR", &folder)
+            .arg("--target-dir")
+            .arg(folder);
     }
-    command
+    Ok(command)
 }
 
 /// Inspect the compiler's root items, including private items emitted by macros.
-pub(super) fn check_root_name(cargo: &Cargo<'_>, target: &Value, root: &Path) -> Result<()> {
+///
+/// Rustdoc's JSON output is unstable, so only the rustdoc process that documents the game sees
+/// `RUSTC_BOOTSTRAP`, through a stand-in rustdoc. Cargo's own environment keeps the game build's,
+/// because build scripts such as `proc-macro2`'s rerun when that variable changes.
+pub(super) fn check_root_name(
+    cargo: &Cargo<'_>,
+    target: &Value,
+    root: &Path,
+    work: &Path,
+) -> Result<()> {
     let package = text(cargo.game, "name")?;
     let name = text(target, "name")?;
-    let mut command = host_command(cargo, "rustdoc");
+    let rustdoc = compile(&cargo.compiler, work, "rules-rustdoc", RUSTDOC, |_| {})?;
+    let real = Path::new(&cargo.compiler).with_file_name("rustdoc");
+    let real = if real.is_absolute() && real.is_file() {
+        real.into_os_string()
+    } else {
+        "rustdoc".into()
+    };
+    let mut command = host_command(cargo, "rustdoc")?;
     cargo.assets.apply(&mut command);
     command
-        .env("RUSTC_BOOTSTRAP", name.replace('-', "_"))
+        .env("RUSTDOC", rustdoc)
+        .env("THRUM_RULES_RUSTDOC", real)
+        .env("THRUM_RULES_BOOTSTRAP", name.replace('-', "_"))
         .args(["--locked", "-p", package]);
     if has_kind(target, "bin") {
         command.args(["--bin", name]);
@@ -53,9 +93,10 @@ pub(super) fn check_root_name(cargo: &Cargo<'_>, target: &Value, root: &Path) ->
             .to_owned()
             .into());
     }
-    let document = Path::new(text(cargo.metadata, "target_directory")?)
-        .join("doc")
-        .join(format!("{}.json", name.replace('-', "_")));
+    let crate_name = name.replace('-', "_");
+    let folder = probe_target(cargo)?.join("doc");
+    let document = folder.join(format!("{crate_name}.json"));
+    mark_documented(&folder.join(&crate_name), &document)?;
     let document: Value = serde_json::from_slice(&std::fs::read(document)?)?;
     let index = &document["index"];
     let items = index[document["root"].to_string()]["inner"]["module"]["items"]
@@ -84,32 +125,78 @@ pub(super) fn check_root_name(cargo: &Cargo<'_>, target: &Value, root: &Path) ->
     Ok(())
 }
 
+/// Give Cargo the HTML index its record of the game's documentation looks for.
+///
+/// Cargo's stable channel has no JSON output, so its record of the documenting step names the
+/// HTML index, which JSON output never writes, and it would document the game again on every check.
+/// Cargo removes this folder before it documents the game, so a placeholder stamped with the JSON's
+/// time is only ever there for JSON that matches it; an existing index, such as a real one, is kept.
+fn mark_documented(folder: &Path, document: &Path) -> Result<()> {
+    let index = folder.join("index.html");
+    if !index.exists() {
+        std::fs::create_dir_all(folder)?;
+        std::fs::write(
+            &index,
+            "<!-- thrum check: this game was documented as JSON for its rules check. -->\n",
+        )?;
+    }
+    let written = std::fs::metadata(document)?.modified()?;
+    let file = std::fs::File::options().write(true).open(&index)?;
+    if file.metadata()?.modified()? < written {
+        file.set_modified(written)?;
+    }
+    Ok(())
+}
+
 pub(super) fn build(cargo: &Cargo<'_>, target: &Value, work: &Path) -> Result<PathBuf> {
     let name = text(target, "name")?;
-    let mut command = host_command(cargo, "rustc");
-    cargo.assets.apply(&mut command);
-    command.args([
-        "--locked",
-        "-p",
-        text(cargo.game, "name")?,
-        "--message-format=json",
-    ]);
-    let mut extra = None;
-    let rustc = &cargo.compiler;
-    if has_kind(target, "bin") {
-        let wrapper = compile(rustc, work, "rules-rustc", WRAPPER, |_| {})?;
-        let library = work.join(format!("lib{}.rlib", name.replace('-', "_")));
-        let marker = format!("--cfg=thrum_rules_probe=\"{}\"", std::process::id());
-        command
-            .env("RUSTC_WRAPPER", wrapper)
-            .env("THRUM_RULES_PROBE_CFG", &marker)
-            .env("THRUM_RULES_PROBE_LIBRARY", &library)
-            .args(["--bin", name, "--", &marker]);
-        extra = Some(library);
+    let command = |marker: Option<&str>| -> Result<Command> {
+        let mut command = host_command(cargo, "rustc")?;
+        cargo.assets.apply(&mut command);
+        command.args([
+            "--locked",
+            "-p",
+            text(cargo.game, "name")?,
+            "--message-format=json",
+        ]);
+        if let Some(marker) = marker {
+            command
+                .env("THRUM_RULES_PROBE_CFG", marker)
+                .args(["--bin", name, "--", marker]);
+        } else {
+            command.args(["--lib", "--crate-type", "rlib"]);
+        }
+        Ok(command)
+    };
+    let (artifacts, extra) = if has_kind(target, "bin") {
+        let wrapper = compile(&cargo.compiler, work, "rules-rustc", WRAPPER, |_| {})?;
+        // The library sits by the game's Cargo output, not the command's, so every command that
+        // probes this game reads the one its last compile of the binary wrote.
+        let library = probe_target(cargo)?
+            .join("rules-probe")
+            .join(text(cargo.game, "name")?)
+            .join(format!("lib{}.rlib", name.replace('-', "_")));
+        std::fs::create_dir_all(library.parent().ok_or("probe library has no folder")?)?;
+        let probe = |marker: &str| -> Result<Vec<Value>> {
+            messages(
+                command(Some(marker))?
+                    .env("RUSTC_WRAPPER", &wrapper)
+                    .env("THRUM_RULES_PROBE_LIBRARY", &library),
+            )
+        };
+        let mut artifacts = probe(MARKER)?;
+        if !current(&library) {
+            // Cargo found the binary fresh, but this library is missing or older than its last
+            // compile: compile it once more under a marker of this process's own.
+            artifacts = probe(&format!(
+                "--cfg=thrum_rules_probe=\"{}\"",
+                std::process::id()
+            ))?;
+        }
+        (artifacts, Some(library))
     } else {
-        command.args(["--lib", "--crate-type", "rlib"]);
-    }
-    let artifacts = messages(&mut command)?;
+        (messages(&mut command(None)?)?, None)
+    };
     let mut links = BTreeSet::new();
     let mut library = extra;
     for artifact in &artifacts {
@@ -146,13 +233,29 @@ pub(super) fn build(cargo: &Cargo<'_>, target: &Value, work: &Path) -> Result<Pa
         }
     }
     let library = library.ok_or("Cargo did not produce the rules probe library")?;
-    compile(rustc, work, "rules-entry", PROBE, |command| {
+    compile(&cargo.compiler, work, "rules-entry", PROBE, |command| {
         command
             .arg("--extern")
             .arg(format!("checked_game={}", library.display()));
         for path in links {
             command.args(["-L", &path]);
         }
+    })
+}
+
+/// Whether the probe library was written by the last compile of the game binary it records.
+fn current(library: &Path) -> bool {
+    let unit = library.with_extension("unit");
+    let modified = |path: &Path| {
+        std::fs::metadata(path)
+            .and_then(|data| data.modified())
+            .ok()
+    };
+    std::fs::read_to_string(unit).is_ok_and(|binary| {
+        matches!(
+            (modified(library), modified(Path::new(binary.trim_end()))),
+            (Some(library), Some(binary)) if library >= binary
+        )
     })
 }
 

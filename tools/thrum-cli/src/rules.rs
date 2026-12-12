@@ -119,11 +119,11 @@ pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     };
     let digest = digest(&digest_files);
     check_isolated(cargo, output, rules_root, files, external.is_none())?;
-    if expanded_root {
-        probe::check_root_name(cargo, target, root)?;
-    }
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
+    if expanded_root {
+        probe::check_root_name(cargo, target, root, &probe_dir)?;
+    }
     let probe = probe::build(cargo, target, &probe_dir)?;
     let result = probe::run(cargo, &probe, false)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
@@ -475,9 +475,6 @@ fn check_isolated(
     }
     let project = output.join("rules");
     let source_dir = project.join("src");
-    if source_dir.is_dir() {
-        fs::remove_dir_all(&source_dir)?;
-    }
     fs::create_dir_all(&source_dir)?;
     if local && let Ok(art) = fs::read_to_string(cargo.directory.join("src/art.rs")) {
         files.insert("art.rs".to_owned(), art);
@@ -486,13 +483,27 @@ fn check_isolated(
             .ok_or("missing lifted rules root")?
             .push_str("\n#[doc(hidden)] pub mod art;\n");
     }
+    // Rewrite only what changed, so Cargo finds an unchanged rules crate fresh.
+    for stale in catalog::files(&source_dir)? {
+        let relative = stale
+            .strip_prefix(&source_dir)?
+            .to_str()
+            .ok_or("non-UTF-8 rules file")?
+            .replace(std::path::MAIN_SEPARATOR, "/");
+        if !files.contains_key(&relative) {
+            fs::remove_file(stale)?;
+        }
+    }
     for (name, source) in files {
         let path = source_dir.join(name);
         fs::create_dir_all(path.parent().ok_or("no directory for rules source")?)?;
-        fs::write(path, source)?;
+        write_changed(&path, source.as_bytes())?;
     }
-    fs::write(project.join("Cargo.toml"), rules_manifest(cargo)?)?;
-    fs::write(project.join("clippy.toml"), PROFILE)?;
+    write_changed(
+        &project.join("Cargo.toml"),
+        rules_manifest(cargo)?.as_bytes(),
+    )?;
+    write_changed(&project.join("clippy.toml"), PROFILE)?;
     let mut command = cargo.command("clippy");
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     if let Some(registry) = sdk["source"].as_str().and_then(source::registry_index) {
@@ -529,6 +540,13 @@ fn check_isolated(
             report = report.replace("--> src/", &format!("--> {}/", parent.display()));
         }
         return Err(report.trim_end().to_owned().into());
+    }
+    Ok(())
+}
+
+fn write_changed(path: &Path, contents: &[u8]) -> Result<()> {
+    if fs::read(path).ok().as_deref() != Some(contents) {
+        fs::write(path, contents)?;
     }
     Ok(())
 }

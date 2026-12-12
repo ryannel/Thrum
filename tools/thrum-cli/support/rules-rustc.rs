@@ -30,13 +30,51 @@ fn main() -> io::Result<ExitCode> {
         let status = Command::new(compiler)
             .args(library_arguments(&arguments))
             .args(["--crate-type=rlib", "--emit=link", "--cap-lints=allow"])
-            .args([OsString::from("-o"), output])
+            .args([OsString::from("-o"), output.clone()])
             .status()?;
         if !status.success() {
             return Ok(ExitCode::FAILURE);
         }
+        // Name the binary this library was compiled with, so the check can tell when Cargo finds
+        // that binary fresh whether this library is still the one its last compile wrote.
+        if let Some(binary) = binary(&arguments) {
+            std::fs::write(
+                std::path::Path::new(&output).with_extension("unit"),
+                binary.as_encoded_bytes(),
+            )?;
+        }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn binary(arguments: &[OsString]) -> Option<OsString> {
+    let value = |name: &str| {
+        let mut found = None;
+        let mut arguments = arguments.iter();
+        while let Some(argument) = arguments.next() {
+            let argument = argument.to_string_lossy();
+            let joined = argument.strip_prefix(name).and_then(|rest| rest.strip_prefix('='));
+            if let Some(value) = joined {
+                found = Some(value.to_owned());
+            } else if argument == name {
+                found = arguments.next().map(|value| value.to_string_lossy().into_owned());
+            } else if name.starts_with("-C") && argument == "-C" {
+                if let Some(next) = arguments.next() {
+                    let next = next.to_string_lossy();
+                    if let Some(value) = next.strip_prefix(&name[2..]).and_then(|rest| rest.strip_prefix('=')) {
+                        found = Some(value.to_owned());
+                    }
+                }
+            }
+        }
+        found
+    };
+    let folder = value("--out-dir")?;
+    let name = value("--crate-name")?;
+    let extra = value("-Cextra-filename").unwrap_or_default();
+    let mut path = std::path::PathBuf::from(folder);
+    path.push(format!("{name}{extra}{}", env::consts::EXE_SUFFIX));
+    Some(path.into_os_string())
 }
 
 fn library_arguments(arguments: &[OsString]) -> Vec<&OsString> {
