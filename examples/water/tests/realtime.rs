@@ -1151,15 +1151,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                     .last_submitted_clock()
                     .expect("mirror clock")
                     .submission_order;
-                let recorded = report
-                    .lock()
-                    .expect("water report")
-                    .submitted_mirrors
-                    .expect("prepared mirrors");
+                // A quality level without mirror views (WP36's Low) prepares none.
+                let recorded = report.lock().expect("water report").submitted_mirrors;
                 mirror_views.insert(
                     serial,
-                    recorded.map(|draw| {
-                        draw.map(|draw| json!({"level":draw.level,"extent":draw.extent}))
+                    recorded.map(|recorded| {
+                        recorded.map(|draw| {
+                            draw.map(|draw| json!({"level":draw.level,"extent":draw.extent}))
+                        })
                     }),
                 );
             }

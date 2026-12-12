@@ -2896,6 +2896,10 @@ try {
     result.extent=[width,height];
     result.clock_scope='Page requestAnimationFrame timestamps; observer ON, export after the interval. Neither display swaps nor physical cadence.';
   }
+  // WP36: the page's water quality choice and the resolved selection it shows, after the
+  // status poll that publishes the panel's readouts.
+  if(/[?&]quality=/.test(route))result.water_quality=await evaluate(
+    'game.report();JSON.parse(game.controls_json()).controls.filter(c=>c.key.startsWith("water.quality"))');
   result.faults=[...cdp.faults,...await evaluate('__faults')];assert(result.faults.length===0,JSON.stringify(result.faults));
   assert(!(await evaluate('document.querySelector("#problems").textContent')),'page reports a problem');
   result.passed=true;
