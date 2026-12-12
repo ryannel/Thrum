@@ -659,19 +659,6 @@ if game.poll() is not None:
     return [sys.executable, ROOT / "scripts/background_launch.py", "--record", output / "lease.json", "--", *command]
 
 
-def observed_on_display(sample, window, display):
-    area = next((row["bounds"] for row in sample["display_bounds"] if row["id"] == display), None)
-    if area is None:
-        return False
-    x, y, width, height = area
-    for row in sample["windows"]:
-        if row["pid"] == window["pid"] and row["number"] == window["number"]:
-            bounds = row["bounds"]
-            return (x <= bounds["X"] and bounds["X"] + bounds["Width"] <= x + width and
-                    y <= bounds["Y"] and bounds["Y"] + bounds["Height"] <= y + height)
-    return False
-
-
 def observed_in_area(sample, window, lease):
     """The outside observer saw the window wholly inside its lease's run area of the shared display."""
     display = next((row["bounds"] for row in sample["display_bounds"] if row["id"] == lease["display_id"]), None)
@@ -964,11 +951,7 @@ def helper_assertions(pid):
     return [line.strip() for line in listing.splitlines() if line.strip().startswith(f"pid {pid}(")]
 
 
-def temporary_online(observer):
-    return [row for row in screens(observer) if row["temporary"]]
-
-
-def bounded_run(arm, dest, observer, program, log, screen_sharing, previous):
+def bounded_run(arm, dest, observer, program, log, check):
     """One leased ordinary game window, ended by its limit, its run's death, a stop or itself."""
     dest.mkdir()
     game = [program, "window-host", dest / "game.jsonl", dest / "control", 3600]
@@ -997,15 +980,18 @@ time.sleep(100000)
                                start_new_session=True)
         launcher_pid = run.pid
     try:
-        wait(lambda: (dest / "lease.json").exists(), f"{arm} allocated display", seconds=40)
+        wait(lambda: (dest / "lease.json").exists(), f"{arm} leased run area", seconds=120)
         lease = json.loads((dest / "lease.json").read_text())
         display = lease["display_id"]
         journal = sockets.Log(dest / "window.jsonl")
         window = wait(lambda: journal.events("first_submission"), f"{arm} game submitted", seconds=40)[0]
         assert window["display"] == display, (window, lease)
         before = wait(lambda: next((sample for sample in log.events("stack")
-                                    if observed_on_display(sample, window, display)), None),
-                      f"outside observer saw the {arm} window on its display")
+                                    if observed_in_area(sample, window, lease)), None),
+                      f"outside observer saw the {arm} window in its run area")
+        check.note(dest, arm)
+        check.pids["game"].add(window["pid"])
+        check.pids["launcher"].add(launcher_pid)
         game_pid = window["pid"]
         record.update(lease=lease, window=window, before=before, launcher_pid=launcher_pid,
                       assertions_during=helper_assertions(lease["helper_pid"]))
@@ -1060,13 +1046,16 @@ time.sleep(100000)
             expected = "run_gone" if arm == "parent-killed" else "limit"
             assert release["reason"] == expected, release
             assert f"lease ended: {expected}" in (dest / "launcher.log").read_text()
-        temporary = [row["id"] for row in temporary_online(observer)]
-        if screen_sharing:
-            # WindowServer keeps the last helperless T-* display until the next allocation.
-            assert len(temporary) <= 1 and not set(temporary) & set(previous), (temporary, previous)
-        else:
-            wait(lambda: display not in background_launch.online_displays(), f"{arm} display removed", seconds=10)
-        record.update(release=release, after=after, temporary_after=temporary)
+        assert release["area"] == lease["area"] and release["freed"] is True, release
+        # The hold is released: the host reports the area free, a new lease is granted one at once, and
+        # the shared display is the one display of ours online.
+        freed = wait(lambda: area_released(lease, launcher_pid), f"{arm} area freed", seconds=BOUNDED_GRACE)
+        ready, rows = check.quick(dest / "next", f"{arm}-next")
+        assert not any(row.get("result") == "waiting" for row in rows), rows
+        shared = [row["id"] for row in screens(observer) if row.get("shared")]
+        assert len(shared) <= 1 and set(shared) <= {display}, (shared, display)
+        record.update(release=release, after=after, area_freed=freed, shared_online=shared,
+                      next_lease={"area": ready["area"], "display_id": ready["display_id"], "waited": False})
         return record
     finally:
         for pid in (launcher_pid, run.pid):
@@ -1075,33 +1064,54 @@ time.sleep(100000)
                 os.kill(pid, signal.SIGKILL)
 
 
-def bounded(output, observer, program):
+def bounded(output, observer, program, stage):
+    """WP9.2 on the shared display: four leases ended by their limit, their run's death, a stop or
+    themselves. Runs on whatever display host is running and never kills, stops or waits for it."""
+    check = Shared(output, observer, program, stage)
+    foreign = foreign_helpers()
+    assert not foreign, ("virtual-display helpers from another checkout are running", foreign)
+    # A leased window presents nothing while the panel sleeps, and a sleeping panel leaves the display
+    # list. Wake it once, briefly, as the shared arm does; the leases hold it awake for their lives only.
+    awake_at_start = panel_awake(observer)
+    if not awake_at_start:
+        wake_panel(observer)
     initial = screens(observer)
     screen_sharing = any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME for row in initial)
+    result = {"session": "screen_sharing" if screen_sharing else "local", "initial_screens": initial,
+              "panel_awake_at_start": awake_at_start, "queries": check.queries}
     log = sockets.Log(output / "workspace.jsonl")
     runs = {}
-    with process([observer, "lifetime", 1], log.path):
-        ready = await_observer(log)
-        persistent = {row["id"]: row for row in ready["displays"] if not row["temporary"]}
-        first = wait(lambda: log.events("stack"), "window server sample")[0]
-        original = {row["id"]: row["bounds"] for row in first["display_bounds"] if row["id"] in persistent}
-        previous = []
-        for arm in ("limit", "parent-killed", "launcher-stopped", "ordinary"):
-            runs[arm] = bounded_run(arm, output / arm, observer, program, log, screen_sharing, previous)
-            previous.append(runs[arm]["lease"]["display_id"])
-        for row in log.events("stack"):
-            current = {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] in persistent}
-            assert current == original, (row, original)
-    after = {row["id"]: row for row in screens(observer)}
-    assert set(persistent) <= set(after), (persistent, after)
-    temporary = [row for row in after.values() if row["temporary"]]
-    if screen_sharing:
-        assert len(temporary) <= 1, temporary
-    else:
-        assert not set(previous) & set(background_launch.online_displays()), previous
-    return {"session": "screen_sharing" if screen_sharing else "local", "initial_screens": initial,
-            "after_screens": list(after.values()), "persistent_bounds": original, "runs": runs,
-            "leases": previous}
+    try:
+        with process([observer, "lifetime", 1], log.path):
+            await_observer(log)
+            for arm in ("limit", "parent-killed", "launcher-stopped", "ordinary"):
+                check.query(arm)
+                runs[arm] = bounded_run(arm, output / arm, observer, program, log, check)
+            time.sleep(1)
+    except Unhealthy as unhealthy:
+        result.update(result="unhealthy_mac", reason=str(unhealthy), runs=runs)
+        (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        raise SystemExit(f"unhealthy Mac: {unhealthy}; see {output}")
+    # Displays other than the shared display keep their IDs and arrangement whenever it is online.
+    shared_ids = {lease["display_id"] for lease in check.leases}
+    assert len(shared_ids) == 1 and len({lease["uuid"] for lease in check.leases}) == 1, check.leases
+    leased = [row for row in log.events("stack") if shared_ids & set(row["online"])]
+    assert leased, "no window-server sample while the shared display was online"
+    def owner_displays(row):
+        return {entry["id"]: entry["bounds"] for entry in row["display_bounds"] if entry["id"] not in shared_ids}
+    original = owner_displays(leased[0])
+    for row in leased:
+        assert owner_displays(row) == original, (row, original)
+    # Nothing of the check remains, and nothing it ran holds an assertion.
+    ours = set().union(*(pids for kind, pids in check.pids.items() if kind != "host"))
+    assert not [pid for pid in ours if live_pid(pid)], {k: [p for p in v if live_pid(p)] for k, v in check.pids.items()}
+    assert not owned_assertions(ours), owned_assertions(ours)
+    after = screens(observer)
+    shared = [row["id"] for row in after if row.get("shared")]
+    assert len(shared) <= 1 and set(shared) <= shared_ids, (shared, shared_ids)
+    result.update(after_screens=after, owner_displays=original, runs=runs, leases=check.leases,
+                  pids={k: sorted(v) for k, v in check.pids.items()})
+    return result
 
 
 def check_display_deferral(log, fault, operation):
@@ -1866,8 +1876,8 @@ def run_arm(args, stage, output, observer, program, all_screens, metadata):
         print(os.path.relpath(output, ROOT))
         return
     if args.arm == "bounded":
-        # Runs in whichever session the Mac is in, and neither wakes nor holds the display.
-        result = bounded(output, observer, program)
+        # Runs in whichever session the Mac is in; wakes a sleeping panel once at its start, holds nothing.
+        result = bounded(output, observer, program, stage)
         summary = {**metadata, **result, "result": "pass", "arm": args.arm}
         (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(os.path.relpath(output, ROOT))
