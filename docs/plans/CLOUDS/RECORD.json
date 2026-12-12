@@ -21,7 +21,11 @@
       "cost_usd": 0.840975,
       "turns": 1
     },
-    "at": "2026-12-10T23:40:04Z"
+    "at": "2026-12-10T23:40:04Z",
+    "items_owed": [
+      "WP46",
+      "WP47"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3601,12 +3605,12 @@
       }
     },
     "WP29": {
-      "definitions": "481289bcbddb98bb659960aeb414601a09934cc5732fcd25e786414f97cc8e98",
+      "definitions": "0229f564fbe765cddbf56a1be1efacf95ee35de23252befcfef6f77fa7a438bb",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
+        "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampl",
+        "at": "2026-12-12T00:42:34Z"
       }
     },
     "WP30": {
@@ -4759,6 +4763,24 @@
         "checked": "67c196257bdbc62bb27910b8c3c1444947f5e937",
         "at": "2026-12-11T03:28:29Z"
       }
+    },
+    "WP46": {
+      "definitions": "bd0493e519a9515c1785da46f3e601cb72a82ec18e51cf981f1c5c0ee45f23e7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampl",
+        "at": "2026-12-12T00:42:34Z"
+      }
+    },
+    "WP47": {
+      "definitions": "578a14a67d751851b8b56e8867cc69bdb9c6d5da7b8277d3d815b6d717ad912a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampl",
+        "at": "2026-12-12T00:42:34Z"
+      }
     }
   },
   "tasks": [
@@ -5089,11 +5111,15 @@
     {
       "task": "The main-branch check gpu-tests fails on main since 24f97675e (SHOWCASE WP15: keep Ground weather receivers inside WebGPU's portable binding budget, 10 Dec 14:21). Two bisects name that commit, and the failures repeat on reruns. Failing tests: v1-game clouds_depth_contract_gpu clouds_sky_contract::reactive_mask_distinguishes_held_reset_and_changing_clouds; v1-game clouds_directed_gpu low_deck_keeps_placed_extinction_in_the_trace_and_overlay; v1-game it sprite_scene_3d_control::{apple_tile_v1_float,apple_tile_v1_sdr,portable_v1_float,portable_v1_sdr}_graphs_match_before_the_interface and v1_game_3d_graphs_match_before_sprite_preparation. Run logs are under .git/orchestrate/main-checks/gpu-tests/runs/. Put the fix where it belongs (most likely a small repair package in the module that owns the atmosphere binding change), keeping WP15's portable binding budget.",
       "at": "2026-12-10T23:37:49Z"
+    },
+    {
+      "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampling the design describes. Read .orchestrate/evidence/CLOUDS/WP29-handoff.md in that worktree and the unmerged branch build/clouds-ba218dcb at 371bfa9489d5. Lead decision: split the light cache and the cheaper density sampling into their own work packages before WP29, each a bounded piece a builder can finish and prove in one run, with WP29 keeping the 8.33 ms whole-frame item. Keep the finished WP29 work.",
+      "at": "2026-12-12T00:42:34Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T23:37:49Z"
+    "at": "2026-12-12T00:42:34Z"
   },
   "design_history": [
     {
