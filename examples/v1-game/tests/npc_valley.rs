@@ -44,7 +44,6 @@ fn log_plan() -> HerdPlan {
         start_reach: 4.5,
         log_near: Some(2.0),
         set_off: 30,
-        bank: [10.0, 10.0],
         ..HerdPlan::crossing()
     }
 }
@@ -57,7 +56,6 @@ fn bank_plan() -> HerdPlan {
         start_reach: 4.5,
         log_near: None,
         set_off: 30,
-        bank: [10.0, 10.0],
         ..HerdPlan::crossing()
     }
 }
@@ -248,8 +246,25 @@ fn the_herd_goes_round_when_the_falling_log_makes_its_paths_stale() {
 
 #[test]
 fn the_herd_crosses_on_routes_to_the_bank_and_stands_spread_along_it() {
+    crosses_to_the_bank_and_stands_spread_along_it(bank_plan().seed);
+}
+
+/// The same leg on another seed, so a rule that served one arrangement of
+/// the herd alone shows here.
+#[test]
+fn another_seeds_herd_crosses_to_the_bank_and_stands_spread_along_it() {
+    crosses_to_the_bank_and_stands_spread_along_it(3);
+}
+
+/// The bank leg on `seed`: the herd passes the bank boulders without packing
+/// into a knot, every member stands at its place on the bank, few stand short
+/// of it, and the herd spreads along the water.
+fn crosses_to_the_bank_and_stands_spread_along_it(seed: u64) {
     let valley = selection();
-    let plan = bank_plan();
+    let plan = HerdPlan {
+        seed,
+        ..bank_plan()
+    };
     let mut herd = Herd::new(&valley, plan);
     same_radius(&herd);
     assert!(
@@ -257,27 +272,83 @@ fn the_herd_crosses_on_routes_to_the_bank_and_stands_spread_along_it() {
         "a place on the bank for each member"
     );
     let mut w = Witness::new();
-    let mut settled = None;
+    let (mut settled, mut run, mut longest) = (None, 0_u32, 0_u32);
     for tick in 1..=2_100 {
         herd.tick(&valley, &mut |_| {});
         w.see(tick, &valley, &herd);
+        // A knot: seven or more walking members within 2 m of one of them.
+        let walking: Vec<Vector3> = herd
+            .animals()
+            .iter()
+            .filter(|a| !a.standing)
+            .map(|a| a.foot)
+            .collect();
+        let most = walking
+            .iter()
+            .map(|&p| {
+                walking
+                    .iter()
+                    .filter(|&&q| across(p, q) <= Number::from_i32(2))
+                    .count()
+            })
+            .max()
+            .unwrap_or(0);
+        run = if most >= 7 { run + 1 } else { 0 };
+        longest = longest.max(run);
         if herd.settled() {
             settled = Some(tick);
             break;
         }
     }
-    assert!(settled.is_some(), "every member stands within 2100 ticks");
-    // Each stands on a place on the bank, within the bank's extent and the
-    // two metres of its edge a member held up there may stand short at.
-    let reach = Number::literal((12.0_f32 * 12.0 + 12.0 * 12.0).sqrt());
-    let mut along = Vec::new();
+    assert!(
+        settled.is_some(),
+        "seed {seed}: every member stands within 2100 ticks"
+    );
+    assert!(
+        longest < 60,
+        "seed {seed}: a knot of seven walkers held {longest} ticks"
+    );
+    // Each stands at its own place: reached, or the nearest the herd let it
+    // come, which then is its place; and few stand short of where they set
+    // off for.
     for a in herd.animals() {
-        let off = across(a.foot, herd.goal());
+        let place = a.place.expect("a member on the bank holds a place");
+        let off = across(a.foot, place);
         assert!(
-            off <= reach,
-            "{:?} ends {} from the bank goal",
+            off <= Number::literal(2.0),
+            "{:?} stands {} from its place",
             a.id,
             real(off)
+        );
+    }
+    let short = herd.counts().stood_short;
+    assert!(
+        short * 4 <= u64::try_from(herd.animals().len()).expect("a small herd"),
+        "{short} of {} members stood short",
+        herd.animals().len()
+    );
+    // Each stands on the bank, water-side of the bank boulders: within the
+    // bank's extent along the water and inland, and the two metres round it
+    // where a member takes its place on the bank.
+    let [half, depth] = plan.bank;
+    let inland = Vector3::new(
+        Number::literal(plan.inland[0]),
+        Number::ZERO,
+        Number::literal(plan.inland[1]),
+    );
+    let mut along = Vec::new();
+    for a in herd.animals() {
+        let off = a.foot - herd.goal();
+        let (way, deep) = (
+            off.dot(Vector3::new(-inland.z, Number::ZERO, inland.x)),
+            off.dot(inland),
+        );
+        assert!(
+            real(way).abs() <= half + 2.0 && real(deep) <= depth + 2.0,
+            "seed {seed}: {:?} stands {} along the bank and {} inland",
+            a.id,
+            real(way),
+            real(deep)
         );
         along.push(real(a.foot.z));
     }

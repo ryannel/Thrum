@@ -27,8 +27,15 @@ pub(super) const ROUTE_ALLOWANCE: u64 = 8_000;
 const TILE_ALLOWANCE: u64 = 12_000;
 /// How near a route's goal, across the ground, counts as arrived.
 const ARRIVAL: f32 = 0.35;
-/// Least distance between two places on the bank: room for a third body between two standing.
-const PLACE_SPACING: f32 = 2.0;
+/// Least distance between two places on the bank: room for a third body to
+/// walk between two standing, with a body's width to spare.
+const PLACE_SPACING: f32 = 2.5;
+/// Least clearance across the ground between a place and a bank boulder, so a
+/// member standing at its place never narrows a way between boulders: room
+/// for a body to walk between them.
+const PLACE_CLEARANCE: f32 = 1.75;
+/// A member held up within this distance of its place stands where it is.
+const NEAR_PLACE: f32 = 2.0;
 /// Least distance between two members where the herd starts.
 const START_SPACING: f32 = 1.5;
 /// Below this speed an arrived member stands.
@@ -99,7 +106,7 @@ impl HerdPlan {
             start_reach: 6.0,
             goal: crate::navigation::RIVERBANK,
             inland: [1.0, 0.0],
-            bank: [12.0, 12.0],
+            bank: [22.0, 9.0],
             log_near: Some(9.0),
             set_off: 90,
             seed: 0x4845_5244_0003,
@@ -141,6 +148,8 @@ pub struct Animal {
     pub intent: Vector3,
     /// Ticks in a row it has been held up while walking to a corner.
     pub held: u16,
+    /// Whether it has reached the bank and taken its place there.
+    pub on_bank: bool,
     tuning: Tuning,
 }
 
@@ -169,7 +178,8 @@ pub struct HerdCounts {
     pub stale_after_log: u64,
     /// Routes asked again by members held up, over the run.
     pub asked_again: u64,
-    /// Members held up on the bank that stood where they were, over the run.
+    /// Members held up short of their places that stood where they were, over
+    /// the run.
     pub stood_short: u64,
 }
 
@@ -258,9 +268,20 @@ impl EdgeSource for NavEdges<'_> {
             return;
         };
         let position = Vector3::new(point.x, self.heights[at].1, point.y);
+        // A centre the kinematic move's slide has carried past the mesh's
+        // edge would be held on that far side, as avoidance keeps a centre on
+        // the side of an edge it stands: off the mesh it reads none, and its
+        // route's corner, which is on the mesh, brings it back.
+        let off = self
+            .mesh
+            .nearest_point(position)
+            .is_none_or(|on| across(on.at, position) > Number::ONE / n(1 << 10));
+        self.questions.fetch_add(1, Ordering::Relaxed);
+        if off {
+            return;
+        }
         let mut found = Vec::new();
         self.mesh.boundary_edges(position, reach, &mut found);
-        self.questions.fetch_add(1, Ordering::Relaxed);
         self.edges
             .fetch_add(u64::try_from(found.len()).unwrap_or(0), Ordering::Relaxed);
         out.extend(found.into_iter().map(|[a, b]| Edge {
@@ -307,9 +328,36 @@ fn walk(level: &FixedLevel, foot: Vector3, motion: Vector3) -> Vector3 {
         indexes: &[],
     };
     let settings = agent.move_settings();
-    let Ok(moved) = move_shape(shape, motion, motion / dt(), scene, settings) else {
+    let Ok(mut moved) = move_shape(shape, motion, motion / dt(), scene, settings) else {
         return foot;
     };
+    // On a tilted floor SIM-3D's slide turns a level move aside along the
+    // floor's slope, and where the body rests on the crease between two floor
+    // triangles it can refuse the move outright. The same move laid along the
+    // floor, rising with it so avoidance's answer across the ground is kept,
+    // or a part of it where the whole is refused, is taken instead when it
+    // keeps nearer that answer.
+    let drift = |end: Vector3| across(end - anchor(shape), motion);
+    let wanted = flat(motion).length();
+    if let Some(floor) = moved.resting.floor
+        && drift(moved.end) > wanted / n(100)
+    {
+        let normal = floor.normal;
+        let rise = -(normal.x * motion.x + normal.z * motion.z) / normal.y;
+        let along = Vector3::new(motion.x, rise, motion.z);
+        for part in [1, 2, 4, 8] {
+            let step = along / n(part);
+            let Ok(retried) = move_shape(shape, step, along / dt(), scene, settings) else {
+                continue;
+            };
+            if retried.end != anchor(shape) {
+                if drift(retried.end) < drift(moved.end) {
+                    moved = retried;
+                }
+                break;
+            }
+        }
+    }
     let mut end = moved.end;
     if moved.resting.floor.is_none() {
         let fall = Vector3::new(Number::ZERO, -agent.step_height, Number::ZERO);
@@ -340,6 +388,95 @@ fn turn_towards(facing: Vector3, heading: Vector3) -> Vector3 {
         mixed = facing + side * num(FACING_FOLLOW * 2.0);
     }
     mixed / mixed.length()
+}
+
+/// Frees the place at `held`, if one is.
+fn give_back(places: &mut [Place], held: Option<Vector3>) {
+    if let Some(held) = held
+        && let Some(old) = places.iter_mut().find(|p| p.at == held)
+    {
+        old.taken = false;
+    }
+}
+
+/// The herd's rule for a member held up: within reach of its own place it
+/// stands where it is, as a deer that has reached the water stops where the
+/// herd lets it; on the bank short of its place it follows the bank's rule;
+/// anywhere else it asks its route again. True if it stood.
+fn held_up(
+    places: &mut [Place],
+    mesh: &mut NavMesh,
+    goal: Vector3,
+    animal: &mut Animal,
+    counts: &mut HerdCounts,
+) -> bool {
+    let near = animal
+        .place
+        .is_some_and(|at| across(animal.foot, at) <= num(NEAR_PLACE));
+    if near {
+        animal.standing = true;
+        animal.velocity = Vector3::ZERO;
+        mesh.clear_route(animal.id);
+        counts.stood_short += 1;
+        return true;
+    }
+    if animal.on_bank {
+        return hold_on_bank(places, mesh, animal, counts);
+    }
+    mesh.set_route(animal.id, request(animal.place.unwrap_or(goal)));
+    counts.asked_again += 1;
+    false
+}
+
+/// The herd's rule for a member held up on the bank short of its place,
+/// members standing between: it walks to a free place nearer it, or with
+/// none nearer it stands where the herd has let it come, which becomes its
+/// place. True if it stood.
+fn hold_on_bank(
+    places: &mut [Place],
+    mesh: &mut NavMesh,
+    animal: &mut Animal,
+    counts: &mut HerdCounts,
+) -> bool {
+    let current = animal.place.map_or(n(1_000), |at| across(animal.foot, at));
+    let nearer = places
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !p.taken)
+        .map(|(k, p)| (across(animal.foot, p.at), k))
+        .filter(|&(d, _)| d < current)
+        .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    give_back(places, animal.place);
+    if let Some((_, k)) = nearer {
+        places[k].taken = true;
+        animal.place = Some(places[k].at);
+        mesh.set_route(animal.id, request(places[k].at));
+        counts.asked_again += 1;
+        false
+    } else {
+        animal.place = Some(animal.foot);
+        animal.standing = true;
+        animal.velocity = Vector3::ZERO;
+        mesh.clear_route(animal.id);
+        counts.stood_short += 1;
+        true
+    }
+}
+
+/// Distance across the ground from `point` to the footprint of `solid`.
+fn clearance(solid: &crate::navigation::SolidBox, point: Vector3) -> Number {
+    let local = point - solid.center;
+    let mut outside = [Number::ZERO; 2];
+    for (k, edge) in [solid.half_edges[0], solid.half_edges[2]]
+        .into_iter()
+        .enumerate()
+    {
+        let edge = flat(edge);
+        let half = edge.length();
+        let along = local.dot(edge) / half;
+        outside[k] = (along.abs() - half).max(Number::ZERO);
+    }
+    (outside[0] * outside[0] + outside[1] * outside[1]).sqrt()
 }
 
 /// How far from the goal the bank's places may lie, and a little more.
@@ -373,7 +510,8 @@ impl Herd {
     ///
     /// # Panics
     /// Panics if the plan's start has no room on the mesh, joined to the
-    /// bank, for every member a body and a half apart.
+    /// bank, for every member a body and a half apart, or if its bank has
+    /// fewer places than members.
     #[must_use]
     pub fn new(valley: &NavValley, plan: HerdPlan) -> Self {
         let agent = walker();
@@ -461,6 +599,7 @@ impl Herd {
                 wanted: Vector3::ZERO,
                 intent: Vector3::ZERO,
                 held: 0,
+                on_bank: false,
                 tuning,
             });
         }
@@ -484,10 +623,19 @@ impl Herd {
             {
                 continue;
             }
+            if valley
+                .boulders()
+                .iter()
+                .any(|b| clearance(b, candidate) < num(PLACE_CLEARANCE))
+            {
+                continue;
+            }
             let Some(point) = mesh.nearest_point(candidate) else {
                 continue;
             };
-            if across(point.at, candidate) > Number::ONE / n(100) {
+            if across(point.at, candidate) > Number::ONE / n(100)
+                || !mesh.reachable(candidate, goal)
+            {
                 continue;
             }
             places.push(Place {
@@ -497,6 +645,10 @@ impl Herd {
                 taken: false,
             });
         }
+        assert!(
+            places.len() >= animals.len(),
+            "a place on the bank for each member"
+        );
         Self {
             plan,
             mesh,
@@ -556,6 +708,9 @@ impl Herd {
         });
         if tick == self.plan.set_off {
             self.give_places();
+        }
+        if tick > self.plan.set_off {
+            self.take_bank_places();
         }
         let feet: Vec<(StableId, Vector3)> = self
             .animals
@@ -672,7 +827,6 @@ impl Herd {
 
         mark(Phase::Walk);
         let fixed = valley.fixed(self.log_closed);
-        let inland = Vector3::new(self.along.z, Number::ZERO, -self.along.x);
         for (i, animal) in self.animals.iter_mut().enumerate() {
             if animal.standing {
                 animal.velocity = Vector3::ZERO;
@@ -703,24 +857,15 @@ impl Herd {
             };
             if animal.held >= HELD_TICKS {
                 animal.held = 0;
-                // Held up on the bank, or at its edge, it stands where it is, as a deer
-                // that has reached the water stops where the herd lets it;
-                // anywhere else it asks its route again.
-                let off_goal = animal.foot - self.goal;
-                let (way, depth) = (off_goal.dot(self.along), off_goal.dot(inland));
-                if way.abs() <= num(self.plan.bank[0]) + n(2)
-                    && depth >= -Number::ONE
-                    && depth <= num(self.plan.bank[1]) + n(2)
-                {
-                    animal.standing = true;
-                    animal.velocity = Vector3::ZERO;
-                    self.mesh.clear_route(animal.id);
-                    counts.stood_short += 1;
+                if held_up(
+                    &mut self.places,
+                    &mut self.mesh,
+                    self.goal,
+                    animal,
+                    &mut counts,
+                ) {
                     continue;
                 }
-                let goal = animal.place.unwrap_or(self.goal);
-                self.mesh.set_route(animal.id, request(goal));
-                counts.asked_again += 1;
             }
             let arrived = matches!(animal.next, Some(Next::Arrived | Next::NoWay { .. }));
             if arrived && animal.place.is_some() && speed < num(STANDING_SPEED) {
@@ -796,6 +941,48 @@ impl Herd {
             });
             self.animals[i].place = Some(at);
             self.mesh.set_route(self.animals[i].id, request(at));
+        }
+    }
+
+    /// The herd's rule on reaching the bank: in entity order, a member that
+    /// first comes within the bank gives back the place it set off for and
+    /// takes the free place nearest the water and nearest its own way along
+    /// the bank now, so the first to arrive fill the water's edge and those
+    /// after never walk through members already standing.
+    fn take_bank_places(&mut self) {
+        let inland = Vector3::new(self.along.z, Number::ZERO, -self.along.x);
+        for i in 0..self.animals.len() {
+            let animal = &self.animals[i];
+            if animal.on_bank || animal.standing {
+                continue;
+            }
+            let off = animal.foot - self.goal;
+            let (way, depth) = (off.dot(self.along), off.dot(inland));
+            if way.abs() > num(self.plan.bank[0]) + n(2) || depth > num(self.plan.bank[1]) + n(2) {
+                continue;
+            }
+            give_back(&mut self.places, animal.place);
+            let mut best: Option<(Number, usize)> = None;
+            for (p, place) in self.places.iter().enumerate() {
+                if place.taken {
+                    continue;
+                }
+                let score = place.depth * n(2) + (place.along - way).abs() / n(2);
+                if best.is_none_or(|(b, _)| score < b) {
+                    best = Some((score, p));
+                }
+            }
+            let at = best.map_or(self.goal, |(_, p)| {
+                self.places[p].taken = true;
+                self.places[p].at
+            });
+            let animal = &mut self.animals[i];
+            animal.on_bank = true;
+            animal.held = 0;
+            if animal.place != Some(at) {
+                animal.place = Some(at);
+                self.mesh.set_route(animal.id, request(at));
+            }
         }
     }
 
@@ -917,6 +1104,7 @@ impl StateEncode for Herd {
             [animal.facing.x, animal.facing.z].encode(digest);
             animal.standing.encode(digest);
             animal.held.encode(digest);
+            animal.on_bank.encode(digest);
             animal
                 .place
                 .map_or([Number::ZERO; 3], |p| [p.x, p.y, p.z])
