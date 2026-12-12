@@ -489,7 +489,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- PLATFORM-RUNTIME-MAC WP11 A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge: Blocked: Needs Context: WP11.2 can't be met as written: part 3's windows draw nothing while the built-in panel sleeps, and the item forbids the check from waking the display, so an unattended run that starts with the panel asleep fails. It would be unblocked by allowing one `caffeinate -u -t 3` wake at the start of the check, before part 1. The lead finds the missing fact, or asks you for it
+- A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge (PLATFORM-RUNTIME-MAC WP11): In Progress · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): Not Started · [plan](WATERS/PLAN.md)
 - Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46): Not Started · [plan](CLOUDS/PLAN.md)
 - A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky (RAY-TRACING WP8): Not Started · [plan](RAY-TRACING/PLAN.md)
@@ -582,7 +582,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP11 of 11 · Blocked: Needs Context |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP11 of 11 · In Progress |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
