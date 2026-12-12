@@ -383,7 +383,7 @@
     {
       "id": "WP11",
       "name": "A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "However many runs, checks and tools open background windows in one boot of the Mac, and however far apart, the shared display is created once when nothing goes wrong and never more than the display creation budget. When the budget is spent or the ColorSync daemons are already busy, a run is refused at once with the reason and the remedy, and the Mac keeps answering. A checkout that predates this work creates no display, or is named by the audit before it can. There is still no root step, no login item and no sleep assertion outside a lease; a run's windows stay off the owner's screen and the built-in panel can sleep while the display is kept.",
       "items": [
         {
@@ -429,7 +429,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "the Mac needs a restart; this boot is overloaded and the load gate refuses, and a restart lets the next builder take the healthy readings and run WP11.2 and WP11.3.",
+        "work": {
+          "commit": "5f5c24fa6af690d168df3169efc2de3b034c3cdd",
+          "branch": "build/platform-runtime-mac-04133bc2",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11-handoff.md"
+      }
     },
     {
       "id": "WP9",
