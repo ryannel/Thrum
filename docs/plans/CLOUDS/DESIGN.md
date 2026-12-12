@@ -1774,7 +1774,17 @@ lit sample reads it.
 - **Entering and missing voxels.** A brick that enters is filled before a sample may read it. Until then,
   and wherever the cache has no voxel, the sample reads the next coarser cache level, and where there is
   none, the Sun path alone. Production never falls back to the taps. The frame's record counts the samples
-  that fell back.
+  that fell back, as **fallback samples**. After the initial fill a fair or broken valley pan counts none.
+- **The procedural deck.** The deck's density is procedural and reads no brick, so outside the fine levels
+  and the bricks a formation keeps resident a deck sample has no cache voxel, and it takes the Sun path
+  alone. That is the design and not a fallback: the Sun path carries the deck's own shade, the deck there
+  has no billow relief for the taps to resolve, and lighting it from the cache would make every brick the
+  deck reaches resident, in bytes and fill, for no difference found against the taps (13 December, the
+  broken pan). The record counts these apart, as **deck samples**: lit samples with no cache light at
+  heights the deck may occupy. A sky with no deck counts none. Heaped cloud at those heights lies in a
+  resident brick and is lit from the cache like any other, so the record also gives the fine levels and
+  resident bricks still waiting for light, which is none once the fill has caught up. The broken sky's
+  inspection compares the deck with the tap selection.
 - **Both targets, one cache.** Metal and the portable recipe read the same levels at the same voxels, and
   every buffer the portable recipe binds stays inside its 128 MiB binding limit.
 - **The tap path stays as a diagnostic.** A `cloud local light` knob selects the taps for a matched

@@ -136,11 +136,11 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP46 Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache
 
-Start from main. The 12 December session's diagnostic patch, `.orchestrate/evidence/CLOUDS/WP29/session4/ab-arms.patch`, is not for merge as it stands, but it already splits `cloud_daylight_source` into its taps and its shading with identical output, which is the cache's seam, and carries an in-run arm switch. `session4/bench.py` and `ab_score.py` run and score the 2 m window; the bench needs `--no-background` and an awake panel, and the valley is cooked with `target/release/thrum-cook cook examples/v1-game/assets/showcase tmp/clouds-wp46/store/valley`. Stop after two arrangements, as the design says. [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29) · [Session record](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+The code is merged. Answer WP46.2 and WP46.3 from the 13 December takes, and retake only what a question lacks. The valley is cooked with `target/release/thrum-cook cook examples/v1-game/assets/showcase tmp/clouds-wp46/store/valley`. [Handoff](../../../.orchestrate/evidence/CLOUDS/WP46-handoff.md) · [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29) · [Session record](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
 
 ## WP47 The cloud march spends its time only where cloud is, and the sky looks the same
 
-Take WP47.1's before arms first, on WP46's merged build. The patch above has arms for constant lighting, no detail noise and the march skipped (codes 17, 49 and 81 in `cloud_ab_arm`). [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+Take WP47.1's before arms first, on WP46's merged build. The 12 December diagnostic patch, `.orchestrate/evidence/CLOUDS/WP29/session4/ab-arms.patch`, is not for merge as it stands, but has arms for constant lighting, no detail noise and the march skipped (codes 17, 49 and 81 in `cloud_ab_arm`). [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
