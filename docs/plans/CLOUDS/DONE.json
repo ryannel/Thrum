@@ -2516,6 +2516,94 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP46",
+      "name": "Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
+      "items": [
+        {
+          "id": "WP46.1",
+          "statement": "A lit cloud sample takes its local light from the local light cache and evaluates no density for light. The cache lives in the weather volume\u2019s addressing, is filled a bounded amount each frame by the tap code itself, and the tap path remains as a diagnostic selection.",
+          "ask": "In the production shaders of the sky and land march, does a lit sample, in daylight and at low Sun, make one filtered cache read at each level it blends, at most two, and at most one Sun-path read, with no density evaluation other than its own? Does the cache hold only quantities free of the view ray, the Sun\u2019s colour, the phase, the march\u2019s transmission, the sample\u2019s own extinction and the ground fog, and are those applied at the sample? Is the cache addressed through the weather volume\u2019s levels, page tables and residency, with no residency of its own? Does the fill call the same tap functions the diagnostic tap path calls, write a bounded number of voxels each frame, and refill a voxel on replaced weather keys, on a path direction moved past a bound, and by an age that is a governor knob? Is an entering brick\u2019s light filled before a sample may read it, and does a sample without a cache voxel read the next coarser cache level or the Sun path alone, never the taps, and is it counted? Does the portable recipe read the same levels at the same voxels? Does the `cloud local light` knob reach the shaders on every commit, with a test that fails when its tap selection does not, and is it absent from the WGSL files the Sun path includes?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP46.2",
+          "statement": "On Metal at refresh stride two, clouds lit from the local light cache keep the relief, rims and fringes of the tap-lit sky on main at `371bfa948` through noon pans, a walk, a time-lapse, the low-Sun descent and a broken sky.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent, a one-minute walk along the valley floor and a 60\u00d7 lapse covering two minutes of play. Take main at `371bfa948`, and this build\u2019s tap selection, at tick 0 of the 40 m fair noon pan and at 4 s of the descent with the same camera. 1. Seen whole, does the sky read as heaped banks with sunlit crowns and shaded pockets, neither evenly glowing nor uniformly dim? 2. In the 40 m fair noon pan, are exposed shoulders bright and sheltered recesses shaded at billow scale, and does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 3. Do thin fringes show sky through them, with no blown or dark rim? 4. Through the descent, do a thin lit shoulder and its sheltered neighbour at the same altitude stay distinct, with the light moving smoothly and no voxel-sized patches, bands or crawl on the bodies? 5. During the walk and the pans, is there no line, pop or change of brightness where cache levels hand over, as they recentre, or as a brick\u2019s light becomes readable, and no bank drawn flat before snapping to lit? 6. In the lapse, does the light follow the growing and thinning crowns with no visible lag, strobing or change a brick at a time? 7. In the two matched frames, is every lit shoulder and shaded recess of main present with the same contrast, and does the cache show what the tap selection shows? 8. After warm-up, do the fair and the broken pan\u2019s records count no lit sample that fell back to the Sun path alone? Retain the unmarked takes with form digest, effective settings and the light selection that ran.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP46.3",
+          "statement": "In portable Chrome at refresh stride two, clouds lit from the same local light cache keep the relief, rims and fringes of the tap-lit sky and match Metal.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps. Use WP46.2\u2019s Metal frames of main at `371bfa948` at tick 0 of the 40 m fair noon pan and at 4 s of the descent. 1. Seen whole, does the sky read as heaped banks with sunlit crowns and shaded pockets, neither evenly glowing nor uniformly dim? 2. In the 40 m fair noon pan, are exposed shoulders bright and sheltered recesses shaded at billow scale, and does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 3. Through the descent, do a thin lit shoulder and its sheltered neighbour stay distinct, with no voxel-sized patches, bands or crawl on the bodies? 4. In the pans, is there no line, pop or change of brightness where cache levels hand over or as a brick\u2019s light becomes readable? 5. In the lapse, does the light follow the crowns with no visible lag, strobing or change a brick at a time? 6. At the two matched frames, is every lit shoulder and shaded recess of main present with the same contrast? 7. Do the paired banks match WP46.2\u2019s Metal takes in light? 8. Do the takes record the same cache levels and voxel sizes as Metal, every storage binding within the device\u2019s limit, and after warm-up no lit sample that fell back to the Sun path alone? Retain the unmarked takes with form digest, effective settings and resource bytes.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP46.4",
+          "statement": "A record taken inside one run of the 2 m release window at stride two, on the build WP46.2 inspects, shows the local light cache costs less than the taps, and gives its fill, voxels and bytes.",
+          "ask": "Was the record taken on the build WP46.2 inspects, by switching between the local light cache and the tap selection inside one run of the release 2 m window at 67%, stride two, with WorldLight, TAAU and shadows? Does it record the light selection that ran in each arm, and do the arms differ? Does it give the whole-frame medians of both arms and of clouds off, the machine load, the cache fill as mean and peak per frame over complete refresh cycles at 1\u00d7, and the cache\u2019s voxels and bytes for the fair and the broken valley sky? Is the cache arm\u2019s frame the cheaper? Does it name the largest remaining term of the trace?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP47",
+      "name": "The cloud march spends its time only where cloud is, and the sky looks the same",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
+      "items": [
+        {
+          "id": "WP47.1",
+          "statement": "A record taken inside one run of the 2 m release window at stride two splits the trace\u2019s cost on WP46\u2019s build among its five sources, before and after, and the largest is lower.",
+          "ask": "Does the record, taken by switching arms inside one run of the release 2 m window at 67% and stride two with the local light cache selected, give a whole-frame change for the lighting arithmetic, the erosion reads, the level and page reads, the empty-space traversal and the work left with the march skipped, before and after this work package, with machine load and the selections that ran? Is the source that was largest before now lower, and is the production arm\u2019s frame lower than before? In the production shaders, is a clear span skipped before any density or erosion read, does an occupied sample read one page-table entry and one filtered read at each level it blends, at most two, and is the detail noise read only by a profile that uses it? Where the clouds-on frame is still over 8.33 ms, does the record name the largest remaining source and the next reduction?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP47.2",
+          "statement": "On Metal at refresh stride two, the sky from the cheaper march keeps the form, margins, opacity, light and motion of WP46\u2019s sky through noon pans, a walk, a time-lapse, the low-Sun descent and a broken sky.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent, a one-minute walk along the valley floor and a 60\u00d7 lapse covering two minutes of play. Take the build WP46.2 inspected at tick 0 of the 40 m fair noon pan, tick 0 of the broken pan and 4 s of the descent with the same camera. 1. Seen whole, does the sky read as heaped banks with billowed crowns and shaded pockets? 2. Do banks keep opaque bodies, fine irregular eroded margins and clear gaps, with no margin smoothed, thickened or thinned, and no hole, slab, box face or straight edge where a span was skipped? 3. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 4. During the walk and the pans, does no part of a bank blink, clip or arrive late at the edge of a skipped span or a level? 5. In the lapse, do crowns grow and thin continuously? 6. At low Sun, do lit shoulders and sheltered recesses stay distinct? 7. In the three matched frames, is every bank of WP46\u2019s build present with the same outline, opacity and relief? Retain the unmarked takes with form digest and effective settings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP47.3",
+          "statement": "In portable Chrome at refresh stride two, the sky from the cheaper march keeps the form, margins, opacity, light and motion of WP46\u2019s sky and matches Metal.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps. Use WP47.2\u2019s three Metal frames of WP46\u2019s build. 1. Seen whole, does the sky read as heaped banks with billowed crowns and shaded pockets? 2. Do banks keep opaque bodies, fine irregular eroded margins and clear gaps, with no hole, slab, box face or straight edge where a span was skipped? 3. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 4. In the pans, does no part of a bank blink, clip or arrive late? 5. In the lapse, do crowns grow and thin continuously? 6. At the three matched frames, is every bank of WP46\u2019s build present with the same outline, opacity and relief? 7. Do the paired banks match WP47.2\u2019s Metal takes in form and light? Retain the unmarked takes with form digest, effective settings and resource bytes.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP29",
       "name": "The stable, detailed valley sky runs at gameplay cost",
       "status": "blocked",
@@ -2525,7 +2613,7 @@
         {
           "id": "WP29.1",
           "statement": "The release that WP29.2 inspects holds the 8.33 ms frame with clouds on in the 2 m development screen, has its cloud cost on record, and is prepared for fair-weather qualification at both heights and extents.",
-          "ask": "For the release and effective settings that WP29.2 inspects: does the off/on/off capture-off 2 m screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU, shadows and sky refresh stride two, give a clouds-on whole-frame median of at most 8.33 ms between fitting off flanks, with machine load recorded? Does it record the cloud cost as the rise of the on arm\u2019s whole-frame mean over the off flanks\u2019 mean across complete cycles, split between rays and other work, with peak updates, visited spans and bytes? Where the cost is over 1.00 ms, does it name what dominates and the next reduction? Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights and extents for WP30\u201331? A fitting screen taken under load goes forward to the quiet WP30 bracket. A frame over 8.33 ms on a repeated screen is a miss.",
+          "ask": "For the release and effective settings that WP29.2 inspects, with the local light cache and WP47\u2019s march in production and no diagnostic selection or arm active: does the off/on/off capture-off 2 m screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU, shadows and sky refresh stride two, give a clouds-on whole-frame median of at most 8.33 ms between fitting off flanks, with machine load recorded? Does it record the cloud cost as the rise of the on arm\u2019s whole-frame mean over the off flanks\u2019 mean across complete cycles, split between rays and other work, with peak updates, visited spans and bytes? Where the cost is over 1.00 ms, does it name what dominates and the next reduction? Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights and extents for WP30\u201331? A fitting screen taken under load goes forward to the quiet WP30 bracket. A frame over 8.33 ms on a repeated screen is a miss.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

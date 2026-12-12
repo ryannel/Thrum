@@ -122,21 +122,29 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP39-review.md)
 
-## WP45 The proving ground's cloud and frame-graph device tests pass on main again
+## WP45 The proving ground's cloud and frame-graph device tests pass on main again: done
 
-The seven tests passed at `17b48cdf8` and fail from `1d593233c`; the log's 2026-12-11 entry has the cause. Take `10a48f581` from WP43's branch `build/clouds-ba218dcb` rather than writing its restore again, leave the coarse levels to WP43, and work in your own worktree.
+[Review](../../../.orchestrate/evidence/CLOUDS/WP45-review.md)
 
-## WP43 Distant cloud banks cost one read a sample and keep their form
+## WP43 Distant cloud banks cost one read a sample and keep their form: done
 
-Resume in the worktree of `build/clouds-50b37caa`. Commit its uncommitted repairs first and keep them: the march, lighting and overlay back at the accepted `17b48cdf8` quality (`trace_library.wgsl`, `trace.wgsl`, `overlay.wgsl`), the Sun path's base thresholds (`sun_path.wgsl`), and the reader knob fix (`shade.rs`, `shade/quality.rs`). The dense coarse levels, their fill, pack and readers are on main, and become the sparse levels. The take recipe is that worktree's `tmp/clouds-wp43/ab.sh`. Every coarse-against-walk pair and cost recorded before the knob fix is void, so retake them. Keep debug switches out of WGSL files the Sun path includes. [Handoff](../../../.orchestrate/evidence/CLOUDS/WP43-handoff.md) · [Review](../../../.orchestrate/evidence/CLOUDS/WP43-review.md) · [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP43-review.md)
 
-## WP44 Land in view and the clouds’ updates cost the frame only when something changed
+## WP44 Land in view and the clouds’ updates cost the frame only when something changed: done
 
-Continue on WP43's branch. The valley profile's weather-map age of 4 s and Sun-path ages of 1.5, 3 and 6 s are permitted and judged in WP44.2's cloud shadows. [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP44-review.md)
+
+## WP46 Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache
+
+Start from main. The 12 December session's diagnostic patch, `.orchestrate/evidence/CLOUDS/WP29/session4/ab-arms.patch`, is not for merge as it stands, but it already splits `cloud_daylight_source` into its taps and its shading with identical output, which is the cache's seam, and carries an in-run arm switch. `session4/bench.py` and `ab_score.py` run and score the 2 m window; the bench needs `--no-background` and an awake panel, and the valley is cooked with `target/release/thrum-cook cook examples/v1-game/assets/showcase tmp/clouds-wp46/store/valley`. Stop after two arrangements, as the design says. [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29) · [Session record](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+
+## WP47 The cloud march spends its time only where cloud is, and the sky looks the same
+
+Take WP47.1's before arms first, on WP46's merged build. The patch above has arms for constant lighting, no detail noise and the march skipped (codes 17, 49 and 81 in `cloud_ab_arm`). [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Integrate WP43–44 with the current tree and measure the running sky. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
+Integrate WP43–47 with the current tree and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 

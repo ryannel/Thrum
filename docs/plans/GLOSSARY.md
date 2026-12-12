@@ -469,6 +469,19 @@ slot in the pool, or marks it empty. Defined in
 
 Proposed: the planner chose the field's names.
 
+### Local light cache
+
+The light a cloud sample needs from its surroundings, held in the weather volume's levels and resident
+**bricks** and read by a lit sample, so the view march evaluates no density for light: the local optical depth
+toward the Sun, the sky access and neighbouring density of the sky probes, and the depth through the bank at
+low Sun. It is filled a bounded amount each frame by the **local light taps**, the short density marches that
+computed the same quantities at every sample and remain as a diagnostic selection. Defined in
+[CLOUDS' design](CLOUDS/DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29).
+
+- **Source** — a cached light volume, as in Nubis³'s accelerated light sampling.
+
+Proposed: the planner chose the name, after the design's "local light taps".
+
 ### Shown tick
 
 The tick whose weather the weather volume shows. Subtract the presentation delay from the committed

@@ -1547,13 +1547,14 @@ scattered light, transmittance and depth with camera and air-frame motion. Rejec
 at a cut, resize, depth discontinuity or changed weather and reconstruct from compatible
 current samples.
 
-Move repeated secondary light marches into occupied light-space tiles where the control shows
-a gain. Retain the local forward optical depth, the depth through the bank that controls
-diffuse fill, and the distant Sun depth at the forward segment's endpoint. Each segment
+Move the repeated secondary light marches out of the view march into
+[the local light cache](#gameplay-cost-structure-wp43-wp44-and-wp29) (WP46). It retains the local forward
+optical depth, the depth through the bank that controls diffuse fill, and where the forward segment ends, so
+the distant Sun depth is read at that endpoint. Each segment
 contributes once. Interpolate these quantities at lobe scale before applying the true Sun's
-RGB and view-dependent phase. At noon a coarse lookup is eligible only where the local exposed and sheltered lobes stay distinct. At grazing angles a
+RGB and view-dependent phase. At noon a cached lookup holds only where the local exposed and sheltered lobes stay distinct. At grazing angles a
 thin illuminated shoulder and its sheltered neighbour at the same altitude must remain
-distinct as the Sun moves. Include refreshes of these tiles in the cloud account. WP27 can
+distinct as the Sun moves. Include refreshes of the cache in the cloud account. WP27 can
 then change direct, higher-order and sky fill independently on the qualified density.
 Guerrilla demonstrated both conservative distance skipping and accelerated light sampling
 on the freeform volumes in *Burning Shores*. Frostbite's temporal reconstruction is the
@@ -1579,7 +1580,7 @@ window settings before timing. A diagnostic shader, an occluded arm, missing Wor
 updates or a mismatched extent makes a bracket unusable. The archived failing measurements
 must still give a miss under the same accounting.
 Compare production arms after each slice and retain the counts, memory and before/after costs
-that explain the saving. WP43 and WP44 build [the gameplay-cost structure](#gameplay-cost-structure-wp43-wp44-and-wp29).
+that explain the saving. WP43, WP44, WP46 and WP47 build [the gameplay-cost structure](#gameplay-cost-structure-wp43-wp44-and-wp29).
 WP29 then screens the 2 m window against the frame limit under recorded load and records the cloud cost.
 On the optimized release, replay the WP37 hold, lapse and live-bank wind segment, the two WP38 noon pans
 and the WP39 held low Sun on Metal and portable Chrome. In each target’s 40 m noon pan, check that
@@ -1724,8 +1725,93 @@ and the three Sun-path levels for 1.5, 3 and 6 s. Wind drift still moves every p
 its mapping, so an age bounds only how late cloud evolution reaches the product. Each remains a governor
 knob. WP44 judges them in the cloud shadows crossing the valley floor at 1× and 60×.
 
-**Order.** WP43 resumes from its repaired tree on `build/clouds-50b37caa`, at stride two. WP44 follows on
-the same branch. WP29 integrates, screens and replays the result, and prepares the binary for WP30–31.
+**What the 12 December measurements show.** With WP43 and WP44 on main at `371bfa948`, the release 2 m
+window at 67% and stride two measured 16.9 ms with clouds off and 60.4 ms on, on a GPU shared with the main
+checks. The off frame is about 2.7 times its clean 6.31 ms, so the clean on frame is about 20–25 ms against
+the 8.33 ms limit. Arms switched inside one run gave trace medians of 57.9 ms in production, 25.6 ms with
+no local light taps (the cached Sun path only) and 34.8 ms with the taps taken once for each occupied span.
+The local light taps are about 55% of the trace. On top of the per-span arm, a transmission floor of 0.02, a
+refinement cap of 6 and steps three times as long below a transmission of 0.5 all measured within noise, so
+the remaining 25 ms is neither step count nor early exit. Its split among the lighting arithmetic, the
+erosion reads and the march with its empty-space traversal was not measured. The frame needs a trace about
+ten times cheaper, which trims do not give.
+[Session record, diagnostic patch and bench](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md) (the
+file now holds the 12 December session; the 10 December figures are quoted above)
+
+The taps cost what they do because each is a full density evaluation. In daylight a lit sample evaluates
+density up to six times along the Sun's ray and six more on its three sky probes. At low Sun it marches the
+bank forward and back, up to 56 steps each way.
+
+**Local light comes from a cache (WP46).** What the local light taps produce depends on the place, the
+density field and the path direction, and not on the view ray. The **local light cache** holds it, and a
+lit sample reads it.
+
+- **What it holds.** For the daylight source: the local optical depth toward the Sun from the point to
+  where the local segment ends, and that segment's length, so the Sun-path read starts where the local part
+  stops and each segment still contributes once; and what the three sky probes give, the sky access and the
+  neighbouring density the relief compares the sample with. For the low-Sun bank: the occupied depth
+  forward and back through the bank, and the forward segment's length. It holds nothing of the Sun's
+  colour, the phase, the view, the march's transmission, the sample's own extinction or the ground fog.
+  Those are applied at the sample, so the relief still takes the view sample's eroded density against its
+  cached surroundings.
+- **Where.** In the air frame, in the weather volume's own addressing: beside the fine levels and in the
+  resident bricks of the coarse levels, under the same page tables and residency. Residency keeps one
+  authority, and a sample finds its light where it found its density. It is not a second light-space
+  product: the Sun path already is one, and a finer level of it would shear and refill as the Sun moves and
+  need a residency of its own.
+- **The voxel.** The cache has its own voxel at each level, which may differ from the density's. The
+  starting size is the view sample's footprint where the level is read, about 3 m for each km, because the
+  taps resolve a lobe at that footprint. The look decides: where a shoulder and its sheltered neighbour
+  merge, or relief flattens, against the tap path at the same tick and camera, the voxel there is too
+  coarse. The builder chooses the levels, the voxels, the stored format and the bytes.
+- **The read.** A lit sample makes one filtered cache read at each level it blends, at most two, and at
+  most one Sun-path read. It evaluates no density for light.
+- **The fill.** A compute pass runs the tap code itself at voxel centres, at the voxel's footprint, from
+  functions the tap path shares, so the two cannot drift apart. It writes a bounded number of voxels each
+  frame. A voxel is refilled when the weather keys it was filled from are replaced, when the path direction
+  has moved past a bound, and by age. The age is a governor knob in weather time, like the Sun path's.
+  Under a time-lapse the bound on work holds and the cache may lag; the lapse inspection judges that.
+- **Entering and missing voxels.** A brick that enters is filled before a sample may read it. Until then,
+  and wherever the cache has no voxel, the sample reads the next coarser cache level, and where there is
+  none, the Sun path alone. Production never falls back to the taps. The frame's record counts the samples
+  that fell back.
+- **Both targets, one cache.** Metal and the portable recipe read the same levels at the same voxels, and
+  every buffer the portable recipe binds stays inside its 128 MiB binding limit.
+- **The tap path stays as a diagnostic.** A `cloud local light` knob selects the taps for a matched
+  comparison, as the `cloud heaped density reader` knob selects the formation walk. It applies on every
+  commit and a test fails when it does not reach the shaders. Keep it out of the WGSL files the Sun path
+  includes.
+- **The account.** Charge the fill's mean and peak, the voxels and the bytes on each target to the cloud
+  account.
+
+Reusing one set of taps along an occupied span, the 34.8 ms arm, is not selected. The cache removes the
+same evaluations and more, and does not tie a sample's light to the ray that happened to cross it.
+
+Try at most two arrangements of levels and voxels. If neither keeps the tap path's relief at noon and at
+low Sun inside the portable limit, keep the better one behind the knob with the taps in production, and
+return its takes, bytes and cost to the planner.
+
+**The march pays for density only where cloud is (WP47).** WP47 first finishes the attribution the
+12 December session left open, on WP46's build: arms switched inside one run for constant lighting, no
+erosion reads, level and page reads alone, the empty-space traversal, and the march skipped. It then
+reduces the largest source, toward this shape:
+
+- **Clear air.** A span with no cloud is skipped before any density or erosion read, from the page tables'
+  occupancy or the formation bounds, whichever measures cheaper. The traversal itself is charged: today
+  each interval query walks the formations listed for its bin at both keys.
+- **An occupied sample.** One page-table entry and one filtered read at each level it blends, at most two.
+  The erosion threshold reads only the octaves its footprint resolves. The detail noise is read only by a
+  profile that uses it: `cloud_full_column` samples it before the valley's heaped branch, which ignores it.
+- **The look is fixed.** The reads return the density the accepted sky draws. A change that moves a
+  bank's margin, opacity or relief is a change of form, and belongs to a planner.
+
+If the attribution puts the largest source outside density, in fixed work for each ray or dispatch, WP47
+reduces that instead and records it.
+
+**Order.** WP43 and WP44 are on main. WP46 builds the local light cache and WP47 cuts the remaining cost
+of the march, each from main in its own run. WP29 integrates, screens and replays the result, and prepares
+the binary for WP30–31. WP29 keeps the 8.33 ms frame; WP46 and WP47 are each proved by an in-run saving
+and an unchanged look, and record the frame as a tripwire.
 
 #### Gameplay cost (WP17.7)
 

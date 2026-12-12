@@ -1,41 +1,10 @@
 # CLOUDS log
 
-- 2026-12-11 WP43 review round 2 repair: the WP43.4 cost record is corrected. Code is unchanged.
-  Verified, in one cadence run on `534146681` with a temporary instrumented build (not committed):
-  - the earlier record's contention claim is withdrawn. Passes clouds don't touch time the same in every arm
-    (Sun shadow near 0.064–0.066 ms, aerial perspective 0.610 ms) while the trace moves from 16 to 81 ms. At
-    stride 2 the accepted WP39 lighting costs about 53 ms of trace with the coarse levels;
-  - cloud lighting is 37.1 ms of that trace. The largest single term is the sky-access taps in
-    `cloud_daylight_source` (18.2 ms). Next come erosion at the heaped sample (15.3 ms, shared between the
-    march and the taps) and the Sun-ward light taps (13.2 ms). The march without lighting is 16.1 ms;
-  - the coarse levels' brick fill, timed in its own pass, is 1.18 ms mean and 5.98 ms peak a frame over four
-    key cycles. The fine levels' fill is 0.10 / 0.43 ms;
-  - the coarse arm is 28–30 ms cheaper a frame than the formation walk in three runs.
-  Probable, not measured: the taps' cost is mostly their density reads (full columns with erosion). The
-  plan's "about 3.5 ms of cloud work" came from a build with WP29's lighting cuts and does not describe the
-  accepted look. The masks are not additive.
-  [Evidence](../../../.orchestrate/evidence/CLOUDS/WP43/WP43.4.md)
+- 2026-12-11 WP43 review round 2 repair: the WP43.4 cost record is corrected, code unchanged (`534146681`). The contention claim is withdrawn. At stride two the accepted WP39 lighting costs about 53 ms of trace with the coarse levels: lighting 37.1 ms (sky-access taps 18.2, Sun-ward taps 13.2, erosion at the heaped sample 15.3 shared with the march), the march without lighting 16.1 ms. The coarse arm is 28–30 ms a frame cheaper than the formation walk; its brick fill is 1.18 ms mean and 5.98 ms peak.
+  [Evidence](../../../.orchestrate/evidence/CLOUDS/WP43/WP43.4.md) · [Full entry](../../../.orchestrate/evidence/CLOUDS/WP43/log-detail-2026-12-11.md)
 
-- 2026-12-11 WP43 review repair: sparse coarse levels (five levels, 100×50 m to 1600×800 m voxels,
-  bricks resident only where formations reach, one filtered read a sample) replace the dense coarse
-  levels. The pool stays under Chrome's 128 MiB binding.
-  Verified on `72e29c5d9`:
-  - the `cloud heaped density reader` knob reaches the shaders on every commit, and game launch knobs
-    survive the game contribution's fresh Shade. Round 1's "formation walk" takes had all been coarse reads;
-  - Metal and Chrome takes at stride 2 keep the accepted WP39 banks, with no missing bricks, no overload
-    and no clamps;
-  - Chrome matches Metal at 41 to 43 dB;
-  - in one cadence run under heavy machine load, the coarse arm is 28 ms cheaper a frame than the walk;
-  - `./dev check` and 64 thrum-clouds tests pass.
-  Recorded, not fixed:
-  - at low Sun the sparse read lights the big bank's crown slightly differently from the walk (35.7 dB
-    against base, the walk 46.5 dB). An experiment ties this to filter width at wide light-tap footprints;
-  - Chrome's low-Sun shaded bodies carry a fine grain that the accepted build shows in Chrome too.
-  Probable, not measured: the largest remaining ray term is the erosion at the heaped sample (round 1's
-  attribution).
-  Absolute GPU timings this session are inflated many times over by contention from other repositories.
-  The accepted build measured 136.6 ms of trace in the same bench.
-  [Evidence](../../../.orchestrate/evidence/CLOUDS/WP43/README.md)
+- 2026-12-11 WP43 review repair: sparse coarse levels (five levels, 100×50 m to 1600×800 m voxels, bricks resident only where formations reach, one filtered read a sample) replace the dense ones, under Chrome's 128 MiB binding (`72e29c5d9`). The `cloud heaped density reader` knob now reaches the shaders on every commit. Metal and Chrome takes keep the accepted WP39 banks, and Chrome matches Metal at 41 to 43 dB. Recorded, not fixed: a slightly different crown light at low Sun against the walk, and a fine grain on Chrome's low-Sun shaded bodies that the accepted build also shows.
+  [Evidence](../../../.orchestrate/evidence/CLOUDS/WP43/README.md) · [Full entry](../../../.orchestrate/evidence/CLOUDS/WP43/log-detail-2026-12-11.md)
 
 - 2026-11-23 M6 cooks the accepted twelve library volumes and eleven growth keys into
   two leased stacks, with model-derived footprints and a continuous column fallback.
@@ -1770,3 +1739,10 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - Verified: Metal turn and cuts, 2 m and 40 m pans, one-minute walk and two-minute 60× lapse at stride two, all with form digest `c7a2f84c8a512fac`. Chrome WebGPU turn, cuts and pans: 0 overload events, 0 timestamp clamps. Runs and pairs were measured on a machine at load average 33–92. In-run cost, release 2 m window at 67 %: land rays fell from 11.25 to 1.20 ms of whole frame, and production fell from 54.3 to 42.8 ms. The remaining cloud cost (33.5 ms over clouds off) is the sky march, so the 8.33 ms frame tripwire stays tripped. [Cost record](../../../.orchestrate/evidence/CLOUDS/WP44/WP44.4.md)
 - Two findings shaped the design. Keeping history alone saved nothing: one rejected silhouette block in a SIMD group, or alone in a small dispatch after the sky's (Metal runs compute dispatches in order), marches the whole cloud layer and holds the frame for one long ray. And a carry that took only the nearest retained pixel rejected most silhouette blocks, because jitter moves reprojection across the land–sky edge.
 - Seen, but present before WP44: the 60× lapse's whole-frame exposure swings (as WP43 recorded), and a thin shadow tail on the near dune in the 2 m pan (WP43's build shows it at the same frame).
+
+## WP46 and WP47, split from WP29
+
+- 2026-12-12 WP29 Blocked, `needs_context`: its fourth session, on main `371bfa948` with nothing committed, measured the 2 m window at 60.4 ms on against 16.9 ms off under shared load (about 20–25 ms clean) and found the local light taps to be about 55% of the trace, with step and early-exit trims inside noise. The 8.33 ms frame needs a trace about ten times cheaper. [Session record](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md), which replaces the 10 December handoff at the same path.
+- 2026-12-12 Lead: "split the light cache and the cheaper density sampling into their own work packages before WP29, each a bounded piece a builder can finish and prove in one run, with WP29 keeping the 8.33 ms whole-frame item. Keep the finished WP29 work."
+- 2026-12-12 Plan. WP46 (the local light cache) and WP47 (the march's remaining cost) added before WP29. Each is proved by a saving switched inside one run and an unchanged look on Metal and in Chrome, and records the frame as a tripwire; WP29 keeps the 8.33 ms screen. WP29.1's question now requires the cache and WP47's march in production with no diagnostic selection active. The session left no code to keep: what is kept is its record, the diagnostic patch and the bench, which the WP46 and WP47 notes point to.
+- 2026-12-12 Design: the cache sits in the air frame in the weather volume's addressing and residency, not in light-space tiles as the earlier sentence had it. The Sun path is already the light-space product, a finer level of it would shear and refill as the Sun moves, and a second residency would give bricks two authorities. It holds only what is free of the view ray, and the fill runs the tap code itself. Reusing taps along a span (−40% in the session) was not selected, because the cache removes the same work without tying a sample's light to its ray. WP47's mechanism is not settled beyond its target shape, because the session's attribution of the non-tap 25 ms was not finished; WP47.1 finishes it first, as WP44.4 did for the work outside the march. Glossary: **local light cache** proposed.
