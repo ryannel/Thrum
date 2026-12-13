@@ -62,7 +62,10 @@ fn cloud_light_cache_selected() -> bool {
 fn request_light(index: u32, at: vec3<u32>) {
     if any(at >= vec3(512u)) { return; }
     let key = ((index + 1u) << 27u) | (at.y << 18u) | (at.z << 9u) | at.x;
-    var hash = key * 0x9e3779b9u;
+    // Change the pairing each frame. With a fixed hash, a stationary
+    // foreground node can starve the same distant node until the sweep
+    // arrives, leaving an entire strip of old highlights behind.
+    var hash = (key + cloud.temporal.y * 0x9e3779b9u) * 0x7feb352du;
     hash = (hash ^ (hash >> 16u)) * 0x85ebca6bu;
     let bucket = (hash ^ (hash >> 13u)) % LIGHT_REQUESTS;
     if bucket != 0u { atomicStore(&light_cache.requests[bucket], key); }
