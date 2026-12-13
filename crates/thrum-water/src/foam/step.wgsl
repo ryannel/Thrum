@@ -98,3 +98,31 @@ fn measure_held(@builtin(local_invocation_index) lane: u32) {
         foam_stocks.stocks[foam_held_index(foam_settings.banks.y)] = held;
     }
 }
+
+// A change of level size (a quality preset or the governor) keeps the stocks the two windows
+// share. Each cell of the new window takes the old window's cell at the same world position;
+// a cell the old window did not hold starts empty, as a cell entering a moving window does.
+@compute @workgroup_size(8, 8)
+fn resample_foam(@builtin(global_invocation_id) id: vec3<u32>) {
+    let local = vec2<i32>(id.xy);
+    if !foam_inside(local) { return; }
+    let level = id.z;
+    let relative = local + foam_settings.origins[2u + level].xy - foam_settings.origins[level].xy;
+    let kept = all(relative >= vec2(0)) && all(relative < vec2(i32(foam_settings.window.y)));
+    var stocks = vec4(0.0);
+    if kept {
+        stocks = foam_stocks.stocks[foam_index(foam_settings.banks.x, level, relative)];
+    }
+    foam_stocks.stocks[foam_index(foam_settings.banks.y, level, local)] = stocks;
+    if FOAM_HANDOFF && level == 1u {
+        var deficit = 1.0;
+        if kept {
+            deficit = foam_stocks.coarse_deficit[coarse_deficit_index(foam_settings.banks.x, relative)];
+        }
+        foam_stocks.coarse_deficit[coarse_deficit_index(foam_settings.banks.y, local)] = deficit;
+    }
+    if level == 0u && all(local == vec2(0)) {
+        foam_stocks.stocks[foam_held_index(foam_settings.banks.y)] =
+            foam_stocks.stocks[foam_held_index(foam_settings.banks.x)];
+    }
+}

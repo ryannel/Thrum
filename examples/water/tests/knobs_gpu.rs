@@ -234,15 +234,15 @@ fn preset_change_keeps_query_answers_and_wake() {
     use thrum_water::interaction::{BodyPressure, Limits};
     use thrum_water::quality::{Preset, Selection};
     use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
-
-    let Some(gpu) = thrum_test_support::gpu("water preset change", Some(wgpu::Backend::Metal)) else {
-        return;
-    };
     const STEP: Duration = Duration::from_nanos(16_666_667);
     const SPEED: f64 = 12.0;
     const LOW_AT: u64 = 48;
     const ULTRA_AT: u64 = 96;
     const CHECKPOINTS: [u64; 3] = [LOW_AT + 8, ULTRA_AT + 8, 140];
+
+    let Some(gpu) = thrum_test_support::gpu("water preset change", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
     let forcing = water_scene::island::Wind::Gale.forcing();
     let spectrum = thrum_sea_model::Spectrum::build(&forcing).expect("Gale spectrum");
     let run = |change: bool| {
@@ -301,6 +301,7 @@ fn preset_change_keeps_query_answers_and_wake() {
                 let endpoint = <StillWorld as FrameWorld>::source(rig.host.world());
                 let use_endpoint = thrum_render::extract::SourceTick { tick: endpoint.tick + 1, ..endpoint };
                 // Points in the wake behind the craft, beside it and ahead of it.
+                #[expect(clippy::cast_possible_truncation, reason = "metre positions near the origin")]
                 let points = [-6.0, -3.0, 0.0, 4.0].iter().flat_map(|&behind| {
                     [0.0, 3.0].map(|side| QueryPoint {
                         position: [(x + behind) as f32, side],
@@ -317,10 +318,13 @@ fn preset_change_keeps_query_answers_and_wake() {
             }
         }
         assert!(rig.host.contribution_error().is_none(), "{:?}", rig.host.contribution_error());
-        (answers, history, resolved)
+        let foam = report.lock().expect("water report").foam.expect("foam report");
+        (answers, history, resolved, foam.resets)
     };
-    let (held, held_history, held_quality) = run(false);
-    let (changed, changed_history, changed_quality) = run(true);
+    let (held, held_history, held_quality, held_resets) = run(false);
+    let (changed, changed_history, changed_quality, changed_resets) = run(true);
+    // A change of preset re-samples the foam stocks into the new level size; it never clears them.
+    assert_eq!(changed_resets, held_resets, "foam resets with and without the changes");
     assert!(held_quality.iter().all(|runs| *runs == Some(Selection::from(Preset::High))));
     assert!(held_history[1..].iter().all(|valid| *valid == Some(true)), "{held_history:?}");
     let at = |tick: u64| usize::try_from(tick).expect("tick index");

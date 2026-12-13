@@ -195,19 +195,19 @@ impl Selection {
 
     /// One setting's level.
     #[must_use]
-    pub const fn level(&self, setting: Setting) -> u8 {
+    pub const fn level(self, setting: Setting) -> u8 {
         self.levels[setting.index()]
     }
 
     /// The name of one setting's level.
     #[must_use]
-    pub const fn level_name(&self, setting: Setting) -> &'static str {
+    pub const fn level_name(self, setting: Setting) -> &'static str {
         setting.levels()[self.levels[setting.index()] as usize]
     }
 
     /// The preset whose levels these are, if any.
     #[must_use]
-    pub const fn preset(&self) -> Option<Preset> {
+    pub const fn preset(self) -> Option<Preset> {
         self.preset
     }
 
@@ -297,7 +297,7 @@ pub struct Lowered {
 }
 
 /// A selection resolved against the scene's profile and the device.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Resolved {
     /// What the scene asked for.
     pub asked: Selection,
@@ -308,17 +308,6 @@ pub struct Resolved {
     /// Settings whose capability the scene's profile leaves out. Nothing is prepared for them
     /// at any level.
     pub absent: Vec<Setting>,
-}
-
-impl Default for Resolved {
-    fn default() -> Self {
-        Self {
-            asked: Selection::default(),
-            runs: Selection::default(),
-            lowered: Vec::new(),
-            absent: Vec::new(),
-        }
-    }
 }
 
 /// Which presentation capabilities a scene's profile asks for.
@@ -456,7 +445,7 @@ fn knob_values(setting: Setting, level: u8) -> &'static [(&'static str, u32)] {
             ("water.sight_depth", 100),
             ("water.gather_resolution_divisor", 1),
         ],
-        (Setting::Caustics, 0) => &[],
+        (Setting::Caustics | Setting::Shafts, 0) | (Setting::ThrownWater, _) => &[],
         (Setting::Caustics, 1) => &[
             (light::WINDOW, 12),
             (light::CELL, 2),
@@ -475,7 +464,6 @@ fn knob_values(setting: Setting, level: u8) -> &'static [(&'static str, u32)] {
             (light::RUNGS, 13),
             (light::CADENCE, 1),
         ],
-        (Setting::Shafts, 0) => &[],
         (Setting::Shafts, 1) => &[(light::STEPS, 8), (light::RESOLUTION, 4)],
         (Setting::Shafts, 2) => &[(light::STEPS, 12), (light::RESOLUTION, 3)],
         (Setting::Shafts, 3) => &[(light::STEPS, 16), (light::RESOLUTION, 2)],
@@ -486,12 +474,11 @@ fn knob_values(setting: Setting, level: u8) -> &'static [(&'static str, u32)] {
             ("water.foam_level_size", crate::foam::LEVEL_SIDE),
             ("water.foam_cadence", 1),
         ],
-        (Setting::ThrownWater, _) => &[],
     }
 }
 
 /// The value a selection holds for one knob, when a setting governs it.
-pub(crate) fn knob_value(selection: &Selection, name: &str) -> Option<u32> {
+pub(crate) fn knob_value(selection: Selection, name: &str) -> Option<u32> {
     Setting::ALL.into_iter().find_map(|setting| {
         knob_values(setting, selection.level(setting))
             .iter()
@@ -503,7 +490,7 @@ pub(crate) fn knob_value(selection: &Selection, name: &str) -> Option<u32> {
 /// Set each governed knob to the selection's value, with governor steps that start at it and
 /// never exceed it. A knob whose declared steps fall in value is better higher; one whose
 /// steps rise is better lower.
-pub(crate) fn shape(settings: &QualitySettings, selection: &Selection) -> QualitySettings {
+pub(crate) fn shape(settings: &QualitySettings, selection: Selection) -> QualitySettings {
     let knobs = settings
         .knobs()
         .iter()

@@ -28,6 +28,21 @@ const SURF_FIRST: u32 = 12;
 const SHORE_BIRTHS: u32 = 17;
 const PLUNGE_BINDING: u32 = 25;
 pub(super) const HULL_LIMIT: usize = 16;
+const ENTRY_POINTS: [&str; 4] = [
+    "prepare_transport",
+    "step_foam",
+    "measure_held",
+    "resample_foam",
+];
+
+/// What the recorded frame asks of the foam pass.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Work {
+    Idle,
+    Step,
+    /// Re-sample the stocks into a window of another size instead of stepping.
+    Resample,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -89,13 +104,13 @@ pub(crate) struct Foam {
     shore_births: Option<wgpu::Buffer>,
     plunge_births: Option<wgpu::Buffer>,
     group: wgpu::BindGroup,
-    pipelines: [wgpu::ComputePipeline; 3],
+    pipelines: [wgpu::ComputePipeline; 4],
     prepare_shore_births: Option<wgpu::ComputePipeline>,
     emit_spray: Option<wgpu::ComputePipeline>,
     spray_on: bool,
     committed: Option<Frame>,
     recorded: Option<Frame>,
-    step: bool,
+    work: Work,
     initial_report: Report,
     flow: bool,
     waves: bool,
@@ -375,7 +390,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 cache: None,
             })
         };
-        let pipelines = ["prepare_transport", "step_foam", "measure_held"].map(pipeline);
+        let pipelines = ENTRY_POINTS.map(pipeline);
         let prepare_shore_births = surf.map(|_| pipeline("prepare_shore_births"));
         let emit_spray = spray.then(|| pipeline("emit_crest_spray"));
         Self {
@@ -392,7 +407,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             spray_on: true,
             committed: None,
             recorded: None,
-            step: false,
+            work: Work::Idle,
             initial_report,
             flow: flow.is_some(),
             waves,
@@ -512,7 +527,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         budget: Budget,
     ) -> bool {
         self.recorded = None;
-        self.step = false;
+        self.work = Work::Idle;
         let time = frame.time;
         let mut settings = Settings::zeroed();
         let previous = self.committed;
@@ -524,14 +539,16 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             budget.side
         };
         settings.window[0] = side;
-        let reset = previous.is_none_or(|old| {
+        let restart = previous.is_none_or(|old| {
             old.time.epoch != time.epoch
                 || old.time.timeline != time.timeline
                 || old.time.tick_duration != time.tick_duration
                 || old.time.tick > time.tick
                 || old.generation != frame.generation
-                || old.side != side
         });
+        // Only the level size changed: keep the stocks the two windows share.
+        let resized = !restart && previous.is_some_and(|old| old.side != side);
+        let reset = restart || resized;
         let holding =
             !reset && previous.is_some_and(|old| time.tick - old.time.tick < budget.cadence);
         let endpoints = if time.capture || holding {
@@ -548,7 +565,18 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 bank: old.map_or(0, |old| 1 - old.bank),
             };
             let mut report = previous.map_or(self.initial_report, |old| old.report);
-            let endpoints = if reset {
+            let endpoints = if let Some(previous) = previous.filter(|_| resized) {
+                // Both endpoints stand at this tick, so the draw reads the re-sampled bank.
+                settings.window[1] = previous.side;
+                self.work = Work::Resample;
+                [
+                    Endpoint {
+                        tick: time.tick,
+                        ..previous.endpoints[1]
+                    },
+                    next,
+                ]
+            } else if reset {
                 encoder.clear_buffer(&self.stocks, 0, None);
                 report.resets += 1;
                 [
@@ -564,7 +592,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 let ticks = elapsed.min(MAX_TICKS);
                 report.dropped_ticks += elapsed - ticks;
                 settings.time_wind[0] = time.tick_duration.as_secs_f32() * ticks as f32;
-                self.step = true;
+                self.work = Work::Step;
                 [old, next]
             };
             report.ticks = endpoints.map(|end| end.tick);
@@ -629,7 +657,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             *out = Component::at(component, origin, seconds);
         }
         let page = self.whitewater.input.0.lock().expect("foam hull input");
-        if self.step && page.0 == time.tick {
+        if self.work == Work::Step && page.0 == time.tick {
             settings.banks[2] = u32::try_from(page.1.len()).expect("bounded foam sources");
             for (out, body) in settings.hulls.iter_mut().zip(&page.1) {
                 *out = body.into();
@@ -640,7 +668,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     }
 
     pub(crate) fn pending(&self) -> bool {
-        self.step
+        self.work != Work::Idle
     }
 
     pub(crate) fn has_spray(&self) -> bool {
@@ -656,11 +684,16 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
         let groups = self.recorded.expect("foam step recorded").side.div_ceil(8);
         pass.set_bind_group(0, &self.group, &[]);
+        let [prepare, step, held, resample] = &self.pipelines;
+        if self.work == Work::Resample {
+            pass.set_pipeline(resample);
+            pass.dispatch_workgroups(groups, groups, 2);
+            return;
+        }
         if let Some(pipeline) = &self.prepare_shore_births {
             pass.set_pipeline(pipeline);
             pass.dispatch_workgroups(groups, groups, 2);
         }
-        let [prepare, step, held] = &self.pipelines;
         for pipeline in [prepare, step] {
             pass.set_pipeline(pipeline);
             pass.dispatch_workgroups(groups, groups, 2);

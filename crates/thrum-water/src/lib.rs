@@ -254,7 +254,6 @@ pub struct Water {
     quality: quality::Resolved,
     quality_support: quality::Support,
     quality_request: quality::Control,
-    thrown_water: bool,
     query: Option<query::QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
     interaction_tap: Option<interaction::WitnessTap>,
@@ -381,9 +380,17 @@ impl Water {
         self
     }
 
+    /// Whether the crest spray of thrown water is emitted and drawn at the resolved quality.
+    fn spray(&self) -> bool {
+        self.quality.runs.level(quality::Setting::ThrownWater) > 0
+    }
+
     /// Draw the water at a quality preset, or at a level for each quality setting. With none
     /// named the water is [`quality::Preset::High`]. The physical profile, and so every body
     /// query's answer, is the same at every selection.
+    ///
+    /// # Panics
+    /// If a previous holder of the water's quality request panicked.
     #[must_use]
     pub fn with_quality(mut self, selection: impl Into<quality::Selection>) -> Self {
         *self
@@ -433,21 +440,20 @@ impl Water {
         profile.caustics &= runs.level(quality::Setting::Caustics) > 0;
         profile.shafts &= runs.level(quality::Setting::Shafts) > 0;
         self.profile = profile;
-        self.thrown_water = runs.level(quality::Setting::ThrownWater) > 0;
         self.light_quality = profile
             .caustics
-            .then(|| quality::shape(&caustics::quality::settings(profile.shafts), &runs));
+            .then(|| quality::shape(&caustics::quality::settings(profile.shafts), runs));
         self.optics_quality = profile
             .optics
-            .map(|_| quality::shape(&optics::quality_settings(), &runs));
+            .map(|_| quality::shape(&optics::quality_settings(), runs));
         self.mirror_quality = profile
             .scene_mirror
-            .then(|| quality::shape(&optics::mirror::quality(), &runs));
+            .then(|| quality::shape(&optics::mirror::quality(), runs));
         self.foam_quality = self
             .foam
             .as_ref()
-            .map(|_| quality::shape(&foam::quality(), &runs));
-        self.cache_quality = quality::shape(&wave_quality::settings(), &runs);
+            .map(|_| quality::shape(&foam::quality(), runs));
+        self.cache_quality = quality::shape(&wave_quality::settings(), runs);
         self.quality = resolved;
     }
 
@@ -639,7 +645,6 @@ impl Water {
             quality: quality::Resolved::default(),
             quality_support: quality::Support::default(),
             quality_request: quality::Control::default(),
-            thrown_water: true,
             query,
             interaction: profile
                 .interaction
@@ -1093,7 +1098,7 @@ impl SceneContribution for Water {
                     .map(|whitewater| (whitewater, foam.unwrap_or_default())),
                 self.surf_tap.as_ref().is_some_and(|tap| tap.1),
                 (self.falls.as_ref(), self.gather_tap.as_ref()),
-                (self.thrown_water, carried),
+                (self.spray(), carried),
             )
             .map_err(thrum_render::runtime::FrameError::Scene)?,
         );

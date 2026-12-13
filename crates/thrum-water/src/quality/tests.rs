@@ -1,6 +1,6 @@
 //! WP36.1: the resolved preparation of every quality preset, on the CPU with no device.
 
-use super::{Preset, Selection, Setting, Support, knob_value, resolve, shape};
+use super::{Lowered, Preset, Selection, Setting, Support, knob_value, resolve, shape};
 use crate::{Profile, Water, caustics, foam, optics, wave_quality};
 use std::sync::{Arc, Mutex};
 use thrum_render::contribution::{QualityKnob, QualitySettings, SceneContribution};
@@ -116,7 +116,7 @@ fn quality_preset_none_named_is_high_and_prepares_what_the_water_did_before() {
     for water in [&default, &high] {
         // Every presentation capability the profile asks for is declared, as before.
         assert!(water.profile.scene_mirror && water.profile.caustics && water.profile.shafts);
-        assert!(water.thrown_water);
+        assert!(water.spray());
         assert_eq!(
             water.secondary_view_slots().len(),
             optics::mirror::slots().len()
@@ -133,7 +133,7 @@ fn quality_preset_ultra_holds_every_setting_at_its_highest_level() {
         assert!(Preset::High.levels()[setting as usize] <= setting.highest());
     }
     let water = water(full_profile(), Some(Preset::Ultra.into()));
-    assert!(water.quality().lowered.is_empty());
+    assert_eq!(water.quality().lowered, Vec::<Lowered>::new());
     // Ultra never holds a knob below High's value.
     let high = declared(full_profile());
     for knob in knobs(&water) {
@@ -203,7 +203,10 @@ fn quality_preset_absent_capability_stays_absent() {
     for preset in Preset::ALL {
         let water = water(profile, Some(preset.into()));
         assert!(!water.profile.caustics && !water.profile.shafts && !water.profile.scene_mirror);
-        assert!(water.secondary_view_slots().is_empty());
+        assert_eq!(
+            water.secondary_view_slots(),
+            Vec::<thrum_render::contribution::SecondaryViewSlot>::new()
+        );
         assert!(water.sun_path_provider().is_none());
         assert!(knobs(&water).iter().all(|knob| {
             !knob.name.starts_with("water.caustic")
@@ -212,7 +215,7 @@ fn quality_preset_absent_capability_stays_absent() {
         }));
         let absent = &water.quality().absent;
         assert!(absent.contains(&Setting::Caustics) && absent.contains(&Setting::Shafts));
-        assert!(water.quality().lowered.is_empty());
+        assert_eq!(water.quality().lowered, Vec::<Lowered>::new());
     }
 }
 
@@ -222,7 +225,7 @@ fn quality_preset_off_level_declares_no_pass_and_no_resource() {
     assert_eq!(low.quality().runs, Selection::from(Preset::Low));
     // Caustics, shafts and thrown water are off; reflections keep the sky and the screen's trace.
     assert!(!low.profile.caustics && !low.profile.shafts && !low.profile.scene_mirror);
-    assert!(!low.thrown_water);
+    assert!(!low.spray());
     assert!(
         low.profile.optics.is_some(),
         "the screen's trace and see-through remain"
@@ -260,7 +263,7 @@ fn quality_preset_off_level_declares_no_pass_and_no_resource() {
         full_profile(),
         Some(Selection::default().with(Setting::ThrownWater, 0)),
     );
-    assert!(!dry.thrown_water && dry.foam.is_some());
+    assert!(!dry.spray() && dry.foam.is_some());
 }
 
 #[test]
@@ -303,7 +306,7 @@ fn quality_preset_level_the_device_cannot_run_resolves_to_the_highest_it_can() {
     // A device that can run it changes nothing.
     let full = resolve(Preset::Ultra.into(), present, Support::default());
     assert_eq!(full.runs, full.asked);
-    assert!(full.lowered.is_empty());
+    assert_eq!(full.lowered, Vec::<Lowered>::new());
 }
 
 #[test]
@@ -328,7 +331,7 @@ fn quality_preset_governor_steps_start_at_the_preset_and_never_exceed_it() {
                 }
                 assert!(knob.range.contains(&step));
             }
-            if let Some(value) = knob_value(&preset.into(), &knob.name) {
+            if let Some(value) = knob_value(preset.into(), &knob.name) {
                 assert_eq!(knob.value, value, "{preset:?} {}", knob.name);
             }
         }
@@ -342,7 +345,7 @@ fn quality_preset_governor_steps_start_at_the_preset_and_never_exceed_it() {
         foam::quality(),
         wave_quality::settings(),
     ] {
-        assert_eq!(shape(&settings, &high).knobs(), settings.knobs());
+        assert_eq!(shape(&settings, high).knobs(), settings.knobs());
     }
 }
 
