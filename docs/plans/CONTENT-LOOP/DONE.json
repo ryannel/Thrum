@@ -626,8 +626,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cook_exit/)'",
           "ask": "Read each caller of `thrum-cook cook` under `scripts/`: can any of them record a proof, or draw from a reused store, after a cook that reported a failed asset?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         },
@@ -637,8 +637,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cooker_identity/)'",
           "ask": "Is any part of the key still a hand-typed copy of a version the lockfile also states? Pick two product kinds: would a change to what the cooker writes for each fail its golden test until that kind's version and pin move together? Does each golden test take about a second or less, on the smallest fixture that shows its kind?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         },

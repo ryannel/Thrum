@@ -348,5 +348,11 @@
   passed. The CLI test reopened the store after success, unchanged success, partial publication
   and repeated failure, checking the edit and the broken texture's last good product.
 
+- 2026-12-13 WP12 review repair. Ray launch and showcase cost recheck the cook. Sweep and
+  lifecycle require successful preparation tied to the stores. The Mac probe stopped retries
+  before drawing. Mesh and font failed with replacement pins alone and passed with matching
+  recipe versions derived from those pins. All three [Mac item checks](../../../.orchestrate/evidence/CONTENT-LOOP/WP12/repair.md)
+  passed. The separate branch check timed out after compiling workspace tests.
+
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP23 Tiles share filtered maps and repeating layers within one texture budget.
