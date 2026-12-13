@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/ANIMATION/design-review.md",
-    "commit": "d0dcca77215ac7f04511cb0b8b55215653fceca4",
+    "commit": "0c1385243acc9bef69683f0f4cca73ae57bf1ab9",
     "hash": "3a4c444fe0d40411bcef7eea3cb085abc43c96a25d9780b8c7a294f2419517c2",
     "by": "review",
     "host": "antigravity",
@@ -14,11 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 1297301,
-      "output": 19936,
+      "cached": 234227,
+      "output": 4339,
       "turns": 1
     },
-    "at": "2026-12-13T11:35:10Z"
+    "at": "2026-12-13T11:38:25Z"
   },
   "work_packages": {
     "WP1": {
@@ -638,6 +638,26 @@
       "items_owed": [
         "WP11"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ANIMATION/design-review-8.md",
+      "commit": "d0dcca77215ac7f04511cb0b8b55215653fceca4",
+      "hash": "3a4c444fe0d40411bcef7eea3cb085abc43c96a25d9780b8c7a294f2419517c2",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 1297301,
+        "output": 19936,
+        "turns": 1
+      },
+      "at": "2026-12-13T11:35:10Z"
     }
   ],
   "decisions": [
