@@ -21,7 +21,12 @@
       "output": 2996,
       "turns": 1
     },
-    "at": "2026-12-13T16:32:12Z"
+    "at": "2026-12-13T16:32:12Z",
+    "items_owed": [
+      "WP20",
+      "WP21",
+      "WP22"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1017,12 +1022,12 @@
       }
     },
     "WP12": {
-      "definitions": "9c1baa0b9edb6b4c954f6484c2c1a52b1f30cd23006fc937d90bb60473728d9b",
+      "definitions": "ca3953252423f0888dc2dd91078f0b2ec1b321eeb6661b3f977d2a5e9150f6b5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
-        "at": "2026-12-13T08:42:38Z"
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) cooked its own s",
+        "at": "2026-12-13T17:08:42Z"
       }
     },
     "WP13": {
@@ -1086,6 +1091,33 @@
         "by": "plan",
         "task": "Owner, 13 Dec 2026: the forest valley showcase moved out of Thrum to /Users/ryannel/Workspace/valley-showcase, and its r",
         "at": "2026-12-13T15:00:09Z"
+      }
+    },
+    "WP20": {
+      "definitions": "efd9c3d12eed011ad9c76fc193d07f93adc787987b8a984ba38d35fcb44d5491",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) cooked its own s",
+        "at": "2026-12-13T17:08:42Z"
+      }
+    },
+    "WP21": {
+      "definitions": "b6172365168692a169945caf12b70c9846f7f4b1a03184c2eb0e8f60573eb328",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) cooked its own s",
+        "at": "2026-12-13T17:08:42Z"
+      }
+    },
+    "WP22": {
+      "definitions": "40e4e9b697037717238a39d6c8975eb1cc7686dc93d7b0a2d98746891892e065",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) cooked its own s",
+        "at": "2026-12-13T17:08:42Z"
       }
     }
   },
@@ -1173,11 +1205,15 @@
     {
       "task": "Owner, 13 Dec 2026: the forest valley showcase moved out of Thrum to /Users/ryannel/Workspace/valley-showcase, and its requirements on Thrum come first among feature work. SHOWCASE WP15 to WP17 are being parked, so WP10 (streaming for two fast-moving players) now waits on a work package that will not run.\n\nThe valley's V09 and V10, in tmp/valley-handoff/ENGINE-REQUIREMENTS.md and the follow-up notes in that folder, ask for open-world streaming on foot. A player crosses authoring cell boundaries, reverses, switches to a distant view and returns. Collision stays tied to loading, never to visibility, and the C05 contract already says so. A game supplies persistent IDs and deltas, and a changed instance and its collision are restored after eviction without resending the world. Residency, pending work, eviction and stalls are observable per target, on cold and warm caches. The game's cells are authoring units, not the engine's partition.\n\nRe-plan WP10 so that it serves that consumer, as well as the racer case it was written for, with dependencies that can run without SHOWCASE. Split it where one builder session couldn't prove it. Where another module owns a part, name that module and the change it needs: VEGETATION for one tree staying the same individual across level of detail, with its shadow and ground contact; SIM-3D or NAVIGATION for collision; GAME-SDK for the public ID and delta surface. Don't place this ahead of round one's guardrail work packages. Questions for the valley team go in tmp/valley-handoff/sdk-questions.md.",
       "at": "2026-12-13T15:00:09Z"
+    },
+    {
+      "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) cooked its own sources with thrum-cook at dac9f35f4. It found two cooker defects:\n\n1. A Khronos-valid, application-specific vertex attribute (a leading underscore, `_WIND`) made the glTF import reject the whole mesh as an invalid semantic. glTF 2.0 allows such attributes.\n2. `sword.cutout.png` and `sword.linear.png` collided on one logical name.\n\nA third finding, that the CLI exited 0 after printing failures and publishing a subset, is WP12's subject. Check that WP12's items cover a partial publish, with a machine-readable result that tells full success from a partial publish, because the valley's SDK automation will read it. Add to WP12 only if they don't.\n\nVEGETATION's approved V07 plan (its WP6 to WP8) may name cooker changes for this module (tangents, and per-vertex `_WIND`). Fold those in if it does.\n\nTest material: /Users/ryannel/Workspace/asset-library/tmp/grove/engine/river-bend-f81466452de2fa751ab8/. Its source/ folder cooks today (409 GLBs and 23 textures to 478 products). v07/ holds the proposed `_WIND` FLOAT VEC2 input and signed MikkTSpace tangents, with green toward increasing V. Its seams.json records the valley's own checks. It includes privately generated art, so use it as a local test input, never in qualification or source control.\n\nPlan the fixes ahead of other unstarted feature work, behind round one.",
+      "at": "2026-12-13T17:08:42Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T15:00:09Z"
+    "at": "2026-12-13T17:08:42Z"
   },
   "design_history": [
     {
