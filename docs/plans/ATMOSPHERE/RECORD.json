@@ -18,7 +18,10 @@
       "output": 3486,
       "turns": 1
     },
-    "at": "2026-12-13T11:42:07Z"
+    "at": "2026-12-13T11:42:07Z",
+    "items_owed": [
+      "WP25"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -2325,12 +2328,12 @@
       }
     },
     "WP23": {
-      "definitions": "f914a84bc856fd267f2ee1fc1fc4767b2e16d0b68aa46b6816389e5860c9eb69",
+      "definitions": "f1f08e76d983637a87289bd43e52a7ca232d38f93c1e4925480a128e92a67efb",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:31:50Z"
+        "task": "Two concrete findings from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind ",
+        "at": "2026-12-13T21:06:15Z"
       }
     },
     "WP24": {
@@ -2342,6 +2345,15 @@
         "at": "2026-12-13T11:31:50Z"
       },
       "ends_stretch": true
+    },
+    "WP25": {
+      "definitions": "50a9e1282e296753f846f22c733fbc6000d30fbe9988f9112f75d603b17d0a82",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two concrete findings from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind ",
+        "at": "2026-12-13T21:06:15Z"
+      }
     }
   },
   "tasks": [
@@ -2536,11 +2548,15 @@
     {
       "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
       "at": "2026-12-13T11:31:50Z"
+    },
+    {
+      "task": "Two concrete findings from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one), on Metal offscreen at 7f67d5af3. The valley used a game-owned offscreen SkyGame with cooked meshes, foliage batches, a mapped water chart and Shade.\n\n1. **Binding conflict.** Registering Water::sun_path_provider() through SkyGame::with_sun_path, together with with_sky_overlay(Some(air)), fails during scene preparation in Device::create_bind_group_layout, for the synthetic directional and clustered sources, with ConflictBinding(30). The same input without sun_path draws. Both the water sun_path MAPPING binding and atmosphere/overlay.rs CHART_LIGHTING_BINDING use 30. A scene with clouds, ground medium and caustics must be composable. Fix the conflict, and make sure the class of conflict can't recur silently, with a check that names both owners.\n2. **Bright disk in ground fog.** A compact bright disk appears in front of an opaque hillside when ground fog rises from 0 to 0.22. That is the only change between th-valley8 and th-valley9. Pixel (663, 369) at 1280x720. Camera [19, 1.807642, 1]. Sun azimuth 335\u00b0, elevation +4.2\u00b0. The centre ray meets a front-facing terrain triangle about 270 m away. With no cloud contribution, the disk is absent. It may be forward scattering without a terrain shadow. Judge whether the light path through ground fog is behaving as intended. A soft scattered glow fading into the forest would fit.\n\nReproduce from the Thrum root, offscreen. Each run writes only a new output directory:\n  G=../asset-library/tmp/grove; P=\"$G/exhibit/river-bend-8cb6fa77a56e7013943b\"\n  for i in th-valley8 th-valley9 th-conflict; do THRUM_ASSET_STORE=\"$PWD/$P/store\" \"$G/incidents/lighting/grove-thrum-probe\" \"$P/$i.json\" \"$(mktemp -d)\"; done\nThe source snapshot and lock are under $G/incidents/lighting. Images: $G/th-valley{7,8,9}/00000.png. Side by side: $G/qa/sun-proof-single.jpg. Error log: $G/logs/th-conflict.log. These are private local inputs: never use them in qualification or source control.\n\nPlan the fixes in the owning module, naming WATERS's change if the binding belongs there. Place this ahead of other unstarted feature work, behind round one. The valley has a workaround for now (an unregistered caustic provider and thinner mist).",
+      "at": "2026-12-13T21:06:15Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-13T11:31:50Z"
+    "host": "codex",
+    "at": "2026-12-13T21:06:15Z"
   },
   "design_history": [
     {

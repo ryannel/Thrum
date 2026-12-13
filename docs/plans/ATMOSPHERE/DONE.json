@@ -1385,7 +1385,9 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/sky_overlay_with_sun_path/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1395,11 +1397,11 @@
       "id": "WP25",
       "name": "Ground fog softens a wooded ridge without showing a second Sun in front of it",
       "status": "not_started",
-      "quality_bar": "The owner’s low-Sun forest cue at the shipped-game standard of Red Dead Redemption 2’s morning mist. Lit mist fades softly between trees, shaded mist retains depth and the solar disk belongs to open sky.",
+      "quality_bar": "The owner\u2019s low-Sun forest cue at the shipped-game standard of Red Dead Redemption 2\u2019s morning mist. Lit mist fades softly between trees, shaded mist retains depth and the solar disk belongs to open sky.",
       "items": [
         {
           "id": "WP25.1",
-          "statement": "With fixed nonzero fog and a finite opaque receiver, changing terrain visibility from open to fully blocked removes the direct fog response while preserving extinction and diffuse fog. A lit foreground interval still contributes in front of a shaded receiver. Only the device exercises the production shader’s filtered visibility and integration to depth. Guard: small offscreen ground_fog_sun_visibility test in an existing render test binary.",
+          "statement": "With fixed nonzero fog and a finite opaque receiver, changing terrain visibility from open to fully blocked removes the direct fog response while preserving extinction and diffuse fog. A lit foreground interval still contributes in front of a shaded receiver. Only the device exercises the production shader\u2019s filtered visibility and integration to depth. Guard: small offscreen ground_fog_sun_visibility test in an existing render test binary.",
           "target": "mac-metal",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/ground_fog_sun_visibility/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
@@ -1420,7 +1422,7 @@
           "id": "WP25.3",
           "statement": "At low Sun, fog can brighten softly in front of trees without painting a solar disk over opaque land. Record: matched T2 offscreen stills and realtime sequences on both Mac recipes with Shade, ground fog and the registered Water caustic provider active together.",
           "target": "mac-metal",
-          "inspect": "Compare the engine ridge at 1× and in motion with the morning mist reference. Look at fog off and on, then move across the crest into open sky and back. 1. Does the forest in mist as a whole pass for a shipped high-end game? 2. With the Sun hidden, is the hillside free of a compact luminous disk or hard halo? 3. Does light in exposed mist fade into the trees while shaded mist still separates the trunks in depth? 4. Does the real disk emerge only through open sky, with no flash, lingering spot or jump on return?",
+          "inspect": "Compare the engine ridge at 1\u00d7 and in motion with the morning mist reference. Look at fog off and on, then move across the crest into open sky and back. 1. Does the forest in mist as a whole pass for a shipped high-end game? 2. With the Sun hidden, is the hillside free of a compact luminous disk or hard halo? 3. Does light in exposed mist fade into the trees while shaded mist still separates the trunks in depth? 4. Does the real disk emerge only through open sky, with no flash, lingering spot or jump on return?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
