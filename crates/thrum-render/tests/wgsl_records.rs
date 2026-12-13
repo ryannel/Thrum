@@ -12,8 +12,8 @@ use wgpu::naga::valid::{Capabilities, ValidationFlags, Validator};
 /// The kit's record check, then naga's validation of the whole composed shader, which the renderer's check does
 /// beyond reflection.
 fn check<'a>(source: &str, name: &str, layouts: &'a [RecordLayout]) -> BTreeSet<&'a str> {
-    let records = records::bound(name, source, layouts);
     let module = records::parse(name, source);
+    let records = records::bound_module(&module, layouts);
     Validator::new(ValidationFlags::all(), Capabilities::all())
         .validate(&module)
         .unwrap_or_else(|err| panic!("{name}: {}", err.emit_to_string(source)));

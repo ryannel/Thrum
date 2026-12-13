@@ -151,16 +151,24 @@ pub fn bound_structs(module: &Module) -> BTreeSet<Handle<Type>> {
 /// kind, the member count or the struct's size differs.
 #[must_use]
 pub fn bound<'a>(name: &str, source: &str, layouts: &'a [RecordLayout]) -> BTreeSet<&'a str> {
-    let module = parse(name, source);
-    let layouter = layouter(&module);
+    bound_module(&parse(name, source), layouts)
+}
+
+/// Check bound records as in [`bound`] when the caller also validates the parsed module.
+///
+/// # Panics
+/// Fails if a bound record is missing or differs from its Rust layout.
+#[must_use]
+pub fn bound_module<'a>(module: &Module, layouts: &'a [RecordLayout]) -> BTreeSet<&'a str> {
+    let layouter = layouter(module);
     let mut checked = BTreeSet::new();
-    for ty in bound_structs(&module) {
+    for ty in bound_structs(module) {
         let record = module.types[ty].name.as_deref().expect("bound struct name");
         let rust = layouts
             .iter()
             .find(|layout| layout.name == record)
             .unwrap_or_else(|| panic!("bound WGSL struct {record} has no Rust Pod record"));
-        compare(&module, &layouter, ty, rust);
+        compare(module, &layouter, ty, rust);
         checked.insert(rust.name);
     }
     checked
