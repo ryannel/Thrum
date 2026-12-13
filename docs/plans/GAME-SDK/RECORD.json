@@ -21,7 +21,10 @@
       "output": 3177,
       "turns": 1
     },
-    "at": "2026-12-13T18:35:29Z"
+    "at": "2026-12-13T18:35:29Z",
+    "items_owed": [
+      "WP85"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5363,6 +5366,15 @@
         "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
         "at": "2026-12-13T18:26:46Z"
       }
+    },
+    "WP85": {
+      "definitions": "6f2548b23c081bcf6aa6a505a85955b7932929f98c949819805e634fd65535b6",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) has a repeatable",
+        "at": "2026-12-13T21:56:55Z"
+      }
     }
   },
   "tasks": [
@@ -5634,11 +5646,15 @@
     {
       "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). The exchange is in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.\n\n1. Close inspection from an instance (V03, V07, V12). A stem separated from its cap in the valley's own content. A turntable hid the gap, and only a close, oblique camera inside the canopy showed it. Crops: /Users/ryannel/Workspace/asset-library/tmp/grove/screen-old2/parasol-4/sections.jpg and /Users/ryannel/Workspace/asset-library/tmp/grove/qa/neck.jpg (content fault, not an engine one). An agent should be able to:\n   - restore a camera from an instance ID with an asset-local eye and target and a suitable near plane;\n   - capture the same join in context and in isolation;\n   - read back from the result which primitives stayed visible around that point and which LOD was active;\n   - see whether the contact held through a wind phase, a detail switch and a shadow pass.\n   Fold what's missing into the V11\u2013V13 work packages, or into the capture ones. Name VEGETATION's part, such as reporting the active LOD and wind phase, as a change for that module.\n\n2. Denser local ground (after the first terrain proof; no change to V1). The valley wants to publish finer ground relief near trunks, boulders and a worn path. Placement, walking, contact, shadows and water must query that same surface across tile changes. Answer in sdk-questions.md which representation it should target, and plan the supported path if WP57\u2013WP65 don't already give one. Keep the agreed base field and the V1 checks unchanged.\n\n3. Trial inputs for V11\u2013V13: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/v11-v13-trial-inputs.md. They cover preflight limits per target, timed observation with a pick, and a reversible cut with its expected collision results. They also give the binding state values. Use them as the trial values for any V11\u2013V13 proof items you plan, or check that the V11\u2013V13 work packages already on main can use them. They are provisional authoring values for the valley scene, not engine requirements. Keep the frozen V1 fixture and the earlier snapshot unchanged, and keep planning separate from any claim of SDK support.",
       "at": "2026-12-13T18:26:46Z"
+    },
+    {
+      "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) has a repeatable Thrum Metal performance case from outside the SDK, and asks for two things:\n- a supported way for a game or an agent to see which systems dominate a frame;\n- per-frame resident geometry, texture and terrain bytes, and cull counts.\nThe aim is for agents to tune content without weakening the art.\n\nThe case: offscreen portable recipe at 1280x720, with flow, waves, sky and moving foliage. 20 warm-up submissions, then 480. Fixed simulation, no readback. The study holds 160k unique placements, 417k detail references, direct draws, a fixed area, detail selected by the camera, and no active scene mirror. The machine was under heavy concurrent load, so treat this as a diagnostic capture, not a clean benchmark.\n\nMeasured:\n- serial median completion 107.68 ms, p95 145.15 ms;\n- submit median 25.72 ms;\n- GPU span median 76.82 ms;\n- physical peak 4.42 GB;\n- 6.57 completions/s with two frames in flight.\n\nThe pass counters overlap, so their sum can't say how much time a content change would win.\n\nTo reproduce, from /Users/ryannel/Workspace/asset-library/tmp/grove:\n  E=river-bend-da41cde1bef885f066a0; export GROVE_SCENE_DATA=\"$PWD/studio/exhibit/$E\"; export THRUM_ASSET_STORE=\"$GROVE_SCENE_DATA/store\"\n  /usr/bin/time -l incidents/stand/grove-thrum-probe studio/native/$E/measure-2S6Ev9/scene.json /tmp/valley-stand measure\nRaw data and measurements are in studio/native/$E/measure-2S6Ev9 and pace-pwhjR8. The consumer source and lock are in incidents/stand/game (engine 3dd546ae9e). The walk video is th-path/video/river-bend.mp4. These are private local inputs: never use them in qualification or source control.\n\n1. Answer in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/sdk-questions.md which engine configuration, available today, separates host work, GPU, queue and memory on this case.\n2. Plan the supported diagnostic: a per-frame breakdown by system with non-overlapping attribution, and resident bytes and cull counts by kind. Check WP73 and WP77 and the existing capture and profiler work first. Plan only the gaps, and name any provider module's change, for example CREATOR's profiler rows, CONTENT-LOOP residency or CULLING counts.\nPlace it with the V11\u2013V13 work, after WP57\u2013WP65.",
+      "at": "2026-12-13T21:56:55Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T18:26:46Z"
+    "at": "2026-12-13T21:56:55Z"
   },
   "design_history": [
     {
