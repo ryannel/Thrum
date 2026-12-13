@@ -377,7 +377,48 @@
     },
     "WP4": {
       "definitions": "fead554747100edad49e947bb6f86729ae0089c3545e8824c3dfeb8a23c7368d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a8794893e69cbab72932c11d09e94b57933d9237",
+          "review": ".orchestrate/evidence/NPC/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass",
+            "WP4.8": "fail",
+            "WP4.9": "pass"
+          },
+          "findings": [
+            {
+              "name": "drinking spots stay empty for long while deer wait, and some deer wait minutes for a turn",
+              "item": "WP4.8",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails on one item. The engine's smart objects, scored choice, think cadence, record and the reference bank are correct and pass on every target (WP4.1\u2013WP4.7 and WP4.9). But in the proving ground's valley (WP4.8), drinking spots stand empty for a median 14 s, and up to 66 s, after a deer leaves while 6\u201315 deer wait. The spots are in use only 20\u201334% of the time, and one deer waited about seven minutes for its first drink. That fails the inspection's line 4 (\"another takes the spot within a moment, and every animal you follow gets a turn\") and the quality bar's places changing hands.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 184362,
+            "cached": 8706662,
+            "output": 41472,
+            "cost_usd": 4.045092,
+            "turns": 1
+          },
+          "at": "2026-12-13T04:41:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
