@@ -1893,6 +1893,233 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP47",
+      "name": "A rule that only enables, disables or moves an entity cannot make the next rule alias a component, and a game steps again after a level callback is refused",
+      "status": "not_started",
+      "quality_bar": "As sound as Bevy's check of conflicting queries: no safe game code reaches undefined behaviour, and a refusal is reported once, in its own words.",
+      "items": [
+        {
+          "id": "WP47.1",
+          "statement": "A scheduled rule that changes only the family tree is followed by the query overlap check. In a game where rule A runs before rule B, and A makes exactly one edit of the family tree and stages no edit of the world, the tick is refused with `T0303`, naming rule B and the component, before rule B is called, in each of these cases: (1) B holds `Query<&mut T>` and `Query<&T, WithDisabled>`, and A enables an entity with `T` that was spawned disabled from a tuple; (2) the same B, and A enables that entity's disabled parent; (3) the same B, and A moves the entity out from under a disabled parent; (4) B holds `Query<&mut T, Disabled>` and `Query<&T, WithDisabled>`, and A disables an enabled entity with `T`; (5) the same B as (4), and A moves an enabled entity under a disabled parent; (6) case (1) in a tick where no rule after A stages an edit of the world. In the control, the same games with an entity that lacks `T` commit the tick. Every case is a test of `thrum-engine` with `family_overlap` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/family_overlap/)' --no-tests=fail",
+          "ask": "1. Follow a scheduled rule's call to its end in `crates/thrum/src/scene/program.rs` and the runtime that calls it: after a rule that changed any entity's enabled state or parent, is `validate_queries` reached before the next rule is called, on each way a tick is stepped (a solo step, a match's host, a replica's prediction and a replay)? 2. Is there a place where `changed_entities` is cleared while it holds an entity the check has not seen? 3. Does each of the six cases assert that rule B's body did not run, and not only that an error came back?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP47.2",
+          "statement": "A refused glyph callback leaves the game able to step. In a game whose level places a glyph through a callback: (1) when the callback returns an error, the step returns an error that carries the callback's own message, and (2) when the callback panics, the step returns the error the SDK gives for a panicking callback. In both, stepping the same game again does not panic: it returns the same refusal or commits a tick. Each case is a test of `thrum-engine` with `refused_glyph` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/refused_glyph/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP48",
+      "name": "A save the game could not read at startup is kept, and the player is told, where it used to be replaced by a blank one",
+      "status": "not_started",
+      "quality_bar": "As careful with a player's progress as Steam Cloud or a console's save data: a save is never lost to a fault the player did not cause, and the game says what happened.",
+      "items": [
+        {
+          "id": "WP48.1",
+          "statement": "What a persisted slot holds at startup decides what happens to it, as the design's table says, for a slot owned by the game and for one owned by a player. Each of these cases starts a game on a stored slot, changes the persisted resource so that a write is due, steps, and asserts all of: the value the game started with, `saves.status(slot)` before the change and after it, the bytes stored under the slot afterwards, and that the host printed one line naming the slot and what it found. (1) An empty slot starts with the default and is written. (2) A save that reads starts with its value and is written. (3) A save of a newer version starts with the default, reads `SaveStatus::Failed` with a reason that says the save is newer, and the stored bytes are unchanged after the step and after a `Saving` request. (4) A slot whose read returns an I/O error does the same as (3), with a reason that says the slot could not be read. (5) A truncated save, (6) a save whose checksum fails and (7) a save whose layout has no conversion each start with the default, read `SaveStatus::Failed` until the first write, are written normally, and leave the original bytes stored beside the slot. (8) A second damaged save in the same slot replaces the copy set aside by the first, so one copy is kept. Cases (3) and (5) also run against a folder on disk, where the file named for the slot and the file set aside are read back. Every case is a test of `thrum-engine` with `unread_slot` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/unread_slot/)' --no-tests=fail",
+          "ask": "1. Read the startup path in `crates/thrum/src/game/save.rs`: is there any outcome of reading a slot, on the native, browser and memory backends, that still becomes the default with no status and a slot that will be overwritten? 2. Does the browser backend set a damaged save aside and refuse writes over a newer one, as the native one does? 3. Can a write refused under cases (3) or (4) be mistaken by a game for a completed save, through `SaveStatus` or a `Saving` request's result?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP49",
+      "name": "A game starts and keeps running whatever is wrong with its stored settings, and an iPhone keeps a player's bindings",
+      "status": "not_started",
+      "quality_bar": "As forgiving as a shipped console or Steam game: a bad or missing options file costs the player those options, never the launch or the session.",
+      "items": [
+        {
+          "id": "WP49.1",
+          "statement": "Stored settings never stop a launch. A game with a slider, a toggle and a choice starts, and each setting not named takes its stored value, when its settings store holds: (1) a number outside the slider's declared range, which takes the slider's default; (2) a value of another type for the toggle, which takes its default; (3) a key for a setting the game no longer declares; (4) a file that is not JSON, and (5) an empty file, where every setting takes its default and the file's bytes are kept beside the store; (6) a store that cannot be read for an I/O error; and (7) a store in a folder that cannot be written. In (1) to (6) the host prints one line naming the key or the file and what it did. A bindings file that is not valid still starts the game with default bindings. Every case is a test of `thrum-engine` with `settings_fault` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/settings_fault/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP49.2",
+          "statement": "A settings write that fails is not an error of the game. With the settings store in a folder that cannot be written: (1) changing a setting from a frame function and (2) changing one through the screen's edit path, as the settings panel does, each change the setting, return no error from the frame or the edit, and report the failed write once; (3) over 100 further frames with no setting changed, no write is tried again; (4) a later change tries once more, and after the folder is made writable the file holds the settings as they stand. A settings file and a bindings file are each written to a temporary file, synced and renamed. Every case is a test of `thrum-engine` with `settings_write_fault` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/settings_write_fault/)' --no-tests=fail",
+          "ask": "1. Does any path from a settings or bindings store still return an error into `draw_sample`, `Hosted::apply` or a launcher's `?`, so that a storage fault could end a run or a launch? 2. Are the settings file and the bindings file both written through a temporary file that is synced before the rename?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP49.3",
+          "statement": "One function attaches a game's local stores, and the Mac, Chrome and iPhone launchers call it. Given a place on this machine, it attaches the settings store and the bindings store. A game started through it, whose player changes a binding and a look setting, then started again through it on the same place, has both as the player left them; this is a test of `thrum-engine` with `local_stores` in its name, run on a folder. No launcher attaches a store in any other way.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/local_stores/)' --no-tests=fail",
+          "ask": "1. Do `crates/thrum/src/game/play/mac.rs`, `web.rs` and `ios.rs` each attach local stores only through the one function, with no other call that attaches a settings or bindings store outside tests? 2. Does the iPhone launcher give it the game's `Documents/Thrum/<package>` folder, so that bindings are kept there beside the settings?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP50",
+      "name": "Saving and changing a setting never stall a tick or a frame on the disk",
+      "status": "not_started",
+      "quality_bar": "As smooth as an autosave in a shipped action game such as Hades: the player never feels a save, however slow the disk, and never loses one on quitting.",
+      "items": [
+        {
+          "id": "WP50.1",
+          "statement": "A save's file and a settings file are written by a writer off the thread that steps the world and off the render job. Against a store whose writes are held back by the test until released: (1) a step that commits a change to a persisted resource returns while the write is held, with `SaveStatus::Writing`, and after release the status is `Written` with the tick and the stored bytes decode to the value; (2) the same for a `Saving` request; (3) a resource changed on each of 300 ticks while the first write is held makes at most two writes once released, and the stored bytes decode to the last value; (4) a settings slider changed on each of 300 frames while the first write is held returns from every frame without waiting, makes at most two writes once released, and the file holds the last value; (5) a held write that then fails gives `SaveStatus::Failed` with its reason, and the next change writes; (6) dropping the game with a write pending returns only after the bytes are stored; (7) a write refused under WP48 never reaches the writer. On the memory backend and in a replay, a status read straight after a step is what it was before this work package. Every case is a test of `thrum-engine` with `off_tick_write` in its name. Record: the time a tick and a frame spend in storage for cases (1) and (4) on a folder on disk, before and after.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/off_tick_write/)' --no-tests=fail",
+          "ask": "1. On the native backend, is there any call that creates a folder, writes, syncs or renames a file for a save, the settings or the bindings on the thread that steps the world or inside the render job, including the write `restore_settings` makes at launch? 2. Can handed-over bytes be lost: at exit, when the writer fails, or when a newer value replaces one whose write has already started? 3. Does a test that uses the memory backend observe any change of order from this work package?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP51",
+      "name": "A doc comment, a `pub` or a rebound key no longer invalidates a game's saves, recordings and peers",
+      "status": "not_started",
+      "quality_bar": "As stable as serde's formats or protobuf's field numbers: only a change to the data changes its identity.",
+      "items": [
+        {
+          "id": "WP51.1",
+          "statement": "A type's schema identity and a save's layout are made from the type's module path and name, its variants' names, its fields' names or positions and its field types' identities, and nothing else. For a struct, an enum with tuple and struct variants, a generic struct, a `#[derive(Save)]` type with kept entities and one without, and an action map, `SCHEMA_ID` (and `LAYOUT` for the saves, `WIRE_SCHEMA` for the action map) is equal between two declarations in one module that differ only by: (1) a doc comment on a field and on the type; (2) `pub`, `pub(crate)` and private fields; (3) a lint attribute on a field; (4) a field's type written by another path to the same type; (5) for the action map, a different `#[bind(..)]` on a field. The identity differs when (6) a field is renamed, (7) two fields change places, (8) a field's type becomes another type, (9) a variant is renamed, (10) the type is renamed, (11) the same declaration sits in another module, and, for `WIRE_SCHEMA`, (12) a bound field becomes `#[sent]`. A save written by a type loads into a copy of it that differs by (1), (2) and (3) together. Every case is a test with `source_identity` in its name. Every test of `thrum-engine` (with `multiplayer,dev`) and `crowd-sdk` whose name holds `save`, `replay`, `recorded`, `identity`, `baseline` or `retained` passes, with fixtures that hold an identity recorded again, and `thrum`'s changelog says that saves, recordings and join images made before this version do not load.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -p thrum-derive -E 'test(/source_identity/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/save|replay|recorded|identity|baseline|retained/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk -E 'test(/save|replay|recorded|identity|baseline|retained/)' --no-tests=fail",
+          "ask": "1. Read the derive's identity code in `crates/thrum-derive/src`: does any text that reaches `schema_id` for a data type, a save or a content type still come from attributes, visibility or the spelling of a type? 2. Which recorded fixtures were recorded again, and was each one's change explained by identity alone, with no behaviour change beside it?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP52",
+      "name": "A misspelt or unsupported key in `#[bind]` is a compile error, where it used to give a control that never fires",
+      "status": "not_started",
+      "quality_bar": "As strict as the rest of the SDK's mistakes, and as Bevy's typed `KeyCode`: a control that cannot fire does not compile, and the message points at the attribute.",
+      "items": [
+        {
+          "id": "WP52.1",
+          "statement": "Every binding in `#[bind(..)]` is compiled as a value typed against its field. Each of these fails to compile, with an error whose span is inside the attribute: (1) `#[bind(Key::Spcae)]` on a `Button`; (2) `#[bind(Key::Shift)]`, a key the SDK does not have; (3) `#[bind(Keys::WASD)]` on a `Button`; (4) `#[bind(Key::Space)]` on a `Stick`; (5) `#[bind(Pad::SUOTH)]` on a `Button`; (6) `#[bind(Touch::stik())]` on a `Stick`. Each of these compiles and drives its action in a test that presses the source: (7) every binding spelling used in `tools/thrum-cli/templates`, `examples` and the worked examples of this design, unchanged; (8) `#[bind(thrum::Key::Space)]`; (9) a binding that names a game's own `const` of a key. A prompt for (8) shows the same label as `Key::Space` does. A stored remap that names a source the build does not have is skipped with one printed line and the action keeps its default. Every case is a test with `checked_binding` in its name. An action map's `WIRE_SCHEMA` is unchanged by this work package.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/checked_binding/)' --no-tests=fail",
+          "ask": "1. Does the input sampler read binding values the derive emitted, so that no lookup of a binding by its source text remains between `#[bind]` and a sampled action? 2. Is there a binding expression that compiles and yet cannot fire? Try a `const` defined in the game, a path through a re-export and a binding built by a function call with options. 3. Do the templates and kit examples compile with no edit to their `#[bind]` lines?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP53",
+      "name": "A peer cannot put a broken heading into a match, and a broken world image is refused before a rule reads it",
+      "status": "not_started",
+      "quality_bar": "As defensive as a shipped netcode library such as GGPO or Valve's GameNetworkingSockets at its decode boundary: bytes from outside are valid or refused, and never reach game code as they came.",
+      "items": [
+        {
+          "id": "WP53.1",
+          "statement": "A heading from the wire is admitted only when it is finite and canonical. A sample whose heading bits are (1) a quiet NaN, (2) a signalling NaN, (3) positive infinity, (4) negative infinity or (5) a finite value that does not come back the same through `Angle::input_bits`, admitted through the path a match's input takes, leaves the player's heading as last admitted, admits the sample's other fields, and the tick commits. (6) A canonical heading is admitted as before. Every case is a test of `thrum-engine` with `refused_heading` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/refused_heading/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP53.2",
+          "statement": "A world image whose waiting replies do not fit its offers is refused when it is decoded, with `StateDecodeError::Invalid` and no panic, for a waiting reply that (1) names an offer the image does not hold; (2) names a player with no hand in an offer that has not ended; (3) answers a hand already answered; (4) repeats another waiting reply's player and offer. (5) An image taken from a running match with replies waiting, one of them for an offer that has ended, decodes and steps as before. Every case is a test of `thrum-engine` with `refused_reply` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/refused_reply/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP54",
+      "name": "A failed Host leaves the player in their solo game, and a player whose link drops while their profile uploads still gets their seat",
+      "status": "not_started",
+      "quality_bar": "As robust as a shipped co-op game's session handling, such as Deep Rock Galactic's: a network fault never costs the player the game they were in or their place in the one they were joining.",
+      "items": [
+        {
+          "id": "WP54.1",
+          "statement": "A *Host* that fails leaves the solo game running. From a lobby reached in a solo game, with the solo world's digest taken first: (1) a *Host* press whose listener cannot start and (2) a listener whose socket fails after the press each leave the game solo with the same digest, able to step further ticks, with the session closed and the reason readable where a refused ticket's is; no call on the game panics afterwards, `is_match` and `committed_tick` among them. (3) A game declared with `Multiplayer::grace` longer than 65,535 ticks at its tick rate is refused by `check_multiplayer` with the limit in seconds, and (4) one of exactly 65,535 ticks is accepted and hosts. Every case is a test of `thrum-engine` with `failed_host` in its name.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/failed_host/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP54.2",
+          "statement": "A guest's profile upload resumes from what the host holds, on the path the shipped guest takes. `TestMatch::reconnect` keeps the guest's world and replaces its link, as `Guest::advance_with_link` does. With a profile large enough to take at least 20 pieces, a guest whose link is lost after about half are sent and which then reconnects (1) within grace and (2) after grace has ended and the seat has begun again, each finishes its upload, is given its seat, and its profile on the host equals what it sent; (3) the same as (1) with the link lost twice. Every case is a test of `thrum-engine` with `profile_resume` in its name, and the harness's own tests and the live guest's tests (`game::multiplayer::harness::` and `game::multiplayer::tests::live::`) pass with the harness changed. A test that fails only because the harness now keeps the guest's world, for a reason outside profiles, is marked ignored with a reason that names its finding, and listed in the module's log.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/profile_resume/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --lib --features multiplayer,dev -E 'test(/^game::multiplayer::harness::/) | test(/^game::multiplayer::tests::live::/)' --no-tests=fail",
+          "ask": "1. Does `TestMatch::reconnect` go through the same code as `Guest::advance_with_link`, so that the guest's `MatchWorld` and everything it carries survive the reconnect in a test as in the game? 2. After a reconnect, is each profile piece's offset taken from the confirmed world's intake for the seat? 3. Which tests were marked ignored under this item, and is each one a fault the harness change uncovered and not one this work package caused?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP55",
+      "name": "A shot swept through a crowd tests only the bodies near its path",
+      "status": "not_started",
+      "quality_bar": "As a broad phase in Box2D or Rapier: a query's cost follows what is near it, not what is in the world, and its answers do not change.",
+      "items": [
+        {
+          "id": "WP55.1",
+          "statement": "A sweep, a ray and a move take candidates from the layer's index. With bodies laid out on a wide field and one query that crosses a small part of it, the number of exact tests the query makes, read through a harness count like `space_index_builds`, is the same with 100 bodies and with 10,000 where the added bodies are all far from the path, for each of: (1) `motion_of(..).sweep().first_hit()`; (2) `sweep_circle(..).hits()`; (3) `ray(..)`; (4) `move_shape(..)` resolved against a layer; each run on a layer of circles, a layer that also holds boxes, and a layer whose bodies have followed paths that bent this tick. For every one of those queries, and for 1,000 seeded random queries over a seeded random layer of circles and boxes, the hits are equal in order and in every field to those of a scan of every body. Every case is a test of `thrum-engine` with `indexed_sweep` in its name. The space, sweep and movement tests of `thrum-engine` (`space::`, `sweeps::`, `followed_moves::`, `level_contacts::`, `one_way_platform::`, `carried_rider::`) and the retained trace of `crowd-sdk` pass with no recorded value changed. Record: the reference crowd's tick time at 10,000 bodies before and after.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/indexed_sweep/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^space::|^sweeps::|^followed_moves::|^level_contacts::|^one_way_platform::|^carried_rider::/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk -E 'test(/retained/)' --no-tests=fail",
+          "ask": "1. Does `Space2d::contacts` take its bodies from the layer's index for every caller, with no path left that runs the exact test over all of a layer's bodies? 2. Is the comparison in the seeded cases made against a scan kept in the test, so that it would catch a candidate the index missed? 3. Does this work package's diff change any recorded digest, trace or expected hit in `crates/thrum/tests`, `examples/crowd-sdk/retained` or a kit example? It should change none.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP56",
+      "name": "A level larger than 2,304 drawn tiles shows every tile",
+      "status": "not_started",
+      "quality_bar": "As any shipped tile-map engine, Godot's TileMap or LDtk's runtimes: a level draws whole or says why not; it never draws with holes.",
+      "items": [
+        {
+          "id": "WP56.1",
+          "statement": "Every cell a level draws is extracted for drawing. At the default entity capacity, the rows extracted for (1) a level of one layer with 2,304 drawn cells, (2) one layer with 100,000 drawn cells, (3) three layers of 40,000 drawn cells each, and (4) a level of 1,000 drawn cells replaced, while the game runs, by one of 50,000, number exactly the drawn cells, each with its own slot. (5) Returning from the level of (2) to a level of 100 cells and back extracts every cell again. (6) Where a level's drawn cells exceed what the renderer's tile storage can hold at all, the level is refused when it loads, with an error that names the level, its drawn cells and the limit. No path skips a tile without an error. Every case is a test of `thrum-engine` with `tile_pool` in its name, run without a GPU device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/tile_pool/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
       "status": "not_started",

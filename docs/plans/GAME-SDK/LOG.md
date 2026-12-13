@@ -1732,3 +1732,6 @@
   cases the item lets be long tests. The check now runs the merge-tier `rules_refusal` cases under Nextest, then
   the ignored ones as `./dev long-tests` runs them; the item and the design section say so. Suggestions 1, 2, 4,
   5 and 6 taken, 3 not. [Revision](../../../.orchestrate/evidence/GAME-SDK/design-revision-wp46-check.md)
+- 2026-12-13 From the lead, round two of the code review of 12 December (`038917660`): "Plan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix." Planned WP47 to WP56 with items, after WP46 and ahead of WP4 ([design](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56)).
+  All nineteen findings stand on `a24cb27b9`. Three parts are not fixed, with reasons in the design, and one
+  assumption is added. [Grouping and reasons](../../../.orchestrate/evidence/GAME-SDK/plan-code-review-round-two.md)

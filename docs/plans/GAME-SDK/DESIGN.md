@@ -8047,3 +8047,234 @@ The checker is `tools/thrum-cli/src/rules.rs` with `rules/probe.rs`. A game make
 once passes it in as data. A game's rules may therefore hold no atomics, locks or lazy statics at all; this is
 an assumption in [the plan](PLAN.md). Not done here: the three copies of the checker (Rust, Python and the digest in
 `thrum-derive`) stay three, which is the rest of T2-3 and a later round's.
+
+## The code review's engine fixes (WP47 to WP56)
+
+Added 13 December 2026 from round two of the
+[code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december). The review read
+`038917660`. No file of `crates/thrum`, `crates/thrum-derive`, `crates/thrum-app` or
+`crates/thrum-core/src/sim` that a finding names has changed between it and `a24cb27b9`, where this was planned,
+so each finding below stands as the review wrote it. A builder reads its finding in
+`tmp/code-review-2026-12-12/result.json` of the main checkout by its ID, for the path it traced.
+
+Each of these work packages changes behaviour a game maker meets only when something goes wrong, so each is
+proved by a test that makes it go wrong. None adds a feature. What `thrum`'s changelog says of each is one line.
+
+### Rules stay sound after an edit of the family tree or a refused callback (WP47)
+
+Findings GAP4-1 and G2b-2, both in how a rule's call ends in `crates/thrum/src/scene/program.rs`.
+
+- **The overlap check follows every change to what a query matches.** Two queries of one rule may name the
+  same component, one to write and one to read, while no entity matches both. The check for that (`T0303`)
+  runs after a rule over the entities the rule changed, but only when the rule staged an edit of the world.
+  Enabling an entity, disabling one, and moving one under or out from under a disabled parent change only the
+  family tree, so the check is skipped and the next rule can be lent `&mut T` and `&T` to one component:
+  undefined behaviour from safe code. From WP47 the check runs after any rule that changed an entity, whatever
+  kind of change it was, and before the next rule. Its cost is the changed entities, as now; a rule that
+  changes nothing still pays nothing, which keeps the [cost table](#cost)'s line for the barrier after a rule.
+- **Where the fix sits.** The skip is `thrum-core`'s (`sim/runtime.rs` calls the game's hook only when edits
+  exist), and `thrum-core` is not this module's. The SDK can reach the same result from its own side, by
+  checking when a rule's call ends with family changes and no world edit. A builder who finds the engine's
+  hook the better place proposes that in the log; the items do not depend on which.
+- **A refused glyph callback returns what it borrowed.** `place_glyphs` lends the entity directory to the
+  rule's scratch and returns it only when the callback succeeds. A callback that returns an error or panics
+  leaves it lent, and the next tick panics on `expect("directory loans ended")`, which hides the first
+  message. From WP47 the directory is returned on every way out, so a refused tick can be stepped again and
+  reports its own error.
+
+### A saved slot is never overwritten because it could not be read (WP48)
+
+Finding G1b-3. At startup a persisted resource's slot is read, and anything other than a save that reads
+becomes the type's default with no word said; the first change then renames a new file over the old one. A
+player on an older build, or one whose disk gave a read error once, loses the whole save.
+
+From WP48, what the host finds decides what happens, for a game's slots and for each player's:
+
+| The slot holds | The game starts with | The stored save | Writes to the slot this run |
+|---|---|---|---|
+| Nothing | The default | | As now |
+| A save that reads, after its chain of versions | The save | | As now |
+| A save of a newer version | The default | Untouched | Refused |
+| Something the host could not read (an I/O error) | The default | Untouched | Refused |
+| A damaged save: truncated, a checksum or limit that fails, a layout with no conversion, a payload that fails its check | The default | Set aside beside the slot, one copy for each slot, replacing an older copy | As now |
+
+- **The game always starts.** A bad slot never stops a launch.
+- **The reason is said twice:** the host prints one line naming the slot, what it found and what it did, and
+  `saves.status(slot)` is `SaveStatus::Failed` with the same reason from the first frame, so a game can show
+  it. A refused write, from a change or from a `Saving` request, reports the same status and writes nothing.
+- **A damaged save is kept so that a person can recover it**, and the slot works again at once. A newer
+  save and an unreadable one stay where they are because the file may be good: the build that wrote it, or
+  the next launch, reads it.
+- **Every backend does the same:** the folder on the Mac and the iPhone, the browser's storage, and the
+  memory backend the tests use.
+- Not changed: the *Resume* path already reports a newer or damaged save on the slot, and a host with no
+  window already prints what it found.
+
+### Local settings never stop a launch or a frame, and every platform keeps them (WP49)
+
+Findings G1b-2 with G2c-1, the fatal half of A1a-1, and the part of G1a-5 that is a defect.
+
+- **Restoring settings is best effort, key by key.** A stored value the game no longer accepts (outside its
+  slider's range, of another type, for a field that is gone) is skipped: that setting takes its declared
+  default and the others are restored. A file that cannot be read or parsed gives every setting its default
+  and is kept beside the store as one copy. The host prints one line for each. Nothing in this path returns an
+  error to the launcher.
+- **A write that fails is reported once and tried again when a setting next changes.** It is not an error of
+  the frame or of the edit, so it neither ends the run nor fails the edit that caused it, and it is not
+  retried every frame. This is what bindings already do.
+- **A written file is whole or absent.** Settings and bindings are written the way saves are: to a temporary
+  file, synced, then renamed.
+- **One function attaches a game's local stores, and every launcher calls it.** The Mac, Chrome and iPhone
+  launchers each attach the settings store and the bindings store by hand, and the iPhone's forgot bindings:
+  a player's remapped controls and look settings are lost on every restart there, against
+  [section 5](#5-players-actions-and-control). From WP49 the launchers give one function where this machine
+  keeps things, and it attaches both. The iPhone keeps bindings in the game's `Documents/Thrum/<package>`
+  folder beside its settings.
+- Not done, with the reason: the rest of G1a-5. Merging the three launchers' whole start-up is a
+  restructuring with no defect behind it today, and goes with the medium round. A pad on the iPhone is outside
+  this release by [the plan's assumption](PLAN.md#open-for-the-user), and recording on the Mac only is a
+  missing feature, not a fault.
+- Not done, with the reason: the general half of A1a-1, that any error from a game's edit ends the run in
+  `thrum-app`'s render actor. After WP49 no fault of storage reaches that path, and what remains are refusals
+  of a programmer's mistake. A channel for a refused edit is `HOST`'s to plan with its medium findings.
+
+### Saves and settings are written off the tick and off the render thread (WP50)
+
+Findings G1b-1 with G2c-3, and the cost half of A1a-1. The [cost table](#cost) says a save's file is written
+off the tick. It is written in it: the native backend creates the folder, writes, syncs (a full flush on
+macOS, milliseconds to tens of milliseconds) and renames on the thread that steps the world, with the world
+locked; and a dragged settings slider serialises and writes the file inside the render job on every frame the
+value changed.
+
+- **One writer for each store, off both threads.** The tick and the frame hand over encoded bytes and return.
+  The write keeps its sequence (temporary file, sync, rename) on a writer the store owns. The browser backend
+  already queues; the native one gains the same shape. Encoding stays where it is, on the committed world.
+- **The newest value wins.** Bytes handed over while an earlier write of the same slot or file has not
+  started replace it. A resource that changes every tick is therefore written as fast as the disk takes
+  writes and no faster, and never queues without bound.
+- **The status tells the truth.** `SaveStatus` is `Writing` from the hand-over and `Written { at }` or
+  `Failed` when the writer reports, read when the game polls as now. WP48's refusals are decided at the
+  hand-over and never reach the writer.
+- **Nothing is lost at exit.** Closing the game, or a test dropping it, waits for handed-over writes.
+- **Tests stay exact.** The memory backend and a recording's replay write nothing to disk and keep their
+  present order, so a test that reads a status after a step sees what it sees now.
+- **The range:** a slot of the largest size a save type declares; a resource changed on every tick for a few
+  hundred ticks; a slider dragged for a few hundred frames; a writer that fails; exit with a write pending.
+- A measurement, not a pass condition: the time a tick and a frame spend in storage before and after, in the
+  work package's record.
+
+### A type's identity is its name and fields, and nothing else of its source (WP51)
+
+Finding S3a-1. `#[derive(Component)]` and the other data derives build a type's schema identity from the
+field list as source text, and `#[derive(Save)]` builds a save's layout the same way. The text holds each
+field's attributes and visibility. So a doc comment on a field, `pub` added or removed, or a changed
+`#[bind]` gives the type a new identity: saves stop loading with "no conversion for that save version and
+layout", recordings stop replaying and peers are refused, for an edit that changed no data.
+[Section 2](#2-the-world-entities-components-resources-and-prefabs) says identity comes from the name and
+fields.
+
+From WP51 a type's identity is made from exactly these, in order:
+
+1. the module path and name of the type, as now;
+2. for an enum, each variant's name;
+3. each field's name, or its position in a tuple;
+4. each field type's own identity, which the derive already folds in.
+
+Not part of it: any attribute (doc comments, `#[bind]`, `#[sent]`, `#[save]`, lints), visibility, the
+spelling of a field's type (`Health` and `crate::Health` are one type), whitespace and comments. The wire
+role of an action's field (`#[sent]` or bound) stays in the action map's wire identity, where it is today,
+because it changes what is sent.
+
+- **The module path stays.** Identity is the key the world's registry files a type under, so two types of
+  one name in two modules must differ. Moving a type or renaming the package therefore still changes its
+  identity, as renaming the type does, and a save that must survive that carries a `#[save(from = ..)]` step.
+  The review asked for the path to go as well; this is the reason it does not.
+- **Every identity changes once, here.** Saves, recordings and join images written before WP51 do not load
+  after it, and the changelog says so. Recorded fixtures in this repository that hold an identity are
+  recorded again in this work package. No shipped game holds a save: the games in `thrum-games` declare no
+  saved resource.
+
+### A binding is a value the compiler checks (WP52)
+
+Finding G2a-1 with S3a-2. `#[bind(Key::Space)]` is kept as text and looked up by name when the game runs. A
+misspelt key, a key the SDK does not have (`Key::Shift`), or a source of the wrong kind for the field
+compiles, never fires, and nothing says so; the prompt shows the misspelling.
+
+- **Each binding is an expression of a public binding type, and the derive emits it as code** typed against
+  its field: a `Button` takes a button source, an `Axis` an axis source, a `Stick` a stick source. So
+  `Key::Spcae`, `Key::Shift` and a key pair on a `Button` are compile errors that point at the attribute.
+- **The value is what the game samples.** The input sampler reads the values the derive emitted. So whatever
+  compiles works, including a path-qualified name (`thrum::Key::Space`) and a game's own `const`. The name
+  shown in a prompt and stored in a remap is derived from the value.
+- **Every spelling the guides, templates and examples use today keeps compiling and means the same:**
+  `Key::..`, `Keys::WASD` and the other key pairs, `Mouse::look` and `Pointer::LOOK`, `Pad::..` and
+  `Touch::stick()` with its options. Names that were only text become real items of `thrum`.
+- **A stored remap that names a source this build does not have** is skipped with one printed line, and the
+  action keeps its default, as WP49 treats a stored setting.
+- WP51 took `#[bind]` out of a type's identity, so WP52 changes no schema.
+
+### Bytes from a peer or a file are refused when they are decoded (WP53)
+
+Findings G2b-1 and GAP4-3: two decoders that trust what they read.
+
+- **A heading from the wire is finite and canonical or it is not admitted.** `Heading`'s decoder takes any
+  32 bits, so a peer can put a NaN or an infinity into every machine's world, where the first rule that
+  stores it refuses the tick, on every tick. From WP53 the decoder does what `Rot3`'s does: a word that is
+  not finite, or does not come back the same through `Angle::input_bits`, is not taken, and the player's
+  last admitted heading stands. The sample's other fields are admitted.
+- **A world image's waiting replies are checked against its offers.** `Book::read_image` checks the offers
+  and takes the waiting replies as they come; `Offers::accept` then `expect`s what live play guarantees. From
+  WP53 the decoder holds a waiting reply to what admitting it live would: its offer is in the image, its
+  player holds a hand there unless the offer has ended, the hand is unanswered, and no two replies share a
+  player and an offer. An image that fails is refused as invalid at decode, before any rule runs.
+
+### A failed Host and a reconnect leave the player in the game (WP54)
+
+Findings N1-1 and N1-2, with the medium N1-4, which is why no test saw N1-2.
+
+- **Pressing *Host* cannot lose the solo game.** The solo world is moved out before the listener is built,
+  so a listener that fails drops it and leaves the game in a state every later call panics on. From WP54 a
+  *Host* that fails leaves the solo game running as it was, with the session closed and the reason shown
+  where a bad ticket's already is. A socket that fails after the press does the same.
+- **A grace period the match cannot hold is refused when the game is declared.** A match counts grace in at
+  most 65,535 ticks. `Multiplayer::grace` longer than that at the game's tick rate is refused where the
+  player range is, by `check_multiplayer` when the game starts, with the limit in seconds at that rate.
+- **A profile upload takes its place from the host.** A guest sends its profile in pieces and counts what it
+  has queued, not what the host has. After a reconnect the count is ahead, the host drops every later piece,
+  and the player never gets a seat. From WP54 each piece starts at the offset the confirmed world's intake
+  holds for the seat, so a lost link, a reclaimed seat and a seat begun again after grace all resume from
+  what the host has.
+- **The harness reconnects the way the game does.** `TestMatch::reconnect` builds a new world, while the
+  shipped guest keeps its world and replaces the link. From WP54 the harness's reconnect goes through the
+  guest's own path, so a test of a reconnect tests what ships. Tests that relied on a fresh world are changed
+  to say so. A fault this uncovers outside profiles (the review names a reply queue of the dev link) is
+  recorded in the log with its failing test marked for the medium round, not fixed here.
+
+### A sweep asks the layer's index before it tests a body (WP55)
+
+Finding GAP4-2. An area query asks the layer's grid for candidates. A sweep, a ray and `move_shape` do not:
+they run the exact test against every body on every layer named, up to eight passes for one move. Shots
+swept against a crowd of 10,000, as the reference crowd does, cost about 120,000 exact tests a tick. The
+[cost table](#cost) promises one index for each layer; this path does not use it.
+
+- **A sweep, a ray and a move take their candidates from the index**, by the bounds of the path swept, then
+  run the exact test on those. The index is the one the layer already has, with whatever it needs to hold
+  shapes that are not circles and bodies with a followed path.
+- **Nothing a game can observe changes.** The same hits come back in the same order with the same values,
+  so every recorded digest holds, the reference crowd's among them. A change to a digest is a fault of the
+  work package, not a re-recording.
+- **The count is a test's to read**, as index builds are (`space_index_builds`): the number of exact tests a
+  query made. It is a harness reading and costs a game nothing.
+- A measurement, not a pass condition: the reference crowd's tick before and after.
+
+### A level draws every tile it has (WP56)
+
+Finding G1a-1. A drawn tile takes a slot from a pool of the entity capacity plus 2,048. A level with more
+drawn cells than that (2,304 at the default capacity, counted across its layers) shows holes, with no error
+and no count.
+
+- **The pool is sized from the level.** When a level's recipe is loaded or changes, the tile pool holds
+  every cell its layers draw. A level the renderer cannot hold at all is refused when it loads, with an error
+  that names the level, the count and the limit. No tile is skipped in silence in either case.
+- **The range:** a level of one layer and of several, of 2,304 cells and fewer (unchanged), and of 100,000
+  drawn cells, which is a 1,000 by 100 map filled; a level swapped for a larger one while the game runs.

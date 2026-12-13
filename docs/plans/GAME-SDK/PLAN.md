@@ -9,20 +9,21 @@
 - Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, pads run on Mac and Chrome while phones use touch, and WP19 is the owner's hardware sitting for pad feel and sound.
 - Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8.
 - Assumption: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages.
+- Assumption: WP51 changes every save, recording and join-image identity once; none made before it loads.
 
-## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate: done
+## WP1 Scenes, phases and rules in plain Rust against one crate: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
-## WP11 A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play: done
+## WP11 Prefabs, variants, attachment and despawn: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
-## WP20 A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run: done
+## WP20 The rules check passes on a busy Mac, and tests stop rebuilding the engine: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 A crowd of 10,000 written on the SDK steps identically on the Mac, in Chrome and on the iPhone simulator: done
+## WP2 A crowd of 10,000 steps identically on Mac, Chrome and the iPhone simulator: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
@@ -30,83 +31,83 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 
-## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window: done
+## WP12 A platformer on a level from a file, proved with no window: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 
-## WP22 Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows: done
+## WP22 Compile-error fixtures keep reporting as the build directory grows: done
 
 [Design](DESIGN.md#compiler-arguments-for-compile-error-fixtures-wp22)
 
-## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen: done
+## WP3 A small 2D game on Mac and Chrome from one command, with a picture for an agent: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 
-## WP23 A game in its own repository installs one tool and runs from a template on the Mac and in Chrome: done
+## WP23 A game in its own repository runs from a template: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
 
-## WP33 A test clicks what its screen shows, and a choice made under a pause is kept: done
+## WP33 A test clicks what its screen shows, and a choice under a pause is kept: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP33-review.md)
 
-## WP6 A game shows a status display, a menu and a modal choice, worked by key, pointer and touch: done
+## WP6 A status display, a menu and a modal choice: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP6-review.md)
 
-## WP28 A running game is read and changed from outside: entities, settings, input, time and profile: done
+## WP28 A running game is read and changed from outside: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP28-review.md)
 
-## WP29 A key press opens a running game's tools beside it: entities, profiles and settings: done
+## WP29 A key press opens a running game's tools: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP29-review.md)
 
-## WP32 An agent sees into a running game and drives it through `thrum mcp`, with pictures: done
+## WP32 An agent drives a running game through `thrum mcp`: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
 
-## WP24 `thrum` is ready to publish and builds from its packaged crates with nothing patched: done
+## WP24 `thrum` is ready to publish: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP24-review.md)
 
-## WP34 The workspace checks on Linux and Windows and the packaged SDK still runs on Mac and Chrome: done
+## WP34 The workspace checks on Linux and Windows: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP34-review.md)
 
-## WP13 A game saves a run and resumes it, keeps each player's progress, and a recorded run replays in a test: done
+## WP13 Saves, resumes, player progress and replays: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
-## WP5 The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed: done
+## WP5 The crowd hosted on the Mac and joined from Chrome and a second Mac: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 
-## WP31 A game's tools work in a match, and set its network conditions: done
+## WP31 A game's tools work in a match: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
 
-## WP7 A game made with the SDK plays on the iPhone simulator, steered by a stick drawn under the thumb: done
+## WP7 A game plays on the iPhone simulator with a touch stick: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
 
-## WP15 A game is played with a gamepad on the Mac and in Chrome: done
+## WP15 Gamepads on Mac and Chrome: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP15-review.md)
 
-## WP43 The guest's in-game panel test passes with a screen built in: done
+## WP43 The guest's in-game panel test passes: done
 
 [Items](DONE.json)
 
-## WP42 The workspace type-checks on Linux and Windows again with sound in the SDK: done
+## WP42 The workspace type-checks on Linux and Windows with sound: done
 
 [Items](DONE.json)
 
-## WP18 A game has sound on the Mac and in Chrome, with music in layers that follow the fight: done
+## WP18 Sound on Mac and Chrome, with layered music: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
 
-## WP45 A second `thrum run` of an unchanged game starts without compiling anything again: done
+## WP45 A second `thrum run` compiles nothing: done
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
 ## WP46 `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does
@@ -114,6 +115,28 @@
 Copy `SIM-2D` WP4's profile; do not write a second list. Syntax refusals are plain unit tests; lint cases share
 one prepared build, and are long tests only where that cannot make them fast.
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
+
+## WP47 A rule that only enables, disables or moves an entity cannot make the next rule alias a component
+
+WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56).
+
+## WP48 A save the game could not read at startup is kept, and the player is told
+
+## WP49 A game starts whatever is wrong with its stored settings, and an iPhone keeps bindings
+
+## WP50 Saving and changing a setting never stall a tick or a frame on the disk
+
+## WP51 A doc comment, a `pub` or a rebound key no longer invalidates saves, recordings and peers
+
+## WP52 A misspelt or unsupported key in `#[bind]` is a compile error
+
+## WP53 A broken heading from a peer and a broken world image are refused
+
+## WP54 A failed Host keeps the solo game, and a reconnect during a profile upload still ends in a seat
+
+## WP55 A shot swept through a crowd tests only the bodies near its path
+
+## WP56 A level larger than 2,304 drawn tiles shows every tile
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
