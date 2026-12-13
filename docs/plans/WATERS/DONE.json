@@ -2789,6 +2789,199 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP42",
+      "name": "The water's window grows and goes full screen with the camera under water or the field overlay on",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A window in a shipped game resizes whatever is on screen. The water answers the render contract's request for a larger extent as the clouds do, and what the tick holds is as it was.",
+      "items": [
+        {
+          "id": "WP42.1",
+          "statement": "On portable Metal, through the host's detached extent preparation (`extent_prepare_request`, which the Mac's render actor calls for every change of extent), a water scene grows from one extent to a larger one in three cases that are refused today: (1) the view from under water on, so lens history is held; (2) the field overlay on, so its depth is held; (3) both on with a mirror view, whose views resize in the same request. In each case the request returns no error, the next submission draws at the new extent with the held targets at the new capacity, that submission reports lens history reset where the lens is on, and the one after reports it valid. In case 1, with a craft under way in a wake, every body's query answers through the grow equal those of a run that never resized, and the wake is still in the interaction levels. A later change to an extent the held capacity already covers replaces nothing. Guard: Metal cases in water-scene's `it` binary, in a module named `window_grow_gpu`. Only a device builds the replacement targets.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test it -E 'test(/^window_grow_gpu::/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Does the water's job build its replacements from a snapshot, with the live targets in use and unchanged until the host publishes the candidate? 2. Does the job replace only what is sized to the render capacity, leaving the interaction levels, the foam stocks and the query ring as they are? 3. Does the test go through `extent_prepare_request` and not the older synchronous rebuild?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP43",
+      "name": "In rain and over a river, a camera well above the water does none of the underwater lens's work",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Admission errs one way, as the design's does: it may admit a dry lens and never refuses a wet one. Sea of Thieves in rain is the look kept: the waterline still crosses the lens the moment the lens meets the water.",
+      "items": [
+        {
+          "id": "WP43.1",
+          "statement": "The lens's admission has a term for rain rings, for a river's flow bands and for a chart's still surface, and no longer admits on rain or on a river alone. Cases on maps the tests make: a sea in rain, a lake in rain, a river with flow bands, and that river in rain. (1) In each, in a wind whose significant wave height is 1 m or less, a camera whose near plane is 10 m above the highest still level under it is not admitted. (2) In each, at 3 places and 8 times, the camera is lowered through the surface in steps of 1 cm or less from 2 m above it; on every step where the model's shown surface over the near plane's footprint, with its rain rings and flow bands, reaches the near plane's lowest point, the lens is admitted. (3) After the rain stops, case 2 holds until the last ring born in it has died. (4) With no rain and no river, the admission of a sea, a lake and a live wake is as it was at each height of case 2. Guard: CPU tests in `thrum-water` whose names contain `lens_admission`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-water -E 'test(/lens_admission/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. For rain rings, for flow bands and for a chart's level, is the term an upper bound on what the draw adds at a rest place, at the largest gain and the most overlap the draw can sum? Trace each from the shader's sum to the bound. 2. Is each term taken over the grown footprint of rest places the other terms use? 3. Where a term cannot be had, is the lens admitted?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP43.2",
+          "statement": "On portable Metal, in `examples/water`'s rain selection over the lake and its river selection: with the camera 10 m above the water the report says the lens is not admitted, and the lens cut, the lens coverage resolve, the medium comparison and the shafts do not run, on each of 10 consecutive frames; with the camera half under in each, the submitted lens coverage holds pixels under water and pixels above it, split at the drawn waterline as WP15's half-under view is. Guard: Metal cases in water-scene's `it` binary, in a module named `lens_admission_gpu`.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test it -E 'test(/^lens_admission_gpu::/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP44",
+      "name": "At night the water builds no net of light that nothing shows",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A capability costs nothing while its output is unused, as a capability left out does. Dawn in WP16's dive is the look kept: the net is on the bed on the first frame the Sun is up.",
+      "items": [
+        {
+          "id": "WP44.1",
+          "statement": "On portable Metal, in a scene with caustics and shafts: (1) on the frame the Sun goes to or below the horizon the caustic group runs once and publishes the Sun-down window; (2) on each of the next 10 frames with the Sun down, none of the group's passes runs (the rays, the rung draws, the mean, the blur and the mips), and the bed and the shafts read the Sun-path factor they read at night before this work; (3) a change of quality preset or a history reset during those frames publishes the Sun-down window again at most once, and no frame after that one runs a pass of the group; (4) on the first frame with the Sun above the horizon the group runs at the quality then selected, and that frame's field over a rippled bed is not uniform; (5) with the Sun up throughout, the group runs on its cadence as before. Guard: Metal cases in water-scene's `it` binary, in a module named `caustic_night_gpu`.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test it -E 'test(/^caustic_night_gpu::/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP45",
+      "name": "Sampling the water map for a frame copies and floods only what a moved level changed, and every answer stays the same",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The model's answers are the reference a GPU and a game are held to, so they do not move by a bit. A frame that changes nothing costs nothing.",
+      "items": [
+        {
+          "id": "WP45.1",
+          "statement": "`Map`'s sampling of stages and gauges gives the answers it gave. Two maps the tests make: an island bed of 289 by 181 cells with a sea and two basins; and a bed with a sea, a lake, a chart that joins the lake to the sea, and a second chart with a gauge of its own whose ends join only the lake. At 5 sets of stages and gauges for each, the sample equals, to the bit, a map set to those values from scratch with `set_stage` and `set_gauge`: every body's support origins, and the public sample at each point of a lattice over the bed. Three counts hold: (1) a sample at the map's own stages shares its lattice data with the map and copies none; (2) on the second map, moving only the sea's stage rebuilds no support or row of the second chart; (3) one support rebuild takes each origin's row once. Record: the time of one support rebuild of the island's sea in a release build, before and after. Guard: CPU tests in `thrum-water-model`'s `it` binary whose names contain `stage_sample`.",
+          "check": "cargo nextest run --locked --offline -p thrum-water-model --test it -E 'test(/stage_sample/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-water-model --test it -E 'test(/^stage::/) | test(/^joins::/) | test(/^map::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP45.2",
+          "statement": "The live waves' display sample is taken once while nothing moves: over 20 frames at differing display times within one forcing publication, with no stage, gauge or shelter gain changing, the map sample of the first frame is the one every later frame returns, with no copy and no support rebuild; when a shelter gain changes alone, the next sample has the new gains, shares its support with the last and rebuilds none. Guard: CPU tests in `thrum-water` whose names contain `display_map_sample`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-water -E 'test(/display_map_sample/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP46",
+      "name": "While a tide or a lake's level moves, the bed is flooded once a tick and not once a frame, and the shoreline still creeps smoothly",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "WP10's accepted raising and lowering of the lake is the look kept: the waterline creeps up the bank without a step or a flash, as a tide does in Sea of Thieves.",
+      "items": [
+        {
+          "id": "WP46.1",
+          "statement": "While a lake's stage ramps over 30 ticks, shown at 2 and at 4 frames a tick: (1) wet support is rebuilt at most once a tick for each body whose stage moved and never on a frame between ticks; (2) on every frame the displayed level of each body is its stage interpolated to the frame's time, to the bit; (3) the support a frame uses is that of one of its two ticks; (4) the sample the live waves return and the sample handed to the GPU map's upload are the same sample on every frame. With the ramp over, the next frame's sample equals the map's own. Guard: CPU tests in `thrum-water` whose names contain `tick_support`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-water -E 'test(/tick_support/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP46.2",
+          "statement": "On portable Metal, on a small bed the test makes with a sea, a lake, a chart joining them and a second chart that reads neither's stage, the lake's stage ramps over 30 ticks at 4 frames a tick: (1) a frame between ticks writes the map's record and no layer; (2) a tick writes layers only for the lake and the chart that reads it, never for the sea or the second chart; (3) at 16 probe points across the lake's moving margin, on every frame, the GPU map's body, level and depth are those of WP46.1's sample at the tolerance the map's existing Metal test states. The existing stage proofs pass with their assertions unchanged. Guard: a Metal case in `thrum-water`'s `it` binary whose name contains `stage_ramp`. Only a device shows what was uploaded and what a shader reads.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-water --test it -E 'test(/stage_ramp/)' --no-tests=fail && cargo test --locked --offline -p water-scene --test stage_gpu",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP46.3",
+          "statement": "On the Apple recipe at the showcase's extent, the island's lake is raised and lowered through its range with the control while the craft sits on it, and the tide is run up and down the beach. Record: one T2 `realtime` take of each.",
+          "inspect": "Watch both takes at 1\u00d7 and native size, as a player would, before opening any still. 1. Would each pass as a lake filling and a tide coming in, in a shipped high-end game? Say what gives it away where it would not. 2. Does the waterline creep along the bank and the sand without a step, a jump or a flash on any frame? 3. Does the water at the margin appear and go at the waterline, with no patch that pops in or out away from it? 4. Do the craft, its reflection and the foam at the shore carry on unbroken while the level moves?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP47",
+      "name": "A wake over several depths and currents sums its sources once for each region, with the same waves",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The wake accepted in WP6 and on the channel in WP9, unchanged: this is the same arithmetic done once.",
+      "items": [
+        {
+          "id": "WP47.1",
+          "statement": "On portable Metal, a region's source sum is made once in a step, where the region is loaded, and each later depth and current solve of that region reads it. In a window the test makes over a beach with 3 or more ladder depths present and 2 or more carriage currents, a hull crosses for 120 ticks with a dropped impulse on the way: the heights at 16 gauges on every tenth tick equal those recorded from the code before this work, kept as test data, within 0.01% of the field's RMS height. The interaction tests that exist pass with their assertions unchanged. Record: a paired cost record of the wake scene's lake view, with the interaction pass's time at one solve and at the view's many, before and after, under load. No figure decides this item. Guard: a Metal case in `thrum-water`'s `interaction_gpu` binary whose name contains `source_sum`.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-water --test interaction_gpu -E 'test(/source_sum/)' --no-tests=fail && cargo test --locked --offline -p thrum-water --test interaction_gpu && cargo test --locked --offline -p water-scene --test carriage_gpu",
+          "ask": "Read the step's shader and its dispatch. After the dispatch that loads a region, does any later dispatch of that region in the same step loop over the source patches? The answer must be no.",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP48",
+      "name": "A craft under way no longer re-labels its wake's windows on the frames that draw it",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The wake accepted in WP6 follows the craft as it did, bow wave to the far end of the trail, at 15 m/s. Two runs of one game give the same waves.",
+      "items": [
+        {
+          "id": "WP48.1",
+          "statement": "A window moves 8 cells or more at a time, and its label set is prepared before the tick that uses it. Cases on a bed the test makes, a strait that a spit divides beside a lake, for each interaction level: a body crosses at 15 m/s for 600 ticks, and crosses again while a stage rises. (1) At every tick the labels in use are exactly the labelling, made from scratch, of the window in use on the map they were begun for. (2) No tick both begins a label set and brings it into use, and a tick that brings none into use marks nothing for upload. (3) Label sets come into use no more often than the window moves or the map changes. (4) The ticks on which the window moves and on which each set comes into use are the same in a second run whose preparation finishes at the last moment allowed, and the labels of the two runs are equal at every tick. (5) On the near and far levels the body's footprint stays inside the window's undamped interior at every tick. Guard: CPU tests in `thrum-water` whose names contain `window_labels`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-water -E 'test(/window_labels/)' --no-tests=fail",
+          "ask": "Each needs a yes. 1. Is the tick on which a window moves, and on which a label set comes into use, a function of the ticks, the body's path and the map alone, with no clock and no wait on another thread's finish deciding it? 2. Does the Chrome build keep the same schedule? 3. Is the labelling a tick uses always complete before that tick's step is encoded?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP48.2",
+          "statement": "On portable Metal the wake's proofs hold: the interaction, fine-level and wake-scene tests and the preset-change test pass. Where a retained expectation moves because a window now stands at another place, the record gives the old and new values, and no height a body reads differs by more than the test's own tolerance, or by more than 1% of the wake's RMS height where the test compared bits. Record: in a release build, the Gale chase's labelling time on the frame path at each tick, its mean and its largest, before and after, under load. No figure decides this item.",
+          "check": "cargo test --locked --offline -p thrum-water --test interaction_gpu --test fine_level_gpu && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p water-scene --features thrum-render/creation-counters --test it -E 'test(/^wake_scene_gpu::/)' --no-tests=fail && THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu --test-threads 1 -E 'test(=preset_change_keeps_query_answers_and_wake)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP37",
       "name": "Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record",
       "status": "not_started",

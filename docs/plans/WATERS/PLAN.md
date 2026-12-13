@@ -17,19 +17,19 @@
 - Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
 - Assumption: a cost tripwire that trips needs the builder's written finding before its record checks. No figure fails by its size. [Cost records](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
 
-## WP1 Where water lies is worked out on the CPU alone: a sea, a lake in a hollow and a channel with a current each have a level, a depth and a flow at every point
+## WP1 The CPU works out where water lies: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP1-review.md)
 
-## WP12 On the CPU alone, a swell turns to face a beach, closes up, rises and breaks where the depth says, and an island calms its lee
+## WP12 On the CPU a swell turns, rises and breaks at a beach: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP12-review.md)
 
-## WP2 An open sea in a trade wind draws from the waterline to the horizon under the engine's own sky, and what it costs is on record against the display's refresh
+## WP2 An open sea in a trade wind draws under the engine's sky: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP2-review.md)
 
-## WP3 The same sea draws in Chrome from one command
+## WP3 The same sea draws in Chrome: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP3-review.md)
 
@@ -37,7 +37,7 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP4-review.md)
 
-## WP5 A float and a small craft ride the waves they sit on, at sea and on the lake, from rest to 15 m/s, and a float in a current is carried by it
+## WP5 A float and a small craft ride the waves: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP5-review.md)
 
@@ -45,7 +45,7 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP6-review.md)
 
-## WP7 Whitecaps form as the wind rises, the craft leaves a foam trail that drifts, spreads and fades, and foam forms where the sea dies on the beach
+## WP7 Whitecaps, the craft's foam trail and foam on the beach: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP7-review.md)
 
@@ -57,23 +57,23 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP17-review.md)
 
-## WP13 Swell turns to face the beach, rises and breaks into white water that runs up the sand, on the Mac and in Chrome
+## WP13 Swell breaks into white water on the beach, on the Mac and in Chrome: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP13-review.md)
 
 ## WP22 The water scene's tests compile for Linux and Windows again
 
-## WP21 With surf in view, a float gets the sea's height within two ticks and rides a hitch on its last answer
+## WP21 With surf in view, a float gets the sea's height within two ticks: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP21-review.md)
 
-## WP19 Floats in a gale's breaking surf get the height of the crest they ride in time to ride it, with the game running
+## WP19 Floats in a gale's surf get the crest's height in time: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP19-review.md)
 
 ## WP23 The water's reflection and shade tests compile for Linux and Windows too
 
-## WP8 Water reflects the sky, the Sun, its shores and the craft, shows the ground and hulls beneath it, glitters and dims under a cloud's shade, from dawn to night
+## WP8 Water reflects the sky, Sun, shores and craft, from dawn to night: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP8-review.md)
 
@@ -81,17 +81,17 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP24-review.md)
 
-## WP9 Water runs down a channel from the lake to the sea: its surface follows the slope, its ripples and foam travel with the current, and a float is carried down to the sea
+## WP9 Water runs down a channel from the lake to the sea: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP9-review.md)
 
 ## WP25 A few stations check the Metal surf query against the model
 
-## WP15 The camera goes under water: the waterline crosses the lens, and the surface overhead shows the sky through a bright window
+## WP15 The camera goes under water: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP15-review.md)
 
-## WP16 Under water the Sun casts a moving net of light on the bed and plays on the hull, shafts of light stand in the water, and the picture stays readable as the camera goes down
+## WP16 Light under water, the net on the bed and the shafts: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP16-review.md)
 
@@ -117,11 +117,11 @@
 
 ## WP31 The powered craft stays in contact with the open sea through a ten-minute gale
 
-## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
+## WP14 Still water mirrors what the camera cannot see: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP14-review.md)
 
-## WP33 Water in a gale holds still when time is held: the island submits the same picture on every frame at one time and camera
+## WP33 Water in a gale holds still when time is held: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP33-review.md)
 
@@ -153,10 +153,42 @@ WP36.3's recordings: WP37 and WP40 are judged beside them.
 Keep `check`'s command line as it is: WP37.1 runs it.
 [Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
 
+## WP42 The water's window grows and goes full screen with the camera under water or the field overlay on
+
+The one bug of the review's round two. [Design](DESIGN.md#the-window-grows-with-the-lens-or-the-overlay-on-wp42)
+
+## WP43 In rain and over a river, a camera well above the water does none of the underwater lens's work
+
+Take the ceilings from what `RainBands` and `FlowBands` publish; their files are `PUDDLES`' and `RIVERS`'.
+The wake's admission stays for WP37. [Design](DESIGN.md#a-dry-camera-in-rain-and-over-a-river-wp43)
+
+## WP44 At night the water builds no net of light that nothing shows
+
+[Design](DESIGN.md#no-net-of-light-at-night-wp44)
+
+## WP45 Sampling the water map for a frame copies and floods only what a moved level changed, and every answer stays the same
+
+No answer moves by a bit: change no expectation.
+[Design](DESIGN.md#one-sample-of-the-map-shared-and-built-once-a-tick-wp45-wp46)
+
+## WP46 While a tide or a lake's level moves, the bed is flooded once a tick and not once a frame, and the shoreline still creeps smoothly
+
+[Design](DESIGN.md#one-sample-of-the-map-shared-and-built-once-a-tick-wp45-wp46)
+
+## WP47 A wake over several depths and currents sums its sources once for each region, with the same waves
+
+Record the gauge heights from main before changing the step.
+[Design](DESIGN.md#a-wakes-sources-are-summed-once-a-region-wp47)
+
+## WP48 A craft under way no longer re-labels its wake's windows on the frames that draw it
+
+Record the release-profile labelling time first; write each level's step and lead in the log.
+[Design](DESIGN.md#labelling-leaves-the-tick-that-uses-it-wp48)
+
 ## WP37 Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record
 
 Explain the portable recipe's present and tone-encode growth first. Three trials a pass, then move on. Ask
-for no quiet machine. [Measured account](DESIGN.md#speed-at-each-preset-wp37)
+for no quiet machine. Profile whitewater before its trials (review finding W2-6). [Measured account](DESIGN.md#speed-at-each-preset-wp37)
 
 ## WP11 Water on the Mac qualifies under MetalFX and the governor, and both recipes have a measured built-in-panel cadence
 

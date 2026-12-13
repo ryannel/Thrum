@@ -1107,6 +1107,8 @@ mouth's join. The swell a join lets in is not shifted by the outflow, a declared
 
 Water holds three kinds of thing, and time reaches them differently. **The map is content**: it changes only by
 a body's stage, which is set with the tick and interpolated to the display's time as any game value is.
+From WP46 the level is interpolated and the wet support under it is a tick's
+([one sample of the map](#one-sample-of-the-map-shared-and-built-once-a-tick-wp45-wp46)).
 The shore transform's lags and exposures are content too, and its breaker section is a function of the wave
 field that holds no state.
 **The wave field is a function of time.** At full cadence it is evaluated every presented frame at the
@@ -1582,7 +1584,8 @@ in 4 m of water passes 3.2% of a pulse's peak, where open water passes 24% (the 
 So each **region** of a window, its still-water cells joined through still-water cells of that window, is solved
 alone: its cells are transformed with every other cell at rest, and only its cells are kept. Between two regions
 nothing passes, exactly (part J: 0). Regions are labelled from the map on the CPU when a window moves or a stage
-changes; the map is content, so nothing is read back. A cell that is not still water holds no wave.
+changes; the map is content, so nothing is read back. From WP48 a label set is prepared ahead of the tick that
+uses it ([the rule](#labelling-leaves-the-tick-that-uses-it-wp48)). A cell that is not still water holds no wave.
 
 A **solve** is one region at one ladder depth. A level's step makes at most the profile's count of solves, 16 in
 the first profile. Regions are admitted in order: the one that holds the named body, then the others by their
@@ -1623,7 +1626,8 @@ tick: one 8-tick step differs by 0.16% of the field's RMS height, a hitch of 8 t
 same with the pressure held at the body's last place by 3.4%, which is why the impulse follows the path. At 16
 ticks the figures are 1.4% and 4.9%. Hence the catch-up bound of 8.
 
-**Windows follow the craft, not the camera.** Each level is world-anchored and shifts by whole cells, with the
+**Windows follow the craft, not the camera.** Each level is world-anchored and shifts by whole cells, 8 or more
+at a time from WP48, with the
 craft held ahead of centre so most of the window lies behind it. Two players looking in different directions
 would get the same forces. The finished scope has one window set, around the body the game names, on whatever water it is.
 
@@ -2119,6 +2123,9 @@ underwater shading. Lens history also depends on the last accepted submission.
     at rest overlaps those rest places, the lens is admitted, at whatever height it stands. A window is
     at rest while it has taken no body's pressure and no impulse since its last reset, which the CPU
     knows from what it posted.
+  - *Rain rings, a river's flow bands and a chart's still surface* each have a term from WP43, given in
+    [a dry camera in rain and over a river](#a-dry-camera-in-rain-and-over-a-river-wp43). Until then each
+    admits the lens outright.
 
   Wherever the CPU cannot bound a layer, a horizontal displacement or the rest places themselves cheaply,
   it admits the lens. The bound errs one way. It may admit a lens that is dry, which costs the gather and a
@@ -2508,8 +2515,13 @@ at. Directions worth a trial, none of them required:
   level of the Thrown water setting either way, and WP40 replaces the pass with particles.
 - *The lens passes with the camera dry.* A live wake admits the lens at any height, because a wake's height
   had no bound when the admission was written. A bound taken from the interaction levels' own state would let a
-  dry camera skip both passes. The lens crossing a wake's crest at the waterline must still be caught.
-- *Whitewater.* Its cadence and level size are already knobs.
+  dry camera skip both passes. The lens crossing a wake's crest at the waterline must still be caught. Rain and
+  a river admitted it the same way, and [WP43](#a-dry-camera-in-rain-and-over-a-river-wp43) bounds those first.
+- *Whitewater.* Its cadence and level size are already knobs. The code review of 12 December (W2-6) asks for
+  a profile before any change, and names what it expects to find: a cell with a bed inverts the long waves by
+  a fixed point of up to 192 rounds to 10 µm, where foam needs centimetres; the offset could start from the
+  last tick's; the column could be taken at the coarse level and interpolated; and the held measure reduces
+  65,536 parcels in one workgroup.
 
 A trial is kept when it lowers repeatable cost and the views hold. A trial that lowers a look is kept only as
 a lower level of a setting ([the rule](#quality-settings-and-presets-wp36)). After three trials a pass keeps
@@ -2900,7 +2912,7 @@ rows are in [the sea's design](../SEA/DESIGN.md#cost-account).
 | The shore transform | Prepared; read by the field cache and the query | For each still body with long waves: 8 directions × 6 wavelengths × its stage samples, on the bed's grid, and 8 exposures; for enclosed water the source and the exposure come from rays over the bed at preparation, as the sea's exposure does. A 1 km bed at 4 m cells with a 2 m tide range is 240 layers of 250², about 30 MiB at 16 bits, and the bed's min-max pyramid about two thirds of the bed's own bytes. Solving them is CPU work at preparation, which WP12 records | In the frame, for a cache texel over a bed, a few reads for each direction and wavelength in use where there were none, and the section's table; WP13 records it | |
 | The surf field cache | Frame, with surf in the profile | One sample for each node of the surface mesh and of the distant shore's lattice, about 550,000 on the island. For a node on the bed: the transform's table once for each distinct bed cell and stage its sheet reads, 56 texels a cell at a stage sample and 112 between two, whatever the number of components, then one pass over the long components at each place the sheet is summed, which gives both presentations where the stage has not moved. An interior node reads one cell and sums once. A swash node sums again at its contour, in that place's cell; a node beside a cell's edge reads the lags across it; a ring-edge node reads and sums at its two coarser nodes; a previous presentation at another stage reads its own. For a node no triangle in view uses: nothing | Unmeasured as designed; [WP21](#a-surf-view-a-running-game-can-afford-wp21) builds it so and records the reads of each kind. As WP13 built it, 93 ms to 97 ms a frame at the beach in a gale: each of 64 components read its own 12 to 24 texels, in each of two to six evaluations a node, for every node whether drawn or not | |
 | Bore decay and swash | Field-cache evaluation on frame pages and direct sheet evaluation on query ticks, on supported shores with exposed long waves | Up to one extra long-wave sum at the contour per eligible sample, with reuse where samples share a contour reference at the same time and stage. The overlap adds local arithmetic and a bed lookup if the displaced bed value is unavailable | Use the existing map, surf preparation and field-cache path. Reuse derived samples for surface and foam where their time and footprint coincide. No new solver, per-frame upload or readback. WP13.12's paired run covers field-cache and query cost, including any prepared data or sample storage | |
-| Interaction waves | Tick | 2 × 256². For each region, one complex transform forward and one back for each ladder depth in use: two transforms a level over deep open water, up to 16 solves a level at the profile's bound. Labelling a window's regions is CPU work on the tick, when a window moves | Under 0.2 ms over deep water; about 0.7 ms at a shore with six depths in use; more at the bound, which WP6 records with the count of regions and solves | About 3.8 ms a tick in its lake, as an interval |
+| Interaction waves | Tick | 2 × 256². For each region, one complex transform forward and one back for each ladder depth in use: two transforms a level over deep open water, up to 16 solves a level at the profile's bound. Labelling a window's regions is CPU work when a window moves, prepared ahead of its tick from WP48 | Under 0.2 ms over deep water; about 0.7 ms at a shore with six depths in use; more at the bound, which WP6 records with the count of regions and solves | About 3.8 ms a tick in its lake, as an interval |
 | Foam | Tick | 2 × 512² × 4 stocks. The swash's drift reads the surface's rate and slope at cells on a shore, where births already read the field | Under 0.2 ms | About 2.2 ms for first deposition |
 | Query | Tick | Up to 2,048 points, 48 B each. A point within reach of a crest that may be thrown costs the cut, coarse to fine: for a body, the nodes of a 2 m lattice within its points' throw reach, then for each point the nodes of the 0.25 m lattice in the coarse cells that can stand over it, where a plain point costs a few evaluations. In the island's gale that is about 7,800 nodes a body and 480 a point, 2,300 a point under a fold: about 86,000 a tick for eight floats in the breakers and 174,000 with every station under a lip, where the whole cut measured 47 million and 18.9 s | Under 0.1 ms with no point in surf; WP12 records the model's cut, WP13 a tick with every float in the breakers and WP19 that tick again with the game running; 96 KiB back | 0.03 ms |
 | Gather | Frame | The rectangles its readers need: nothing on an open sea with no body, the screen where see-through or mirror-still water fills it | Proportional to the pixels copied; a whole-screen copy is one pass ended on a tile GPU | A whole-scene copy and a 3 ms trace |
@@ -2908,7 +2920,7 @@ rows are in [the sea's design](../SEA/DESIGN.md#cost-account).
 | Mirror views | Frame, by `SCENE-VIEWS` | Up to two views of the scene's opaque geometry, each a quarter of the main view's pixels | The scene's own draw again for each view, less what its owner cuts. Unreal reports a planar reflection at up to half a frame at full detail, and GTA V ships one at 240×120. WP14 records it with no view, one and two | |
 | The mirror lookup | Frame, inside the surface pass | Water pixels of a body with a view: three reads of the image and its depth | Less than the screen-space march it replaces there | |
 | Under water | Frame, only while [admitted](#under-water) | The lens cut's few nodes, the lens test for each pixel, one composition for each pixel under water, and a whole-screen gather | Of the order of the surface pass's own pixels; WP15 records it half under, wholly under, and dry over a live wake, where it is admitted at any height | |
-| The caustic field | Frame, while water with caustics is in the window | 13 rungs of an 18 m window at 3.5 cm cells; the rungs from 2 m down are drawn from coarser grids, since their blur is wider than a cell | About 1.8 million vertices and 13 small passes a frame, then a blur of each. Unmeasured; WP16 records it, and the rung count, the window and the cadence are knobs | |
+| The caustic field | Frame, while water with caustics is in the window and, from WP44, the Sun is up | 13 rungs of an 18 m window at 3.5 cm cells; the rungs from 2 m down are drawn from coarser grids, since their blur is wider than a cell | About 1.8 million vertices and 13 small passes a frame, then a blur of each. Unmeasured; WP16 records it, and the rung count, the window and the cadence are knobs | |
 | The Sun-path factor | Frame, inside the forward pass | One read of the level for every opaque fragment in a scene with caustics, and two rungs for one under water | One texture more in the forward fragment stage, counted against the capability record | |
 | Shafts | Frame, only while a pixel of the lens is under | Pixels under water at half the render extent each way: 16 steps, each two rung reads and one Sun-visibility tap | Unmeasured; WP16 records it | |
 | Surface | Frame | Water pixels at the render extent, about 200 k vertices for the sea and tiles for each other body in view; one read set for the map and each wave layer, two for interaction waves and foam | The largest term; WP2 measures it | 10.5 ms at 1440p after the copy |
@@ -4163,3 +4175,139 @@ timestamp batches keeps its completion brackets, and the gap is a flag like the 
 outright would again tie the verdict to the load. What changes is who answers a flag. A record taken before
 WP41 keeps the text it has, marked as written by the script, where a check reads it as a committed or prior
 record; it never stands in for a measurement.
+
+## Engine fixes from the code review of 12 December (WP42 to WP48)
+
+Added 13 December 2026, for round two of [track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december).
+The review read `038917660`. Each of this module's eight must-fix findings was read again at `a24cb27b9`, 157
+commits on, and all eight stand: WP36 changed `caustics.rs`, `foam/gpu.rs`, `prepare.rs` and `lib.rs` around
+them and fixed none. The findings are in `tmp/code-review-2026-12-12/result.json` in the main checkout, by ID.
+
+| Work package | Findings | What is wrong |
+|---|---|---|
+| WP42 | W1-1 | A bug: the Mac app refuses to grow a window whose water holds a target sized to the render extent |
+| WP43 | W3-1, the rain and river parts | The underwater lens's passes run for a camera far above the water |
+| WP44 | W3-2 | The caustic field is built at night, when nothing reads it |
+| WP45 | M1-1, with the medium W2-5 and PERF2-1, which are the same finding | A frame copies the whole water map, and a support rebuild repeats one row eight times |
+| WP46 | W3-3, with the medium W1-2, the same finding; the rest of M1-1 | A moving stage floods the bed and re-uploads whole layers on every frame |
+| WP47 | W2-1 | Each depth and current of a wake region sums the same sources again |
+| WP48 | W2-2 | A moving craft's wake windows are labelled again on the frame path at almost every tick |
+| WP37, as planned | W2-6; W3-1, the wake part | Whitewater's cost, and the lens admitted over a live wake |
+
+They are ordered by what each can break. WP42 is the one bug. WP43 and WP44 stop work nobody sees and change
+no picture. WP45 changes no answer. WP46 to WP48 change when work is done. All seven land before WP37, so
+its closing record measures the water as fixed. Every one is taken on what a test can count: a pass that did
+not run, a flood that did not happen, an answer that did not move. A timing is a record beside the count,
+under [the cost account's rule](#cost-account), and decides nothing.
+
+### The window grows with the lens or the overlay on (WP42)
+
+Lens history and the field overlay's depth are sized to the render capacity at preparation, which is the
+extent then. A larger extent makes `needs_render_capacity` true. The render contract answers that with a
+detached job (`extent_resize_job`), which the Mac's render actor asks for on every change of extent, and the
+water has none, so the default refuses and the window keeps its size. `examples/water`'s river reaches it.
+
+The water gives the contract's job, as the clouds do: it builds the replacement targets at the new capacity
+from a snapshot, off the render owner, and the live targets serve until the host publishes the candidate.
+Mirror views resize in the same request through the job the water already has. Only the capacity-sized targets
+are replaced. The tick's state (interaction levels, foam stocks, the query ring) is not touched, as
+[a change of preset](#quality-settings-and-presets-wp36) leaves it. Lens history starts invalid at the new
+capacity, so the first submission after the grow reports its history reset and the next reports it valid.
+Chrome's synchronous path already rebuilds and is unchanged.
+
+### A dry camera in rain and over a river (WP43)
+
+[Admission](#under-water) sums a height for each layer and admits the lens when it cannot place the near
+plane above the sum. Rain rings and a river's flow bands have no term: each admits the lens outright, at any
+height, so a camera 30 m up in rain runs the lens cut, the coverage resolve, the medium comparison and the
+shafts. Both fields are bounded by what the CPU already holds, so each gets a term like a cascade's:
+
+- *Rain rings*: a ceiling the summed rings pass nowhere, from the ring table's highest ring and the most rings
+  that can overlap at the heaviest rate the history holds within one ring's life. It holds until the last
+  ring born before the rain stopped has died, which is why the present code admits on a retained ring.
+- *Flow bands*: a ceiling from each band's modes at the largest flow gain over the rest places, as a cascade
+  takes its ceiling at its largest gain.
+- *A chart's still surface*: its highest level over the rest places, in place of one body level.
+
+The terms are taken over the same grown footprint as the others, and the bound still errs one way: where a
+term cannot be had, the lens is admitted. The values come from what `RainBands` and `FlowBands` publish;
+those files are `PUDDLES`' and `RIVERS`', and the bound is the water's, in its own admission.
+
+The wake keeps no term here. Its dry-lens cost is the one the 8 December record measured, and
+[WP37](#speed-at-each-preset-wp37) holds its trial with the look that guards it.
+
+### No net of light at night (WP44)
+
+The caustic group (the rays, thirteen rung draws, the mean, the blur and the mips) runs on its cadence whatever
+the Sun does. With the Sun at or below the horizon the rays are zero, the group draws a uniform field, and
+every reader skips it. From WP44 the group runs once when the Sun goes down, to publish the window that tells
+the readers so, and not again until the Sun is up. It runs on the first frame the Sun is up, so no frame
+draws an old field in daylight. A change of quality or a history reset at night may publish that window once more; the field itself waits
+for the Sun.
+
+*Not built: skipping the field when no receiver is in view.* The window follows the camera, so its box lies
+under the camera in almost every view, and a test against the view frustum would skip only a camera above
+the water looking over the horizon. The review's second reader found no cheap test either. If WP37's record
+shows the field's cost matters with the camera dry, the lower levels of the caustic setting are the lever.
+
+### One sample of the map, shared and built once a tick (WP45, WP46)
+
+A body's stage is [interpolated to the display's time](#time-content-functions-and-state). Two readers do
+that on every frame, each for itself: the live waves' display sample and the map on the GPU. Each calls
+`Map::sample_stages`, which copies the whole map, and while a stage moves each rebuilds wet support, a flood
+of the bed, for every moved body and every chart. The map on the GPU then rewrites a full layer for each of
+them. With no stage moving, the live waves still copy the map every frame.
+
+**WP45: the same answers for less.** Sampling shares everything a moved stage does not change with the map it
+came from, so a sample at unmoved stages copies no lattice data. A chart's support and rows are rebuilt only
+when a stage or gauge they read has moved, where today any moved stage rebuilds every chart. A support
+rebuild takes each origin's row once, where it takes it for each of eight neighbours. A frame whose stages,
+gauges and gains equal the last frame's takes the sample it has. Every answer is the one a map set to those
+stages from scratch gives, to the bit.
+
+**WP46: connectivity is a tick's, the level is the frame's.** Wet support is built for a tick's stages, once,
+on the tick they change. A frame between two ticks draws the interpolated level, which is the 4 KB record,
+over the support of one of its two ticks. Both readers take one sample, so the bound the CPU proves and the
+map the GPU draws never differ. A layer is uploaded when its body's support or rows changed, once a tick at
+most. Which of the two ticks' support a frame takes is the builder's. Declared approximation: between ticks
+the margin of a body whose stage is moving can be wet or dry up to one tick early or late, about a sixtieth
+of a second. The body query reads tick maps and does not change.
+
+### A wake's sources are summed once a region (WP47)
+
+A region's step is one dispatch set for each ladder depth and each carriage current. Only the first skips
+nothing: every later set runs `advance` again, whose sum over the region's source patches depends on the wave
+vector, the sources and the band share, and on no depth or current. From WP47 that sum is made once for a
+region, where the region is loaded, and each later solve reads it. The update, the transforms and the blend
+are as they are, and so is every height, to rounding.
+
+The inverse transforms for each solve remain, and they are the operator: a solve is one region at one depth.
+WP47 records the pass at one solve and at the lake view's many, before and after. Whether the default count
+of carriage currents is worth its cost is then a level of a quality setting for a planner to weigh, not a cut
+made here.
+
+### Labelling leaves the tick that uses it (WP48)
+
+[Regions are labelled](#interaction-waves) on the CPU when a window moves or a stage changes. A window moves
+by whole cells and a near cell is 0.25 m, so behind a craft under way that is almost every tick: a flood of
+65,536 cells, the shore absorption and the carriage weights, then 1.3 MB of cells and about 3 MB of weights
+uploaded, for each level, on the frame path. The review read 1 to 5 ms a tick with peaks over 10 ms from
+records taken at the test profile's optimisation level. The work is real at any level; its size in a release
+build is the first thing WP48 records.
+
+Two rules replace "label when the window moves":
+
+- **A window moves several cells at a time**, 8 or more, so one label set serves many ticks. The craft is
+  still held ahead of centre, and stays inside the window's undamped interior.
+- **A label set is prepared before the tick that uses it.** It is begun for a window's next place, or for a
+  changed map, and comes into use a count of ticks later that is fixed for the level. Until then the window
+  stays where it is on the labels it has. The labels in use are always the exact labelling of the window in
+  use, on the map they were begun for, so [nothing passes between regions](#interaction-waves) as before.
+
+The tick a window moves on is therefore a function of the ticks and the body's path, and never of how long
+the labelling took: two runs give the same waves and the same query answers, and Chrome keeps the same
+schedule. How the work is spread, in slices on the frame path or on a worker where the target has one, and
+each level's step and lead, are the builder's, from the release-profile record. Declared approximation: a
+cell that a rising stage has just wetted holds no wave, and one just dried keeps its own, for the lead.
+
+The first frame's labelling, 61 to 66 ms in the same records, is preparation and is not WP48's.
