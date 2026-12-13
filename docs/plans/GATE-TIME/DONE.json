@@ -1665,7 +1665,7 @@
     {
       "id": "WP43",
       "name": "A merge's check gives a test the same verdict on a busy Mac and a quiet one: its retry is judged on the processor time the test itself used",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As steady as the test run of a well-kept shared CI host: a verdict changes only when the code does.",
       "items": [
         {
@@ -1674,7 +1674,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/processor_time/)'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP43/WP43.1-orchestrate-check.log"
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP43/WP43.1-orchestrate-check.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP43-review.md"
         },
         {
           "id": "WP43.2",
@@ -1683,8 +1685,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP43/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP43-review.md"
         }
       ],
       "failed_reviews": 0,

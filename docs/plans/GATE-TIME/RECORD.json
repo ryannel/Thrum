@@ -4060,7 +4060,34 @@
     },
     "WP43": {
       "definitions": "ea61eee164a4b656951196c800cad31c8113f45a60b8dd8b4e98d79deac23ab6",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "539ea90126552ca86101dd43b535dccbde2d065d",
+          "review": ".orchestrate/evidence/GATE-TIME/WP43-review.md",
+          "items": {
+            "WP43.1": "pass",
+            "WP43.2": "pass"
+          },
+          "summary": "WP43 passes both items. The four named tests passed in all 16 replays and the one-thread control exceeded its processor bound in all four, regardless of load. On this busy Mac I also verified that a sleeping case passed after eleven seconds and a timed-out case and its child were both gone when the retry returned.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 66611,
+            "cached": 1208704,
+            "output": 4723,
+            "turns": 1
+          },
+          "at": "2026-12-13T14:52:36Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
@@ -4091,6 +4118,13 @@
           "output": 49538,
           "turns": 7
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "539ea90126552ca86101dd43b535dccbde2d065d",
+        "review": ".orchestrate/evidence/GATE-TIME/WP43-review.md",
+        "checked": "15a86cdcad11457aa9225bc9f5f0a5cbd6ccd079",
+        "at": "2026-12-13T14:52:36Z"
       }
     },
     "WP44": {
