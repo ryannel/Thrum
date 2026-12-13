@@ -121,10 +121,10 @@ impl CostArm {
 impl Shade {
     /// The arm this frame runs; production unless the knob cycles them.
     pub(super) fn cost_arm(&self, frame: &ContributionFrame) -> CostArm {
-        if !matches!(self.attribution(frame), 1 | 2) {
-            CostArm::Production
-        } else {
+        if matches!(self.attribution(frame), 1 | 2) {
             CostArm::at(frame.time.tick)
+        } else {
+            CostArm::Production
         }
     }
 

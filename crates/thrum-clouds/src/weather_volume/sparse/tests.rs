@@ -360,7 +360,15 @@ fn probe(@builtin(global_invocation_id) id: vec3<u32>) {
     let brick = vec3<u32>(vec3(p.x, y, p.y) / 8.0);
     let side = level.atlas.y;
     let entry = weather_page(level.atlas.x + brick.x + side * (brick.z + side * brick.y));
-    probes[id.x] = vec4(coarse.keys[slots % 3u], walk, coarse.weight, f32(entry != 0u));
+    // The occupancy mask bit of the 2-voxel block the point filters within.
+    var marked = 0.0;
+    if entry != 0u && entry != WEATHER_MISSING {
+        let block = clamp(floor((vec3(p.x, y, p.y) - vec3<f32>(brick) * 8.0) * 0.5), vec3(0.0), vec3(3.0));
+        let bit = u32(block.x) + 4u * (u32(block.z) + 4u * u32(block.y));
+        let word = weather_page(weather_mask_base() + 2u * (entry - 1u) + bit / 32u);
+        marked = f32((word >> (bit % 32u)) & 1u);
+    }
+    probes[id.x] = vec4(coarse.keys[slots % 3u], walk, coarse.weight, f32(entry != 0u) + marked);
 }
 "
             .to_string(),
@@ -453,12 +461,21 @@ fn probe(@builtin(global_invocation_id) id: vec3<u32>) {
         let readback = Readback::buffer(&gpu.device, &mut encoder, &probes, ..);
         let bytes = readback.wait(&gpu.device, gpu.queue.submit([encoder.finish()]));
         let values: &[[f32; 4]] = bytemuck::cast_slice(&bytes);
-        let (mut cloudy, mut lost, mut total, mut largest) = (0, 0, 0.0, 0.0_f32);
+        let (mut cloudy, mut lost, mut marked, mut total, mut largest) = (0, 0, 0, 0.0, 0.0_f32);
         for value in values {
             assert!(
                 value[2] > 0.99,
                 "probe inside the level's full share: {value:?}"
             );
+            // Brick occupancy masks (WP47) are conservative: wherever the
+            // level holds cloud, its block is marked occupied.
+            assert!(
+                value[0] <= 0.0 || value[3] > 1.5,
+                "cloud in a block its occupancy mask calls empty: {value:?}"
+            );
+            if value[3] > 1.5 {
+                marked += 1;
+            }
             let difference = (value[0] - value[1]).abs();
             total += f64::from(difference);
             largest = largest.max(difference);
@@ -478,6 +495,11 @@ fn probe(@builtin(global_invocation_id) id: vec3<u32>) {
             values.len()
         );
         assert!(cloudy > 100, "the broken sky reaches the probes");
+        assert!(
+            marked < values.len(),
+            "masks mark some resident blocks clear: {marked} of {}",
+            values.len()
+        );
         assert_eq!(lost, 0, "every bank the walk draws is resident and filled");
         assert!(mean < 0.03, "coarse levels follow the walk: mean {mean}");
     }
