@@ -417,7 +417,7 @@ fn light_report(input: &thrum_clouds::WeatherInput) -> Option<serde_json::Value>
     }))
 }
 
-#[cfg(all(feature = "proving", target_os = "macos"))]
+#[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn form_digest() -> &'static str {
     static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DIGEST.get_or_init(|| {
