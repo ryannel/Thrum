@@ -23,7 +23,9 @@ build, content and recipe. The done-when file owns criteria and proof status.
 ## Background windows for automated runs (WP6)
 
 `THRUM_BACKGROUND=1` selects unattended launch. Ordinary `thrum run`, playtests and the owner's browser
-opener keep their interactive defaults. Set the variable at the automation boundary so direct binaries,
+opener keep their interactive defaults. Since
+[WP13](#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16) a run started by a builder, reviewer or
+planner session cannot choose the attended launch for itself: it needs a panel sitting. Set the variable at the automation boundary so direct binaries,
 children and watch/restart launches inherit it. In AGENTS.md give builders and reviewers the one-command
 form, including ad hoc Cargo runs. Use orchestrate's existing role environment to apply the default to
 agent launches in this repository. Standalone check, capture and MCP game entry points apply it themselves
@@ -578,6 +580,152 @@ its maintainers. The load gate remains the backstop.
 the test's own, as WP11's are. WP12 creates no display, runs no live arm of
 `scripts/check_background_windows.py` and does not stop or replace the running host, so it spends nothing from
 the boot's budget. The new host code takes effect at the next logout or restart.
+
+### The built-in panel is for panel sittings only (WP13 to WP16)
+
+Owner's rule, restated by the lead on 13 December 2026: "unattended work never uses the built-in panel or holds
+it awake; only attended qualification does." That day a Clouds builder measured frame cost with its own bench
+script, which set `THRUM_BACKGROUND=0` and ran the game under `caffeinate -d -u`. Game windows took over the
+owner's screen, and the display host granted no lease from 03:12Z to 11:09Z while builders ran captures and cost
+runs. Nothing was broken: WP6 made `THRUM_BACKGROUND=0` an "explicit attended override" that any process may
+set, and nothing has ever stood between a script and `caffeinate`. The builder had a reason too. The repository's
+own cost capture (`scripts/showcase_cost_capture.py`) measures on the built-in panel, and nothing says whether a
+figure taken any other way can be trusted, so a builder who wants a cost comparison has no unattended route.
+
+From here on, "a role run" means any process started, at any depth, by a session the orchestrate script started
+with a role (`ORCHESTRATE_ROLE` is set: build, review or plan). The lead's session and the owner's own shell
+have no role. The rule is kept by four things, each of which covers what the one before cannot.
+
+**1. A panel sitting is the only way a role run reaches the built-in panel.** A **panel sitting** is one bounded,
+recorded, attended run on the built-in panel, opened through `scripts/panel_sitting.py`, which exists and keeps
+its panel checks. What changes:
+
+- A sitting has a per-user record outside any checkout, beside the display host's: who opened it, what for, its
+  command, when it started and its limit. One sitting is open at a time; a second is refused (exit 75) naming
+  the first.
+- A sitting ends as a lease does: when its command exits, when its limit passes (30 minutes by default, two
+  hours at most, fixed when it opens) or when the run that opened it is gone. On any end its command's processes
+  are stopped and its hold is released.
+- The sitting itself wakes the panel and holds the display awake, for its own life and no longer. Its command
+  takes no hold of its own.
+- A sitting may ask for the quiet window, as every sitting does today, or not: a function proof such as a
+  full-screen transition or foreground input needs the panel but not a quiet machine, and must not pause the
+  other builders.
+- **Who may open one.** A session with no role opens a sitting directly; that is the lead or the owner meaning
+  it. A role run opens one only inside a **sitting grant**: a recorded, bounded permission (what it is for, and
+  for how long, two hours at most) that only a session with no role can give. The role is read from the caller
+  and from every ancestor process whose environment can be read, so clearing the variable in a child shell
+  changes nothing. With no grant, the refusal (exit 75, before any lock or window) tells the builder to end
+  `BLOCKED needs_access` naming the sitting it needs. A grant ends when its time passes or the lead withdraws it;
+  it admits one sitting at a time, and it is not a sitting: nothing is woken or held while no sitting is open.
+- Every sitting and every grant, refused ones included, is a line in a per-user log that the status command
+  prints, so the lead can see each use of the panel and who asked for it.
+
+**2. Every place that decides where a window goes asks the same question.** In a role run:
+
+| The run asks for | Outcome |
+| --- | --- |
+| An unattended window with a leased run area | As today. |
+| An unattended window with no lease (no selector, a display index or another display's name) | Refused before any window opens, naming `scripts/background_launch.py` and the off-screen routes. Today this opens behind the owner's windows on the primary screen. |
+| An attended window (`THRUM_BACKGROUND=0`, or the built-in panel required) inside a live sitting | As today. |
+| An attended window with no live sitting | Refused before any window opens, naming the lease for a run that needs a real window, the off-screen routes for one that does not, and the sitting for panel work. |
+
+The decision reads the asker's own environment, which a role run inherits; it does not read other processes, so
+that an engine crate carries no process inspection. A child whose role was cleared on purpose passes the
+decision and is left to the watch. A live sitting is one whose record is open, whose limit has not passed and
+whose sitting process is running and is an ancestor of the asker. The sitting passes its children a reference to its record; a reference copied from
+a sitting that has ended, or made up, is refused. Outside a role run nothing changes: the owner's `thrum run`,
+a playtest and a game built by an outside SDK user open an ordinary window as they do now, and no SDK behaviour
+depends on a sitting.
+
+The question is asked in one place per language and nowhere else: `thrum-app`'s placement decision, which every
+native window in the workspace goes through; `thrum-cli`'s choice between a headless and a headed browser;
+`background_launch.py`'s `attended` and `physical_panel` for Python tools; `background_launch.mjs` for the
+browser drivers; and the Swift input helpers. A tool that tests `THRUM_BACKGROUND` itself is moved onto one of
+these. The proving ground's helper bundles reach the same decision through `thrum-app`, and a bundle started
+through LaunchServices is given the role and the sitting reference explicitly, as the lease variables are today.
+
+**3. Nothing but a lease or a sitting keeps the display awake.** A leased window presents nothing once the panel
+sleeps (WP9's measurement), so a lease keeps its bounded display-sleep assertion. That is the one hold an
+unattended run has. Today more than thirty places in `scripts/` and in the games repository's `v1-game/scripts/` take
+their own, most by wrapping a command in `caffeinate -d`, some through `awake_display()`. From WP14:
+
+- A lease wakes a sleeping panel once as it starts, with the short wake AGENTS.md gives, so no caller does. This
+  replaces WP10's "the tools never wake the display" for a lease's start and nowhere else.
+- A run that needs the display awake but opens no window, if the sweep below finds one, takes a **display hold**
+  through `background_launch.py`: the lease's limit, watchdog and ends, with no run area and no use of the
+  display host.
+- Each of those places is classified in a tracked record under `tests/fixtures/platform-runtime-mac/`, as WP9
+  classified the lease sites: it runs inside a lease and its own hold goes; it is attended and runs in a
+  sitting, whose hold replaces its own; or it is neither, and its hold goes after its command has passed once
+  with the panel asleep. A place whose proof fails only with the panel asleep takes the display hold. A CPU test
+  fails when a tracked script takes a display-sleep or user-activity assertion (through `caffeinate`, `pmset` or
+  the IOKit power API) anywhere but the helper, the sitting and the short wake inside them, and when the record
+  lists a place that is gone.
+- The same record lists each tracked script that can open a window off the shared display in a role run (today
+  `scripts/game_ui_status.py` falls back to the built-in panel when it has no lease), and each either leases or
+  is attended and needs a sitting.
+- The checkout audit names a checkout whose tracked scripts still take a hold of their own, so the lead can
+  bring it to `main` before the watch below ends anything.
+
+**4. The panel watch finds what gets past, and ends it.** The first two rest on a variable a process inherits,
+and the third reaches only tracked scripts. A script a builder writes in `tmp/`, a bare `caffeinate -d`, or a
+window from code that is not Thrum's meets none of them. The **panel watch** observes the outcome instead of the
+request. It is one small per-user process, separate from the display host, so that a fault in it can never cost
+a display creation. Any lease, sitting or status command starts it when none is running; it belongs to no run
+and lasts until logout or its stop command. About every fifteen seconds it reads two things macOS reports
+without any permission: which processes hold a display-sleep or user-activity assertion, and which processes
+have a window on a display other than the shared one. A **finding** is either of those owned by a role run and
+not by a live lease's helper or a live sitting.
+
+- Attribution. On this Mac another process's environment can be read unless it is a platform binary: `python3`
+  shows its variables, `/usr/bin/caffeinate` and `/bin/sleep` show none (measured 13 December). So the watch
+  reads the role from the process itself, its ancestors and its descendants, and a finding needs one of them to
+  show a role. A process with no role anywhere in that family is never a finding: the owner's apps, the owner's
+  own game run and the lead are left alone.
+- A finding is recorded once, with the process, its command line, its family, its working directory and what it
+  held or where its window was, in the per-user log the status command prints.
+- The watch has two modes, set per user by a session with no role. In **report** mode it records. In **end**
+  mode it also stops the process that owns the hold or the window (`SIGTERM`, then `SIGKILL`) and records that
+  it did. Ending a `caffeinate` releases the hold and leaves the command it wrapped running. It starts in report
+  mode.
+- The watch holds no assertion, opens no window, creates no display and never touches the display host.
+
+**What is checked before the rule is relied on.** The lead turns end mode on, and tells the owner the rule
+holds, only when all four are true:
+
+1. WP13's live replay of the incident passes: from a role run, the bench's own sequence opens no window on the
+   built-in panel, and the ordinary routes beside it still work.
+2. WP14's sweep reran every command it changed, and none lost an assertion.
+3. The checkout audit names no checkout that predates WP14, so no builder's tracked script is ended for a hold
+   it was written with.
+4. The watch has run in report mode through at least one night of ordinary building, and the lead has read
+   every finding. Each is either a real breach or a fault in attribution that is fixed and tested before end
+   mode. A night with builders running and no finding at all is checked against the log of leases, to show the
+   watch was running.
+
+**A cost comparison needs no panel, if the measurement agrees.** Until a builder has a trusted unattended
+route for the measurement that caused the incident, every cost comparison waits for a grant. WP16 measures once,
+in one sitting, the same two builds of the proving ground (one with a known extra cost) three ways: on the
+built-in panel, in a leased run area, and off-screen. The record under `tests/fixtures/platform-runtime-mac/`
+gives each route's GPU and CPU frame cost for each build. An unattended route is **trusted for comparison** when
+it orders the two builds as the panel does and its difference between them is within a quarter of the panel's.
+`docs/CAPTURE.md` then names the trusted route, or says there is none and that a cost comparison takes a
+sitting. Absolute cost on the panel, cadence and smoothness stay sitting work either way. What other modules'
+items and tools do with the result is for their planners.
+
+**What this does not reach.** A process started through LaunchServices with no variables passed (`open` on an
+app bundle, a double click) has no role and no family, so neither the decision nor the watch can tell an
+agent's from the owner's. A role run that forges a sitting record by hand, or clears the role in a process whose
+whole family then exits, is not stopped; it is a deliberate act where the old flag was an offered option, and
+the sitting log and the watch's record make the first of these visible. With no watch running, between a boot
+and its first lease, sitting or status command, nothing observes. The lease's own hold still lights the panel
+for up to its limit; WP9 measured that a window cannot present without it.
+
+**Proving it.** Every case of the sitting, the grant, the decision and the watch is proved with the panel, the
+window list, the assertion list and other processes' environments faked, in a state folder of the test's own.
+The live arms create no display beyond what a lease already does, and count the boot's creations as every arm
+has since WP11. Only WP16's measurement and one arm of WP13 use the built-in panel, both in a sitting.
 
 ## Ownership and lifetime
 

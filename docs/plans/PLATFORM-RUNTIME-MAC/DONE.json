@@ -539,6 +539,159 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP13",
+      "name": "A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting",
+      "status": "not_started",
+      "quality_bar": "As strict and as quiet as a build sandbox's network rule: ordinary unattended work (a leased window, an off-screen run, a headless browser) never meets it; the one thing it forbids fails at once, before any window, with the remedy in the message; and no flag, variable or argument in the run's own hands turns it off. The owner's own runs and a game built by an outside SDK user behave exactly as before.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "A panel sitting is recorded, bounded and opened only with the lead's or owner's say. With the panel, the quiet lock, the clock and other processes' environments faked, in a state folder of the test's own: (1) a caller with no role in its own or any ancestor's environment opens a sitting, and the per-user record names who opened it, what for, its command, its start and its limit; (2) a caller with a build, review or plan role and no sitting grant is refused with exit 75 before any lock is asked for, the panel is woken or the command starts, and the message tells it to end `BLOCKED needs_access` naming the sitting it needs; (3) a caller whose own environment has no role but whose ancestor's has one is refused as in 2; (4) a grant asked for by a caller with a role is refused, one given by a caller with none is recorded with its purpose and its end, a caller with a role then opens a sitting inside it, and after the grant's time has passed or it is withdrawn the same caller is refused; (5) a second sitting while one is open is refused with exit 75 naming the first; (6) a sitting with no limit named carries 30 minutes, a limit above two hours or of zero or less is refused, and when the limit passes or the process that opened the sitting exits, the command's processes are stopped, the record closes with that reason and the hold is released; (7) the sitting wakes a sleeping panel and holds the display awake from its admission to its end and at no other time, and nothing is woken or held while only a grant is open; (8) a sitting that does not ask for the quiet window takes no quiet lock, and one that does keeps today's preflight and admission checks with their exit 75; (9) the per-user log has one line for each sitting, grant and refusal above, and the status command prints them. Guard: cases in `scripts/test_background_launch.py` whose names contain `panel_sitting`, run in `./dev check` when the suite's inputs change.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_sitting",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "Every place that decides where a window goes gives the design's four outcomes in a role run and changes nothing outside one. Cases named `panel_decision` show, for `thrum-app`'s placement decision: (1) role, unattended, leased run area: placed in the area; (2) role, unattended, with no selector, with a display index and with another display's name: refused before a window, the message naming `scripts/background_launch.py` and the off-screen routes; (3) role, `THRUM_BACKGROUND=0` or the built-in panel required, inside a live sitting: placed as today; (4) the same with no sitting, with a reference to a sitting that has ended, with a made-up reference, and with a live sitting whose process is not an ancestor: each refused before a window, the message naming the lease, the off-screen routes and the sitting; (5) no role, with and without `THRUM_BACKGROUND=0`: placed as before this work package, and no sitting is looked for. The same cases 3 to 5 hold for `thrum-cli`'s choice of a headed browser, for `attended` and `physical_panel` in `scripts/background_launch.py`, for `scripts/background_launch.mjs` and for the Swift input helpers' guard. A further case fails when a tracked file under `scripts/`, `tools/`, `crates/` or `examples/` compares `THRUM_BACKGROUND` with the attended value anywhere but those five places and their tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-app -p thrum-cli -E 'test(/panel_decision/)' --no-tests=fail && python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_decision",
+          "target": "mac-metal",
+          "ask": "Reading the workspace: does every native window, in `thrum-app`, the proving ground, the examples and the helper bundles, reach the one placement decision before it is created, so that none can open in a role run without a lease or a live sitting? Is the role and the sitting reference passed explicitly wherever a tool starts a bundle through LaunchServices? Can any argument, variable or file a role run controls, other than clearing its own role, make the decision admit an attended window without a live sitting? Does `thrum-app` inspect no other process to decide?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "On the live Mac the `sitting` arm of `scripts/check_background_windows.py`, which gives the build role to every process it starts, replays the incident of 13 December and the ordinary routes beside it, with an observer outside the run listing the run's windows on every display throughout: (1) the release proving-ground game started directly with `THRUM_BACKGROUND=0` under `caffeinate -d -u`, as `tmp/clouds-wp47/ab.sh` did, exits nonzero within ten seconds, no window of the run appears on any display, and its message names the lease, the off-screen routes and the sitting; (2) the same game started directly with no lease and no `THRUM_BACKGROUND` is refused the same way, naming `scripts/background_launch.py`; (3) the same game through `scripts/background_launch.py` opens in its run area of the shared display, submits for at least five seconds and exits 0; (4) the same game off-screen exits 0 with no window; (5) `scripts/panel_sitting.py` around the game, with no grant open, exits 75 before any window and the sitting log has the refusal. The arm opens no sitting and uses no grant, and the boot's creation count rises by at most one, and not at all when a display host was running at its start. `docs/CAPTURE.md` and AGENTS.md say that a builder's or reviewer's run reaches the built-in panel only in a panel sitting, how the lead or owner opens or grants one, what a refusal looks like and that the builder then ends `BLOCKED needs_access`; AGENTS.md no longer offers a foreground window as a builder's choice.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_sitting && python3 scripts/check_background_windows.py sitting",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.4",
+          "statement": "A sitting the lead granted still does attended work. Inside one sitting grant of ten minutes, the `granted-sitting` arm of `scripts/check_background_windows.py`, run by the builder, opens a sitting without the quiet window around the release proving-ground game with the built-in panel required. Its retained record shows: an observer outside the run saw the game's window on the built-in panel and on no other display; the game submitted for at least five seconds and exited 0; `pmset -g assertions` listed the sitting's own display-sleep hold while it ran; after it ended no display-sleep or user-activity assertion owned by any process of the run remained; and the sitting log names the grant, the sitting, its command and its end. The arm exits 75 and opens nothing when no grant is open.",
+          "target": "mac-metal",
+          "ask": "Does the retained record of this run show each thing the statement lists, with the window on the built-in panel only inside the sitting and the panel free of any hold by the run once it ended?",
+          "needs": {
+            "type": "access",
+            "what": "The lead gives a sitting grant of ten minutes for this item with scripts/panel_sitting.py, with the built-in panel online. Nobody needs to be at the Mac."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP14",
+      "name": "No script keeps the display awake by itself: a lease or a panel sitting does, and only for its own length",
+      "status": "not_started",
+      "quality_bar": "As tidy as a codebase with one allocator: there is one bounded, watched way for an unattended run to keep the display awake and one for an attended run, every other hold in the tracked scripts is gone, and a new one fails a CPU test the day it is written. No proof loses an assertion to get there.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "With the helper, the panel state and the clock faked: (1) a lease that starts while the built-in panel is asleep wakes it once before its command starts, and one that starts with the panel awake wakes nothing; (2) a display hold taken through `scripts/background_launch.py` carries the lease's default limit, refuses a limit above the lease's maximum or of zero or less, and ends, releasing its assertion, when its command exits, when its limit passes and when the run that asked for it is gone; (3) a display hold asks the display host for nothing and starts no host; (4) a display hold or a lease asked for inside a lease takes no second assertion and cannot extend the outer deadline. Guard: cases in `scripts/test_background_launch.py` whose names contain `display_hold`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_hold",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "A tracked record under `tests/fixtures/platform-runtime-mac/` lists every place in this repository's `scripts/` and in the games repository's `v1-game/scripts/` that took a display-sleep or user-activity assertion of its own on 13 December 2026 (a command wrapped in `caffeinate` with `-d` or `-u`, `awake_display()`, `pmset`, the IOKit power API), and any added since, each with what its command proves and one of four outcomes: it runs inside a lease and its own hold is gone; it is attended, runs only in a panel sitting and its own hold is gone; it needed no hold, shown by its command passing once with the built-in panel asleep; or it takes the display hold, because its command failed with the panel asleep and passed with it awake. The record also lists each tracked script that could open a window off the shared display in a role run, `scripts/game_ui_status.py`'s fall-back to the built-in panel among them, each now leasing or needing a sitting. A case named `hold_sites` fails when a script under `scripts/` takes such an assertion anywhere but the lease helper, the sitting and the one wake inside each, and when the record lists a place that no longer exists. The checkout audit names a checkout of this repository or the games repository whose tracked scripts take such an assertion elsewhere, with the cases beside the audit's existing ones. `docs/CAPTURE.md` and AGENTS.md say that a script takes no hold of its own and name the lease, the display hold and the sitting.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k hold_sites",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Going through the record's rows: was each changed place's own command run once after the change with its result retained, and does it still make every assertion it made before, with none weakened, skipped or deleted? For each place recorded as needing no hold, does the retained run show the built-in panel asleep through it? Does any tracked script in either repository still wake or hold the display outside the lease helper and the sitting?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP14.3",
+          "statement": "On the live Mac the `holds` arm of `scripts/check_background_windows.py`, which may blank the built-in panel with `pmset displaysleepnow` and wakes nothing itself: (1) a lease started with the panel asleep opens an ordinary game window that submits for at least five seconds and exits 0; (2) a display hold around a command that sleeps is listed by `pmset -g assertions` while the command runs, and under a limit of a few seconds the command and the hold are gone within 30 seconds of the limit; (3) after each part no display-sleep or user-activity assertion owned by any process of the run remains, and the boot's creation count rose by at most one, and not at all when a display host was running at the start. With Screen Sharing connected and no built-in panel online, part 1's sleeping panel is recorded as not applicable and the rest still passes.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_hold && python3 scripts/check_background_windows.py holds",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP15",
+      "name": "A hold or a window that gets past the rules is found within half a minute, and ended once the lead turns that on",
+      "status": "not_started",
+      "quality_bar": "As trustworthy as a process supervisor: it never ends a process that is not a builder's, reviewer's or planner's, it reports before it is allowed to act, a fault in it harms nothing else, and it costs the Mac nothing worth measuring.",
+      "items": [
+        {
+          "id": "WP15.1",
+          "statement": "The panel watch finds what a role run holds or shows outside a lease and a sitting, and nothing else. With the assertion list, the window list, the process table and other processes' environments faked, in a state folder of the test's own: (1) a `caffeinate` holding a display-sleep assertion whose parent's environment shows a role is a finding on the next pass; (2) one whose only relative showing a role is the command it wraps is a finding; (3) a holder with no role anywhere among itself, its ancestors and its descendants is not, in either mode; (4) the assertion of a live lease's helper, of a display hold and of a live sitting is not; (5) a window of a role run's process on a display other than the shared one is a finding, the same window in a run area of the shared display is not, and the same window inside a live sitting is not; (6) a finding is recorded once for as long as it lasts, with the process, its command line, its family, its working directory and what it held or which display its window was on, and the status command prints it; (7) in report mode nothing is stopped; in end mode the process that owns the hold or the window is sent `SIGTERM`, then `SIGKILL` if it remains, and the record says so; (8) setting the mode is refused to a caller with a role in its own or an ancestor's environment, and a new watch starts in report mode unless the per-user setting says end; (9) three starts together leave one watch, a lease, a sitting and the status command each start one when none is running, and after the stop command the next lease starts another; (10) on a pass where a list cannot be read the watch records the failure, stops nothing and goes on. Guard: cases in `scripts/test_background_launch.py` whose names contain `panel_watch`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_watch",
+          "target": "mac-metal",
+          "ask": "Reading the watch: is there any path on which end mode stops a process that has no role in its family, a lease's helper, a sitting or the display host? Does the watch share no process, lock or connection with the display host, so that no fault in it can end the host or spend a display creation? Does it hold no assertion and open no window?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.2",
+          "statement": "On the live Mac in report mode, the `watch` arm of `scripts/check_background_windows.py`, which gives the build role to the processes it starts: (1) a bare `caffeinate -d` left running is in the watch's record within 30 seconds, named with the arm's working directory, and is still running after it; (2) a small nonactivating probe window, ordered behind the owner's windows on the built-in panel for at most 40 seconds by a process whose own environment has the role cleared, is in the record within 30 seconds; (3) a leased game window running through both parts is not in the record; (4) over five minutes with no finding the watch's own processor time is under three seconds, and `pmset -g assertions` lists nothing it owns; (5) the arm stops no display host, and the boot's creation count rose by at most one, and not at all when a host was running at the start. With no built-in panel online, part 2 uses the session's main display and says so. `docs/CAPTURE.md` and AGENTS.md describe the watch, its two modes, what a finding looks like and the status and stop commands, and say that only the lead or owner sets the mode.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_watch && python3 scripts/check_background_windows.py watch",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP16",
+      "name": "A builder can compare frame cost without the built-in panel, or knows that the comparison takes a sitting",
+      "status": "not_started",
+      "quality_bar": "As plain as a calibration note on an instrument: one measurement, the figures as taken, the rule stated before them, and a single sentence a builder can act on.",
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "A tracked record under `tests/fixtures/platform-runtime-mac/` holds one measurement taken in one panel sitting with the quiet window, on one release build of the proving ground's valley, in two configurations (clouds off and clouds on) and three routes: a window on the built-in panel, a window in a leased run area of the shared display, and off-screen. For each of the six runs it gives the GPU and CPU frame cost over the same authored route of at least twenty seconds, the load at the time and the display the run used. It states the design's rule and its outcome for each unattended route: trusted for comparison when the route orders the two configurations as the panel does and its difference between them is within a quarter of the panel's difference, for GPU cost and for CPU cost separately. A case named `cost_route` fails when the stated outcome disagrees with the figures under the rule. `docs/CAPTURE.md` names the trusted unattended route for a cost comparison, or says that there is none and that a cost comparison takes a sitting, and says that absolute cost on the panel, cadence and smoothness are sitting work either way.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k cost_route",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/test_background_launch.py",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Do the record's six runs come from one sitting on one build, and do its figures give the stated outcome under the rule? Was the measurement taken once, with no run discarded and none repeated to improve a figure?",
+          "needs": {
+            "type": "access",
+            "what": "The lead gives a sitting grant of thirty minutes for this measurement with scripts/panel_sitting.py, with the built-in panel online and Screen Sharing disconnected. The sitting takes the quiet window itself. Nobody needs to be at the Mac."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

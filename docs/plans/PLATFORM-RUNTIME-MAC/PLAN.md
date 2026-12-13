@@ -30,6 +30,19 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   shared display. It proves that the games repository creates no display and leases through the engine's
   launcher; the game's next gate run is the first live game window on it.
 
+- Assumption: a lease keeps its own bounded display-sleep hold, and wakes a sleeping panel once as it starts.
+  The owner's rule says unattended work never holds the panel awake; WP9 measured that a leased window presents
+  nothing once the panel sleeps, so "never" is read as "never outside a lease, and never past its limit".
+  Overturning it means windowed proofs run only in sittings.
+- Assumption: "when the lead or owner really means it" means a session the orchestrate script did not start. A
+  builder or reviewer uses the panel only inside a sitting grant such a session gave, and otherwise ends
+  `BLOCKED needs_access`.
+- Assumption: a sitting lasts 30 minutes unless its opener names a limit, and a sitting or a grant lasts two
+  hours at most. The owner gave no number.
+- Assumption: the panel watch ends a builder's hold or window only after the lead has turned that on; until
+  then it reports. The owner asked that the guard not trip ordinary work.
+- Assumption: the watch stops the one process that owns the hold or the window, and nothing else of that run.
+
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
 
@@ -39,35 +52,14 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 ## WP2 The cooked valley presents smoothly on built-in ProMotion: done
 [record and review](../../../.orchestrate/evidence/render/mac-m2-20261113/README.md)
 
-## WP3 After the Apple tile change, the cooked valley still moves and presents smoothly on built-in ProMotion
+## WP3 After the Apple tile change, the cooked valley still moves and presents smoothly on built-in ProMotion: done
+[design](DESIGN.md#wp2-and-wp3-qualification-protocol)
 
-Needs `APPLE-TILE:WP3`, and Mac WP2 by module order. It repeats the whole qualification on the changed surface and
-present path; [the design](DESIGN.md#wp2-and-wp3-qualification-protocol) has the protocol and the dependency chain.
+## WP4 The running world commits a tick while its Metal device is unavailable on a busy Mac: done
+[design](DESIGN.md#running-world-recovery-under-load-wp4)
 
-- [ ] WP3.1, unattended: the complete WP2.1 protocol on the integrated release build, with fresh build, shader,
-      content and recipe identity.
-- [ ] WP3.2, attended: WP2.3's windowed-tap proofs revalidated, WP2's qualified recording configuration and witness
-      command rerun, and all three WP2.2 arms on WP3.1's build.
-
-Stop rules:
-- A tooling regression needs a scoped re-plan; this work package grants one recording per traced arm and no
-  diagnostic recordings.
-- Window logs that only show function cannot pass. Both items need a fresh independent review.
-
-## WP4 The running world commits a tick while its Metal device is unavailable on a busy Mac
-
-Use the TEST-SUPPORT WP7 clock and acknowledgement helpers for the running-world loss interval.
-Follow [the running-world recovery protocol](DESIGN.md#running-world-recovery-under-load-wp4) in
-`running_world_advances_while_its_destroyed_gpu_is_replaced`. The test-qualified clock entry point on
-`GameHost` currently requires macOS and `proving`. The native unit test can also reach the private
-threaded-world constructor. Reuse that clock seam while retaining the test's native build coverage.
-Run the named case with the main-tier features and shared GPU admission during ordinary builder load.
-
-## WP5 The Mac window admits numbered frames while completed renders await timing readback
-
-Integrate [the numbered window policy](DESIGN.md#numbered-admission-in-the-ordinary-mac-window-wp5)
-after APPLE-PRESENTATION WP21. Exercise the actor without a panel sitting. Give SHOWCASE the
-release revision and ordinary configuration for WP8.6.
+## WP5 The Mac window admits numbered frames while completed renders await timing readback: done
+[design](DESIGN.md#numbered-admission-in-the-ordinary-mac-window-wp5)
 
 ## WP7 Unattended Mac window launches and checks succeed while Screen Sharing is connected: done
 [design](DESIGN.md#virtual-display-leases-under-screen-sharing-wp7), whose slot lock WP10 replaces
@@ -78,35 +70,8 @@ release revision and ordinary configuration for WP8.6.
 ## WP10 Every background window shares one virtual display, however many runs use it at once: done
 [review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md)
 
-## WP11 A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge
-
-Build [the kept display and the creation budget](DESIGN.md#a-display-kept-for-the-boot-and-a-creation-budget-wp11)
-in `scripts/display_host.py`, `scripts/background_launch.py`, `scripts/virtual_display.m` and
-`scripts/check_background_windows.py`. This builds first and alone: every other builder is held until it
-merges.
-
-- Copy `tmp/display-investigation/colorsync-load.md` from the main checkout
-  (`/Users/ryannel/Workspace/thrum`) into this module's evidence folder as `WP11/colorsync-load.md` first; the
-  design links it there.
-- Order the work so the Mac is never at risk. Do not run `scripts/check_background_windows.py` or open any
-  window from a checkout whose host still has the idle exit. The faked cases of WP11.1 pass first, apart from
-  case 16, which waits for the tracked readings. Only then take a reading, and only if the gate admits, run
-  `kept`, then WP11.3's arms on the host `kept` left running.
-- The whole build may create the display three times in one boot at most. Read the boot's count from the
-  status report before each live run. If a live run would exceed that, stop and report.
-- The live items need a boot in which the gate admits a creation. The boot of 12 December that began at
-  05:44 is overloaded and will not. If the gate refuses, record the reading, which is the overloaded row of the
-  tracked readings measured for real, and end `BLOCKED: the Mac needs a restart`. Do not kill a process,
-  restart a daemon or delete a macOS record.
-- The tracked readings come in this order, which spends one creation. Take the reading with no creation yet
-  before the boot's first creation. Set a provisional threshold from the investigation's measured rise (about
-  2 requests per 5.05 s for each creation). Run one ordinary lease, which creates the display, and take the
-  one-creation reading. Derive the threshold from the two tracked readings; only then does WP11.1's case 16
-  pass. Run `kept` on the host that lease left running, so it creates nothing.
-- If the Mac sleeps (system sleep, not display sleep) during the build, note the host's display ID before and
-  after in the proof; the design lists it as not measured.
-- If a display-list query takes over 10 seconds at any point, stop creating displays and report the times.
-- The games repository needs no change: its scripts lease through this checkout's launcher. The audit reads it.
+## WP11 A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge: done
+[design](DESIGN.md#a-display-kept-for-the-boot-and-a-creation-budget-wp11)
 
 ## WP12 A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget
 
@@ -117,14 +82,39 @@ that is running is left alone. The suite's case that expects a killed host to le
 creation describes the behaviour this replaces for the lease that was waiting; a later lease still starts a
 new host. The six worktrees the audit names today are the lead's to clear.
 
-## WP9 A background window never outlives its run or keeps the display awake
+## WP9 A background window never outlives its run or keeps the display awake: done
+[design](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
 
-WP9's code is merged at `5a0f5be26` and its four items passed for the builder before the Mac wedged. After WP11,
-what is left is to move the `bounded` arm onto the shared display and prove the items again. The arm runs on the
-host that is running and never kills it, stops it or waits for it to exit. Do not repeat the sleep measurement. The design is
-[bounded leases and a display that can sleep](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9).
+## WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting
 
-Waits for GAME-SDK WP45: until a repeat `thrum run` compiles nothing, no build before a lease can make the leased
-run's build fresh, so WP9.3 cannot pass. The fix for the review's finding is on branch
-`build/platform-runtime-mac-04133bc2`, not merged; the
-[handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md) lists what to rerun once WP45 is Done.
+Build parts 1 and 2 of [the design](DESIGN.md#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16):
+the sitting's record, limit and ends, the sitting grant, and the one decision in `thrum-app`, `thrum-cli`,
+`scripts/background_launch.py`, `scripts/background_launch.mjs` and the Swift helpers.
+
+- `scripts/panel_sitting.py` keeps its panel checks and its exit 75. Its callers in other modules' items
+  (`WATERS` WP11.6, `GATE-TIME` WP38.2) keep working as written.
+- The `displays` arm of `scripts/check_background_windows.py` selects existing screens from a role run, which
+  the decision now refuses. Its item is Done and is not run again; move what it asserted to the faked cases.
+- WP13.4 needs a grant. Finish the other three items, then end `BLOCKED needs_access` asking the lead for a
+  ten-minute grant. Do not open a window on the built-in panel any other way, in this work package or to debug it.
+- The lead's part after the merge is in [the design's checklist](DESIGN.md#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16).
+
+## WP14 No script keeps the display awake by itself: a lease or a panel sitting does, and only for its own length
+
+Build part 3 of the design. The places are other modules' check scripts, as WP9's lease sites were; change only
+how each wakes and holds the display, and note in the log, for that module's planner, any place whose item
+would need new words. The games repository's scripts are in scope: the record lists them and the audit reads
+them. Add the display hold only if the sweep finds a place that needs it; the faked cases of WP14.1 stand
+either way.
+
+## WP15 A hold or a window that gets past the rules is found within half a minute, and ended once the lead turns that on
+
+Build part 4 of the design as a process of its own. Do not add it to `scripts/display_host.py` or give it any
+connection to the host. The live arm runs in report mode only; end mode is proved by the faked cases, and the
+lead turns it on.
+
+## WP16 A builder can compare frame cost without the built-in panel, or knows that the comparison takes a sitting
+
+One measurement, in one sitting the lead grants: [the design](DESIGN.md#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16)
+gives the routes and the rule. Prepare the build, the route and the three launch commands first, then end
+`BLOCKED needs_access` asking for a thirty-minute grant. Take each run once.

@@ -1554,3 +1554,45 @@ names the open work package that will return it. Called a quarantined test in th
 - **Source** — the field's term is quarantined test; "held out" says where the test is and avoids a status word.
 
 Proposed: the planner chose the name.
+
+### Panel sitting
+
+One bounded, recorded, attended run on the Mac's built-in panel, opened through `scripts/panel_sitting.py`. It
+is the only way a builder's or reviewer's run reaches the built-in panel: the sitting wakes the panel, holds
+the display awake for its own length and ends as a **virtual-display lease** does. Not a lease, which keeps a
+window off the owner's screen, and not the quiet window, which a sitting may or may not ask for. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16).
+
+- **Source** — the project's own word since November 2026 for a measurement taken on the built-in panel.
+
+Proposed: the planner gave the existing word one meaning.
+
+### Sitting grant
+
+The lead's or owner's recorded, time-limited permission for a builder or reviewer to open a **panel sitting**.
+Only a session the orchestrate script did not start can give one. It wakes and holds nothing itself.
+
+- **Source** — the field's term for a permission given for a purpose and a time.
+
+Proposed: the planner chose the name.
+
+### Display hold
+
+A bounded, watched display-sleep assertion taken through `scripts/background_launch.py` by an unattended run
+that needs the display awake but opens no window. It has a **virtual-display lease**'s limit and ends, and no
+**run area**. Not a script's own `caffeinate`, which no tracked script may use.
+
+- **Source** — the owner's phrase "display holds" (19 November 2026).
+
+Proposed: the planner chose the name.
+
+### Panel watch
+
+The one per-user process that looks for a display-sleep hold, or a window off the **shared virtual display**,
+owned by a builder's, reviewer's or planner's run outside a lease and a **panel sitting**. It reports each
+finding and, once the lead turns that on, ends it. Separate from the **display host**.
+
+- **Source** — the field's term is a watchdog; "watch" avoids confusion with the lease helper, which the design
+  already calls the lease's watchdog.
+
+Proposed: the planner chose the name.

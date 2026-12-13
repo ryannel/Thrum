@@ -119,7 +119,7 @@ and the boundary with the external swarm-survival game.
 | Module | Milestone or track | Owns (state and code) | Design or planning input |
 |---|---|---|---|
 | `PLATFORM-RUNTIME-IOS` | G3b | The iOS shell: the UIKit lifecycle, touch, the render owner and its surface lease, rotation, device-loss recovery, and the scene extent that follows the oriented surface | [Design](PLATFORM-RUNTIME-IOS/DESIGN.md) |
-| `PLATFORM-RUNTIME-MAC` | G3b | Qualification of the Mac surface, present and cadence path; Mac background window activation, display selection and temporary virtual-display leasing (`scripts/background_launch.py`, `scripts/virtual_display.m`) | [Design](PLATFORM-RUNTIME-MAC/DESIGN.md) |
+| `PLATFORM-RUNTIME-MAC` | G3b | Qualification of the Mac surface, present and cadence path; Mac background window activation, display selection and temporary virtual-display leasing (`scripts/background_launch.py`, `scripts/virtual_display.m`); the panel sitting, sitting grant and panel watch that keep builders' and reviewers' runs off the built-in panel (`scripts/panel_sitting.py`) | [Design](PLATFORM-RUNTIME-MAC/DESIGN.md) |
 | `T2-CAPTURE` | T2 | Engine capture: the submitted-output tap, its readback and writer, the capture modes and their evidence | [Design](T2-CAPTURE/DESIGN.md) |
 | `COOKED-DRAW` | G5 | The direct cooked draw path, its selection alongside the indirect path, and the cooked forward material including optional shading normals | [Design](COOKED-DRAW/DESIGN.md) |
 | `APPLE-TILE` | G3t | Recipe selection from the capability registry, the frame lifecycle and its one split scene/output graph, the pre-tone scene-linear input, the native Metal segment and its provider interface | [Design](APPLE-TILE/DESIGN.md) |
