@@ -463,7 +463,7 @@
           "lock": "gpu",
           "ask": "Does the helper, not the launcher, enforce the limit and the watch on the launching run, so that neither a hung game nor a stopped or orphaned launcher can hold the lease? Does a process ID reused by an unrelated process fail to keep a lease alive? Does the helper exit within its bound even when the drain reports failure?",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/bounded/20261213-025623/result.json (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/bounded/20261213-041127/result.json, from the script check at e129b4213 (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md"
         },
