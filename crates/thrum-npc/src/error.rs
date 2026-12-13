@@ -13,6 +13,10 @@ pub enum NpcError {
     Limits,
     /// An avoidance setting or request is invalid, or the requests do not match the gather.
     Avoidance,
+    /// A smart object is placed twice, has too many spots, or a place or facing is invalid.
+    Spots,
+    /// A think cadence of zero ticks.
+    Choice,
 }
 
 impl fmt::Display for NpcError {
@@ -32,6 +36,11 @@ impl fmt::Display for NpcError {
                 "avoidance settings must be finite, with horizons of at least one tick, and its \
                  requests must match the neighbour gather",
             ),
+            Self::Spots => f.write_str(
+                "a smart object is placed once, with at most 256 spots and finite places and a \
+                 horizontal facing",
+            ),
+            Self::Choice => f.write_str("a think cadence must be at least one tick"),
         }
     }
 }

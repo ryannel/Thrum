@@ -1,4 +1,4 @@
-//! Neighbour pass, steering and local avoidance kernels for non-player characters, in the portable rules profile.
+//! Neighbour pass, steering, local avoidance, smart object and scored choice kernels for non-player characters, in the portable rules profile.
 //!
 //! Every kernel reads state committed before it runs and writes only the output of the member it is
 //! working on, so members may be processed in any order on any number of workers. No kernel moves a
@@ -6,18 +6,28 @@
 //! rule gives to SIM-3D's kinematic move or integrates itself.
 
 mod avoidance;
+mod choice;
 mod edges;
 mod error;
 mod neighbours;
 mod plane;
+mod smart;
 mod steering;
 
 pub use avoidance::{
     AvoidCounts, AvoidRequest, AvoidScratch, AvoidSettings, AvoidancePass, Avoided, Avoider, avoid,
 };
+pub use choice::{
+    About, Cadence, Candidate, Choice, Commitment, Consideration, Curve, Mind, Names, OptionId,
+    Reason, Scored, Scoring, Shape, ThinkCounter, ThinkView, Wake, Why, compensate, think,
+};
 pub use edges::{Edge, EdgeKind, EdgeList, EdgeSource, edge_distance};
 pub use error::NpcError;
 pub use neighbours::{GatherCounts, Group, Neighbour, NeighbourPass};
+pub use smart::{
+    ClaimEnd, ClaimEnded, ClaimRequests, Entity, Find, Found, MAX_SPOTS, Owner, Pose, Spot,
+    SpotRef, SpotTag, Spots,
+};
 pub use steering::{
     Band, Intent, Limits, Mover, PACES, Pace, Region, SteeringWant, Want, Weighted, altitude_band,
     arrive, combine, evade, flee, follow_leader, keep_apart, keep_together, match_heading, pursue,
