@@ -11,6 +11,7 @@ use std::{
 
 mod check_schedule;
 mod device_tests;
+mod load_verdict;
 mod merge_build_overlap;
 // platform-only tests: verify Darwin file lease inheritance and process lifecycle for Mac merge checks.
 #[cfg(target_os = "macos")]
@@ -512,14 +513,22 @@ fn feature_test_command(entry: &FeatureTests) -> Command {
 
 /// Runs the main tier: the ignored tests of every long-test binary on the list, each binary once,
 /// then the non-ignored tests behind each feature line, in separate processes in a debug build.
-/// A GPU is required, and any failed line fails the command after the other lines have run.
+/// A GPU is required: without one the command is unjudged (exit 75). Any failed line fails the
+/// command after the other lines have run. A feature-line case its time limit stopped runs once
+/// more, alone, after every line; stopped again on a busy Mac it leaves the command unjudged
+/// (GATE-TIME WP37). The ignored long tests have no limit and are not run again.
 #[expect(
     clippy::print_stderr,
     reason = "the main-branch check's log names each binary listed as not run"
 )]
-fn long_tests() -> TaskResult {
+fn long_tests() -> Result<u8, Box<dyn Error>> {
     require_nextest()?;
     let list = read_main_tier_list()?;
+    if let Some(code) =
+        device_tests::unavailable_device_exit("long-tests", device_tests::check_device_available())
+    {
+        return Ok(code);
+    }
     let mut failed = Vec::new();
     for entry in &list.long {
         let mut args = vec!["test", "--locked", "--offline"];
@@ -538,27 +547,114 @@ fn long_tests() -> TaskResult {
             failed.push(format!("{} {}", entry.package, entry.binary));
         }
     }
-    for entry in &list.features {
-        let error = match feature_test_command(entry).status() {
-            Ok(status) if status.success() => continue,
-            Ok(status) => status.to_string(),
-            Err(error) => error.to_string(),
-        };
-        failed.push(format!(
-            "{} with {} ({error})",
-            entry.package,
-            entry.features.join(",")
-        ));
+    let junit = Path::new(NEXTEST_STORE).join("main-tier").join("junit.xml");
+    let mut stopped = Vec::new();
+    for (index, entry) in list.features.iter().enumerate() {
+        match std::fs::remove_file(&junit) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+        let code = feature_test_command(entry)
+            .status()
+            .map(|status| status.code())
+            .map_err(|error| error.to_string());
+        let report = std::fs::read_to_string(&junit).ok();
+        match feature_line(index, code, report.as_deref()) {
+            Ok(line) => stopped.extend(line),
+            Err(error) => failed.push(format!(
+                "{} with {} ({error})",
+                entry.package,
+                entry.features.join(",")
+            )),
+        }
     }
     for binary in &list.not_run {
         eprintln!(
             "not run: {binary}, listed as not run in .config/long-tests.txt with its failure"
         );
     }
+    let mut rerun = load_verdict::NextestRerun {
+        junit,
+        command: |case: &load_verdict::Stopped| {
+            let mut command = feature_test_command(&list.features[case.run]);
+            command.args([
+                "-E",
+                &load_verdict::exact_filter(&case.name),
+                "--test-threads",
+                "1",
+            ]);
+            Ok(command)
+        },
+    };
+    let (verdict, lines) = judge_long_tests(
+        &failed,
+        stopped,
+        &mut rerun,
+        &mut load_verdict::MacProbe::new(),
+    )?;
+    let mut out = std::io::stdout().lock();
+    for line in lines {
+        writeln!(out, "{line}")?;
+    }
     if !failed.is_empty() {
         return Err(format!("long tests failed: {}", failed.join(", ")).into());
     }
-    Ok(())
+    Ok(verdict.exit_code())
+}
+
+/// The `main-tier` profile's limit in `.config/nextest.toml`, which the retry keeps.
+const MAIN_TIER_LIMIT: f64 = 120.0;
+
+/// One feature line's first pass, from its exit code and JUnit report: the cases its time limit
+/// stopped, or a failure when any case failed another way or the line failed with none stopped.
+fn feature_line(
+    run: usize,
+    code: Result<Option<i32>, String>,
+    report: Option<&str>,
+) -> Result<Vec<load_verdict::Stopped>, String> {
+    let code = code?;
+    if code == Some(0) {
+        return Ok(Vec::new());
+    }
+    let failure = || {
+        code.map_or_else(
+            || "stopped by a signal".to_owned(),
+            |code| format!("exit {code}"),
+        )
+    };
+    if code != Some(100) {
+        return Err(failure());
+    }
+    let times = junit_times(report.ok_or_else(|| format!("{}, no JUnit report", failure()))?);
+    let stopped: Vec<load_verdict::Stopped> = times
+        .iter()
+        .filter(|test| test.timed_out)
+        .map(|test| load_verdict::Stopped {
+            name: test.name.clone(),
+            first: test.seconds,
+            run,
+        })
+        .collect();
+    let failed = times.iter().filter(|test| test.failed).count();
+    if stopped.is_empty() || failed != stopped.len() {
+        return Err(failure());
+    }
+    Ok(stopped)
+}
+
+/// The long-test command's verdict: `failed` lines fail it, and each stopped feature-line case
+/// runs once more alone, after every line, under the main tier's limit.
+fn judge_long_tests(
+    failed: &[String],
+    stopped: Vec<load_verdict::Stopped>,
+    rerun: &mut impl load_verdict::Rerun,
+    probe: &mut impl load_verdict::Probe,
+) -> Result<(load_verdict::Verdict, Vec<String>), Box<dyn Error>> {
+    let retried = load_verdict::retry_stopped(stopped, MAIN_TIER_LIMIT, rerun, probe)?;
+    Ok((
+        load_verdict::judge(!failed.is_empty(), &retried),
+        load_verdict::lines("long-tests feature lines", &retried),
+    ))
 }
 
 /// The oldest cargo-nextest the test tiers accept; `.config/nextest.toml` names the same.
@@ -615,6 +711,9 @@ struct CheckRecord {
     dispatched: Vec<check_schedule::Step>,
     /// When the check started, before the cargo-nextest version check.
     started: Option<std::time::Instant>,
+    /// `./dev check-all`'s stopped cases after their retry alone, with the load measured in each
+    /// (GATE-TIME WP37).
+    retried: Vec<load_verdict::Retried>,
 }
 
 impl CheckRecord {
@@ -685,6 +784,30 @@ impl CheckRecord {
         ran: TaskResult,
         times: Vec<TestTime>,
     ) -> TaskResult {
+        if matches!(self.rerun_limit, RerunLimit::Workspace) {
+            let profile = self.rerun_limit.profile();
+            let mut rerun = load_verdict::NextestRerun {
+                junit: store.join(profile).join("junit.xml"),
+                command: |case: &load_verdict::Stopped| {
+                    let filter = load_verdict::exact_filter(&case.name);
+                    let alone = serial_args(args, &filter);
+                    Ok(nextest::nextest_command(
+                        store,
+                        profile,
+                        &alone,
+                        false,
+                        PoolWidth::Machine,
+                    )?)
+                },
+            };
+            return self.finish_workspace(
+                probe,
+                ran,
+                times,
+                &mut rerun,
+                &mut load_verdict::MacProbe::new(),
+            );
+        }
         let width = self.pool_width();
         self.finish_nextest_with(
             store,
@@ -798,6 +921,89 @@ impl CheckRecord {
         }
     }
 
+    /// `./dev check-all`'s verdict on one pass of cargo-nextest (GATE-TIME WP37). Each case stopped
+    /// side by side runs once more, alone, after the others, under the thirty-second limit, while
+    /// the Mac's load is measured. A pass alone passes it; a case stopped again on a busy Mac is
+    /// recorded as unjudged and leaves the step passing, so the command exits 75 only when nothing
+    /// else failed. A case stopped again on a quiet Mac, an assertion or a runner error fails it.
+    fn finish_workspace(
+        &mut self,
+        probe_pass: bool,
+        ran: TaskResult,
+        mut times: Vec<TestTime>,
+        rerun: &mut impl load_verdict::Rerun,
+        probe: &mut impl load_verdict::Probe,
+    ) -> TaskResult {
+        for test in &mut times {
+            test.probe = probe_pass;
+        }
+        let stopped: Vec<load_verdict::Stopped> = times
+            .iter()
+            .filter(|test| test.timed_out)
+            .map(|test| load_verdict::Stopped {
+                name: test.name.clone(),
+                first: test.seconds,
+                run: usize::from(probe_pass),
+            })
+            .collect();
+        let failed: Vec<&str> = times
+            .iter()
+            .filter(|test| test.failed && !test.timed_out)
+            .map(|test| test.name.as_str())
+            .collect();
+        let other_failure = !failed.is_empty() || (ran.is_err() && stopped.is_empty());
+        {
+            let mut out = std::io::stdout().lock();
+            for test in &stopped {
+                writeln!(
+                    out,
+                    "test stopped at {SLOW_TEST_SECONDS} s side by side: {}; it runs once more, alone, \
+                     after the others",
+                    test.name
+                )?;
+            }
+        }
+        let retried =
+            load_verdict::retry_stopped(stopped, self.rerun_limit.seconds(), rerun, probe)?;
+        let verdict = load_verdict::judge(other_failure, &retried);
+        self.tests.extend(times);
+        self.retried.extend(retried);
+        match verdict {
+            load_verdict::Verdict::Pass | load_verdict::Verdict::Unjudged => Ok(()),
+            load_verdict::Verdict::Fail => ran.and(Err("a stopped test did not pass alone".into())),
+        }
+    }
+
+    /// Cases stopped twice on a busy Mac, which leave a check that nothing else failed unjudged.
+    fn unjudged(&self) -> Vec<&load_verdict::Retried> {
+        self.retried
+            .iter()
+            .filter(|case| case.verdict() == load_verdict::Verdict::Unjudged)
+            .collect()
+    }
+
+    /// The command's exit: a failed step fails it; otherwise a case stopped twice on a busy Mac
+    /// leaves it unjudged (75), naming each case and its measured load (GATE-TIME WP37).
+    fn exit(&self, result: TaskResult) -> Result<u8, Box<dyn Error>> {
+        result?;
+        let unjudged = self.unjudged();
+        if unjudged.is_empty() {
+            return Ok(0);
+        }
+        let mut err = std::io::stderr().lock();
+        for case in unjudged {
+            let load = case.load.map_or(f64::NAN, |load| load.runnable);
+            writeln!(
+                err,
+                "unjudged: {} was stopped again alone while the Mac was busy ({load:.1} runnable threads \
+                 outside the retry on {} processors)",
+                case.stopped.name,
+                case.load.map_or(0, |load| load.processors)
+            )?;
+        }
+        Ok(device_tests::EXIT_UNJUDGED)
+    }
+
     /// The closing summary, printed whether the check passed or failed.
     fn summary(&mut self) -> TaskResult {
         let mut out = std::io::stdout().lock();
@@ -849,7 +1055,13 @@ impl CheckRecord {
                 writeln!(out, "  {:>8.1} s  {}", test.seconds, label(test))?;
             }
         }
-        if !self.tests.is_empty() {
+        if matches!(self.rerun_limit, RerunLimit::Workspace) {
+            if !self.tests.is_empty() {
+                for line in load_verdict::lines("check-all", &self.retried) {
+                    writeln!(out, "{line}")?;
+                }
+            }
+        } else if !self.tests.is_empty() {
             for line in rerun_lines(&self.reruns) {
                 writeln!(out, "{line}")?;
             }
@@ -942,7 +1154,7 @@ const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 /// `./dev check`: run the required steps and report the time of each step that ran and the
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
 /// workspace runs; without it, those of the packages the change can reach (GATE-TIME mechanism 4).
-fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
+fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Error>> {
     let started = std::time::Instant::now();
     require_nextest()?;
     let store = root.join(NEXTEST_STORE);
@@ -962,7 +1174,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
             workspace_tests(record, &store, Some(filter), "--no-tests=fail")
         });
         record.summary()?;
-        return result;
+        return record.exit(result);
     }
     let mut chosen = None;
     let inventory = device_tests::Inventory::read(root)?;
@@ -1022,7 +1234,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
             )
         });
     record.summary()?;
-    result
+    record.exit(result)
 }
 
 /// Whether this is a merge's check, which wants a verdict and so stops at its first failed step
@@ -1236,12 +1448,12 @@ const HELP: &[&str] = &[
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
-    "  check-all              Everything check runs, with the complementary CPU workspace test partition and every script suite whatever changed; stops the parallel attempts at 10 s and the serial reruns at 30 s, and reports reruns that pass above 10 s",
+    "  check-all              Everything check runs, with the complementary CPU workspace test partition and every script suite whatever changed; stops the parallel attempts at 10 s and runs each stopped test once more alone with 30 s while measuring the Mac's load; exits 0 on a pass, 1 on a failure or a test stopped again on a quiet Mac, and 75 (unjudged) when the only problem is a test stopped again on a busy Mac",
     "  check-all --replay <filterset>  Run just the workspace tests matching a nextest filterset, using check-all's normal timeout, serial rerun and verdict",
-    "  gpu-tests (--workspace | --changed | --short | -p <package>... | --check-proof <path>) [--paths | --path <p>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]",
-    "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged",
+    "  gpu-tests (--workspace | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <p>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]",
+    "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p, or exact --case) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; a case stopped at 60 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one, as does an unavailable device (75) or any assertion (1); --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged",
     "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
-    "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required; the main-branch check long-tests runs it",
+    "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it",
     "  check-docs             Links, metadata, design hashes and crate policy",
     "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
     "  check-web              Lint/compile the V1 game and starter for wasm32-unknown-unknown",
@@ -1349,7 +1561,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             python(&["scripts/repo_check.py"])?;
             python(&["scripts/test_sdk_guides.py", "--compile"])?;
         }
-        "long-tests" => long_tests()?,
+        "long-tests" => return long_tests(),
         "refresh-design-hashes" => python(&["scripts/design_hashes.py", "--write"])?,
         "fmt" => cargo(&["fmt", "--all"])?,
         "starter" if args.get(1).map(String::as_str) == Some("--web") => {
@@ -1396,8 +1608,8 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
                 }
             }
         }
-        "check" => check(&root, false, args.get(2).map(String::as_str))?,
-        "check-all" => check(&root, true, args.get(2).map(String::as_str))?,
+        "check" => return check(&root, false, args.get(2).map(String::as_str)),
+        "check-all" => return check(&root, true, args.get(2).map(String::as_str)),
         "selection" => print_selection(&root, args.get(1).map(String::as_str))?,
         other => return Err(format!("unknown command {other:?}; see ./dev help").into()),
     }
@@ -1887,5 +2099,290 @@ mod tests {
             []
         );
         const { assert!(super::CPU_ONLY_CHECK_DEFAULT) };
+    }
+}
+
+/// The three verdicts of `./dev long-tests`' feature lines and of `./dev check-all` (GATE-TIME
+/// WP37), through each command's own first pass and retry, with the clock and the Mac's measured
+/// load supplied by the fixture.
+#[cfg(test)]
+mod load_verdict_tests {
+    use super::{CheckRecord, feature_line, judge_long_tests, junit_times, load_verdict};
+    use crate::device_tests::{device_available, unavailable_device_exit};
+    use load_verdict::fixture::{Ended, FixedLoad, ScriptedRerun, junit};
+
+    const BINARY: &str = "water-scene::governor_gpu";
+    const STOPPED: &str = "water_governor_steps_down_and_recovers_without_changing_queries";
+    const ASSERTED: &str = "a_wrong_answer";
+    const PASSING: &str = "a_quick_case";
+
+    fn full(name: &str) -> String {
+        format!("{BINARY} {name}")
+    }
+
+    fn report(cases: &[(&str, f64, Ended)]) -> String {
+        let rows: Vec<(&str, &str, f64, Ended)> = cases
+            .iter()
+            .map(|&(name, seconds, ended)| (BINARY, name, seconds, ended))
+            .collect();
+        junit(&rows)
+    }
+
+    /// One feature line's first pass as `./dev long-tests` reads it, then the command's verdict.
+    fn long_tests(
+        lines: &[&[(&str, f64, Ended)]],
+        rerun: &mut ScriptedRerun,
+        probe: &mut FixedLoad,
+    ) -> (u8, Vec<String>) {
+        let mut failed = Vec::new();
+        let mut stopped = Vec::new();
+        for (index, cases) in lines.iter().enumerate() {
+            let passed = cases
+                .iter()
+                .all(|&(_, _, ended)| matches!(ended, Ended::Pass));
+            let code = Ok(Some(if passed { 0 } else { 100 }));
+            match feature_line(index, code, Some(&report(cases))) {
+                Ok(line) => stopped.extend(line),
+                Err(error) => failed.push(error),
+            }
+        }
+        let (verdict, lines) = judge_long_tests(&failed, stopped, rerun, probe).unwrap();
+        (verdict.exit_code(), lines)
+    }
+
+    #[test]
+    fn load_verdict_long_tests_case_passing_alone_passes_and_names_both_times() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 40.0, false, false);
+        let (code, lines) = long_tests(
+            &[
+                &[(PASSING, 1.0, Ended::Pass)],
+                &[(STOPPED, 120.0, Ended::Stopped)],
+            ],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 0);
+        assert_eq!(rerun.started, [(full(STOPPED), 1)]);
+        let line = lines.iter().find(|line| line.contains(STOPPED)).unwrap();
+        assert!(
+            line.contains("120.000 s on the first pass") && line.contains("40.000 s alone"),
+            "{line}"
+        );
+    }
+
+    #[test]
+    fn load_verdict_long_tests_case_stopped_again_while_busy_is_unjudged() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 120.0, true, false);
+        let (code, lines) = long_tests(
+            &[&[(STOPPED, 120.0, Ended::Stopped)]],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 75);
+        assert!(lines.iter().any(|line| line.contains(STOPPED)
+            && line.contains("UNJUDGED")
+            && line.contains("busy Mac: 42.0 runnable threads")));
+    }
+
+    #[test]
+    fn load_verdict_long_tests_case_stopped_again_while_quiet_fails() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 120.0, true, false);
+        let (code, _) = long_tests(
+            &[&[(STOPPED, 120.0, Ended::Stopped)]],
+            &mut rerun,
+            &mut FixedLoad::quiet(),
+        );
+        assert_eq!(code, 1);
+    }
+
+    #[test]
+    fn load_verdict_long_tests_assertion_fails_and_is_not_run_again() {
+        let mut rerun = ScriptedRerun::default();
+        let (code, _) = long_tests(
+            &[&[
+                (ASSERTED, 1.0, Ended::Assertion),
+                (PASSING, 1.0, Ended::Pass),
+            ]],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 1);
+        assert_eq!(rerun.started, Vec::<(String, usize)>::new());
+        // A line with a stop beside an assertion is a failure and runs nothing again either.
+        let mut rerun = ScriptedRerun::default();
+        let mixed = [
+            (STOPPED, 120.0, Ended::Stopped),
+            (ASSERTED, 1.0, Ended::Assertion),
+        ];
+        let (code, _) = long_tests(&[&mixed], &mut rerun, &mut FixedLoad::busy());
+        assert_eq!(code, 1);
+        assert_eq!(rerun.started, Vec::<(String, usize)>::new());
+    }
+
+    #[test]
+    fn load_verdict_long_tests_busy_stop_and_assertion_together_fail() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 120.0, true, false);
+        let (code, _) = long_tests(
+            &[
+                &[(STOPPED, 120.0, Ended::Stopped)],
+                &[(ASSERTED, 1.0, Ended::Assertion)],
+            ],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 1);
+        assert_eq!(rerun.started, [(full(STOPPED), 0)]);
+    }
+
+    #[test]
+    fn load_verdict_long_tests_run_with_no_stop_measures_nothing() {
+        let mut rerun = ScriptedRerun::default();
+        let mut probe = FixedLoad::busy();
+        let (code, lines) = long_tests(&[&[(PASSING, 1.0, Ended::Pass)]], &mut rerun, &mut probe);
+        assert_eq!(code, 0);
+        assert_eq!(probe.samples, 0);
+        assert!(lines[0].contains("no case was stopped"));
+        // A line that fails with no report, such as a build error, fails without a retry.
+        assert!(feature_line(0, Ok(Some(101)), None).is_err());
+        assert!(feature_line(0, Ok(Some(100)), None).is_err());
+    }
+
+    #[test]
+    fn load_verdict_long_tests_unavailable_device_exits_75() {
+        assert_eq!(
+            unavailable_device_exit("long-tests", device_available(Some("off".into()))),
+            Some(75)
+        );
+    }
+
+    /// `./dev check-all`'s first pass, its retry and its exit.
+    fn check_all(
+        cases: &[(&str, f64, Ended)],
+        rerun: &mut ScriptedRerun,
+        probe: &mut FixedLoad,
+    ) -> (u8, CheckRecord) {
+        let mut record = CheckRecord::for_command(true, true, false);
+        let times = junit_times(&report(cases));
+        let ran = if cases
+            .iter()
+            .all(|&(_, _, ended)| matches!(ended, Ended::Pass))
+        {
+            Ok(())
+        } else {
+            Err("cargo nextest run failed (exit status: 100)".into())
+        };
+        let result = record.finish_workspace(false, ran, times, rerun, probe);
+        let code = record.exit(result).unwrap_or(1);
+        (code, record)
+    }
+
+    fn closing(record: &CheckRecord) -> Vec<String> {
+        load_verdict::lines("check-all", &record.retried)
+    }
+
+    #[test]
+    fn load_verdict_check_all_case_passing_alone_passes_and_names_both_times() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 14.0, false, false);
+        let (code, record) = check_all(
+            &[(STOPPED, 10.0, Ended::Stopped), (PASSING, 1.0, Ended::Pass)],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 0);
+        assert_eq!(record.retried[0].limit, 30.0);
+        let lines = closing(&record);
+        let line = lines.iter().find(|line| line.contains(STOPPED)).unwrap();
+        assert!(
+            line.contains("10.000 s on the first pass") && line.contains("14.000 s alone"),
+            "{line}"
+        );
+    }
+
+    #[test]
+    fn load_verdict_check_all_case_stopped_again_while_busy_is_unjudged() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 30.0, true, false);
+        let (code, record) = check_all(
+            &[(STOPPED, 10.0, Ended::Stopped), (PASSING, 1.0, Ended::Pass)],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 75);
+        assert_eq!(record.unjudged()[0].stopped.name, full(STOPPED));
+        assert!(
+            closing(&record).iter().any(|line| line.contains("UNJUDGED")
+                && line.contains("busy Mac: 42.0 runnable threads"))
+        );
+    }
+
+    #[test]
+    fn load_verdict_check_all_case_stopped_again_while_quiet_fails() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 30.0, true, false);
+        let (code, _) = check_all(
+            &[(STOPPED, 10.0, Ended::Stopped)],
+            &mut rerun,
+            &mut FixedLoad::quiet(),
+        );
+        assert_eq!(code, 1);
+    }
+
+    #[test]
+    fn load_verdict_check_all_assertion_fails_and_is_not_run_again() {
+        let mut rerun = ScriptedRerun::default();
+        let (code, _) = check_all(
+            &[
+                (ASSERTED, 1.0, Ended::Assertion),
+                (PASSING, 1.0, Ended::Pass),
+            ],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 1);
+        assert_eq!(rerun.started, Vec::<(String, usize)>::new());
+    }
+
+    #[test]
+    fn load_verdict_check_all_busy_stop_and_assertion_together_fail() {
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 30.0, true, false);
+        let (code, _) = check_all(
+            &[
+                (STOPPED, 10.0, Ended::Stopped),
+                (ASSERTED, 1.0, Ended::Assertion),
+            ],
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert_eq!(code, 1);
+        // A busy stop in one pass and a failed step elsewhere also fail the command.
+        let mut record = CheckRecord::for_command(true, true, false);
+        let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 30.0, true, false);
+        let times = junit_times(&report(&[(STOPPED, 10.0, Ended::Stopped)]));
+        let step = record.finish_workspace(
+            false,
+            Err("exit status: 100".into()),
+            times,
+            &mut rerun,
+            &mut FixedLoad::busy(),
+        );
+        assert!(step.is_ok());
+        assert!(record.exit(Err("clippy: exit status: 101".into())).is_err());
+    }
+
+    #[test]
+    fn load_verdict_check_all_run_with_no_stop_measures_nothing() {
+        let mut rerun = ScriptedRerun::default();
+        let mut probe = FixedLoad::busy();
+        let (code, record) = check_all(&[(PASSING, 1.0, Ended::Pass)], &mut rerun, &mut probe);
+        assert_eq!(code, 0);
+        assert_eq!(probe.samples, 0);
+        assert_eq!(record.retried.len(), 0);
+    }
+
+    #[test]
+    fn load_verdict_check_all_has_no_device_and_its_merge_twin_keeps_its_retry() {
+        // `./dev check-all` opens no device, so it has no unavailable-device verdict; its exit 75
+        // for a slot not granted is the admission's. `./dev check` keeps WP35's retry unchanged.
+        let check = CheckRecord::for_command(false, true, false);
+        assert!(!matches!(check.rerun_limit, super::RerunLimit::Workspace));
+        assert_eq!(check.exit(Ok(())).unwrap(), 0);
     }
 }

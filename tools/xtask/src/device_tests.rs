@@ -16,6 +16,7 @@ use std::{
 
 use crate::{
     DRAW_PROBE_TESTS, NEXTEST_STORE,
+    load_verdict::{self, MacProbe, NextestRerun, Probe, Rerun, Stopped, Verdict},
     nextest::{self, TestTime},
     selection::{Graph, MAIN_BRANCH},
 };
@@ -207,9 +208,11 @@ pub(crate) struct CliOptions {
     pub(crate) check_proof_path: Option<PathBuf>,
     pub(crate) module: Option<String>,
     pub(crate) item_proofs: Vec<String>,
+    /// Exact device cases, each `<binary-id> <case>` as cargo-nextest names it.
+    pub(crate) cases: Vec<String>,
 }
 
-const USAGE: &str = "usage: ./dev gpu-tests (--workspace | --changed | --short | -p <package>... | --check-proof <path>) [--paths | --path <path>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]";
+const USAGE: &str = "usage: ./dev gpu-tests (--workspace | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <path>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]";
 
 fn next_flag_value(args: &[String], index: usize, name: &str) -> Result<String, String> {
     let Some(value) = args.get(index + 1) else {
@@ -259,6 +262,10 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
                     .push(next_flag_value(args, index, "item proof")?);
                 index += 1;
             }
+            "--case" => {
+                options.cases.push(next_flag_value(args, index, "case")?);
+                index += 1;
+            }
             "-p" | "--package" => {
                 options
                     .packages
@@ -287,6 +294,13 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
         }
         return Ok(options);
     }
+    if !options.cases.is_empty()
+        && (options.workspace || options.changed || options.short || !options.packages.is_empty())
+    {
+        return Err(
+            "--case cannot be combined with --workspace, --changed, --short or -p".to_owned(),
+        );
+    }
     if options.workspace && (options.changed || options.short || !options.packages.is_empty()) {
         return Err(
             "--workspace cannot be combined with --changed, --short or -p <package>".to_owned(),
@@ -301,7 +315,12 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
     {
         return Err("--paths / --path requires --short or --changed".to_owned());
     }
-    if !options.workspace && !options.changed && !options.short && options.packages.is_empty() {
+    if !options.workspace
+        && !options.changed
+        && !options.short
+        && options.packages.is_empty()
+        && options.cases.is_empty()
+    {
         return Err(format!(
             "gpu-tests requires --workspace, --changed, --short, --check-proof, or at least one -p <package>; {USAGE}"
         ));
@@ -511,6 +530,9 @@ pub(crate) fn build_manifest(
             return Err(format!("unknown workspace package {package:?}"));
         }
     }
+    if !options.cases.is_empty() {
+        return exact_cases(inventory, &options.cases);
+    }
     if options.workspace {
         return Ok(DispatchManifest {
             scope: "workspace".to_owned(),
@@ -573,10 +595,59 @@ pub(crate) fn build_manifest(
     })
 }
 
+/// The manifest of exact device cases named on the command line, each in the variant the inventory
+/// gives it: a replay of chosen cases through the runner's own dispatch and verdict (GATE-TIME WP37).
+fn exact_cases(inventory: &Inventory, cases: &[String]) -> Result<DispatchManifest, String> {
+    let workspace = inventory.workspace_cases(true, None);
+    let draw_probe = inventory.draw_probe_cases(true, None);
+    let mut manifest = DispatchManifest {
+        scope: format!("cases ({})", cases.len()),
+        short_mode: false,
+        packages: None,
+        short_reasons: BTreeMap::new(),
+        workspace: Vec::new(),
+        draw_probe: Vec::new(),
+        ignored_sdk_sprite: Vec::new(),
+    };
+    for name in cases {
+        let named = |case: &&TestCase| case.full_name() == *name;
+        let mut found = false;
+        if let Some(case) = workspace.iter().find(named) {
+            manifest.workspace.push(case.clone());
+            found = true;
+        }
+        if let Some(case) = draw_probe.iter().find(named) {
+            manifest.draw_probe.push(case.clone());
+            found = true;
+        }
+        if !found {
+            return Err(format!(
+                "--case {name:?} is not a device case of {INVENTORY_PATH} (`<binary-id> <case>`)"
+            ));
+        }
+    }
+    Ok(manifest)
+}
+
+/// The exit of a device command that found no device: unjudged, never a failure (GATE-TIME WP37).
+#[expect(
+    clippy::print_stderr,
+    reason = "the main-branch check's log names why the run is unjudged"
+)]
+pub(crate) fn unavailable_device_exit(command: &str, available: Result<(), String>) -> Option<u8> {
+    let reason = available.err()?;
+    eprintln!("{command}: required GPU device unavailable ({reason}); unjudged");
+    Some(EXIT_UNJUDGED)
+}
+
 /// Checks whether a GPU device is available on this host before dispatching GPU tests.
 /// Setting `THRUM_GPU_AVAILABLE=0` (or `false`/`none`) simulates unavailable hardware.
-fn check_device_available() -> Result<(), String> {
-    if let Ok(value) = env::var("THRUM_GPU_AVAILABLE") {
+pub(crate) fn check_device_available() -> Result<(), String> {
+    device_available(env::var("THRUM_GPU_AVAILABLE").ok())
+}
+
+pub(crate) fn device_available(simulated: Option<String>) -> Result<(), String> {
+    if let Some(value) = simulated {
         let lowered = value.trim().to_ascii_lowercase();
         if matches!(lowered.as_str(), "0" | "false" | "no" | "none" | "off") {
             return Err(format!("THRUM_GPU_AVAILABLE={value:?}"));
@@ -781,6 +852,9 @@ fn prebuild_manifest(
 #[derive(Default)]
 struct RunTotals {
     all_ok: bool,
+    /// A failure other than a case stopped by the time limit: an assertion, a skip, a missing or
+    /// unexpected case, or a run that failed with no case stopped (GATE-TIME WP37).
+    other_failure: bool,
     passed: usize,
     failed: usize,
     timed_out: usize,
@@ -788,6 +862,10 @@ struct RunTotals {
     missing: usize,
     unexpected: usize,
     verdicts: Vec<CaseVerdict>,
+    /// The index in [`VariantRun`]s of the run that gave each verdict.
+    runs: Vec<usize>,
+    /// The runs absorbed so far.
+    absorbed: usize,
 }
 
 impl RunTotals {
@@ -795,12 +873,21 @@ impl RunTotals {
         if !ran_ok || !rec.all_passed() {
             self.all_ok = false;
         }
+        if rec.failed + rec.skipped + rec.missing > 0
+            || !rec.unexpected.is_empty()
+            || (!ran_ok && rec.timed_out == 0)
+        {
+            self.other_failure = true;
+        }
         self.passed += rec.passed;
         self.failed += rec.failed;
         self.timed_out += rec.timed_out;
         self.skipped += rec.skipped;
         self.missing += rec.missing;
         self.unexpected += rec.unexpected.len();
+        self.runs
+            .extend(std::iter::repeat_n(self.absorbed, rec.verdicts.len()));
+        self.absorbed += 1;
         self.verdicts.extend(rec.verdicts);
         if !rec.unexpected.is_empty() {
             drop(writeln!(
@@ -810,6 +897,79 @@ impl RunTotals {
             ));
         }
     }
+
+    /// Each case the hang guard stopped, by the run that stopped it.
+    fn stopped(&self) -> Vec<Stopped> {
+        self.verdicts
+            .iter()
+            .zip(&self.runs)
+            .filter(|(verdict, _)| verdict.outcome == CaseOutcome::Timeout)
+            .map(|(verdict, &run)| Stopped {
+                name: verdict.case.full_name(),
+                first: verdict.seconds.unwrap_or(f64::NAN),
+                run,
+            })
+            .collect()
+    }
+
+    /// Runs each stopped case once more, alone, after the others, and judges the run
+    /// (GATE-TIME WP37). A case that passes alone counts as passed.
+    fn settle(
+        &mut self,
+        rerun: &mut impl Rerun,
+        probe: &mut impl Probe,
+    ) -> Result<(Verdict, Vec<String>), Box<dyn Error>> {
+        let retried = load_verdict::retry_stopped(self.stopped(), GPU_TEST_LIMIT, rerun, probe)?;
+        for case in &retried {
+            if case.verdict() != Verdict::Pass {
+                continue;
+            }
+            if let Some(verdict) = self.verdicts.iter_mut().find(|verdict| {
+                verdict.outcome == CaseOutcome::Timeout
+                    && verdict.case.full_name() == case.stopped.name
+            }) {
+                verdict.outcome = CaseOutcome::Pass;
+                verdict.seconds = case.alone.map(|alone| alone.seconds);
+                self.timed_out -= 1;
+                self.passed += 1;
+            }
+        }
+        let verdict = load_verdict::judge(self.other_failure, &retried);
+        self.all_ok = verdict == Verdict::Pass;
+        Ok((verdict, load_verdict::lines("gpu-tests", &retried)))
+    }
+}
+
+/// The hang guard of the `gpu-tests` profile in `.config/nextest.toml`, which the retry keeps.
+const GPU_TEST_LIMIT: f64 = 60.0;
+
+/// The totals of `./dev gpu-tests`' runs, the runs themselves, and their setup and execution seconds.
+type Executed = (RunTotals, Vec<VariantRun>, f64, f64);
+
+/// One run of cargo-nextest in `./dev gpu-tests`: its execution variant, arguments and
+/// environment, kept so a stopped case can run again alone with the same build.
+struct VariantRun {
+    args: Vec<String>,
+    env: Vec<(&'static str, String)>,
+}
+
+impl VariantRun {
+    fn alone(&self, store: &Path, case: &Stopped) -> Result<Command, Box<dyn Error>> {
+        let filter = load_verdict::exact_filter(&case.name);
+        let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
+        let args = nextest::serial_args(&args, &filter);
+        let mut command = nextest::nextest_command(
+            store,
+            "gpu-tests",
+            &args,
+            false,
+            nextest::PoolWidth::Machine,
+        )?;
+        for (key, value) in &self.env {
+            command.env(key, value);
+        }
+        Ok(command)
+    }
 }
 
 fn execute_manifest(
@@ -817,7 +977,7 @@ fn execute_manifest(
     store: &Path,
     manifest: &DispatchManifest,
     workspace_wide: bool,
-) -> Result<(RunTotals, f64, f64), Box<dyn Error>> {
+) -> Result<Executed, Box<dyn Error>> {
     let exec_started = Instant::now();
     let setup_started = Instant::now();
     let sprite_output = if manifest.ignored_sdk_sprite.is_empty() {
@@ -831,19 +991,36 @@ fn execute_manifest(
         all_ok: true,
         ..RunTotals::default()
     };
+    let mut runs = Vec::new();
+    let mut execute = |variant: &'static str,
+                       expected: &[TestCase],
+                       run: VariantRun|
+     -> Result<(), Box<dyn Error>> {
+        let args: Vec<&str> = run.args.iter().map(String::as_str).collect();
+        let env: Vec<(&str, &str)> = run.env.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let (ran, xml) = nextest::run_gpu_nextest_env(store, "gpu-tests", &args, &env)?;
+        let rec = reconcile_junit(variant, expected, &xml);
+        totals.absorb(variant, ran.is_ok(), rec);
+        runs.push(run);
+        Ok(())
+    };
 
     if !manifest.workspace.is_empty() {
-        let mut nextest_args = package_scope_args(workspace_wide, &manifest.workspace);
-        nextest_args.extend(nextest_filter_args(&manifest.workspace));
-        nextest_args.push("--no-tests=fail".to_owned());
-        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
-        let (ran, xml) = nextest::run_gpu_nextest(store, "gpu-tests", &arg_refs)?;
-        let rec = reconcile_junit("workspace", &manifest.workspace, &xml);
-        totals.absorb("workspace", ran.is_ok(), rec);
+        let mut args = package_scope_args(workspace_wide, &manifest.workspace);
+        args.extend(nextest_filter_args(&manifest.workspace));
+        args.push("--no-tests=fail".to_owned());
+        execute(
+            "workspace",
+            &manifest.workspace,
+            VariantRun {
+                args,
+                env: Vec::new(),
+            },
+        )?;
     }
 
     if !manifest.draw_probe.is_empty() {
-        let mut nextest_args = vec![
+        let mut args = vec![
             "-p".to_owned(),
             "v1-game".to_owned(),
             "--features".to_owned(),
@@ -851,38 +1028,41 @@ fn execute_manifest(
             "--test".to_owned(),
             "cooked_assets_gpu".to_owned(),
         ];
-        nextest_args.extend(nextest_filter_args(&manifest.draw_probe));
-        nextest_args.push("--no-tests=fail".to_owned());
-        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
-        let (ran, xml) = nextest::run_gpu_nextest(store, "gpu-tests", &arg_refs)?;
-        let rec = reconcile_junit("draw-probe", &manifest.draw_probe, &xml);
-        totals.absorb("draw-probe", ran.is_ok(), rec);
+        args.extend(nextest_filter_args(&manifest.draw_probe));
+        args.push("--no-tests=fail".to_owned());
+        execute(
+            "draw-probe",
+            &manifest.draw_probe,
+            VariantRun {
+                args,
+                env: Vec::new(),
+            },
+        )?;
     }
 
     if !manifest.ignored_sdk_sprite.is_empty() {
         let output_dir = sprite_output
             .as_ref()
             .ok_or("missing SDK sprite fixture output directory")?;
-        let output_str = output_dir.to_string_lossy().into_owned();
-        let mut nextest_args = package_scope_args(false, &manifest.ignored_sdk_sprite);
-        nextest_args.push("--lib".to_owned());
-        nextest_args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
-        nextest_args.push("--run-ignored".to_owned());
-        nextest_args.push("ignored-only".to_owned());
-        nextest_args.push("--no-tests=fail".to_owned());
-        let arg_refs: Vec<&str> = nextest_args.iter().map(String::as_str).collect();
-        let (ran, xml) = nextest::run_gpu_nextest_env(
-            store,
-            "gpu-tests",
-            &arg_refs,
-            &[("THRUM_SPRITE_PROOF_OUTPUT", &output_str)],
+        let mut args = package_scope_args(false, &manifest.ignored_sdk_sprite);
+        args.push("--lib".to_owned());
+        args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
+        args.push("--run-ignored".to_owned());
+        args.push("ignored-only".to_owned());
+        args.push("--no-tests=fail".to_owned());
+        let env = vec![(
+            "THRUM_SPRITE_PROOF_OUTPUT",
+            output_dir.to_string_lossy().into_owned(),
+        )];
+        execute(
+            "ignored-sdk-sprite",
+            &manifest.ignored_sdk_sprite,
+            VariantRun { args, env },
         )?;
-        let rec = reconcile_junit("ignored-sdk-sprite", &manifest.ignored_sdk_sprite, &xml);
-        totals.absorb("ignored-sdk-sprite", ran.is_ok(), rec);
     }
 
     let execution_seconds = exec_started.elapsed().as_secs_f64();
-    Ok((totals, setup_seconds, execution_seconds))
+    Ok((totals, runs, setup_seconds, execution_seconds))
 }
 
 fn admission_wait_seconds() -> f64 {
@@ -894,7 +1074,8 @@ fn admission_wait_seconds() -> f64 {
 }
 
 /// Entry point for `./dev gpu-tests`. Returns a process exit code (`0` pass, `1` failure,
-/// `75` unjudged when the required GPU device is unavailable).
+/// `75` unjudged when the required GPU device is unavailable or a case was stopped twice on a busy
+/// Mac, GATE-TIME WP37).
 pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
     let options = parse_cli(args)?;
@@ -924,13 +1105,14 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
         return Ok(0);
     }
 
-    if let Err(reason) = check_device_available() {
-        writeln!(
-            std::io::stderr().lock(),
-            "gpu-tests: required GPU device unavailable ({reason}); withholding pass for {} selected device case(s)",
+    if let Some(code) = unavailable_device_exit(
+        &format!(
+            "gpu-tests, withholding pass for {} selected device case(s)",
             manifest.total_cases()
-        )?;
-        return Ok(EXIT_UNJUDGED);
+        ),
+        check_device_available(),
+    ) {
+        return Ok(code);
     }
 
     crate::require_nextest()?;
@@ -940,8 +1122,13 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     let build_seconds = build_started.elapsed().as_secs_f64();
 
     let store = root.join(NEXTEST_STORE);
-    let (totals, setup_seconds, execution_seconds) =
+    let (mut totals, runs, setup_seconds, execution_seconds) =
         execute_manifest(root, &store, &manifest, options.workspace)?;
+    let mut rerun = NextestRerun {
+        junit: store.join("gpu-tests").join("junit.xml"),
+        command: |case: &Stopped| runs[case.run].alone(&store, case),
+    };
+    let (verdict, retry_lines) = totals.settle(&mut rerun, &mut MacProbe::new())?;
     let wall_seconds = started.elapsed().as_secs_f64();
 
     {
@@ -982,6 +1169,9 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
             totals.unexpected,
             manifest.total_cases(),
         )?;
+        for line in retry_lines {
+            writeln!(out, "{line}")?;
+        }
     }
 
     if let Some(record_path) = &options.record_path {
@@ -1005,7 +1195,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
         )?;
     }
 
-    Ok(u8::from(!totals.all_ok))
+    Ok(verdict.exit_code())
 }
 
 #[cfg(test)]
@@ -1338,6 +1528,169 @@ mod tests {
                     "{path} must select CPU case {expected}"
                 );
             }
+        }
+    }
+
+    /// `./dev gpu-tests`' three verdicts (GATE-TIME WP37), from its own first-pass reconciliation and
+    /// retry, with the clock and the Mac's measured load supplied by the fixture.
+    mod load_verdict {
+        use super::super::{
+            CaseOutcome, RunTotals, TestCase, device_available, reconcile_junit,
+            unavailable_device_exit,
+        };
+        use crate::load_verdict::{
+            Verdict,
+            fixture::{Ended, FixedLoad, ScriptedRerun, junit},
+        };
+
+        const BINARY: &str = "thrum-clouds::it";
+        const STOPPED: &str = "between_centres_gpu::anchored_bank";
+        const ASSERTED: &str = "shade::tests::reader_knob";
+        const PASSING: &str = "governor::steps_down";
+
+        fn first_pass(cases: &[(&str, f64, Ended)]) -> RunTotals {
+            let expected: Vec<TestCase> = cases
+                .iter()
+                .map(|&(name, _, _)| TestCase {
+                    binary: BINARY.into(),
+                    name: name.into(),
+                })
+                .collect();
+            let rows: Vec<(&str, &str, f64, Ended)> = cases
+                .iter()
+                .map(|&(name, seconds, ended)| (BINARY, name, seconds, ended))
+                .collect();
+            let mut totals = RunTotals {
+                all_ok: true,
+                ..RunTotals::default()
+            };
+            let ran_ok = cases
+                .iter()
+                .all(|&(_, _, ended)| matches!(ended, Ended::Pass));
+            totals.absorb(
+                "workspace",
+                ran_ok,
+                reconcile_junit("workspace", &expected, &junit(&rows)),
+            );
+            totals
+        }
+
+        fn full(name: &str) -> String {
+            format!("{BINARY} {name}")
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_case_passing_alone_passes_and_names_both_times() {
+            let mut totals =
+                first_pass(&[(STOPPED, 60.0, Ended::Stopped), (PASSING, 2.0, Ended::Pass)]);
+            let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 21.5, false, false);
+            let (verdict, lines) = totals.settle(&mut rerun, &mut FixedLoad::busy()).unwrap();
+            assert_eq!(verdict.exit_code(), 0);
+            assert_eq!(rerun.started, [(full(STOPPED), 0)]);
+            assert!(totals.all_ok);
+            assert_eq!((totals.passed, totals.timed_out), (2, 0));
+            let line = lines.iter().find(|line| line.contains(STOPPED)).unwrap();
+            assert!(
+                line.contains("passed") && line.contains("60.000 s on the first pass"),
+                "{line}"
+            );
+            assert!(line.contains("21.500 s alone"), "{line}");
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_case_stopped_again_while_busy_is_unjudged() {
+            let mut totals =
+                first_pass(&[(STOPPED, 60.0, Ended::Stopped), (PASSING, 2.0, Ended::Pass)]);
+            let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 60.0, true, false);
+            let (verdict, lines) = totals.settle(&mut rerun, &mut FixedLoad::busy()).unwrap();
+            assert_eq!(verdict, Verdict::Unjudged);
+            assert_eq!(verdict.exit_code(), 75);
+            let line = lines.iter().find(|line| line.contains(STOPPED)).unwrap();
+            assert!(
+                line.contains("UNJUDGED") && line.contains("busy Mac: 42.0 runnable threads"),
+                "{line}"
+            );
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_case_stopped_again_while_quiet_fails() {
+            let mut totals = first_pass(&[(STOPPED, 60.0, Ended::Stopped)]);
+            let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 60.0, true, false);
+            let (verdict, lines) = totals.settle(&mut rerun, &mut FixedLoad::quiet()).unwrap();
+            assert_eq!(verdict.exit_code(), 1);
+            assert!(!totals.all_ok);
+            assert!(
+                lines
+                    .iter()
+                    .any(|line| line.contains("FAILED") && line.contains("quiet Mac: 3.0"))
+            );
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_assertion_fails_and_is_not_run_again() {
+            let mut totals = first_pass(&[
+                (ASSERTED, 1.0, Ended::Assertion),
+                (PASSING, 2.0, Ended::Pass),
+            ]);
+            let mut rerun = ScriptedRerun::default();
+            let mut probe = FixedLoad::busy();
+            let (verdict, _) = totals.settle(&mut rerun, &mut probe).unwrap();
+            assert_eq!(verdict.exit_code(), 1);
+            assert_eq!(rerun.started, Vec::<(String, usize)>::new());
+            assert_eq!(totals.verdicts[0].outcome, CaseOutcome::Fail);
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_busy_stop_and_assertion_together_fail() {
+            let mut totals = first_pass(&[
+                (STOPPED, 60.0, Ended::Stopped),
+                (ASSERTED, 1.0, Ended::Assertion),
+            ]);
+            let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 60.0, true, false);
+            let (verdict, _) = totals.settle(&mut rerun, &mut FixedLoad::busy()).unwrap();
+            assert_eq!(verdict.exit_code(), 1);
+            assert_eq!(rerun.started, [(full(STOPPED), 0)]);
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_run_with_no_stop_measures_nothing() {
+            let mut totals = first_pass(&[(PASSING, 2.0, Ended::Pass)]);
+            let mut rerun = ScriptedRerun::default();
+            let mut probe = FixedLoad::busy();
+            let (verdict, lines) = totals.settle(&mut rerun, &mut probe).unwrap();
+            assert_eq!(verdict.exit_code(), 0);
+            assert_eq!(probe.samples, 0);
+            assert_eq!(rerun.started, Vec::<(String, usize)>::new());
+            assert!(lines[0].contains("no case was stopped"));
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_replays_exact_cases_through_the_runner() {
+            use super::super::{Inventory, exact_cases, parse_cli};
+            let args = ["--case", "p::it a::gpu_case", "--case", "p lib_gpu"].map(String::from);
+            let options = parse_cli(&args).unwrap();
+            assert_eq!(options.cases, ["p::it a::gpu_case", "p lib_gpu"]);
+            let mixed = ["--case", "p::it a::gpu_case", "--workspace"].map(String::from);
+            assert!(parse_cli(&mixed).is_err());
+            let inventory = Inventory::parse(
+                "p::it\ta::gpu_case\tdevice\tworkspace\tsrc/a.rs\n\
+                 p::it\ta::cpu_case\tcpu\tworkspace\tsrc/a.rs\n\
+                 p\tlib_gpu\tdevice\tworkspace\tsrc/lib.rs\n",
+            )
+            .unwrap();
+            let manifest = exact_cases(&inventory, &options.cases).unwrap();
+            let names: Vec<String> = manifest.workspace.iter().map(TestCase::full_name).collect();
+            assert_eq!(names, ["p::it a::gpu_case", "p lib_gpu"]);
+            assert!(exact_cases(&inventory, &["p::it a::cpu_case".to_owned()]).is_err());
+        }
+
+        #[test]
+        fn load_verdict_gpu_tests_unavailable_device_exits_75() {
+            assert_eq!(
+                unavailable_device_exit("gpu-tests", device_available(Some("0".into()))),
+                Some(75)
+            );
+            assert!(device_available(Some("none".into())).is_err());
         }
     }
 }

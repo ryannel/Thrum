@@ -144,9 +144,9 @@ is how to work with them.
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
 | `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, compiled SDK guide examples, build and lints, selected CPU script suites, doc tests, and the fast CPU tests of the packages the change can reach (no GPU lock or device acquisition) | Planned at about five minutes for a typical landing (post-WP32 acceptance window scores the first 20 ordinary Rust landings) |
-| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast CPU test and CPU script suite (no GPU lock) | Six to eight minutes |
-| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock | About four to fifteen minutes depending on build warmth and load |
-| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
+| `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast CPU test and CPU script suite (no GPU lock). Exits 0 on a pass, 1 on a fault and 75 (unjudged) when its only problem is a test stopped twice on a busy Mac | Six to eight minutes |
+| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | About four to fifteen minutes depending on build warmth and load |
+| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
 **What `./dev check` runs.** After selection, the guards and selected CPU script suites can run alongside the
@@ -271,6 +271,16 @@ lines of [ORCHESTRATE.md](ORCHESTRATE.md#rules) say: `workspace-tests` runs `./d
 Linux and Windows from the Mac (it needs `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc`). A
 failure there is run again once, then traced to the first commit that fails, and that commit's module fixes it. A
 merge doesn't wait for any of them.
+
+**A main-branch check has three verdicts** (`GATE-TIME` WP37). In `./dev gpu-tests`, the feature lines of
+`./dev long-tests` and `./dev check-all`, a case stopped by its time limit runs once more, alone, after the others,
+under the same limit (thirty seconds in `./dev check-all`), while the runner measures the Mac's load: the mean of
+the runnable threads outside the retry, against the processor count. A pass there passes the run, and the closing
+lines name the case and both times. Stopped again on a busy Mac (more runnable threads than processors), the case is
+*unjudged*: the command exits 75 and names it with the measured value, and the script runs the check again without
+blaming a commit. Stopped again on a quiet Mac it *fails* (exit 1), as does any assertion or runner error, whatever
+else was unjudged. The ignored long tests, which have no limit, are not run again. A script suite that fails on its
+own wait under load is its owner's to fix.
 
 **Running tests by hand.** From the repository root, with the toolchain `./dev` uses:
 

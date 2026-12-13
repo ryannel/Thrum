@@ -336,11 +336,6 @@ pub(crate) fn run_nextest(
     Ok((result, xml))
 }
 
-/// Runs nextest for `./dev gpu-tests` with `THRUM_REQUIRE_GPU=1` enforced on the child process.
-pub(crate) fn run_gpu_nextest(store: &Path, profile: &str, args: &[&str]) -> NextestResult {
-    run_gpu_nextest_env(store, profile, args, &[])
-}
-
 /// Runs nextest for `./dev gpu-tests` with `THRUM_REQUIRE_GPU=1` and additional env vars.
 pub(crate) fn run_gpu_nextest_env(
     store: &Path,

@@ -411,12 +411,28 @@ fn measure(started: Instant, send: &mpsc::Sender<Load>) {
 
 /// The runnable threads (running or waiting for a processor) of every process this user may read,
 /// leaving out this process and its descendants, which are the case under test.
+fn runnable_threads() -> Option<u64> {
+    Some(outside_runnable(&process_table()?, std::process::id()))
+}
+
+/// The runnable threads outside a main-branch check's retry alone (GATE-TIME WP37): every process
+/// but the retry's tree under `retry` and this process itself, which only waits and samples. The
+/// check's other work, its own build included, counts as load, as WP35's measure counts it.
+pub(crate) fn runnable_outside_retry(retry: u32) -> Option<u64> {
+    let processes = process_table()?;
+    let own = processes
+        .get(&std::process::id())
+        .map_or(0, |&(_, runnable)| runnable);
+    Some(outside_runnable(&processes, retry).saturating_sub(own))
+}
+
+/// Each readable process's parent and runnable thread count, by pid.
 #[cfg(target_os = "macos")]
 #[expect(
     unsafe_code,
     reason = "libproc lists every process and reads its runnable thread count"
 )]
-fn runnable_threads() -> Option<u64> {
+fn process_table() -> Option<HashMap<u32, (u32, u64)>> {
     let size = libc::c_int::try_from(size_of::<libc::proc_taskallinfo>()).ok()?;
     // SAFETY: a null buffer asks libproc for the count only.
     let count = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
@@ -449,11 +465,11 @@ fn runnable_threads() -> Option<u64> {
             );
         }
     }
-    Some(outside_runnable(&processes, std::process::id()))
+    Some(processes)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn runnable_threads() -> Option<u64> {
+fn process_table() -> Option<HashMap<u32, (u32, u64)>> {
     None
 }
 
