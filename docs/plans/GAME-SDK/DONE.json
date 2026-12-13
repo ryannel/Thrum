@@ -2408,7 +2408,9 @@
           "check": "python3 scripts/sdk_landscape.py product_diff cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "depends_on": [
@@ -2651,7 +2653,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP77.2",
@@ -2660,7 +2664,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP77.3",
@@ -2668,7 +2674,9 @@
           "check": "python3 scripts/sdk_landscape.py observe_errors cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2686,7 +2694,9 @@
           "check": "python3 scripts/sdk_landscape.py patch_preview cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP78.2",
@@ -2694,7 +2704,9 @@
           "check": "python3 scripts/sdk_landscape.py patch_validate cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "depends_on": [
@@ -2892,7 +2904,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP82.2",
@@ -2901,7 +2915,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         }
       ],
       "depends_on": [

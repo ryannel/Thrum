@@ -21,7 +21,11 @@
       "output": 1581,
       "turns": 1
     },
-    "at": "2026-12-13T17:21:07Z"
+    "at": "2026-12-13T17:21:07Z",
+    "items_owed": [
+      "WP83",
+      "WP84"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5266,12 +5270,12 @@
       }
     },
     "WP74": {
-      "definitions": "625955ecc616ebc7b7083b9677b49e5e8e25fb144eb03edc0c97666f3b044fb3",
+      "definitions": "58c473a8f3629cf250472fdd72d05be07dcf1db9dd35a33595aeaf1f12936bd4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     },
     "WP75": {
@@ -5284,30 +5288,30 @@
       }
     },
     "WP76": {
-      "definitions": "96dc467797a5b4ac827225548a1529901403247c7db4b38b8a76e6f20e076690",
+      "definitions": "cb70407b22906b49726883a643c467e2cc3118d6f292f39e2e7c4298ab9b14b9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     },
     "WP77": {
-      "definitions": "d6aea1bada27200071bb6de35c251ac368ebf77e87abbd801bbdee62d820dedc",
+      "definitions": "30391690893fa13ef4c583806ce2a7ccf21e0c75136313a28c5c33200af712f3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     },
     "WP78": {
-      "definitions": "449c9aec415d312c389916b3c8275cae38866c18a537fa66fd6719c2c7497f3e",
+      "definitions": "8c5edb383ca6975c234be283b0f453fe329aecd4b5e11b30988a54e47d337bd8",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     },
     "WP79": {
@@ -5320,30 +5324,48 @@
       }
     },
     "WP80": {
-      "definitions": "74d96e804e10edb2ff088f6784bdd44524fa7a9bbca026b8a0f036e7723e8650",
+      "definitions": "8a2ebdb688c74fd42a795fe2bf7d226cb23db56f50fd0eeaba0527f00fdeda7e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-12-13T17:18:23Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     },
     "WP81": {
-      "definitions": "26900e715a4fc186cbc9aec1c383a8e54bf35f0e3dfd46e5469debf9ecbfffc8",
+      "definitions": "54fd17b65cf2cb253a89042eb881b2615f68d1207054e022a50782297ac5b6e9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     },
     "WP82": {
-      "definitions": "b8190b04ffd65adaf76046877635689d0da6e75415cc3e67b20eb3a6a75dbca1",
+      "definitions": "98e1fd5f559a589e92e5738c795515d03f9966ead1b9e94e8c12ee1e06330eda",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
+      }
+    },
+    "WP83": {
+      "definitions": "bf55de1c97de42a8f84a0f8c28ee565de86e49d01d498bb60ba8fcc0eac9eb37",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
+      }
+    },
+    "WP84": {
+      "definitions": "119b19291a2305be1df98b0c2e439181d9431c9c3a60897ecb7076d6f0088bed",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round o",
+        "at": "2026-12-13T18:26:46Z"
       }
     }
   },
@@ -5612,11 +5634,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-13T17:18:23Z"
+    },
+    {
+      "task": "Two more needs from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). The exchange is in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.\n\n1. Close inspection from an instance (V03, V07, V12). A stem separated from its cap in the valley's own content. A turntable hid the gap, and only a close, oblique camera inside the canopy showed it. Crops: /Users/ryannel/Workspace/asset-library/tmp/grove/screen-old2/parasol-4/sections.jpg and /Users/ryannel/Workspace/asset-library/tmp/grove/qa/neck.jpg (content fault, not an engine one). An agent should be able to:\n   - restore a camera from an instance ID with an asset-local eye and target and a suitable near plane;\n   - capture the same join in context and in isolation;\n   - read back from the result which primitives stayed visible around that point and which LOD was active;\n   - see whether the contact held through a wind phase, a detail switch and a shadow pass.\n   Fold what's missing into the V11\u2013V13 work packages, or into the capture ones. Name VEGETATION's part, such as reporting the active LOD and wind phase, as a change for that module.\n\n2. Denser local ground (after the first terrain proof; no change to V1). The valley wants to publish finer ground relief near trunks, boulders and a worn path. Placement, walking, contact, shadows and water must query that same surface across tile changes. Answer in sdk-questions.md which representation it should target, and plan the supported path if WP57\u2013WP65 don't already give one. Keep the agreed base field and the V1 checks unchanged.\n\n3. Trial inputs for V11\u2013V13: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/v11-v13-trial-inputs.md. They cover preflight limits per target, timed observation with a pick, and a reversible cut with its expected collision results. They also give the binding state values. Use them as the trial values for any V11\u2013V13 proof items you plan, or check that the V11\u2013V13 work packages already on main can use them. They are provisional authoring values for the valley scene, not engine requirements. Keep the frozen V1 fixture and the earlier snapshot unchanged, and keep planning separate from any claim of SDK support.",
+      "at": "2026-12-13T18:26:46Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T17:18:23Z"
+    "at": "2026-12-13T18:26:46Z"
   },
   "design_history": [
     {
