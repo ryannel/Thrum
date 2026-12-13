@@ -21,7 +21,10 @@
       "output": 3140,
       "turns": 1
     },
-    "at": "2026-11-23T22:21:05Z"
+    "at": "2026-11-23T22:21:05Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -460,6 +463,16 @@
         "checked": "08fdbcbbaf6060006c69becf7d87c3eb8a6158a1",
         "at": "2026-11-23T23:17:34Z"
       }
+    },
+    "WP5": {
+      "definitions": "cd3ad11ac07d9170353ac8f779b50df5d2f4e833211c406bdda9a2e3ad673d20",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints",
+        "at": "2026-12-13T22:49:41Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -498,11 +511,15 @@
     {
       "task": "The design review of SCENE-VIEWS at .orchestrate/evidence/SCENE-VIEWS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-23T22:19:19Z"
+    },
+    {
+      "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints and texel sizes before animation stages the shared pose. The builder's handoff, .orchestrate/evidence/ANIMATION/WP3-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/animation-91e1d36a at a5198c32c426, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP ANIMATION WP3: builder: <where the plan provides it>`.",
+      "at": "2026-12-13T22:49:41Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-23T22:19:19Z"
+    "at": "2026-12-13T22:49:41Z"
   },
   "design_history": [
     {

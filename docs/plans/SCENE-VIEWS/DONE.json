@@ -381,20 +381,22 @@
       "id": "WP5",
       "name": "Main and mirror views report Sun cascade coverage and texel size before pose selection",
       "status": "not_started",
-      "quality_bar": "The current frame’s final Sun caster matrices and viewport sizes are the reference for upload.",
+      "quality_bar": "The current frame\u2019s final Sun caster matrices and viewport sizes are the reference for upload.",
       "items": [
         {
           "id": "WP5.1",
           "statement": "Without a device, the upload records match the final Sun draws by key, lateral coverage and metres per texel for main alone and with two secondary slots. Cover idle and newly requested slots, zero, one and two local cascades, changed reach, a camera cut across a snap boundary, shifted outline samples, the single shared height map and disabled maps. Compare bounds inside, touching and outside a lateral edge, including an off-camera caster reaching only the wider cascade. Extending caster depth changes the depth fit while preserving lateral coverage and scale. Guard: sun_layer_upload CPU tests in thrum-render.",
           "check": "rg -q 'sun_layer_upload' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(sun_layer_upload)' --no-tests=fail",
-          "ask": "Tracing main upload with no slots and secondary upload after requests through to both shadow draw callbacks, do the current frame’s layer keys and footprints come from the same renderer fit before contribution bounds are read, with only depth dependent on those bounds?",
+          "ask": "Tracing main upload with no slots and secondary upload after requests through to both shadow draw callbacks, do the current frame\u2019s layer keys and footprints come from the same renderer fit before contribution bounds are read, with only depth dependent on those bounds?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

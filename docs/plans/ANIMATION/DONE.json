@@ -464,7 +464,7 @@
     {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "CULLING:WP3",
         "SCENE-VIEWS:WP3",
@@ -569,17 +569,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "SCENE-VIEWS must expose shadow cascade footprints and texel sizes before animation stages the shared pose.",
-        "work": {
-          "commit": "a5198c32c426fb8a81dcfa6ee0dd4f7590e9513b",
-          "branch": "build/animation-91e1d36a",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/ANIMATION/WP3-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
