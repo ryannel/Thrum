@@ -651,3 +651,10 @@
   that commit or any ancestor really runs: everything from WP40, only what failed from WP42. WP40.1, WP41.1
   (3) and WP42.1 restated.
   [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-2026-12-12.md).
+- 2026-12-13 WP36 built (Claude Opus 5.5). A merge's check (`THRUM_MERGE_VERIFY=1`, or the merge verification's
+  capacity directory) admits no step after its first failure, freezes and kills every process under the check, and
+  names that step alone; rustfmt has its own lane, dispatched before anything compiles. A builder's own check still
+  reports every failure. `.config/device-tests.tsv` merges by union; nothing read its order. Verified: the six
+  `first_failure` fixture tests, the three `inventory_merges` cases, and a real merge check on a misformatted commit
+  that failed on rustfmt 10.5 s after the guards with three steps stopped and none left running. Not shown: the
+  saving across real merges. [Record](../../../.orchestrate/evidence/GATE-TIME/WP36/record.md).

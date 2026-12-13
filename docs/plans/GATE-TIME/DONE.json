@@ -1576,7 +1576,7 @@
     {
       "id": "WP36",
       "name": "A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "PLATFORM-RUNTIME-MAC:WP9"
       ],
@@ -1587,16 +1587,16 @@
           "statement": "Under `THRUM_MERGE_VERIFY=1`, the first step of `./dev check` to fail ends the check. A fixture of stand-in steps shows: (1) rustfmt is dispatched no later than any step that compiles; (2) when rustfmt fails, no step that had not started is dispatched; (3) when a step fails in one lane while steps run in two others, those steps are stopped and no later step of any lane is dispatched; (4) the error names the failed step and no other; (5) a stand-in step that starts a child process which would run for a minute is stopped together with that child, and neither is alive when the check returns; (6) when every step passes, each selected step is dispatched exactly once; (7) without the variable, a failed step in one lane leaves the other lanes to finish and the error names every failed step, as before. Guard: schedule tests in xtask whose names contain `first_failure`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/first_failure/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP36/WP36.1-first-failure.log; .orchestrate/evidence/GATE-TIME/WP36/e2e-rustfmt-merge-check.log; .orchestrate/evidence/GATE-TIME/WP36/record.md"
         },
         {
           "id": "WP36.2",
           "statement": "Two branches cut from one commit that each add different lines to `.config/device-tests.tsv`, one a device case and one a CPU case in the same package, combine with `git merge` and with `git rebase` in either order with no conflict, and the inventory guard accepts the combined file with no hand edit. The guard still fails a combined file that holds a line for a case which no longer exists, and one that lacks a line for a case which does. Guard: cases in `scripts/test_gpu_tests_schedule.py` whose names contain `inventory_merges`, run in `./dev check` when the inventory or the suite changes.",
           "check": "python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py -k inventory_merges",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP36/WP36.2-inventory-merges.log; .orchestrate/evidence/GATE-TIME/WP36/record.md"
         }
       ],
       "failed_reviews": 0,
