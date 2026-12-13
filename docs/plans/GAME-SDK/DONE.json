@@ -1921,7 +1921,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP47",
@@ -2410,7 +2412,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP74",
@@ -2900,29 +2904,31 @@
       "items": [
         {
           "id": "WP88.1",
-          "statement": "Repeat WP84 with WP87 appearance over 2× and 4× joins. Delay admission, reverse, evict, reuse slots and return. Check WP84 contact and water probes, submitted surface keys, filtered samples at fixed marks against pre-eviction values, shared allocation counts and both trial caps.",
+          "statement": "Repeat WP84 with WP87 appearance over 2\u00d7 and 4\u00d7 joins. Delay admission, reverse, evict, reuse slots and return. Check WP84 contact and water probes, submitted surface keys, filtered samples at fixed marks against pre-eviction values, shared allocation counts and both trial caps.",
           "check": "python3 scripts/sdk_surface_layers.py return mac",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "lock": "gpu",
-          "inspect": "Watch at walking speed and step the delayed crossing and return. 1. Does the bank retain the WP87 riverbank appearance? 2. Are grain, colour and sheen continuous across both rates? 3. Is the first returned frame free of missing detail or another surface’s paint?",
+          "inspect": "Watch at walking speed and step the delayed crossing and return. 1. Does the bank retain the WP87 riverbank appearance? 2. Are grain, colour and sheen continuous across both rates? 3. Is the first returned frame free of missing detail or another surface\u2019s paint?",
           "verdict": "",
           "review": ""
         },
         {
           "id": "WP88.2",
-          "statement": "Repeat WP84 with WP87 appearance over 2× and 4× joins. Delay admission, reverse, evict, reuse slots and return. Check WP84 contact and water probes, submitted surface keys, filtered samples at fixed marks against pre-eviction values, shared allocation counts and both trial caps.",
+          "statement": "Repeat WP84 with WP87 appearance over 2\u00d7 and 4\u00d7 joins. Delay admission, reverse, evict, reuse slots and return. Check WP84 contact and water probes, submitted surface keys, filtered samples at fixed marks against pre-eviction values, shared allocation counts and both trial caps.",
           "check": "python3 scripts/sdk_surface_layers.py return web",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
           "lock": "chrome",
-          "inspect": "Watch at walking speed and step the delayed crossing and return. 1. Does the bank retain the WP87 riverbank appearance? 2. Are grain, colour and sheen continuous across both rates? 3. Is the first returned frame free of missing detail or another surface’s paint?",
+          "inspect": "Watch at walking speed and step the delayed crossing and return. 1. Does the bank retain the WP87 riverbank appearance? 2. Are grain, colour and sheen continuous across both rates? 3. Is the first returned frame free of missing detail or another surface\u2019s paint?",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP79",

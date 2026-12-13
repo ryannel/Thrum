@@ -22,7 +22,10 @@
       "output": 2658,
       "turns": 1
     },
-    "at": "2026-12-07T01:17:06Z"
+    "at": "2026-12-07T01:17:06Z",
+    "items_owed": [
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -294,6 +297,16 @@
         "checked": "d4ac04d66569cc3840685a90bd62c47d4304165d",
         "at": "2026-12-07T16:33:14Z"
       }
+    },
+    "WP4": {
+      "definitions": "e44c866defa6e0a7e10ef6750923979465cdfdca40df966516034be1cd93697f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-sc",
+        "at": "2026-12-13T23:18:06Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -316,11 +329,15 @@
     {
       "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-07T01:15:07Z"
+    },
+    {
+      "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-scale terrain materials through a supported SDK path.\n\nThe goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget. The game wants to supply:\n- low-frequency terrain colour;\n- filtered material weights, such as gravel, loam, rock and wetness;\n- a small set of repeating, world-scale surface layers, each with colour, normal and roughness.\n\nThe engine must keep filtering and blending stable while walking across cell boundaries and detail changes. A game material also needs a documented, stable way to identify a surface and sample that surface's own layer data.\n\nToday the valley has a working but fragile experiment, with no changes inside the engine. It is not an SDK path:\n- It fits 66,970,528 bytes of texture payload into 64 MiB by packing material weights in tile alpha, and organic and mineral residuals in spare normal channels.\n- It depends on the internal names base_textures, normal_textures and material_sampler, and on layer 0 of a single-layer direct draw.\n- It tells surface classes apart by roughness.\n\nEvidence, observed offscreen on native Metal at f402f928:\n- /Users/ryannel/Workspace/asset-library/tmp/grove/qa/ground-change.jpg: the same two poses, with the lower row after the valley's ground work.\n- /Users/ryannel/Workspace/asset-library/tmp/grove/relief-d/00006.png: close to the ground.\n- The valley's shaders: /Users/ryannel/Workspace/asset-library/factory/scripts/grove/thrum-game/{soil,fine}.wgsl.\n- Its projection: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/exhibit/river-bend-477d7e110e45ccea2063/projection.json.\nThese are private local inputs: never use them in qualification or source control.\n\nPlan the supported path in the module that owns terrain materials, and name the changes needed in GAME-SDK, CONTENT-LOOP or COOKED-DRAW. Check first what GAME-SDK WP83 and WP84 (finer ground across a tile edge, and residency) and the existing terrain work already cover, and build on them. Answer what the game should target in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/requirements-reply.md, under a dated heading. Put it ahead of other unstarted feature work, behind round one.\n\nA planner limited to TERRAIN stopped. The end of its report:\nAdded the [dated valley handoff](/Users/ryannel/Workspace/thrum/tmp/valley-handoff/requirements-reply.md) and drafted TERRAIN\u2019s material design.\n\nWP83 and WP84 cover geometry and residency continuity. The supported material path requires coordinated changes in three modules.\n\n- **GAME-SDK** \u2014 public authoring schema, documentation and external-project proof.\n- **CONTENT-LOOP** \u2014 cooked layer products, shared residency and budget accounting.\n- **COOKED-DRAW** \u2014 stable surface identification, filtered layer sampling and blending.\n\nThe whole-project planner must settle these interfaces and schedule the work behind round one, ahead of other unstarted features.\n\n`./dev check-docs` passed. The TERRAIN draft remains unmerged under the session\u2019s scope restriction.\n\nBLOCKED: needs GAME-SDK's files, CONTENT-LOOP's files and COOKED-DRAW's files What it wrote is kept in the latest stash, 'planner: The external valley showcase (owner, 13 Dec: its needs come '; reuse what holds up.",
+      "at": "2026-12-13T23:18:06Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-07T01:15:07Z"
+    "at": "2026-12-13T23:18:06Z"
   },
   "design_history": [
     {

@@ -21,7 +21,12 @@
       "output": 2000,
       "turns": 1
     },
-    "at": "2026-12-13T21:59:22Z"
+    "at": "2026-12-13T21:59:22Z",
+    "items_owed": [
+      "WP86",
+      "WP87",
+      "WP88"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5372,6 +5377,33 @@
         "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) has a repeatable",
         "at": "2026-12-13T21:56:55Z"
       }
+    },
+    "WP86": {
+      "definitions": "a30a6e89864c9e3d8fdcbc2681f6860d284def22882381704434c93b56d597f7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-sc",
+        "at": "2026-12-13T23:18:06Z"
+      }
+    },
+    "WP87": {
+      "definitions": "272a64079e8fd2291d59d237a17a066bac589b34006a3eec836fc1b2c9b7b65b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-sc",
+        "at": "2026-12-13T23:18:06Z"
+      }
+    },
+    "WP88": {
+      "definitions": "c58645bbfe065fa1f84dfbd0c653428eea547fe3f9ed55850418c0a5f4af969f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-sc",
+        "at": "2026-12-13T23:18:06Z"
+      }
     }
   },
   "tasks": [
@@ -5647,11 +5679,15 @@
     {
       "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) has a repeatable Thrum Metal performance case from outside the SDK, and asks for two things:\n- a supported way for a game or an agent to see which systems dominate a frame;\n- per-frame resident geometry, texture and terrain bytes, and cull counts.\nThe aim is for agents to tune content without weakening the art.\n\nThe case: offscreen portable recipe at 1280x720, with flow, waves, sky and moving foliage. 20 warm-up submissions, then 480. Fixed simulation, no readback. The study holds 160k unique placements, 417k detail references, direct draws, a fixed area, detail selected by the camera, and no active scene mirror. The machine was under heavy concurrent load, so treat this as a diagnostic capture, not a clean benchmark.\n\nMeasured:\n- serial median completion 107.68 ms, p95 145.15 ms;\n- submit median 25.72 ms;\n- GPU span median 76.82 ms;\n- physical peak 4.42 GB;\n- 6.57 completions/s with two frames in flight.\n\nThe pass counters overlap, so their sum can't say how much time a content change would win.\n\nTo reproduce, from /Users/ryannel/Workspace/asset-library/tmp/grove:\n  E=river-bend-da41cde1bef885f066a0; export GROVE_SCENE_DATA=\"$PWD/studio/exhibit/$E\"; export THRUM_ASSET_STORE=\"$GROVE_SCENE_DATA/store\"\n  /usr/bin/time -l incidents/stand/grove-thrum-probe studio/native/$E/measure-2S6Ev9/scene.json /tmp/valley-stand measure\nRaw data and measurements are in studio/native/$E/measure-2S6Ev9 and pace-pwhjR8. The consumer source and lock are in incidents/stand/game (engine 3dd546ae9e). The walk video is th-path/video/river-bend.mp4. These are private local inputs: never use them in qualification or source control.\n\n1. Answer in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/sdk-questions.md which engine configuration, available today, separates host work, GPU, queue and memory on this case.\n2. Plan the supported diagnostic: a per-frame breakdown by system with non-overlapping attribution, and resident bytes and cull counts by kind. Check WP73 and WP77 and the existing capture and profiler work first. Plan only the gaps, and name any provider module's change, for example CREATOR's profiler rows, CONTENT-LOOP residency or CULLING counts.\nPlace it with the V11\u2013V13 work, after WP57\u2013WP65.",
       "at": "2026-12-13T21:56:55Z"
+    },
+    {
+      "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-scale terrain materials through a supported SDK path.\n\nThe goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget. The game wants to supply:\n- low-frequency terrain colour;\n- filtered material weights, such as gravel, loam, rock and wetness;\n- a small set of repeating, world-scale surface layers, each with colour, normal and roughness.\n\nThe engine must keep filtering and blending stable while walking across cell boundaries and detail changes. A game material also needs a documented, stable way to identify a surface and sample that surface's own layer data.\n\nToday the valley has a working but fragile experiment, with no changes inside the engine. It is not an SDK path:\n- It fits 66,970,528 bytes of texture payload into 64 MiB by packing material weights in tile alpha, and organic and mineral residuals in spare normal channels.\n- It depends on the internal names base_textures, normal_textures and material_sampler, and on layer 0 of a single-layer direct draw.\n- It tells surface classes apart by roughness.\n\nEvidence, observed offscreen on native Metal at f402f928:\n- /Users/ryannel/Workspace/asset-library/tmp/grove/qa/ground-change.jpg: the same two poses, with the lower row after the valley's ground work.\n- /Users/ryannel/Workspace/asset-library/tmp/grove/relief-d/00006.png: close to the ground.\n- The valley's shaders: /Users/ryannel/Workspace/asset-library/factory/scripts/grove/thrum-game/{soil,fine}.wgsl.\n- Its projection: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/exhibit/river-bend-477d7e110e45ccea2063/projection.json.\nThese are private local inputs: never use them in qualification or source control.\n\nPlan the supported path in the module that owns terrain materials, and name the changes needed in GAME-SDK, CONTENT-LOOP or COOKED-DRAW. Check first what GAME-SDK WP83 and WP84 (finer ground across a tile edge, and residency) and the existing terrain work already cover, and build on them. Answer what the game should target in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/requirements-reply.md, under a dated heading. Put it ahead of other unstarted feature work, behind round one.\n\nA planner limited to TERRAIN stopped. The end of its report:\nAdded the [dated valley handoff](/Users/ryannel/Workspace/thrum/tmp/valley-handoff/requirements-reply.md) and drafted TERRAIN\u2019s material design.\n\nWP83 and WP84 cover geometry and residency continuity. The supported material path requires coordinated changes in three modules.\n\n- **GAME-SDK** \u2014 public authoring schema, documentation and external-project proof.\n- **CONTENT-LOOP** \u2014 cooked layer products, shared residency and budget accounting.\n- **COOKED-DRAW** \u2014 stable surface identification, filtered layer sampling and blending.\n\nThe whole-project planner must settle these interfaces and schedule the work behind round one, ahead of other unstarted features.\n\n`./dev check-docs` passed. The TERRAIN draft remains unmerged under the session\u2019s scope restriction.\n\nBLOCKED: needs GAME-SDK's files, CONTENT-LOOP's files and COOKED-DRAW's files What it wrote is kept in the latest stash, 'planner: The external valley showcase (owner, 13 Dec: its needs come '; reuse what holds up.",
+      "at": "2026-12-13T23:18:06Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T21:56:55Z"
+    "at": "2026-12-13T23:18:06Z"
   },
   "design_history": [
     {
