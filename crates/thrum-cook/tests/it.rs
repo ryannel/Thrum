@@ -12,6 +12,7 @@ mod locomotion_set;
 mod look_chain;
 mod music_layers;
 mod music_layers_hostile;
+mod pose_texture;
 mod preview_saves;
 mod rig_activities;
 mod serve_and_watch;

@@ -14,6 +14,9 @@ use crate::{AssetError, ContentHash, ProductBytes};
 pub const LOCOMOTION_MAGIC: [u8; 8] = *b"THLOC001";
 /// Samples of a gait's cycle in each matching-phase table.
 pub const MATCH_SAMPLES: usize = 64;
+/// One RGBA32Float texture, four texels per joint and one row per authored frame.
+/// The portable 8192-row limit bounds a full 256-joint texture to 128 MiB.
+pub const MAX_POSE_ROWS: usize = 8192;
 /// Most feet a set may name.
 pub const MAX_FEET: usize = 8;
 /// Bytes of a stored clip or foot name.
@@ -359,6 +362,8 @@ pub struct LocomotionParts {
     pub loops: Vec<LoopRecord>,
     /// Every loop's frames, each a full palette.
     pub poses: Vec<JointTransform>,
+    /// Model times inverse bind in frame order, empty for CPU-only sets.
+    pub matrices: Vec<[[f32; 4]; 4]>,
     /// For each loop, one contact for each leg in leg order.
     pub contacts: Vec<Contact>,
     /// For each ordered pair of travelling gaits of every set (in loop order, skipping equal
@@ -389,6 +394,7 @@ pub struct LocomotionSet {
     idle: Option<usize>,
     loops: Range<usize>,
     poses: Range<usize>,
+    texture: Option<Range<usize>>,
     contacts: Range<usize>,
     matching: Range<usize>,
     legs: Range<usize>,
@@ -507,6 +513,17 @@ impl LocomotionSet {
         {
             return Err(bad("locomotion look chain"));
         }
+        let texture = c.range_or_empty::<[[f32; 4]; 4]>(*b"PTEX")?;
+        if texture.is_some() {
+            let matrices = c.slice::<[[f32; 4]; 4]>(*b"PTEX")?;
+            if matrices.len() != poses.len()
+                || matrices.len() % joints != 0
+                || matrices.len() / joints > MAX_POSE_ROWS
+                || matrices.iter().flatten().flatten().any(|v| !v.is_finite())
+            {
+                return Err(bad("locomotion pose texture"));
+            }
+        }
         let ranges = [
             c.range::<LoopRecord>(*b"LOOP")?,
             c.range::<JointTransform>(*b"POSE")?,
@@ -526,6 +543,7 @@ impl LocomotionSet {
             idle: (meta.idle != u32::MAX).then_some(meta.idle as usize),
             loops,
             poses,
+            texture,
             contacts,
             matching,
             legs,
@@ -631,8 +649,18 @@ impl LocomotionSet {
                 section(*b"LINK", &parts.links),
                 section(*b"STAN", &parts.stances),
                 section(*b"ACTV", &parts.activities),
+                section(*b"PTEX", &parts.matrices),
             ],
         )
+    }
+
+    /// Skin matrices in row order. Each loop starts at its first frame and wraps
+    /// inside its own rows. Older sets have no baked texture.
+    #[must_use]
+    pub fn pose_texture(&self) -> Option<&[[[f32; 4]; 4]]> {
+        self.texture
+            .clone()
+            .map(|range| bytemuck::cast_slice(&self.bytes[range]))
     }
 
     /// Admit this set for `skeleton`.
