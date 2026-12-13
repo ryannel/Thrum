@@ -2,18 +2,23 @@
   "module": "AUDIO",
   "design": {
     "verdict": "ok",
-    "by": "review_limit",
-    "hash": "e41f5f748270856dadd61caa58e175109c3acf3a11e1f69ab8e53402a15bb0b6",
-    "after": [
-      ".orchestrate/evidence/AUDIO/design-review-5.md",
-      ".orchestrate/evidence/AUDIO/design-review.md"
-    ],
-    "at": "2026-12-02T06:16:53Z",
-    "unreviewed_revision": "bf3d18fd14a117774c02b18a477099679cd7fa30",
-    "reason": "approved by the round limit without another design review",
-    "items_owed": [
-      "WP6"
-    ]
+    "review": ".orchestrate/evidence/AUDIO/design-review.md",
+    "commit": "d0dcca77215ac7f04511cb0b8b55215653fceca4",
+    "hash": "52fc5d3d8342a8743a3e44bd9dfccc571cb7c6f969bdba29c3bc0a5b66cd9fbc",
+    "by": "review",
+    "host": "antigravity",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
+    "path": "headless",
+    "usage": {
+      "input": 0,
+      "cached": 1754070,
+      "output": 21456,
+      "turns": 1
+    },
+    "at": "2026-12-13T11:35:47Z"
   },
   "work_packages": {
     "WP1": {
@@ -1268,6 +1273,21 @@
         "turns": 1
       },
       "at": "2026-12-02T06:12:28Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "e41f5f748270856dadd61caa58e175109c3acf3a11e1f69ab8e53402a15bb0b6",
+      "after": [
+        ".orchestrate/evidence/AUDIO/design-review-5.md",
+        ".orchestrate/evidence/AUDIO/design-review.md"
+      ],
+      "at": "2026-12-02T06:16:53Z",
+      "unreviewed_revision": "bf3d18fd14a117774c02b18a477099679cd7fa30",
+      "reason": "approved by the round limit without another design review",
+      "items_owed": [
+        "WP6"
+      ]
     }
   ]
 }
