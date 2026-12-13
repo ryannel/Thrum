@@ -10,6 +10,67 @@ Use opaque geometry for near branches and trunks, with tightly cut, mip-coverage
 
 Sample ENVIRONMENT's committed wind at plant height. For existing families, at each full or reduced mesh vertex sample the paired linear mask at cooked UV0, at the authored base level. Red scales trunk or stem sway and green scales phase-varied branch or tip motion. Both vanish at the root. Use the same stable instance phase for coarse sway of the distant crown about the planted root. Attenuate fine motion with distance. Geometry, impostors and their shadows evaluate the same current sample. WP1 drives the FOREST-ASSETS WP4 close spruce, WP5 shoulder fir and fixture understory with fixture wind. WP2 uses the full WP2 plant family and committed wind. At a fixed overlook, reverse the committed crosswind at a known tick, then change the solar hour with the wind held steady. A branch's mean bend should follow the wind edit and the lit side of near and far crowns should follow the Sun.
 
+## Two-sided foliage at walking height (WP9)
+
+A turn past a leaf or under a branch must keep the moving surface smoothly lit on either side.
+The 13 December reduction and the code isolate a lighting failure. WP1 (39ede9fe3) oriented
+the shading normal by raster face but excluded both foliage faces from the forward material's
+grazing correction. Face orientation alone constrains the triangle plane. For example, with
+N ≈ (−0.680,0,0.733) and V = (0.8,0,0.6), the +Z front is visible yet N·V ≈ −0.104.
+Reverse both vectors for the rear and the same failure holds. Across the interpolated zero
+contour the direct BRDF (also used by local lights) and the composed environment terms all
+return zero. Both opaque and cutout batches select that same two-sided path. Flat normals
+stay in the visible hemisphere and the rigid front already gets the correction.
+
+VEGETATION repairs its WP1 branch in COOKED-DRAW's shared forward material. After choosing
+the side once, extend the existing lift to front faces or explicitly two-sided materials.
+For unit V add max(0, 0.01 − N·V) V to the oriented N and normalize when lifted. This keeps
+the tangential slope continuous through zero. Flipping on the sign of N·V would reverse that
+slope in one frame. Feed the result to Sun, local and environment lighting together. Preserve
+ordinary raster fallback backs, geometric shadow bias, coverage, pose and motion history.
+This reuses fragment arithmetic with no extra texture, pass, variant or frame data.
+
+### Fast regression
+
+Generate a white two-triangle +Z card with opposite smooth X slopes and Z ≈ 0.733.
+Use fixed diffuse sky and oblique light, spatial resolve, no detail, shadows or wind.
+Orbit through edge-on in both directions. On each face include views on both sides of
+the smooth-normal horizon and fine steps around it. Compare tracked interior points by
+triangle coordinates, excluding silhouettes, holes and the instant of zero projected area.
+Require coverage on both faces, including points with negative uncorrected cosine. Match
+the front to a rigid draw and the rear to a reversed-winding rigid draw with negated normals
+under identical light. Compare adjacent changes as well as levels, allowing output rounding.
+Use varying lit samples to catch flat replacements and a flat-normal control to isolate
+coverage. Demonstrate failure with the old exclusion and a sign-flip mutation.
+
+Extend an existing small cooked-view Metal case, sharing the device and pipelines. Only
+rasterization through production overrides and composed lighting shows the submitted pixels.
+Keep it in the device tier outside merge, within the shared short check minute when warm.
+Use CPU tests for sample selection and rejection of empty, black and jumping traces.
+For the walking review repeat with a patterned cutout, opaque leaves and committed wind,
+including a low upward pass. Compare matched capture-off foliage and frame costs before
+and after on each target using the project tripwire. Use generated fixtures and the proving
+ground exclusively. Private valley material is excluded from proofs and source control.
+
+## Stem and petal tint (WP10)
+
+CONTENT-LOOP WP20 accepts extra attributes without selecting them. WP21 and VEGETATION
+WP6–7 already cover independent collar and branch weights on tiled UVs. WP22 and WP8
+handle tangent frames. None carries vertex colour. Request a separate CONTENT-LOOP delivery
+before releasing this consumer. No shared format change is approved here.
+
+Request optional glTF COLOR_0 with linear RGB or RGBA (float or normalized unsigned byte
+or short), preserving corner differences through welding, remaps, both index paths and
+detail meshes. Include selection in cook identity and validate type, count, finite range
+and stream length on import and reopen. Check mapped and fetched products, malformed
+inputs and legacy absence. Keep the stream independent of _WIND and tangents.
+
+Use perspective-interpolated linear RGB to multiply the existing linear base colour
+once before lighting. Default to white. Keep the existing coverage decision in colour
+and Sun passes. Share immutable data per mesh, with no absent stream cost or per-frame
+upload. Compare a single white page shared by stem and petals with swapped vertex tints,
+an untinted legacy mesh and independently swapped wind weights.
+
 ## External bank inputs (WP6–WP8)
 
 On the close walk a change of Sun direction should pick out the opposite edges of bark furrows and

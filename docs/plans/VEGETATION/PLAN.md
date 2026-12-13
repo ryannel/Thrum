@@ -14,6 +14,12 @@ Once FOREST-ASSETS WP5 passes, bind its accepted walking publication for each ta
 
 ## WP2 Travel from the forest floor to an unbroken distant canopy
 
+## WP9 Leaves stay lit as the viewer turns past either side
+
+Take the [lighting repair](DESIGN.md#two-sided-foliage-at-walking-height-wp9) first after
+track 12 round one, ahead of unstarted features. It has no bank input or SDK prerequisite.
+Reproduce on the generated card before changing the forward path.
+
 ## WP5 A forest view that has not changed costs no work for each plant
 
 The code review's AS1-1. [Staging plants each frame](DESIGN.md#staging-plants-each-frame-wp5) Add the counts and
@@ -23,6 +29,8 @@ ridge walk on both targets, and `FoliageDraws` already reaches its records. The 
 beside other builders and are a tripwire; the counts are what the check holds.
 
 ## Open for the user
+
+- Assumption: the flower needs RGB tint only. Retain any authored alpha in cooked data and leave cutout coverage texture-driven.
 
 - Assumption: the converter can preserve a custom `_WIND` pair and supply signed MikkTSpace tangents for the chosen UV0 bake. Questions are in the shared valley handoff.
 
@@ -41,6 +49,11 @@ example and refusal diagnostics for GAME-SDK WP71. Prove the existing fern along
 
 Keep behind WP7. Link CONTENT-LOOP’s tangent delivery and COOKED-DRAW’s evaluator before release
 to build. Publish the combined example, channel convention and fallback report for GAME-SDK WP71–72.
+
+## WP10 Stems and petals share a texture and keep their own colours
+
+Link CONTENT-LOOP’s validated COLOR_0 delivery before release. Use the
+[tint comparison](DESIGN.md#stem-and-petal-tint-wp10) independently of the wind selection.
 
 ## WP4 Walk an unbroken forest floor that thins away without an edge
 

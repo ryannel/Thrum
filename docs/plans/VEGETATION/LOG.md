@@ -78,3 +78,6 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
 - 2026-12-13 Owner (planner task) “Plan the work that makes both gaps hold for externally supplied glTF plants and rocks, keeping the current inputs working.” “Don't place this ahead of round one's guardrail work packages, or of the valley's first ground capture (GAME-SDK).”
   WP6–8 follow WP5, round one and GAME-SDK WP64. Asked about the vertex stream and bake in the valley handoff.
   CONTENT-LOOP supplies the cooked attributes and COOKED-DRAW the common evaluator. Link their deliveries before releasing WP7–8. GAME-SDK owns external catalog use.
+- 2026-12-13 Owner via valley handoff, “Leaves must be smoothly lit, and keep moving, from either side.”
+  WP9 repairs WP1’s forward lighting exclusion after round one. The reported Metal reduction at e38ae2821 is diagnostic only.
+  Existing WP6–8 and CONTENT-LOOP WP20–22 cover wind and tangents. WP10 requests separate cooked vertex colour and waits for that provider.
