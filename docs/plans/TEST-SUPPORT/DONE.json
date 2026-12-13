@@ -494,7 +494,7 @@
     {
       "id": "WP9",
       "name": "A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As complete as a release pipeline's build matrix: every target and feature set a player is given is compiled and linted by a check that runs without anyone asking.",
       "items": [
         {
@@ -503,7 +503,9 @@
           "check": "sh -c 'bash scripts/check_cross_target.sh --list | grep -q aarch64-apple-ios-sim && bash scripts/check_cross_target.sh'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP9/record.md"
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP9/record.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP9-review.md"
         },
         {
           "id": "WP9.2",
@@ -512,8 +514,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP9/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP9-review.md"
         }
       ],
       "failed_reviews": 0,

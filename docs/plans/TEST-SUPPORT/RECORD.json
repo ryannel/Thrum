@@ -919,7 +919,34 @@
     },
     "WP9": {
       "definitions": "c310ce2ecc16b7f6f9e9134ff0f4d259b1acaf28a66d74b57bcca7a8975979e3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "b24bbd6369326818dec5e4ddcc8c635b9b40a4dc",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass"
+          },
+          "summary": "WP9 passes. The scheduled check covers all six configurations, the two scratch failures identify the affected builds, and independent Cargo trees confirm the Mac builds exercise different renderer paths. The 15-minute timeout comfortably exceeds the recorded cold run under load.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 35160,
+            "cached": 260352,
+            "output": 2618,
+            "turns": 1
+          },
+          "at": "2026-12-13T14:56:24Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
@@ -951,6 +978,13 @@
           "output": 16497,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "b24bbd6369326818dec5e4ddcc8c635b9b40a4dc",
+        "review": ".orchestrate/evidence/TEST-SUPPORT/WP9-review.md",
+        "checked": "b20e6bbabe9825abc57e207bd7e885af8455c3e0",
+        "at": "2026-12-13T14:56:24Z"
       }
     }
   },
