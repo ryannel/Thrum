@@ -1635,7 +1635,7 @@
     {
       "id": "WP38",
       "name": "A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "As targeted as the Rust tests already are: a plans-only change is checked by the guards and suites that read plans, and a step never skips a change that reaches it.",
       "items": [
         {
@@ -1658,16 +1658,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "the run's worktree is the main checkout, which PLATFORM-RUNTIME-MAC WP12's unmerged commits hold behind main, so the script reads a stale DONE.json; WP12's merge landing, or the WP38 checks run from a clean checkout of `origin/main`, would unblock it.",
-        "work": {
-          "commit": "4ecdba356725894cc43fb1674e92fcc94318dbdd",
-          "branch": "main"
-        },
-        "handoff": ".orchestrate/evidence/GATE-TIME/WP38-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP43",
