@@ -552,12 +552,12 @@
       "ends_stretch": true
     },
     "WP5": {
-      "definitions": "6a6dfe068c165ce488044392fffcf034facb2aa9726893451be6960e8b8ce0f2",
+      "definitions": "786046c0e873585fad987919b0020a12e0faeef91a10aa7fe9a83bc7a476ec3d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:35:58Z"
+        "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-13T11:52:21Z"
       }
     },
     "WP6": {
@@ -626,11 +626,15 @@
     {
       "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
       "at": "2026-12-13T11:35:58Z"
+    },
+    {
+      "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-13T11:52:21Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T11:35:58Z"
+    "at": "2026-12-13T11:52:21Z"
   },
   "design_history": [
     {

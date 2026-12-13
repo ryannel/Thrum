@@ -436,7 +436,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/two_word/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk --test it -E 'test(/^retained::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.3",
@@ -444,7 +446,9 @@
           "check": "python3 scripts/sim2d_conformance.py run --target mac-metal",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.4",
@@ -452,7 +456,9 @@
           "check": "python3 scripts/sim2d_conformance.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.5",
@@ -460,7 +466,9 @@
           "check": "python3 scripts/sim2d_conformance.py run --target ios-sim",
           "target": "ios-sim",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.6",
