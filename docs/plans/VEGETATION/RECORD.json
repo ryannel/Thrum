@@ -18,7 +18,12 @@
       "output": 3528,
       "turns": 1
     },
-    "at": "2026-12-13T11:42:17Z"
+    "at": "2026-12-13T11:42:17Z",
+    "items_owed": [
+      "WP6",
+      "WP7",
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -333,6 +338,33 @@
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
         "at": "2026-12-13T11:24:15Z"
       }
+    },
+    "WP6": {
+      "definitions": "642f8c35d56039d4fbaaa470563e5ebfe987f1e90fed5b83e7808f6ee0e33957",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 13 Dec 2026: the external valley showcase's requirements on Thrum come first among feature work, behind the round",
+        "at": "2026-12-13T16:13:00Z"
+      }
+    },
+    "WP7": {
+      "definitions": "384122337fa59afcdb49a454b86dc6eb2ee4111d5093cec8c02d1a513f9d13a2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 13 Dec 2026: the external valley showcase's requirements on Thrum come first among feature work, behind the round",
+        "at": "2026-12-13T16:13:00Z"
+      }
+    },
+    "WP8": {
+      "definitions": "f7063ac0a4449218153a710914a4db2e9ccba3292d7070476a1c2c0b7dfe7b57",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 13 Dec 2026: the external valley showcase's requirements on Thrum come first among feature work, behind the round",
+        "at": "2026-12-13T16:13:00Z"
+      }
     }
   },
   "tasks": [
@@ -367,11 +399,15 @@
     {
       "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
       "at": "2026-12-13T11:24:15Z"
+    },
+    {
+      "task": "Owner, 13 Dec 2026: the external valley showcase's requirements on Thrum come first among feature work, behind the round-one guardrail fixes. Its requirement 'V07 \u00b7 Bank material and motion inputs' is in tmp/valley-handoff/ENGINE-REQUIREMENTS.md, with Thrum's answer on today's cooker in tmp/valley-handoff/requirements-reply.md. It names two gaps:\n\n1. Tangent-space relief under changing light, from the plants' and rocks' own normal maps. Today the cooker keeps only position, normal and UV0, and a normal map is refused until a declared tangent method exists (docs/design/RENDER-SPEC.md).\n2. Per-vertex wind weights for trees whose UVs are shared across parts, so a mask texture at UV0 can't carry them.\n\nThe valley team already accepts the rest: the fixed 0.5 cutout, the linear mask for simple plants, separate material bindings and their own ID map.\n\nPlan the work that makes both gaps hold for externally supplied glTF plants and rocks, keeping the current inputs working. The cooker (thrum-cook) belongs to CONTENT-LOOP. Where a part is its change, name it and the change it needs, rather than editing that module's plan. Put questions for the valley team in tmp/valley-handoff/sdk-questions.md. Don't place this ahead of round one's guardrail work packages, or of the valley's first ground capture (GAME-SDK).",
+      "at": "2026-12-13T16:13:00Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-13T11:24:15Z"
+    "host": "codex",
+    "at": "2026-12-13T16:13:00Z"
   },
   "design_history": [
     {

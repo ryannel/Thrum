@@ -225,7 +225,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
@@ -236,7 +238,7 @@
       "items": [
         {
           "id": "WP7.1",
-          "statement": "From a real glTF cook through decoded vertices and prepared draw inputs, distinguish (0,0), (1,0), (0,1) and fractional pairs at the same UV after welding and reordering in both detail meshes. Verify mask-only and vertex-only selections, missing, conflicting, nonfinite, out-of-range and nonzero root refusals, retention on bad reload, and stable ID, transform and phase with reset history on mesh replacement. Guard: small device-free regression cases in ./dev check. Record: rerun those named cases with zero matches failing and validate the design’s matched cost pairs on Mac Metal and hardware Chrome. Reject a missing field, mismatched workload, unchanged stream reupload or WP1 whole-frame collapse.",
+          "statement": "From a real glTF cook through decoded vertices and prepared draw inputs, distinguish (0,0), (1,0), (0,1) and fractional pairs at the same UV after welding and reordering in both detail meshes. Verify mask-only and vertex-only selections, missing, conflicting, nonfinite, out-of-range and nonzero root refusals, retention on bad reload, and stable ID, transform and phase with reset history on mesh replacement. Guard: small device-free regression cases in ./dev check. Record: rerun those named cases with zero matches failing and validate the design\u2019s matched cost pairs on Mac Metal and hardware Chrome. Reject a missing field, mismatched workload, unchanged stream reupload or WP1 whole-frame collapse.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -273,7 +275,9 @@
           "review": ""
         }
       ],
-      "park_reason": "Reopen with a dependency on CONTENT-LOOP’s validated vertex wind delivery."
+      "park_reason": "Reopen with a dependency on CONTENT-LOOP\u2019s validated vertex wind delivery.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP8",
@@ -284,7 +288,7 @@
       "items": [
         {
           "id": "WP8.1",
-          "statement": "Through real cooked tree and cobble bindings verify signed frames for ordinary and mirrored charts under positive and negative node determinant and a quarter-turn instance. Check selected linear map and mode for both, legacy no-map and projected modes, explicit unsupported fallback with target, material and reason, and refusal of missing or parallel tangents, bad sign, collapsed UVs and conflicting modes without replacing the prior publication. Guard: small device-free regression cases in ./dev check. Record: rerun those named cases with zero matches failing and validate the design’s matched cost pairs on Mac Metal and hardware Chrome. Reject a missing field, mismatched workload, unchanged stream reupload or WP1 whole-frame collapse.",
+          "statement": "Through real cooked tree and cobble bindings verify signed frames for ordinary and mirrored charts under positive and negative node determinant and a quarter-turn instance. Check selected linear map and mode for both, legacy no-map and projected modes, explicit unsupported fallback with target, material and reason, and refusal of missing or parallel tangents, bad sign, collapsed UVs and conflicting modes without replacing the prior publication. Guard: small device-free regression cases in ./dev check. Record: rerun those named cases with zero matches failing and validate the design\u2019s matched cost pairs on Mac Metal and hardware Chrome. Reject a missing field, mismatched workload, unchanged stream reupload or WP1 whole-frame collapse.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -306,7 +310,7 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "inspect": "On native Mac Metal, watch the T2 realtime close walk past a bending tree and stone while the Sun moves. Compare fixed clear 38°/235° and grazing 3°/333° elevation/azimuth pairs, direct and pool views, with a mirrored chart, a quarter-turn copy, flat, absent and swapped maps. 1. Does relief as a whole read like Mount Shann bark and stone? 2. Do highlights change sides with the Sun and follow the swapped map on each material? 3. Do matched ridges cross the mirrored seam without inversion and turn with the instance without sliding as branches bend? 4. Do flat and absent maps look alike, with intact cutouts, silhouettes and shadows and no distant sparkle?",
+          "inspect": "On native Mac Metal, watch the T2 realtime close walk past a bending tree and stone while the Sun moves. Compare fixed clear 38\u00b0/235\u00b0 and grazing 3\u00b0/333\u00b0 elevation/azimuth pairs, direct and pool views, with a mirrored chart, a quarter-turn copy, flat, absent and swapped maps. 1. Does relief as a whole read like Mount Shann bark and stone? 2. Do highlights change sides with the Sun and follow the swapped map on each material? 3. Do matched ridges cross the mirrored seam without inversion and turn with the instance without sliding as branches bend? 4. Do flat and absent maps look alike, with intact cutouts, silhouettes and shadows and no distant sparkle?",
           "verdict": "",
           "review": ""
         },
@@ -316,12 +320,14 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "inspect": "On hardware Chrome WebGPU, watch the T2 realtime close walk past a bending tree and stone while the Sun moves. Compare fixed clear 38°/235° and grazing 3°/333° elevation/azimuth pairs, direct and pool views, with a mirrored chart, a quarter-turn copy, flat, absent and swapped maps. 1. Does relief as a whole read like Mount Shann bark and stone? 2. Do highlights change sides with the Sun and follow the swapped map on each material? 3. Do matched ridges cross the mirrored seam without inversion and turn with the instance without sliding as branches bend? 4. Do flat and absent maps look alike, with intact cutouts, silhouettes and shadows and no distant sparkle?",
+          "inspect": "On hardware Chrome WebGPU, watch the T2 realtime close walk past a bending tree and stone while the Sun moves. Compare fixed clear 38\u00b0/235\u00b0 and grazing 3\u00b0/333\u00b0 elevation/azimuth pairs, direct and pool views, with a mirrored chart, a quarter-turn copy, flat, absent and swapped maps. 1. Does relief as a whole read like Mount Shann bark and stone? 2. Do highlights change sides with the Sun and follow the swapped map on each material? 3. Do matched ridges cross the mirrored seam without inversion and turn with the instance without sliding as branches bend? 4. Do flat and absent maps look alike, with intact cutouts, silhouettes and shadows and no distant sparkle?",
           "verdict": "",
           "review": ""
         }
       ],
-      "park_reason": "Reopen after WP7 with dependencies on CONTENT-LOOP’s signed tangent and normal delivery and COOKED-DRAW’s shared mapped evaluator."
+      "park_reason": "Reopen after WP7 with dependencies on CONTENT-LOOP\u2019s signed tangent and normal delivery and COOKED-DRAW\u2019s shared mapped evaluator.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
