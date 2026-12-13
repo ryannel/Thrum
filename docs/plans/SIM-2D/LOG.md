@@ -237,3 +237,10 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   MF1: WP5.2's check named a test target `crowd-sdk` does not have. It now selects the `retained` module inside the crate's one test target, `it`, as WP8.1 selects `npc-run`'s modules; the item's claim is unchanged.
   Suggestions taken: the design's rule on cost records now says they are tracked fixtures, that only a work package that moves a value a record holds retakes it, and that WP5 changes none, which agrees with WP5.6's `ask` (S3); WP5's notes tell the builder to keep the maturity ledger's profile row true (S4); "keyed draw" and "two-word generator" are in the glossary as proposed names (S5). Not taken: S1 and S2 would reset Done or unrelated work packages, and S6 widens the vectors beyond what the finding needs.
 
+- 2026-12-13 Built WP4. The deterministic profile now checks the base crate with four registry-backed exemptions
+  for build identity and the test allocator. The profile forbids process-local state in code and tests, and the NPC
+  edge-source test counts queries through a channel. Workspace rule builds use the new profile. Compiled SDK
+  fingerprints still use the packaged profile pending GAME-SDK WP46.
+  Verified on the Mac at `1ba1165eb`: 78 package/build rows, four refusals in the base crate, and 41 control rows
+  including the six passing baseline builds. [WP4.1 evidence](../../../.orchestrate/evidence/SIM-2D/WP4/WP4.1.md)
+  and [WP4.2 evidence](../../../.orchestrate/evidence/SIM-2D/WP4/WP4.2.md).

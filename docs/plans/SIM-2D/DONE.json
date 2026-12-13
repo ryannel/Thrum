@@ -383,7 +383,7 @@
     {
       "id": "WP4",
       "name": "The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "As strict as a lockstep engine's determinism lint: what could differ between two processes is refused where it is written, in the base crate as in a rule package.",
       "items": [
@@ -393,8 +393,8 @@
           "check": "sh -c 'python3 scripts/sim2d_profile.py check --output tmp/sim2d/profile-check.json >/dev/null && python3 -c \"import json,sys; rows=json.load(open(\\\"tmp/sim2d/profile-check.json\\\"))[\\\"rows\\\"]; got={(r.get(\\\"target\\\"),r.get(\\\"profile\\\")) for r in rows if r.get(\\\"package\\\")==\\\"thrum-sim2d\\\" and r.get(\\\"result\\\")==\\\"pass\\\"}; want={(t,p) for t in (\\\"native\\\",\\\"wasm32-unknown-unknown\\\",\\\"aarch64-apple-ios-sim\\\") for p in (\\\"dev\\\",\\\"release\\\")}; sys.exit(0 if want<=got else 1)\"'",
           "ask": "Do the four recorded outputs show the guard refusing each scratch line in `thrum-sim2d`? Does the guard take the exemption from `thrum-sim2d`'s entry in `.config/architecture.toml`, which gives its reason, and apply every other manifest and source check to the crate?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP4/WP4.1.md",
           "verdict": "",
           "review": ""
         },
@@ -403,8 +403,8 @@
           "statement": "The profile refuses state that outlives a call and differs between two processes, in every rule package and in `thrum-sim2d`, tests included. The guard's controls hold one refused fixture for each of these eight, each naming its diagnostic: `std::hash::RandomState` (class `random_state`); `BuildHasher::hash_one` (`hash_one`); a `static` of an atomic type (`static_atomic`); a `static` of a `Mutex` (`static_mutex`); a `static` of a `OnceLock` (`static_once_lock`); an atomic held in a local variable, with no `static` (`local_atomic`); `thread_local!` (`thread_local`); and an `unsafe` block (`unsafe_block`). The passing fixture still passes in all six builds. Every registered rule package passes the guard with the refusals in force, which WP4.1's check shows: `thrum-npc`'s counting edge source no longer holds an atomic, and its test still asserts that the source is asked once for each body solved. `docs/SIM2D-RULES.md`, which tells a rule author what the profile refuses, lists the additions and says they hold in tests. Guard: the 2D profile guard's controls, run in `./dev check` when the guard or its configuration changes.",
           "check": "sh -c 'python3 scripts/sim2d_profile.py controls --output tmp/sim2d/profile-controls.json >/dev/null && python3 -c \"import json,sys; c={r[\\\"class\\\"] for r in json.load(open(\\\"tmp/sim2d/profile-controls.json\\\"))[\\\"rows\\\"] if r.get(\\\"diagnostic\\\")}; sys.exit(0 if {\\\"random_state\\\",\\\"hash_one\\\",\\\"static_atomic\\\",\\\"static_mutex\\\",\\\"static_once_lock\\\",\\\"local_atomic\\\",\\\"thread_local\\\",\\\"unsafe_block\\\"} <= c else 1)\"'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP4/WP4.2.md",
           "verdict": "",
           "review": ""
         }
