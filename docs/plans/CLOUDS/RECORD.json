@@ -4836,7 +4836,51 @@
     },
     "WP47": {
       "definitions": "578a14a67d751851b8b56e8867cc69bdb9c6d5da7b8277d3d815b6d717ad912a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "7c9ed15e5845cb6582a8dfcdcaf8753bcfd1f931",
+          "review": ".orchestrate/evidence/CLOUDS/WP47-review.md",
+          "items": {
+            "WP47.1": "pass",
+            "WP47.2": "fail",
+            "WP47.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Sky preparation rejects a previously valid 16-row weather table",
+              "repeat": false
+            },
+            {
+              "name": "Metal noon lapse flashes a regular dot grid across a billow",
+              "item": "WP47.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome noon lapse wipes a crown dark behind a vertical edge",
+              "item": "WP47.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP47 fails. The window timings confirm a cheaper march and the matched views keep WP46\u2019s banks, but the moving sky gives itself away with a grid flash on Metal and a vertical lighting cut in Chrome. The new phase-table binding also prevents a game with 16 valid weather types from attaching its sky.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 239331,
+            "cached": 23810816,
+            "output": 35149,
+            "turns": 1
+          },
+          "at": "2026-12-13T19:04:53Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP29 is Blocked, needs_context: WP29.1's 8.33 ms frame needs the structural light cache and cheaper density sampl",
