@@ -52,26 +52,11 @@
 - 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP4 for finding GR2-6 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): the `mesh_stage_gpu` device cases, in no tier since
   20 November, run whole in one process again with the state they shared found and fixed, and their line in the
   main-tier list becomes a feature line. `GATE-TIME` WP47 names this work package on that line.
-- 2026-12-13 WP4 (GR2-6). The state the `metal::` cases shared is Metal's per-process pool of 32 timestamp
-  counter sample buffers, one per wgpu timestamp query set, shared by every wgpu device in the process
-  ([APPLE-PRESENTATION's measurement](../APPLE-PRESENTATION/DESIGN.md#timestamp-query-sets-and-metals-limit-wp16)).
-  Verified on main (`dac9f35f4`, Apple M3 Max): run whole, 4 of 10 failed with the engine's typed refusal
-  `TimestampQuerySetsExhausted` at `support.rs` 419 (`set_scene_contribution`, "scene timings") and 436
-  (`enable_submitted_capture_from`, "copy timing prepare"), the lines the plan names for `93c996a17`. A timed host
-  with the colour tap holds four (`GpuTimings::for_slots`, one per frame slot; `CopyTiming::prepare`, one per
-  staging slot), briefly six while it replaces its slots, and the ten cases held about twenty hosts at once.
-  The fault was the tests': every case opened timed devices though only `selection`'s secondary-view part and
-  `shadows_off` read GPU time. The fix, in the test support only: `Gpu::untimed` opens devices without timestamp
-  features for the other cases, so their hosts take no place; the timed ones stay well inside 32. `shadows_off`
-  now draws its two timed renderers on two wgpu devices in one process and compares their bytes and timings, in
-  one case. The wall-clock waits of 10 and 20 s became the project's `Pending` hang guard: after a rebuild a cold
-  Metal shader cache made concurrent material compiles take 9.5 s, and `prepared` once missed the 10 s
-  deadline; the next whole runs compiled in under 20 ms. The binary is a feature line of `.config/long-tests.txt`
-  and its ten cases are `feature:v1-game:draw-probe` rows in the device-case inventory; the five `valley::` cases
-  stay ignored measurements. Probably true, not rerun: the 20 November symptoms (an "invalid" buffer or pipeline,
-  `WrongSubmissionIndex`) were wgpu-core losing the device on the 33rd buffer, as APPLE-PRESENTATION's design
-  describes. That fault was the engine's, and `APPLE-PRESENTATION` WP16 fixed it on 25 November (admission at
-  `thrum-render`'s one timestamp call site, held by `timestamp_budget`'s
-  `the_33rd_across_two_devices_is_refused_and_both_survive`). Two renderers in one game process hold 8 of 32, and
-  since WP16 a renderer the pool cannot take fails its own preparation and leaves every other device intact.
+- 2026-12-13 WP4 (GR2-6). Four cases on the M3 Max hit `TimestampQuerySetsExhausted` at
+  `support.rs:419,436`. The tests exhausted Metal's 32 timestamp query sets per process by timing every
+  device. Only `selection` and `shadows_off` need timings. The others now use `Gpu::untimed`.
+  Five consecutive whole runs passed all ten cases, including two timed devices in `shadows_off`.
+  The main tier runs them together and leaves five valley measurements ignored. November's device loss
+  likely had the same cause. APPLE-PRESENTATION WP16 already guards the engine in `timing/query_sets.rs`
+  with `the_33rd_across_two_devices_is_refused_and_both_survive`.
   [WP4 record](../../../.orchestrate/evidence/MESH-SHADING/WP4/README.md).
