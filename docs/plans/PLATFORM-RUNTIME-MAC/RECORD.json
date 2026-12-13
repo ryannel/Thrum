@@ -965,7 +965,7 @@
         {
           "verdict": "fail",
           "commit": "b92e11423aa11b9f1c73bd8962c91a98ffa59287",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review-1.md",
           "items": {
             "WP12.1": "fail",
             "WP12.2": "pass",
@@ -1010,6 +1010,33 @@
             "turns": 1
           },
           "at": "2026-12-13T12:53:36Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "5c3b5cadb4cc53f8624f8aefacb1b4507ba87d78",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass"
+          },
+          "summary": "WP12 passes. The host now reports setup failures once, ignores a stale PID in an unlocked file and saves both gate limits before granting a lease. My private-host runs confirmed that a looser successor enforced the saved limits and a failed write deferred the lease.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 44862,
+            "cached": 657280,
+            "output": 4014,
+            "turns": 1
+          },
+          "at": "2026-12-13T14:38:57Z"
         }
       ],
       "authorised": {
@@ -1043,6 +1070,13 @@
           "output": 34044,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5c3b5cadb4cc53f8624f8aefacb1b4507ba87d78",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md",
+        "checked": "194396181e5d729d6638ad7ef9bf445495ccdf07",
+        "at": "2026-12-13T14:38:57Z"
       }
     },
     "WP13": {

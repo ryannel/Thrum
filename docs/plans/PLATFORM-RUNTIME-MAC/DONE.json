@@ -506,7 +506,7 @@
     {
       "id": "WP12",
       "name": "A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As careful as a rate limiter guarding a shared service: every path that can spend from the budget is counted, a failure is reported once with its cause, and nothing retries.",
       "items": [
         {
@@ -516,7 +516,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12/host_failure-recheck.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md"
         },
         {
@@ -537,34 +537,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12/gate_values-recheck.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "lease-gate-lost-on-host-change",
-          "item": "WP12.3",
-          "repeat": false
-        },
-        {
-          "name": "failed-gate-write-still-grants",
-          "item": "WP12.3",
-          "repeat": false
-        },
-        {
-          "name": "host-setup-failure-retried",
-          "item": "WP12.1",
-          "repeat": false
-        },
-        {
-          "name": "stale-lock-pid-blocks-new-host",
-          "item": "WP12.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP13",
