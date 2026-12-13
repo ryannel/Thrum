@@ -52,6 +52,12 @@ const APPROACH_REACH: f32 = 2.2;
 const MAKE_WAY_NEAR: f32 = 1.6;
 /// How far aside it steps, the first of these with room.
 const MAKE_WAY_STEP: [f32; 3] = [1.5, 2.0, 1.0];
+/// How far along a held-up walker's way, and how far either side of it, a member stepping aside
+/// keeps clear.
+const MAKE_WAY_PATH: f32 = 3.0;
+const MAKE_WAY_CLEAR: f32 = 1.1;
+/// How far from where it would step the mesh may give the place it steps to.
+const MAKE_WAY_SNAP: f32 = 0.5;
 /// Least room between a member stepping aside and any other where it stands.
 const MAKE_WAY_SPACING: f32 = 1.2;
 /// Half the width of the lane kept clear of places inland from each drinking spot, so a member
@@ -399,6 +405,14 @@ fn anchor(shape: Shape) -> Vector3 {
         Shape::Sphere { center, .. } => center,
         _ => Vector3::ZERO,
     }
+}
+
+/// Whether `at` is clear of a walker's way: more than a body and a bit from the line it walks for
+/// the next few metres from `foot` along `heading`.
+fn clear_of_path(foot: Vector3, heading: Vector3, at: Vector3) -> bool {
+    let off = flat(at - foot);
+    let ahead = off.dot(heading).clamp(Number::ZERO, num(MAKE_WAY_PATH));
+    (off - heading * ahead).length() >= num(MAKE_WAY_CLEAR)
 }
 
 /// A walk that keeps to the mesh: the kinematic slide can carry a body pressed at the mesh's edge
@@ -1224,10 +1238,10 @@ impl Herd {
                         .mesh
                         .nearest_point(wanted)
                         .map(|p| p.at)
-                        .filter(|&at| across(at, wanted) <= num(0.2))?;
+                        .filter(|&at| across(at, wanted) <= num(MAKE_WAY_SNAP))?;
                     let clear =
                         !in_the_way(&self.drinking, at)
-                            && across(at, me.foot) >= num(MAKE_WAY_NEAR)
+                            && clear_of_path(me.foot, heading, at)
                             && self.animals.iter().enumerate().all(|(k, a)| {
                                 k == j || across(a.foot, at) >= num(MAKE_WAY_SPACING)
                             });
