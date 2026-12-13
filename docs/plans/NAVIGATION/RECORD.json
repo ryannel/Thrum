@@ -580,12 +580,12 @@
         "at": "2026-12-13T11:33:22Z"
       },
       "ready_for_review": {
-        "commit": "8dcde2738055f909119900c5fb9e54959f3b5a69",
-        "checked": "8dcde2738055f909119900c5fb9e54959f3b5a69",
-        "at": "2026-12-13T14:27:12Z",
+        "commit": "d2d122f285db176a1bbca2f9528ac816c7124d6a",
+        "checked": "d2d122f285db176a1bbca2f9528ac816c7124d6a",
+        "at": "2026-12-13T18:01:13Z",
         "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
         "observed": {},
         "cli": "codex-cli 0.177.4"
       }

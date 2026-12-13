@@ -727,7 +727,7 @@
     {
       "id": "WP8",
       "name": "A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Correctness, not a look: a route at rest asks for no search, and no bytes given to the decoder can make the route pass panic, the same on every device.",
       "items": [
         {
