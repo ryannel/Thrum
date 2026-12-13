@@ -1,4 +1,5 @@
-//! Cross-target, bit-for-bit conformance for the reference herd and flock.
+//! Cross-target, bit-for-bit conformance for the reference herd and flock, crowd and bank, and
+//! the bank's record of why each animal chose what it did.
 
 use serde_json::json;
 
@@ -77,4 +78,66 @@ pub fn crowd(straight: bool, parallel: bool) -> String {
         "parallel_jobs": result.parallel_jobs,
     })
     .to_string()
+}
+
+/// Run the recorded bank and return per-tick world digests and witness counts.
+///
+/// # Panics
+/// If the runtime refuses the trace or its history.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn bank(straight: bool, parallel: bool) -> String {
+    let result = herd_3d::run_bank(straight, parallel, None);
+    let timeline: Vec<String> = result
+        .timeline
+        .iter()
+        .map(|digest| format!("{digest:016x}"))
+        .collect();
+    json!({
+        "timeline": timeline,
+        "deer": herd_3d::DEER,
+        "birds": herd_3d::BIRDS,
+        "crowded_ticks": result.crowded_ticks,
+        "refused": result.refused,
+        "drank": result.drank,
+        "perched": result.perched,
+        "told_closed": result.told_closed,
+        "chose_after_closed": result.chose_after_closed,
+        "claimed_target": result.claimed_target,
+        "done_inside_stay": result.done_inside_stay,
+        "kept_by_bonus": result.kept_by_bonus,
+        "held_by_stay": result.held_by_stay,
+        "changed_on_event": result.changed_on_event,
+        "pushed": result.pushed,
+        "dropped_claims": result.dropped_claims,
+        "changed_rewinds": result.changed_rewinds,
+        "stepped": result.stepped,
+        "parallel_jobs": result.parallel_jobs,
+    })
+    .to_string()
+}
+
+/// The record of why an animal of the recorded bank chose what it did, as lines of text: its
+/// last scoring at or before a tick, or its last scoring of the trace. The first animal when
+/// none is named.
+///
+/// # Panics
+/// If the runtime refuses the trace, or the animal does not exist or never scored by the tick.
+pub fn why(character: Option<u32>, tick: Option<u64>) -> String {
+    let character = character.unwrap_or(0);
+    assert!(
+        character < herd_3d::DEER + herd_3d::BIRDS,
+        "the bank has animals 0 to {}",
+        herd_3d::DEER + herd_3d::BIRDS - 1
+    );
+    let result = herd_3d::run_bank(false, false, Some(character));
+    let record = result
+        .whys
+        .iter()
+        .rev()
+        .find(|why| tick.is_none_or(|tick| why.tick <= tick))
+        .expect("the animal scored by then");
+    let names = herd_3d::names(character < herd_3d::DEER);
+    let mut text = record.lines(&names).join("\n");
+    text.push('\n');
+    text
 }

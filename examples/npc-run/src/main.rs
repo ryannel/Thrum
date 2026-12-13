@@ -23,6 +23,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             npc_run::crowd(straight, parallel) + "\n"
         }
+        Some("bank") => {
+            let (straight, parallel) = match arguments.next().as_deref() {
+                None => (false, false),
+                Some("straight") => (true, false),
+                Some("parallel") => (false, true),
+                Some(mode) => return Err(format!("unknown bank mode {mode}").into()),
+            };
+            npc_run::bank(straight, parallel) + "\n"
+        }
+        Some("why") => {
+            let character = arguments.next().map(|a| a.parse()).transpose()?;
+            let tick = arguments.next().map(|a| a.parse()).transpose()?;
+            npc_run::why(character, tick)
+        }
         Some(command) => return Err(format!("unknown runner command {command}").into()),
     };
     io::stdout().lock().write_all(output.as_bytes())?;
