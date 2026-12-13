@@ -675,3 +675,14 @@
 - 2026-12-13 The plan file was over its 1,500 words. WP36 and WP37 are Done and now show as done, the headings of
   Done work packages are shortened in the plan only (their names in `DONE.json` are unchanged), and the notes under
   WP43 to WP47 keep only what the design does not say.
+- 2026-12-13 First fixed main's red `cross-target` check from WP36: the stop tests' `std::os::unix` import and
+  `process_group` call are now Unix-only statements (an OS gate on the test module is refused by the whole-file
+  gate rule); landed as `d8d106c34`.
+- 2026-12-13 WP38 built (Claude Opus 5.5). Each step of `./dev check` runs only when the change reaches what it
+  reads, as the design's table gives; a change that reaches no package compiles nothing, and `./dev selection`
+  prints the steps. The guards' reads are declared in `tools/xtask/src/selection/steps.rs`; the thirty suites have
+  inputs from an audit that read and traced each one, and none stays on every merge. Verified: ten `step_selection`
+  tests on the real graph; timed `./dev check`, before → after, plans-only 197 s → 74 s with no compiling step,
+  one leaf Rust file 145 s → 77 s with the same compiling steps. Probably true, not shown: the saving across real
+  merges (WP5). Accepted, as the table says: the 2D profile controls do not run for a `thrum-core` change.
+  [Record](../../../.orchestrate/evidence/GATE-TIME/WP38/record.md).
