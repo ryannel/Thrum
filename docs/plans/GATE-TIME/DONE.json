@@ -1613,8 +1613,8 @@
           "statement": "In `./dev gpu-tests`, in the feature lines of `./dev long-tests` and in `./dev check-all`, a fixture that supplies the clock and WP35's measure of a busy Mac shows: (1) a case stopped by its time limit is run once more alone after the others, and when it passes the command exits 0 and its closing lines name the case and both times; (2) a case stopped again while measured busy makes the command exit 75 and name the case and the measured value; (3) a case stopped again while measured quiet makes it exit 1; (4) a case that fails an assertion makes it exit 1 and is not run again; (5) one case as in (2) and one as in (4) in the same run exit 1; (6) a run with no stopped case takes no measurement and exits as before; (7) an unavailable device still exits 75. Guard: runner tests in xtask whose names contain `load_verdict`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/load_verdict/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP37/WP37.1-load-verdict.log"
         },
         {
           "id": "WP37.2",
