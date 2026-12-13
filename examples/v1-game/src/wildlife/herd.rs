@@ -44,14 +44,23 @@ const SPOT_CLEARANCE: f32 = 3.0;
 const SPOT_BACK: f32 = 0.5;
 /// Share of its walking speed a member steps down the bank or back up it at.
 const STEP_PACE: f32 = 0.75;
-/// How near the approach a member on its way to a spot below the mesh starts its step down.
-const APPROACH_REACH: f32 = 1.0;
+/// How near the approach a member on its way to a spot below the mesh starts its step down: from
+/// its waiting place beside the approach too.
+const APPROACH_REACH: f32 = 2.2;
 
+/// How near a held-up walker a member standing in its way steps aside for it.
+const MAKE_WAY_NEAR: f32 = 1.6;
+/// How far aside it steps, the first of these with room.
+const MAKE_WAY_STEP: [f32; 3] = [1.5, 2.0, 1.0];
+/// Least room between a member stepping aside and any other where it stands.
+const MAKE_WAY_SPACING: f32 = 1.2;
 /// Half the width of the lane kept clear of places inland from each drinking spot, so a member
 /// walks to the water past no one standing.
 const LANE: f32 = 1.5;
 /// Least distance between two members where the herd starts.
 const START_SPACING: f32 = 1.5;
+/// How far off the mesh a held-up walker stands to count as pushed off it.
+const STRANDED: f32 = 0.5;
 /// Below this speed an arrived member stands.
 const STANDING_SPEED: f32 = 0.25;
 /// Below this speed a walking member counts as held up.
@@ -247,6 +256,12 @@ pub struct HerdCounts {
     /// Members held up short of their places that stood where they were, over
     /// the run.
     pub stood_short: u64,
+    /// Members standing in a held-up walker's way that stepped aside for it, over the run.
+    pub made_way: u64,
+    /// Walks not taken because they would carry a body off the mesh, over the run.
+    pub kept_on: u64,
+    /// Held-up walkers off the mesh that stepped back onto it, over the run.
+    pub stepped_back: u64,
 }
 
 /// A place on the bank, checked against the mesh when first offered.
@@ -384,6 +399,40 @@ fn anchor(shape: Shape) -> Vector3 {
         Shape::Sphere { center, .. } => center,
         _ => Vector3::ZERO,
     }
+}
+
+/// A walk that keeps to the mesh: the kinematic slide can carry a body pressed at the mesh's edge
+/// down a bank, beyond the mesh's reach, where no route starts and it would be stranded. A move
+/// from where the mesh reaches to where it does not is not taken.
+fn walk_on_mesh(
+    mesh: &NavMesh,
+    level: &FixedLevel,
+    start: Vector3,
+    motion: Vector3,
+    counts: &mut HerdCounts,
+) -> Vector3 {
+    let end = walk(level, start, motion);
+    if mesh.nearest_point(end).is_none() && mesh.nearest_point(start).is_some() {
+        counts.kept_on += 1;
+        start
+    } else {
+        end
+    }
+}
+
+/// A held-up walker pushed off the mesh, down the bank where no walk climbs, steps straight back
+/// onto the mesh, as a drinker climbs back from its spot. True if it did.
+fn step_back_on(mesh: &mut NavMesh, animal: &mut Animal, counts: &mut HerdCounts) -> bool {
+    let Some(on) = mesh.nearest_point(animal.foot) else {
+        return false;
+    };
+    if across(on.at, animal.foot) <= num(STRANDED) {
+        return false;
+    }
+    animal.backing = Some(on.at);
+    mesh.clear_route(animal.id);
+    counts.stepped_back += 1;
+    true
 }
 
 /// One tick of SIM-3D's kinematic move by `motion`, then down to the ground if the body left it.
@@ -594,11 +643,9 @@ fn held_up(
     animal: &mut Animal,
     counts: &mut HerdCounts,
 ) -> bool {
-    // Sent to a spot, or held up beside one: it asks its way again, and
-    // never makes a drinking spot its place.
-    let beside = drinking
-        .iter()
-        .any(|d| across(d.approach.unwrap_or(d.at), animal.foot) < num(SPOT_CLEARANCE));
+    // Sent to a spot, or held up beside one or in the lane to one: it asks
+    // its way again, and never stands where others walk to the water.
+    let beside = in_the_way(drinking, animal.foot);
     if let Some(to) = animal
         .errand
         .map(|e| e.approach.unwrap_or(e.at))
@@ -624,6 +671,18 @@ fn held_up(
     mesh.set_route(animal.id, request(animal.place.unwrap_or(goal)));
     counts.asked_again += 1;
     false
+}
+
+/// Whether `foot` stands beside a drinking spot's approach or in the lane kept clear inland of
+/// it, where the herd walks to the water.
+fn in_the_way(drinking: &[Errand], foot: Vector3) -> bool {
+    drinking.iter().any(|d| {
+        let at = d.approach.unwrap_or(d.at);
+        let along = Vector3::new(-d.facing.z, Number::ZERO, d.facing.x);
+        let off = foot - at;
+        across(at, foot) < num(SPOT_CLEARANCE)
+            || (off.dot(along).abs() < num(LANE) && off.dot(d.facing) < Number::ZERO)
+    })
 }
 
 /// The herd's rule for a member held up on the bank short of its place,
@@ -968,6 +1027,9 @@ impl Herd {
             stale_after_log: self.counts.stale_after_log,
             asked_again: self.counts.asked_again,
             stood_short: self.counts.stood_short,
+            made_way: self.counts.made_way,
+            kept_on: self.counts.kept_on,
+            stepped_back: self.counts.stepped_back,
             paths_served: u64::try_from(report.served).unwrap_or(u64::MAX),
             stale_served: u64::try_from(report.stale).unwrap_or(u64::MAX),
             polygons_visited: u64::try_from(report.visited).unwrap_or(u64::MAX),
@@ -1023,24 +1085,7 @@ impl Herd {
                 remaining,
             });
         }
-        for animal in &mut self.animals {
-            animal.steered_to = match animal.next {
-                Some(Next::Corner { at, .. }) => Some(at),
-                Some(Next::Arrived | Next::NoWay { .. }) => {
-                    Some(animal.target().unwrap_or(animal.foot))
-                }
-                _ => None,
-            };
-        }
-        self.requests.clear();
-        for (i, animal) in self.animals.iter().enumerate() {
-            let wanted = self.steer(i, animal);
-            self.requests.push(AvoidRequest {
-                me: self.avoiders[i],
-                wanted: plane(wanted),
-                speed: animal.tuning.speed,
-            });
-        }
+        self.steer_all();
 
         mark(Phase::Avoidance);
         self.heights.clear();
@@ -1065,6 +1110,7 @@ impl Herd {
         mark(Phase::Walk);
         let fixed = valley.fixed(self.log_closed);
         let climbing: Vec<Vector3> = self.animals.iter().filter_map(|a| a.backing).collect();
+        let mut blocked = Vec::new();
         for (i, animal) in self.animals.iter_mut().enumerate() {
             if animal.standing {
                 animal.velocity = Vector3::ZERO;
@@ -1088,7 +1134,7 @@ impl Herd {
             let end = if let Some(to) = stepping {
                 step(fixed, start, to, velocity.length() * dt())
             } else if velocity.length() > Number::ZERO {
-                walk(fixed, start, velocity * dt())
+                walk_on_mesh(&self.mesh, fixed, start, velocity * dt(), &mut counts)
             } else {
                 start
             };
@@ -1106,6 +1152,10 @@ impl Herd {
             };
             if animal.held >= HELD_TICKS {
                 animal.held = 0;
+                if step_back_on(&mut self.mesh, animal, &mut counts) {
+                    continue;
+                }
+                blocked.push(i);
                 if held_up(
                     &mut self.places,
                     &mut self.mesh,
@@ -1118,7 +1168,84 @@ impl Herd {
             }
             arrive_or_stand(&mut self.mesh, animal, speed, &climbing);
         }
+        for i in blocked {
+            self.make_way(i, &mut counts);
+        }
         self.counts = counts;
+    }
+
+    /// The herd's rule for a walker held up by members standing in its way: of those standing
+    /// near and ahead of it at no spot, the nearest with room beside where it stands steps there,
+    /// off the way to the water. A route knows nothing of members standing, and avoidance can only hold a walker
+    /// back from them.
+    fn make_way(&mut self, i: usize, counts: &mut HerdCounts) {
+        let me = self.animals[i];
+        if me.standing || me.stepping().is_some() {
+            return;
+        }
+        let heading = match me.next {
+            Some(Next::Corner { at, .. }) => flat(at - me.foot),
+            _ => me.wanted,
+        };
+        let Some(heading) = (heading.length() > Number::ZERO).then(|| heading / heading.length())
+        else {
+            return;
+        };
+        // Those standing at no spot, near and ahead of it, nearest first: the first with room
+        // beside where it stands steps there.
+        let mut ahead: Vec<usize> = (0..self.animals.len())
+            .filter(|&j| {
+                let a = &self.animals[j];
+                j != i
+                    && a.standing
+                    && a.errand.is_none()
+                    && across(a.foot, me.foot) < num(MAKE_WAY_NEAR)
+                    && flat(a.foot - me.foot).dot(heading) > Number::ZERO
+            })
+            .collect();
+        ahead.sort_by(|&a, &b| {
+            across(self.animals[a].foot, me.foot)
+                .partial_cmp(&across(self.animals[b].foot, me.foot))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let side = Vector3::new(-heading.z, Number::ZERO, heading.x);
+        let room = |j: usize| {
+            let other = self.animals[j];
+            // Away from the walker's line first, then the other way.
+            let away = if flat(other.foot - me.foot).dot(side) < Number::ZERO {
+                -side
+            } else {
+                side
+            };
+            [away, -away].into_iter().find_map(|side| {
+                MAKE_WAY_STEP.iter().find_map(|&step| {
+                    let wanted = other.foot + side * num(step);
+                    let at = self
+                        .mesh
+                        .nearest_point(wanted)
+                        .map(|p| p.at)
+                        .filter(|&at| across(at, wanted) <= num(0.2))?;
+                    let clear =
+                        !in_the_way(&self.drinking, at)
+                            && across(at, me.foot) >= num(MAKE_WAY_NEAR)
+                            && self.animals.iter().enumerate().all(|(k, a)| {
+                                k == j || across(a.foot, at) >= num(MAKE_WAY_SPACING)
+                            });
+                    clear.then_some(at)
+                })
+            })
+        };
+        let Some((j, aside)) = ahead.into_iter().find_map(|j| room(j).map(|at| (j, at))) else {
+            return;
+        };
+        let other = self.animals[j];
+        give_back(&mut self.places, other.place);
+        let other = &mut self.animals[j];
+        other.place = Some(aside);
+        other.standing = false;
+        other.held = 0;
+        self.mesh.set_route(other.id, request(aside));
+        counts.made_way += 1;
     }
 
     /// The herd's rule for the log: it falls once a member is near it and none stands under it.
@@ -1230,6 +1357,29 @@ impl Herd {
         }
     }
 
+    /// Every member's corner this tick and the velocity steering wants for it, as avoidance's
+    /// requests.
+    fn steer_all(&mut self) {
+        for animal in &mut self.animals {
+            animal.steered_to = match animal.next {
+                Some(Next::Corner { at, .. }) => Some(at),
+                Some(Next::Arrived | Next::NoWay { .. }) => {
+                    Some(animal.target().unwrap_or(animal.foot))
+                }
+                _ => None,
+            };
+        }
+        self.requests.clear();
+        for (i, animal) in self.animals.iter().enumerate() {
+            let wanted = self.steer(i, animal);
+            self.requests.push(AvoidRequest {
+                me: self.avoiders[i],
+                wanted: plane(wanted),
+                speed: animal.tuning.speed,
+            });
+        }
+    }
+
     /// One member's wanted velocity from committed state and its neighbour list.
     fn steer(&self, i: usize, me: &Animal) -> Vector3 {
         if me.standing {
@@ -1251,6 +1401,11 @@ impl Herd {
         }
         let list = self.pass.list(i);
         let places = list.iter().map(|e| self.animals[e.slot as usize].foot);
+        let moving = list
+            .iter()
+            .map(|e| &self.animals[e.slot as usize])
+            .filter(|a| !a.standing)
+            .map(|a| a.foot);
         let velocities = list.iter().map(|e| self.animals[e.slot as usize].velocity);
         let [route, apart, heading, together] = tuning.weights;
         let (toward, walking) = match me.next {
@@ -1278,7 +1433,9 @@ impl Herd {
             },
             Weighted {
                 weight: apart,
-                velocity: keep_apart(me.foot, places.clone(), num(1.6), speed),
+                // Apart from those on the move only: avoidance keeps a body out of one standing,
+                // and a pull away from it would stall a walker whose route passes beside it.
+                velocity: keep_apart(me.foot, moving, num(1.6), speed),
             },
         ];
         if walking {
