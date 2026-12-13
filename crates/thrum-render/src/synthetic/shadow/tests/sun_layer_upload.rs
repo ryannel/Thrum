@@ -149,7 +149,11 @@ fn mirror_requests_use_stable_slots_current_reach_and_no_duplicate_height() {
     let both = [request(-5.0, 1, 128.0), request(-10.0, 2, 16.0)];
     let (disabled, n) = upload(None, both);
     assert_eq!(n, 2);
-    assert!(disabled.iter().all(|f| f.sun_layers.as_slice().is_empty()));
+    assert!(
+        disabled[..n]
+            .iter()
+            .all(|f| f.sun_layers.as_slice().is_empty())
+    );
     assert_eq!(upload(Some(&world), [None, None]).1, 0);
     let (single, n) = upload(Some(&world), [None, request(-10.0, 2, 128.0)]);
     assert_eq!(n, 1);
@@ -163,7 +167,7 @@ fn mirror_requests_use_stable_slots_current_reach_and_no_duplicate_height() {
     let local = frames[1].sun_layers.as_slice();
     assert_eq!(local.len(), 8);
     assert!((old[0].metres_per_texel - 8.0 * local[0].metres_per_texel).abs() < f32::EPSILON);
-    for (slot, frame) in frames.iter().enumerate() {
+    for (slot, frame) in frames[..n].iter().enumerate() {
         let req = both[slot].as_ref().unwrap();
         let fit = world
             .for_secondary(&req.camera, (req.cascades, req.shadow_reach))
