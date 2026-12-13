@@ -222,7 +222,11 @@ its own so that no other package's features are unified in:
 | Creation counters without pinned Metal (the medium finding GAP2-3) | `thrum-render`'s library | the Mac host: it compiles, or the crate refuses the pair with a `compile_error!` that names the missing feature |
 
 The Linux and Windows type-check is unchanged and still allows warnings. `--list` prints one line for each
-configuration the script checks, so a reader and a check can see what it covers.
+configuration the script checks, so a reader and a check can see what it covers. As built in WP9, the third
+configuration compiles: the creation site's plain path is chosen by `native_pinned_metal`, not by the OS, so no
+`compile_error!` is needed. The script uses rustup's toolchain, the one `rust-toolchain.toml` names; an older
+`rustc` elsewhere on the path can report lints, such as an unfulfilled expectation in the pinned `wgpu-core`, that
+the named toolchain does not.
 
 These run on main in the `cross-target` check, every four hours, and not in a merge's check: each is a second
 build of the renderer and what depends on it, and a merge's check is planned at about five minutes. The risk

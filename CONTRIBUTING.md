@@ -147,7 +147,7 @@ is how to work with them.
 | `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast CPU test and CPU script suite (no GPU lock). Exits 0 on a pass, 1 on a fault and 75 (unjudged) when its only problem is a test stopped twice on a busy Mac | Six to eight minutes |
 | `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | About four to fifteen minutes depending on build warmth and load |
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
-| `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
+| `bash scripts/check_cross_target.sh` | On main after merges, at most every four hours (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows (warnings allowed); and Clippy with warnings denied, each in its own Cargo invocation, for the iPhone (`thrum-app`, `thrum-engine`, `v1-game-ios` on `aarch64-apple-ios` and `aarch64-apple-ios-sim`), the game's shipped Mac feature set (`v1-game` and `thrum-app` libraries and binaries, so the renderer has neither `creation-counters` nor `test-support`) and `thrum-render` with `creation-counters` but not `pinned-metal`. `--list` names every configuration | About three and a half minutes warm and six from cold, on this Mac under builder load |
 
 **What `./dev check` runs.** After selection, the guards and selected CPU script suites can run alongside the
 workspace build and lints. Each step runs when the change reaches what it reads (GATE-TIME WP38):
@@ -280,7 +280,11 @@ by binary or that have to run apart, each with its reason beside it.
 lines of [ORCHESTRATE.md](ORCHESTRATE.md#rules) say: `workspace-tests` runs `./dev check-all` (CPU workspace),
 `gpu-tests` runs `./dev gpu-tests --workspace` (displaced device tests under `lock gpu`), `long-tests` runs
 `./dev long-tests`, and `cross-target` runs `bash scripts/check_cross_target.sh`, which type-checks the workspace for
-Linux and Windows from the Mac (it needs `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc`). A
+Linux and Windows from the Mac and lints the iPhone build and the game's shipped Mac feature set with warnings
+denied (it needs `rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-ios
+aarch64-apple-ios-sim`, and uses rustup's toolchain ahead of any other `rustc` on the path). A code change under
+`target_os = "ios"` or `cfg(not(feature = "creation-counters"))` is compiled by no merge check, so a break there
+can sit on main for about four and a half hours before this check finds it. A
 failure there is run again once, then traced to the first commit that fails, and that commit's module fixes it. A
 merge doesn't wait for any of them.
 
