@@ -2683,6 +2683,43 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP85",
+      "name": "A maker sees which systems took time, held memory and culled work in one frame",
+      "status": "parked",
+      "quality_bar": "The same submitted frame explains its costs in game code and replay JSON. Each measured span and each allocation reconciles once.",
+      "items": [
+        {
+          "id": "WP85.1",
+          "statement": "Independently recompute the report for nested same-system passes, cross-system overlap, touching intervals, a fused pass, a gap and an unknown owner. Check exclusive ranking and span conservation separately on host and GPU. Reject reversed endpoints, stale generations and swapped submissions. Distinguish missing timing, skipped work, measured zero and unavailable queue delay. Verify shared mips, terrain components and retiring allocations count once through eviction.",
+          "check": "python3 scripts/sdk_landscape.py frame_costs cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP85.2",
+          "statement": "Use the documented game reader and installed replay JSON on the same small moving route with terrain, plants, water, sky and shadows. Reconcile submissions, exclusive and shared costs against raw intervals, residency against distinct live resources and per-view candidate, kept and rejected counts against known in-view and outside groups. Change camera without eviction, then replace a resident product. Check Direct, a culled view, transition overlap and an inactive reflection. Compare timing-only and image runs, quality, bounded storage, lag and disabled work. Record load without a speed gate. Require Portable Metal timestamps and two outstanding submissions with delayed completion.",
+          "check": "python3 scripts/sdk_landscape.py frame_costs mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP85.3",
+          "statement": "Use the documented game reader and installed replay JSON on the same small moving route with terrain, plants, water, sky and shadows. Reconcile submissions, exclusive and shared costs against raw intervals, residency against distinct live resources and per-view candidate, kept and rejected counts against known in-view and outside groups. Change camera without eviction, then replace a resident product. Check Direct, a culled view, transition overlap and an inactive reflection. Compare timing-only and image runs, quality, bounded storage, lag and disabled work. Record load without a speed gate. Check hardware WebGPU capability reasons when timestamps are unavailable.",
+          "check": "python3 scripts/sdk_landscape.py frame_costs web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ],
+      "park_reason": "Link the frame runtime, CREATOR, CONTENT-LOOP, COOKED-DRAW, TERRAIN, VEGETATION and CULLING deliveries listed under WP85 before release.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP78",
       "name": "A maker previews a change by ID, family or region",
       "status": "not_started",

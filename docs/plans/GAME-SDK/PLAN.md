@@ -187,6 +187,11 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 Reuse the timed walk and profile reports. WP79–WP82 await the provider deliveries named in the design.
 
+## WP85 A maker sees which systems took time, held memory and culled work in one frame
+
+Extend WP73 and WP77 in [V11–V13](DESIGN.md#inspect-replay-and-change-an-external-scene).
+Link the provider work listed under WP85 before release. Keep WP57–WP65 first.
+
 ## WP78 A maker previews a change by ID, family or region
 
 ## WP83 A project cooks finer ground across a tile edge

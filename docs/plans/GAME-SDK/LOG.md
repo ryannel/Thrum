@@ -1760,3 +1760,5 @@
 - 2026-12-13 “They are provisional authoring values for the valley scene, not engine requirements.”
   V11–V13 trial inputs settle visible-first picks, root selection, protected skips and persistence through
   eviction. The stump keeps elder’s ID. WP74–WP82 use independent data and leave the earlier snapshot alone.
+- 2026-12-13 External valley request, relayed by the lead, “a supported way for a game or an agent to see which systems dominate a frame” and “per-frame resident geometry, texture and terrain bytes, and cull counts.”
+  WP85 follows WP73 and WP77 in V11–V13 after round one. Link the provider requests before release.

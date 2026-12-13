@@ -8167,6 +8167,7 @@ a committed boundary, without making a placement a moving entity.
 ```sh
 thrum inspect --target mac --message-format json
 thrum cook --target mac --dry-run --message-format json
+thrum shot costs --trace walk.run --observe frame-costs --message-format json
 thrum shot before --trace walk.run --observe all --message-format json
 thrum inspect --capture before --pixel 512,360 --frame 30 --message-format json
 thrum patch cut.json --dry-run --message-format json
@@ -8246,6 +8247,63 @@ intervals in one report. Keep observation overhead and fixed stepping distinct f
 Use a matched uninstrumented timing pass within the command when inspection alters costs. Publish the
 report last, listing artifact hashes and omissions. Fail on missing requested frames or mismatched
 evidence. Report unavailable optional observations individually with reasons.
+
+**Frame costs (WP85, V11–V13 after WP77).** A game reads WP73's public profile for a completed
+submission. An agent requests the same data in WP77's versioned JSON with images optional. Give both
+a worked example finding the largest exclusive costs, shared time and resident owners on a moving
+view. The proposed `--observe frame-costs` selects counters alone without image readback. Reuse WP29's CREATOR rows for live display. Rounded strings and rolling windows lose frame
+identity. Use the underlying measurements. T2 already supplies submission identity for images.
+Keep WP73's interval summaries and WP77's matched replay, including the timing-only pass. No second
+recorder, panel or qualification route.
+
+Join by run, device generation and submission, retaining tick, view, recipe, effective settings,
+content generation and draw path. Freeze submitted residency and selection before advancing. Collect
+delayed results asynchronously into bounded storage. Report omissions and faults explicitly. Never
+attach the newest counters to an older completion. Disabled observation adds no timestamps, scans,
+copies or waits. Reuse allocation and selection updates, avoiding a walk of placements per frame.
+Process timing endpoints off the submission path in O(p log p) time and O(p) space for p passes.
+Measure retained bytes, observation cost and report lag with the same trace on and off.
+
+- Keep host step wall, GPU span, queue observations and completion latency separate. Break down
+  host work by tick, extraction, upload, recording and submission where measured. Count nested
+  scopes once. Keep parallel work on its own clock. Show pending depth and distinguish observed
+  completion cadence from latency. Only report queue delay with matched commit and execution
+  events on comparable clocks. Unknown delay stays unknown.
+- For each clock sweep half-open intervals between sorted endpoints within its measured span.
+  Charge one active system once even for nested passes. Charge concurrent systems once to shared
+  time with participants. A fused forward draw serving ground and plants stays shared. Keep gaps
+  and unknown ownership explicit. Exclusive, shared and unassigned durations partition the span
+  within timestamp precision. Retain WP73's names and inclusive durations for drill-down. Rank
+  exclusive time per clock, showing when shared work prevents a conclusion. Distinguish skipped
+  work from unavailable or invalid timestamps. Never infer endpoints from sums or add clocks.
+  Estimate savings only by comparing matched whole frames in both orders against unchanged repeats,
+  holding the view and quality fixed and checking separate images for changes to the art.
+  For example, in a 10 ms span with sky active in [0,6), a nested sky pass in [1,3) and water in
+  [4,9), show 4 ms sky, 3 ms water, 2 ms shared and 1 ms uncovered. The 2 ms belongs to neither
+  exclusive ranking.
+- Show logical resident bytes at submission for geometry, sampled textures, terrain and instances.
+  Count each live allocation once, including retained levels and mips. Assign terrain-owned buffers
+  and images to terrain with component subtotals. Show cross-owner allocations once as shared.
+  Detail and atlas references cannot multiply texture bytes. Separate active and retiring resources,
+  staging, transfers, render targets, driver totals and process peaks. A cull alone frees nothing.
+- Per view and stage report candidates, rejected and kept by kind in their own units (terrain tiles,
+  plant cells and instances, camera instances, meshlets). Reconcile candidates to rejected plus kept
+  at that stage. Keep transition duplicates, caster draws and secondary views distinct. On Direct
+  show the selections actually made, including CPU tile and plant tests. Mark bypassed GPU lists
+  inapplicable. A missing readback has a reason. Neither state is a measured zero.
+
+**Provider requests before WP85 can start.** These identify missing evidence for the lead to plan
+across modules. They make no change here to the shared frame timing feed or provider interfaces.
+
+| Owner | What the existing observations lack |
+|---|---|
+| Frame runtime (APPLE-TILE timing feed) and CREATOR | PassTiming publishes durations. Preserve validated relative endpoints and system ownership through completion, including fused work and coverage. Expose measured host scopes and pending depth where available. CREATOR projects exclusive, shared and missing costs into the existing profiler rows. |
+| CONTENT-LOOP and COOKED-DRAW | Extend committed mesh and detail accounting to distinct allocations across generations, promoting needed draw-probe texture and instance totals to supported observations. Associate delayed meshlet counts with the actual submission. |
+| TERRAIN and VEGETATION | Identify terrain allocations and tile decisions, and plant cell and instance decisions per view alongside existing foliage and transition totals. |
+| CULLING | Reuse FrameSample camera counts for active and drawn. Supply missing per-kind attribution and distinguish bypass from failed collection. |
+
+Use independent generated content only. Private consumer files, measurements and footage stay outside
+source control and qualification. No frame-rate threshold follows from a contended diagnostic.
 
 **Inspection and identity (WP79–WP80).** T2 already taps submitted output on both targets.
 SCENE-VIEWS supplies clipped secondary colour, coverage, depth and a view record for a consumer.
