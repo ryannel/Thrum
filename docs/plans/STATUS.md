@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 50 modules done · 27 in progress · 2 to come
+22 of 50 modules done · 26 in progress · 2 to come
 
 ### Needs you now
 
@@ -528,7 +528,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47): Not Started · [plan](CLOUDS/PLAN.md)
 - A random draw keyed by seed, tick, entity and stream differs when any one of them does (SIM-2D WP5): Not Started · [plan](SIM-2D/PLAN.md)
 - The frame runtime and the presenter gain no new dependency on the scene renderer (REPO-RULES WP6): Not Started · [plan](REPO-RULES/PLAN.md)
-- A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit (TEST-SUPPORT WP9): Ready for Review · [plan](TEST-SUPPORT/PLAN.md)
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
 - The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4): Not Started · [plan](MESH-SHADING/PLAN.md)
 - A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check (GATE-TIME WP44): Not Started · [plan](GATE-TIME/PLAN.md)
@@ -544,6 +543,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit (TEST-SUPPORT WP9), 13 Dec · [review](../../.orchestrate/evidence/TEST-SUPPORT/WP9-review.md)
 - The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call (SIM-2D WP4), 13 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP4-review.md)
 - A merge's check gives a test the same verdict on a busy Mac and a quiet one: its retry is judged on the processor time the test itself used (GATE-TIME WP43), 13 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP43-review.md)
 - A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget (PLATFORM-RUNTIME-MAC WP12), 13 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md)
@@ -653,7 +653,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | WP6 of 6 · Not Started |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
-| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | WP9 of 9 · Ready for Review |
+| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Done 13 Dec |
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 | Done 24 Nov |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | Waiting: On Dependency, CLOUDS:WP12 |
