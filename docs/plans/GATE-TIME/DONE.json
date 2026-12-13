@@ -1673,8 +1673,8 @@
           "statement": "The serial retry of `./dev check` is judged on the case's own processor time. A fixture that supplies the clock, the exit and the processor time shows: (1) a case that passes after 25 s having used 4 s of processor time passes, with no other run and no busy Mac observed; (2) a case that passes after 12 s having used 11 s of processor time fails as slow, with a busy Mac observed throughout; (3) a case that declares four threads passes having used 39 s and fails having used 41 s; (4) a failed assertion fails whatever the times; (5) a case still running at 30 s is stopped together with a child process it started, neither is alive when the retry returns, and it fails; (6) the retry's report line gives the wall time, the processor time and the bound, and the check's closing lines read them back; (7) a case that finishes its first pass inside ten seconds is neither retried nor measured. Guard: retry tests in xtask whose names contain `processor_time`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/processor_time/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP43/WP43.1-orchestrate-check.log"
         },
         {
           "id": "WP43.2",
