@@ -2789,6 +2789,47 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP49",
+      "name": "A sloping river keeps the trees and banks in its reflection as they leave the screen",
+      "status": "not_started",
+      "depends_on": [
+        "RIVERS:WP16"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. Judge the full moving view at 1\u00d7. The clip sets no wind calibration.",
+      "items": [
+        {
+          "id": "WP49.1",
+          "statement": "With scene mirrors enabled at 192 m reach a visible lone 0.0025-grade Chart wins a slot with and without River registration. The chosen heights follow wet levels after a stage change. Dry and out-of-view reaches win none. Test competing lake and chart coverage across the hysteresis boundary, a grade spanning more than the slot budget and switching among zero, one and two allowed views. Query answers stay fixed across those switches. Guard: graded_mirror CPU cases on small maps in the merge tier.",
+          "check": "cargo nextest run --locked --offline -p thrum-water --lib -E 'test(/graded_mirror/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP49.2",
+          "statement": "The graded bend reflects off-screen scenery with the portable mirror path. Include a mirror-off control, the two wind settings and WP34's joined mouth regression pan. Record: Mac Metal video, replay inputs, submitted frames and cost tripwires under recorded load.",
+          "inspect": "Watch the walking-height pan up and down across the horizon and back at both winds, then the joined mouth. 1. Does this look like a shipped high-end river in motion? 2. Does the identified dark bank and tree group remain recognizable and attached while its source leaves the main frame and reflected footprint stays visible? 3. Does wind break up the image while retaining forest, sky gaps and warm Sun? 4. Are both pans free of dark stripes, double images, abrupt sky substitutions and snaps at handovers? Verify the off-screen interval against source framing and submitted mirror slots.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP49.3",
+          "statement": "The graded bend reflects off-screen scenery with the portable mirror path. Include a mirror-off control, the two wind settings and WP34's joined mouth regression pan. Record: Hardware Chrome WebGPU video, replay inputs, submitted frames and cost tripwires under recorded load.",
+          "inspect": "Watch the walking-height pan up and down across the horizon and back at both winds, then the joined mouth. 1. Does this look like a shipped high-end river in motion? 2. Does the identified dark bank and tree group remain recognizable and attached while its source leaves the main frame and reflected footprint stays visible? 3. Does wind break up the image while retaining forest, sky gaps and warm Sun? 4. Are both pans free of dark stripes, double images, abrupt sky substitutions and snaps at handovers? Verify the off-screen interval against source framing and submitted mirror slots.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP42",
       "name": "The water's window grows and goes full screen with the camera under water or the field overlay on",
       "status": "not_started",

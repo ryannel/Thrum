@@ -70,6 +70,17 @@ checkout, and `main-check gpu-tests` lists each attempt's time and load. Shared 
 `examples/water/tests/support/` may gain what the small world needs; leave the other tests' fixtures as
 they are.
 
+## WP16 A game can register a surveyed river and tell why its flow bands are inactive
+
+After round one, use [one surveyed reach](DESIGN.md#one-surveyed-reach-wp16). Publish the
+runnable recipe with SDK documentation. Hand the same input path to WATERS WP49.
+
+## WP17 River Bend reads as flowing water at walking height with the camera still and through a pan
+
+After WATERS WP49, complete [River Bend in motion](DESIGN.md#river-bend-in-motion-wp17).
+The appearance clip and rejected still are `reels/river-bend.mp4` and `th-live2/00000.png`
+under `/Users/ryannel/Workspace/asset-library/tmp/grove`. Keep both target videos in evidence.
+
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
 Parked until after the forest valley showcase ships; reopen with a fresh approach resuming from

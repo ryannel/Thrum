@@ -743,3 +743,5 @@
   view): 40 pipelines, about 1 s alone, 5.6 s and 6.1 s in busy workspace runs; the eight assertion groups are
   unchanged. **For a planner:** every GPU test binary compiles cold each hourly run; `v1-game`'s cooked Metal
   stage path (`metallib::Preparation`) would remove that wait for all of them.
+
+- 2026-12-13 River Bend, owner playtest “glassy” (valley handoff). “Downstream movement is legible.” “Small ripples keep changing.” “Shallows are more disturbed and pools are calmer.” WP16 addresses the confirmed missing registration and silent inactivity. WP17 judges motion after WATERS WP49.

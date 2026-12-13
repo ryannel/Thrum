@@ -440,6 +440,30 @@ body below; and stable IDs for its segments.
 The river file holds the loss in watts a square metre. It is handed to the map's chart in the units that chart
 documents ([`WATERS` WP9.6](../WATERS/DONE.json)); its meaning is fixed here.
 
+### One surveyed reach (WP16)
+
+The valley's controlled comparison at 7f67d5af3 identified missing registration. With 0.49 m/s
+prescribed current and 0.72 m/s wind, registration changed band evaluation from 0/120 to 120/120.
+That shows the path runs. Direction and quality still need the WP17 videos.
+
+Use the existing public map path for authored data. Show a game replacing the example arrays at
+preparation. Supply the surveyed Bed and a zero-stage Chart with footprint and ends. At bed centres
+in row order give absolute levels in metres, world X/Z velocity in m/s and loss in W/m² (zero for
+the quiet control). Keep dry levels below bed and dry currents and gains zero. Install FlowBands.
+For wet cells use Profile::chop_gains with water depth, speed and Manning roughness, setting band_rms
+from the square roots of FlowBands::variances(). Authored gains can occupy the same two channels.
+Use the identical grids for the first FlowSample in ChartSamples, empty wetting, gauges [0.0] and
+Gauge::Stage fixed at zero. Call Map::add_river before Water::mapped. Keep wind through set_forcing
+and advance water time. The ordinary map validates and owns the rows. No solve or file round trip.
+
+Expose a typed, nonfatal explanation in the SDK beside the water report. Identify the affected
+chart and recovery (register via Map::add_river when missing), including a map with bands and no
+registered reach. Preserve plain Charts for intentional use. Separate registration, enabled bands,
+local wet support and gains before and after the depth limit from clock advancement and whether
+this submission ran the bands. A held clock can still evaluate. A cadence skip can reuse valid
+waves. Use river_of and the map's own gain reads on request, and the existing submission's time
+and evaluation state. No per-frame grid scan, GPU readback, repeated log or extra dispatch.
+
 ### A river answers its source
 
 A river has one **gauge**: the level at its source end. For a river with a source body the gauge is that body's
@@ -581,6 +605,24 @@ of that module.
 
 `c` is the one constant of the look. It starts at 2, between the turbulent energy at a channel's surface (0.65)
 and a bed of cobbles, and is tuned once against R2's inspection, between 1 and 4.
+
+### River Bend in motion (WP17)
+
+Use the survey through WP16. Track the advected ripple crests relative to fixed rocks. Compare
+advancing and held water time with camera, Sun, exposure and foliage held. If breakup boils in
+place, isolate wind from current and check the sign and scale of the two carried samples against
+local velocity. Restore downstream travel through the existing phase offsets and crossfade.
+Retain resolved short slopes in the shallows and the quieter pool through the two depth-dependent
+gains and footprint filtering. Keep wave energy shared with queries. Use the existing two layers
+and fetches. A uniform roughness increase hides both the direction and the bank.
+
+Use the [same replay as WATERS](../WATERS/DESIGN.md#river-bend-mirrors-wp49).
+Judge the first four seconds of the Godot clip for the shifting bright centre between dark
+banks, the Thrum still for the rejected smooth image and Red Dead Redemption 2 for running water.
+The prototype's wind is art-directed. Compare full-speed video at game size on both targets.
+Record revision, preset, resolution, water times, shallow and pool positions, depths, currents,
+gains and downstream screen direction. Compare frame and water pass times with registration
+off/on under the project's tripwires. Counts and pixel changes alone cannot pass the look.
 
 ### Whitewater from the flow
 

@@ -2042,6 +2042,42 @@ of a near object can be wrong by that parallax, and the image's air starts at th
 point, which moves a term of about a ten-thousandth of the body's radiance by a few per cent. Whatever the view leaves out, other water among it, is not
 reflected.
 
+#### River Bend mirrors (WP49)
+
+At 7f67d5af3 the mirror selector deliberately omits Charts both from candidate levels and
+cache membership. A lone sloping Chart therefore returns two empty slots even at 192 m.
+Registration adds flow samples only. Keep the grade. A constant body datum can be far from
+the wet surface, while a tilted camera would break the secondary-view contract.
+
+Use the existing receiver grid and prepared chart tile bounds. Intersect view rays with the
+supported graded sheet, counting only the first visible wet receiver after joins. Group those
+hits by stable horizontal level bands within the existing tolerance, sharing nearby planes
+with other bodies. At grade 0.0025 the rise over 192 m downstream is 0.48 m. One nearby
+plane can cover that difference with depth correction. Longer reaches compete by projected
+coverage with the existing hysteresis. Refresh membership on support, gauge, stage and eye-side
+changes. Reuse tile bounds and scratch lists, avoiding a bed scan per frame. Charge bounded
+tile traversal per grid ray and at most WP36's resolved zero, one or two secondary draws,
+with their existing extents and mip chains. No new view type, GPU readback or query change.
+
+Project from the actual surface height and correct against mirror depth. Keep WP34's coverage
+feather at joins and blend valid nearby samples through plane transitions. Preserve the broad
+dark bank by filtering covered radiance and coverage together as fine slopes spread the image.
+Use local scene and sky for the missing share. Check roughness rejection in both scheduling and
+shading if wind drops the bank. Keep the direct Sun glint and air accounting intact. With no
+mirror budget or outside coverage retain the resolved fallback. No ray capability is required.
+
+Replay the owner's Opening from `/Users/ryannel/Workspace/asset-library/tmp/grove/exhibit/river-bend-81b44f7f60206501e5cc`.
+Use ripples-1.json and ripples-2.json (0.72 and 1.65 m/s) with the same bed, registered flow,
+walking eye, 58° lens, 1280×720, exposure and low Sun. The supplied controls disable scene mirrors.
+Enable them explicitly at 192 m on High and record resolved settings. Keep the matched off arm.
+Use the current checkout through public APIs on Mac and hardware Chrome. The frozen probe is
+historical evidence only. Keep external assets local and replay instructions in evidence.
+Pitch across the horizon and back while water stays visible. Mark a bank and tree group and
+the interval their source exits the main view while their reflected location stays in frame.
+Record slot heights, coverage, frame, selection and mirror costs alongside the controls.
+Judge the moving image before the diagnostics. See [RIVERS](../RIVERS/DESIGN.md#river-bend-in-motion-wp17)
+for the fixed take and references.
+
 #### The graded channel mouth (WP34)
 
 At the 2 m uphill camera the dark band crosses water where a covered planar sample first darkens the

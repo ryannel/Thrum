@@ -750,6 +750,74 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP16",
+      "name": "A game can register a surveyed river and tell why its flow bands are inactive",
+      "status": "not_started",
+      "depends_on": [
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "CONTENT-LOOP:WP12",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8",
+        "GATE-TIME:WP47",
+        "GAME-SDK:WP46"
+      ],
+      "quality_bar": "A game author can run one documented public SDK example with supplied survey data and identify a missing registration from the engine's own report.",
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "A runnable example takes a small surveyed bed, sloping levels and X/Z velocities through Map::add_river and Water::mapped. It shows the two wet probes, their input and depth-limited gains, advancing water times and actual band evaluation. The same scene runs with registration omitted and reports how to correct it. Record: documented command, inputs and both runs on Metal.",
+          "ask": "Can a game reproduce both runs using only public APIs and substitute its own bed, levels and currents without invoking a solver or duplicating the band's spectrum? Trace both probes from the survey through the registered sample to the submitted water report.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.2",
+          "statement": "The public flow diagnostic identifies a current-only Chart with no River, bands installed without a River, a registered reach with bands disabled, zero gains, held time and active flow after resume. Two reaches sharing a frame report missing registration on one even while the other runs. A scheduled skip and a dry probe give no false registration failure. Registration preserves surveyed wet levels and velocities and dry support. A mismatched first sample is refused without changing the map. Guard: surveyed_flow CPU cases on a small map in the merge tier.",
+          "check": "cargo nextest run --locked --offline -p thrum-water --lib -E 'test(/surveyed_flow/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP17",
+      "name": "River Bend reads as flowing water at walking height with the camera still and through a pan",
+      "status": "not_started",
+      "depends_on": [
+        "WATERS:WP49"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. Judge the full moving view at 1\u00d7. The clip sets no wind calibration.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "At the same River Bend, deliver a fixed four-second walking-height take at each wind and a separate horizon pan and return, using the surveyed SDK path and shipping reconstruction. Pair with a held-time control and record downstream direction, shallow and pool probes and mirror selection. Record: Mac Metal video, replay inputs, submitted frames and cost tripwires under recorded load.",
+          "inspect": "Watch the full fixed videos and pans at 1\u00d7 against the Godot opening before reading diagnostics. 1. Would the moving bend pass beside Red Dead Redemption 2's rivers? 2. Can you point downstream from the traveling surface detail alone with the camera still, matching the survey? 3. Do small ripples keep changing without pulsing, skating or freezing? 4. Are shallows visibly busier than calmer pools? 5. Through both winds and the pan do broken dark forest, bright sky gaps and warm Sun reflections stay legible even as trees leave the frame? Fail glassy water, uniform noise or roughness that erases the reflection.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.2",
+          "statement": "At the same River Bend, deliver a fixed four-second walking-height take at each wind and a separate horizon pan and return, using the surveyed SDK path and shipping reconstruction. Pair with a held-time control and record downstream direction, shallow and pool probes and mirror selection. Record: Hardware Chrome WebGPU video, replay inputs, submitted frames and cost tripwires under recorded load.",
+          "inspect": "Watch the full fixed videos and pans at 1\u00d7 against the Godot opening before reading diagnostics. 1. Would the moving bend pass beside Red Dead Redemption 2's rivers? 2. Can you point downstream from the traveling surface detail alone with the camera still, matching the survey? 3. Do small ripples keep changing without pulsing, skating or freezing? 4. Are shallows visibly busier than calmer pools? 5. Through both winds and the pan do broken dark forest, bright sky gaps and warm Sun reflections stay legible even as trees leave the frame? Fail glassy water, uniform noise or roughness that erases the reflection.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
       "status": "parked",

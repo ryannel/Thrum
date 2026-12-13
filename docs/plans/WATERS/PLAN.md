@@ -127,12 +127,8 @@
 
 ## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
 
-Parked until the racer needs exposed Gale. Resume `build/waters-wp33` at `2252dffbd6ff` with its
-saved mixed-map regression and cleanup. WP30.1/.2/.5/.6 retain their passes. WP30.3/.4 remain open.
-[Handoff, ablations and patch](../../../.orchestrate/evidence/WATERS/WP30-handoff.md)
-
-On release, run the [one render-only candidate and its stop rule](DESIGN.md#gale-crests-and-whitewater-wp30).
-WP35 follows the accepted treatment on Apple.
+When the racer needs exposed Gale, resume from the [handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).
+Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) before WP35.
 
 ## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
 
@@ -153,14 +149,18 @@ WP36.3's recordings: WP37 and WP40 are judged beside them.
 Keep `check`'s command line as it is: WP37.1 runs it.
 [Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
 
+## WP49 A sloping river keeps the trees and banks in its reflection as they leave the screen
+
+Compare [River Bend](DESIGN.md#river-bend-mirrors-wp49) against WP36 High using RIVERS WP16.
+Give RIVERS WP17 the replay and off-screen interval.
+
 ## WP42 The water's window grows and goes full screen with the camera under water or the field overlay on
 
-The one bug of the review's round two. [Design](DESIGN.md#the-window-grows-with-the-lens-or-the-overlay-on-wp42)
+[Design](DESIGN.md#the-window-grows-with-the-lens-or-the-overlay-on-wp42)
 
 ## WP43 In rain and over a river, a camera well above the water does none of the underwater lens's work
 
-Take the ceilings from what `RainBands` and `FlowBands` publish; their files are `PUDDLES`' and `RIVERS`'.
-The wake's admission stays for WP37. [Design](DESIGN.md#a-dry-camera-in-rain-and-over-a-river-wp43)
+Leave wake admission to WP37. [Design](DESIGN.md#a-dry-camera-in-rain-and-over-a-river-wp43)
 
 ## WP44 At night the water builds no net of light that nothing shows
 
@@ -182,8 +182,7 @@ Record the gauge heights from main before changing the step.
 
 ## WP48 A craft under way no longer re-labels its wake's windows on the frames that draw it
 
-Record the release-profile labelling time first; write each level's step and lead in the log. No tick's
-thread labels a whole set.
+Measure release-profile labelling first. Log each level’s step and lead.
 [Design](DESIGN.md#labelling-leaves-the-tick-that-uses-it-wp48)
 
 ## WP37 Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record
@@ -203,8 +202,6 @@ After WP36 and WP37 land:
 
 ## WP38 A hull throws spray from its bow and a rooster tail behind it, and what drops in raises a splash
 
-Causes are WP6's body reaction and impulse records. The Thrown water setting is off or on here; WP40 adds
-the budget.
 [Design](DESIGN.md#thrown-water-spray-and-splashes-wp38)
 
 ## WP40 Breaking crests and the breaker on the beach throw spray that the wind carries, drawn as particles in place of the crest spray pass
@@ -224,4 +221,4 @@ WP35.2 takes the low-Sun craft sequence from WP11.7. [Prior Apple views](../../.
 
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
-Parked. For a later revisit, resume at `4643da8d1450` on `build/waters`. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)
+Parked. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)
