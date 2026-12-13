@@ -362,3 +362,84 @@ pub fn small_leaf(dz: Number) -> Piece {
 pub fn across(z: Number) -> (Vector3, Vector3) {
     (v(n(8), Number::ZERO, z), v(n(34), Number::ZERO, z))
 }
+
+// ---------------------------------------------------------------------------
+// WP8.1: routes at rest.
+
+/// Open ground 40 by 32, a wall at x 24 with one doorway from z 14 to 17, a
+/// closed room from x 30 to 38 and z 22 to 30, a crate three quarters of a
+/// unit square and two and a half tall, too narrow to stand on and too high
+/// to step onto, and a post at x 48 whose tiles reach past the ground's
+/// eastern edge, so a goal beyond that edge lies inside the built tiles.
+///
+/// # Panics
+/// Never: the pieces are valid.
+pub fn rest_ground() -> FixedLevel {
+    FixedLevel::assemble(&rest_pieces(None))
+}
+
+/// The rest ground with a pebble a rule puts down at a place: a piece that
+/// closes over the tile it lies in.
+pub fn rest_ground_with_pebble(at: Vector3) -> FixedLevel {
+    FixedLevel::assemble(&rest_pieces(Some(at)))
+}
+
+/// The bounds of the pebble put down at a place.
+pub fn pebble(at: Vector3) -> (Vector3, Vector3) {
+    let half = ratio(1, 8);
+    (
+        v(at.x - half, n(-1), at.z - half),
+        v(at.x + half, ratio(1, 4), at.z + half),
+    )
+}
+
+fn rest_pieces(pebble_at: Option<Vector3>) -> Vec<Piece> {
+    let mut b = PieceBuilder::default();
+    let mut pieces = vec![
+        floor(&mut b, [n(0), n(40)], [n(0), n(32)]),
+        w(&mut b, 24, 0, 25, 14),
+        w(&mut b, 24, 17, 25, 32),
+        wall(&mut b, [n(30), n(38)], [n(22), ratio(45, 2)]),
+        wall(&mut b, [n(30), n(38)], [ratio(59, 2), n(30)]),
+        wall(&mut b, [n(30), ratio(61, 2)], [n(22), n(30)]),
+        wall(&mut b, [ratio(75, 2), n(38)], [n(22), n(30)]),
+        // The crate.
+        solid(
+            &mut b,
+            v(n(8), n(-1), n(20)),
+            v(ratio(35, 4), ratio(5, 2), ratio(83, 4)),
+        ),
+        // The post.
+        solid(
+            &mut b,
+            v(ratio(191, 4), n(-1), n(0)),
+            v(n(48), n(2), ratio(1, 4)),
+        ),
+    ];
+    if let Some(at) = pebble_at {
+        let (min, max) = pebble(at);
+        pieces.push(solid(&mut b, min, max));
+    }
+    pieces
+}
+
+/// Where the rest ground's walker starts.
+pub fn rest_start() -> Vector3 {
+    v(n(4), Number::ZERO, n(6))
+}
+
+/// The goals with no nearest point, each further from the mesh than the
+/// walker's height: in the air above open ground, on top of the crate, and
+/// beyond the ground's eastern edge.
+pub fn off_mesh_goals() -> [(&'static str, Vector3); 3] {
+    [
+        ("air", v(n(8), n(4), n(8))),
+        ("crate", v(ratio(67, 8), ratio(5, 2), ratio(163, 8))),
+        ("beyond-edge", v(n(44), Number::ZERO, n(10))),
+    ]
+}
+
+/// A goal inside the rest ground's closed room.
+pub fn rest_room_goal() -> Vector3 {
+    v(n(34), Number::ZERO, n(26))
+}

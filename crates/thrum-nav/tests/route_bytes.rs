@@ -1,0 +1,277 @@
+//! WP8.2: decoding a nav state refuses a route the engine could not have
+//! made, and no bytes given to the decoder make the route pass panic.
+
+use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use thrum_core::{
+    StableId,
+    profile::{
+        Digest, Number, StateBytes, StateDecode, StateDecodeError, StateEncode, StateReader,
+    },
+};
+use thrum_nav::{
+    NavFilter, NavGate, NavLevel, NavMesh, NavState, Next, NoStore, RouteRequest, TileBuilder,
+};
+use thrum_sim3d::{FixedLevel, Vector3};
+
+use thrum_nav_fixtures::{
+    levels::{n, ratio, v, walker},
+    mover::step_toward,
+    routes::{DOOR, across, gate_rooms, room_gates},
+};
+
+const BUDGET: usize = 1 << 22;
+
+fn encoded(state: &NavState) -> Vec<u8> {
+    let mut bytes = StateBytes::new(BUDGET);
+    bytes.record(|digest: &mut Digest<'_>| state.encode(digest));
+    bytes.into_bytes().expect("the state fits")
+}
+
+fn decode(bytes: &[u8]) -> Result<NavState, StateDecodeError> {
+    let mut reader = StateReader::new(bytes, BUDGET)?;
+    NavState::decode(&mut reader)
+}
+
+/// The bytes of a nav state with no tiles and no gates whose one route
+/// holds a path written by `held`.
+fn one_route(held: impl FnOnce(&mut Digest<'_>)) -> Vec<u8> {
+    let zero = Number::ZERO;
+    let mut bytes = StateBytes::new(BUDGET);
+    bytes.record(|d: &mut Digest<'_>| {
+        0u64.encode(d); // tiles
+        0u64.encode(d); // queue
+        0u64.encode(d); // credit
+        0u32.encode(d); // highest tile generation
+        0u64.encode(d); // gates
+        0u32.encode(d); // highest gate generation
+        1u64.encode(d); // routes
+        7u128.encode(d);
+        [n(4), zero, n(4)].encode(d); // goal
+        ratio(1, 4).encode(d); // arrival
+        ratio(1, 4).encode(d); // tolerance
+        NavFilter::new().encode(d);
+        64u32.encode(d); // search limit
+        false.encode(d); // suspended
+        true.encode(d); // holds a path
+        held(d);
+        0u32.encode(d); // progress
+        0u32.encode(d); // crossings passed
+        3u8.encode(d); // Searching
+        false.encode(d); // no cursor
+        0u128.encode(d);
+    });
+    bytes.into_bytes().expect("the state fits")
+}
+
+/// A held path with the corridor and corners given, complete, with no tile
+/// generations and no crossings.
+fn held(corridor: &[([i32; 2], u16)], corners: &[[Number; 3]]) -> impl FnOnce(&mut Digest<'_>) {
+    move |d: &mut Digest<'_>| {
+        [n(4), Number::ZERO, n(4)].encode(d); // goal
+        (corridor.len() as u64).encode(d);
+        for (tile, poly) in corridor {
+            tile.encode(d);
+            poly.encode(d);
+        }
+        (corners.len() as u64).encode(d);
+        for corner in corners {
+            corner.encode(d);
+        }
+        0u8.encode(d); // Complete
+        0u64.encode(d); // generations
+        0u64.encode(d); // crossings
+        false.encode(d); // no tile has become usable since
+    }
+}
+
+#[test]
+fn a_held_path_with_no_corners_or_an_empty_corridor_is_refused() {
+    let zero = Number::ZERO;
+    let corners = [[n(1), zero, n(1)], [n(4), zero, n(4)]];
+    // The same bytes with a corridor and two corners decode: the layout is right.
+    let good = one_route(held(&[([0, 0], 0)], &corners));
+    let state = decode(&good).expect("a route the engine could have made");
+    assert_eq!(encoded(&state), good);
+    for (what, bytes) in [
+        ("no corners", one_route(held(&[([0, 0], 0)], &[]))),
+        ("one corner", one_route(held(&[([0, 0], 0)], &corners[..1]))),
+        ("an empty corridor", one_route(held(&[], &corners))),
+    ] {
+        let result = catch_unwind(|| decode(&bytes));
+        let result = result.unwrap_or_else(|_| panic!("{what}: the decoder panicked"));
+        assert!(
+            matches!(result, Err(StateDecodeError::Invalid)),
+            "{what}: {:?}",
+            result.map(|_| ())
+        );
+    }
+}
+
+/// The gate level with its door shut, and five routes, one at each next
+/// step: Corner, Nav gate, Arrived, Searching and No way.
+struct Scene {
+    level: FixedLevel,
+    gates: Vec<NavGate>,
+    mesh: NavMesh,
+    places: BTreeMap<StableId, Vector3>,
+}
+
+const CORNER: StableId = StableId(1);
+const GATE: StableId = StableId(2);
+const ARRIVED: StableId = StableId(3);
+const NO_WAY: StableId = StableId(4);
+const SEARCHING: StableId = StableId(5);
+
+fn nav<'a>(level: &'a FixedLevel, gates: &'a [NavGate]) -> NavLevel<'a> {
+    NavLevel::new(level).with_gates(gates)
+}
+
+impl Scene {
+    fn new() -> Self {
+        let level = gate_rooms(true, false);
+        let gates = room_gates();
+        let mut mesh =
+            NavMesh::build_whole(nav(&level, &gates), walker(), &mut TileBuilder::default());
+        mesh.set_gate_open(DOOR, false);
+        let opener = NavFilter::new().opens_gates(n(5));
+        let (west, east) = across(n(6));
+        let mut places = BTreeMap::new();
+        let arrival = ratio(1, 4);
+        places.insert(CORNER, west + v(Number::ZERO, Number::ZERO, n(2)));
+        mesh.set_route(
+            CORNER,
+            RouteRequest::to(east, arrival).with_filter(opener.clone()),
+        );
+        places.insert(GATE, west);
+        mesh.set_route(GATE, RouteRequest::to(east, arrival).with_filter(opener));
+        let home = v(n(10), Number::ZERO, n(30));
+        places.insert(ARRIVED, home);
+        mesh.set_route(ARRIVED, RouteRequest::to(home, arrival));
+        places.insert(NO_WAY, v(n(8), Number::ZERO, n(18)));
+        mesh.set_route(
+            NO_WAY,
+            RouteRequest::to(v(n(34), Number::ZERO, n(18)), arrival),
+        );
+        let mut scene = Self {
+            level,
+            gates,
+            mesh,
+            places,
+        };
+        let done = |scene: &Scene| {
+            matches!(scene.mesh.next_step(CORNER), Some(Next::Corner { .. }))
+                && matches!(scene.mesh.next_step(GATE), Some(Next::Gate { .. }))
+                && scene.mesh.next_step(ARRIVED) == Some(Next::Arrived)
+                && matches!(scene.mesh.next_step(NO_WAY), Some(Next::NoWay { .. }))
+        };
+        let mut ticks = 0;
+        while !done(&scene) {
+            ticks += 1;
+            assert!(ticks < 4_000, "the routes never reached their steps");
+            scene.tick();
+        }
+        scene
+            .places
+            .insert(SEARCHING, v(n(30), Number::ZERO, n(30)));
+        scene.mesh.set_route(
+            SEARCHING,
+            RouteRequest::to(v(n(4), Number::ZERO, n(4)), arrival),
+        );
+        scene
+    }
+
+    /// One route pass, then a move for each character given a corner, but
+    /// the one kept at Corner.
+    fn tick(&mut self) {
+        let places = self.places.clone();
+        self.mesh
+            .route_pass(&|id| places.get(&id).copied(), 10_000, |jobs, run| {
+                jobs.iter_mut().for_each(run);
+            });
+        let agent = walker();
+        for (id, place) in &mut self.places {
+            if *id == CORNER {
+                continue;
+            }
+            if let Some(Next::Corner { at, .. }) = self.mesh.next_step(*id) {
+                *place = step_toward(&self.level, &agent, agent.layers, *place, at, n(1) / n(5));
+            }
+        }
+    }
+}
+
+#[test]
+fn no_bytes_given_to_the_decoder_make_the_route_pass_panic() {
+    let mut scene = Scene::new();
+    let state = scene.mesh.state().clone();
+    let steps: Vec<Option<Next>> = [CORNER, GATE, ARRIVED, SEARCHING, NO_WAY]
+        .iter()
+        .map(|id| scene.mesh.next_step(*id))
+        .collect();
+    assert!(matches!(steps[0], Some(Next::Corner { .. })));
+    assert!(matches!(steps[1], Some(Next::Gate { .. })));
+    assert_eq!(steps[2], Some(Next::Arrived));
+    assert_eq!(steps[3], Some(Next::Searching));
+    assert!(matches!(steps[4], Some(Next::NoWay { .. })));
+    let gate_route = scene.mesh.route(GATE).expect("the route at the gate");
+    assert!(
+        gate_route.corners_left.len() >= 2,
+        "the route at the gate holds no way past it"
+    );
+    let bytes = encoded(&state);
+    let unchanged = decode(&bytes).expect("the unchanged bytes decode");
+    assert_eq!(
+        encoded(&unchanged),
+        bytes,
+        "the unchanged bytes do not round trip"
+    );
+
+    let Scene {
+        level,
+        gates,
+        mesh,
+        places,
+    } = &mut scene;
+    let places = &*places;
+    let (mut refused, mut ran) = (0usize, 0usize);
+    let mut case = |what: &str, bytes: &[u8]| {
+        let outcome = catch_unwind(AssertUnwindSafe(|| match decode(bytes) {
+            Err(_) => false,
+            Ok(state) => {
+                mesh.restore(&state);
+                mesh.ready(nav(level, gates), &NoStore, |jobs, build| {
+                    jobs.iter_mut().for_each(build);
+                });
+                mesh.route_pass(&|id| places.get(&id).copied(), 10_000, |jobs, run| {
+                    jobs.iter_mut().for_each(run);
+                });
+                true
+            }
+        }));
+        match outcome {
+            Ok(true) => ran += 1,
+            Ok(false) => refused += 1,
+            Err(cause) => std::panic::resume_unwind(Box::new(format!("{what}: {cause:?}"))),
+        }
+    };
+    let mut changed = bytes.clone();
+    for i in 0..bytes.len() {
+        for value in [0u8, 255, bytes[i].wrapping_add(1)] {
+            changed[i] = value;
+            case(&format!("byte {i} set to {value}"), &changed);
+        }
+        changed[i] = bytes[i];
+    }
+    for length in 0..bytes.len() {
+        case(&format!("cut to {length} bytes"), &bytes[..length]);
+    }
+    println!(
+        "{} bytes, {} cases: {refused} refused, {ran} decoded and passed",
+        bytes.len(),
+        bytes.len() * 4
+    );
+    assert_eq!(refused + ran, bytes.len() * 4);
+    assert!(ran > 0 && refused > 0);
+}

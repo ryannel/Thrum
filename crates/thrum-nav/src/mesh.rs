@@ -258,6 +258,9 @@ impl NavMesh {
                 slot.status = TileStatus::Usable;
             }
         }
+        if !pending.is_empty() {
+            self.state.tile_grew();
+        }
         pending.len()
     }
 
@@ -271,6 +274,7 @@ impl NavMesh {
         });
         slot.status = TileStatus::Usable;
         self.state.queue.retain(|q| q.coord != coord);
+        self.state.tile_grew();
         self.place(coord, price.identity, tile);
     }
 
@@ -393,6 +397,9 @@ impl NavMesh {
                 slot.status = TileStatus::Usable;
                 report.usable.push(coord);
             }
+        }
+        if !report.usable.is_empty() {
+            self.state.tile_grew();
         }
         let size = self.agent.tile_size();
         let distance = |coord: [i32; 2]| -> Option<Number> {

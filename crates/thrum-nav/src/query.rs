@@ -33,8 +33,9 @@ pub enum PathOutcome {
     /// The search reached its work limit, or the goal is beyond the built
     /// tiles. The path is the best way towards the goal; walk it and ask again.
     Incomplete,
-    /// A finished search found no way. The path leads to the reachable point
-    /// nearest the goal.
+    /// A finished search found no way: the goal cannot be reached, or it has
+    /// no nearest point and lies inside the built tiles, off the mesh. The
+    /// path leads to the reachable point nearest the goal.
     NoWay,
 }
 
@@ -487,12 +488,16 @@ impl NavMesh {
                 }
             }
         }
-        if goal_poly.is_none() {
+        // A goal with no nearest point is never reached. Inside the built
+        // tiles it is off the mesh, and a finished search knows there is no
+        // way to it; only a goal beyond them is waited for.
+        if beyond {
             outcome = PathOutcome::Incomplete;
         }
-        if beyond {
-            // The goal lies beyond the built tiles: end on the polygon whose
-            // own closest point to the goal is nearest, the built frontier.
+        if goal_poly.is_none() {
+            // End on the polygon whose own closest point to the goal is
+            // nearest: the built frontier for a goal beyond the built tiles,
+            // and the reachable point nearest a goal off the mesh.
             let mut nearest: Option<(Number, usize)> = None;
             for (index, node) in nodes.iter().enumerate() {
                 let points = self.polygon(node.poly).unwrap_or_default();

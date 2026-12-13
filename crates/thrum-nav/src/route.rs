@@ -98,7 +98,9 @@ pub enum Next {
     /// Waiting for a search or for a tile. No corner this tick.
     Searching,
     /// A finished search found the goal cannot be reached under the filter,
-    /// and the character stands at the reachable point nearest it.
+    /// or the route is at rest short of a goal inside the built tiles. The
+    /// character stands at the reachable point nearest the goal that its
+    /// searches found.
     NoWay {
         /// That point.
         nearest: Vector3,
@@ -129,6 +131,9 @@ pub(crate) struct Held {
     outcome: PathOutcome,
     generations: Vec<([i32; 2], u32)>,
     crossings: Vec<Crossing>,
+    /// Whether a tile has become usable since the search that found the
+    /// path, which may give an incomplete path's search another answer.
+    grown: bool,
 }
 
 impl Held {
@@ -158,6 +163,7 @@ impl Held {
             outcome: path.outcome,
             generations: path.generations,
             crossings,
+            grown: false,
         }
     }
 }
@@ -284,6 +290,20 @@ fn entry(
         t1 = t1.min(s1);
     }
     (t0 <= t1).then_some(t0)
+}
+
+impl crate::NavState {
+    /// A tile has become usable, new or rebuilt: every incomplete held path
+    /// may now be searched again (mechanism 11's route at rest).
+    pub(crate) fn tile_grew(&mut self) {
+        for route in self.routes.values_mut() {
+            if let Some(held) = &mut route.held
+                && held.outcome == PathOutcome::Incomplete
+            {
+                held.grown = true;
+            }
+        }
+    }
 }
 
 impl NavMesh {
@@ -688,18 +708,34 @@ impl NavMesh {
                 .corners
                 .last()
                 .is_some_and(|end| flat(*end, request.goal) > request.arrival);
-        // A finished search that found no way keeps its answer while the
-        // goal stays within the tolerance of the goal it searched for:
-        // the goal is still in ground the character cannot reach.
-        let no_way_held = held.outcome == PathOutcome::NoWay && !moved;
+        // A route at rest asks for no search (mechanism 11): a search is a
+        // function of its start, its goal, its filter and the mesh, so one
+        // asked again from where the held path's search began, for a goal
+        // within the tolerance, gives the answer the route holds. An
+        // incomplete path rests only while no tile has become usable since
+        // its search, as a new tile may take it further; a complete path is
+        // searched again for no new tile. A finished search that found no way
+        // keeps its answer while the goal stays within the tolerance,
+        // wherever the character stands: the goal is still in ground it
+        // cannot reach. A stale path is not at rest, through `wants` above.
+        let began_here =
+            || held.corners.first().copied() == self.nearest_point(at).map(|point| point.at);
+        let rests = || {
+            !moved
+                && match held.outcome {
+                    PathOutcome::NoWay => true,
+                    PathOutcome::Incomplete => !held.grown && began_here(),
+                    PathOutcome::Complete => began_here(),
+                }
+        };
         if end_misses_goal
-            && !no_way_held
             && progress >= last
             && direct.is_none()
             && held
                 .corners
                 .last()
                 .is_none_or(|end| self.straight_to_goal(*end, request).is_none())
+            && !rests()
         {
             wants = true;
         }
@@ -782,11 +818,11 @@ impl NavMesh {
                 Ahead::Corner(_) => {
                     if let Some(goal) = direct {
                         // The goal's nearest point, reached in a straight
-                        // walk. Standing there and still not arrived (a goal
-                        // off the mesh or above it) asks for the goal's own
-                        // path.
+                        // walk. Standing there is arriving, as it is at the
+                        // end of the goal's own path, which a search would
+                        // give from here and need not be asked for.
                         return if flat(at, goal) <= request.arrival {
-                            (Next::Searching, progress, passed, true)
+                            (Next::Arrived, progress, passed, wants)
                         } else {
                             (
                                 Next::Corner {
@@ -815,9 +851,7 @@ impl NavMesh {
                         // has not arrived at the goal as it is now, and a
                         // finished search has not been asked about it, so it
                         // asks for the goal's own path.
-                        _ if goal_moved && !no_way_held => {
-                            (Next::Searching, progress, passed, true)
-                        }
+                        _ if goal_moved && !rests() => (Next::Searching, progress, passed, true),
                         PathOutcome::Complete => {
                             // The goal's own path: its last corner is the
                             // goal's nearest point, the goal itself when the
@@ -835,6 +869,20 @@ impl NavMesh {
                                     wants,
                                 )
                             }
+                        }
+                        // At rest at the end of an incomplete path: waiting
+                        // for a tile when the goal lies beyond the built
+                        // tiles, and otherwise as near as the searches go.
+                        PathOutcome::Incomplete if rests() => {
+                            let tile = self.agent.tile_of(request.goal.x, request.goal.z);
+                            let beyond = self.loaded(tile).is_none()
+                                && self.nearest_point(request.goal).is_none();
+                            let next = if beyond {
+                                Next::Searching
+                            } else {
+                                Next::NoWay { nearest: point }
+                            };
+                            (next, progress, passed, wants)
                         }
                         PathOutcome::Incomplete => (Next::Searching, progress, passed, true),
                         PathOutcome::NoWay => {
@@ -954,6 +1002,7 @@ impl StateEncode for Held {
             crossing.index.encode(digest);
             crossing.entry.encode(digest);
         }
+        self.grown.encode(digest);
     }
 
     fn is_finite(&self) -> bool {
@@ -974,10 +1023,19 @@ impl StateDecode for Held {
                 poly: u16::decode(reader)?,
             });
         }
+        // The search always holds the start's polygon and the funnel always
+        // gives the start and the end, so a path with an empty corridor or
+        // fewer than two corners is not one the engine could have made.
+        if corridor.is_empty() {
+            return Err(StateDecodeError::Invalid);
+        }
         let count = decode_count(reader, size_of::<Vector3>())?;
         let mut corners = Vec::with_capacity(count);
         for _ in 0..count {
             corners.push(decode_vector(reader)?);
+        }
+        if corners.len() < 2 {
+            return Err(StateDecodeError::Invalid);
         }
         let outcome = match u8::decode(reader)? {
             0 => PathOutcome::Complete,
@@ -1000,11 +1058,12 @@ impl StateDecode for Held {
                 index: u32::decode(reader)?,
                 entry: u32::decode(reader)?,
             };
-            if crossing.index as usize >= corners.len().max(1) {
+            if crossing.index as usize >= corners.len() {
                 return Err(StateDecodeError::Invalid);
             }
             crossings.push(crossing);
         }
+        let grown = bool::decode(reader)?;
         Ok(Self {
             goal,
             corridor,
@@ -1012,6 +1071,7 @@ impl StateDecode for Held {
             outcome,
             generations,
             crossings,
+            grown,
         })
     }
 }
