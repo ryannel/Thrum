@@ -244,7 +244,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.3",
@@ -253,7 +255,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
