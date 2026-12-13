@@ -298,9 +298,12 @@ fn preset_change_keeps_query_answers_and_wake() {
     use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
     const STEP: Duration = Duration::from_nanos(16_666_667);
     const SPEED: f64 = 12.0;
-    const LOW_AT: u64 = 48;
-    const ULTRA_AT: u64 = 96;
-    const CHECKPOINTS: [u64; 3] = [LOW_AT + 8, ULTRA_AT + 8, 140];
+    // At 12 m/s the craft has crossed the furthest query point (6 m astern)
+    // after 30 ticks. Sample on the first compatible frame after each change,
+    // before a new wake could reach that point, then again after 16 ticks.
+    const LOW_AT: u64 = 32;
+    const ULTRA_AT: u64 = 48;
+    const CHECKPOINTS: [u64; 3] = [LOW_AT + 1, ULTRA_AT + 1, ULTRA_AT + 16];
 
     let Some(gpu) = thrum_test_support::gpu("water preset change", Some(wgpu::Backend::Metal)) else {
         return;
