@@ -520,7 +520,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27): Not Started · [plan](APPLE-PRESENTATION/PLAN.md)
 - A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed (ATMOSPHERE WP23): Not Started · [plan](ATMOSPHERE/PLAN.md)
-- The scheduled exact-image test gives the same verdict under load (BASELINE-GUARD WP7): Not Started · [plan](BASELINE-GUARD/PLAN.md)
+- The scheduled exact-image test gives the same verdict under load (BASELINE-GUARD WP7): Ready for Review · [plan](BASELINE-GUARD/PLAN.md)
 - A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12): In Progress · [plan](CONTENT-LOOP/PLAN.md) · [latest review](../../.orchestrate/evidence/CONTENT-LOOP/WP12-review.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47): Ready for Review · [plan](CLOUDS/PLAN.md)
@@ -535,7 +535,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A forest view that has not changed costs no work for each plant (VEGETATION WP5): Not Started · [plan](VEGETATION/PLAN.md)
 - A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused (NAVIGATION WP8): In Progress · [plan](NAVIGATION/PLAN.md) · [latest review](../../.orchestrate/evidence/NAVIGATION/WP8-review.md)
 - NPC WP4 Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did: Blocked: Needs Context: WP4.8 line 4: spots still stand idle for 27–65 s while distant deer seek a drink, and the longest waits are 2.5–4 minutes. A measurable bar from the planner, or a change to how the next drinker is chosen or where the herd grazes, is needed beyond tuning. The lead finds the missing fact, or asks you for it
-- A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame (ANIMATION WP11): Not Started · [plan](ANIMATION/PLAN.md)
+- A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame (ANIMATION WP11): In Progress · [plan](ANIMATION/PLAN.md)
 - A fountain throws lit drops and mist that arc, drift with the wind and fall back, on the Mac and in Chrome, and the picture holds still when time is held (PARTICLES WP1): Not Started · [plan](PARTICLES/PLAN.md)
 
 ### Recently done
@@ -619,7 +619,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - See an articulated animal walk in a lit clearing (FAUNA WP1), 7 Dec · review `.orchestrate/evidence/FAUNA/WP1-review.md` (cleared)
 - The match service and its hosts run in a Linux container from one recipe, and a Linux host steps the same crowd as the Mac and Chrome players joined to it (MATCH-HOSTING WP2), 7 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP2-review.md` (cleared)
 - Two foreground puddles keep their mirror views when a wall hides a larger lake (PUDDLES WP9), 6 Dec · review `.orchestrate/evidence/PUDDLES/WP9-review.md` (cleared)
-- A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7), 6 Dec · review `.orchestrate/evidence/PUDDLES/WP7-review.md` (cleared)
 
 ## All modules
 
@@ -633,7 +632,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Done 9 Dec |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP27 of 32 · Not Started |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19 | WP23 of 22 · Not Started |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | WP7 of 7 · Not Started |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | WP7 of 7 · Ready for Review |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3; APPLE-TILE WP3 and CULLING WP3 for its WP9; SHOWCASE WP8 and WP17 and SIM-3D WP3 for route streaming in WP10 | WP12 of 22 · In Progress |
@@ -673,5 +672,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP8 of 10 · In Progress |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP4 of 12 · Blocked: Needs Context |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP11 of 11 · Not Started |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start | WP11 of 11 · In Progress |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Not Started |
