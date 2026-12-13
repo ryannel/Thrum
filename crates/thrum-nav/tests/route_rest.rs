@@ -435,7 +435,7 @@ fn dropping_a_usable_tile_elsewhere_wakes_only_the_incomplete_route() {
     let distant_tile = tile_of(distant);
     for (limit, outcome, extra_searches) in [
         (1, PathOutcome::Incomplete, 1),
-        (UNREACHED as u32, PathOutcome::NoWay, 0),
+        (u32::try_from(UNREACHED).unwrap(), PathOutcome::NoWay, 0),
     ] {
         let mut world = World::on_demand(n(26));
         let interests = world.interests.as_mut().unwrap();
