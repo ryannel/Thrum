@@ -205,7 +205,7 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
     let b = sum[1] / lit;
     let scale = 2.0 * light_cache.params.x;
     return CloudLightCacheSample(vec2(a.x, b.x * LIGHT_CACHE_SEGMENT), vec2(a.y, a.w),
-        vec3(b.y, b.z * scale, b.w * scale), a.z, covered * light_cache.params.z);
+        vec3(b.y, b.z * scale, b.w * scale), a.z, covered);
 }
 
 // The daylight source's local light from the cache: one Sun-path read where
@@ -215,19 +215,34 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
 fn cloud_daylight_cached(world: vec3<f32>, cache: CloudLightCacheSample, distance: f32,
                          transmission: f32, shared_sun: f32) -> CloudDaylightLight {
     let local = cloud_daylight_local(distance, transmission) * cache.weight;
+    let confidence = light_cache.params.z;
     if shared_sun >= 0.0 {
-        return CloudDaylightLight(shared_sun, local, cache.probes);
+        return CloudDaylightLight(shared_sun, local * confidence, cache.probes);
     }
-    let endpoint = world + mapping.path_border.xyz * (local * cache.day.y);
-    return CloudDaylightLight(local * cache.day.x + cloud_sun_depths(endpoint, endpoint.y).x,
-        local, cache.probes);
+    let path = mapping.path_border.xyz;
+    let segment = local * confidence;
+    let endpoint = world + path * (segment * cache.day.y);
+    // When the cache ages faster than it can be filled, measure the
+    // neighbourhood on the same Sun path. The path supplies depth at
+    // both ends of a sky probe. Compare its mean density to the current
+    // eroded view sample just as for the cached side neighbours.
+    let reach = (1.0 - confidence) * min(560.0, max(0.0, cloud.heights.y - endpoint.y) / path.y);
+    let depths = cloud_sun_depths(endpoint, endpoint.y + reach * path.y);
+    var probes = cache.probes;
+    if reach > 0.0 {
+        let mean = max(0.0, depths.x - depths.z) / reach;
+        let near = min(72.0, reach);
+        let escape = cloud_sky_open(vec3(mean, near * mean, (reach - near) * mean));
+        probes = mix(vec3(escape, mean, mean), probes, confidence);
+    }
+    return CloudDaylightLight(segment * cache.day.x + depths.x, local, probes);
 }
 
 // The low-Sun path from the cache: its front over the chord the view weight
 // keeps, then one read of the Sun path, offset by the cached key-plane filter.
 fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLightCacheSample,
                            distance: f32, twilight: f32, refine: f32) -> vec2<f32> {
-    let local = cloud_valley_low_local(distance, refine) * cache.weight;
+    let local = cloud_valley_low_local(distance, refine) * cache.weight * light_cache.params.z;
     let reach = local * cloud_valley_low_reach(point, twilight);
     let tail = cloud_sun_depths(world + mapping.path_border.xyz * reach, world.y);
     let toward = local * cache.low.x + max(0.0, tail.x + twilight * refine * cache.low.y * light_cache.params.z);
@@ -236,7 +251,7 @@ fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLight
 
 fn cloud_valley_low_cached_light(cache: CloudLightCacheSample, distance: f32,
                                  transmission: f32) -> CloudLowLight {
-    let weight = cloud_valley_low_relief(distance, transmission) * cache.weight;
+    let weight = cloud_valley_low_relief(distance, transmission) * cache.weight * light_cache.params.z;
     return CloudLowLight(weight, cache.probes, cache.sky_far);
 }
 
