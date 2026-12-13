@@ -239,7 +239,7 @@
         },
         {
           "id": "WP4.2",
-          "statement": "Read back distinct labelled layer values and the lit result for equal-roughness placements sharing a local key in Direct and indirect. Reverse order, cull the first, edit one layer, discard, submit and reuse its slot. Check the intended key, weight, colour, oriented normal and roughness against fixture values within format precision, missing key fallback, unchanged neighbour, legacy hook and failed reload.",
+          "statement": "In Direct and indirect, check equal-roughness placements sharing a local key through order reversal, culling the first, a layer edit, discard, submission and slot reuse. Match the labelled key, weight, colour, oriented normal and roughness to the fixture within format precision. Check missing key fallback, unchanged neighbour, legacy hook and failed reload. On each path, override colour alone, roughness alone and shading normal alone on a mixed placement. Each lit readback must match the independent C08 reference within format precision and differ from the lit default blend beyond that tolerance.",
           "check": "python3 scripts/surface_draw.py samples mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -248,7 +248,7 @@
         },
         {
           "id": "WP4.3",
-          "statement": "Read back distinct labelled layer values and the lit result for equal-roughness placements sharing a local key in Direct and indirect. Reverse order, cull the first, edit one layer, discard, submit and reuse its slot. Check the intended key, weight, colour, oriented normal and roughness against fixture values within format precision, missing key fallback, unchanged neighbour, legacy hook and failed reload.",
+          "statement": "In Direct and indirect, check equal-roughness placements sharing a local key through order reversal, culling the first, a layer edit, discard, submission and slot reuse. Match the labelled key, weight, colour, oriented normal and roughness to the fixture within format precision. Check missing key fallback, unchanged neighbour, legacy hook and failed reload. On each path, override colour alone, roughness alone and shading normal alone on a mixed placement. Each lit readback must match the independent C08 reference within format precision and differ from the lit default blend beyond that tolerance.",
           "check": "python3 scripts/surface_draw.py samples web",
           "target": "chrome-webgpu",
           "builder_result": "open",

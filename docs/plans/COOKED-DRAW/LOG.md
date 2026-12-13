@@ -117,3 +117,7 @@
 
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP4 A shader samples the layers of the surface being drawn.
+
+- 2026-12-14 Design review Must Fix 1. WP4.2 and WP4.3 now isolate colour, roughness and
+  shading normal on both draw paths. Each lit pixel must match the independent C08 result
+  and differ from the default blend, so a colour change cannot hide lost relief.

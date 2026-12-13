@@ -447,3 +447,11 @@ before divergence. Supply the following version-one WGSL interface through GAME-
   hook. Use explicit gradients even inside a keyed branch. Count field reads separately.
   Verify the 16 sampled-texture limit with Ground weather, unchanged neutral path and zero
   added reads for depth and casters. Test against the existing WP3 promotion boundary.
+
+On Mac and hardware Chrome, test the handoff to C08 in Direct and indirect on a mixed
+placement with neutral weather. Hold the view and geometry fixed. Have `terrain_surface`
+replace one field at a time, keeping the other two at the default blend. Use a colour
+shift, a roughness change at a specular highlight and a keyed layer's tilted normal under
+grazing light. For each case, light the expected material through C08 independently of the
+hook, at the same point under the same light. The lit pixel must match that reference
+within format precision and differ from the default blend beyond that tolerance.
