@@ -1605,7 +1605,7 @@
     {
       "id": "WP37",
       "name": "A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As trustworthy as a red build on a well-run main branch: a failure names a fault someone can fix, and a busy machine is reported as a busy machine.",
       "items": [
         {
