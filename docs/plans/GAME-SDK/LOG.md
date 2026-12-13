@@ -1714,14 +1714,9 @@
 - 2026-12-10 Plan file trimmed to the present. Moved here from WP10's note: Delete `scripts/check_starter_browser.mjs`, `scripts/check_starter_live_reload.py` (and their `.config/device-test-paths.tsv` rows), `scripts/check_sdk_fixture_arguments.py` and uncalled `GAME-SDK` record scripts while preserving other modules' `.config/shape-baseline.json` `script-caller` entries; name any remaining `thrum_app::sky` or `./dev scene` engine-proof callers in `LOG.md`.
 - 2026-12-13 WP45 added before WP4, at the lead's task: PLATFORM-RUNTIME-MAC WP9 is Blocked because `thrum run` rebuilds `proc-macro2` and what is built on it on every run (the rules check's `cargo rustdoc` step sets `RUSTC_BOOTSTRAP` in the game's shared target folder). The measurement is in WP9's [handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md); the rule is in [the design](DESIGN.md#a-repeat-run-builds-on-the-last-one-wp45). WP9 lists `GAME-SDK:WP45` in `depends_on`.
 - 2026-12-13 Plan file trimmed to the present: WP43, WP42 and WP18 are Done, so their builder notes moved here. WP43: In `crates/thrum/src/game/multiplayer/tests/dev_authority.rs` the `play`-only assertion expects 4 where `Feel.speed`'s default is 2; correct the test, not `panel_edit_from_screen`. WP42: Gate `sound/output/store.rs` and its caller `verify_music` to the targets `crates/thrum/Cargo.toml` gives `thrum-asset`; don't widen the dependency table. WP18: Enable `sound` by default while keeping `Audio`, `Sound`, `Music` and `TestScreen` without it; use test module `sound_mix` (`SPLIT-SCREEN` WP3 reserves `local_audio`); run Mac/Chrome (`WP18.3`, `chrome` lock) and simulator (`WP18.4`, `simulator` lock) sound-output checks separately.
-- 2026-12-13 Built `WP45`: a repeat `thrum check`, `run` or `serve` of an unchanged game compiles nothing. The rules
-  check's rustdoc step gets `RUSTC_BOOTSTRAP` through a stand-in rustdoc (`support/rules-rustdoc.rs`) instead of Cargo's
-  environment, and leaves the `doc/<crate>/index.html` Cargo's record of the doc unit looks for (stable Cargo has no
-  JSON output, so without it the game was documented again every run). A web game's host probe works in
-  `<target>/rules-web-probe`, so `THRUM_WEB_RULES_PROBE` never meets the shared build. A bin-only game's probe uses a
-  stable cfg marker, and its library sits by the game's Cargo output with a staleness check. The rules crate's files
-  are rewritten only when they change. Verified on mac-metal at `b1a205985` by `scripts/sdk_repeat_run.py` (WP45.1):
-  every second run of check and run in all four templates, serve in multiplayer and `run --web` in 2d reported 0 units
-  compiled (2.0–5.1 s), the multiplayer root inspection ran in both runs, and the root-name refusal kept its file, line
-  and words. Before: the multiplayer game's repeat check took 121.7 s. Verified by hand, not in the check: a bin-only
-  game repeats fresh and recovers from a deleted probe library. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
+- 2026-12-13 Built `WP45`: a repeat `thrum check`, `run` or `serve` of an unchanged game compiles nothing. Rustdoc gets
+  `RUSTC_BOOTSTRAP` through a stand-in rustdoc, not Cargo's environment, and keeps the HTML index Cargo's doc record
+  needs; the web probe has its own target folder; a bin-only probe uses a stable marker; the rules crate is rewritten
+  only when it changes. Verified on mac-metal at `b1a205985` (WP45.1, `scripts/sdk_repeat_run.py`): every second run
+  compiled 0 units (2.0–5.1 s, was 121.7 s for multiplayer check) and the root-name refusal is unchanged. By hand
+  only: a bin-only game repeats fresh. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
