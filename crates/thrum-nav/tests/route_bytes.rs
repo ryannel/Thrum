@@ -379,16 +379,16 @@ fn restored_crossings_must_name_a_segment_and_a_corridor_transition() {
     assert_eq!(path.crossings.len(), 1);
     let crossing = &path.crossings[0];
     assert!(crossing.in_corners);
-    let gate = Some(Next::Gate {
+    let gate = Next::Gate {
         gate: DOOR,
         stop: crossing.stop,
-    });
-    assert_eq!(scene.mesh.next_step(GATE), gate);
+    };
+    assert_eq!(scene.mesh.next_step(GATE), Some(gate));
 
     let bytes = encoded(scene.mesh.state());
     // After the crossing come mesh_changed, progress, passed, Next::Gate and the cursor.
     let mut step = StateBytes::new(BUDGET);
-    step.record(|d| gate.unwrap().encode(d));
+    step.record(|d| gate.encode(d));
     let passed = bytes.len() - (4 + step.into_bytes().unwrap().len() + 1 + 16);
     let entry = passed - 4 - 1 - 4;
     let index = entry - 4;
@@ -421,11 +421,11 @@ fn restored_crossings_must_name_a_segment_and_a_corridor_transition() {
     scene
         .mesh
         .ready(nav(&scene.level, &scene.gates), &NoStore, |jobs, build| {
-            jobs.iter_mut().for_each(build)
+            jobs.iter_mut().for_each(build);
         });
     for _ in 0..3 {
         scene.tick();
-        assert_eq!(scene.mesh.next_step(GATE), gate);
+        assert_eq!(scene.mesh.next_step(GATE), Some(gate));
     }
     scene.mesh.set_gate_open(DOOR, true);
     scene.tick();
