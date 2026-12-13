@@ -721,7 +721,33 @@
         "task": "The workspace-tests main check is intermittent on test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict, which ",
         "at": "2026-12-13T17:43:07Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "3d490cbcb464395146dc1826671aeffdb6601366",
+        "checked": "3d490cbcb464395146dc1826671aeffdb6601366",
+        "at": "2026-12-13T18:52:06Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 99632,
+          "cached": 3770240,
+          "output": 9940,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 99632,
+          "cached": 3770240,
+          "output": 9940,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
