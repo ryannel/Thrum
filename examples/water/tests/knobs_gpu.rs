@@ -15,27 +15,44 @@ fn display_cadence_preserves_all_body_answers(gpu: &thrum_test_support::Gpu) {
     use thrum_render::runtime::FrameWorld;
     use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
 
-    let spectrum = thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("example spectrum");
+    let spectrum =
+        thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("example spectrum");
     assert!(spectrum.cascades[2].variance() > 0.0);
     let view = camera([0.0, 8.0, 0.0], [0.0, 0.0, 20.0], 0.7, 1.0 / 1024.0);
     let sample = |cutoff, cadence| {
         let mut profile = water_scene::profile(&spectrum);
         profile.smallest_force_wavelength_m = cutoff;
-        profile.query = Some(QueryLimits { points: 2, max_age: 4 });
+        profile.query = Some(QueryLimits {
+            points: 2,
+            max_age: 4,
+        });
         profile.optics = Some(thrum_water::Optics::default());
         profile.underwater = true;
         profile.caustics = true;
         profile.shafts = true;
-        let mut water = water_with_spectrum(Some((-80.0, [-2.0, -2.0], 4.0)), profile, spectrum.clone());
+        let mut water =
+            water_with_spectrum(Some((-80.0, [-2.0, -2.0], 4.0)), profile, spectrum.clone());
         water.enable_foam([8.0, 0.0]).expect("mapped foam");
-        let mut rig = Rig::with_scene(support::device(&gpu.fresh_adapter()), &view, sun(2.0, 0.0), &[], None, EXTENT,
-            |scene| scene.sun_path = water.sun_path_provider());
+        let mut rig = Rig::with_scene(
+            support::device(&gpu.fresh_adapter()),
+            &view,
+            sun(2.0, 0.0),
+            &[],
+            None,
+            EXTENT,
+            |scene| scene.sun_path = water.sun_path_provider(),
+        );
         let step = Duration::from_secs_f64(1.0 / 60.0);
         *rig.host.world_mut() = StillWorld::with_tick_duration(step).expect("world clock");
         let report = water.report();
         let mailbox = water.query_mailbox().expect("body query enabled");
-        rig.host.set_scene_contribution(Box::new(water)).expect("prepared water");
-        let pipelines = rig.host.pipeline_creation_count().expect("creation counters");
+        rig.host
+            .set_scene_contribution(Box::new(water))
+            .expect("prepared water");
+        let pipelines = rig
+            .host
+            .pipeline_creation_count()
+            .expect("creation counters");
         let settings = [
             ("water.field_cache_levels", EffectHistory),
             ("water.foam_level_size", EffectHistory),
@@ -54,50 +71,95 @@ fn display_cadence_preserves_all_body_answers(gpu: &thrum_test_support::Gpu) {
             ("water.shaft_resolution_divisor", NoHistory),
         ];
         for (name, invalidation) in settings {
-            let knob = rig.host.quality_knobs().into_iter().find(|knob| knob.name == name).expect(name);
+            let knob = rig
+                .host
+                .quality_knobs()
+                .into_iter()
+                .find(|knob| knob.name == name)
+                .expect(name);
             assert_eq!(knob.invalidation, invalidation, "{name}");
-            let value = if cadence == 1 { *knob.range.end() } else { *knob.range.start() };
+            let value = if cadence == 1 {
+                *knob.range.end()
+            } else {
+                *knob.range.start()
+            };
             rig.host.set_quality_knob(name, value).expect(name);
         }
         for name in ["water.visual_cascade_cadence", "water.field_cache_cadence"] {
-            let knob = rig.host.quality_knobs().into_iter().find(|knob| knob.name == name).expect("listed knob");
+            let knob = rig
+                .host
+                .quality_knobs()
+                .into_iter()
+                .find(|knob| knob.name == name)
+                .expect("listed knob");
             assert_eq!(knob.range, 1..=2);
             assert_eq!(knob.invalidation, EffectHistory);
-            rig.host.set_quality_knob(name, cadence).expect("stage cadence");
+            rig.host
+                .set_quality_knob(name, cadence)
+                .expect("stage cadence");
         }
         let mesh = "water.surface_mesh_density";
-        let knob = rig.host.quality_knobs().into_iter().find(|knob| knob.name == mesh).expect("listed mesh density");
+        let knob = rig
+            .host
+            .quality_knobs()
+            .into_iter()
+            .find(|knob| knob.name == mesh)
+            .expect("listed mesh density");
         assert_eq!(knob.range, 1..=2);
         assert_eq!(knob.invalidation, EffectHistory);
-        rig.host.set_quality_knob(mesh, 3 - cadence).expect("stage mesh density");
+        rig.host
+            .set_quality_knob(mesh, 3 - cadence)
+            .expect("stage mesh density");
         for _ in 0..4 {
             rig.frame();
         }
         let committed = rig.host.quality_knobs();
         for (name, _) in settings {
             let knob = committed.iter().find(|knob| knob.name == name).expect(name);
-            let value = if cadence == 1 { *knob.range.end() } else { *knob.range.start() };
+            let value = if cadence == 1 {
+                *knob.range.end()
+            } else {
+                *knob.range.start()
+            };
             assert_eq!(knob.value, value, "{name}");
         }
         let report = report.lock().expect("submitted work");
-        assert_eq!(report.submitted_wind_bands, Some([true, true, cutoff.is_none() || cadence == 1]));
+        assert_eq!(
+            report.submitted_wind_bands,
+            Some([true, true, cutoff.is_none() || cadence == 1])
+        );
         assert_eq!(report.submitted_long_cache, Some(cadence == 1));
         let triangles = report.submitted_surface_indices.expect("submitted mesh") / 3;
         assert_eq!(rig.host.pipeline_creation_count(), Some(pipelines));
         drop(report);
 
         let endpoint = <StillWorld as FrameWorld>::source(rig.host.world());
-        let use_endpoint = thrum_render::extract::SourceTick { tick: endpoint.tick + 1, ..endpoint };
-        mailbox.post(endpoint, vec![BodyQuery {
-            id: 1,
-            generation: 1,
-            points: [0.0, 0.2].map(|radius| QueryPoint {
-                position: [2.75, 3.25], radius, use_tick: use_endpoint.tick,
-            }).to_vec(),
-        }]);
+        let use_endpoint = thrum_render::extract::SourceTick {
+            tick: endpoint.tick + 1,
+            ..endpoint
+        };
+        mailbox.post(
+            endpoint,
+            vec![BodyQuery {
+                id: 1,
+                generation: 1,
+                points: [0.0, 0.2]
+                    .map(|radius| QueryPoint {
+                        position: [2.75, 3.25],
+                        radius,
+                        use_tick: use_endpoint.tick,
+                    })
+                    .to_vec(),
+            }],
+        );
         rig.host.ask_tick_stage().expect("submit body query");
-        rig.device.poll(wgpu::PollType::wait_indefinitely()).expect("query completion");
-        let batch = mailbox.drain(use_endpoint, step).pop().expect("query answer");
+        rig.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("query completion");
+        let batch = mailbox
+            .drain(use_endpoint, step)
+            .pop()
+            .expect("query answer");
         assert_eq!(batch.points.len(), 2);
         (batch.points, triangles)
     };
