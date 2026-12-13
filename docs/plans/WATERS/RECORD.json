@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/WATERS/design-review.md",
-    "commit": "d4e7e2b46340d61b5433f11d19c817996556e962",
-    "hash": "a12b0d5cc31e7af5acc8b70fcc9f935bb6c26ec3dda07c295c0d2ac42149c182",
+    "commit": "8124856ed45e4d302de8e2c1d6c083ba5bb1bba9",
+    "hash": "a3d5cf711a7a0c48a8808679b57f8f25a95b5adcb5600972ebdf7e2abcfba1e0",
     "by": "review",
-    "host": "antigravity",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 412834,
-      "output": 10440,
+      "input": 41396,
+      "cached": 369664,
+      "output": 2530,
       "turns": 1
     },
-    "at": "2026-12-13T11:48:42Z",
-    "items_owed": [
-      "WP49"
-    ]
+    "at": "2026-12-13T22:52:01Z"
   },
   "work_packages": {
     "WP1": {
@@ -7522,6 +7522,29 @@
         "turns": 1
       },
       "at": "2026-12-13T11:37:09Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/WATERS/design-review-75.md",
+      "commit": "d4e7e2b46340d61b5433f11d19c817996556e962",
+      "hash": "a12b0d5cc31e7af5acc8b70fcc9f935bb6c26ec3dda07c295c0d2ac42149c182",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 412834,
+        "output": 10440,
+        "turns": 1
+      },
+      "at": "2026-12-13T11:48:42Z",
+      "items_owed": [
+        "WP49"
+      ]
     }
   ]
 }
