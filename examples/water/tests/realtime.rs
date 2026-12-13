@@ -720,15 +720,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     // WP36: scripted edits of the panel's water quality choice, as `seconds:preset` pairs.
     let quality_changes: Vec<(f64, String)> = std::env::var("THRUM_WATER_QUALITY_CHANGES")
         .ok()
-        .map(|text| {
+        .map_or_default(|text| {
             text.split(',')
                 .filter_map(|pair| {
                     let (at, preset) = pair.split_once(':')?;
                     Some((at.parse().ok()?, preset.to_owned()))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let mut quality_applied = Vec::new();
     let mut weather_edits = Vec::new();
     let mut sweep_checkpoint = 0.0_f64;
