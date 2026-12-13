@@ -1747,3 +1747,5 @@
   material by stable ID across placement reorder and a seed-only edit. WP72 checks the submitted products
   at both distances on Mac and Chrome. Took all three suggestions to document supported plant inputs,
   reproducible probes and measured intervals, and distinguish camera marks and river reaches.
+- 2026-12-13 Lead relaying the valley request: “Their loop is agent-first: inspect a scene or cook by machine, capture with pixel-to-source identity, make a small reversible change and replay it measured, with no editor clicks.” “Keep procedural biology, art decisions and content tooling on the valley's side; the engine provides state, queries, invalidation and rendering.”
+  WP74–WP76 follow WP65. WP77–WP82 build on WP66–WP73. [Provider requests](DESIGN.md#inspect-replay-and-change-an-external-scene) gate WP79–WP82. Questions appended to the shared valley handoff. No change to approved items or provider interfaces.

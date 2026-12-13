@@ -2339,6 +2339,79 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP74",
+      "name": "Two outside agents try the inspection and edit commands",
+      "status": "not_started",
+      "quality_bar": "The installed tool and single Rust import suffice for both consumers.",
+      "items": [
+        {
+          "id": "WP74.1",
+          "statement": "Run two disposable client programs against a signature sketch and sample JSON. One diagnoses a failed material and compares two cooks. The other follows a mark pixel to an ID, previews a cut and requests replay and undo. Include unsupported observation and stale revision responses. Record friction in LOG for planner resolution before adoption. This proves call shape only.",
+          "check": "python3 scripts/sdk_landscape.py agent_examples cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can both programs decide success, locate the source and choose their next operation from structured output alone?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP75",
+      "name": "A clean project discovers what each target accepts",
+      "status": "not_started",
+      "quality_bar": "The report agrees with the installed importer and capability registry even before a device opens.",
+      "items": [
+        {
+          "id": "WP75.1",
+          "statement": "Parse documented versioned JSON on a clean project for mac and web without creating a publication. Compare tool, SDK and input versions, grid units, class and material channels, attribute ranges, target limits, costs, possible recipes and fallbacks with the actual descriptors. Exercise an unknown version, absent device and unsupported semantic. Distinguish an unprobed device from a supported path.",
+          "check": "python3 scripts/sdk_landscape.py discover cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP75.2",
+          "statement": "Inspect a scene by key and a published product by hash. Verify references and source identity against independent inputs, including a removed source, stale root and unknown key. Check diagnostic codes, remedies and failure status without parsing prose.",
+          "check": "python3 scripts/sdk_landscape.py catalog_query cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP76",
+      "name": "A maker previews a cook and finds what a material changes",
+      "status": "not_started",
+      "quality_bar": "A preview predicts the actual product changes without risking the last complete catalog.",
+      "items": [
+        {
+          "id": "WP76.1",
+          "statement": "Run preview and real cook on both targets with a bad material alongside a valid changed product, a missing reference, unsupported attribute and exceeded cell and target budgets. Verify source, primitive, cell, target, limits and units where applicable. Require nonzero on each failure and unchanged published root and bytes. Exercise permitted fallback, shared cost counted once and stale promotion refusal.",
+          "check": "python3 scripts/sdk_landscape.py preflight cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do preview and publication use the same validated candidate path, consuming failed and refused entries separately without temporarily publishing the preview?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP76.2",
+          "statement": "From an empty store and again warm, preview a shared material edit, a removal and an identical rebuild. Compare reported changed, reused and removed sets with independently decoded before and after manifests from real cooks. Verify both dependent products, unchanged collision and unrelated material. A successful preview also leaves the original publication intact.",
+          "check": "python3 scripts/sdk_landscape.py product_diff cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "depends_on": [
+        "CONTENT-LOOP:WP12"
+      ]
+    },
+    {
       "id": "WP66",
       "name": "A survey cooks one bounded flowing river reach",
       "status": "not_started",
@@ -2558,6 +2631,181 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP77",
+      "name": "One unattended replay returns images and measured intervals",
+      "status": "not_started",
+      "quality_bar": "WP64 and WP65 submitted frames and WP73 measurements share reproducible inputs.",
+      "items": [
+        {
+          "id": "WP77.1",
+          "statement": "From the installed command run a named mark and a timed input recording twice. Match initial progress, seeds, weather, exposure, simulation time, committed digests, actual cameras, effective settings, target, frame hashes against their own artifacts and submissions against T2. Compare repeated held output using WP64 controls. Change one input tick and verify divergence. Reconcile measured intervals with WP73 and distinguish capture overhead. Preserve live saves.",
+          "check": "python3 scripts/sdk_landscape.py observe mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP77.2",
+          "statement": "From the installed command run a named mark and a timed input recording twice. Match initial progress, seeds, weather, exposure, simulation time, committed digests, actual cameras, effective settings, target, frame hashes against their own artifacts and submissions against T2. Compare repeated held output using WP64 controls. Change one input tick and verify divergence. Reconcile measured intervals with WP73 and distinguish capture overhead. Preserve live saves.",
+          "check": "python3 scripts/sdk_landscape.py observe web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        },
+        {
+          "id": "WP77.3",
+          "statement": "Refuse incompatible starts, reversed ticks, a dropped requested frame and a substituted submission. Report an unsupported optional observation by name and reason without losing the image. Verify the report schema and published examples.",
+          "check": "python3 scripts/sdk_landscape.py observe_errors cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP78",
+      "name": "A maker previews a change by ID, family or region",
+      "status": "not_started",
+      "quality_bar": "A sparse preview predicts affected records against the same indexed catalog as streaming.",
+      "items": [
+        {
+          "id": "WP78.1",
+          "statement": "Compare ID, family and region selections with a brute-force oracle at 7,645, 32,361 and 45,139 instances. Cover exact edges, overlapping cells, absent residents, reordered inputs and a move across regions. Check old and new bounds, dependencies, fixed pieces and affected shadow and reflected views. Count candidates with distant additions. Verify preview leaves the world unchanged.",
+          "check": "python3 scripts/sdk_landscape.py patch_preview cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP78.2",
+          "statement": "Check a tree removal and two insertions, inherited values, overrides and clearing for season, growth, damage, wetness and wind against a second family. Round-trip the planned inverse including absent values. Refuse duplicate or unknown IDs, protected bulk selection, exclusion, stale base, nonfinite transform and over-capacity replacement atomically.",
+          "check": "python3 scripts/sdk_landscape.py patch_validate cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "depends_on": [
+        "CONTENT-LOOP:WP14"
+      ]
+    },
+    {
+      "id": "WP79",
+      "name": "An agent inspects the layers of a submitted frame",
+      "status": "parked",
+      "quality_bar": "Layer contents identify the actual sample and view. Missing observations have an explicit cause.",
+      "items": [
+        {
+          "id": "WP79.1",
+          "statement": "Request depth, object IDs, surface and water masks, normals, shadow, motion and reflection contributions on the timed walk. Require depth and IDs. Match advertised supported layers to provider records, units, validity and dimensions. Test sloping ground, a dry and wet probe, moving caster and reflected-only object for applicable layers. Verify unavailable reasons against effective capabilities. Reject swapped view and discarded frame. Measure staging and disabled capture work.",
+          "check": "python3 scripts/sdk_landscape.py layers mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP79.2",
+          "statement": "Request depth, object IDs, surface and water masks, normals, shadow, motion and reflection contributions on the timed walk. Require depth and IDs. Match advertised supported layers to provider records, units, validity and dimensions. Test sloping ground, a dry and wet probe, moving caster and reflected-only object for applicable layers. Verify unavailable reasons against effective capabilities. Reject swapped view and discarded frame. Measure staging and disabled capture work.",
+          "check": "python3 scripts/sdk_landscape.py layers web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ],
+      "park_reason": "Link T2-CAPTURE layer delivery and visible sample producers listed in the design before release."
+    },
+    {
+      "id": "WP80",
+      "name": "An agent follows a pixel back to the authored instance",
+      "status": "parked",
+      "quality_bar": "Identity survives draw reordering, streaming and distance changes. World points reproject to the recorded samples.",
+      "items": [
+        {
+          "id": "WP80.1",
+          "statement": "Pick known ground and overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check against authored landmarks and reprojection, including origin and jitter. Verify author ID, source hash, mesh, material, residency, tier and fallback against actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
+          "check": "python3 scripts/sdk_landscape.py pixel_source mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "ask": "Does the pick use coverage and depth from the same submitted main view and retain the original table through readback?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP80.2",
+          "statement": "Pick known ground and overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check against authored landmarks and reprojection, including origin and jitter. Verify author ID, source hash, mesh, material, residency, tier and fallback against actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
+          "check": "python3 scripts/sdk_landscape.py pixel_source web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "ask": "Does the pick use coverage and depth from the same submitted main view and retain the original table through readback?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "park_reason": "Release with WP79 and the output sample mapping from APPLE-PRESENTATION."
+    },
+    {
+      "id": "WP81",
+      "name": "A game applies and reverses one committed change",
+      "status": "parked",
+      "quality_bar": "One edit revision governs queries, fixed pieces and scene extraction across eviction.",
+      "items": [
+        {
+          "id": "WP81.1",
+          "statement": "Apply and undo ID, family and region edits at a recorded tick. Verify overrides, clearing and rule-visible digests. Cut a tree into stump and log, evict, restore, query all three sites on first admission, undo from a fresh process and repeat. Check sibling, delayed stale completion, stale inverse and failed insertion with no partial state.",
+          "check": "python3 scripts/sdk_landscape.py patch_commit cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Does the SDK hand a single revision to the streaming owner and leave durable state, replacement choices and biological rules to the project?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "CONTENT-LOOP:WP17"
+      ],
+      "park_reason": "Link CONTENT-LOOP grouped edits and SIM-3D fixed-piece support before release."
+    },
+    {
+      "id": "WP82",
+      "name": "An agent measures a cut, returns to the site and restores the tree",
+      "status": "parked",
+      "quality_bar": "The same public workflow verifies the observed effects and their reversal in two data sets.",
+      "items": [
+        {
+          "id": "WP82.1",
+          "statement": "Use the documented inspect, pick, preview, patch, replay and undo loop on one pin. Compare tree, stump and log IDs, collision probes, changed caster and reflected-only samples against matched before, return after actual eviction and restored submissions. Verify the edit fork and its repeated committed states, actual bounds and affected products. Change each shared input with an overridden sibling and check the project-selected render bindings. Rebind a second biome without engine edits. Record the three field sizes, candidates, uploads, staging, layer bytes and interval costs. Verify unrelated products are retained without reupload for a local edit under stable demand.",
+          "check": "python3 scripts/sdk_landscape.py patch_replay mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP82.2",
+          "statement": "Use the documented inspect, pick, preview, patch, replay and undo loop on one pin. Compare tree, stump and log IDs, collision probes, changed caster and reflected-only samples against matched before, return after actual eviction and restored submissions. Verify the edit fork and its repeated committed states, actual bounds and affected products. Change each shared input with an overridden sibling and check the project-selected render bindings. Rebind a second biome without engine edits. Record the three field sizes, candidates, uploads, staging, layer bytes and interval costs. Verify unrelated products are retained without reupload for a local edit under stable demand.",
+          "check": "python3 scripts/sdk_landscape.py patch_replay web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ],
+      "depends_on": [
+        "CONTENT-LOOP:WP18",
+        "CONTENT-LOOP:WP19"
+      ],
+      "park_reason": "Release after WP79\u2013WP81 and linked VEGETATION, shadow and reflected-view invalidation deliveries."
     },
     {
       "id": "WP4",

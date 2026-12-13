@@ -12,6 +12,7 @@
 - Assumption: WP51 changes every save, recording and join-image identity once; none made before it loads.
 - Assumption: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow.
 - Assumption: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder.
+- Assumption: V12 picks the visible surface and flags mixed pixels. V13 selects roots in a half-open world box, refuses bulk changes touching protected IDs and retains a cut through eviction until explicit undo.
 
 ## WP1 Scenes, phases and rules in plain Rust against one crate: done
 
@@ -158,6 +159,14 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP65 Hardware Chrome captures the same bare ground and camera marks
 
+## WP74 Two outside agents try the inspection and edit commands
+
+[Inspect, replay and change an external scene](DESIGN.md#inspect-replay-and-change-an-external-scene) governs WP74–WP82. Extend the WP57 proof driver.
+
+## WP75 A clean project discovers what each target accepts
+
+## WP76 A maker previews a cook and finds what a material changes
+
 ## WP66 A survey cooks one bounded flowing river reach
 
 ## WP67 A game queries both banks of the cooked river
@@ -173,6 +182,20 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 ## WP72 A planted tree stays rooted from the trail to the overlook
 
 ## WP73 A maker measures the same bank-to-overlook walk on both targets
+
+## WP77 One unattended replay returns images and measured intervals
+
+Reuse the timed walk and profile reports. WP79–WP82 await the provider deliveries named in the design.
+
+## WP78 A maker previews a change by ID, family or region
+
+## WP79 An agent inspects the layers of a submitted frame
+
+## WP80 An agent follows a pixel back to the authored instance
+
+## WP81 A game applies and reverses one committed change
+
+## WP82 An agent measures a cut, returns to the site and restores the tree
 
 ## WP4 A 3D game runs with sky, moving models and sliders on Mac and Chrome
 

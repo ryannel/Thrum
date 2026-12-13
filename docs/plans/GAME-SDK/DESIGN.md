@@ -8156,6 +8156,131 @@ distribution, visible instance counts, resident byte accounting by resource owne
 ground, water, sky, vegetation, shadows and reflections. Keep shared passes separate, mark unavailable
 counters with reasons, use asynchronous timing and never wait for readback to advance a frame.
 
+### Inspect, replay and change an external scene
+
+V11–V13 extend the same installed commands. The following proposed examples show the whole loop.
+An agent can use exit status, JSON and named artifacts alone. No editor, private store, game checkout
+or additional protocol. The valley supplies conversions, stable IDs, art, biological rules, replacement
+assets, vendor access and long-term storage. A placement remains static. A cut replaces records at
+a committed boundary, without making a placement a moving entity.
+
+```sh
+thrum inspect --target mac --message-format json
+thrum cook --target mac --dry-run --message-format json
+thrum shot before --trace walk.run --observe all --message-format json
+thrum inspect --capture before --pixel 512,360 --frame 30 --message-format json
+thrum patch cut.json --dry-run --message-format json
+thrum shot after --trace walk.run --patch cut.json --observe all --message-format json
+thrum shot restored --trace walk.run --patch after/undo.json --observe all --message-format json
+```
+
+**Discovery and preflight (WP74–WP76, after WP65).** Try the calls first with disposable consumers.
+Version the machine report and provide schema, units, examples, compatibility failures and recovery
+in the SDK book. Emit one result even on a content error, keep progress on stderr. Inspect from a
+clean project without cooking, then optionally inspect a named catalog entry or published product.
+Distinguish SDK and tool versions, accepted input versions, target recipe possibilities, detected
+capabilities and effective choices observed in a run. Derive fields from the actual import descriptors,
+registry and catalog. Include accepted encodings, channel meaning, ranges, coordinate conventions and
+cost units. A missing probe is unknown with a reason. Add new semantics as providers land, including
+the V07 wind and tangent conventions where available.
+
+Use the WP58–WP61 catalog path for both dry and real cooks. Stage candidate products privately,
+compare against the pinned complete root and discard the candidate on preview or failure. Only promote a
+successful real candidate if inputs and base still match. Inspected thrum-cook/src/cooker.rs at
+`b5aa71416`. CookReport counts work and lists failed assets separately from profile refusals. A manifest
+may retain old products. CONTENT-LOOP WP12 owns command failure and cache identity. Consume its results
+directly. A required failure is fatal even with a cache hit or surviving product. Report allowed portable
+fallback separately. Never test a dry run by publishing and rolling back.
+
+Carry source correspondence through SDK conversion. Report code, severity, source key and hash,
+primitive, authoring cell, target, expected, actual and remedy, with explicit absence for inapplicable
+fields. Check declared count and byte limits by scope, charging shared products once per scope. Label
+estimates, exact cooked sizes and measured costs separately. Walk reverse references on changed keys,
+comparing old and candidate hashes to distinguish affected, rebuilt, changed, removed and reused products.
+A rebuilt identical product is unchanged. Preserve both roots' identities. A cold comparison has no base.
+
+**Measured replay (WP77, after WP73).** Today tools/thrum-cli/src/args.rs and the Mac shot in
+crates/thrum/src/game/play/mac.rs give a PNG after 45 steps at 750 ms with an optional witness.
+Reuse its submission check, WP64–WP65's mark reset, WP13's admitted inputs and start state, WP70's
+environment timeline and WP73's intervals. One request selects a mark and tick or a timed recording
+and sample ticks. Pin the world, patch revision, rate, seeds, initial time, weather, exposure, camera
+and warm-up. Isolate saves. Validate trace version, order and compatibility before playback. Check
+unchanged replay digests. For an explicit edit fork from the same start, identify the changed inputs
+and measure divergence separately. Refuse incompatible starts. For streaming use recorded admissions
+from CONTENT-LOOP WP16 where compatible, recording new decisions for an edited collision world.
+
+Join actual settings, view, time, committed tick, frame and submission to T2 images and measured
+intervals in one report. Keep observation overhead and fixed stepping distinct from real frame time.
+Use a matched uninstrumented timing pass within the command when inspection alters costs. Publish the
+report last, listing artifact hashes and omissions. Fail on missing requested frames or mismatched
+evidence. Report unavailable optional observations individually with reasons.
+
+**Inspection and identity (WP79–WP80).** T2 already taps submitted output on both targets.
+SCENE-VIEWS supplies clipped secondary colour, coverage, depth and a view record for a consumer.
+That mirror can see a different tree. Neither result identifies the main visible instance. Request
+opt-in observations of the submitted main view, retaining the stage, units, encoding, dimensions,
+validity, view and submission of depth, IDs, surface and water masks, normals, shadow, motion and
+reflection contributions. Distinguish sampled water reflection from raw mirror colour. Keep unsupported
+layers explicit. Require usable main depth and identity for the pick proof on both targets.
+
+Resolve a top-left output pixel centre through the recorded viewport and render scale to the source
+sample, using its actual jittered inverse view-projection and depth convention. Divide by homogeneous
+w and restore world origin in metres. Record the selected sample. A reconstruction edge can mix
+surfaces. Flag ambiguity or unavailable correspondence. Pick the visible surface, with a distinct sky
+miss and invalid-coordinate error. Never infer identity from a collision ray, colour or nearest root.
+Capture the winning covered sample after deformation, cutout and depth testing. Join its compact ID
+through the frozen submission table to the author ID, source hash, mesh and material keys and hashes,
+family, representation, residency, effective tier and fallback. Ground resolves to its source cell.
+Keep notes by author ID with original world point and revision. Re-query by ID after a layout change,
+report removal, and reject mismatched image, table or generation even if draw slots have been reused.
+
+**Reversible changes (WP78, WP81–WP82).** Preview a versioned project delta against a base root
+and prior edit revision. Resolve one ID, family membership or a half-open world box of roots once,
+including nonresident records. Freeze sorted unique IDs, checking protected IDs, exclusions, transforms,
+references and capacity before any change. Use WP71 bindings and CONTENT-LOOP WP14's overlap index.
+Report old and new bounds, affected cells, product dependencies, fixed pieces, caster and reflected
+view invalidations. Keep predicted work separate from observed changed draws, shadow and reflection
+samples and collision hits. A preview never mutates the scene.
+
+The game supplies shared season, growth, damage, wetness and wind values and sparse overrides.
+Resolve override before shared value, clearing restores inheritance. Use the committed ENVIRONMENT
+sample for ambient wind and wetness where present. The project maps state to explicit variants,
+materials, wind response and solids. Record rule-visible state in world identity and replay at the
+committed tick. Cosmetic choices stay out of rule digests. Keep the durable delta with the game.
+The SDK returns a receipt with the exact prior values including absent overrides and an inverse bound
+to the resulting revision. The inverse carries or references the forward delta so a fresh process
+can reconstruct its parent. Reject stale undo without overwriting a newer edit.
+
+For a cut, suppress one tree and introduce distinct project IDs for stump and log in one edit.
+Use CONTENT-LOOP WP15–WP18 for demand, staging, commit before movement, stale completion rejection,
+eviction, re-entry and submitted detail. Until ready retain the previous complete state or close entry.
+Refresh old and new bounds together across collision, direct draw, casters and reflected views,
+invalidating incompatible history. Revisit with the cut intact, then undo and revisit. Reuse WP19 route
+evidence for eviction and timing. A second biome replaces data and bindings on the same engine pin.
+
+**Cost and ownership.** Index once per root, page large reports and visit only candidates and changed
+dependencies per edit. A four-byte ID per 45,139 records costs 180,556 bytes before metadata.
+At 1280 × 720, ID and depth at four bytes each cost 7,372,800 bytes per sample before padding.
+Request only selected frames and layers, bound asynchronous copies by T2 capacity, drain outside the
+tick and retain tables only as long as needed for export. No capture allocations or readbacks when
+off. Record candidates, affected IDs, changed uploads, staging peak, observation bytes and measured
+pass costs for independent 7,645, 32,361 and 45,139 instance trials. A one-ID change must leave
+unrelated products and uploads alone. Revisit the index if distant additions increase local work.
+
+The following are requests to the lead for provider planning. They confer no access to provider
+files. Link actual deliveries before releasing the corresponding integration packages.
+
+| Owner | Delivery needed beyond existing work |
+|---|---|
+| CONTENT-LOOP | If CookReport loses primitive or dependency detail, preserve structured source correspondence through import. Extend WP17's single move to atomic suppression, insertion, replacement and inverse across regions with actual affected generations. |
+| SIM-3D | Confirm grouped fixed-piece replacement and queries at one admission boundary. Supply any missing atomic support behind CONTENT-LOOP. |
+| T2-CAPTURE | Associate opt-in layer readbacks and validity with the submitted frame, including discard, resize and device loss. |
+| COOKED-DRAW, TERRAIN, VEGETATION | Supply visible IDs, surface and normal observations for their respective geometry with actual coverage and distance selection. VEGETATION also consumes changes to instance state in direct, caster and reflected draws. |
+| CULLING, ATMOSPHERE | Refresh affected visibility and caster bounds, Sun coverage and shadow observations including the distant caster map. |
+| APPLE-PRESENTATION | Expose motion validity and output-to-render sample mapping for active reconstruction recipes. |
+| SCENE-VIEWS, WATERS | Refresh affected secondary views and their casters. WATERS supplies wet coverage and effective reflection contributions, including history invalidation. |
+| ENVIRONMENT, CREATOR | Supply any missing committed ambient samples and measured profiler rows respectively. |
+
 ### Consumer acceptance after SDK proof
 
 The team's 13 December answers distinguish their trial from the independent SDK fixtures. Provide the public
