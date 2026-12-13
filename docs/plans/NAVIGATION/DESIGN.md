@@ -270,11 +270,17 @@ filter (mechanism 12), which is the default filter when none is given.
 - **Long paths.** Each tile records which of its polygons are connected to which of its edges. Those components
   and the portals between them are a coarse graph of the whole built mesh. A long search first runs on the coarse
   graph from the goal backwards and uses that as its estimate, the way Factorio's does, so the fine search does not
-  flood the valley to get round a lake.
+  flood the valley to get round a lake. The graph's nodes and joins are derived from the usable tiles and kept
+  with them, as the tile cache is: no part of the nav state, and no answer differs for it. When a tile becomes
+  usable, is rebuilt or goes absent, only the joins along that tile's own four edges are worked out again. A
+  search works out no join, so what it costs does not grow with the number of tiles loaded. Its backward search
+  is its own, and is counted in coarse nodes settled.
 - **Incomplete answers.** A search that reaches its work limit, or a goal beyond the built tiles, returns the best
   way towards the goal and says it is incomplete. The caller walks it and asks again. A goal that cannot be
   reached at all, which a finished search knows, returns the way to the reachable point nearest the goal and
-  says there is no way, so a guard stops under the crate and does not stop dead.
+  says there is no way, so a guard stops under the crate and does not stop dead. A goal with no nearest point
+  that lies inside a built tile, such as one in the air or on top of the crate, is such a goal: it is off the
+  mesh, and only a goal beyond the built tiles is waited for.
 - **A random reachable point.** A point on the mesh within a radius of a place, reachable from it under the
   filter, chosen by a keyed random draw the caller passes in, so it replays. Wandering, searching and a
   director's spawns all ask it.
@@ -461,10 +467,27 @@ Each tick the **route pass** runs where the host places it, over the routes in e
 
 - **Searching.** A route searches when it is new, when its goal has moved by more than the tolerance the game
   gave, when its held path reports stale, and when the character reaches the end of an incomplete path.
-  Searches are served round robin in entity order on a per-tick allowance counted in polygons visited, which is
-  work and not time, so the tick a route gets its path is the same on every machine. A route waiting for its
-  turn keeps following the path it held as far as the first tile, link or nav gate whose change made the path
-  stale. A route with no path yet gives no corner, and the character stands.
+  A route waiting for its turn keeps following the path it held as far as the first tile, link or nav gate
+  whose change made the path stale. A route with no path yet gives no corner, and the character stands.
+- **A route at rest.** A route never asks again for an answer that cannot have changed. A search is a function
+  of where it starts, the goal, the filter and the mesh. So when a character stands at the end of a path that
+  is not complete, and the search that gave the path began where it stands, the route rests: it asks for no
+  search until its goal moves by more than the tolerance, its held path reports stale, or any tile becomes
+  usable, is rebuilt or goes absent. At rest it gives Searching when the goal lies beyond the built tiles,
+  because a tile may yet come, and No way with the point where it stands otherwise. A held No way from a
+  finished search rests the same way, as it did before, except that a tile changing elsewhere does not wake
+  it. What a route remembers of the mesh for this is route state.
+- **The allowance.** Searches are served round robin in entity order on a per-tick allowance counted in work
+  and not time, so the tick a route gets its path is the same on every machine. The work counted is what a
+  search did: the polygons it visited and the coarse nodes it settled. Work that grows with the size of the
+  loaded mesh is either done once when the mesh changes or counted here, and never done per search uncounted.
+  Every search the pass runs is served and counted, and none is run and thrown away. The pass starts no search
+  once the tick's count has reached the allowance. It may start several together, to run side by side, and
+  chooses how many from the allowance left, the searches' work limits and what the tick's searches have cost so
+  far, never from the number of workers or from time. A route's search limit stays its own: one search may
+  take a tick past the allowance by up to its limit, so a game that sets a limit above the allowance has
+  chosen that tick's cost. Capping the limit at the allowance was turned down, because a long way would then
+  come back incomplete and be walked as a worse path.
 - **The next step.** From the character's committed place the pass moves the route along its corridor and gives
   one of these, which is all a game reads. A character **stands at** a point of the mesh when it is within the
   nav agent's radius of it across the ground.
@@ -476,7 +499,7 @@ Each tick the **route pass** runs where the host places it, over the routes in e
   | **Nav gate** | The character stands at the gate stop of a nav gate that is shut and next on its path, and on every tick there until the gate is open | Which gate. The game opens it |
   | **Arrived** | The character is within the arrival distance of the goal | Stop |
   | **Searching** | The route is waiting for a search or for a tile | No corner this tick |
-  | **No way** | A finished search found the goal cannot be reached under the filter | The route led to the reachable point nearest the goal, and gives that point |
+  | **No way** | A finished search found the goal cannot be reached under the filter, or the route is at rest short of a goal inside the built tiles | The route led to the reachable point nearest the goal that its searches found, and gives that point |
 
 - **Walking up to a link or a nav gate.** Neither changes the next step until the character stands at it. A
   link is two corners in a row (mechanism 6), and its near end is a corner like any other: a walker fifty
@@ -501,9 +524,12 @@ Each tick the **route pass** runs where the host places it, over the routes in e
 - **A route the host suspends** is not advanced and asks for no search. NPC's Dormant tier does that, and this
   crate knows nothing of tiers.
 
-Route state is world state: it is in every tick's digest and a rewind restores it. The pass reads committed
+Route state is world state: it is in every tick's digest and a rewind restores it. Bytes that are not a route
+the engine could have made are refused when the nav state is decoded, a held path with no corners among them,
+so no decoded state can make the route pass panic. The pass reads committed
 places and writes only route state, so it gives the same bits on any number of cores. It counts the searches it
-served, the routes left waiting and the polygons visited. A path asked for directly by mechanism 5 stays, for a
+ran, which are the searches it served, the routes left waiting, the polygons visited and the coarse nodes
+settled. A path asked for directly by mechanism 5 stays, for a
 rule's one-off question, a test and a game that wants to follow by hand.
 
 ### 12. Nav areas and the query filter

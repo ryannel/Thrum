@@ -4,7 +4,9 @@ Characters find a way across the level, the same on every device. [Design](DESIG
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-The owner approved the design on 10 December 2026. WP6 stays parked.
+The owner approved the design on 10 December 2026. WP6 stays parked. WP8 to WP10 fix the must-fix findings of
+[the code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december) in the route pass,
+and come before WP3.
 
 ## Open for the user
 
@@ -21,40 +23,45 @@ The owner approved the design on 10 December 2026. WP6 stays parked.
 - Assumption: a door that opens and shuts is a nav gate, which rebuilds no tile. A rule sets its lock, and collision wholly inside its box, its leaf, changes no tile, in 3D and in 2D. A gate's box lies along the level's axes, so a door set at an angle to them is not covered. A piece of the level that changes still makes the tiles near it answer as absent until rebuilt.
 - Assumption: WP7's valley is judged on the Mac alone, as WP4's is, with two walkers, a marsh and a fence with a nav gate in its gap.
 
-## WP1 A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end
+## WP1 A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end: done
 
-`crates/thrum-sim3d` is the pattern for the crate, its one test binary and its registration as a rule package in
-`.config/architecture.toml`. `scripts/sim3d_conformance.py` and `examples/sim3d-run` are the pattern for the
-conformance command and its runner. Change none of SIM-3D's and SIM-2D's helpers. The one
-exception is [track 10's seam ruling](../ARCHITECTURE.md#seam-rulings-for-track-10): add the read-only visitor and
-the piece's bounds and layer to `crates/thrum-sim3d` (WP1.10), and touch nothing else there. `FixedLevel::visit`
-in `crates/thrum-sim3d/src/fixed.rs` is the index's traversal and is not the visitor as it stands: its tree widens
-bounds by a tolerance and `Heightfield::visit` never tests height, so the public visitor narrows those candidates
-to the primitives whose own bounds reach the box, as [mechanism 2](DESIGN.md#2-tiles-built-by-voxelising-collision)
-says. Give a tile's polygon a nav area (0 everywhere) and a nav gate index (none) in its byte form from the
-start, so WP7 does not change every retained tile vector. WP1.5's comparison
-comes first, because the cell fraction it chooses is in every retained vector.
+[review](../../../.orchestrate/evidence/NAVIGATION/WP1-review.md)
 
-## WP2 See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome
+## WP2 See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome: done
 
-[The design](DESIGN.md#the-valley-in-the-proving-ground) says what the navigation selection adds to it, and WP2.10
-guards that before the inspections. Do not wait for VEGETATION's trees or edit `examples/v1-game/src/vegetation.rs`.
-The overlay's pass goes in the new crate `thrum-nav-overlay`, not in the proving ground and not in `thrum-nav`.
-The walker is a reference rule package beside `examples/walk-3d`, moved by SIM-3D's kinematic move. NPC and
-ANIMATION are not needed: a plain capsule is enough to judge the path.
+[review](../../../.orchestrate/evidence/NAVIGATION/WP2-review.md)
 
-## WP7 A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it
+## WP7 A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it: done
 
-Nav links come after this, in WP4. Build no link here, and shape the next step, the query filter and the held corridor so one fits later. WP1's
-retained tile vectors must reproduce as they are, which WP7.3 checks. Route and nav gate state are new parts of
-the nav state, so the reference trek's retained digests may change once: if they do, retain them again from a
-straight release run and say so in the evidence. The route trek is a new trace in `examples/nav-run`, with its
-rule package beside `examples/trek-3d`. WP7.10's record comes before the allowance gets a default, and each test
-sets its own. [The design](DESIGN.md#the-valley-in-the-proving-ground) names what the navigation selection
-gains. The walkers' rule reads the next step, moves the body by SIM-3D's kinematic move, opens the nav
-gate and moves its leaf. NPC is not needed. The valley's leaf keeps its layer. WP7.13's thin gate is the game SDK's 3D door: keep its ground through the
-region and outline steps as [mechanism 13](DESIGN.md#13-nav-gates) says, where Recast's build would drop a
-region that small.
+[review](../../../.orchestrate/evidence/NAVIGATION/WP7-review.md)
+
+## WP8 A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused
+
+Findings S2a-3 and S2a-4 of the review (`tmp/code-review-2026-12-12/REVIEW.md` in the main checkout).
+Mechanisms [5](DESIGN.md#5-queries) and [11](DESIGN.md#11-routes) say what an off-mesh goal answers and when a
+route rests. Prove the rest rule over every outcome of a held path and not only the case the finding names. Do not restructure
+`advance` beyond what the rule needs: its tidy-up is finding S2a-8, in the medium round. What a route remembers
+of the mesh is route state, so the route trek's retained digests may move once, and a query vector with an
+off-mesh goal may too: WP8.3 says how to retain them again.
+
+## WP9 The route pass does only the work its allowance counts, and throws none away
+
+Finding S2a-2, and the uncounted half of S2a-1. [Mechanism 11](DESIGN.md#11-routes) settles the rule: nothing
+run is thrown away, the count is polygons visited plus coarse nodes settled, and a route's search limit is not
+capped. How many searches start together is yours to choose within WP9.1's four runs. Keep `route_pass`'s
+signature, and add to its report without renaming a field, because `examples/v1-game/src/wildlife/herd.rs` is
+NPC's and calls it: change nothing there. The merge check runs NPC's `npc_valley` tests; if one fails for the
+tick a herd route is now served on, say so in the log for NPC's planner and do not edit the herd. The coarse
+graph is still built for each search here: that is WP10's, so name it in the log as left. The default
+allowance keeps its number until WP10's record.
+
+## WP10 A long search reuses the coarse graph, so its cost no longer grows with the size of the level
+
+The other half of finding S2a-1. [Mechanism 5](DESIGN.md#5-queries) says what is kept and when it is worked
+out again. Each search's backward search from its goal stays its own and stays counted, so no count and no
+retained file moves: a retained vector or digest that changes here is a bug in the kept graph. Searches run
+side by side read the kept graph, so bring it up to date where tiles change and not inside a search. The route
+cost record comes last, from `scripts/nav_conformance.py routes`, whose checker gains WP10.2's counts.
 
 ## WP3 A shipped level loads its navigation tiles from the cooked store and builds none on first visit
 
