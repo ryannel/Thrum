@@ -3288,6 +3288,7 @@ thrum-nav::it	route_rest::dropping_a_usable_tile_elsewhere_wakes_only_the_incomp
 thrum-nav::it	route_bytes::a_held_path_with_no_corners_or_an_empty_corridor_is_refused	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::no_bytes_given_to_the_decoder_make_the_route_pass_panic	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::usable_tiles_must_fit_the_padded_grid_on_both_axes	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
+thrum-nav::it	route_bytes::held_generations_must_cover_exactly_the_corridor_tiles	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::held_route_progress_must_point_to_a_corner_after_the_start	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::restored_crossings_must_name_a_segment_and_a_corridor_transition	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-clouds	layer::light_cache::tests::alternate_selection_starts_with_the_cache	cpu	workspace	crates/thrum-clouds/src/layer/light_cache.rs

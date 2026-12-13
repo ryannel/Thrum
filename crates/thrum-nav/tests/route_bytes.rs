@@ -66,7 +66,7 @@ fn one_route(held: impl FnOnce(&mut Digest<'_>)) -> Vec<u8> {
     bytes.into_bytes().expect("the state fits")
 }
 
-/// A held path with the corridor and corners given, complete, with no tile
+/// A held path with the corridor and corners given, complete, with matching tile
 /// generations and no crossings.
 fn held(corridor: &[([i32; 2], u16)], corners: &[[Number; 3]]) -> impl FnOnce(&mut Digest<'_>) {
     move |d: &mut Digest<'_>| {
@@ -81,7 +81,12 @@ fn held(corridor: &[([i32; 2], u16)], corners: &[[Number; 3]]) -> impl FnOnce(&m
             corner.encode(d);
         }
         0u8.encode(d); // Complete
-        0u64.encode(d); // generations
+        let tiles: std::collections::BTreeSet<_> = corridor.iter().map(|p| p.0).collect();
+        (tiles.len() as u64).encode(d);
+        for tile in tiles {
+            tile.encode(d);
+            0u32.encode(d);
+        }
         0u64.encode(d); // crossings
         false.encode(d); // no tile has become usable since
     }
@@ -432,4 +437,81 @@ fn restored_crossings_must_name_a_segment_and_a_corridor_transition() {
     assert!(
         matches!(scene.mesh.next_step(GATE), Some(Next::Corner { at, last: true }) if at.x == east.x && at.z == east.z)
     );
+}
+
+#[test]
+fn held_generations_must_cover_exactly_the_corridor_tiles() {
+    let level = rest_ground();
+    let nav = NavLevel::new(&level);
+    let mut mesh = NavMesh::build_whole(nav, walker(), &mut TileBuilder::default());
+    let start = v(n(4), Number::ZERO, n(6));
+    let goal = v(n(36), Number::ZERO, n(8));
+    let pass = |mesh: &mut NavMesh| {
+        mesh.route_pass(&|_| Some(start), 10_000, |jobs, run| {
+            jobs.iter_mut().for_each(run)
+        })
+        .served_routes
+    };
+    mesh.set_route(CORNER, RouteRequest::to(goal, ratio(1, 4)));
+    assert_eq!(pass(&mut mesh), [CORNER]);
+    let bytes = encoded(mesh.state());
+    let keys = mesh.long_path(start, goal, 4096).unwrap().generations;
+    assert_eq!(keys[0].0, [0, 0]);
+    assert_eq!(keys[1].0, [0, 1]);
+    // Empty crossings, mesh_changed, progress, passed, Searching and cursor.
+    let end = bytes.len() - (8 + 1 + 4 + 4 + 1 + 1 + 16);
+    let begin = end - 8 - keys.len() * 20;
+    let replace = |entries: &[([i32; 2], u32)]| {
+        let mut field = StateBytes::new(BUDGET);
+        field.record(|d| {
+            (entries.len() as u64).encode(d);
+            for (tile, generation) in entries {
+                tile.encode(d);
+                generation.encode(d);
+            }
+        });
+        let mut saved = bytes.clone();
+        saved.splice(begin..end, field.into_bytes().unwrap());
+        saved
+    };
+    assert_eq!(replace(&keys), bytes);
+    for i in 0..keys.len() {
+        let mut duplicate = keys.clone();
+        duplicate[i] = keys[(i + 1) % keys.len()];
+        let mut missing = keys.clone();
+        missing.remove(i);
+        let mut swapped = keys.clone();
+        swapped.swap(i, (i + 1) % keys.len());
+        for damaged in [duplicate, missing, swapped] {
+            assert!(
+                matches!(decode(&replace(&damaged)), Err(StateDecodeError::Invalid)),
+                "slot {i}: {damaged:?}"
+            );
+        }
+    }
+    let mut extra = keys.clone();
+    extra.push(([5, 0], 0));
+    let mut substituted = keys.clone();
+    substituted[1].0 = [1, 0];
+    for damaged in [vec![], extra, substituted] {
+        assert!(
+            matches!(decode(&replace(&damaged)), Err(StateDecodeError::Invalid)),
+            "{damaged:?}"
+        );
+    }
+    let state = decode(&bytes).unwrap();
+    assert_eq!(encoded(&state), bytes);
+    mesh.restore(&state);
+    mesh.ready(nav, &NoStore, |jobs, build| jobs.iter_mut().for_each(build));
+    let at = v(n(3), Number::ZERO, n(3));
+    assert_eq!(mesh.level_changed(at, at), [[0, 0]]);
+    assert!(pass(&mut mesh).is_empty());
+    assert_eq!(mesh.next_step(CORNER), Some(Next::Searching));
+    let stale = encoded(mesh.state());
+    mesh.restore(&decode(&stale).unwrap());
+    mesh.ready(nav, &NoStore, |jobs, build| jobs.iter_mut().for_each(build));
+    mesh.build_pending(nav, &mut TileBuilder::default());
+    assert_eq!(pass(&mut mesh), [CORNER]);
+    assert!(pass(&mut mesh).is_empty());
+    assert!(matches!(mesh.next_step(CORNER), Some(Next::Corner { .. })));
 }

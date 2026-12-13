@@ -1043,9 +1043,19 @@ impl StateDecode for Held {
             _ => return Err(StateDecodeError::Invalid),
         };
         let count = decode_count(reader, size_of::<([i32; 2], u32)>())?;
+        // cut relies on every corridor tile being watched. The generation
+        // values may be stale, but the keys must still match the path.
+        reader.charge_allocation(corridor.len().saturating_mul(size_of::<[i32; 2]>()))?;
+        let tiles = crate::query::corridor_tiles(&corridor);
+        if count != tiles.len() {
+            return Err(StateDecodeError::Invalid);
+        }
         let mut generations = Vec::with_capacity(count);
-        for _ in 0..count {
-            generations.push((<[i32; 2]>::decode(reader)?, u32::decode(reader)?));
+        for tile in tiles {
+            if <[i32; 2]>::decode(reader)? != tile {
+                return Err(StateDecodeError::Invalid);
+            }
+            generations.push((tile, u32::decode(reader)?));
         }
         let count = decode_count(reader, size_of::<Crossing>())?;
         let mut crossings: Vec<Crossing> = Vec::with_capacity(count);

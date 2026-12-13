@@ -138,6 +138,14 @@ fn key(total: Number) -> u32 {
     total.max(Number::ZERO).to_bits()
 }
 
+/// One generation key per distinct tile, in save order.
+pub(crate) fn corridor_tiles(corridor: &[PolyRef]) -> Vec<[i32; 2]> {
+    let mut tiles: Vec<_> = corridor.iter().map(|p| p.tile).collect();
+    tiles.sort_unstable();
+    tiles.dedup();
+    tiles
+}
+
 impl NavMesh {
     fn epsilon(&self) -> Number {
         self.grid.cs / n(64)
@@ -312,10 +320,7 @@ impl NavMesh {
         };
         let mut corners = self.funnel(&corridor, from.at, end);
         let crossings = self.crossings(&corridor, &mut corners);
-        let mut tiles: Vec<[i32; 2]> = corridor.iter().map(|p| p.tile).collect();
-        tiles.sort_unstable();
-        tiles.dedup();
-        let generations = tiles
+        let generations = corridor_tiles(&corridor)
             .into_iter()
             .map(|tile| (tile, self.generation(tile).unwrap_or(0)))
             .collect();
