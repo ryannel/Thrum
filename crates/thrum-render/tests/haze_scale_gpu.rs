@@ -199,11 +199,11 @@ fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
             let (mut host, _) =
                 world_light_fixture::prepare_scene(gpu, air, Some(overlay), None, scene.clone())
                     .await;
-            assert!(
-                !host
-                    .capture_pixels()
+            assert_eq!(
+                host.capture_pixels()
                     .expect("submit combined lighting")
-                    .is_empty()
+                    .len(),
+                8 * 8 * 4
             );
         }
     }
