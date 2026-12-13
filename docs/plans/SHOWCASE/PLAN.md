@@ -11,6 +11,14 @@ for its interfaces. Before building, read the [mechanisms](DESIGN.md#mechanisms)
 [limits](DESIGN.md#limits-for-every-work-package), [proof and builder handoff](DESIGN.md#proof-and-builder-handoff)
 and [exact baselines](../ARCHITECTURE.md#exact-baselines). Previous decisions and reviews are in the [log](LOG.md).
 
+## Releasing the racer
+
+Keep all eight `SHOWCASE:WP17` dependencies until the lead records [external acceptance](DESIGN.md#accepting-the-external-forest).
+Then the lead commissions a project-wide planner to remove only that dependency from CONTENT-LOOP WP10,
+SIM-3D WP6 and SPLIT-SCREEN WP1 through WP6 and update Track 9 in the module list in the same revision.
+Verify that all eight retain WP8 and every other prerequisite before merging. The merge releases the forest
+hold. WP15 to WP17 and their item results stay parked and unchanged.
+
 ## Open for the human
 
 - Assumption: agent reviews and records from the built-in display close the exit under brief decisions 2 and 4.

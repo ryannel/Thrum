@@ -530,3 +530,6 @@
 - 2026-12-10 Planner, unblocking SHOWCASE WP15 (`needs_dependency`): WP15 now depends on TERRAIN WP3, VEGETATION WP4 and FOREST-ASSETS WP8. Its items are unchanged. The flat low-Sun light stays with WP15 as composition until a cause is shown.
 - 2026-12-10 Planner: the plan file's notes under the Done WP10, WP8 and WP18 were removed, as a plan holds only what is left. Their resume points, retake steps and comparison rules are in git at `0e69cee0e` and in each review.
 - 2026-12-13 Planner parked WP15 to WP17. The owner said, "Yes, please prioritise what it needs as well. We're going to start building the valley show case but I'm going to work directly with another agent to do that." The owner and that agent will use Thrum's SDK in `/Users/ryannel/Workspace/valley-showcase`. The V1 qualification and WP15 handoff remain intact.
+- 2026-12-13 Planner, design review Must Fix 1. Defined how the lead verifies and records external forest
+  acceptance using the four WP17 criteria. The lead then commissions removal of the eight racer dependencies
+  on WP17. All holds remain in place pending acceptance. WP15 to WP17 remain parked.

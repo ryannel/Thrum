@@ -901,7 +901,7 @@
       "id": "WP17",
       "name": "Run the finished forest at display refresh on Mac and Chrome",
       "status": "parked",
-      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this work back to Thrum.",
+      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this work back to Thrum. External acceptance leaves WP17 parked. The lead records the verdict and releases the racer as described in SHOWCASE/PLAN.md.",
       "depends_on": [
         "APPLE-PRESENTATION:WP17"
       ],

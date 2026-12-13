@@ -1137,8 +1137,25 @@ before it trusts any frame.
 ## The forest valley after the V1 exit (WP15 to WP17)
 
 **Parked on 13 December 2026.** The owner and another agent now build the forest valley showcase in
-`/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK. The WP15 to WP17 design below describes the
-previous plan, including its thrum-games integration and handoff.
+`/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK.
+
+### Accepting the external forest
+
+The Thrum lead accepts the external game against the [forest valley milestone](../VISION.md) under decisions
+2, 4 and 7. For the submitted game and engine revisions and asset pins, verify the correctness, lifecycle
+and required oracle checks, a green Thrum `./dev check` and independent code and evidence review. Require a
+clean-context reviewer's pass on the running scene with working weather, time of day and time-lapse controls.
+Use [WP17.1 through WP17.4](DONE.json) and the forest display-refresh sitting below to judge the whole scene
+and fresh presentations at display refresh on both native Mac and hardware Chrome. Either target left open
+keeps the racer on hold.
+
+On acceptance the lead records the dated milestone verdict in [SHOWCASE's log](LOG.md) with the revision pair,
+pins and links to the checks, reviews and both presentation records. That entry authorises the
+[dependency update](PLAN.md#releasing-the-racer). WP15 to WP17 stay parked.
+
+### Historical Thrum production plan
+
+The former thrum-games integration and handoff follow.
 
 The [5 December goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) commissions a different running scene. WP15 adds the forest selection to the external showcase in thrum-games after GAME-SPLIT WP4. Its own manifest pins the ground, banks, placement, forest families, river chart, sky/weather profile, and camera route. The game composes public engine capabilities and owns composition and staging. Thrum holds the designs, evidence and small provider fixtures. Preserve the existing exit route and its exact roots for qualification.
 

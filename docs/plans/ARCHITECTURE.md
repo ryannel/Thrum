@@ -3641,6 +3641,11 @@ C02 governs the committed day and weather phases that presentation reads. C05 go
 
 ### Build order and what the owner can see
 
+**13 December 2026 update.** [External forest acceptance](SHOWCASE/DESIGN.md#accepting-the-external-forest)
+supersedes step 3 and the river-bend handoff below. SHOWCASE WP15 to WP17 stay parked. Track 9 retains its
+WP17 dependencies until the lead records the external milestone pass and arranges the
+[eight dependency changes](SHOWCASE/PLAN.md#releasing-the-racer).
+
 1. **Start in parallel after each independent design review.** ENVIRONMENT WP1 runs a controllable day. TERRAIN WP1 finishes its walk from bank to ridge after COOKED-DRAW WP2. VEGETATION WP1 runs a wind-swept stand. FAUNA WP1 draws two independent moving poses. Each uses a small fixture on an existing public/proving-ground path. Share only the named seams. Each builder owns its selection and family-specific cook/draw work. FOREST-ASSETS WP4 supplies the close spruce and WP5 the revised shoulder fir for VEGETATION WP1. VEGETATION WP3 can land the stand checker repairs while WP5 builds the fir.
 2. **Bring the pieces together while V1 closes.** After the bank kit, TERRAIN WP2 shows the dressed river. ENVIRONMENT WP2 brings rain and CREATOR WP6 exposes the controls. FOREST-ASSETS WP2 supplies replacement crowns, then WP3 delivers a deer and bird using FAUNA WP1. VEGETATION WP2 shows the full canopy along the moving route. FAUNA WP2 shows life at the bank and in the sky. Each package includes a running inspection on both targets and an asynchronous owner digest. Work batches and asset pins are in [the asset plan](FOREST-ASSETS/DESIGN.md).
 3. **Deliver locally after V1.** SHOWCASE WP15 integrates the river and forest in the external showcase. WP16 integrates wildlife, the accepted sunset and viewer controls. WP17 closes on whole-look review and the named full-screen display-refresh sitting on both targets. The reviewer can reject a scene that passes every component inspection. Only WP17 releases the racer-specific packages. The [showcase design](SHOWCASE/DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17) defines the route and proof.
