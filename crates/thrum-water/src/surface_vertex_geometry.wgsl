@@ -58,16 +58,27 @@
     var crest_slope = vec2(0.0);
     let basin = is_basin(body);
     if !SURF_CACHE_ENABLED && water.crest_now.anchor_gain.w > 0.0 {
-        let contact = crest_contact(wake.x);
+        let near = crest_contact(world.xz, water.crest_now);
+        let contact = near.x;
         let support = crest_support(rest, row.level - row.bed, row.gains.x, water.crest_now, contact);
         crest_map = crest_map_differential(world.xz, water.crest_now, support);
         crest_slope = crest_height_gradient(rest, f.displacement.y, f.slope.xy, row, water.crest_now, support, contact, basin);
-        world += crest_shift(world, rest, row, row.level, water.crest_now, support, contact, basin);
+        let shift = crest_shift(world, rest, row, row.level, water.crest_now, support, contact, basin);
+        if contact > 0.0 && contact < 1.0 {
+            // The lift tapers across the band round a hull; its slope there
+            // belongs to the drawn normal as much as the crest's own does.
+            let step = min(0.01, 1.0 - contact);
+            let after = crest_support(rest, row.level - row.bed, row.gains.x, water.crest_now, contact + step);
+            let tapered = crest_shift(world, rest, row, row.level, water.crest_now, after, contact + step, basin);
+            crest_slope += (tapered.y - shift.y) / step * near.yz;
+        }
+        world += shift;
     }
     if !SURF_CACHE_ENABLED && has_history && water.crest_before.anchor_gain.w > 0.0 {
-        // A passing wake can change the crest mask between accepted frames.
-        // Recreate the prior position using its own wake and water level.
-        let contact = crest_contact(previous_wake_height);
+        // The hulls move between accepted frames, and so does the band the
+        // lift keeps clear round them. Recreate the prior position using the
+        // hulls, wake and water level of that frame.
+        let contact = crest_contact(old_world.xz, water.crest_before).x;
         let support = crest_support(rest, row.previous_level - row.bed, row.gains.x, water.crest_before, contact);
         old_world += crest_shift(old_world, rest, row, row.previous_level, water.crest_before, support, contact, basin);
     }

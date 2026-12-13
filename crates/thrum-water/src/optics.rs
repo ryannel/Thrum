@@ -322,6 +322,10 @@ struct Inputs {
     sources: [[u32; 4]; BODY_CAPACITY],
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent per-frame admissions of the gather, set from different sources"
+)]
 pub(super) struct Gather {
     profile: Optics,
     pub(super) buffer: wgpu::Buffer,

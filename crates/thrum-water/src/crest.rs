@@ -2,6 +2,8 @@ use bytemuck::{Pod, Zeroable};
 use thrum_sea_model::Component;
 
 const DIRS: usize = 8;
+/// Floating bodies that keep the render-only crown lift off their hulls.
+pub(super) const HULLS: usize = 16;
 const TARGET_WAVELENGTH: f64 = 44.0;
 
 #[repr(C)]
@@ -11,6 +13,8 @@ pub(super) struct Crests {
     anchor_gain: [f32; 4],
     crown: [f32; 4],
     group: [f32; 4],
+    /// World x, z and radius of each hull the crown lift keeps clear; radius 0 is unused.
+    hulls: [[f32; 4]; HULLS],
 }
 
 impl Crests {
@@ -97,6 +101,38 @@ impl Crests {
                 added_variance as f32,
                 cross_term as f32,
             ],
+            hulls: [[0.0; 4]; HULLS],
+        }
+    }
+
+    /// Name the hulls whose surroundings the drawn crown lift keeps clear, nearest the
+    /// crest anchor first. The lift is drawn only: the query does not see it, so a hull
+    /// left inside a lifted crest would read as sunk in it.
+    #[expect(clippy::cast_possible_truncation, reason = "hull discs are GPU metres")]
+    pub(super) fn keep_clear(&mut self, bodies: &[crate::interaction::BodyPressure]) {
+        self.hulls = [[0.0; 4]; HULLS];
+        if !self.active() {
+            return;
+        }
+        let anchor = [
+            f64::from(self.anchor_gain[0]),
+            f64::from(self.anchor_gain[1]),
+        ];
+        let reach = |body: &crate::interaction::BodyPressure| {
+            (body.place[0] - anchor[0]).hypot(body.place[1] - anchor[1])
+        };
+        let mut nearest: Vec<_> = bodies.iter().collect();
+        nearest.sort_by(|a, b| reach(a).total_cmp(&reach(b)));
+        for (slot, body) in self.hulls.iter_mut().zip(nearest) {
+            // The footprint is a Gaussian of the hull's pressure; 2.5 standard
+            // deviations along its longer axis covers the hull at any heading.
+            let radius = 2.5 * body.footprint[0].max(body.footprint[1]);
+            *slot = [
+                body.place[0] as f32,
+                body.place[1] as f32,
+                radius as f32,
+                0.0,
+            ];
         }
     }
 
@@ -117,6 +153,6 @@ pub(super) mod tests {
     use super::Crests;
 
     pub(crate) fn record_layout() -> thrum_test_support::records::RecordLayout {
-        thrum_test_support::record!(Crests as "CrestField", modes, anchor_gain, crown, group)
+        thrum_test_support::record!(Crests as "CrestField", modes, anchor_gain, crown, group, hulls)
     }
 }

@@ -1308,6 +1308,10 @@ impl SceneContribution for Water {
                 )
             },
         );
+        if let Some(mailbox) = &self.interaction {
+            self.recorded_crest
+                .keep_clear(&mailbox.bodies_at(frame.time.tick));
+        }
         self.offshore_displacement = self.recorded_crest.expand_bounds(
             live.as_ref()
                 .map_or(self.offshore_base, |sample| sample.displacement),

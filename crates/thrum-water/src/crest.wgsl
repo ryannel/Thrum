@@ -1,5 +1,24 @@
-fn crest_contact(wake_height: f32) -> f32 {
-    return smoothstep(0.02, 0.10, abs(wake_height));
+// The crown lift is drawn only, so it is kept off the floating hulls the
+// query answers for. It falls with distance from each hull over a band
+// twice the lift's ceiling, so the drawn sheet ramps down gently instead
+// of standing as a wall the mesh cannot resolve. Returns the weight and
+// its gradient in world metres.
+fn crest_contact(place: vec2<f32>, shape: CrestField) -> vec3<f32> {
+    let band = max(6.0, 2.0 * shape.crown.y);
+    var contact = vec3(0.0);
+    for (var i = 0u; i < 16u; i++) {
+        let hull = shape.hulls[i];
+        if hull.z <= 0.0 { continue; }
+        let offset = place - hull.xy;
+        let distance = length(offset);
+        let x = clamp((distance - hull.z) / band, 0.0, 1.0);
+        let weight = 1.0 - x * x * (3.0 - 2.0 * x);
+        if weight > contact.x {
+            let rate = -6.0 * x * (1.0 - x) / band;
+            contact = vec3(weight, rate * offset / max(distance, 1e-6));
+        }
+    }
+    return contact;
 }
 
 fn crest_support(rest: vec2<f32>, depth: f32, gain: f32, shape: CrestField, contact: f32) -> f32 {

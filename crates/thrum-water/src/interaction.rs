@@ -139,6 +139,21 @@ impl Mailbox {
         }
     }
 
+    /// The places and footprints of the bodies posted for the newest tick at or before
+    /// `tick` (or the oldest page kept, when every page is later).
+    /// # Panics
+    /// Panics if another thread poisoned the mailbox.
+    pub(super) fn bodies_at(&self, tick: u64) -> Vec<BodyPressure> {
+        let pages = self.pages.lock().expect("water interaction mailbox");
+        pages
+            .bodies
+            .range(..=tick)
+            .next_back()
+            .or_else(|| pages.bodies.first_key_value())
+            .map(|(_, page)| page.bodies.clone())
+            .unwrap_or_default()
+    }
+
     /// Post a vertical impulse for its named tick. Pending impulses remain
     /// queued until submission reaches that tick. Retired ticks ignore late posts.
     /// # Panics
