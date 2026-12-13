@@ -2159,7 +2159,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP58",
@@ -2175,7 +2177,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP59",
@@ -2185,7 +2189,7 @@
       "items": [
         {
           "id": "WP59.1",
-          "statement": "Cook the 513 by 769 metre-spaced grid and a shifted half-metre grid with partial last tiles. Decode C05 meshes and SIM-3D heights independently. Check common edge positions and normals, complete cell coverage, 00–11 diagonals, far corner, material keys and source binding. Record bytes and cold and cached cook time.",
+          "statement": "Cook the 513 by 769 metre-spaced grid and a shifted half-metre grid with partial last tiles. Decode C05 meshes and SIM-3D heights independently. Check common edge positions and normals, complete cell coverage, 00\u201311 diagonals, far corner, material keys and source binding. Record bytes and cold and cached cook time.",
           "check": "python3 scripts/sdk_landscape.py tiles cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2200,7 +2204,9 @@
         "SIM-3D:WP3",
         "CONTENT-LOOP:WP9",
         "COOKED-DRAW:WP2"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP60",
@@ -2210,13 +2216,15 @@
       "items": [
         {
           "id": "WP60.1",
-          "statement": "Load the cooked field on a named layer through the public crate with default features disabled. Compare fixed-level hits and public samples with source and decoded fine triangles at vertices, folded centre, both half cells, across x and z seams and at the last corner on both grids. Outside returns absent. For height, weight and relief use the first fixture tolerances in the design. Compare normals, exact nearest class including ties and both 00–11 continuous fields against hand values distinguishing bilinear interpolation. Document precision and prove an intentionally flipped diagonal fails.",
+          "statement": "Load the cooked field on a named layer through the public crate with default features disabled. Compare fixed-level hits and public samples with source and decoded fine triangles at vertices, folded centre, both half cells, across x and z seams and at the last corner on both grids. Outside returns absent. For height, weight and relief use the first fixture tolerances in the design. Compare normals, exact nearest class including ties and both 00\u201311 continuous fields against hand values distinguishing bilinear interpolation. Document precision and prove an intentionally flipped diagonal fails.",
           "check": "python3 scripts/sdk_landscape.py footing cpu",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP61",
@@ -2232,7 +2240,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP62",
@@ -2251,7 +2261,9 @@
       ],
       "depends_on": [
         "ATMOSPHERE:WP5"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP63",
@@ -2274,7 +2286,9 @@
       ],
       "depends_on": [
         "TERRAIN:WP2"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP64",
@@ -2284,7 +2298,7 @@
       "items": [
         {
           "id": "WP64.1",
-          "statement": "V01–V03 delivery. Follow the published commands with an installed tool in an isolated outside project. At 1280 by 720 compare single Gravel bar and all four held daylight captures plus repeat and a fixed seam walk. Match submitted metadata to the loaded products and actual view. Use clear Sun at 38° elevation and 235° azimuth, 58° vertical lens and one recorded exposure. Independently raise the bank by 0.50 m leaving the seam unchanged, darken scree and turn the camera by 5° at fixed eye and pitch. Each changes the predicted image region beyond repeat variation with expected IDs. Prove an invalid surface gives no new shot. Record unchanged engine pin, clean engine and no V1 dependency, build revision and reproduction guide.",
+          "statement": "V01\u2013V03 delivery. Follow the published commands with an installed tool in an isolated outside project. At 1280 by 720 compare single Gravel bar and all four held daylight captures plus repeat and a fixed seam walk. Match submitted metadata to the loaded products and actual view. Use clear Sun at 38\u00b0 elevation and 235\u00b0 azimuth, 58\u00b0 vertical lens and one recorded exposure. Independently raise the bank by 0.50 m leaving the seam unchanged, darken scree and turn the camera by 5\u00b0 at fixed eye and pitch. Each changes the predicted image region beyond repeat variation with expected IDs. Prove an invalid surface gives no new shot. Record unchanged engine pin, clean engine and no V1 dependency, build revision and reproduction guide.",
           "check": "python3 scripts/sdk_landscape.py capture mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2294,7 +2308,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP65",
@@ -2314,7 +2330,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP66",
@@ -2334,7 +2352,9 @@
       "depends_on": [
         "RIVERS:WP3",
         "TERRAIN:WP2"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP67",
@@ -2356,7 +2376,9 @@
       ],
       "depends_on": [
         "WATERS:WP9"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP68",
@@ -2379,7 +2401,9 @@
       ],
       "depends_on": [
         "RIVERS:WP5"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP69",
@@ -2399,7 +2423,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP70",
@@ -2409,7 +2435,7 @@
       "items": [
         {
           "id": "WP70.1",
-          "statement": "V05. From the same mark compare held day and 3° sunset at 333° azimuth, vary cloud cover and low mist separately and replay a timed walk with moving water, reflections and light. Verify committed ticks, applied controls, matching replay states and documented ranges and experimental flags.",
+          "statement": "V05. From the same mark compare held day and 3\u00b0 sunset at 333\u00b0 azimuth, vary cloud cover and low mist separately and replay a timed walk with moving water, reflections and light. Verify committed ticks, applied controls, matching replay states and documented ranges and experimental flags.",
           "check": "python3 scripts/sdk_landscape.py weather mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2421,7 +2447,7 @@
         },
         {
           "id": "WP70.2",
-          "statement": "V05. From the same mark compare held day and 3° sunset at 333° azimuth, vary cloud cover and low mist separately and replay a timed walk with moving water, reflections and light. Verify committed ticks, applied controls, matching replay states and documented ranges and experimental flags.",
+          "statement": "V05. From the same mark compare held day and 3\u00b0 sunset at 333\u00b0 azimuth, vary cloud cover and low mist separately and replay a timed walk with moving water, reflections and light. Verify committed ticks, applied controls, matching replay states and documented ranges and experimental flags.",
           "check": "python3 scripts/sdk_landscape.py weather web",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -2434,7 +2460,9 @@
       ],
       "depends_on": [
         "ENVIRONMENT:WP1"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP71",
@@ -2453,7 +2481,9 @@
       ],
       "depends_on": [
         "VEGETATION:WP2"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP72",
@@ -2485,7 +2515,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP73",
@@ -2511,7 +2543,9 @@
           "evidence": "",
           "lock": "chrome"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
