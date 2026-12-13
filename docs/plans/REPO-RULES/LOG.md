@@ -115,3 +115,6 @@
   main's counts, where it waited for the rename. The frame runtime's references to the scene renderer in
   production code went from 14 on 15 November to 61 on 12 December. WP3's items are unchanged. One assumption
   added: the growth is frozen, not undone.
+- 2026-12-13 Registered WP6's `layering` rule with 60 frame runtime references and one presenter reference.
+  The graph and pass timing each counted zero. WP6.1 passed on the Apple M3 Max, including fixtures for
+  imports, direct paths, count reductions and test-only modules. [Proof](../../../.orchestrate/evidence/REPO-RULES/WP6/README.md).

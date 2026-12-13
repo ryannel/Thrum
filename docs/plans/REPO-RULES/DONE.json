@@ -195,7 +195,7 @@
     {
       "id": "WP6",
       "name": "The frame runtime and the presenter gain no new dependency on the scene renderer",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As firm as the other counts that only fall: the number is taken once, and a merge that adds to it is refused with the line that did.",
       "items": [
         {
@@ -203,8 +203,8 @@
           "statement": "The `layering` shape rule is registered. In production code of `thrum-render`'s frame runtime (`runtime.rs` and `runtime/`) and of its presenter it counts each reference to the scene renderer, a `use` and a path that names it without one; in the graph and the pass timing it counts each reference to the scene renderer or the atmosphere; test modules and test files are not counted. The baseline holds the counts of the merged tip, and a count can only fall. Fixtures show the rule refuses a `use crate::synthetic::\u2026` added to the frame runtime and a path expression added there that names the scene renderer without a `use`, accepts a removal, and ignores an addition inside a `#[cfg(test)]` module. Guard: the rule, run by the repository guards in `./dev check`, with fixture cases in `scripts/test_shape_rules.py` whose names contain `layering`.",
           "check": "sh -c 'python3 scripts/shape_rules.py check --rule layering && python3 -m unittest discover -s scripts -p test_shape_rules.py -k layering'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/REPO-RULES/WP6/README.md"
         }
       ],
       "failed_reviews": 0,
