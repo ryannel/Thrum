@@ -43,6 +43,7 @@ impl ProcessEnvironment {
         let mut selected = Self::default();
         let mut background = None;
         let mut automation = false;
+        let mut built_in = false;
         let (mut tap, mut tap_seconds) = (None, None);
         for (key, value) in vars {
             match key.to_str() {
@@ -51,19 +52,23 @@ impl ProcessEnvironment {
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
-                Some("THRUM_BACKGROUND") => background = Some(value == "1"),
+                Some("THRUM_BACKGROUND") => background = value.into_string().ok(),
+                Some("THRUM_REQUIRE_BUILTIN_DISPLAY") => built_in = value == "1",
+                Some("THRUM_PANEL_SITTING") => selected.browser.sitting = value.into_string().ok(),
                 Some("THRUM_IOS_DEVICE") => selected.ios.device = value.into_string().ok(),
                 Some("THRUM_IOS_WITNESS") => selected.ios.witness = Some(value),
                 Some("THRUM_IOS_TOUCH_SCRIPT") => selected.ios.touch_script = Some(value),
                 Some("THRUM_SOUND_TAP") => tap = value.into_string().ok(),
                 Some("THRUM_SOUND_TAP_SECONDS") => tap_seconds = value.into_string().ok(),
                 Some("ORCHESTRATE_ROLE") => {
-                    automation = matches!(value.to_str(), Some("build" | "review"));
+                    automation = matches!(value.to_str(), Some("build" | "review" | "plan"));
                 }
                 _ => (),
             }
         }
-        selected.browser.unattended = background.unwrap_or(automation);
+        selected
+            .browser
+            .select(background.as_deref(), automation, built_in);
         if let Some(tap) = tap {
             selected.sound_tap = vec!["--thrum-sound-tap".into(), tap];
             if let Some(seconds) = tap_seconds {

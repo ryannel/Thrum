@@ -1991,5 +1991,241 @@ class SleepAssertionTests(unittest.TestCase):
 
 
 
+class PanelSittingPolicyTests(unittest.TestCase):
+    def setUp(self):
+        import panel_sitting
+
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.s = panel_sitting
+        self.state = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        stack.enter_context(mock.patch.object(self.s, "state_directory", return_value=self.state))
+        self.ancestors = stack.enter_context(mock.patch.object(self.s, "launch_ancestors",
+                                                             return_value=[(23, 1, 0)]))
+        self.parent = stack.enter_context(mock.patch.object(self.s, "process_environment", return_value={}))
+        stack.enter_context(mock.patch.object(self.s, "_process_info", return_value=(1, 1, 0)))
+        self.env = stack.enter_context(mock.patch.dict(os.environ, {"ORCHESTRATE_SCRIPT": "/test/agent_loop.py"},
+                                                       clear=True))
+        self.clock = stack.enter_context(mock.patch.object(self.s.time, "time", return_value=1700000000))
+        self.wake = stack.enter_context(mock.patch.object(self.s, "panel_state",
+                                                          return_value={"eligible": True, "reason": None}))
+        self.call = stack.enter_context(mock.patch.object(self.s.subprocess, "call", return_value=0))
+        self.spawn = stack.enter_context(mock.patch.object(self.s.subprocess, "Popen"))
+        self.hold = self.spawn.return_value
+        self.hold.poll.return_value = None
+        self.hold.pid = 14
+        self.release = stack.enter_context(mock.patch.object(self.s, "release_detached"))
+        self.real_command = self.s.run_command
+        self.command = stack.enter_context(mock.patch.object(self.s, "run_command", return_value=(0, "command_exit")))
+        self.errors = stack.enter_context(redirect_stderr(io.StringIO()))
+        self.output = stack.enter_context(mock.patch("sys.stdout", new_callable=io.StringIO))
+
+    def open(self, *args):
+        return self.s.main([*args, "--purpose", "observe the frame", "--", "game", "verify"])
+
+    def rows(self):
+        return [json.loads(row) for row in (self.state / "history.jsonl").read_text().splitlines()]
+
+    def test_panel_sitting_records_owner_command_and_lifetime(self):
+        def command(record, argv, ancestors):
+            self.assertEqual(self.s.load(self.state / "active.json"), record)
+            with self.assertRaises(BlockingIOError):
+                with self.s.locked(self.state / "active.json", nonblocking=True):
+                    self.fail("published record was unlocked")
+            self.assertEqual(argv, ["game", "verify"])
+            return 0, "command_exit"
+
+        self.command.side_effect = command
+        self.assertEqual(self.open("--inside"), 0)
+        row, = self.rows()
+        self.assertEqual((row["event"], row["purpose"], row["command"], row["limit"], row["start"], row["reason"]),
+                         ("sitting", "observe the frame", ["game", "verify"], 1800, 1700000000, "command_exit"))
+        self.assertTrue(row["opened_by"])
+        self.assertFalse((self.state / "active.json").exists())
+        self.hold.terminate.assert_called_once()
+        self.release.assert_called_once()
+        self.call.assert_not_called()
+        self.s.main(["status"])
+        self.assertIn("observe the frame", self.output.getvalue())
+
+    def test_panel_sitting_refuses_each_role_and_an_ancestor_before_side_effects(self):
+        for role in self.s.ROLES:
+            self.env["ORCHESTRATE_ROLE"] = role
+            self.assertEqual(self.open(), 75)
+        self.env.pop("ORCHESTRATE_ROLE")
+        self.parent.return_value = {"ORCHESTRATE_ROLE": "build"}
+        self.assertEqual(self.open("--inside"), 75)
+        self.assertIn("BLOCKED needs_access", self.errors.getvalue())
+        self.assertEqual(len(self.rows()), 4)
+        self.wake.assert_not_called()
+        self.call.assert_not_called()
+        self.spawn.assert_not_called()
+
+    def test_panel_sitting_grant_expires_or_can_be_withdrawn(self):
+        grant = ["grant", "--purpose", "function proof", "--limit", "600"]
+        self.env["ORCHESTRATE_ROLE"] = "review"
+        self.assertEqual(self.s.main(grant), 75)
+        self.env.pop("ORCHESTRATE_ROLE")
+        self.assertEqual(self.s.main(grant), 0)
+        self.spawn.assert_not_called()
+        self.wake.assert_not_called()
+        self.env["ORCHESTRATE_ROLE"] = "build"
+        self.assertEqual(self.open("--inside"), 0)
+        self.assertEqual(self.rows()[1]["grant"], self.rows()[2]["grant"])
+        self.assertEqual(self.rows()[1]["purpose"], "function proof")
+        self.assertEqual(self.rows()[2]["end"], 1700000600)
+        self.clock.return_value += 600
+        self.assertEqual(self.open("--inside"), 75)
+        self.env.pop("ORCHESTRATE_ROLE")
+        self.assertEqual(self.s.main(grant), 0)
+        self.assertEqual(self.s.main(["withdraw"]), 0)
+        self.env["ORCHESTRATE_ROLE"] = "build"
+        self.assertEqual(self.open(), 75)
+        self.assertEqual([row["event"] for row in self.rows()],
+                         ["refusal", "grant", "sitting", "refusal", "grant", "withdraw", "refusal"])
+
+    def test_panel_sitting_refuses_a_second_sitting_before_wake(self):
+        self.s.store(self.state, "active.json", {"purpose": "the first sitting"})
+        with self.s.locked(self.state / "sitting.lock"):
+            self.assertEqual(self.open("--inside"), 75)
+        self.assertIn("the first sitting", self.errors.getvalue())
+        self.wake.assert_not_called()
+
+    def test_panel_sitting_keeps_quiet_preflight_and_admission_checks(self):
+        self.wake.return_value = {"eligible": False, "reason": "panel asleep"}
+        self.assertEqual(self.open(), 75)
+        self.call.assert_not_called()
+        self.wake.return_value = {"eligible": True, "reason": None}
+        self.assertEqual(self.open("--wait", "5m"), 0)
+        cmd = self.call.call_args.args[0]
+        self.assertEqual(cmd[1:6], ["/test/agent_loop.py", "lock", "quiet", "--wait", "5m"])
+        self.assertIn("--inside", cmd)
+        self.assertEqual(self.open("--no-quiet"), 0)
+        self.assertNotIn("quiet", self.call.call_args.args[0])
+        self.assertEqual(self.wake.call_count, 2)
+        self.wake.return_value = {"eligible": False, "reason": "panel went away during drain"}
+        self.assertEqual(self.open("--inside"), 75)
+        self.command.assert_not_called()
+        self.hold.terminate.assert_called_once()
+
+    def test_panel_sitting_stops_the_group_and_releases_the_hold(self):
+        for value in ("0", "-1", "7201", "nan", "inf"):
+            with self.assertRaises(SystemExit) as result:
+                self.open("--limit", value)
+            self.assertEqual(result.exception.code, 2)
+        proc = mock.MagicMock()
+        waitid = mock.patch.object(self.s.os, "waitid", return_value=None)
+        waitid.start()
+        self.addCleanup(waitid.stop)
+
+        # Give the real command monitor a fake child, clock, opener and signals.
+        self.spawn.side_effect = lambda cmd, **_: self.hold if cmd[0].endswith("caffeinate") else proc
+        proc.__enter__.return_value = proc
+        proc.pid = 42
+        run = self.s.run_command
+        run.side_effect = self.real_command
+        for reason in ("limit", "run_gone"):
+            with mock.patch.object(self.s.os, "killpg") as kill:
+                if reason == "limit":
+                    self.clock.side_effect = [100, 103, 103, 104]
+                else:
+                    self.clock.side_effect = None
+                    with mock.patch.object(self.s, "_process_info", side_effect=[(1, 1, 0), None]):
+                        self.assertEqual(self.open("--inside", "--limit", "2"), 124)
+                if reason == "limit":
+                    self.assertEqual(self.open("--inside", "--limit", "2"), 124)
+                kill.assert_has_calls([mock.call(42, signal.SIGTERM), mock.call(42, signal.SIGKILL)])
+            self.assertEqual(self.rows()[-1]["reason"], reason)
+        self.assertEqual(self.hold.terminate.call_count, 2)
+
+
+class PanelDecisionTests(unittest.TestCase):
+    def test_panel_decision_uses_real_python_node_and_swift_guards(self):
+        if sys.platform != "darwin":
+            self.skipTest("the Swift input guard is macOS-only")
+        from panel_access import REFERENCE
+
+        driver = (SCRIPTS_DIR / "background_launch.mjs").as_uri()
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            file = state / "active.json"
+            swift = state / "input"
+            subprocess.run(["/usr/bin/swiftc", "-D", "PANEL_DECISION_TEST", SCRIPTS_DIR / "game_sdk_window.swift",
+                            "-o", swift], check=True)
+            reader = ("import sys; from pathlib import Path; import panel_access as p;"
+                      "p.state_directory = lambda: Path(sys.argv[1]);"
+                      "sys.exit(0 if p.live(p.os.environ.get(p.REFERENCE)) else 75)")
+            node = f"""
+import {{panelDecision, openBackground}} from {json.dumps(driver)};
+import {{spawnSync}} from "node:child_process";
+const live = (env) => spawnSync({json.dumps(sys.executable)}, ["-c", {json.dumps(reader)},
+    {json.dumps(str(state))}], {{env: {{...env, PYTHONPATH: {json.dumps(str(SCRIPTS_DIR))}}}}}).status === 0;
+try {{
+    panelDecision(process.env, live);
+    delete process.env.THRUM_BACKGROUND;
+    delete process.env.THRUM_REQUIRE_BUILTIN_DISPLAY;
+    const args = openBackground("input.app");
+    for (const key of ["ORCHESTRATE_ROLE", "THRUM_PANEL_SITTING"]) {{
+        if (process.env[key] && !args.includes(key + "=" + process.env[key])) process.exit(1);
+    }}
+}} catch (err) {{ console.error(err.message); process.exit(75); }}
+"""
+            for role, reference, locked, expired, admit in [
+                (None, None, False, False, True),
+                ("build", None, True, False, False),
+                ("review", "made-up", True, False, False),
+                ("plan", "receipt", False, False, False),
+                ("build", "receipt", True, True, False),
+                ("build", "receipt", True, False, True),
+            ]:
+                for mode in ("THRUM_BACKGROUND", "THRUM_REQUIRE_BUILTIN_DISPLAY"):
+                    env = {"PANEL_DECISION_RECORD": str(file), mode: "0" if mode == "THRUM_BACKGROUND" else "1"}
+                    if role is None and mode == "THRUM_REQUIRE_BUILTIN_DISPLAY":
+                        # The legacy Swift and physical-panel consumers still require the attended opt-in.
+                        env["THRUM_BACKGROUND"] = "0"
+                    if role:
+                        env["ORCHESTRATE_ROLE"] = role
+                    if reference:
+                        env[REFERENCE] = reference
+                    with self.subTest(role=role, reference=reference, locked=locked, expired=expired, mode=mode):
+                        with file.open("w") as stream:
+                            json.dump({"reference": "receipt", "end": time.time() + (-20 if expired else 20)}, stream)
+                            stream.flush()
+                            if locked:
+                                fcntl.flock(stream, fcntl.LOCK_EX)
+                            with mock.patch("panel_access.state_directory", return_value=state):
+                                for launch in (background_launch.attended,
+                                               lambda base: background_launch.physical_panel("proof", base)):
+                                    if admit:
+                                        self.assertIn("THRUM_BACKGROUND", launch(env))
+                                    else:
+                                        with self.assertRaisesRegex(background_launch.DisplayDeferred, "panel sitting"):
+                                            launch(env)
+                            for cmd in (["node", "--input-type=module", "-e", node], [swift, "--check-admission"]):
+                                result = subprocess.run(cmd, env={key: value for key, value in os.environ.items()
+                                                       if not key.startswith("THRUM_") and key != "ORCHESTRATE_ROLE"} | env, text=True, capture_output=True, timeout=10)
+                                self.assertEqual(result.returncode, 0 if admit else 75, result.stderr)
+                                if not admit:
+                                    self.assertIn("panel sitting", result.stderr)
+
+    def test_panel_decision_attended_comparison_stays_in_the_launch_boundaries(self):
+        allowed = {"crates/thrum-app/src/app/background.rs", "tools/thrum-cli/src/lib.rs",
+                   "tools/thrum-cli/src/tools_page.rs", "scripts/background_launch.py",
+                   "scripts/background_launch.mjs", "scripts/game_sdk_window.swift"}
+        root = SCRIPTS_DIR.parent
+        files = subprocess.check_output(["git", "ls-files", "-z", "--", "scripts", "tools", "crates", "examples"],
+                                        cwd=root).decode().split("\0")
+        comparison = re.compile(r'THRUM_BACKGROUND["\x27][^\n]*[!=]==?\s*["\x27]0["\x27]')
+        errors = []
+        for name in files:
+            path = root / name
+            if (not name or name in allowed or path.suffix not in (".py", ".mjs", ".swift", ".rs", ".sh")
+                    or path.name.startswith(("test_", "check_")) or "/tests/" in name or not path.is_file()):
+                continue
+            if comparison.search(path.read_text()):
+                errors.append(name)
+        self.assertEqual(errors, [], "move attended comparisons into their launch boundary")
+
+
 if __name__ == "__main__":
     unittest.main()

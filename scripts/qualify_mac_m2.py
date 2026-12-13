@@ -179,7 +179,7 @@ def collect(args, output, name, tap, replace=False, grid=False, traced=False, in
     arm = output / name
     arm.mkdir()
     env = {key: value for key, value in policy.items() if not key.startswith('THRUM_')}
-    env.update({key: policy[key] for key in ('THRUM_BACKGROUND', 'THRUM_REQUIRE_BUILTIN_DISPLAY')})
+    env.update({key: policy[key] for key in background_launch.PANEL_KEYS if key in policy})
     env.update(THRUM_MAC_QUALIFY=str(arm), THRUM_MAC_TAP=tap, THRUM_MAC_EDR='sdr', THRUM_V1_FRAMES='10000',
                THRUM_PARAMS=str(ROOT / 'examples/v1-game/params/showcase-noon.params.json'))
     if not grid:
@@ -188,7 +188,7 @@ def collect(args, output, name, tap, replace=False, grid=False, traced=False, in
         env['THRUM_MAC_REPLACE'] = '1'
     if grid:
         env['THRUM_MAC_PATTERN'] = '1'
-    save(arm / 'environment.json', {key: value for key, value in env.items() if key.startswith('THRUM_')})
+    save(arm / 'environment.json', {key: value for key, value in env.items() if key.startswith('THRUM_') and key != background_launch.panel_access.REFERENCE})
     command = [str(args.binary.resolve())]
     if traced:
         # Durable before launching, including failures or interruption.
@@ -210,11 +210,13 @@ def collect(args, output, name, tap, replace=False, grid=False, traced=False, in
                 command[command.index('Game Performance')] = '/Applications/Xcode.app/Contents/Applications/Instruments.app/Contents/Packages/Base.instrdst/Contents/Templates/Blank.tracetemplate'
                 command += ['--instrument', 'Metal Application', '--instrument', 'Display', '--instrument', 'Points of Interest']
         for key, value in env.items():
-            if key.startswith('THRUM_'):
+            if key.startswith('THRUM_') or key == 'ORCHESTRATE_ROLE':
                 command += ['--env', f'{key}={value}']
         command += ['--launch', '--', str(args.binary.resolve())]
     (arm / 'collector.py').write_bytes(Path(__file__).read_bytes())
-    save(arm / 'invocation.json', {'command': command, 'record_limit_s': 16 if traced else None,
+    saved_command = [value if not value.startswith(background_launch.panel_access.REFERENCE + "=")
+                     else background_launch.panel_access.REFERENCE + "=<sitting>" for value in command]
+    save(arm / 'invocation.json', {'command': saved_command, 'record_limit_s': 16 if traced else None,
                                  'finalization_limit_s': 75 if traced else None,
                                  'collector_sha256': digest(arm / 'collector.py'),
                                  'panel_observation_period_s': 0.5})

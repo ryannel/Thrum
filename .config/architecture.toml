@@ -233,6 +233,10 @@ manifest = "crates/thrum-controls/Cargo.toml"
 # G6 typed demo controls: one model, AppKit and DOM views; no game schema, no I/O.
 allowed_workspace_dependencies = []
 
+[packages.thrum-panel-policy]
+manifest = "crates/thrum-panel-policy/Cargo.toml"
+allowed_workspace_dependencies = []
+
 [packages.thrum-app]
 manifest = "crates/thrum-app/Cargo.toml"
 # G6 native macOS shell: window, Metal device recipe, display link, render owner, pause,
@@ -243,7 +247,7 @@ manifest = "crates/thrum-app/Cargo.toml"
 # step. Generic over a game's runtime; it names no game types and no content package. Its sky kit draws cooked meshes through
 # thrum-asset-gpu and the verified G5 browser client (the engine's shipping residency path), so a creator's scene needs no
 # status or store plumbing of its own.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-render", "thrum-test-support", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-panel-policy", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-render", "thrum-test-support", "thrum-ui"]
 
 [packages.thrum-asset]
 manifest = "crates/thrum-asset/Cargo.toml"
@@ -298,7 +302,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-cook", "thrum-engine"]
+allowed_workspace_dependencies = ["thrum-panel-policy", "thrum-asset", "thrum-cook", "thrum-engine"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"

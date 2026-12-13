@@ -41,6 +41,7 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["std", "meta
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+thrum-panel-policy = { version = "=0.1.0", path = "../thrum-panel-policy" }
 zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"], optional = true }
 sha2 = "0.10.9"
 serde_json = "1.0.154"

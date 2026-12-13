@@ -44,7 +44,7 @@ def check_pixels(raw, extent):
 def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
     env = {key: value for key, value in os.environ.items() if not key.startswith("THRUM_")}
     env.update(CARGO_TARGET_DIR=str(ROOT / "target"), RUSTC_WRAPPER="")
-    env.update({key: os.environ[key] for key in ("THRUM_BACKGROUND", "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ})
+    env.update({key: os.environ[key] for key in (*background_launch.PANEL_KEYS, "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ})
     env = background_launch.environment(env)
     env.update(build_env or {})
     package = "crowd-2d-view" if crowd else "v1-game"

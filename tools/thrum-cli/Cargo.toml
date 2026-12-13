@@ -25,6 +25,9 @@ serde_json = "1.0.154"
 thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset", features = ["audio-products"] }
 thrum-cook = { version = "=0.1.0", path = "../../crates/thrum-cook" }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+thrum-panel-policy = { version = "=0.1.0", path = "../../crates/thrum-panel-policy" }
+
 [dev-dependencies]
 # The sound catalog's tests open a cooked store as a game's startup does.
 thrum = { package = "thrum-engine", version = "=0.1.0", path = "../../crates/thrum" }

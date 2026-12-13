@@ -29,6 +29,9 @@ pub(super) struct LaunchOptions {
     pub(super) report: Option<String>,
     pub(super) params: Option<std::path::PathBuf>,
     selector: Option<std::ffi::OsString>,
+    role: bool,
+    lease_display: Option<u32>,
+    sitting: Option<String>,
     journal: Option<std::path::PathBuf>,
 }
 
@@ -47,6 +50,10 @@ impl LaunchOptions {
                 Some("THRUM_REQUIRE_BUILTIN_DISPLAY") => options.built_in = value == "1",
                 Some("THRUM_BACKGROUND_CONTROLS") => options.show_controls = value == "1",
                 Some("THRUM_DISPLAY") => options.selector = Some(value),
+                Some("THRUM_VIRTUAL_DISPLAY_ID") => {
+                    options.lease_display = value.to_str().and_then(|id| id.parse().ok());
+                }
+                Some("THRUM_PANEL_SITTING") => options.sitting = value.into_string().ok(),
                 Some("THRUM_WINDOW_REPORT") => options.journal = Some(value.into()),
                 Some("THRUM_PARAMS") => options.params = Some(value.into()),
                 Some(super::REPORT_VARIABLE) => options.report = value.into_string().ok(),
@@ -54,15 +61,49 @@ impl LaunchOptions {
                 _ => {}
             }
         }
-        options.unattended = requested_by(background.as_deref(), role.as_deref());
+        options.role = thrum_panel_policy::is_role(role.as_deref());
+        options.unattended = requested_by(background.as_deref(), role.as_deref())
+            && !(options.role && options.built_in);
         options
+    }
+
+    pub(super) fn admit(&self) -> Result<(), &'static str> {
+        self.panel_decision(thrum_panel_policy::live)
+    }
+
+    fn panel_decision(&self, live: impl FnOnce(Option<&str>) -> bool) -> Result<(), &'static str> {
+        if !self.role {
+            return Ok(());
+        }
+        if !self.unattended {
+            return if live(self.sitting.as_deref()) {
+                Ok(())
+            } else {
+                Err(thrum_panel_policy::SITTING_REQUIRED)
+            };
+        }
+        if self.lease_display.is_some()
+            && self
+                .selector
+                .as_ref()
+                .and_then(|value| value.to_str())
+                .is_some_and(|text| matches!(split_selector(text), Ok((SHARED_DISPLAY, Some(_)))))
+        {
+            Ok(())
+        } else {
+            Err(LEASE_REQUIRED)
+        }
     }
 }
 
+const LEASE_REQUIRED: &str = "An unattended window needs a leased run area from scripts/background_launch.py. For a run that needs no window, use an off-screen route (MCP offscreen or thrum shot).";
+
 fn requested_by(background: Option<&str>, role: Option<&str>) -> bool {
-    background.map_or(matches!(role, Some("build" | "review")), |value| {
-        value == "1"
-    })
+    if thrum_panel_policy::is_role(role) {
+        background != Some("0")
+    } else {
+        background == Some("1")
+    }
 }
 
 #[derive(Default)]
@@ -426,6 +467,9 @@ impl Background {
             return Err("THRUM_DISPLAY does not select the required built-in display".into());
         }
         let mut screen = screens.swap_remove(index);
+        if options.role && (Some(screen.id) != options.lease_display || built_in(screen.id)) {
+            return Err(LEASE_REQUIRED.into());
+        }
         match area {
             Some(area) => screen.visible = area_frame(screen.frame, screen.visible, area)?,
             None => {
@@ -587,6 +631,73 @@ impl<G: super::WindowGame + 'static> super::App<G> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_decision_preserves_owner_launches_and_checks_role_routes() {
+        let options = |vars: &[(&str, &str)]| {
+            LaunchOptions::from_vars(
+                "THRUM_FRAMES",
+                vars.iter()
+                    .map(|(key, value)| ((*key).into(), (*value).into())),
+            )
+        };
+        let build = ("ORCHESTRATE_ROLE", "build");
+        let attended = ("THRUM_BACKGROUND", "0");
+        let panel = ("THRUM_REQUIRE_BUILTIN_DISPLAY", "1");
+        let lease = ("THRUM_VIRTUAL_DISPLAY_ID", "7");
+        for input in [vec![], vec![attended]] {
+            let options = options(&input);
+            assert!(!options.unattended);
+            assert_eq!(
+                options.panel_decision(|_| panic!("owner looked up a sitting")),
+                Ok(())
+            );
+        }
+        for selector in [None, Some("2"), Some("Other Display")] {
+            let mut vars = vec![build, lease];
+            if let Some(selector) = selector {
+                vars.push(("THRUM_DISPLAY", selector));
+            }
+            assert_eq!(
+                options(&vars).panel_decision(|_| false),
+                Err(LEASE_REQUIRED)
+            );
+        }
+        assert_eq!(
+            options(&[
+                build,
+                lease,
+                ("THRUM_DISPLAY", "Thrum Shared Display#area=1:0,0,1728,1117")
+            ])
+            .panel_decision(|_| panic!("lease looked up a sitting")),
+            Ok(())
+        );
+        for mode in [attended, panel] {
+            for reference in [
+                None,
+                Some("stale"),
+                Some("made-up"),
+                Some("owner-gone"),
+                Some("live"),
+            ] {
+                let mut input = vec![build, mode];
+                if let Some(reference) = reference {
+                    input.push(("THRUM_PANEL_SITTING", reference));
+                }
+                let options = options(&input);
+                assert!(!options.unattended);
+                let result = options.panel_decision(|value| value == Some("live"));
+                assert_eq!(
+                    result,
+                    if reference == Some("live") {
+                        Ok(())
+                    } else {
+                        Err(thrum_panel_policy::SITTING_REQUIRED)
+                    }
+                );
+            }
+        }
+    }
 
     #[test]
     fn automation_defaults_leave_ordinary_owner_launches_interactive() {

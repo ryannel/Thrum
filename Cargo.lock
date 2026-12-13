@@ -3453,6 +3453,7 @@ dependencies = [
  "thrum-asset-gpu",
  "thrum-controls",
  "thrum-core",
+ "thrum-panel-policy",
  "thrum-render",
  "thrum-test-support",
  "thrum-ui",
@@ -3535,6 +3536,7 @@ dependencies = [
  "thrum-asset",
  "thrum-cook",
  "thrum-engine",
+ "thrum-panel-policy",
 ]
 
 [[package]]
@@ -3736,6 +3738,13 @@ dependencies = [
  "thrum-core",
  "thrum-sim2d",
  "thrum-sim3d",
+]
+
+[[package]]
+name = "thrum-panel-policy"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

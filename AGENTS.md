@@ -33,11 +33,15 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   end the host and name stale checkouts; a builder whose checkout the audit names takes `main` before it opens a
   window. It is for runs that need the real window: a game run that does not test its window runs
   off-screen (MCP's `offscreen` target, `thrum shot`, T2 engine capture). Build before the wrapper, not inside it. Orchestrate roles default to the background window policy, and native check/capture
-  tools lease their area. Games lease through this checkout's wrapper. Use foreground windows only for attended qualification.
-  See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).
+  tools lease their area. Games lease through this checkout's wrapper.
+- A builder's or reviewer's run reaches the built-in panel only in a panel sitting. The lead or owner opens one
+  with `python3 scripts/panel_sitting.py --purpose "PURPOSE" -- COMMAND` or grants one with
+  `python3 scripts/panel_sitting.py grant --limit 600 --purpose "PURPOSE"`. A refusal names the lease,
+  off-screen routes and sitting, or exits 75 when the sitting has no grant. End `BLOCKED needs_access` and name
+  the sitting needed. See [unattended AppKit windows](docs/CAPTURE.md#unattended-appkit-windows).
 - Let the Mac's display sleep. Don't wake it or hold it awake by default: temporary virtual displays, offscreen
-  captures and headless Chrome don't need the built-in panel. Wake it only for work that shows on the built-in panel
-  (attended panel sittings) or a run that has stalled because the display slept, hold it for that run only, then let
+  captures and headless Chrome don't need the built-in panel. A panel sitting wakes and holds the display for its
+  run. Wake the display for other work only if its run has stalled because the display slept, then let
   it sleep. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or idles. Wake it
   with `caffeinate -u -t 3`; if the flag is still true, cycle the display with `pmset displaysleepnow`, wait three
   seconds, then run `caffeinate -u -t 3` again. Never end `BLOCKED` for a locked Mac or ask the owner to unlock it.

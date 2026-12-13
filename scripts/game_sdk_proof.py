@@ -455,9 +455,7 @@ def edited_sheet(log, game, scratch):
 
 
 def require_attended_pointer():
-    if os.environ.get("THRUM_BACKGROUND") != "0":
-        raise RuntimeError("The native Skylark cursor-lock proof needs an attended foreground window. "
-                           "Rerun with THRUM_BACKGROUND=0 on the built-in panel.")
+    background_launch.physical_panel("The native Skylark cursor-lock proof")
 
 
 def window(log, name, game, scratch):

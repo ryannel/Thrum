@@ -306,7 +306,7 @@ def main():
             game_ui_status.prepare_store(ROOT, Path(work))
         stack.enter_context(background_launch.native_entry(existing=not windowed))
         env = {**FIXED_ENV, **{key: os.environ[key] for key in
-               ("THRUM_BACKGROUND", "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ}}
+               (*background_launch.PANEL_KEYS, "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ}}
         if menu:
             record = game_ui_menu.run(ROOT, destination, Path(work), revision, env,
                                       args.mode, load, digest)

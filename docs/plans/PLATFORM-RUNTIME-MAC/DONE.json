@@ -547,7 +547,7 @@
     {
       "id": "WP13",
       "name": "A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As strict and as quiet as a build sandbox's network rule: ordinary unattended work (a leased window, an off-screen run, a headless browser) never meets it; the one thing it forbids fails at once, before any window, with the remedy in the message; and no flag, variable or argument in the run's own hands turns it off. The owner's own runs and a game built by an outside SDK user behave exactly as before.",
       "items": [
         {

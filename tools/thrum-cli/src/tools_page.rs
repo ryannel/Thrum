@@ -38,6 +38,28 @@ const HEALTH: &str = "Thrum tools ready";
 pub(super) struct Browser {
     pub(super) program: Option<OsString>,
     pub(super) unattended: bool,
+    pub(super) sitting: Option<String>,
+    pub(super) needs_sitting: bool,
+}
+
+impl Browser {
+    pub(super) fn select(&mut self, background: Option<&str>, role: bool, built_in: bool) {
+        self.needs_sitting =
+            cfg!(target_os = "macos") && role && (built_in || background == Some("0"));
+        self.unattended = if cfg!(target_os = "macos") && role {
+            !self.needs_sitting
+        } else {
+            background.map_or(role, |value| value == "1")
+        };
+    }
+
+    #[cfg(target_os = "macos")]
+    fn admit(&self, live: impl FnOnce(Option<&str>) -> bool) -> Result<()> {
+        if self.needs_sitting && !live(self.sitting.as_deref()) {
+            return Err(thrum_panel_policy::SITTING_REQUIRED.into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Default)]
@@ -172,6 +194,8 @@ pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<()> {
 }
 
 fn open(address: &str, browser: &Browser) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    browser.admit(thrum_panel_policy::live)?;
     if browser.unattended && browser.program.is_none() {
         writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={address}")?;
         return Ok(());
@@ -365,4 +389,38 @@ fn reply(socket: &mut TcpStream, status: &str, mime: &str, body: &str) -> io::Re
         "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; frame-ancestors 'none'\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     )
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod panel_tests {
+    use super::*;
+
+    #[test]
+    fn panel_decision_checks_an_attended_browser_only_in_role_runs() {
+        let mut browser = Browser::default();
+        for (background, role, built_in, unattended, required) in [
+            (None, false, false, false, false),
+            (Some("0"), false, false, false, false),
+            (None, true, false, true, false),
+            (Some("0"), true, false, false, true),
+            (None, true, true, false, true),
+        ] {
+            browser.select(background, role, built_in);
+            assert_eq!(browser.unattended, unattended);
+            for reference in [
+                None,
+                Some("ended"),
+                Some("made-up"),
+                Some("owner-gone"),
+                Some("live"),
+            ] {
+                browser.sitting = reference.map(str::to_owned);
+                let result = browser.admit(|candidate| {
+                    assert!(required, "unexpected sitting lookup");
+                    candidate == Some("live")
+                });
+                assert_eq!(result.is_ok(), !required || reference == Some("live"));
+            }
+        }
+    }
 }

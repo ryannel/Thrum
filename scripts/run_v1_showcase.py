@@ -201,7 +201,7 @@ def native_exit_environment(store, row):
     variables = {'recipe': 'THRUM_RECIPE', 'reconstruction': 'THRUM_RECONSTRUCTION',
                  'display': 'THRUM_MAC_EDR', 'governor': 'THRUM_GOVERNOR', 'culling': 'THRUM_CULLING'}
     env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}
-    env.update({key: os.environ[key] for key in ('THRUM_BACKGROUND', 'THRUM_DISPLAY', background_launch.VIRTUAL_ID)
+    env.update({key: os.environ[key] for key in (*background_launch.PANEL_KEYS, 'THRUM_DISPLAY', background_launch.VIRTUAL_ID)
                 if key in os.environ})
     env.update(THRUM_ASSET_STORE=str(store), THRUM_SCENE='exit')
     env.update({variables[key]: value for key, value in row['select'].items()})

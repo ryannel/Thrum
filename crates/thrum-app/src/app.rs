@@ -182,6 +182,7 @@ struct App<G: Game> {
     origin: Instant,
     last_call: Duration,
     presented: usize,
+    submission_bounds: (Option<Instant>, Option<Instant>),
     target_frames: usize,
     /// Wall deadline of a bounded run; a run until closed has none.
     run_deadline: Option<Duration>,
@@ -531,6 +532,7 @@ impl<G: WindowGame + 'static> App<G> {
             origin: Instant::now(),
             last_call: Duration::ZERO,
             presented: 0,
+            submission_bounds: (None, None),
             target_frames: target_frames.unwrap_or(usize::MAX),
             run_deadline,
             retain_limit,
@@ -1249,6 +1251,12 @@ impl<G: WindowGame + 'static> App<G> {
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
+                if self.presented == 1 {
+                    self.submission_bounds.0 = Some(Instant::now());
+                }
+                if self.presented == self.target_frames {
+                    self.submission_bounds.1 = Some(Instant::now());
+                }
                 self.report_background_submission()?;
                 if self.transition_proof.as_ref().is_some_and(|proof| {
                     proof
@@ -1644,6 +1652,13 @@ impl<G: WindowGame + 'static> App<G> {
         };
         let shadows = presented.last().map(|sample| sample.shadow_selection);
         let ambient = presented.last().map(|sample| sample.ambient_occlusion);
+        let submission_span = self
+            .submission_bounds
+            .0
+            .zip(self.submission_bounds.1)
+            .map_or(0.0, |(first, last)| {
+                last.duration_since(first).as_secs_f64()
+            });
         let selection_extra = self
             .game
             .selection_report()
@@ -1653,7 +1668,7 @@ impl<G: WindowGame + 'static> App<G> {
             self.device_report
         );
         Ok(format!(
-            "adapter={}; surface={:?} {}x{}; presented={}; callbacks={}; display_link_callbacks={}; late_target_evaluations={}; invalid_target_evaluations={}; clamped_target_evaluations={}; committed_ticks={}; unavailable={}; occluded={}; surface_faults={}; dropped_surface={}; dropped_views={}; dropped_stale_views={}; dropped_reports={}; callback wall p50/p95={:.3}/{:.3} ms; render-worker wall p50/p95={:.3}/{:.3} ms; drawable-acquire wall p50/p95={:.3}/{:.3} ms; tick CPU p50/p95={:.3}/{:.3} us; live-view CPU p50/p95={:.3}/{:.3} us; upload CPU p50/p95={:.3}/{:.3} us; encode CPU p50/p95={:.3}/{:.3} us; upload+encode CPU p50/p95={:.3}/{:.3} us; {gpu}; {culling}; device_losses={}; world_overloads={}; overload_refused_ticks={}; final_drain_device_lost={final_device_loss}; retained_presented_profiles={}; missing_presented_profiles={missing}; profiles describe retained samples",
+            "adapter={}; surface={:?} {}x{}; presented={}; submission_span={submission_span:.3} s; callbacks={}; display_link_callbacks={}; late_target_evaluations={}; invalid_target_evaluations={}; clamped_target_evaluations={}; committed_ticks={}; unavailable={}; occluded={}; surface_faults={}; dropped_surface={}; dropped_views={}; dropped_stale_views={}; dropped_reports={}; callback wall p50/p95={:.3}/{:.3} ms; render-worker wall p50/p95={:.3}/{:.3} ms; drawable-acquire wall p50/p95={:.3}/{:.3} ms; tick CPU p50/p95={:.3}/{:.3} us; live-view CPU p50/p95={:.3}/{:.3} us; upload CPU p50/p95={:.3}/{:.3} us; encode CPU p50/p95={:.3}/{:.3} us; upload+encode CPU p50/p95={:.3}/{:.3} us; {gpu}; {culling}; device_losses={}; world_overloads={}; overload_refused_ticks={}; final_drain_device_lost={final_device_loss}; retained_presented_profiles={}; missing_presented_profiles={missing}; profiles describe retained samples",
             self.adapter_name,
             self.surface_format.ok_or("surface format missing")?,
             self.surface_extent[0],
@@ -2420,6 +2435,10 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
             std::process::exit(2);
         }
     };
+    if let Err(error) = options.admit() {
+        eprintln!("{}: {error}", config.name);
+        std::process::exit(2);
+    }
     let unattended = options.unattended;
     if unattended
         && (extent_capture

@@ -15,6 +15,8 @@ import threading
 import time
 import tempfile
 
+import panel_access
+
 
 def requested(base=None):
     child = os.environ if base is None else base
@@ -22,7 +24,7 @@ def requested(base=None):
 
 
 def fallback(child):
-    return "1" if child.get("ORCHESTRATE_ROLE") in {"build", "review"} else "0"
+    return "1" if child.get("ORCHESTRATE_ROLE") in panel_access.ROLES else "0"
 
 
 def environment(base=None):
@@ -33,6 +35,8 @@ def environment(base=None):
 
 
 VIRTUAL_ID = "THRUM_VIRTUAL_DISPLAY_ID"
+PANEL_KEYS = ("THRUM_BACKGROUND", "THRUM_REQUIRE_BUILTIN_DISPLAY", "ORCHESTRATE_ROLE",
+              panel_access.REFERENCE)
 
 
 def built_in_display(base):
@@ -46,15 +50,24 @@ def built_in_display(base):
 def attended(base=None, *, built_in=False):
     """A physical panel or foreground-input take is not an unattended run."""
     child = dict(os.environ if base is None else base, THRUM_BACKGROUND="0")
+    require_sitting(child)
     child.pop("THRUM_DISPLAY", None)
     child.pop(VIRTUAL_ID, None)
     return built_in_display(child) if built_in else child
 
 
+def require_sitting(child):
+    if child.get("ORCHESTRATE_ROLE") in panel_access.ROLES and not panel_access.live(child.get(panel_access.REFERENCE)):
+        raise DisplayDeferred(panel_access.REQUIRED)
+
+
 def physical_panel(proof, base=None):
     """Admit an attended physical proof without changing an unattended request."""
     child = dict(os.environ if base is None else base)
-    if child.get("THRUM_BACKGROUND") != "0" or child.get(VIRTUAL_ID):
+    require_sitting(child)
+    requested_panel = child.get("ORCHESTRATE_ROLE") in panel_access.ROLES and child.get(
+        "THRUM_REQUIRE_BUILTIN_DISPLAY") == "1"
+    if (child.get("THRUM_BACKGROUND") != "0" and not requested_panel) or child.get(VIRTUAL_ID):
         raise DisplayDeferred(
             f"{proof} requires an attended built-in display. "
             "Run outside the temporary display wrapper with THRUM_BACKGROUND=0."
@@ -66,7 +79,9 @@ def open_background(bundle, *args, base=None):
     """LaunchServices does not reliably forward the parent's shell environment."""
     child = environment(base)
     command = ["/usr/bin/open", "-g", "-n", "-W"]
-    for key in ("THRUM_BACKGROUND", "THRUM_DISPLAY", VIRTUAL_ID):
+    if not requested(child) or child.get("THRUM_REQUIRE_BUILTIN_DISPLAY") == "1":
+        require_sitting(child)
+    for key in (*PANEL_KEYS, "THRUM_DISPLAY", VIRTUAL_ID, DEADLINE):
         if key in child:
             command.extend(("--env", f"{key}={child[key]}"))
     return [*command, bundle, "--args", *args]
@@ -478,6 +493,8 @@ def virtual_display(base=None, *, existing=False, limit=None):
     """
     limit = lease_limit(limit)
     child = environment(base)
+    if not requested(child) or child.get("THRUM_REQUIRE_BUILTIN_DISPLAY") == "1":
+        require_sitting(child)
     if sys.platform != "darwin" or not requested(child) or existing or display_metadata(child):
         yield child, display_metadata(child)
         return
@@ -595,6 +612,8 @@ def native_entry(*, existing=False, force_background=False, limit=None):
     base = environment()
     if force_background:
         base["THRUM_BACKGROUND"] = "1"
+    if not requested(base):
+        require_sitting(base)
     if not requested(base) or sys.platform != "darwin" or existing:
         yield
         return
@@ -642,7 +661,8 @@ def main():
             # On LeaseEnded, subprocess.call kills and reaps the command before re-raising.
             rc = subprocess.call(command, env=child)
             return 128 - rc if rc < 0 else rc
-    except DisplayDeferred:
+    except DisplayDeferred as failure:
+        print(failure, file=sys.stderr)
         return 75
     except LeaseEnded as ended:
         print(f"virtual-display lease ended: {ended.reason}", file=sys.stderr, flush=True)

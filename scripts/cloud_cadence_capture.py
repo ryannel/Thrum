@@ -183,6 +183,9 @@ def collect(arm, store, wind, *, diagnostic=False):
                     THRUM_MAC_TAP='off', THRUM_RECIPE='apple-tile', THRUM_RECONSTRUCTION='taau')
     if turns:
         settings['THRUM_CLOUD_SEQUENCE'] = 'wind-turn'
+    from background_launch import PANEL_KEYS, attended
+    policy = attended(built_in=True)
+    settings.update({key: policy[key] for key in PANEL_KEYS if key in policy})
     env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}
     game = arm / 'game.log'
     trace = arm / 'cadence.trace'
@@ -202,7 +205,12 @@ def collect(arm, store, wind, *, diagnostic=False):
         for key, value in settings.items():
             command += ['--env', f'{key}={value}']
         command += ['--launch', '--', str(BIN)]
-    save(arm / 'launch.json', {'command': command, 'settings': settings, 'diagnostic': diagnostic})
+    from panel_access import REFERENCE
+    saved_command = [value if not value.startswith(REFERENCE + "=")
+                     else REFERENCE + "=<sitting>" for value in command]
+    save(arm / 'launch.json', {'command': saved_command,
+                              'settings': {key: value for key, value in settings.items() if key != REFERENCE},
+                              'diagnostic': diagnostic})
     # Wake before the panel preflight and release the display assertion when
     # the game exits. Export and Instruments finalization need no active panel.
     recorder = game if diagnostic else arm / 'recorder.log'

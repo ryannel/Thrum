@@ -143,11 +143,12 @@ that lease a run area are listed, with why each needs a real window, in
 `tests/fixtures/platform-runtime-mac/lease-sites.json`; `scripts/test_background_launch.py LeaseCallerTests`
 fails for a new one until it is listed there.
 
-To use an existing screen explicitly, run
+For an owner run on an existing screen, run
 `THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- cargo run --locked -p v1-game`.
 Display numbering is 1-based in AppKit order. Use an exact macOS name in place of the number. To list
 the available numbers, names and IDs, set `THRUM_DISPLAY=0` with `--existing`. It refuses the launch
-before opening a window. An unwrapped background window with no selector uses the primary display.
+before opening a window. An unwrapped owner run with no selector uses the primary display. A builder's or
+reviewer's unattended window must use a leased run area.
 A window reports its actual `THRUM_WINDOW_DISPLAY` ID. The unattended Mac windowed match defers without
 a passing record if either required window is fully covered, even on a virtual display.
 
@@ -157,12 +158,24 @@ owned headless profile. Automated tools-page opens without an explicit browser d
 `THRUM_TOOLS_URL`; an explicit driver should use an owned headless browser. Ordinary `thrum run`,
 manual playtests and the G5 manual browser opening keep their interactive defaults.
 
-For the attended built-in ProMotion cadence, fullscreen/Spaces or 1× panel smoothness sitting, use
-`env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …` with the named
-qualification command. The native shell places the attended window on the built-in panel and verifies its actual display before
-qualifying it. The full Mac `extent`, `output-scale`, `output-scale-mode` and `fullscreen-motion`
-checks, native showcase cost routes and the built-in panel qualification all require explicit
-`THRUM_BACKGROUND=0` outside a temporary-display lease, and otherwise defer before creating UI.
+A builder's or reviewer's run reaches the built-in panel only in a [panel sitting](plans/GLOSSARY.md#panel-sitting).
+The lead or owner can open one directly with
+`python3 scripts/panel_sitting.py --purpose "ProMotion cadence" -- COMMAND`, or grant one to a builder with
+`python3 scripts/panel_sitting.py grant --limit 600 --purpose "ProMotion cadence"`. The builder then runs the sitting
+command. The default opens the quiet window for a measurement. Set `--no-quiet` for a functional check, and
+`--limit SECONDS` to shorten the default 30-minute sitting. The ceiling is two hours, bounded further by any grant.
+`python3 scripts/panel_sitting.py status` shows the record and history. The lead or owner can withdraw a grant
+with `python3 scripts/panel_sitting.py withdraw`.
+
+For the built-in ProMotion cadence, fullscreen/Spaces or 1× panel smoothness sitting, set
+`THRUM_REQUIRE_BUILTIN_DISPLAY=1` for the qualification command. The sitting supplies `THRUM_BACKGROUND=0`
+and removes the lease selector. The native shell places the window on the built-in panel and verifies its
+actual display before qualifying it. The Mac `extent`, `output-scale`, `output-scale-mode` and
+`fullscreen-motion` checks, native showcase cost routes and the built-in panel qualification use this route.
+An attended role launch without a live sitting fails before creating a window and names the lease, off-screen
+routes and sitting. Opening a sitting without a grant exits 75. End `BLOCKED needs_access` and name the sitting
+needed from the lead or owner.
+
 The built-in panel must be awake and active. To check a native display ID without starting a recording, run
 `python3 scripts/qualify_mac_m2.py --preflight-display ID --output tmp/panel-preflight`. A virtual display can
 prove placement, rendering and capture function, but its simulated cadence is not a measurement of the built-in panel. The separate native

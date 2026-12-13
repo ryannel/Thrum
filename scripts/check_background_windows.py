@@ -424,7 +424,7 @@ def physical_refusals(output, lease_env):
             results.append({"command": mode, "admission": label, "exit": result.returncode,
                             "message": result.stderr.strip()})
     deliberate = background_launch.physical_panel("Mac extent", clean_env(
-        THRUM_BACKGROUND="0", ORCHESTRATE_ROLE="build", THRUM_DISPLAY="2"))
+        THRUM_BACKGROUND="0", THRUM_DISPLAY="2"))
     assert deliberate["THRUM_REQUIRE_BUILTIN_DISPLAY"] == "1"
     assert deliberate["THRUM_BACKGROUND"] == "0" and "THRUM_DISPLAY" not in deliberate
     return results
@@ -1839,13 +1839,176 @@ def awake(observer, output):
         yield
 
 
+SITTING_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13"
+
+
+def sitting_game():
+    target = ROOT / "target"
+    subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-p", "v1-game", "--bin", "v1-game"],
+                   cwd=ROOT, env=dict(os.environ, CARGO_TARGET_DIR=str(target)), check=True)
+    return target / "release" / "v1-game"
+
+
+def observed_process(log, began_at, *, pids=(), group=None):
+    rows = []
+    for sample in log.events("stack"):
+        if sample["time"] < began_at:
+            continue
+        windows = [window for window in sample["windows"] if (
+            window["pid"] in pids or (group is not None and window["group"] == group)
+        ) and min(window["bounds"]["Width"], window["bounds"]["Height"]) > 0]
+        if windows:
+            rows.append({**sample, "windows": windows})
+    return rows
+
+
+def submitted_span(path):
+    report = path.read_text()
+    match = re.search(r"presented=(\d+); submission_span=([.\d]+) s;", report)
+    assert match and int(match[1]) == 720 and float(match[2]) >= 5, report[-4000:]
+    return {"submitted": int(match[1]), "submission_span_seconds": float(match[2])}
+
+
+def sitting_arms(output, observer, program, screen_index, granted):
+    import panel_sitting
+
+    role = clean_env(ORCHESTRATE_ROLE="build")
+    frames = dict(role, THRUM_V1_FRAMES="720")
+    panel = [sys.executable, ROOT / "scripts/panel_sitting.py", "--no-quiet", "--purpose", f"WP13 {output.name}"]
+    history = panel_sitting.state_directory() / "history.jsonl"
+    before = history.stat().st_size if history.exists() else 0
+    workspace = sockets.Log(output / "window-server.jsonl")
+
+    def attempt(name, args, env, timeout, expect, diagnostic=()):
+        begins = time.monotonic()
+        path = output / f"{name}.log"
+        with process(args, path, env=env) as run:
+            code = run.wait(timeout=timeout)
+            group = run.pid
+        elapsed = time.monotonic() - begins
+        time.sleep(.10)
+        text = path.read_text()
+        assert expect(code) and all(phrase in text for phrase in diagnostic), (name, code, text[-4000:])
+        return {"exit": code, "elapsed_seconds": elapsed, "windows": observed_process(workspace, begins, group=group)}
+
+    with process([observer, "lifetime", screen_index], workspace.path, env=role):
+        await_observer(workspace)
+        wait(lambda: workspace.events("stack"), "first all-display window-server sample")
+        if granted:
+            result = granted_sitting_run(output, program, workspace, panel, frames)
+        else:
+            assert panel_sitting.active_grant(panel_sitting.state_directory()) is None, "WP13.3 requires no open grant"
+            host_at_start = background_launch.host_status()
+            creations = creation_count()
+            denied = ("scripts/background_launch.py", "off-screen", "panel sitting")
+            cases = {
+                "direct-attended": attempt("direct-attended", ["/usr/bin/caffeinate", "-d", "-u", program],
+                                           dict(role, THRUM_BACKGROUND="0"), 10, lambda c: c > 0, denied),
+                "direct-default": attempt("direct-default", [program], role, 10, lambda c: c > 0,
+                                          denied[:2]),
+                "off-screen": attempt("off-screen", [program],
+                                      dict(role, THRUM_CAPTURE_SCENE=str(output / "scene")),
+                                      120, lambda c: c == 0),
+                "ungranted": attempt("ungranted", [*panel, "--", program], frames,
+                                     10, lambda c: c == 75, ("BLOCKED needs_access",)),
+            }
+            assert all(not case["windows"] for case in cases.values()), cases
+            assert cases["direct-attended"]["elapsed_seconds"] < 10
+            lease_path = output / "lease.json"
+            journal = sockets.Log(output / "leased-window.jsonl")
+            lease_argv = [sys.executable, ROOT / "scripts/background_launch.py", "--record", lease_path,
+                          "--", program]
+            begins = time.monotonic()
+            with process(lease_argv, output / "leased.log", env=dict(frames, THRUM_WINDOW_REPORT=str(journal.path))) as run:
+                assert run.wait(timeout=150) == 0, (output / "leased.log").read_text()
+            lease = json.loads(lease_path.read_text())
+            window = journal.events("first_submission")[0]
+            seen = observed_process(workspace, begins, pids=(window["pid"],))
+            assert seen and all(observed_in_area(row, window, lease) for row in seen), (window, seen)
+            after = creation_count()
+            assert 0 <= after - creations <= (0 if host_at_start else 1), (creations, after)
+            cases["leased"] = {"exit": 0, "lease": lease, "window": window, "samples_with_window": len(seen),
+                               **submitted_span(output / "leased.log")}
+            result = {"cases": cases, "host_at_start": bool(host_at_start), "creations": [creations, after]}
+
+    with history.open() as stream:
+        stream.seek(before)
+        rows = [json.loads(line) for line in stream]
+    relevant = [row for row in rows if row.get("purpose") == f"WP13 {output.name}"]
+    assert relevant and relevant[-1]["event"] == ("sitting" if granted else "refusal"), relevant
+    if granted:
+        active = result["sitting"]
+        grant = next(row for row in sockets.Log(history).events("grant") if row["grant"] == active["grant"])
+        assert relevant[-1]["reason"] == "command_exit" and relevant[-1]["command"] == [str(program)], relevant
+        relevant.insert(0, grant)
+    (output / "sitting-log.json").write_text(json.dumps(relevant, indent=2) + "\n")
+    return result
+
+
+def granted_sitting_run(output, program, workspace, panel, frames):
+    import panel_sitting
+
+    def active_this_sitting():
+        row = panel_sitting.load(panel_sitting.state_directory() / "active.json")
+        return row if row and row["command"] == [str(program)] and row["purpose"] == f"WP13 {output.name}" else None
+
+    def game_pid(sitting):
+        table = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
+        for line in table.splitlines():
+            pid, parent, command = line.strip().split(maxsplit=2)
+            if int(parent) == sitting["pid"] and command == str(program):
+                return int(pid)
+        return None
+
+    starts = time.monotonic()
+    logfile = output / "attended.log"
+    with process([*panel, "--record", output, "--", program], logfile,
+                 env=dict(frames, THRUM_REQUIRE_BUILTIN_DISPLAY="1")) as run:
+        sitting = wait(active_this_sitting, "admitted sitting", seconds=25)
+        pid = wait(lambda: game_pid(sitting), "proving-ground game PID", seconds=15)
+        members = {run.pid, sitting["pid"], sitting["hold_pid"], pid}
+        during = owned_assertions(members)
+        (output / "assertions-during.txt").write_text("\n".join(during) + "\n")
+        assert any(line.startswith(f"pid {sitting['hold_pid']}(") and "PreventUserIdleDisplaySleep" in line
+                   for line in during), during
+        assert run.wait(timeout=150) == 0, logfile.read_text()
+    remaining = owned_assertions(members)
+    (output / "assertions-after.txt").write_text("\n".join(remaining) + "\n")
+    assert not [line for line in remaining if "DisplaySleep" in line or "UserIsActive" in line], remaining
+    seen = observed_process(workspace, starts, pids=(pid,))
+    builtin = next(row["id"] for row in workspace.events("ready")[0]["displays"] if row["builtin"])
+    assert seen, "the observer never saw the game"
+    for row in seen:
+        for window in row["windows"]:
+            bounds = [window["bounds"][key] for key in ("X", "Y", "Width", "Height")]
+            displays = {display["id"] for display in row["display_bounds"] if intersects(bounds, display["bounds"])}
+            assert displays == {builtin}, (bounds, displays, builtin)
+    sitting.pop("reference")
+    return {"sitting": sitting, "exit": 0, "game_pid": pid, "built_in_display": builtin,
+            "samples_with_window": len(seen), **submitted_span(logfile)}
+
+
+def intersects(a, b):
+    return all(a[i] < b[i] + b[i + 2] and b[i] < a[i] + a[i + 2] for i in (0, 1))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded", "shared", "kept"))
+                                        "bounded", "shared", "kept", "sitting", "granted-sitting"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE}.get(args.arm,
+    if args.arm in {"sitting", "granted-sitting"}:
+        os.environ["ORCHESTRATE_ROLE"] = "build"
+        if args.arm == "granted-sitting":
+            import panel_sitting
+            try:
+                panel_sitting.authority(panel_sitting.state_directory(), "build", "WP13.4")
+            except panel_sitting.Refusal as refusal:
+                print(refusal, file=sys.stderr)
+                return 75
+    root = {"sitting": SITTING_EVIDENCE / "sitting", "granted-sitting": SITTING_EVIDENCE / "granted-sitting",
+            "bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE}.get(args.arm,
                                                                                              EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
@@ -1857,6 +2020,14 @@ def main():
         observer = observer_binary(stage)
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
+        if args.arm in {"sitting", "granted-sitting"}:
+            program = sitting_game()
+            metadata["game_sha256"] = hashlib.sha256(program.read_bytes()).hexdigest()
+            result = sitting_arms(output, observer, program, all_screens[0]["index"], args.arm == "granted-sitting")
+            (output / "result.json").write_text(json.dumps({**metadata, **result, "result": "pass",
+                                                           "arm": args.arm}, indent=2) + "\n")
+            print(os.path.relpath(output, ROOT))
+            return 0
         program = stage / "match-proof"
         if args.arm in {"native", "displays", "lifetime", "bounded", "shared", "kept"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
@@ -1923,4 +2094,4 @@ def run_arm(args, stage, output, observer, program, all_screens, metadata):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
