@@ -1728,3 +1728,7 @@
 - 2026-12-13 The plan file was over its 1,500 words. WP45 is Done and now shows as done, the headings of the Done
   WP1, WP2, WP23 and WP24 are shortened in the plan only (their names in `DONE.json` are unchanged), and WP46's
   note moved to the design.
+- 2026-12-13 Design review of WP46 at `3fb713397`: DESIGN CHANGES, one Must Fix: WP46.1's check skipped the lint
+  cases the item lets be long tests. The check now runs the merge-tier `rules_refusal` cases under Nextest, then
+  the ignored ones as `./dev long-tests` runs them; the item and the design section say so. Suggestions 1, 2, 4,
+  5 and 6 taken, 3 not. [Revision](../../../.orchestrate/evidence/GAME-SDK/design-revision-wp46-check.md)

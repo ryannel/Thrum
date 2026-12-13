@@ -8012,7 +8012,7 @@ advanced explicitly, and captures and timing records stay in the work package's 
 ## The rules check refuses process-local state, and each refusal is tested (WP46)
 
 Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding T2-2 and the medium T2-3. `thrum check` is the only thing
-that holds a game's rules to D1. It forces three Clippy lints from the portable profile and refuses `cfg`,
+that holds a game's rules to D1. It forces three Clippy lints from the deterministic rules profile and refuses `cfg`,
 `path`, `allow`, `expect`, `include` and `env` by syntax. It does not refuse state that outlives a call and
 differs between two processes, so a rules module with `static NEXT: AtomicU32` passes and the check calls it
 portable. And the checker itself has no test that feeds it a violating module: the merge's suite tests the
@@ -8021,7 +8021,7 @@ passes every check.
 
 From WP46:
 
-- **The portable profile equals the engine's.** [`SIM-2D` WP4](../SIM-2D/DESIGN.md#the-profile-holds-the-base-crate-and-refuses-process-local-state-wp4)
+- **The deterministic rules profile `thrum check` ships equals the engine's.** [`SIM-2D` WP4](../SIM-2D/DESIGN.md#the-profile-holds-the-base-crate-and-refuses-process-local-state-wp4)
   adds `RandomState`, `hash_one`, the atomic and lock types, the lazily initialised cells and `thread_local!`
   to the engine's profile. `tools/thrum-cli/support/portable-profile.toml` is a copy of it, and a test fails
   when the two differ.
@@ -8031,6 +8031,17 @@ From WP46:
 - **Each refusal has a test through the shipped checker.** A table of rules modules, each one passing module
   with one construct added, covers the new refusals and the ones the checker already made, and asserts a
   diagnostic that names the construct and says what to use in its place.
+- **The advice is the checker's, in the text a game maker reads.** The copy cannot reword the profile's
+  `reason` strings, because it must stay equal to the engine's. The checker maps each refused path or lint to
+  what to use in its place, as it already does for `float_arithmetic`. A case asserts the text `thrum check`
+  prints by default, not only the JSON findings `thrum mcp` reads.
+- **The proof runs every case, in whichever tier it sits.** Every case is a test in `thrum-cli` with
+  `rules_refusal` in its name. A refusal by syntax needs no compiler. A refusal a lint makes shows only when
+  the shipped tool compiles the rules crate, which is cold far past the merge tier's ten seconds for one test.
+  Such a case shares one prepared build and stays in the merge tier where that makes it fast; where it cannot,
+  it is a long test, which WP46.1 asks for. The item's check therefore has two parts: the merge tier's cases
+  under Nextest, then the ignored cases as `./dev long-tests` runs them, with no time limit. A lint case that
+  fails or is never run cannot pass it.
 
 The checker is `tools/thrum-cli/src/rules.rs` with `rules/probe.rs`. A game maker who wants a table computed
 once passes it in as data. A game's rules may therefore hold no atomics, locks or lazy statics at all; this is

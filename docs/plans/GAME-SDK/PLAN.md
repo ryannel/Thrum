@@ -107,12 +107,12 @@
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
 
 ## WP45 A second `thrum run` of an unchanged game starts without compiling anything again: done
-[Record](RECORD.json)
+[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
 ## WP46 `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does
 
-Copy `SIM-2D` WP4's profile; do not write a second list. Refusals by syntax are plain unit tests, and those a
-lint makes share one prepared build.
+Copy `SIM-2D` WP4's profile; do not write a second list. Syntax refusals are plain unit tests; lint cases share
+one prepared build, and are long tests only where that cannot make them fast.
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
