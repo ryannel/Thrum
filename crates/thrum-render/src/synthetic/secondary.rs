@@ -834,7 +834,7 @@ pub(super) fn upload_views(
                 Some(inputs) => inputs
                     .for_secondary(&request.camera, (request.cascades, request.shadow_reach))
                     .local_layers(index)?,
-                None => Default::default(),
+                None => crate::contribution::SunLayers::default(),
             },
         };
         count += 1;

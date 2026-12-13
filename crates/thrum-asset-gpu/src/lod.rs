@@ -107,7 +107,7 @@ mod tests {
             view_proj: Mat4::IDENTITY.to_cols_array_2d(),
             unjittered_view_proj: Mat4::IDENTITY.to_cols_array_2d(),
             sun_casters: None,
-            sun_layers: Default::default(),
+            sun_layers: thrum_render::contribution::SunLayers::default(),
             render_extent: [1000, 1000],
             view_uniform_offset: 0,
             camera: [0.0, 0.0, -600.0],

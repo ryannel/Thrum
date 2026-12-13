@@ -142,7 +142,7 @@ fn mirror_requests_use_stable_slots_current_reach_and_no_duplicate_height() {
     };
     let upload = |maps, requests: [Option<SecondaryViewRequest>; 2]| {
         upload_views(requests.into_iter(), maps, |_, _| {
-            (Default::default(), None)
+            (crate::contribution::SecondaryViewRecord::default(), None)
         })
         .unwrap()
     };
@@ -190,7 +190,7 @@ fn mirror_requests_use_stable_slots_current_reach_and_no_duplicate_height() {
     }
     let (zero, n) = upload(Some(&world), [request(-5.0, 0, 64.0), None]);
     assert_eq!(n, 1);
-    assert!(zero[0].sun_layers.as_slice().is_empty());
+    assert_eq!(zero[0].sun_layers.as_slice(), []);
     assert_eq!(
         world.fit(None).unwrap().main_layers(false).as_slice()[0].key,
         SunLayerKey::Height
