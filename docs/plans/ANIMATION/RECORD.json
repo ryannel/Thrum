@@ -5,7 +5,10 @@
     "words": "Fold in, then unpark",
     "at": "2026-12-10T22:36:10Z",
     "verdict": "ok",
-    "hash": "e7ffff8f2960906015b8cf93a91b07c69eb6c41cd1d96127ef3842d86d699775"
+    "hash": "e7ffff8f2960906015b8cf93a91b07c69eb6c41cd1d96127ef3842d86d699775",
+    "items_owed": [
+      "WP11"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -400,6 +403,15 @@
         "task": "Owner (10 Dec): the game-AI plan must become a modern, intuitive and expressive SDK for 2026; replan, then another revie",
         "at": "2026-12-10T06:21:54Z"
       }
+    },
+    "WP11": {
+      "definitions": "75ca4821bc55b10197814b41fc74f6c962f120ad15000bd8eef120efadc1123c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:25:23Z"
+      }
     }
   },
   "tasks": [
@@ -434,11 +446,15 @@
     {
       "task": "The owner has approved the game AI design (NPC, NAVIGATION, ANIMATION and GAME-SDK; recorded as human accept 'Fold in, then unpark' on 10 December 2026). Return every work package of NPC, NAVIGATION and ANIMATION that was parked waiting for that approval to the build queue, in each plan's existing order. Change nothing else in the designs.",
       "at": "2026-12-10T22:46:15Z"
+    },
+    {
+      "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
+      "at": "2026-12-13T11:25:23Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T22:46:15Z"
+    "at": "2026-12-13T11:25:23Z"
   },
   "design_history": [
     {
