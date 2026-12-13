@@ -57,7 +57,7 @@ def attended(base=None, *, built_in=False):
 
 def require_sitting(child):
     if child.get("ORCHESTRATE_ROLE") in panel_access.ROLES and not panel_access.live(child.get(panel_access.REFERENCE)):
-        raise DisplayDeferred(panel_access.REQUIRED)
+        raise SittingRequired(panel_access.REQUIRED)
 
 
 def physical_panel(proof, base=None):
@@ -594,7 +594,11 @@ def virtual_display(base=None, *, existing=False, limit=None):
 
 
 class DisplayDeferred(Exception):
-    """The check cannot open native windows on this version of macOS."""
+    """The check cannot open its native window."""
+
+
+class SittingRequired(DisplayDeferred):
+    """An attended role launch could not present a live sitting."""
 
 
 LEASE_KEYS = ("THRUM_BACKGROUND", "THRUM_DISPLAY", VIRTUAL_ID, DEADLINE)
@@ -632,7 +636,8 @@ def native_entry(*, existing=False, force_background=False, limit=None):
                     else:
                         os.environ[key] = value
     except DisplayDeferred as failure:
-        print(failure, file=sys.stderr)
+        if isinstance(failure, SittingRequired):
+            print(failure, file=sys.stderr)
         raise SystemExit(75) from failure
     except LeaseEnded as ended:
         print(f"virtual-display lease ended: {ended.reason}", file=sys.stderr, flush=True)
@@ -664,7 +669,8 @@ def main():
             rc = subprocess.call(command, env=child)
             return 128 - rc if rc < 0 else rc
     except DisplayDeferred as failure:
-        print(failure, file=sys.stderr)
+        if isinstance(failure, SittingRequired):
+            print(failure, file=sys.stderr)
         return 75
     except LeaseEnded as ended:
         print(f"virtual-display lease ended: {ended.reason}", file=sys.stderr, flush=True)
