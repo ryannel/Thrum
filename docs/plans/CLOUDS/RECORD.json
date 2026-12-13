@@ -4887,14 +4887,30 @@
         "at": "2026-12-12T00:42:34Z"
       },
       "ready_for_review": {
-        "commit": "75f453166d0a5464064c336381b2ba7eaa5d1ab9",
-        "checked": "a1cd98d49bc29b16d264e650aad62e77fee55cb3",
-        "at": "2026-12-13T18:10:00Z",
+        "commit": "ffc3fa4510b35657206889f0f201542be0959206",
+        "checked": "ffc3fa4510b35657206889f0f201542be0959206",
+        "at": "2026-12-13T23:57:12Z",
         "host": "codex",
         "model": "gpt-6.3-astra",
         "effort": "low",
-        "observed": {},
-        "cli": "codex-cli 0.177.4"
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 793406,
+          "cached": 72529664,
+          "output": 96092,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 793406,
+          "cached": 72529664,
+          "output": 96092,
+          "turns": 3
+        }
       }
     },
     "WP48": {
