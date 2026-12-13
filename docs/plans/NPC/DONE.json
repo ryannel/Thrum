@@ -480,8 +480,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes at 0f5846d1e: 11 smart:: tests (.orchestrate/evidence/NPC/WP4/checks/smart.log): nearest free spot by tag and order, owner narrowing, least distance, refused owners, held/disabled/closed owners left out, own spot returned as free, serial claims answered in the call, parallel requests settled earliest-entity-first with one event each on one and many workers, release, disable/despawn/close with one event per holder, reopen, holder despawn, no spot with two holders in any tick, claims in the encoded state.",
           "verdict": "",
           "review": ""
         },
@@ -502,8 +502,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes at 0f5846d1e: 8 choice:: tests (.orchestrate/evidence/NPC/WP4/checks/choice.log): curve values at ends and middle, compensated scores 0.391/0.126 and 0.893/0.859 with the ratio nearer one than plain products, all-ones scores 1, a zero consideration scores 0, ties to the earlier option then target, bonus, minimum stay, game hold, and done lifting bonus and stay.",
           "verdict": "",
           "review": ""
         },
@@ -524,8 +524,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes at 0f5846d1e: 5 cadence:: tests (.orchestrate/evidence/NPC/WP4/checks/cadence.log): think numbers from a world counter, a growing group's per-tick counts differ by at most one, spawn/despawn moves no other turn, event and done marks score at the next think pass (same tick above, next below), ticks since last scoring, the same characters per tick on one worker, many and after a rewind.",
           "verdict": "",
           "review": ""
         },
@@ -554,8 +554,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes at 0f5846d1e: 3 record:: tests and `npc_conformance.py why --trace bank` (.orchestrate/evidence/NPC/WP4/checks/record.log, checks/why.log); a run that reads the record gives the same digests. Inspection of nine prints of three animals at three ticks, read without the source, in .orchestrate/evidence/NPC/WP4/why-inspection.md (prints in why-prints.txt): all four questions yes after renaming 'still thirsty'/'still tired' and '1 tick'. Verdict pass.",
           "verdict": "",
           "review": ""
         },
@@ -583,8 +583,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes: 4 bank:: tests (.orchestrate/evidence/NPC/WP4/checks/bank-tests.log) and `npc_conformance.py bank --target mac-metal` at 33daf9d19, clean (.orchestrate/evidence/NPC/WP4/bank-mac-metal.json): release and debug, straight, rewind and parallel all reproduce the 1800 retained digests; the changed-digest control names tick 100. Witnesses: crowded ticks 0, refused 21, every deer drank (2-4 each) and every bird perched (5-8), told closed 1 and chose again 1, claimed target 110, done inside stay 47, kept by bonus 510, held by stay 24, changed on event 70, pushed 0, the rewind dropped an abandoned claim. Earlier traces' digests unchanged (./dev check).",
           "verdict": "",
           "review": ""
         },
@@ -612,8 +612,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "`npc_conformance.py bank --target chrome-webgpu` passes at 8f16578a0, clean (.orchestrate/evidence/NPC/WP4/bank-chrome-webgpu.json): straight and rewind release runs reproduce every retained digest (reference sha d2b9de28...). The bank's code is unchanged since.",
           "verdict": "",
           "review": ""
         },
@@ -641,8 +641,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "`npc_conformance.py bank --target ios-sim` passes at 8f16578a0, clean (.orchestrate/evidence/NPC/WP4/bank-ios-sim.json, bank-ios-sim.log): straight and rewind runs in the iPhone simulator reproduce every retained digest; simulator booted and shut down verified. Function only. The bank's code is unchanged since.",
           "verdict": "",
           "review": ""
         },
@@ -651,8 +651,8 @@
           "statement": "On the Mac, in the proving ground's valley, the herd that reached the riverbank takes turns at three drinking spots on the bank and the flock takes turns at perches on the posts, each a spot of a smart object.",
           "inspect": "Run the proving ground on the Mac with the wildlife selection, its drinking spots and perches placed, and let the herd arrive at the bank and stay for several turns. Inspect a T2 realtime sequence from across the river and one from above, and a T2 realtime sequence of the perches, at normal size. The stand-in models and how legs, necks and wings move are not judged. 1. Seen whole, would the bank pass as animals drinking at a river in the reference: some at the water, the rest nearby, places changing hands calmly? 2. Is there never more than one animal at a drinking spot, and does no animal stand in another? 3. Do animals that are waiting stand back or graze, without crowding the spot, shuffling on the spot or being pushed by passers? 4. After an animal leaves, does another take the spot within a moment, and does every animal you follow get a turn? 5. Does an animal walk to its spot directly and stop at it facing the water? 6. Is there one bird to a perch, and does a bird with no free perch keep circling and take one when it is freed?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Three Mac T2 realtime takes at 0f5846d1e under lock gpu, from tick 7200: bank-across-turns, bank-above-turns and perches-turns (.orchestrate/evidence/NPC/WP4/mac/*-7200-realtime, all complete), judged point by point in .orchestrate/evidence/NPC/WP4/inspect-mac.md. One deer at each of the three spots at the waterline facing the water, the rest spread back; a handover is seen at the middle spot; single birds on post tops while the flock circles. CPU run of the full plan (32 deer, 56 birds, 4 min): crowded 0, pushed 0, 22 deer drank, 45 birds perched, handovers 7-25 s. Guard: npc_valley::the_herd_takes_turns_at_the_drinking_spots_and_the_flock_at_the_perches.",
           "verdict": "",
           "review": ""
         },
@@ -673,8 +673,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Check passes at 0f5846d1e: 2 rule_reach:: tests (.orchestrate/evidence/NPC/WP4/checks/rule_reach.log): a rule's think-now mark scores at the next think pass with reason event, above or below the pass, and is in the encoded state until then; closing an owner's spots by tag ends only tagged claims with one event each and hides them from find, untagged spots stay claimed and offered; opening by tag offers them again.",
           "verdict": "",
           "review": ""
         }

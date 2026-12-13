@@ -527,7 +527,7 @@ impl Why {
             }
             (_, None) => head.push_str("no candidates - chooses nothing"),
             (Some(reason), Some(winner)) => {
-                let highest = self.highest.map(label).unwrap_or_default();
+                let highest = self.highest.map_or_default(label);
                 let why = match reason {
                     Reason::Highest => "highest score".to_owned(),
                     Reason::Bonus => {
