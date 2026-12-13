@@ -21,7 +21,10 @@
       "output": 2309,
       "turns": 1
     },
-    "at": "2026-12-13T21:40:33Z"
+    "at": "2026-12-13T21:40:33Z",
+    "items_owed": [
+      "WP11"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -381,6 +384,15 @@
         "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
         "at": "2026-12-13T21:37:57Z"
       }
+    },
+    "WP11": {
+      "definitions": "6ef27af53e6c0bbcdf0b4cf50a91bcc34f8e8da51b0cefbefc4d9bfb22d3857a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A foliage defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round",
+        "at": "2026-12-13T22:57:02Z"
+      }
     }
   },
   "tasks": [
@@ -423,11 +435,15 @@
     {
       "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). I've checked the crop sheet myself. At walking height, turning past a leaf, or looking up under a branch, makes parts of it go solid black. Leaves must be smoothly lit, and keep moving, from either side.\n\nThe valley reduced it to two triangles on Metal at e38ae2821. The crop sheet is /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/side/sides.jpg. Its rows are:\n- a cutout foliage batch;\n- the identical rigid draw;\n- a flat-normal foliage control;\n- an opaque foliage batch.\n\nTest setup: a white texture, no motion, no shadows, no detail, spatial resolve, winding +Z, and normals with Z\u22480.733 on the smooth card.\n\nResults:\n- View 00002: 16,416 contiguous RGB(0,0,0) pixels on foliage, and none on either control.\n- View 00003: 22,186.\n- The rear view, 00004: 7,278.\n\nThe guard in crates/thrum-render/src/synthetic/forward/material_lighting.wgsl excludes two-sided surfaces. A frozen repro, its source, lock, shots and store are in /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/side/. From that folder, run:\n  THRUM_ASSET_STORE=\"$PWD/store\" ./grove-thrum-probe hemisphere-plant.json /tmp/leafside\nIt is a private local input: never use it in qualification or source control.\n\nPlan a fix and a fast regression check. Both sides of a two-sided card, under a rotating view, in both cutout and opaque foliage modes, must stay continuously shaded, with no black bands and no popping. Find the cause first. If the fix belongs to another module, such as COOKED-DRAW or the forward material path, name that module's change.\n\nTwo backlog needs from the same consumer, for the foliage plan. First check what CONTENT-LOOP WP20\u2013WP22 and VEGETATION WP6\u2013WP8 already cover:\n1. Wind masks that use UV0 only can't separate rigid collars from flexing branches on tiled bark. With them, needles and grass move but heavy branches stay rigid (/Users/ryannel/Workspace/asset-library/tmp/grove/reels/breeze/comparison.mp4). Authored per-vertex wind (_WIND) should drive it.\n2. The cooked path drops vertex colour (COLOR_0), so a flower's stem and petals get the same tint. The valley worked around it with extra atlas pages (/Users/ryannel/Workspace/asset-library/tmp/grove/qa/dye-comp.jpg). Keeping authored attributes would cut duplicated textures.\nPlan only what isn't covered. Name CONTENT-LOOP's change if the cooker must keep COLOR_0.\n\nPut the defect fix ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
       "at": "2026-12-13T21:37:57Z"
+    },
+    {
+      "task": "A foliage defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). This is separate from the black backfaces.\n\nWhat goes wrong: in a continuous native walk, when a plant's trunk or crown pivot passes behind the eye while its leaves are still in view, the whole plant disappears. A player brushing past leaves must keep seeing every visible branch until it leaves the view.\n\nIsolated case:\n- Location: /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/pivot/. single-plant.jpg has a full-detail band in the top row, and the same mesh without one in the bottom row.\n- At frame 925, all 47,880 triangles of a salal and its stems vanish. Without the band, the leaves fill the left foreground at frames 925 and 926.\n- No other assets, wind, water or temporal sampling are involved.\n- Real play crosses the pivot depth from 0.06546 m to 0.00517 m in one frame.\n\nThe valley's diagnosis, which I've confirmed in the source at the tip:\n- In crates/thrum-asset-gpu/src/foliage/lod.rs, projected_height_px returns f32::INFINITY for clip.w <= 0.05.\n- FoliageDetailBand::admits requires proj_px < hi, even when hi is infinity.\n- So no tier admits that sentinel.\n\nThe case to get right is a visible plant spanning the near plane. Don't make plants that are wholly behind the camera high detail. Account for the cost to shadow casters of whatever the fix admits.\n\nTo reproduce, from that folder on Metal, with Thrum at f402f928d:\n  export THRUM_ASSET_STORE=\"$PWD/store\"; ./grove-thrum-probe band.json /tmp/near-band; ./grove-thrum-probe fixed.json /tmp/near-fixed\nThese are private local inputs: never use them in qualification or source control.\n\nPlan the fix with a fast check that a plant crossing the near plane keeps its visible geometry, in both banded and unbanded selection. Put it ahead of other unstarted feature work, behind round one.",
+      "at": "2026-12-13T22:57:02Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T21:37:57Z"
+    "at": "2026-12-13T22:57:02Z"
   },
   "design_history": [
     {
