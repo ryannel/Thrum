@@ -382,6 +382,96 @@
       ]
     },
     {
+      "id": "WP11",
+      "name": "A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame",
+      "status": "not_started",
+      "quality_bar": "A bad rig is an error at the cook or at admission, never a crash in the frame, and the fixture animals and the walker pose as they did. Nothing here is judged by eye.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "With no device, the public leg solve (`solve_leg`) returns without panicking in each of these cases, on a two-segment leg and on a three-segment leg: a segment of zero length at the top of the chain; a segment of zero length at the foot end; one solved segment 1/2000 the length of the other; a chain that names one joint twice; a target that is NaN; a target that is infinite; a pose with a NaN translation on a joint of the chain. In each case whose pose and target are finite, every joint of the pose is finite afterwards. WP1's footing tests and WP2's ground tests still pass.",
+          "check": "rg -q 'mod leg_solve;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^(leg_solve|footing|ground)::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "With no device, `Locomotion::new` returns an error and does not panic for a set with a leg, two-segment and three-segment each tried, whose chain is not a parent-to-child run in the skeleton, whose chain names one joint twice, that has a segment of zero rest length, or that has one segment 1/2000 the rest length of the next; and it admits the test rig's set and its fuller rig. A set it admits whose walk loop brings a knee onto its hip at one phase is posed across a walk, a stop and a turn on the spot with a ground attached, without a panic and with every joint of every pose finite. A body whose base transform has zero scale is posed across the same route with a ground attached without a panic.",
+          "check": "rg -q 'mod admission;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^(admission)::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "With no device, the cooker refuses, with an error that names the foot, a rig whose foot's leg chain has a joint at the same place as its parent, and a rig whose leg has one segment 1/2000 the rest length of the next; cooking a locomotion set beside a rig with no joints is an error and not a panic; and WP1's locomotion-set and locomotion-rig cook tests still pass.",
+          "check": "rg -q 'mod leg_geometry;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^(leg_geometry|locomotion_set|locomotion_rig)::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml",
+            "crates/thrum-cook/",
+            "examples/clearing/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.4",
+          "statement": "With no device, for the bytes of a locomotion set that has a two-segment leg, a three-segment leg, a bend, a look chain, a second stance and an activity played once: with each of the 32-bit values 0, 1 and `u32::MAX` and the floats NaN, infinity and -1.0 written in turn over each aligned 4-byte word, and with the bytes cut short at each section's start and one byte either side of it, every result is either refused by `LocomotionSet::open` or `Locomotion::new`, or is admitted and then posed across a walk, a stop, a turn on the spot and the activity with a ground attached, without a panic. The test counts the mutated sets that were admitted and posed and fails if there were none, and it finishes inside the limit `.config/nextest.toml` gives a test of that crate.",
+          "check": "rg -q 'mod hostile_set;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^(hostile_set)::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
       "status": "not_started",

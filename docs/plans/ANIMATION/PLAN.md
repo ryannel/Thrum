@@ -16,23 +16,11 @@ The owner approved the design on 10 December 2026. Every work package is in the 
 - Assumption: a game chooses what a character plays in Rust. The engine ships no animation graph editor. An activity and a stance are world state a rule writes, and the rig maps them to clips.
 - Assumption: a clip played once with none to follow gives way to the idle, and a smaller instance changes gait at a proportionally lower speed.
 
-## WP1 A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome
+## WP1 A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome: done
+[review](../../../.orchestrate/evidence/ANIMATION/WP1-review.md)
 
-It starts after FAUNA WP2, which works in the same cook and sampling code. `examples/clearing` has the fixture
-animal, its generator, its pose driver and `check_footing.py`. The generator gives the fixture a trot, a turn on
-the spot to each side and a spine joint: today one rigid body joint parents the neck and all four legs. This
-work package builds mechanism 2 and the lock and leg solve of mechanism 3. The floor stays flat, and probes,
-foot tilt, body pitch and roll and the look are WP2. It replaces the pose driver's travel code and the leg
-solver and hoof hold the flat floor uses. What the clearing's bank still needs of them stays until WP2.
-
-## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches
-
-The clearing already has a bank (`examples/clearing/assets/bank.gltf`) beside its flat floor, and the take needs a
-slope and a step as well, made by `examples/clearing/generate.py`. The ground comes from SIM-3D's published level as it stands. `thrum-animation` keeps no GPU dependency, and its ground tests give the layer a height
-and normal query of their own. WP1 left the lock and the leg solve, and this work package gives their targets the
-ground. What is left of the leg solver and hoof anchors that FAUNA's clearing and bank scene wrote for one animal
-goes here, so the scene code under `examples/clearing/src/` ends with none. The generator's own offline leg helper,
-which authors the fixture's keyframes, stays.
+## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches: done
+[review](../../../.orchestrate/evidence/ANIMATION/WP2-review.md)
 
 ## WP8 An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing
 
@@ -43,6 +31,19 @@ with an upright and a crouched set, each an idle and a walk. A fault the two-leg
 WP2's code is fixed here. A seeded rule in the example writes each body's activity, stance and look target.
 The SDK's words are GAME-SDK WP36's, so nothing under `crates/thrum` changes. The far tier is WP3 and a gesture
 over the gait is WP10.
+
+## WP11 A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame
+
+The code review of 12 December (`tmp/code-review-2026-12-12/result.json` in the main checkout, taken at
+`038917660`) found this as AS4-1, and the files it names had not changed on 13 December. Read the finding there
+by its ID, with [the design](DESIGN.md#a-leg-that-cannot-be-solved). The work package also takes the empty rig
+of AS3-3 and, as WP11.4, the locomotion set's half of AS4-2. It starts after WP8's rework, which is in
+`crates/thrum-animation/src/body.rs`. Left where they are, for the review's medium round: the second solver in
+`crates/thrum-asset/src/animation/reach.rs` (AS4-5), unknown loop roles and the order of gait bands (AS4-7),
+`crates/thrum-cook/tests/hostile_products.rs` and the fuzz example (the rest of AS4-2), and the cook loop's
+panic isolation (the rest of AS3-3). WP11.4 may show a panic from a word the admission does not check: refuse
+it in the admission. If it shows one outside the set's admission, the leg solve and the pose, write it in the
+log and leave it.
 
 ## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
 

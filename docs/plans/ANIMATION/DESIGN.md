@@ -212,6 +212,7 @@ no one offset lines a walk up with a trot, and the cooker does not look for one.
 
 It refuses a set whose clips do not share the skeleton's binding, a gait with a foot that never lands, a
 travelling root, and a turn on the spot that covers no heading, under the same publication rule FAUNA WP1 uses.
+It also refuses a rig with no joints, and a foot whose leg [cannot be solved](#a-leg-that-cannot-be-solved).
 
 At run time:
 
@@ -291,6 +292,29 @@ It has two parts, built in this order.
 
 Every correction is eased, so a step edge does not snap a leg. This is the layer FAUNA's clearing and bank scene
 wrote for one animal, made a property of any skeleton that names its feet.
+
+#### A leg that cannot be solved
+
+Added 13 December 2026 for the code review's finding AS4-1: a leg with a segment of no length passed the cooker
+and the runtime's admission, and then stopped the program inside the pose. A two-bone solve needs two segments
+of real length, a finite pose and a finite target. Three rules keep a leg without them from stopping a frame,
+and each has its own job:
+
+- **The solve is total.** For any pose, leg and target it returns. Where there is nothing to solve (a segment
+  shorter than the solve's floor, two lengths no triangle joins, or a length or target that is not finite) it
+  leaves the leg's joints as the pose gave them. It never asserts on what it was given. This is the rule the
+  frame relies on, because a clip may move a joint onto its parent at one phase of a set whose rest pose is
+  sound, and a body may be given a transform of no scale.
+- **`Locomotion::new` refuses what could never solve.** It has the skeleton, so it refuses a leg whose chain is
+  not a parent-to-child run in that skeleton, or which has a segment whose rest length is under the floor, or
+  too short beside the next for the solve. This is the runtime's authority: a set reaches it from any cooker
+  version.
+- **The cooker refuses the same leg first, by name.** A chain that names a twist or helper joint sitting on its
+  parent is an ordinary authoring mistake, and its author hears of it at the cook, with the foot named, not in
+  the game.
+
+The floor is one number, defined once and read by all three, so nothing the cooker and the admission pass is
+skipped by the solve at rest. A skipped leg is not reported each frame.
 
 ### 4. Cost that follows the view
 
