@@ -21,7 +21,19 @@
       "cost_usd": 0.396565,
       "turns": 1
     },
-    "at": "2026-12-13T11:06:33Z"
+    "at": "2026-12-13T11:06:33Z",
+    "items_owed": [
+      "WP47",
+      "WP48",
+      "WP49",
+      "WP50",
+      "WP51",
+      "WP52",
+      "WP53",
+      "WP54",
+      "WP55",
+      "WP56"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5021,6 +5033,96 @@
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
         "at": "2026-12-13T10:49:12Z"
       }
+    },
+    "WP47": {
+      "definitions": "a1f5dce7244dda4ca73f9b4b07645f18b44ef2936e61e726bedcaeca9205fc00",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP48": {
+      "definitions": "939a1bbf7b0c23168bec09e87437d1f6edad83408f5bf8705f0f85c2bc982c6b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP49": {
+      "definitions": "abfc8273074f850cf9375832957f927a04cfca6a98cd2e202b888679d3b33ec2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP50": {
+      "definitions": "ce9c8a44b21341231e38ea9fef1fb27ba9562e006a1e91cf801009b7d1ae1662",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP51": {
+      "definitions": "45dab9c5dc18129963166c6227228f81ca015845c9d86b6e3049f78ea7261a83",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP52": {
+      "definitions": "b8b42c6d68e707a57ab095934547d2297093f73b8f37b8cc59ad3a1ca2110ffe",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP53": {
+      "definitions": "ba51d3f682c56af54b79d0a6a4f1204ff6890ce7b3f5bcc73008d75238cb8b26",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP54": {
+      "definitions": "f66827dbe0a91fccd814937bb2e330d74d37b2cc518bf1955114f7b73e00ea1e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP55": {
+      "definitions": "7ae401fd5ac3dfa4ce238e71a5bd76ca98756e0ffd6efb5beed62b108fbbf83d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
+    },
+    "WP56": {
+      "definitions": "fed7ed2aa809082eb735125384dc8a460a9250e54d04af68439aad87cab66241",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:35:33Z"
+      }
     }
   },
   "tasks": [
@@ -5264,11 +5366,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-13T10:49:12Z"
+    },
+    {
+      "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
+      "at": "2026-12-13T11:35:33Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T10:49:12Z"
+    "at": "2026-12-13T11:35:33Z"
   },
   "design_history": [
     {
