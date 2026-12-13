@@ -332,6 +332,9 @@ pub(super) struct Gather {
     pub(super) surface: bool,
     pub(super) underwater: bool,
     pub(super) under: bool,
+    /// The profile asks for a scene mirror and the quality selection draws none, so the
+    /// screen trace stands in for it on rippled water.
+    pub(super) mirror_stand_in: bool,
 }
 
 pub(super) fn declaration() -> AfterOpaquePass {
@@ -453,6 +456,7 @@ impl Gather {
             underwater,
             surface: surface_optics,
             under: false,
+            mirror_stand_in: false,
         }
     }
 
@@ -496,6 +500,7 @@ impl Gather {
             film,
         );
         inputs.shaft_extent[..2].copy_from_slice(&shaft_extent);
+        inputs.trace_budget[2] = u32::from(self.mirror_stand_in);
         self.under = underwater_admitted;
         if self.under {
             inputs.dispatch = [0, 0, frame.render_extent[0], frame.render_extent[1]];

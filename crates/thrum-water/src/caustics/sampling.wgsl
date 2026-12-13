@@ -24,11 +24,18 @@ fn caustic_field_at(
     let uv = (exit - window.xy) / window.z;
     let border = caustic_border(exit, window);
     if border == 0.0 || depth <= 0.0 { return 1.0; }
+    let layers = f32(textureNumLayers(field));
     let last = f32(min(textureNumLayers(field), max(active_rungs, 1u)) - 1u);
-    let rung = clamp(2.0 * log2(depth / 0.25), 0.0, last);
+    let ladder = clamp(2.0 * log2(depth / 0.25), 0.0, layers - 1.0);
+    let rung = min(ladder, last);
     let first = floor(rung);
     let cell = window.z / f32(textureDimensions(field).x);
-    let mip = log2(max(1.0, footprint / cell));
+    // Below the deepest active rung, the light focused deeper spreads wider.
+    // Read the last rung coarser by the depth ratio (each rung is a factor of
+    // sqrt 2 in depth), so fewer rungs give a softer net of light at depth
+    // rather than a sharper, shallower one. With every rung active it is zero.
+    let beyond = 0.5 * (ladder - rung);
+    let mip = log2(max(1.0, footprint / cell)) + beyond;
     let a = textureSampleLevel(field, filtered, uv, i32(first), mip).r;
     let b = textureSampleLevel(field, filtered, uv, i32(ceil(rung)), mip).r;
     let shallow = min(depth / 0.25, 1.0);

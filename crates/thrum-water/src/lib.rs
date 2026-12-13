@@ -1457,6 +1457,7 @@ impl SceneContribution for Water {
             interaction.record(&p.queue, encoder, frame, &map, p.plunges.as_ref());
         }
         if let Some(gather) = &mut p.gather {
+            gather.mirror_stand_in = self.requested.scene_mirror && !self.profile.scene_mirror;
             let underwater_admitted = self
                 .underwater
                 .as_mut()

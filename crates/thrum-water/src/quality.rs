@@ -446,11 +446,15 @@ fn knob_values(setting: Setting, level: u8) -> &'static [(&'static str, u32)] {
             ("water.gather_resolution_divisor", 1),
         ],
         (Setting::Caustics | Setting::Shafts, 0) | (Setting::ThrownWater, _) => &[],
+        // Coarse caustics save their cost in a coarser cell, fewer rungs and a smaller window.
+        // They still evaluate every frame: a held net of light that jumps every other frame
+        // reads as a twinkle, not as less detail. Nine rungs reach 4 m; below that the last
+        // rung is read softer, so a deep bed gets a coarser net rather than a shallow focus.
         (Setting::Caustics, 1) => &[
             (light::WINDOW, 12),
             (light::CELL, 2),
-            (light::RUNGS, 5),
-            (light::CADENCE, 2),
+            (light::RUNGS, 9),
+            (light::CADENCE, 1),
         ],
         (Setting::Caustics, 2) => &[
             (light::WINDOW, 15),

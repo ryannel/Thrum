@@ -25,6 +25,19 @@ fn water_optical_paths(
         mouth_reflection_weight(body_slot, world.xz) * mouth_rough,
         !hollow_surface && mirror >= 0 && mouth_rough > 0.0 && depth > 0.04,
     );
+    // With no mirror view drawn where the scene asks for one, the screen
+    // trace stands in for it. Like the mirror lookup, it keeps reflecting
+    // rippled water: its ray relaxes toward the level reflection as the
+    // footprint spans many wave normals, instead of fading at the cutoff.
+    var scene_ray = reflected_ray;
+    if optics.trace_budget.z != 0u && !hollow_surface {
+        let rms = sqrt(variance);
+        let ripple = smoothstep(0.001, 0.035, max(rms, length(n.xz)));
+        let broad = smoothstep(0.045, 0.18, rms * ripple);
+        let relaxed = normalize(mix(vec3(0.0, 1.0, 0.0), n, ripple * (1.0 - 0.92 * broad)));
+        scene_ray = reflect(-v, relaxed);
+        still = 1.0;
+    }
     let needs_local = mirror_weight < 1.0 || mouth > 0.0;
     var reflected = empty_hit();
     var through = empty_hit();
@@ -45,8 +58,8 @@ fn water_optical_paths(
         body = ReflectionLayer(reflected, along, weight);
     }
     var scene = no_reflection(reach);
-    if needs_local && SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
-        scene = scene_reflection(world, reflected_ray, reach, still, body);
+    if needs_local && SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && scene_ray.y > 0.0 {
+        scene = scene_reflection(world, scene_ray, reach, still, body);
     }
     var outgoing: vec3<f32>;
     if body.along < scene.along {

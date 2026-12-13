@@ -9,6 +9,7 @@ struct OpticsInputs {
     dispatch: vec4<u32>,
     film_sources: vec4<u32>,
     shaft_extent: vec4<u32>,
+    // Scene trace steps, gather divisor, and 1 where the trace stands in for an undrawn mirror.
     trace_budget: vec4<u32>,
     inverse_raster_view_proj: mat4x4<f32>,
     mask: array<vec4<u32>, 144>,
