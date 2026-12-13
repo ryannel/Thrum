@@ -14,6 +14,7 @@ import tempfile
 import time
 
 import background_launch
+import lease_build
 from run_v1_showcase import read_png
 from sdk_outside_game import ROOT, installed, process, run
 from sdk_tools_page import wake_display
@@ -306,6 +307,12 @@ def run_target(target, output):
             wake_display(build_log, console)
             display = process(build_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], work, env)
         native = target == "mac-metal"
+        builds = output / "lease-builds.jsonl"
+        builds.unlink(missing_ok=True)
+        if native:
+            # MCP's start builds the game the way `thrum run` does (development build, Mac target):
+            # build it before the lease, and the start's own build is then fresh.
+            lease_build.prebuild([tool, "run"], game, env, builds)
         # Native MCP launches are always accessory windows in the installed SDK.
         # An inherited attended override must not leave those windows without a lease.
         # The lease starts after the tool, game and console helper are built.
@@ -313,6 +320,8 @@ def run_target(target, output):
                 display, (output / "tool-stderr.log").open("w") as stderr, \
                 (output / "transcript.jsonl").open("w") as transcript:
             env = background_launch.with_lease(env)
+            if native:
+                env = lease_build.guard(env, builds)
             leased = target == "mac-metal" and background_launch.display_metadata(env)
             child = subprocess.Popen([tool, "mcp"], cwd=game, env=env, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=stderr, start_new_session=not leased)
@@ -327,6 +336,10 @@ def run_target(target, output):
                     else:
                         os.killpg(child.pid, signal.SIGTERM)
                         child.wait(timeout=10)
+        if native:
+            summary = lease_build.check_lease(builds)
+            assert summary["first_builds_in_lease"], "MCP's start ran no guarded build"
+            (output / "lease-builds.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 
 if __name__ == "__main__":

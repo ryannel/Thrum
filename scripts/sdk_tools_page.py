@@ -13,6 +13,7 @@ import time
 import urllib.request
 
 import background_launch
+import lease_build
 
 from sdk_outside_game import ROOT, installed, process, run
 
@@ -215,9 +216,18 @@ def proof(target, output, folder, keys_only, *, smoke=False):
         wake_display(log, sender)
         display_hold = process(launch_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())],
                                folder, os.environ)
-    # Lease a display only now: the tool, the game's template and the key sender are built.
-    with background_launch.native_entry(existing=target != "mac-metal"), display_hold:
+    builds = output / "lease-builds.jsonl"
+    builds.unlink(missing_ok=True)
+    native = target == "mac-metal"
+    if native:
+        # Build the game with the window's own command, so its build inside the lease is fresh.
+        lease_build.prebuild([tool, "run", *([] if keys_only else capture_args)], game,
+                             env if keys_only else launch_env, builds)
+    # Lease a display only now: the tool, the game, its template and the key sender are built.
+    with background_launch.native_entry(existing=not native), display_hold:
         env, launch_env = background_launch.with_lease(env), background_launch.with_lease(launch_env)
+        if native:
+            env, launch_env = lease_build.guard(env, builds), lease_build.guard(launch_env, builds)
         marker = game / "target/.thrum-tools"
         if keys_only:
             proof_key_bindings(tool, opener, game, env, output, log)
@@ -296,6 +306,8 @@ def proof(target, output, folder, keys_only, *, smoke=False):
                 stop_game(launched, int(smoke and target == "mac-metal"), launch_env)
         if smoke and target == "mac-metal":
             smoke_mcp(tool, game, env, output)
+    if native:
+        (output / "lease-builds.json").write_text(json.dumps(lease_build.check_lease(builds), indent=2) + "\n")
 
 
 def main():

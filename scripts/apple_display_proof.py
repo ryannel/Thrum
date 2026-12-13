@@ -8,7 +8,7 @@ import struct
 import subprocess
 import sys
 
-from apple_presentation import RECIPE, ROOT, mac_binary, read_rows, run
+from apple_presentation import cook_store, RECIPE, ROOT, mac_binary, read_rows, run
 
 
 def window_arm(root, binary, env, name, force, *, frames=40, tap=False):
@@ -159,10 +159,9 @@ def stills(output, binary, env, recipe, source, headroom=None, *, lamps=False):
 
 
 def route_environment(output):
-    from run_v1_showcase import SOURCE, store_root
+    from run_v1_showcase import store_root
     binary, env = mac_binary(cook=True, counters=True)
-    store = output / "store"
-    run(str(ROOT / "target/release/thrum-cook"), "cook", str(SOURCE), str(store))
+    store = cook_store(output / "store")
     return binary, dict(env, THRUM_SCENE="valley", THRUM_ASSET_STORE=str(store)), store_root(store)
 
 

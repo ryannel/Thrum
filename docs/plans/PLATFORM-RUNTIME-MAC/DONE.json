@@ -39,7 +39,7 @@
         {
           "id": "WP1.2",
           "statement": "All 2,073,600 paused pixels match before/after recovery and the same binary's arm-disabled control; independent normal-speed review identifies composited camera response after replacement submit/present in both loss rows.",
-          "inspect": "Review the original arm-disabled, paused-loss and running-loss recordings at 1\u00d7 beside the proposed Ground E noon reference. Inspect the pre-loss valley, recovery transition and post-replacement E response in both loss rows, using decoded transition frames as well as the complete motion. Confirm intact composition and an actual composited camera shift while the control holds framing; record capture gaps without treating recording PTS as panel cadence.",
+          "inspect": "Review the original arm-disabled, paused-loss and running-loss recordings at 1× beside the proposed Ground E noon reference. Inspect the pre-loss valley, recovery transition and post-replacement E response in both loss rows, using decoded transition frames as well as the complete motion. Confirm intact composition and an actual composited camera shift while the control holds framing; record capture gaps without treating recording PTS as panel cadence.",
           "ask": "Do the raw readbacks and audit establish equality of all 8,294,400 RGBA bytes across pre-loss, post-loss and arm-disabled paused endpoints, with matching acknowledged state and build identity?",
           "target": "mac-metal",
           "evidence": ".orchestrate/evidence/render/mac-m1-recovery/README.md",
@@ -195,14 +195,14 @@
       "id": "WP5",
       "name": "The Mac window admits numbered frames while completed renders await timing readback",
       "status": "done",
-      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback\u2019s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
+      "quality_bar": "The matched stock and deferred 1080p window traces define the missed opportunity. Platform admission preserves tick progress and each callback’s disposition. SHOWCASE WP8.6 measures the resulting panel cadence.",
       "depends_on": [
         "APPLE-PRESENTATION:WP21"
       ],
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor\u2019s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
+          "statement": "The shipping governed 3D Mac window uses the bounded report policy on numbered requests. A timely request can draw with two pending reports and a completed render slot, while the saturated case advances world work without acquiring a drawable. Guard: the numbered actor’s admission cases exercise ordinary submission, refusal and recovery with controlled report delivery.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib --no-tests=fail -E \"test(numbered_window_admission)\"",
           "ask": "Do the ordinary render actor and the admission tests exercise a free target with two pending reports, a fourth prospective report, an expired or served target, and resumption after a drain? Does each request retire its own target with the correct reason, with tick-only work progressing and the encode reserve observed?",
@@ -434,7 +434,7 @@
     {
       "id": "WP9",
       "name": "A background window never outlives its run or keeps the display awake",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GAME-SDK:WP45"
       ],
@@ -450,8 +450,8 @@
             "scripts/virtual_display.m",
             "scripts/test_background_launch.py"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/wp9.1-check-a300c28ef.log (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
           "verdict": "",
           "review": ""
         },
@@ -462,8 +462,8 @@
           "target": "mac-metal",
           "lock": "gpu",
           "ask": "Does the helper, not the launcher, enforce the limit and the watch on the launching run, so that neither a hung game nor a stopped or orphaned launcher can hold the lease? Does a process ID reused by an unrelated process fail to keep a lease alive? Does the helper exit within its bound even when the drain reports failure?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/bounded/20261213-025623/result.json (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
           "verdict": "",
           "review": ""
         },
@@ -477,8 +477,8 @@
             "tests/fixtures/platform-runtime-mac/"
           ],
           "ask": "Going through the record's rows: does each site that keeps its lease make an assertion that needs a real window, surface presentation, cadence or screen recording, and does each site moved off-screen still make every assertion it made before, with no assertion weakened, skipped or deleted? Does no kept site hold its lease across a build or package step? Was each moved or narrowed site's own command run once after the change, with its result retained?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/wp9.3-check-a300c28ef.log and .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/sites-after-wp45/ (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
           "verdict": "",
           "review": ""
         },
@@ -494,8 +494,8 @@
             "tests/fixtures/platform-runtime-mac/"
           ],
           "ask": "Do the record's raw samples show the built-in panel asleep through the whole measured interval of both no-assertion arms, and do the counts and capture results in them give the recorded decision under the design's rule? Does no check or script repeat the measurement or sleep or wake the display?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/wp9.4-check-a300c28ef.log (see .orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)",
           "verdict": "",
           "review": ""
         }

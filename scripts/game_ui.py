@@ -12,6 +12,7 @@ import statistics
 import subprocess
 import tempfile
 import time
+from contextlib import ExitStack
 
 import background_launch
 import game_ui_status
@@ -274,12 +275,9 @@ def main():
     if args.mode == "second-app":
         import game_ui_crowd
         destination = args.output or ROOT / ".orchestrate/evidence/GAME-UI/WP6" / args.target / str(time.time_ns())
-        if args.target == "mac-metal":
-            # Compile before the lease; verify_mac's own build then finds it fresh.
-            subprocess.run([*game_ui_crowd.BUILD, "-p", "crowd-2d-status", "-p", "thrum-cook"], cwd=ROOT,
-                           check=True, timeout=600)
-        with background_launch.native_entry(existing=args.target != "mac-metal"):
-            game_ui_crowd.run(ROOT, args.target, destination.resolve(), revision)
+        # verify_mac builds and cooks first, then enters the lease only around its window.
+        game_ui_crowd.run(ROOT, args.target, destination.resolve(), revision,
+                          lambda: background_launch.native_entry(existing=args.target != "mac-metal"))
         return
     if args.fonts and args.target != "mac-metal":
         parser.error("--fonts requires --target mac-metal")
@@ -296,13 +294,17 @@ def main():
     destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     target = ROOT / "target"
-    # Compile before the lease; the window runs' own build calls then find it fresh.
-    if menu:
-        subprocess.run(game_ui_menu.BUILD, cwd=ROOT, check=True)
-    elif args.mode == "window":
-        subprocess.run(game_ui_status.WINDOW_BUILD, cwd=ROOT, check=True)
-    with background_launch.native_entry(existing=not (menu or args.mode == "window")), \
-            tempfile.TemporaryDirectory(prefix="cost-", dir=scratch) as work:
+    windowed = menu or args.mode == "window"
+    with ExitStack() as stack:
+        work = stack.enter_context(tempfile.TemporaryDirectory(prefix="cost-", dir=scratch))
+        # Compile and cook before the lease; the window runs' own build and cook calls then find them made.
+        if menu:
+            subprocess.run(game_ui_menu.BUILD, cwd=ROOT, check=True)
+        elif args.mode == "window":
+            subprocess.run(game_ui_status.WINDOW_BUILD, cwd=ROOT, check=True)
+        if windowed:
+            game_ui_status.prepare_store(ROOT, Path(work))
+        stack.enter_context(background_launch.native_entry(existing=not windowed))
         env = {**FIXED_ENV, **{key: os.environ[key] for key in
                ("THRUM_BACKGROUND", "THRUM_DISPLAY", background_launch.VIRTUAL_ID) if key in os.environ}}
         if menu:

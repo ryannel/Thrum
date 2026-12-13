@@ -11,8 +11,8 @@ from statistics import median
 from time import sleep
 
 import background_launch
-from apple_presentation import ROOT, mac_binary, read_rows, run
-from run_v1_showcase import MOVING_ROUTE, SOURCE, store_root
+from apple_presentation import cook_store, ROOT, mac_binary, read_rows, run
+from run_v1_showcase import MOVING_ROUTE, store_root
 
 LOAD = (230, 320)
 ROUNDS = 4600
@@ -26,8 +26,7 @@ CADENCE = "atmosphere.aerial cadence"
 
 def environment(output):
     binary, env = mac_binary(cook=True, counters=True)
-    store = output / "store"
-    run(str(ROOT / "target/release/thrum-cook"), "cook", str(SOURCE), str(store))
+    store = cook_store(output / "store")
     route = json.loads(MOVING_ROUTE.read_text())
     if store_root(store) != route["cooked_root"]:
         raise ValueError("cooked store does not match the moving route")

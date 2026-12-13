@@ -1413,6 +1413,117 @@ class LeaseCallerTests(unittest.TestCase):
                 if row["outcome"] == "keeps_lease":
                     self.assertTrue(row["needs"] and set(row["needs"]) <= self.NEEDS, row)
 
+    # A fake tool that, like `thrum run`, runs cargo from its compiler's folder, builds the game, then opens
+    # its "window" (a file). The fake cargo compiles the game unless FAKE_FRESH says it is up to date.
+    FAKE_TOOL = """
+import os, pathlib, subprocess, sys
+env = dict(os.environ, PATH=os.path.dirname(os.environ["RUSTC"]) + os.pathsep + os.environ["PATH"])
+for args in (["check", "--message-format=json"], ["build", "--bin", "game", "--message-format=json"]):
+    if subprocess.run(["cargo", *args], env=env, stdout=subprocess.DEVNULL).returncode:
+        sys.exit("build failed")
+pathlib.Path(sys.argv[1]).write_text("window")
+if len(sys.argv) > 2:  # an edit: the tool rebuilds the game while its window runs
+    env["FAKE_FRESH"] = "0"
+    sys.exit(subprocess.run(["cargo", "build", "--bin", "game", "--message-format=json"], env=env,
+                            stdout=subprocess.DEVNULL).returncode)
+"""
+    FAKE_CARGO = """#!/usr/bin/env python3
+import json, os
+fresh = os.environ.get("FAKE_FRESH") == "1"
+for name in ("dep", "game"):
+    print(json.dumps({"reason": "compiler-artifact", "target": {"name": name}, "fresh": fresh}), flush=True)
+"""
+
+    def _lease_build_rig(self, tmp):
+        tmp = Path(tmp)
+        toolchain = tmp / "toolchain"
+        toolchain.mkdir()
+        for name in ("rustc", "cargo"):
+            (toolchain / name).write_text(self.FAKE_CARGO)
+            (toolchain / name).chmod(0o755)
+        env = dict(os.environ, THRUM_LEASE_BUILD_RUSTC=str(toolchain / "rustc"), FAKE_FRESH="0")
+        return tmp, env, [sys.executable, "-c", self.FAKE_TOOL]
+
+    def test_prebuild_stops_the_tool_after_its_build_and_the_guard_refuses_a_build_in_a_lease(self):
+        import lease_build
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, env, tool = self._lease_build_rig(tmp)
+            log = tmp / "builds.jsonl"
+            # Without a prebuild, the leased run's first build compiles: refused before any window opens.
+            window = tmp / "window-unbuilt"
+            refused = subprocess.run([*tool, window], env=lease_build.guard(env, log), capture_output=True,
+                                     text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertFalse(window.exists())
+            row = lease_build.rows(log)[-1]
+            self.assertEqual((row["event"], row["mode"], row["first"]), ("refused", "lease", True))
+            with self.assertRaises(AssertionError):
+                lease_build.check_lease(log)
+            log.unlink()
+            # The prebuild runs the same command, stops it once the game is built, and opens nothing.
+            window = tmp / "window-prebuild"
+            built = lease_build.prebuild([*tool, window], tmp, env, log)
+            self.assertEqual(built["event"], "prebuilt")
+            self.assertIn("--bin", built["args"])
+            self.assertFalse(window.exists(), "the prebuild opened the window")
+            # Now fresh: the leased run builds nothing, opens its window, and a rebuild after an edit
+            # inside the window is recorded, not refused.
+            window = tmp / "window-leased"
+            leased = subprocess.run([*tool, window, "edit"], env=lease_build.guard(dict(env, FAKE_FRESH="1"), log),
+                                    capture_output=True, text=True)
+            self.assertEqual(leased.returncode, 0, leased.stderr)
+            self.assertTrue(window.exists())
+            summary = lease_build.check_lease(log)
+            self.assertEqual([row["subcommand"] for row in summary["first_builds_in_lease"]], ["check", "build"])
+            self.assertEqual([row["compiled"] for row in summary["rebuilds_in_lease"]], [["dep", "game"]])
+
+    def test_guard_reads_cargo_text_output(self):
+        import lease_build
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, env, _ = self._lease_build_rig(tmp)
+            (tmp / "toolchain/cargo").write_text("#!/bin/sh\necho '   Compiling game v0.1.0' >&2\n")
+            log = tmp / "builds.jsonl"
+            result = subprocess.run(["cargo", "run", "-p", "game"], env=lease_build.guard(env, log),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, lease_build.REFUSED_EXIT)
+            self.assertEqual(lease_build.rows(log)[-1]["compiled"], ["game"])
+
+    @staticmethod
+    def _runs_tool(tree):
+        """Whether a script starts the SDK tool's `run` or `mcp`, which build the game before its window."""
+        import ast
+        for node in ast.walk(tree):
+            if isinstance(node, ast.List) and len(node.elts) >= 2:
+                first, second = node.elts[:2]
+                if (isinstance(first, ast.Name) and first.id == "tool" and isinstance(second, ast.Constant)
+                        and second.value in ("run", "mcp")):
+                    return True
+        return False
+
+    def test_no_kept_site_builds_inside_its_lease(self):
+        trees = dict(self._scripts())
+        for row in self.record():
+            if row["outcome"] != "keeps_lease":
+                continue
+            with self.subTest(row=(row["script"], row["function"], row["occurrence"])):
+                self.assertIn(row["in_lease"], ("nothing built", "guarded"), row)
+                self.assertTrue(row["before_lease"].strip())
+                text = " ".join([row["before_lease"], row.get("rebuilds", "")]).lower()
+                for residual in ("residual", "stays inside", "stay inside", "compiles the game"):
+                    self.assertNotIn(residual, text)
+                source = (SCRIPTS_DIR.parent / row["script"]).read_text()
+                if self._runs_tool(trees[row["script"]]):
+                    self.assertEqual(row["in_lease"], "guarded", "a site that starts the SDK tool in its lease "
+                                     "prebuilds and guards it")
+                if row["in_lease"] == "guarded":
+                    # Directly, or through sdk_outside_game.leased, which prebuilds and guards.
+                    through_leased = "leased(" in source and "builds=" in source
+                    self.assertTrue("lease_build.prebuild(" in source or through_leased, row)
+                    self.assertTrue("lease_build.guard(" in source or through_leased, row)
+                if row["function"] == "leased":
+                    self.assertIn("lease_build.prebuild(", source)
+                    self.assertIn("lease_build.guard(", source)
+
     def test_ad_hoc_rule_is_documented(self):
         root = SCRIPTS_DIR.parent
         for doc in ("docs/CAPTURE.md", "AGENTS.md"):

@@ -32,12 +32,19 @@ off-screen, such as a sound, simulation or rules proof: use the SDK's MCP server
 `offscreen` target, `thrum shot <file>`, T2 engine capture, or a test on `thrum-app`'s off-screen adapter. These
 need no display and run while the Mac's display sleeps. `background_launch.py` is for runs that need the real
 window, surface presentation, cadence or a screen recording. When a check needs the actual Mac window and
-surface, run it without taking over the desktop:
+surface, run it without taking over the desktop. Build first: a lease never spans a build, because it holds a
+run area and keeps the display awake. `thrum run` builds its game before it opens the window, so
+`scripts/lease_build.py prebuild` runs the same command and stops it once the game is built:
 
 ```sh
+cargo build --locked -p v1-game
 python3 scripts/background_launch.py -- cargo run --locked -p v1-game
+(cd /path/to/game && python3 /path/to/thrum/scripts/lease_build.py prebuild -- thrum run)
 python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum run'
 ```
+
+A check script that leases around `thrum run` or MCP's `start` calls `lease_build.prebuild` before the lease and
+runs the tool with `lease_build.guard`, which stops and fails a leased run whose first build compiles anything.
 
 Every unattended window shares one virtual display, `Thrum Shared Display`: one constant identity
 (vendor, product, serial, name), one WindowServer UUID and one ColorSync profile, however many runs use it at

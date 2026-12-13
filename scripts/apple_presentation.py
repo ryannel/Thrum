@@ -59,6 +59,23 @@ def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
     return Path(env["CARGO_TARGET_DIR"]) / "release" / package, env
 
 
+COOKED = "THRUM_PRESENTATION_COOKED_STORES"
+
+
+def cook_store(store):
+    """Cook the valley into `store` once per run: a leased check's cook was made before its lease.
+
+    The record is in the process environment, because this script runs as __main__ while the proof
+    modules import it again under its own name."""
+    from run_v1_showcase import SOURCE
+
+    cooked = set(filter(None, os.environ.get(COOKED, "").split(os.pathsep)))
+    if str(Path(store).resolve()) not in cooked:
+        run(str(ROOT / "target/release/thrum-cook"), "cook", str(SOURCE), str(store))
+        os.environ[COOKED] = os.pathsep.join(sorted(cooked | {str(Path(store).resolve())}))
+    return store
+
+
 # The game build each leased window check uses, made before its lease.
 WINDOW_BUILDS = {
     "edr": dict(counters=True), "edr-modes": dict(counters=True), "edr-headroom": dict(counters=True),
@@ -403,11 +420,10 @@ SCALE_STEPS = {36: 85, 72: 75, 108: 67, 144: 50, 180: 67, 224: 75, 260: 85, 300:
 
 
 def scale_environment(output, *, counters=False, build_env=None):
-    from run_v1_showcase import MOVING_ROUTE, SOURCE, store_root
+    from run_v1_showcase import MOVING_ROUTE, store_root
 
     binary, env = mac_binary(cook=True, counters=counters, build_env=build_env)
-    store = output / "store"
-    run(str(binary.with_name("thrum-cook")), "cook", str(SOURCE), str(store))
+    store = cook_store(output / "store")
     route = json.loads(MOVING_ROUTE.read_text())
     root = store_root(store)
     if root != route["cooked_root"]:
@@ -840,9 +856,12 @@ def main():
         window_checks.add("governor")
     windowed = not physical and args.target == "mac-metal" and args.check in window_checks
     if windowed:
-        # Compile before the lease, so the display is held only around the windows;
-        # the check's own build call then finds the binary fresh.
-        mac_binary(**WINDOW_BUILDS.get(args.check, {}))
+        # Compile and cook before the lease, so the display is held only around the windows;
+        # the check's own build call then finds the binary fresh, and its cook is already made.
+        build = WINDOW_BUILDS.get(args.check, {})
+        mac_binary(**build)
+        if build.get("cook"):
+            cook_store(output / "store")
     with background_launch.native_entry(existing=not windowed):
         report = check(output)
         report.update(background_launch.display_metadata())

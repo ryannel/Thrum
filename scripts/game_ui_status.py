@@ -17,12 +17,20 @@ SOURCE = "tests/fixtures/game-ui/font-source"
 EXAMPLE = "interface_status"
 
 
+_PREPARED = set()
+
+
 def prepare_store(root, scratch):
+    """Build the cooker and cook the font store once per scratch folder: a leased run's store is
+    prepared before its lease, and the leased call then finds it made."""
+    store = scratch / "store"
+    if store.resolve() in _PREPARED:
+        return store
     target = root / "target/debug"
     subprocess.run(["cargo", "build", "--locked", "--offline", "-p", "thrum-cook",
                     "--bin", "thrum-cook"], cwd=root, check=True)
-    store = scratch / "store"
     subprocess.run([target / "thrum-cook", "cook", root / SOURCE, store], cwd=root, check=True)
+    _PREPARED.add(store.resolve())
     return store
 
 

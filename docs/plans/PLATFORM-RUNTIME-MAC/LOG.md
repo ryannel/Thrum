@@ -443,4 +443,15 @@ loss after the present call. Times are relative to the measured arm's start.
   items pass again at `b208d6013` on this boot's one creation; the forced ends finished 0.10–0.13 s after their
   end condition. Not seen: the arm in a Screen Sharing session.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
+- 2026-12-12 WP9 builder, after the review's Must Fix (WP9.3). Built `scripts/lease_build.py` (prebuild before
+  a lease, guard inside it) and moved the apple_presentation and game_ui cooks before their leases. Blocked:
+  `thrum run` recompiled proc-macro2 on every run, so sdk_crowd_match and sdk_tools_page still compiled in their
+  leases. [Handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md)
 - 2026-12-13 WP9 now depends on GAME-SDK WP45, at the lead's task. WP9 is Blocked because `thrum run` rebuilds `proc-macro2` and what is built on it on every run, so a kept lease site's first build in its lease always compiles. WP45 makes a repeat run compile nothing. No item of WP9 changed.
+- 2026-12-13 WP9 builder, after GAME-SDK WP45. Merged the lease build fix from `build/platform-runtime-mac-04133bc2`
+  and gave sdk_crowd_match's peer window its own build folder (the host's prebuild left it stale). Verified:
+  all four items' checks pass; `bounded` passes live; sdk_tools_page, sdk_crowd_match serve and windowed now
+  compile nothing in a lease before their first build ends. Not WP9's, and failing as on base `970accc6a`:
+  windowed's late join and sdk_publish_ready's `cargo package`. Open for the planner: the hot-reload rebuilds
+  inside sdk_outside_game and sdk_tools_page leases are what those proofs assert, recorded as `rebuilds`.
+  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)

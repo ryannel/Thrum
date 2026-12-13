@@ -265,10 +265,13 @@ def native(log, output, tool, game, env, pinned):
     capture = game.parent / f"native-{output.parent.name}-{output.name}"
     capture.mkdir()
     live_log = output / "tool.log"
+    # The sandboxed tool cannot read the checkout, so the build log lives in the capture folder.
+    builds = capture / "lease-builds.jsonl"
     try:
         journal = capture / "window.jsonl"
-        # Builds run before native(); only the window holds the display lease.
-        with leased(env) as window_env, \
+        # Package, install and test run before native(), and leased() builds the game before its
+        # lease: only the window holds the display.
+        with leased(env, tool, game, builds=builds) as window_env, \
                 mac_window(live_log, tool, dict(window_env, THRUM_WINDOW_REPORT=str(journal)), game, capture) as player:
             lease = background_launch.display_metadata(window_env)
             pid = ready_window(live_log, capture, player)

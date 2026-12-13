@@ -23,14 +23,19 @@ def require(condition, message):
 BUILD = ["cargo", "build", "--release", "--locked", "--offline"]
 
 
-def verify_mac(root, out, scratch):
+def verify_mac(root, out, scratch, lease):
+    # Build and cook first; the display is leased only around the windows.
     command = [*BUILD, "-p", "crowd-2d-status", "-p", "thrum-cook"]
     subprocess.run(command, cwd=root, check=True, timeout=600)
     target = Path(os.environ.get("CARGO_TARGET_DIR", root / "target")).resolve()
     store = scratch / "store"
     subprocess.run([target / "release/thrum-cook", "cook", root / EXAMPLE / "assets", store],
                    cwd=root, check=True, timeout=300)
-    exe = target / "release/crowd-2d-status"
+    with lease():
+        return mac_windows(root, out, store, target / "release/crowd-2d-status")
+
+
+def mac_windows(root, out, store, exe):
     before, awake = wake_window_display()
     require(not awake["display_idle"], "the Mac window console did not wake")
     env = dict(os.environ, THRUM_ASSET_STORE=str(store))
@@ -117,13 +122,17 @@ def verify_browser(root, out, scratch):
     return dict(runs=browsers)
 
 
-def run(root, target, output, revision):
+def run(root, target, output, revision, lease):
+    """`lease` makes the context that holds a display; the Mac proof enters it after its build."""
     output.mkdir(parents=True, exist_ok=True)
     scratch = root / "tmp/game-ui-wp6"
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=target + "-", dir=scratch) as work:
-        func = verify_mac if target == "mac-metal" else verify_browser
-        record = func(root, output, Path(work))
+        if target == "mac-metal":
+            record = verify_mac(root, output, Path(work), lease)
+        else:
+            with lease():
+                record = verify_browser(root, output, Path(work))
     record.update(commit=revision, target=target, load=list(os.getloadavg()))
     result = output / "result.json"
     result.write_text(json.dumps(record, indent=2) + "\n")

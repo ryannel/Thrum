@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import background_launch
+import lease_build
 from sdk_outside_game import ROOT, capture, capture_matching, installed, key, process, read_json, ready_window, run, wait_for, wake_display, window_process
 from t2_writer_probe import package as rgba_to_png
 
@@ -193,22 +194,31 @@ def dev_reads(url, output):
 
 def windowed(tool, game, work, env, output, url):
     run(output / "solo.log", ["cargo", "test", "--locked", "--lib", "crowd_", "--", "--nocapture"], game, env)
+    # Each window owns its target folder and cooked store, and a cold build may take minutes: build
+    # both windows' games before the lease, with the commands the windows run.
+    builds = output / "lease-builds.jsonl"
+    builds.unlink(missing_ok=True)
+    # The peer's game build keeps its own build folder too: with a shared one, the host's build
+    # (its own store and target) would leave the peer's game stale, to be rebuilt in the lease.
+    peer_target = {"CARGO_TARGET_DIR": str(work / "peer-target"),
+                   "CARGO_BUILD_BUILD_DIR": str(work / "peer-target")}
+    recording = work / "match.run"
+    lease_build.prebuild([tool, "run"], game, dict(env, **peer_target), builds)
+    lease_build.prebuild([tool, "run", "--record", recording], game, env, builds)
     with ExitStack() as stack:
-        # Lease a display for the windows only. The tool, game, tests and web build come first.
+        # Lease a display for the windows only. The tool, games, tests and web build come first.
         stack.enter_context(background_launch.native_entry())
-        window_env = background_launch.with_lease(env)
+        window_env = lease_build.guard(background_launch.with_lease(env), builds)
         host_folder, peer_folder = (work / name for name in ("host-window", "peer-window"))
         host_log = output / "window-host.log"
         host_log.unlink(missing_ok=True)
         wake_display(host_log)
-        # Open the second window before starting the host's recording. Each
-        # window owns its cooked store, and a cold build may take minutes.
+        # Open the second window before starting the host's recording.
         tools_marker = game / "target/.thrum-tools"
-        peer_env = dict(window_env, CARGO_TARGET_DIR=str(work / "peer-target"))
+        peer_env = dict(window_env, **peer_target)
         peer = native_window(stack, tool, output / "second-mac.log", game, peer_env, peer_folder)
         lobby_picture(peer_folder, peer, output, "fresh-peer-lobby", "Join")
         peer_tools = tools_marker.read_text().strip()
-        recording = work / "match.run"
         host = native_window(stack, tool, host_log, game, window_env, host_folder, "--record", recording)
         lobby_picture(host_folder, host, output, "fresh-mac-lobby", "Play alone", "Host", "Join")
         host_tools = tools_marker.read_text().strip()
@@ -315,6 +325,7 @@ def windowed(tool, game, work, env, output, url):
         "common_tick": selected, "digest": match[0]["digest"],
         "mac_picture_tick": picture["tick"], "chrome_picture_tick": chrome_picture["tick"],
     }, indent=2) + "\n")
+    record_lease_builds(builds, output)
 
 
 
@@ -335,6 +346,8 @@ def serve(tool, game, work, env, output, url):
     run(log, ["cargo", "test", "--locked", "--lib", "save_fixture_when_requested"], game,
         dict(env, THRUM_MATCH_TEST_SAVE=str(save)))
     wake_display(log)
+    builds = output / "lease-builds.jsonl"
+    builds.unlink(missing_ok=True)
     guest_binary = work / "mac-guest"
     for name in ("saved", "empty", "newer"):
         root, proof = work / name, output / name
@@ -360,9 +373,11 @@ def serve(tool, game, work, env, output, url):
             chrome = browser(stack, ready_browser(url, ticket), root, proof)
             browser_result(chrome, proof, lambda: (proof / "chrome-in-lobby").is_file(), "Chrome as the first seat")
             peer_folder = root / "peer"
-            # The windowless host was built above; only the Mac window holds a display lease.
+            if name == "saved":
+                # Build the Mac peer before its lease; the windowless host was built above.
+                lease_build.prebuild([tool, "run", "--join", ticket], game, env, builds)
             stack.enter_context(background_launch.native_entry())
-            window_env = background_launch.with_lease(env)
+            window_env = lease_build.guard(background_launch.with_lease(env), builds)
             if name == "saved":
                 peer = native_window(stack, tool, proof / "mac-peer.log", game, window_env, peer_folder, "--join", ticket)
             else:
@@ -401,6 +416,14 @@ def serve(tool, game, work, env, output, url):
             (proof / "common.json").write_text(json.dumps(agreed, indent=2) + "\n")
             shutil.copyfile(tracefile, proof / "host-trace.jsonl")
             (proof / "mac-peer-trace.json").write_text(json.dumps(native, indent=2) + "\n")
+    record_lease_builds(builds, output)
+
+
+def record_lease_builds(builds, output):
+    """Every leased window's first build was fresh: the games were built before their leases."""
+    summary = lease_build.check_lease(builds)
+    assert summary["first_builds_in_lease"], "no guarded build ran inside a lease"
+    (output / "lease-builds.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 
 def main():

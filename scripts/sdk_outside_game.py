@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prove the installed SDK from an isolated game and a Git copy of the candidate."""
 import background_launch
+import lease_build
 
 import argparse
 from contextlib import contextmanager
@@ -19,6 +20,8 @@ from sdk_release_name import sdk_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP23"
+# Each leased window's cargo builds, from lease_build's shims (one file per proof run).
+LEASE_BUILDS = EVIDENCE / "lease-builds.jsonl"
 FORBIDDEN_FLOAT = "let _forbidden = 2.0_f32 * 8.0;\n    "
 
 
@@ -400,10 +403,16 @@ def current_pid(witness):
 
 
 @contextmanager
-def leased(env):
-    """Lease a display for one window. Build before entering: a lease has a time limit."""
+def leased(env, tool, game, *args, builds):
+    """Build the game `thrum run *args` will open, then lease a display for that one window.
+
+    The build runs before the lease, through the window's own command; inside the lease the window's
+    first build must be fresh (`lease_build.guard`). Rebuilds after a source edit, which the hot-reload
+    proofs assert on inside the window, are recorded in `builds`."""
+    lease_build.prebuild([tool, "run", *args], game, env, builds)
     with background_launch.native_entry():
-        yield background_launch.with_lease(env)
+        yield lease_build.guard(background_launch.with_lease(env), builds)
+    lease_build.check_lease(builds)
 
 
 @contextmanager
@@ -511,7 +520,8 @@ def prove_mac(folder, log):
         captures.mkdir(exist_ok=True)
         for previous in captures.iterdir():
             previous.unlink()
-        with leased(env) as window_env, mac_window(log, tool, window_env, game, captures, *args) as window:
+        with leased(env, tool, game, *args, builds=LEASE_BUILDS) as window_env, \
+                mac_window(log, tool, window_env, game, captures, *args) as window:
             pid = ready_window(log, captures, window)
             before, after = steering(captures, window, name, lambda frame: frame["rgba_cyan"] > 10)
             assert after["tick"] > before["tick"] and before["rgba_magenta"] == 0
@@ -582,8 +592,9 @@ def prove_mac(folder, log):
     level.mkdir(exist_ok=True)
     for previous in level.iterdir():
         previous.unlink()
-    with leased(env) as window_env, \
-            mac_window(log, tool, window_env, folder / "second", level, "--scene", 'Level(def: "foundry")') as window:
+    named = ("--scene", 'Level(def: "foundry")')
+    with leased(env, tool, folder / "second", *named, builds=LEASE_BUILDS) as window_env, \
+            mac_window(log, tool, window_env, folder / "second", level, *named) as window:
         ready_window(log, level, window)
         assert capture(level, "foundry", window)["world"]["scene_references"] == ["foundry"]
     prove_first_sheet(folder, log, tool, env)
@@ -608,7 +619,8 @@ def prove_first_sheet(folder, log, tool, env):
     captures.mkdir(exist_ok=True)
     for previous in captures.iterdir():
         previous.unlink()
-    with leased(env) as window_env, mac_window(log, tool, window_env, game, captures) as window:
+    with leased(env, tool, game, builds=LEASE_BUILDS) as window_env, \
+            mac_window(log, tool, window_env, game, captures) as window:
         pid = ready_window(log, captures, window)
         before, _ = steering(captures, window, "sheetless")
         executable = Path(subprocess.check_output(
@@ -682,7 +694,8 @@ def prove_restart(folder, log):
     for previous in captures.iterdir():
         previous.unlink()
     rules = game / "src/rules.rs"
-    with leased(env) as window_env, mac_window(log, tool, window_env, game, captures) as window:
+    with leased(env, tool, game, builds=LEASE_BUILDS) as window_env, \
+            mac_window(log, tool, window_env, game, captures) as window:
         fixed = EVIDENCE / "fixed-native" / "restart"
         pid = ready_window(log, captures, window)
         initial = capture(captures, "launch-default", window)
@@ -863,6 +876,7 @@ def main():
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     log = EVIDENCE / f"{args.proof}.log"
     log.write_text(f"WP23 {args.proof}, {time.strftime('%Y-%m-%d %H:%M:%S %z')}\n")
+    LEASE_BUILDS.unlink(missing_ok=True)
     # mac-metal and restart lease a display around each window only, after their builds.
     with tempfile.TemporaryDirectory(prefix="thrum-wp23-") as directory:
         folder = Path(directory).resolve()
@@ -876,6 +890,9 @@ def main():
             prove_review_commands(folder, log)
         else:
             prove_chrome(folder, log)
+    if LEASE_BUILDS.exists():
+        (EVIDENCE / f"{args.proof}-lease-builds.json").write_text(
+            json.dumps(lease_build.check_lease(LEASE_BUILDS), indent=2) + "\n")
 
 
 if __name__ == "__main__":
