@@ -17,7 +17,7 @@ and `build` commands with the project settings below.
 - **Branch:** main  *(loop)*
 - **Remote:** origin  *(loop)*
 - **Builders:** ten Codex builders
-- **Codex model:** gpt-6.2-sol medium
+- **Codex model:** gpt-6.3-astra low
 - **Claude model:** claude-opus-5-5  *(loop)*
 - **Default host:** codex  *(loop: builders)*
 - **Review host:** codex  *(loop: owner, 11 Nov 2026: "move milestone reviews to astra on medium"; design reviews stay on Codex since Claude plans)*
