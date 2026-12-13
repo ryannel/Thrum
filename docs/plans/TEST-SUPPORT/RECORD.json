@@ -925,7 +925,33 @@
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
         "at": "2026-12-13T08:42:38Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "29fe5c731f162c7a783b6f1081811d78a93b7198",
+        "checked": "b20e6bbabe9825abc57e207bd7e885af8455c3e0",
+        "at": "2026-12-13T14:54:02Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 111175,
+          "cached": 7130112,
+          "output": 16497,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 111175,
+          "cached": 7130112,
+          "output": 16497,
+          "turns": 3
+        }
+      }
     }
   },
   "tasks": [

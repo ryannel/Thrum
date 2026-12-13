@@ -494,7 +494,7 @@
     {
       "id": "WP9",
       "name": "A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As complete as a release pipeline's build matrix: every target and feature set a player is given is compiled and linted by a check that runs without anyone asking.",
       "items": [
         {
