@@ -421,7 +421,7 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "`thrum_core::profile::random_u64(seed, tick, entity, stream)` is the first output word of Philox4x64-10 with the key laid out as the design's table gives it. Tests in `thrum-core` whose names contain `keyed_draw` show: (a) the block function reproduces all four words of each of Random123's three published Philox4x64-10 vectors, and `random_u64(0, 0, 0, 0)` is the first word of the all-zero one; (b) from each of three base keys, all zero, all ones and one mixed key the test names, flipping each of the 288 key bits alone changes the draw, 864 flips in all; (c) the 1,000 keys (one seed, tick c, entity c, stream 0) for c from 0 to 999 give 1,000 different draws; (d) for every pair of different ticks t and u below 64 and every entity e below 64, (t, e) and (u, e XOR t XOR u) draw differently; (e) seeds 1 and 2^32 draw differently, and so do seeds 0 and 2^32 + 1; (f) for x from 1 to 64, (entity x·2^32, stream 0) and (entity 0, stream x) draw differently, and so do entity x and entity x·2^64; (g) 256 draws asked in reverse order on another thread equal the same draws asked in order.",
+          "statement": "`thrum_core::profile::random_u64(seed, tick, entity, stream)` is the first output word of Philox4x64-10 with the key laid out as the design's table gives it. Tests in `thrum-core` whose names contain `keyed_draw` show: (a) the block function reproduces all four words of each of Random123's three published Philox4x64-10 vectors, and `random_u64(0, 0, 0, 0)` is the first word of the all-zero one; (b) from each of three base keys, all zero, all ones and one mixed key the test names, flipping each of the 288 key bits alone changes the draw, 864 flips in all; (c) the 1,000 keys (one seed, tick c, entity c, stream 0) for c from 0 to 999 give 1,000 different draws; (d) for every pair of different ticks t and u below 64 and every entity e below 64, (t, e) and (u, e XOR t XOR u) draw differently; (e) seeds 1 and 2^32 draw differently, and so do seeds 0 and 2^32 + 1; (f) for x from 1 to 64, (entity x\u00b72^32, stream 0) and (entity 0, stream x) draw differently, and so do entity x and entity x\u00b72^64; (g) 256 draws asked in reverse order on another thread equal the same draws asked in order.",
           "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/keyed_draw/)' --no-tests=fail",
           "ask": "Read the function. Does each of seed, tick, entity and stream reach the generator's counter or key whole, in the places the design's table gives, with no XOR, addition, truncation or hash of one value into another's place? Are the published vectors in the test the ones in Random123's `kat_vectors` file for philox4x64 with 10 rounds? Is anything stored between calls?",
           "target": "mac-metal",
@@ -472,7 +472,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",
@@ -508,7 +510,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
@@ -552,7 +556,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP8",
@@ -604,7 +610,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP9",
@@ -635,7 +643,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
