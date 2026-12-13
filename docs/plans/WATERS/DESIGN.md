@@ -2931,7 +2931,8 @@ does with it; whole-frame tuning beyond the water is the later performance phase
 routine measurements are tripwires. WP20 has a separate owner-requested [unloaded cost decision](#breaking-surf-seen-from-the-beach-wp20).
 `water_cost.py check` measures the scene again and fails only when the scene cannot be measured, when the
 committed record lacks part of what a paired record holds, or when a wire the record trips has no investigation
-beside it. The lead measures presented cadence once in WP11.6, after WP34 and all other changes to the
+beside it. From WP41 the investigation is the builder's, and `check` measures only when no record on file is
+still current ([answered by the builder](#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)). The lead measures presented cadence once in WP11.6, after WP34 and all other changes to the
 qualified assembly have merged. Both capture-off release arms use the same merged revision, cooked
 store and built-in panel in one quiet window. The other WP11 items are proved before that window.
 
@@ -4110,18 +4111,55 @@ image exactly. Record whether the repair's cause reaches it. Its own repair is n
 ## A cost tripwire that trips is answered by the builder, not by the script (WP41)
 
 Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding SC3-1. `scripts/water_cost.py` has tripwires, as
-[the cost account](#cost-account) asks: a whole frame over the refresh interval, a pass at least 25% over its
-prior record or its paired scene, and the terms it flags against a paired arm. When one trips, the script
+[the cost account](#cost-account) asks: a whole frame over the refresh interval or the 33.3 ms floor, a pass
+at least 25% over its prior record or its paired scene, a term flagged against a paired arm, and pass
+timestamps missing from part of a take. When one trips, the script
 appends an investigation whose disposition is a sentence written in the script, and `check` then asserts that
 the investigation is there. The script writes the answer and marks it, so a tripwire that trips can never hold
 anything up and nobody has to look.
 
-From WP41 the script writes the measurement and leaves the flag open. `check` fails, naming each open flag,
-until the builder has written its disposition in a file kept beside the record: what was found, and the work
-package or plan item that follows it up. A disposition for a flag that did not trip is refused as stale, and
-the record says which file each came from. The command line of `check` does not change, so the checks of
-WP37 and later work packages stand as written.
+From WP41 the script writes the measurement and leaves each flag open, and the builder answers it. The
+command line of `check` does not change, so the checks of WP37 and later work packages stand as written.
+
+**An answer belongs to one record, and `check` judges that record.** A second measurement under another load
+trips a different set of the 25% flags, so an answer cannot be held against a fresh measurement: the verdict
+would follow the Mac's load. So `check` works in two steps:
+
+1. **Find the record to judge.** It is the newest record on file for the same scene and options that is
+   still current. When there is none, `check` measures and writes one, whole, with every flag open; this is
+   the only step that measures. A command that takes several takes, such as `--quality all`, has one record
+   for this purpose: the one that gathers them.
+2. **Judge it.** `check` passes when every flag in that record is answered in the dispositions file kept
+   beside the record and belonging to it alone. Otherwise it fails, naming the record and each open flag.
+
+So a builder closes the flags in one step that no load can change: run `check`, read the flags it names,
+write the dispositions for that record, and run `check` again. The second run finds the record current, takes
+no measurement, and returns the same verdict however often and under whatever load it is repeated. The
+script's or a reviewer's later run of the same check does the same.
+
+**A flag** is named by where it tripped and never by a figure: the scene, the view with its recipe and preset
+where the record has them, the arm, tick or repeat frames, the tripwire and the pass or term. **A disposition**
+names the flags of its record that it answers, one or several where one finding explains them, and says what
+was found and the work package or plan item that follows it up. One with no finding is refused. One that names
+a flag its record does not hold is refused as stale, so a file copied from another record cannot pass. The
+output of `check` gives the record judged, each disposition's text and the file it came from.
+
+**Current** means that the sources of the measured water are as they were when the record was taken: no
+difference, committed or not, between the record's commit and the working tree in the files the scene's
+measurement is built from that belong to the module whose item runs it (the crates, shaders and scene content;
+which paths, for each scene, is the builder's to settle from the module list), nor in the script. A record
+taken with such a file changed and not committed is never current. A change to one of them makes the next
+`check` measure again, and the earlier record's dispositions close nothing in the new record: the builder
+answers it afresh, carrying over what still holds. This is what keeps an answered record from standing in for
+water that has since changed. Merges from other modules do not age a record, because a check that measured
+again whenever main moved would fail on flags nobody in the work package had seen. Removing a record makes
+the next `check` measure. A run that leaves flags open has still written its whole record, so a trial can be
+read and compared without answering it.
 
 A timing still fails nothing by its size: the owner's rule of 6 and 15 November stands, that a figure taken
-beside other builders is a tripwire and fails only on a collapse or a missing measurement. What changes is
-who answers one that trips. A record taken before WP41 keeps the text it has, marked as written by the script.
+beside other builders is a tripwire and fails only on a collapse or a missing measurement. A take with no
+timing at all is a missing measurement and fails as it does today. A take in which the host refused some
+timestamp batches keeps its completion brackets, and the gap is a flag like the others, because failing it
+outright would again tie the verdict to the load. What changes is who answers a flag. A record taken before
+WP41 keeps the text it has, marked as written by the script, where a check reads it as a committed or prior
+record; it never stands in for a measurement.
