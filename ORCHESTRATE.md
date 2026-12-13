@@ -400,4 +400,4 @@ judges the record and reruns what it retains.
 | Planner         | -     | -                      | claude-fable-5-2 medium |
 | Builder         | -     | claude-opus-5-5 medium | claude-opus-5-5 medium  |
 | Reviewer        | -     | claude-opus-5-5 medium | claude-opus-5-5 medium  |
-| Design reviewer | -     | gemini-4-carbon medium | claude-opus-5-5 medium  |
+| Design reviewer | -     | claude-opus-5-5 medium | claude-opus-5-5 medium  |
