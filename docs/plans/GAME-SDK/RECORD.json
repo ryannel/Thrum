@@ -5320,12 +5320,12 @@
       }
     },
     "WP80": {
-      "definitions": "fe43a807bbafd09dda858678c3697b154656a00d88df50d351340c6839c3f164",
+      "definitions": "74d96e804e10edb2ff088f6784bdd44524fa7a9bbca026b8a0f036e7723e8650",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13",
-        "at": "2026-12-13T17:05:36Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
+        "at": "2026-12-13T17:18:23Z"
       }
     },
     "WP81": {
@@ -5608,11 +5608,15 @@
     {
       "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) added V11 to V13 to tmp/valley-handoff/ENGINE-REQUIREMENTS.md in /Users/ryannel/Workspace/thrum, which mirrors /Users/ryannel/Workspace/valley-showcase/ENGINE-REQUIREMENTS.md:\n- V11: discover and explain. Structured capabilities, a dry run before publishing, and a trace from an on-screen object back to its source.\n- V12: observe and replay. An unattended mark or trace replay that returns images, metrics and inspection layers, plus a pixel-to-world-and-instance pick.\n- V13: local, reversible changes to an instance, family or region, with their dependencies, collision and shadow effects.\nTheir loop is agent-first: inspect a scene or cook by machine, capture with pixel-to-source identity, make a small reversible change and replay it measured, with no editor clicks. Their field studies hold 32,361, 7,645 and 45,139 placements.\n\nPlan what the SDK owes for these, after the approved V01\u2013V03 work packages (WP57 to WP65). Check what exists first: T2 capture, `thrum shot`, the cooker's reports, SCENE-VIEWS and CONTENT-LOOP's WP14\u2013WP19 streaming plan. Plan only the gaps. Name the owning module and the change wherever a part isn't GAME-SDK's. Keep procedural biology, art decisions and content tooling on the valley's side; the engine provides state, queries, invalidation and rendering. Put questions in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/sdk-questions.md.",
       "at": "2026-12-13T17:05:36Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-13T17:18:23Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T17:05:36Z"
+    "at": "2026-12-13T17:18:23Z"
   },
   "design_history": [
     {
