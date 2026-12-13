@@ -406,7 +406,7 @@
     {
       "id": "WP3",
       "name": "Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "NAVIGATION:WP2",
         "NAVIGATION:WP7"
@@ -420,7 +420,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "After the review's jam rework, at 99b16b4c6 (binary from 252f42805, same code): 14 Mac T2 takes under lock gpu, all complete, judged point by point in .orchestrate/evidence/NPC/WP3/inspect-mac.md. They include the review's herd-walk-mid, herd-walk-finish, rv-jam-close, rv-bank-walk and herd-bank, and rv-flock-floor with the stand in frame. The gap carries a sparse file, with no knot. All 32 members stand at their places along the bank, and none is in the boulder field. The probe .orchestrate/evidence/NPC/WP3/rework/herd_flow.rs on the default seed and seeds 1, 3, 8 and 9 (rework/probe-before.txt and rework/probe-after.txt): knots of 7 walkers within 2 m, longest 0.5 to 5.9 s before, at most 0.6 s after; stood short 10 to 19 before, 0 to 5 after; every member within 1 m of its place, at most 9.5 m inland (before 13.9 to 14 m). The cause, the fix, and what is established versus suspected are in notes.md, 'Rework after the review'.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP3-review.md"
         },
         {
@@ -430,7 +430,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": "After the review's jam rework, at 99b16b4c6 (web build from 252f42805, same code): 9 hardware Chrome T2 takes under lock chrome, each 'PASS complete capture', judged point by point in .orchestrate/evidence/NPC/WP3/inspect-chrome.md. They are herd-walk-mid with gap crops, herd-walk-finish, rv-jam-close, rv-bank-walk, herd-bank, herd-ridge, flock-floor, flock-circle and rv-flock-floor. The gap carries 5 to 7 animals at a time moving on, with no knot. The herd rests in a band along the bank, with none among the boulders. The flock stays above the posts and over the ridge. The Mac and Chrome herd-bank stills at tick 4000 show the same positions. Simulation figures are as for WP3.1 (rework/probe-after.txt).",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP3-review.md"
         },
         {
@@ -455,19 +455,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "herd jams at the bank-boulder gap",
-          "item": "WP3.1",
-          "repeat": false
-        },
-        {
-          "name": "herd jams at the bank-boulder gap in Chrome",
-          "item": "WP3.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

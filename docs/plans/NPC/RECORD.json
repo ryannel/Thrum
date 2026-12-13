@@ -268,7 +268,7 @@
         {
           "verdict": "fail",
           "commit": "3108a0cdfa15bafdfe484669fd47a30c132764b0",
-          "review": ".orchestrate/evidence/NPC/WP3-review.md",
+          "review": ".orchestrate/evidence/NPC/WP3-review-1.md",
           "items": {
             "WP3.1": "fail",
             "WP3.2": "fail",
@@ -304,6 +304,34 @@
             "turns": 1
           },
           "at": "2026-12-12T01:56:02Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9a3d12658fa77493c5332cfe6745599c0a18f747",
+          "review": ".orchestrate/evidence/NPC/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass"
+          },
+          "summary": "WP3 passes. The earlier Must Fix, the herd jamming at the bank-boulder gap, is resolved on both targets. In my own Mac and Chrome takes and my own probe, the herd passes the boulder field as a loose group, with no knot that lasts. Nothing is left among the boulders: all 32 members stand spread along the bank, water-side of them. The flock, the headless guard (WP3.3) and the cost record (WP3.4) all still pass. What remains is Suggestions: a few brief dead stops where SIM-3D's move refuses a step, and a weaker place check in the test.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 174437,
+            "cached": 8486111,
+            "output": 42155,
+            "cost_usd": 3.935226,
+            "turns": 1
+          },
+          "at": "2026-12-13T00:43:23Z"
         }
       ],
       "authorised": {
@@ -338,6 +366,13 @@
           "turns": 9,
           "cost_usd": 35.804146
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9a3d12658fa77493c5332cfe6745599c0a18f747",
+        "review": ".orchestrate/evidence/NPC/WP3-review.md",
+        "checked": "81652c9d137d4e24d0693ed69150a85970d77c7a",
+        "at": "2026-12-13T00:43:23Z"
       }
     },
     "WP4": {
