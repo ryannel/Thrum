@@ -21,7 +21,11 @@
       "output": 2583,
       "turns": 1
     },
-    "at": "2026-12-13T16:16:32Z"
+    "at": "2026-12-13T16:16:32Z",
+    "items_owed": [
+      "WP10",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -363,6 +367,24 @@
         "task": "Owner, 13 Dec 2026: the external valley showcase's requirements on Thrum come first among feature work, behind the round",
         "at": "2026-12-13T16:13:00Z"
       }
+    },
+    "WP9": {
+      "definitions": "9458939981e4c78d2719d8dc248f3e496b99bcf2b504d5dbcc3a8552f06aa687",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-13T21:37:57Z"
+      }
+    },
+    "WP10": {
+      "definitions": "64792471ee47a40ad464be136e6f10f95e25258c377b87841b5fc39d0a50d37e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-13T21:37:57Z"
+      }
     }
   },
   "tasks": [
@@ -401,11 +423,15 @@
     {
       "task": "Owner, 13 Dec 2026: the external valley showcase's requirements on Thrum come first among feature work, behind the round-one guardrail fixes. Its requirement 'V07 \u00b7 Bank material and motion inputs' is in tmp/valley-handoff/ENGINE-REQUIREMENTS.md, with Thrum's answer on today's cooker in tmp/valley-handoff/requirements-reply.md. It names two gaps:\n\n1. Tangent-space relief under changing light, from the plants' and rocks' own normal maps. Today the cooker keeps only position, normal and UV0, and a normal map is refused until a declared tangent method exists (docs/design/RENDER-SPEC.md).\n2. Per-vertex wind weights for trees whose UVs are shared across parts, so a mask texture at UV0 can't carry them.\n\nThe valley team already accepts the rest: the fixed 0.5 cutout, the linear mask for simple plants, separate material bindings and their own ID map.\n\nPlan the work that makes both gaps hold for externally supplied glTF plants and rocks, keeping the current inputs working. The cooker (thrum-cook) belongs to CONTENT-LOOP. Where a part is its change, name it and the change it needs, rather than editing that module's plan. Put questions for the valley team in tmp/valley-handoff/sdk-questions.md. Don't place this ahead of round one's guardrail work packages, or of the valley's first ground capture (GAME-SDK).",
       "at": "2026-12-13T16:13:00Z"
+    },
+    {
+      "task": "A rendering defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). I've checked the crop sheet myself. At walking height, turning past a leaf, or looking up under a branch, makes parts of it go solid black. Leaves must be smoothly lit, and keep moving, from either side.\n\nThe valley reduced it to two triangles on Metal at e38ae2821. The crop sheet is /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/side/sides.jpg. Its rows are:\n- a cutout foliage batch;\n- the identical rigid draw;\n- a flat-normal foliage control;\n- an opaque foliage batch.\n\nTest setup: a white texture, no motion, no shadows, no detail, spatial resolve, winding +Z, and normals with Z\u22480.733 on the smooth card.\n\nResults:\n- View 00002: 16,416 contiguous RGB(0,0,0) pixels on foliage, and none on either control.\n- View 00003: 22,186.\n- The rear view, 00004: 7,278.\n\nThe guard in crates/thrum-render/src/synthetic/forward/material_lighting.wgsl excludes two-sided surfaces. A frozen repro, its source, lock, shots and store are in /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/side/. From that folder, run:\n  THRUM_ASSET_STORE=\"$PWD/store\" ./grove-thrum-probe hemisphere-plant.json /tmp/leafside\nIt is a private local input: never use it in qualification or source control.\n\nPlan a fix and a fast regression check. Both sides of a two-sided card, under a rotating view, in both cutout and opaque foliage modes, must stay continuously shaded, with no black bands and no popping. Find the cause first. If the fix belongs to another module, such as COOKED-DRAW or the forward material path, name that module's change.\n\nTwo backlog needs from the same consumer, for the foliage plan. First check what CONTENT-LOOP WP20\u2013WP22 and VEGETATION WP6\u2013WP8 already cover:\n1. Wind masks that use UV0 only can't separate rigid collars from flexing branches on tiled bark. With them, needles and grass move but heavy branches stay rigid (/Users/ryannel/Workspace/asset-library/tmp/grove/reels/breeze/comparison.mp4). Authored per-vertex wind (_WIND) should drive it.\n2. The cooked path drops vertex colour (COLOR_0), so a flower's stem and petals get the same tint. The valley worked around it with extra atlas pages (/Users/ryannel/Workspace/asset-library/tmp/grove/qa/dye-comp.jpg). Keeping authored attributes would cut duplicated textures.\nPlan only what isn't covered. Name CONTENT-LOOP's change if the cooker must keep COLOR_0.\n\nPut the defect fix ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-13T21:37:57Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T16:13:00Z"
+    "at": "2026-12-13T21:37:57Z"
   },
   "design_history": [
     {
