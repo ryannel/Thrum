@@ -709,7 +709,16 @@ type ReloadReport = Box<dyn FnMut() -> Vec<Result<String, ReloadError>>>;
 enum SkySampling {
     Spatial,
     Taau,
-    Recipe { governor: bool },
+    Recipe {
+        #[cfg_attr(
+            not(any(test, target_os = "macos", target_arch = "wasm32")),
+            expect(
+                dead_code,
+                reason = "only the macOS and browser shells build the sky host that reads it"
+            )
+        )]
+        governor: bool,
+    },
 }
 
 /// A still scene under the sky, hosted by the app shell. See the [module](self) example.
@@ -935,6 +944,13 @@ impl SkyGame {
     /// The value travels on the frame request and is applied before fixed ticks and rendering.
     /// # Errors
     /// Refuses an undeclared or non-numeric control on the supported shells.
+    #[cfg_attr(
+        not(any(test, target_os = "macos", target_arch = "wasm32")),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "the shells that host the sky refuse a bad key; the signature is shared"
+        )
+    )]
     pub fn with_render_control(
         mut self,
         key: &str,
@@ -967,6 +983,13 @@ impl SkyGame {
     ///
     /// # Errors
     /// Rejects undeclared or read-only keys and selections outside the 1–32 control limit.
+    #[cfg_attr(
+        not(any(test, target_os = "macos", target_arch = "wasm32")),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "the shells that host the sky refuse a bad key; the signature is shared"
+        )
+    )]
     pub fn with_scene_controls(
         mut self,
         keys: &[&str],

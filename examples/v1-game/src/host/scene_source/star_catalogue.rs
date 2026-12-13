@@ -25,7 +25,6 @@ pub(super) static HARVARD: [[f32; 4]; STAR_COUNT] = {
 
 /// This view admits less stellar flux into the camera when it watches a
 /// moonless night. The catalogue directions and relative fluxes do not move.
-#[cfg(feature = "proving")]
 pub(super) static FOREST_NIGHT: [[f32; 4]; STAR_COUNT] = {
     let mut stars = [[0.0; 4]; STAR_COUNT];
     unpack(&mut stars, 0.22);

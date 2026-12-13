@@ -434,7 +434,7 @@ impl DeviceSite {
                 self.0.device.create_render_pipeline(desc)
             })
         });
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(native_pinned_metal))]
         let pipeline = create();
         if let Some(ledger) = &self.0.ledger {
             record(ledger, PipelineKind::Render, desc.label);
@@ -451,7 +451,7 @@ impl DeviceSite {
                 self.0.device.create_compute_pipeline(desc)
             })
         });
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(native_pinned_metal))]
         let pipeline = create();
         if let Some(ledger) = &self.0.ledger {
             record(ledger, PipelineKind::Compute, desc.label);
@@ -468,7 +468,7 @@ impl DeviceSite {
                 self.0.device.create_mesh_pipeline(desc)
             })
         });
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(native_pinned_metal))]
         let pipeline = create();
         if let Some(ledger) = &self.0.ledger {
             record(ledger, PipelineKind::Mesh, desc.label);

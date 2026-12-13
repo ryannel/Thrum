@@ -914,6 +914,7 @@ impl WeatherEdits {
         }
     }
 
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     fn acked_seq_at(&self, extracted_tick: u64) -> u64 {
         let inbox = self
             .0

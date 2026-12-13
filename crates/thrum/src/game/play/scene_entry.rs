@@ -46,7 +46,7 @@ pub(super) fn write(path: &std::path::Path, value: &str) {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInput) {
     use super::hosted::DeviceEvent;
     let path = folder.join("input.request");
@@ -95,7 +95,7 @@ pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInpu
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(super) fn witness_path(
     folder: &std::path::Path,
     request: &str,

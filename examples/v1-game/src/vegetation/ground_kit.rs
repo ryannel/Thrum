@@ -239,6 +239,7 @@ fn walk_pose(scene: &Scene, seconds: f64) -> ([f32; 3], f32, f32) {
 }
 
 /// Walk pose for the capture takes on both targets.
+#[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn walk(seconds: f64) -> ([f32; 3], f32, f32) {
     scene().map_or(([0.0, 1.7, 0.0], -0.4, 0.0), |scene| {
         walk_pose(scene, seconds)

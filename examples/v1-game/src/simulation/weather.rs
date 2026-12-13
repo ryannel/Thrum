@@ -247,6 +247,7 @@ impl Permits {
         })
     }
 
+    #[cfg(feature = "proving")]
     pub(super) fn last_step_us(&self) -> f64 {
         f64::from_bits(self.last_step_us.load(std::sync::atomic::Ordering::Relaxed))
     }

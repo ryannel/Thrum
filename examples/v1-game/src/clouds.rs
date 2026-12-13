@@ -390,6 +390,7 @@ pub(crate) fn heaped_report(input: &thrum_clouds::WeatherInput) -> Option<serde_
 }
 
 /// The local light selection, fill, size and fallbacks for a run record.
+#[cfg(feature = "proving")]
 fn light_report(input: &thrum_clouds::WeatherInput) -> Option<serde_json::Value> {
     let light = input.light_record()?;
     #[expect(clippy::cast_precision_loss, reason = "record means")]
@@ -416,6 +417,7 @@ fn light_report(input: &thrum_clouds::WeatherInput) -> Option<serde_json::Value>
     }))
 }
 
+#[cfg(all(feature = "proving", target_os = "macos"))]
 pub(crate) fn form_digest() -> &'static str {
     static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DIGEST.get_or_init(|| {

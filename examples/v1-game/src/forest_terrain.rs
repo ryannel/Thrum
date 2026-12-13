@@ -337,6 +337,7 @@ struct DetailNormal {
 
 #[derive(Deserialize)]
 struct BankKit {
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     delivery_root: String,
     placements: Vec<BankPlacement>,
 }
@@ -359,6 +360,7 @@ struct BankPlacement {
     #[serde(default = "default_colour")]
     base_colour: [f32; 4],
     roughness: f32,
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     #[serde(default)]
     triangles: u32,
 }
@@ -528,6 +530,7 @@ impl ForestValley {
     }
 
     /// The configured placement index of one tile level, in binding order.
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     fn placement_index(&self, surface: usize, level: usize) -> Option<usize> {
         let tile = self.binding.tiles.get(surface)?;
         (level < tile.lods.len()).then(|| {
@@ -539,6 +542,7 @@ impl ForestValley {
         })
     }
 
+    #[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
     fn tile_placement_count(&self) -> usize {
         self.binding.tiles.iter().map(|tile| tile.lods.len()).sum()
     }

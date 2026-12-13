@@ -936,6 +936,7 @@ fn on_orbit_path(x: f32, z: f32) -> bool {
     (dx.hypot(dz) - ORBIT_RADIUS_M).abs() < 3.5 && (-0.25..=ORBIT_SWEEP + 0.25).contains(&angle)
 }
 
+#[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
 fn smooth_phase(seconds: f64, start: f64, span: f64) -> f32 {
     #[expect(
         clippy::cast_possible_truncation,
@@ -949,6 +950,7 @@ fn smooth_phase(seconds: f64, start: f64, span: f64) -> f32 {
 /// hold the skyline (6.5..8 s), approach back down into the crossover (8..12.5 s), then orbit
 /// the stand at walking height (12.5..19.5 s). The camera faces the far ridges throughout the
 /// retreat and approach, and the orbit's centre during the orbit.
+#[cfg(all(feature = "proving", any(target_os = "macos", target_arch = "wasm32")))]
 pub(crate) fn ridge_walk(seconds: f64) -> ([f32; 3], f32, f32) {
     let retreat = smooth_phase(seconds, 0.5, 6.0);
     let approach = smooth_phase(seconds, 8.0, 4.5);

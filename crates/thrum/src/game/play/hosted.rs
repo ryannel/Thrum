@@ -153,6 +153,7 @@ pub(super) enum DeviceEvent {
     #[cfg(feature = "ui")]
     Interface(thrum_ui::Event<thrum_app::KeyCode>),
     FocusLost,
+    #[cfg(target_arch = "wasm32")]
     Rewind(usize),
     #[cfg(all(feature = "dev", target_os = "macos"))]
     OpenTools,
@@ -243,6 +244,7 @@ impl Hosted {
     }
 
     /// Read the shell's gamepad route each frame and send it the game's rumble.
+    #[cfg(target_arch = "wasm32")]
     pub(super) fn use_pad(&mut self, pad: Box<dyn PadRoute>) {
         self.pad = Some(pad);
     }
@@ -326,7 +328,9 @@ impl Hosted {
         &mut self,
         gpu: Gpu<'_>,
     ) -> Result<FrameHost<World, Source>, GameError> {
-        Ok(self.prepare_scene(gpu, |source| source).await?.host)
+        Ok(Box::pin(self.prepare_scene(gpu, |source| source))
+            .await?
+            .host)
     }
 
     async fn prepare_scene<V: SceneSource<Arc<PublicationPage>>>(
@@ -951,6 +955,13 @@ pub(super) struct World {
 }
 
 impl World {
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(
+            clippy::unused_self,
+            reason = "only the macOS shell writes proof witnesses; the frame loop calls this everywhere"
+        )
+    )]
     fn write_witness(&self, tick: u64) {
         #[cfg(not(target_os = "macos"))]
         let _ = tick;
@@ -1313,6 +1324,7 @@ impl FrameWorld for World {
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]
                 DeviceEvent::OpenTools => game.dev_open_tools(),
+                #[cfg(target_arch = "wasm32")]
                 DeviceEvent::Rewind(ticks) => {
                     #[cfg(feature = "multiplayer")]
                     if game.match_screen.is_some() {

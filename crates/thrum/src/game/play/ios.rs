@@ -110,7 +110,7 @@ impl MobileGame for SdkMobile {
             .take()
             .ok_or_else(|| GameError::Rejected("iOS game was already prepared".into()))?;
         let input = hosted.input();
-        let host = hosted.prepare_ios(gpu).await?;
+        let host = Box::pin(hosted.prepare_ios(gpu)).await?;
         Ok(MobilePrepared {
             host,
             scene: SdkPresentation {
@@ -137,7 +137,7 @@ impl MobileGame for SdkMobile {
         _now: Duration,
     ) -> std::result::Result<(), GameError> {
         if let Some(path) = scene.script_path.clone() {
-            apply_scripted_touches(path, host, scene);
+            apply_scripted_touches(&path, host, scene);
         }
         // The shell advances the world when it presents; remember the latest
         // submission so readback commits only a picture this frame submitted.
@@ -214,14 +214,14 @@ impl MobileGame for SdkMobile {
 }
 
 fn apply_scripted_touches(
-    path: PathBuf,
+    path: &std::path::Path,
     host: &mut MobileHost<SdkMobile>,
     scene: &mut SdkPresentation,
 ) {
-    let Ok(data) = std::fs::read_to_string(&path) else {
+    let Ok(data) = std::fs::read_to_string(path) else {
         return;
     };
-    if std::fs::remove_file(&path).is_err() {
+    if std::fs::remove_file(path).is_err() {
         return;
     }
     #[cfg(feature = "ui")]
