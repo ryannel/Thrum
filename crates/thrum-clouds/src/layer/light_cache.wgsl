@@ -213,7 +213,7 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
 // Where the low-Sun path already read the Sun path for this sample (`shared_sun`
 // not negative), its Sun depth stands in, so the sample reads it once.
 fn cloud_daylight_cached(world: vec3<f32>, cache: CloudLightCacheSample, distance: f32,
-                         transmission: f32, shared_sun: f32) -> CloudDaylightLight {
+                         transmission: f32, shared_sun: f32, extinction: f32) -> CloudDaylightLight {
     let local = cloud_daylight_local(distance, transmission) * cache.weight;
     let confidence = light_cache.params.z;
     if shared_sun >= 0.0 {
@@ -229,13 +229,20 @@ fn cloud_daylight_cached(world: vec3<f32>, cache: CloudLightCacheSample, distanc
     let reach = (1.0 - confidence) * min(560.0, max(0.0, cloud.heights.y - endpoint.y) / path.y);
     let depths = cloud_sun_depths(endpoint, endpoint.y + reach * path.y);
     var probes = cache.probes;
+    var toward = depths.x;
     if reach > 0.0 {
         let mean = max(0.0, depths.x - depths.z) / reach;
+        // A broad interval straddles both sides of the eroded surface.
+        // Replace its near part with the extinction already measured on
+        // this ray, retaining the distant occluder behind the interval.
         let near = min(72.0, reach);
-        let escape = cloud_sky_open(vec3(mean, near * mean, (reach - near) * mean));
-        probes = mix(vec3(escape, mean, mean), probes, confidence);
+        let front = near * extinction;
+        let tail = (reach - near) * mean;
+        toward = mix(toward, depths.z + front + tail, local * (1.0 - confidence));
+        let escape = cloud_sky_open(vec3(extinction, front, tail));
+        probes = mix(vec3(escape, mean, min(extinction, mean)), probes, confidence);
     }
-    return CloudDaylightLight(segment * cache.day.x + depths.x, local, probes);
+    return CloudDaylightLight(segment * cache.day.x + toward, local, probes);
 }
 
 // The low-Sun path from the cache: its front over the chord the view weight
