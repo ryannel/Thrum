@@ -1,6 +1,10 @@
 # SHOWCASE plan
 
-The V1 exit is closed. WP15 to WP17 build the forest valley showcase. WP12, WP13 and WP14 are parked.
+The V1 exit is closed. WP12 to WP14 remain parked.
+
+WP15 to WP17 are parked as of 13 December 2026. The owner and another agent are building the forest valley
+showcase in `/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK. The handoff and review instructions
+below for these three packages are historical. Thrum builders must leave them parked when dependencies land.
 
 Use the [done-when file](DONE.json) for each package's criteria and the [module list](../ARCHITECTURE.md)
 for its interfaces. Before building, read the [mechanisms](DESIGN.md#mechanisms),
@@ -44,7 +48,7 @@ and [exact baselines](../ARCHITECTURE.md#exact-baselines). Previous decisions an
 
 ## WP18 Sunlight dims inside fog again on WebGPU's portable limits, and the forest river still draws in Chrome: done
 
-## WP15 Explore a forest river at sunset
+## WP15 Explore a forest river at sunset (parked)
 
 Retain the bank and overlook takes with each viewer's resolved manifest and loaded product hashes from the same walk. [Forest design](DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17)
 
@@ -61,11 +65,11 @@ the upper crowns over the western ridge, and check that the forest selection req
 shaded floor still reads flat on the new ground and cover, name what is missing with a frame that shows it and end
 blocked on its owner.
 
-## WP16 Watch weather and wildlife change through a day in the forest
+## WP16 Watch weather and wildlife change through a day in the forest (parked)
 
 Use the bank viewpoint from WP15 for the [weather and time-lapse run](DESIGN.md#the-riverbank-weather-and-time-lapse-run). Supply the engine and game revisions, asset pins, camera and viewer edits with the native and browser launch instructions so the owner can repeat the transition.
 
-## WP17 Run the finished forest at display refresh on Mac and Chrome
+## WP17 Run the finished forest at display refresh on Mac and Chrome (parked)
 
 Before booking the sitting, use the retained Chrome trace and runtime counters to try the link from a canvas submission to a compositor presentation. Check the link on a fresh submission and on an opportunity where the presented counter held. Use the surface and display trace IDs as starting points. If that trace cannot distinguish a fresh scene from a repeated canvas frame, establish the link on a short capture-off Chrome run first. WP17 measures the finished forest in the sitting. [WP8 Chrome trace and runtime](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/visible-chrome/README.md)
 

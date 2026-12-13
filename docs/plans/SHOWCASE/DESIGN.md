@@ -1136,6 +1136,10 @@ before it trusts any frame.
 
 ## The forest valley after the V1 exit (WP15 to WP17)
 
+**Parked on 13 December 2026.** The owner and another agent now build the forest valley showcase in
+`/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK. The WP15 to WP17 design below describes the
+previous plan, including its thrum-games integration and handoff.
+
 The [5 December goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) commissions a different running scene. WP15 adds the forest selection to the external showcase in thrum-games after GAME-SPLIT WP4. Its own manifest pins the ground, banks, placement, forest families, river chart, sky/weather profile, and camera route. The game composes public engine capabilities and owns composition and staging. Thrum holds the designs, evidence and small provider fixtures. Preserve the existing exit route and its exact roots for qualification.
 
 WP15 opens on sunset at a river bend. Let the viewer walk from a shaded stand to a gap that reveals the sunlit ridge, approach the riffle at eye height and rise to a view over the canopy. Use the two TERRAIN compositions to frame an early owner digest, then refine the approach with the strongest sense of depth. Review the whole in motion. Judge the walk by the natural light of Red Dead Redemption 2's mountain forests. At eye height the viewer can follow the current around the bend and distinguish the riffle from the quieter pool. On the climb the distant crowns hold their shapes in motion. From the overlook successive forested slopes stay distinguishable through mist, as in Horizon Forbidden West's Sunwing panorama. Independently inspect both targets from those positions and from between them. The digest includes the launch command, route, build and exact asset pins. [Rockstar wildlife](https://www.rockstargames.com/reddeadredemption2/features/wildlife), [Horizon landscape](https://www.playstation.com/en-us/games/horizon-forbidden-west/pc/).
