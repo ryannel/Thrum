@@ -285,3 +285,14 @@
   says what reflects dark at night, WP8.4's dusk line drops the set Sun, and the glossary gains hit table,
   traced reflection view and candidate preparation. No Done work package and no item of WP6 changed.
   [Review](../../../.orchestrate/evidence/RAY-TRACING/design-review.md) · [Design](DESIGN.md#water-scenes-admit-ray-demand-wp9)
+- 2026-12-13 User, as the lead gave it for the code review of 12 December (taken at `038917660`): "The owner
+  wants the fixes from the code review planned", as "work packages that fix the must-fix tier, in the modules
+  that own the code, placed ahead of those modules' unfinished feature work", with a medium finding brought in
+  only "where it shares the fix or the root cause with a must-fix". This module owns one must-fix, R4a-2: the
+  ray effects are outside the frame-time governor. Read against main at `a24cb27b9`, 157 commits on, it
+  stands: all seven ray quality values still declare no governor step.
+- 2026-12-13 Plan: WP10 added before WP8: the governor turns traced occlusion off at its second tier and the
+  penumbra off at its third, and the first tier is today's defaults. Lamp shadows and the fragment's centre
+  ray are left as they are, and no medium finding is brought in. No Done work package and no item of WP6,
+  WP8 or WP9 changed. [Design](DESIGN.md#the-ray-effects-under-the-governor-wp10) ·
+  [findings read and reasons](../../../.orchestrate/evidence/RAY-TRACING/WP10-planning.md)

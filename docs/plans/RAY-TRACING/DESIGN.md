@@ -2,7 +2,8 @@
 
 19 November 2026. Revised 12 December 2026 for the owner's decision of that day: reflections by ray are
 wanted, so this module [shades what a ray hits](#radiance-at-a-hit-wp8). Revised the same day after that
-revision's review: [a scene with water in it admits ray demand](#water-scenes-admit-ray-demand-wp9), from WP9. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+revision's review: [a scene with water in it admits ray demand](#water-scenes-admit-ray-demand-wp9), from WP9.
+Revised 13 December 2026 for the code review of 12 December: [the governor steps the ray effects](#the-ray-effects-under-the-governor-wp10), from WP10. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 planning probes: [the API](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md),
 [the ray's origin](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/OFFSET.md) and
@@ -734,7 +735,9 @@ shading, so the water frame can be compared byte for byte with the same scene wi
   it by the facts that admit a named one (Metal, unified memory, transient storage), and where they do not
   admit it the generation resolves to portable and the registry records why. A preference is never an error
   and never overrides a named recipe. `MESH-SHADING` WP3 and this module's WP6 both use it; whichever lands
-  first builds it and the other uses it as found.
+  first builds it and the other uses it as found. It is built in `capabilities.rs` and `capabilities/recipe.rs`:
+  `recipe::resolve` returns portable for every launch that names no recipe today, and still must where no
+  preference is stated.
 - **Resolution, with a plain fallback.** One function of the registry resolves the requests against the
   generation, before anything is allocated. A ray request that cannot be met resolves to what the portable
   path has: `Traced` to `Maps`, lamp shadows to off, traced ambient occlusion to off, and from `ATMOSPHERE`
@@ -753,7 +756,8 @@ shading, so the water frame can be compared byte for byte with the same scene wi
   own before its first ready frame. The method stays fixed between accepted scene preparations.
 - **Quality values.** Penumbra, lamp-ray count, ambient occlusion and its resolution, the two settle
   lengths and the dive limit are runtime values declared through the contribution seam's quality knobs, each
-  with the history it invalidates, for the governor.
+  with the history it invalidates, for the governor. From WP10
+  [the governor steps three of them](#the-ray-effects-under-the-governor-wp10).
 - **The opt-in.** A person turns the traced path on for a machine by how they launch: `ray-query` as a
   [preferred](#hardware-features-at-launch) name, the Apple tile recipe, and a scene that asks for `Traced`.
   The proving ground's valley has one launch selection, off by default, that does all three: it names
@@ -820,6 +824,70 @@ shading, so the water frame can be compared byte for byte with the same scene wi
 - **Why WP6 waits for the exit.** WP6 waits for `SHOWCASE` WP8 so that its inspection and its record describe
   the valley as the V1 exit leaves it. Nothing here changes the window's default, before the exit or after
   it, and the verifier's runs name no hardware feature, so no registered exact baseline moves.
+
+### The ray effects under the governor (WP10)
+
+The code review of 12 December 2026 found (R4a-2) that every ray quality value declares no governor step, so
+when a frame with ray effects runs late the governor can lower the render scale and nothing else. The
+retained record has the penumbra at 5 to 6 ms and traced ambient occlusion at 7 to 8 ms more of timed-pass
+span at 1280×720 on this Mac, against a budget of 7 ms at 120 Hz, while `Traced` with hard edges costs what
+`Maps` does. From WP10 the governor sheds that work by tier.
+
+The governor, its three tiers and its policy are `APPLE-PRESENTATION`'s
+([the governor's knobs](../APPLE-PRESENTATION/DESIGN.md#the-governors-knobs-and-state-wp7)): scale first, then
+one tier at a time, and a thermal state above nominal holds a tier. This module declares steps on its own
+values, in its own files, and changes neither the registry nor the policy.
+
+| Quality value | First tier | Second tier | Third tier |
+|---|---|---|---|
+| Ambient occlusion extent | half, the default | off | off |
+| Sun penumbra rim rays | 4, the default | 2 | not read |
+| Sun penumbra | on, the default | on | off |
+
+- **The first tier is today's picture.** Each step's first value is the value's default, and no value
+  declares a different ungoverned one. A host with the governor off, which is every offscreen run and every
+  capture, holds the defaults as before, so no baseline and no retained record moves.
+- **The order is by what is seen for what is paid.** Traced occlusion is the costliest effect and the
+  faintest, so it goes first and the soft edges stay. Hard edges are the last step, because they change every
+  shadow in view. At the third tier the Sun's shadow is the centre ray alone, which is WP3's picture at the
+  cost of `Maps`: the traced visibility pass traces and filters nothing, and the ambient receiver pass draws
+  nothing.
+- **Rim rays at the second tier.** Two, half the default. If two let the edge a fast shadow has left read as
+  a second edge on WP4's fast caster, the second tier keeps four and the evidence says so.
+- **What is not stepped.** The two settle lengths and the dive limit change the look and not the cost. The
+  lamp-ray count is left out for three reasons: the registry refuses a governed value that resets the
+  view's history, which this one declares because lowering it lets a lamp's light through a wall in one
+  frame; it is the smallest cost on record, about 1 ms; and a limit by count drops whichever lamps a
+  fragment meets last, which is not a degradation anyone would choose. A lamp-heavy night scene is
+  therefore not relieved by the governor beyond its render scale, and the plan states it as an assumption.
+- **Only what a scene asked for.** A value exists only where the scene's request prepared its effect, so
+  no tier turns on an effect the scene did not ask for. With the governor on, a governed value set by hand
+  is the tier's again at the next tier change, as for every governed value.
+- **A step resets only the history whose content it changes.** No step resets the view's reconstruction
+  history. Rim rays are read by the fragment and never by the pass, so their value declares no invalidation
+  and a change of tier that leaves the penumbra on leaves the soft history as it was. Turning the penumbra
+  off or on resets the soft history alone, and turning occlusion off or on the ambient history alone. So a
+  returning penumbra is hard for one frame and settles as after a camera cut, and returning occlusion starts
+  at 1 and darkens over its settle length.
+- **Nothing is created.** Every tier's pipelines and resources exist from preparation, as
+  [selection](#selection-fallback-and-the-opt-in) already requires of each value.
+
+**For the builder.** The steps are declared in `soft.rs` and `ambient.rs` of `thrum-render`'s
+`synthetic/raytrace`; `screen_occlusion.rs` beside them is a governed value as built, and
+`tests/governor_knobs.rs` holds a tier through the thermal state. `governor.rs` and `runtime/governor.rs` are `APPLE-PRESENTATION`'s and do not change.
+Each value in the two ray files is read by its position in the list and declared by one shared closure, so
+a new or moved entry silently swaps meanings: change the invalidation of rim rays alone.
+`ray_quality_knobs_gpu` asserts today's invalidations and moves with that one.
+`tests/fixtures/ray-tracing/opt-in-record.json` is WP6's retained record: its rows are read and it is left
+as it is. The timing is a tripwire taken under the `gpu` lock while other builders work. Where WP6.5's two
+runs have the governor on, each keeps the governor's tier beside its presented intervals, so a missed
+refresh is read against the settings its frame drew.
+
+**What the review asked that is not done.** R4a-2 also proposes that the fragment stop tracing the centre
+ray where the pass already holds a sample. That ray is this design's
+[first source of Sun visibility](#soft-sun-shadows-wp4): it is what keeps a moving shadow's body under its
+caster with no frame of lag, the plan states its cost as an assumption, and the review's own second reader
+called it a design choice. The [cost account](#cost-account) names the candidate if it shows as a tripwire.
 
 ### Check that it can work
 
@@ -1037,6 +1105,10 @@ it for each method, and no sentence drawn from it speaks of the whole frame's GP
 If the soft path's inline ray shows as a tripwire, the named candidate is to trace it only against instances
 that moved, through a third mask bit.
 
+- **Under the governor, from WP10.** The second tier pays no ambient ray, filter or receiver pass and half
+  the rim rays. The third pays the hard Sun's centre ray and the lamps' rays and nothing else. WP10 records
+  the route at each tier's values beside the retained `Maps` and hard `Traced` rows.
+
 ## Risks
 
 1. **wgpu's ray tracing is experimental.** A defect a builder cannot work around inside Thrum ends the
@@ -1078,6 +1150,12 @@ that moved, through a third mask bit.
 10. **Lamps do not light a hit.** At dusk and at night a lamp-lit object off screen reflects by Sun and sky
     alone, which is nearly black. `WATERS` WP39 inspects it at dusk and at night; the remedy is the full
     material's upper level.
+11. **The governor tries a failed tier again every second.** Its policy keeps no memory of a tier that could
+    not hold (the review's GAP2-1, medium, in `APPLE-PRESENTATION`'s `governor.rs`). A scene that fits at
+    one tier and not at the tier above therefore changes tier about once a second, and from WP10 that shows
+    as occlusion or soft edges going and returning on that rhythm, where before it showed as a steady miss.
+    The steps keep each change as small as its saving allows, and WP10 judges each change on its own. The
+    remedy is the policy's and is not planned here.
 
 ## Proof and builder handoff
 
@@ -1103,6 +1181,9 @@ that moved, through a third mask bit.
   settle length and one more. The reviewer is given those frames at native size.
 - Every timing of this module is a tripwire taken under load, WP6's pair included: it records the load and
   fails only on a missing measurement. No sitting with other builders paused is asked for.
+- WP10 holds a tier through the platform's thermal state, which the policy turns into a tier without
+  changing the scale, so its tests and captures do not depend on the machine's load. A capture runs with the
+  governor off and sets a tier's values directly, and its report states them.
 - Scratch goes in `tmp/ray-tracing-<work-package>/`, selected evidence in `.orchestrate/evidence/RAY-TRACING/`.
 
 ## Open questions

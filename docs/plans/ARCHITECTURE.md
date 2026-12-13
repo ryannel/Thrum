@@ -4369,7 +4369,7 @@ unfinished feature work.
 | `ATMOSPHERE` | R5b-1 (the reflection prefilter's 512 to 1,024 taps a texel) and GAP2-2 (two users of forward light binding 30) | R5b-1 is the earlier review's M31, deferred once already. Planned on 13 December as two work packages: WP23 for GAP2-2, then WP24 for R5b-1. Both stand on main unchanged |
 | `ANIMATION` | AS4-1: a degenerate leg panics the pose | |
 | `VEGETATION` | AS1-1, with PERF2-2 and AS2-5: plants are re-staged and re-uploaded every frame and view | Unmeasured: measure first |
-| `RAY-TRACING` | R4a-2: the ray effects are outside the frame-time governor | |
+| `RAY-TRACING` | R4a-2: the ray effects are outside the frame-time governor | Planned on 13 December as `RAY-TRACING` WP10, ahead of WP8: [the governor steps traced occlusion and the penumbra](RAY-TRACING/DESIGN.md#the-ray-effects-under-the-governor-wp10). It makes the medium GAP2-1, in the governor's policy, show on ray effects |
 | `APPLE-PRESENTATION` | The Apple frame path under a lost device and across frames: U1-1, U1-2 with GAP6-3, GAP1-1 | U1-2's worker thread is shared with `HOST` and the iPhone shell |
 
 Two findings wait for the medium round, because no code reaches them today and neither is worth a work

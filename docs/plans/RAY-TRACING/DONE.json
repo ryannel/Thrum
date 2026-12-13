@@ -599,6 +599,49 @@
       ]
     },
     {
+      "id": "WP10",
+      "name": "When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A ray-tracing setting changed while a shipped game runs, as Cyberpunk 2077 and Metro Exodus Enhanced Edition apply theirs from the menu without a reload: the picture becomes the plainer or the richer setting within moments, with no flash, no black or broken frame and no shadow that moves. No reference image: the lists are judged against that behaviour, and what each tier still shows meets the bar of the work package that built it (WP3 for hard edges, WP4 for soft, WP5 for occlusion).",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "On the Apple tile recipe on Metal, in a scene prepared with `Traced`, the penumbra, lamp shadows and traced ambient occlusion, with the governor on and each tier held through the platform's thermal state. At the first tier all seven ray quality values are their declared defaults. At the second, ambient occlusion extent is off, the penumbra is on and rim rays are 2 (or 4, where WP10.2's evidence shows 2 failed its line 7). At the third the penumbra is off as well. Returning to the second and then the first tier restores each value. The governor's frame record lists the three governed values at every tier. The lamp-ray count, both settle lengths and the dive limit are the same at every tier. With the governor off all seven are the defaults. Across each of the four changes of tier (first to second, second to third, and back): no pipeline and no resource is created; the view's reconstruction history is kept; and the two changes that leave the penumbra on, between the first and second tiers, keep the soft Sun history. A scene prepared with `Traced` and hard edges alone lists no governed ray value at any tier.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test ray_governor_gpu --test-threads 1 --no-tests=fail",
+          "ask": "Each needs a yes. 1. Are the tiers reached through the production governor's commit, and not by a test setting the values? 2. At the third tier, does the frame encode no ray query and no filter dispatch for the Sun's disc or for ambient occlusion, and does the ambient receiver pass draw nothing? 3. At the second tier, the same for ambient occlusion alone? 4. Are `crates/thrum-render/src/governor.rs` and `crates/thrum-render/src/runtime/governor.rs` unchanged by this work package?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "In the valley with every ray effect on, each of the four changes of tier reads as a setting becoming plainer or richer, and never as a fault; what each tier shows meets the bar of the work package that built it; and lamp shadows are the same at every tier.",
+          "inspect": "T2 captures on `mac-metal` of the valley with the opt-in selection, lamp shadows and traced ambient occlusion, each with its report of the resolved recipe, the ray requests and the seven quality values beside it; frames whose report does not read Apple tile and `Traced` are not judged. (a) One `realtime` sequence at the low-Sun stop, camera still, that sets the second tier's values, then the third's, then the second's, then the first's, each held for twice the longer settle length: the consecutive native-size frames from the one before each change to two past the settle length after it, numbered, with the frame of each change named, whole and as crops of a prop's base, a balloon's shadow edge and a crease. (b) The numbered `realtime` frames WP4.4 asks for around its fast, low caster, at the second tier's values. (c) One `fixed` still at the night stop at each tier's values. Each line is a yes or no. 1. Played at speed, does each change read as a setting getting plainer or richer, as when a shipped game applies a ray-tracing setting from its menu, and not as a fault? 2. No frame in (a) is black, broken, or brighter or darker across the whole picture than its neighbours. 3. No frame in (a) is blurred or aliased across the whole picture, as a reset reconstruction would be. 4. No shadow's body moves, appears or vanishes in (a); only edges and contact darkening change. 5. First to second tier: the balloon's soft edge is the same in the frame of the change as in the frame before, and contact darkening is gone with nothing else changed. 6. Second to third: edges are hard from the frame of the change, with no soft band left one frame later, and no acne, gap or leak at the prop's base. 7. In (b), the edge the fast shadow has left does not read as a second edge. 8. Third to second: edges are soft again with no grain once the settle length and one more frame have passed. 9. Second to first: contact darkening returns with no dark flash and no trail, and is steady once its settle length and one more frame have passed. 10. In (c), every lamp's shadow is the same at all three tiers.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "A record in `.orchestrate/evidence/RAY-TRACING/WP10/` gives, for the valley's route at 1280\u00d7720 with capture off, the governor off and every ray effect on, the timed-pass span and frame CPU time at each of the three tiers' values: two runs of each, interleaved, with every frame's two figures, each run's medians, each pass by name and the machine's load. It sets the three rows beside the retained record's `Maps` and hard `Traced` rows, states each tier's saving beside the spread between that tier's own two runs, and where the spread is the larger says that these runs could not tell the tiers apart. `docs/RAY-TRACING.md` says what the governor does to the ray effects at each tier, which values it leaves alone and why lamp shadows are among them, and what each governed value now invalidates. The maturity ledger's ray rows say the effects are governed, and claim no measured win and no default.",
+          "ask": "Each needs a yes. 1. Does the record hold six runs, two at each tier's values, with the load, and is every sentence it draws from them no stronger than its spread allows? 2. Does it call the GPU figure the timed-pass span and not the frame's GPU time? 3. Does the third tier's row lie with the hard `Traced` row, or does the record say what was found where it does not? 4. Do the public documentation's table of quality values and its account of the tiers match the values the code declares? 5. Does the ledger claim nothing for a machine, recipe or setting that was not run?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP8",
       "name": "A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky",
       "status": "not_started",

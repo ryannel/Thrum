@@ -23,6 +23,8 @@ that work on this Mac.
 - Assumption: the air's shafts, fog and clouds keep reading shadow maps, so their shadows are as they are today.
 - Assumption: a material's alpha does not cut a hole in a shadow. It does not today either.
 - Assumption: a coarse rounded prop is lit wherever its smooth shading faces the Sun, so it shows no dark facets where its flat triangles turn away first. The cost is one narrow case: at the open rim of a single-sided shell, a thin part of the same mesh lying within the few centimetres between the flat triangles and the smooth surface they stand for may cast no shadow on that strip.
+- Assumption: when frames run late with ray effects on, the governor lowers the resolution first, then turns traced ambient occlusion off, then makes the Sun's shadows hard-edged, and brings each back when there is room. A warm Mac shows no traced occlusion. The other choice drops occlusion and soft edges together at the last step.
+- Assumption: the governor does not lower lamp shadows, so a night scene with many lamps is relieved only by lower resolution.
 - Assumption: these work packages take a builder only when no V1 work package can start. Their order among the other work that is off the exit (water, clouds, the 2D engine, the review's fixes) is the lead's to choose.
 - Assumption: wgpu's ray tracing is marked experimental. A fault in wgpu that Thrum cannot work around stops the work package until `APPLE-PRESENTATION` WP10 brings a pinned copy of wgpu's Metal backend, and nothing is reported upstream without the owner.
 - Assumption: under the owner's bar of 17 November, every shadow and occlusion is judged by eye, and no ray is held to a CPU reference. Tests keep to rays whose answer is plain from how their scene was built, and to what the structure holds.
@@ -47,6 +49,11 @@ that work on this Mac.
 
 [The log](LOG.md) has the cause.
 
+## WP10 When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room
+
+Built before WP8. [The design](DESIGN.md#the-ray-effects-under-the-governor-wp10) gives the steps, what each
+may reset and what the builder leaves alone.
+
 ## WP8 A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky
 
 Built before WP6, which waits for a sitting, and needs nothing of its opt-in. `view.wgsl` in `thrum-render`'s
@@ -68,10 +75,8 @@ Built before WP6 and beside WP8, of which it needs nothing. `thrum-water`'s `Wat
 
 ## WP6 A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps
 
-Nothing is promoted and no host asks for `ray-query` unasked: [the design](DESIGN.md#selection-fallback-and-the-opt-in) says what the opt-in is and what the record holds. `MESH-SHADING` WP3 is the same kind of work package, and where its launch selection or its record's layout has landed, follow it. Ruling 12's recipe preference is built here, in `capabilities.rs` and `capabilities/recipe.rs`, unless that work package has landed it; `recipe::resolve` returns portable for every launch that names no recipe today, and still must where no preference is stated. The pair's `Maps` arm names `THRUM_RECIPE=apple-tile` and the traced arm names none. `.orchestrate/evidence/APPLE-TILE/WP12` shows how paired, interleaved runs are retained, and `scripts/recipe_cost.py` how a route is timed with capture off. The pair is taken under the `gpu` lock while other builders work, so ask for no quiet sitting. `ray_tracing_cost.py check` reads the retained record and measures nothing, so it passes on a busy machine. WP6.3 and WP6.4 share one capture session. WP6.5 is batched with other modules' attended items.
+Nothing is promoted and no host asks for `ray-query` unasked: [the design](DESIGN.md#selection-fallback-and-the-opt-in) says what the opt-in is and what the record holds. `MESH-SHADING` WP3 is the same kind of work package, and where its launch selection or its record's layout has landed, follow it. [Ruling 12's recipe preference](DESIGN.md#selection-fallback-and-the-opt-in) is built here unless that work package has landed it. The pair's `Maps` arm names `THRUM_RECIPE=apple-tile` and the traced arm names none. The pair is taken under the `gpu` lock while other builders work, and `ray_tracing_cost.py check` only reads the retained record. WP6.5 is batched with other modules' attended items.
 
-This work package now also waits for `ATMOSPHERE` WP14, which gives the valley screen-space ambient occlusion in
-every launch and makes [traced occlusion its second method](DESIGN.md#ambient-occlusion-wp5). So the opt-in
-as launched shows screen-space occlusion, both arms of the pair draw it, and the traced occlusion of "every
-effect together" takes its place. The occlusion request and its report are `ATMOSPHERE`'s by then: use them as
-found.
+The valley draws screen-space ambient occlusion in every launch (`ATMOSPHERE` WP14), so the opt-in as
+launched and both arms of the pair show it, and [traced occlusion](DESIGN.md#ambient-occlusion-wp5) takes its
+place in "every effect together".
