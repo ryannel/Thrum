@@ -22,7 +22,13 @@
       "cost_usd": 0.957421,
       "turns": 1
     },
-    "at": "2026-12-13T08:47:17Z"
+    "at": "2026-12-13T08:47:17Z",
+    "items_owed": [
+      "WP13",
+      "WP14",
+      "WP15",
+      "WP16"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -968,6 +974,43 @@
         "at": "2026-12-13T08:42:38Z"
       },
       "ends_stretch": true
+    },
+    "WP13": {
+      "definitions": "2bfc0b1563be9a34059f3a48d130073b08b29adc507d299cb6f14de570568225",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner saw Thrum windows take over the main display again on 13 Dec. A Claude Code builder (Clouds WP47, tmp/clouds-w",
+        "at": "2026-12-13T11:36:48Z"
+      }
+    },
+    "WP14": {
+      "definitions": "cd5e253c0f023ab937141bfe930c2500cef8d036a53ac5ee1adb303fe127ec65",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner saw Thrum windows take over the main display again on 13 Dec. A Claude Code builder (Clouds WP47, tmp/clouds-w",
+        "at": "2026-12-13T11:36:48Z"
+      }
+    },
+    "WP15": {
+      "definitions": "8f74faffe60ac0c067f4c704ab049e05c66304088709fac9f96b98f0c8ea2ada",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner saw Thrum windows take over the main display again on 13 Dec. A Claude Code builder (Clouds WP47, tmp/clouds-w",
+        "at": "2026-12-13T11:36:48Z"
+      }
+    },
+    "WP16": {
+      "definitions": "16f0c536581f06ee0f48655f0e6d368657971c7d47988c206498f0103848f24f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner saw Thrum windows take over the main display again on 13 Dec. A Claude Code builder (Clouds WP47, tmp/clouds-w",
+        "at": "2026-12-13T11:36:48Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1062,11 +1105,15 @@
     {
       "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
       "at": "2026-12-13T08:42:38Z"
+    },
+    {
+      "task": "The owner saw Thrum windows take over the main display again on 13 Dec. A Claude Code builder (Clouds WP47, tmp/clouds-wp47/ab.sh in its worktree) ran the game with --no-background under caffeinate -d -u for an A/B cost measurement. The virtual display's host log shows no lease from 03:12Z to 11:09Z while builders ran captures and cost runs, so the shared virtual display was bypassed rather than broken.\n\nThe owner's rule is that unattended work never uses the built-in panel or holds it awake; only attended qualification does. Today that rule lives in prose, and one opt-out flag defeats it. Plan the work that makes it hold for any agent's run, whether a builder, reviewer or script, while keeping attended qualification possible when the lead or owner really means it. Decide what to check before relying on it. The failure mode to avoid is a guard that a builder trips over in ordinary work, or one it can step around as easily as this one.",
+      "at": "2026-12-13T11:36:48Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T08:42:38Z"
+    "at": "2026-12-13T11:36:48Z"
   },
   "design_history": [
     {
