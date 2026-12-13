@@ -337,3 +337,8 @@
 
 - 2026-12-13 WP5 takes the [ANIMATION WP3 proposal](../../../.orchestrate/evidence/ANIMATION/WP3/shadow-fit.md).
   The lateral fit is available before caster admission. Depth still follows the selected casters.
+
+- 2026-12-14 WP5.1 exposes the current Sun layers at ordinary and secondary upload and carries their keys
+  into both caster callbacks. [Mac CPU tests and trace](../../../.orchestrate/evidence/SCENE-VIEWS/WP5/proof.md)
+  verified lateral coverage and texel scale against the final caster matrices across cuts, changed requests
+  and depth extension. ANIMATION WP3 owns herd pose selection.

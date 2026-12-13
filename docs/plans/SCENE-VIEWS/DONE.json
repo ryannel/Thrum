@@ -389,8 +389,8 @@
           "check": "rg -q 'sun_layer_upload' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(sun_layer_upload)' --no-tests=fail",
           "ask": "Tracing main upload with no slots and secondary upload after requests through to both shadow draw callbacks, do the current frame\u2019s layer keys and footprints come from the same renderer fit before contribution bounds are read, with only depth dependent on those bounds?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SCENE-VIEWS/WP5/proof.md",
           "verdict": "",
           "review": ""
         }
