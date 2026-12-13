@@ -62,17 +62,20 @@ def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
 COOKED = "THRUM_PRESENTATION_COOKED_STORES"
 
 
-def cook_store(store):
-    """Cook the valley into `store` once per run: a leased check's cook was made before its lease.
+def cook_store(store, cooker):
+    """Cook the valley into `store` with `cooker`, the thrum-cook built beside the binary the check
+    runs, once per run: a leased check's cook was made before its lease.
 
     The record is in the process environment, because this script runs as __main__ while the proof
-    modules import it again under its own name."""
+    modules import it again under its own name. It names the cooker too, so a store cooked by another
+    build's cooker is cooked again."""
     from run_v1_showcase import SOURCE
 
+    key = f"{Path(store).resolve()}={Path(cooker).resolve()}"
     cooked = set(filter(None, os.environ.get(COOKED, "").split(os.pathsep)))
-    if str(Path(store).resolve()) not in cooked:
-        run(str(ROOT / "target/release/thrum-cook"), "cook", str(SOURCE), str(store))
-        os.environ[COOKED] = os.pathsep.join(sorted(cooked | {str(Path(store).resolve())}))
+    if key not in cooked:
+        run(str(cooker), "cook", str(SOURCE), str(store))
+        os.environ[COOKED] = os.pathsep.join(sorted(cooked | {key}))
     return store
 
 
@@ -423,7 +426,7 @@ def scale_environment(output, *, counters=False, build_env=None):
     from run_v1_showcase import MOVING_ROUTE, store_root
 
     binary, env = mac_binary(cook=True, counters=counters, build_env=build_env)
-    store = cook_store(output / "store")
+    store = cook_store(output / "store", binary.with_name("thrum-cook"))
     route = json.loads(MOVING_ROUTE.read_text())
     root = store_root(store)
     if root != route["cooked_root"]:
@@ -859,9 +862,9 @@ def main():
         # Compile and cook before the lease, so the display is held only around the windows;
         # the check's own build call then finds the binary fresh, and its cook is already made.
         build = WINDOW_BUILDS.get(args.check, {})
-        mac_binary(**build)
+        binary, _ = mac_binary(**build)
         if build.get("cook"):
-            cook_store(output / "store")
+            cook_store(output / "store", binary.with_name("thrum-cook"))
     with background_launch.native_entry(existing=not windowed):
         report = check(output)
         report.update(background_launch.display_metadata())

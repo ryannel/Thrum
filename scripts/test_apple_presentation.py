@@ -211,6 +211,35 @@ class GovernorProofTests(unittest.TestCase):
                         self.assertEqual(arm.call_count, 3)
                     self.assertEqual(arm.call_args_list[1].kwargs, {"enabled": False})
 
+class CookerTests(unittest.TestCase):
+    """A check cooks with the thrum-cook built beside the binary it runs, not the root target's."""
+
+    def test_scale_environment_cooks_with_its_own_builds_cooker(self):
+        import os
+        import apple_presentation
+        import run_v1_showcase
+
+        route = json.loads(run_v1_showcase.MOVING_ROUTE.read_text())
+        commands = []
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "creation-proof-target"
+            with patch.object(apple_presentation, "run", lambda *command, **_: commands.append(command)), \
+                    patch.object(run_v1_showcase, "store_root", lambda store: route["cooked_root"]), \
+                    patch.dict(os.environ, {apple_presentation.COOKED: ""}):
+                binary, _, _ = apple_presentation.scale_environment(
+                    Path(directory) / "out", build_env={"CARGO_TARGET_DIR": str(target)})
+                self.assertEqual([command[0] for command in commands if "cook" in command],
+                                 [str(target / "release/thrum-cook")])
+                # A second cook of the same store with another build's cooker cooks again.
+                apple_presentation.cook_store(Path(directory) / "out/store",
+                                              apple_presentation.ROOT / "target/release/thrum-cook")
+        self.assertEqual(binary, target / "release/v1-game")
+        cooks = [command for command in commands if "cook" in command]
+        self.assertEqual([command[0] for command in cooks],
+                         [str(target / "release/thrum-cook"),
+                          str(apple_presentation.ROOT / "target/release/thrum-cook")])
+        self.assertIn("--release", next(command for command in commands if "build" in command))
+
 
 if __name__ == "__main__":
     unittest.main()

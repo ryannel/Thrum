@@ -161,7 +161,7 @@ def stills(output, binary, env, recipe, source, headroom=None, *, lamps=False):
 def route_environment(output):
     from run_v1_showcase import store_root
     binary, env = mac_binary(cook=True, counters=True)
-    store = cook_store(output / "store")
+    store = cook_store(output / "store", binary.with_name("thrum-cook"))
     return binary, dict(env, THRUM_SCENE="valley", THRUM_ASSET_STORE=str(store)), store_root(store)
 
 

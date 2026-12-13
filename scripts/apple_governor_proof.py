@@ -26,7 +26,7 @@ CADENCE = "atmosphere.aerial cadence"
 
 def environment(output):
     binary, env = mac_binary(cook=True, counters=True)
-    store = cook_store(output / "store")
+    store = cook_store(output / "store", binary.with_name("thrum-cook"))
     route = json.loads(MOVING_ROUTE.read_text())
     if store_root(store) != route["cooked_root"]:
         raise ValueError("cooked store does not match the moving route")
