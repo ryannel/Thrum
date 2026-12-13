@@ -1,5 +1,5 @@
 use super::*;
-use std::{os::unix::process::CommandExt, process::Command};
+use std::{io::BufRead as _, os::unix::process::CommandExt, process::Command};
 
 #[test]
 fn merge_test_capacity_recovers_real_darwin_zombie_group_permission_error() {
@@ -99,7 +99,6 @@ fn processor_time_cleanup_stops_the_case_and_its_child() {
         .unwrap();
     let pid = child.id();
     let mut output = String::new();
-    use std::io::BufRead as _;
     io::BufReader::new(child.stdout.take().unwrap())
         .read_line(&mut output)
         .unwrap();

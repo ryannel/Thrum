@@ -1681,8 +1681,8 @@
           "statement": "On this Mac the retry gives each of these cases one verdict, loaded and quiet: `match-proof`'s `steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link`, `thrum-river-model`'s `closed_forms::a_fast_flow_with_friction_holds_its_made_depth_and_converges`, the `thrum-rain-model` conformance case stopped on 11 December, `water-scene`'s `surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut`, and a control written for the record that computes on one thread for more than ten seconds. Each of the four passes its retry in three replays taken with more runnable work than processors and in one quiet control, and the control fails in all four. For each run the record gives the wall time, the processor time, the bound and the measured load. Every case the kept merge-check logs since 11 December show reaching the retry, and that runs more than one thread, declares its threads in `.config/nextest.toml`. `ORCHESTRATE.md`'s bullet on the limit on one test, the matching paragraph of `CONTRIBUTING.md` and this design's runner row state the rule as built. Record: the replay logs and the list of declared cases, in the evidence folder.",
           "ask": "Do the logs show each of the four named cases passing in its three loaded runs and its quiet one, and the control failing in all four? Is the processor time the retry reads that of the case and the processes it started, and of nothing else on the Mac? Reading the retry's code: can an observation of another run, or the busy measure, still change a merge retry's verdict? Do the three documents state the rule the code applies?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP43/record.md",
           "verdict": "",
           "review": ""
         }
