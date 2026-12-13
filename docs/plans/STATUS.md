@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-21 of 50 modules done · 27 in progress · 2 to come
+22 of 50 modules done · 26 in progress · 2 to come
 
 ### Needs you now
 
@@ -528,7 +528,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS's design: Design Changes Requested · [design](RIVERS/DESIGN.md) · [plan](RIVERS/PLAN.md)
 - A random draw keyed by seed, tick, entity and stream differs when any one of them does (SIM-2D WP5): In Progress · [plan](SIM-2D/PLAN.md)
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
-- The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4): Ready for Review · [plan](MESH-SHADING/PLAN.md)
 - A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check (GATE-TIME WP44): In Progress · [plan](GATE-TIME/PLAN.md)
 - `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does (GAME-SDK WP46): Not Started · [plan](GAME-SDK/PLAN.md)
 - A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6): Not Started · [plan](AUDIO/PLAN.md)
@@ -541,6 +540,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4), 13 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP4-review.md)
 - A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame (ANIMATION WP11), 13 Dec
 - An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing (ANIMATION WP8), 13 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP8-review.md)
 - The frame runtime and the presenter gain no new dependency on the scene renderer (REPO-RULES WP6), 13 Dec
@@ -657,7 +657,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 | Done 24 Nov |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | Waiting: On Dependency, CLOUDS:WP12 |
 | 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, props are grounded by ray-traced ambient occlusion, and a reflected ray sees the lit scene, which water uses for its reflections; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close | WP10 of 10 · Not Started |
-| 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close | WP4 of 4 · Ready for Review |
+| 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close | Done 13 Dec |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP44 of 47 · In Progress |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
@@ -668,7 +668,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP8 of 9 · Not Started |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1; FOREST-ASSETS WP7 for WP3's ground materials | Waiting: On Dependency, FOREST-ASSETS:WP7 |
-| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1; FOREST-ASSETS WP7 and TERRAIN WP3 for WP4's forest floor | Waiting: On Dependency, GATE-TIME:WP47, GAME-SDK:WP46, CONTENT-LOOP:WP12, WATERS:WP41, CLOUDS:WP48, MESH-SHADING:WP4, MATCH-HOSTING:WP8 |
+| 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1; FOREST-ASSETS WP7 and TERRAIN WP3 for WP4's forest floor | Waiting: On Dependency, GATE-TIME:WP47, GAME-SDK:WP46, CONTENT-LOOP:WP12, WATERS:WP41, CLOUDS:WP48, MATCH-HOSTING:WP8 |
 | 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 | WP3 of 4 · Parked |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP7 of 8 · Parked |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
