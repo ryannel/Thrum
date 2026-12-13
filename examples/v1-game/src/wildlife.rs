@@ -11,14 +11,20 @@
 //! avoidance turn that corner into an intent, avoidance reads NAVIGATION's
 //! boundary edges as its edge source, and SIM-3D's kinematic move carries
 //! each body. What [`crate::ForestValley::collision`] returns never changes.
+//!
+//! With NPC WP4's turns, once the herd stands on the bank its members take
+//! turns at three drinking spots at the water's edge, and the flock at
+//! perches on the stand's western posts (see [`Turns`]).
 
 mod drive;
 mod flock;
 mod herd;
+mod turns;
 
 pub use drive::{WildlifeDriver, prepare};
 pub use flock::{Bird, Flock, FlockCounts, FlockPlan};
-pub use herd::{Animal, Herd, HerdCounts, HerdPlan, NavEdges, Phase};
+pub use herd::{Animal, Errand, Herd, HerdCounts, HerdPlan, NavEdges, Phase};
+pub use turns::{Need, TurnCounts, Turns};
 
 use thrum_core::profile::{Digest, Number, StateEncode};
 use thrum_sim3d::{FixedLevel, Vector3};
@@ -57,6 +63,7 @@ fn ground(level: &FixedLevel, x: Number, z: Number) -> Option<Number> {
 pub struct Wildlife {
     herd: Herd,
     flock: Flock,
+    turns: Option<Turns>,
 }
 
 impl Wildlife {
@@ -67,7 +74,20 @@ impl Wildlife {
         Self {
             herd: Herd::new(valley, herd),
             flock: Flock::new(valley, flock),
+            turns: None,
         }
+    }
+
+    /// The herd and the flock, taking turns at the herd's drinking spots
+    /// and at perches on the stand's posts once on the bank (NPC WP4).
+    ///
+    /// # Panics
+    /// If the herd's plan has no drinking spots.
+    #[must_use]
+    pub fn with_turns(valley: &NavValley, herd: HerdPlan, flock: FlockPlan) -> Self {
+        let mut wildlife = Self::new(valley, herd, flock);
+        wildlife.turns = Some(Turns::new(&wildlife.herd, &wildlife.flock, valley.posts()));
+        wildlife
     }
 
     /// One tick of the herd, then of the flock.
@@ -81,6 +101,9 @@ impl Wildlife {
         self.herd.tick(valley, mark);
         mark(Phase::Flock);
         self.flock.tick(valley.fixed(self.herd.gate_closed()));
+        if let Some(turns) = self.turns.as_mut() {
+            turns.tick(&mut self.herd, &mut self.flock);
+        }
         mark(Phase::Done);
     }
 
@@ -96,6 +119,12 @@ impl Wildlife {
         &self.flock
     }
 
+    /// The turns at the drinking spots and perches, if the selection has them.
+    #[must_use]
+    pub fn turns(&self) -> Option<&Turns> {
+        self.turns.as_ref()
+    }
+
     /// The herd, to run it alone.
     pub fn herd_mut(&mut self) -> &mut Herd {
         &mut self.herd
@@ -108,6 +137,9 @@ impl Wildlife {
         let mut digest = Digest::default();
         self.herd.encode(&mut digest);
         self.flock.encode(&mut digest);
+        if let Some(turns) = &self.turns {
+            turns.encode(&mut digest);
+        }
         digest.finish()
     }
 }

@@ -563,3 +563,38 @@ fn the_valley_collision_is_the_same_with_the_wildlife_selection_on_and_off() {
     assert_eq!(on.collision().pieces().len(), 1);
     assert_eq!(collision_digest(&on), before);
 }
+
+/// NPC WP4.8's guard: twenty animals that stand along the bank take turns at
+/// its three drinking spots and twenty birds at the stand's perches, with
+/// never two animals at one spot and no animal moved while it drinks.
+#[test]
+fn the_herd_takes_turns_at_the_drinking_spots_and_the_flock_at_the_perches() {
+    let valley = selection();
+    let plan = HerdPlan {
+        drinking: HerdPlan::drinking().drinking,
+        ..bank_plan()
+    };
+    let mut wildlife = Wildlife::with_turns(&valley, plan, flock_plan());
+    let spots = wildlife.herd().drinking_spots().to_vec();
+    assert_eq!(spots.len(), 3);
+    let mut used = [false; 3];
+    for _ in 0..4_500 {
+        wildlife.tick(&valley);
+        for (k, spot) in spots.iter().enumerate() {
+            used[k] |= wildlife
+                .herd()
+                .animals()
+                .iter()
+                .any(|a| a.standing && a.errand.is_some_and(|e| e.at == spot.at));
+        }
+    }
+    let turns = wildlife.turns().expect("turns");
+    let counts = turns.counts();
+    assert_eq!(counts.crowded, 0, "ticks with two animals at a spot");
+    assert_eq!(counts.pushed, 0, "moves of an animal while it drank");
+    assert_eq!(used, [true; 3], "every drinking spot was used");
+    let drank = turns.thirst().filter(|need| need.turns > 0).count();
+    let perched = turns.tiredness().filter(|need| need.turns > 0).count();
+    assert!(drank >= 6, "{drank} of 20 animals drank");
+    assert!(perched >= 12, "{perched} of 20 birds perched");
+}

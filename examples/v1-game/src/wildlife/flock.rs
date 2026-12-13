@@ -8,12 +8,12 @@ use thrum_core::{
     sim::Executor,
 };
 use thrum_npc::{
-    Band, GatherCounts, Group, Limits, NeighbourPass, Weighted, altitude_band, combine, keep_apart,
-    keep_together, match_heading, seek,
+    Band, GatherCounts, Group, Limits, NeighbourPass, Weighted, altitude_band, arrive, combine,
+    keep_apart, keep_together, match_heading, seek,
 };
 use thrum_sim3d::{Collider, ColliderIndex, FixedLevel, Shape, Vector3};
 
-use super::{dt, flat, n, num};
+use super::{Errand, dt, flat, n, num};
 use crate::navigation::NavValley;
 
 /// Stable ids of the flock's birds start here.
@@ -81,6 +81,10 @@ pub struct Bird {
     pub position: Vector3,
     /// Its committed velocity.
     pub velocity: Vector3,
+    /// The perch it is sent to, if any: it flies there and sits facing the perch's way.
+    pub perch: Option<Errand>,
+    /// Whether it sits on its perch.
+    pub perched: bool,
     tuning: Tuning,
 }
 
@@ -93,6 +97,18 @@ pub struct FlockCounts {
     pub ground_questions: u64,
     /// Birds the floor guard lifted this tick.
     pub guarded: u64,
+}
+
+/// How near its perch a bird comes before it sits on it.
+const PERCH_REACH: f32 = 0.2;
+
+/// A bird's velocity towards its perch: it slows as it comes in, turning by at most what its
+/// limits allow.
+fn to_perch(me: &Bird, at: Vector3) -> Vector3 {
+    let speed = me.tuning.speed * num(0.7);
+    let wanted = arrive(me.position, at, speed, n(5), dt());
+    let limits = Limits::new(speed, n(8), Number::ONE / n(2), dt()).expect("perching limits");
+    limits.apply(me.velocity, wanted)
 }
 
 /// The least part of its own pace a bird flies at across the ground.
@@ -215,6 +231,8 @@ impl Flock {
                 id,
                 position,
                 velocity: along * tuning.speed,
+                perch: None,
+                perched: false,
                 tuning,
             });
         }
@@ -289,6 +307,14 @@ impl Flock {
         };
         self.wanted.clear();
         for (i, me) in self.birds.iter().enumerate() {
+            if let Some(perch) = me.perch {
+                self.wanted.push(if me.perched {
+                    Vector3::ZERO
+                } else {
+                    to_perch(me, perch.at)
+                });
+                continue;
+            }
             let tuning = me.tuning;
             let speed = tuning.speed;
             let list = self.pass.list(i);
@@ -343,6 +369,19 @@ impl Flock {
         let mut birds = std::mem::take(&mut self.birds);
         for (bird, velocity) in birds.iter_mut().zip(&self.wanted) {
             let mut velocity = *velocity;
+            if let Some(perch) = bird.perch {
+                // Bound for a perch or on it: no floor guard, it comes down to the post's top.
+                let next = bird.position + velocity * dt();
+                if bird.perched || (next - perch.at).length() <= num(PERCH_REACH) {
+                    bird.perched = true;
+                    bird.position = perch.at;
+                    bird.velocity = Vector3::ZERO;
+                } else {
+                    bird.position = next;
+                    bird.velocity = velocity;
+                }
+                continue;
+            }
             let mut position = bird.position + velocity * dt();
             // The floor guard: steering looks ahead for rising ground, and a
             // bird it was too slow for is lifted to the guard height, its
@@ -358,6 +397,25 @@ impl Flock {
         }
         self.birds = birds;
         self.counts = counts;
+    }
+
+    /// Send a bird to a perch: it leaves the flock, flies there and sits.
+    pub fn send(&mut self, j: usize, perch: Errand) {
+        let bird = &mut self.birds[j];
+        bird.perch = Some(perch);
+        bird.perched = false;
+    }
+
+    /// Send a bird from its perch back to the flock: it takes off up and out the way it faces.
+    pub fn send_back(&mut self, j: usize) {
+        let bird = &mut self.birds[j];
+        let Some(perch) = bird.perch.take() else {
+            return;
+        };
+        if bird.perched {
+            bird.velocity = perch.facing * n(3) + Vector3::new(Number::ZERO, n(3), Number::ZERO);
+        }
+        bird.perched = false;
     }
 
     /// The birds.
@@ -385,6 +443,10 @@ impl StateEncode for Flock {
             bird.id.0.encode(digest);
             [bird.position.x, bird.position.y, bird.position.z].encode(digest);
             [bird.velocity.x, bird.velocity.y, bird.velocity.z].encode(digest);
+            bird.perch
+                .map_or([Number::ZERO; 3], |p| [p.at.x, p.at.y, p.at.z])
+                .encode(digest);
+            bird.perched.encode(digest);
         }
     }
 }

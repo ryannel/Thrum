@@ -36,6 +36,12 @@ const PLACE_SPACING: f32 = 2.5;
 const PLACE_CLEARANCE: f32 = 1.75;
 /// A member held up within this distance of its place stands where it is.
 const NEAR_PLACE: f32 = 2.0;
+/// Least distance across the ground between a place and a drinking spot: room for a member to
+/// walk up to the spot and stand at it between the places either side.
+const SPOT_CLEARANCE: f32 = 3.0;
+/// Half the width of the lane kept clear of places inland from each drinking spot, so a member
+/// walks to the water past no one standing.
+const LANE: f32 = 1.5;
 /// Least distance between two members where the herd starts.
 const START_SPACING: f32 = 1.5;
 /// Below this speed an arrived member stands.
@@ -91,6 +97,9 @@ pub struct HerdPlan {
     pub set_off: u64,
     /// The keyed random function's seed for starts, paces and weights.
     pub seed: u64,
+    /// Drinking spots at the water's edge, each this far along the bank from the goal; the
+    /// bank's places keep clear of them. None for the crossing alone.
+    pub drinking: &'static [f32],
 }
 
 impl HerdPlan {
@@ -110,8 +119,27 @@ impl HerdPlan {
             log_near: Some(9.0),
             set_off: 90,
             seed: 0x4845_5244_0003,
+            drinking: &[],
         }
     }
+
+    /// The crossing, with three drinking spots on the bank where the herd takes turns (NPC WP4).
+    #[must_use]
+    pub fn drinking() -> Self {
+        Self {
+            drinking: &[-7.0, 0.0, 7.0],
+            ..Self::crossing()
+        }
+    }
+}
+
+/// Where a member is sent instead of its place: a spot it walks to and stands at, facing a way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Errand {
+    /// Where it stands.
+    pub at: Vector3,
+    /// The way it faces there, across the ground.
+    pub facing: Vector3,
 }
 
 /// A member's own pace and weights, drawn once.
@@ -150,7 +178,17 @@ pub struct Animal {
     pub held: u16,
     /// Whether it has reached the bank and taken its place there.
     pub on_bank: bool,
+    /// Where it is sent instead of its place, if anywhere.
+    pub errand: Option<Errand>,
     tuning: Tuning,
+}
+
+impl Animal {
+    /// Where it is going or stands: its errand's spot, else its place.
+    #[must_use]
+    pub fn target(&self) -> Option<Vector3> {
+        self.errand.map(|e| e.at).or(self.place)
+    }
 }
 
 /// What one tick of the herd did, and what the run has seen.
@@ -201,6 +239,7 @@ pub struct Herd {
     places: Vec<Place>,
     goal: Vector3,
     along: Vector3,
+    drinking: Vec<Errand>,
     log_closed: bool,
     ticks: u64,
     counts: HerdCounts,
@@ -406,10 +445,24 @@ fn give_back(places: &mut [Place], held: Option<Vector3>) {
 fn held_up(
     places: &mut [Place],
     mesh: &mut NavMesh,
-    goal: Vector3,
+    (goal, drinking): (Vector3, &[Errand]),
     animal: &mut Animal,
     counts: &mut HerdCounts,
 ) -> bool {
+    // Sent to a spot, or held up beside one: it asks its way again, and
+    // never makes a drinking spot its place.
+    let beside = drinking
+        .iter()
+        .any(|d| across(d.at, animal.foot) < num(SPOT_CLEARANCE));
+    if let Some(to) = animal
+        .errand
+        .map(|e| e.at)
+        .or(animal.place.filter(|_| beside))
+    {
+        mesh.set_route(animal.id, request(to));
+        counts.asked_again += 1;
+        return false;
+    }
     let near = animal
         .place
         .is_some_and(|at| across(animal.foot, at) <= num(NEAR_PLACE));
@@ -600,12 +653,36 @@ impl Herd {
                 intent: Vector3::ZERO,
                 held: 0,
                 on_bank: false,
+                errand: None,
                 tuning,
             });
         }
         // Places on the bank: on the mesh, apart, between the water's edge and inland.
         let inland = Vector3::new(num(plan.inland[0]), Number::ZERO, num(plan.inland[1]));
         let along = Vector3::new(-inland.z, Number::ZERO, inland.x);
+        // Drinking spots at the water's edge, facing the water: the first
+        // point inland of each that is on the mesh and joined to the goal.
+        let drinking: Vec<Errand> = plan
+            .drinking
+            .iter()
+            .map(|&u| {
+                let at = (0..40)
+                    .find_map(|step| {
+                        let flat_at = goal + along * num(u) + inland * (n(step) / n(4));
+                        let y = super::ground(fixed, flat_at.x, flat_at.z)?;
+                        let candidate = Vector3::new(flat_at.x, y, flat_at.z);
+                        let point = mesh.nearest_point(candidate)?;
+                        (across(point.at, candidate) <= Number::ONE / n(100)
+                            && mesh.reachable(candidate, goal))
+                        .then_some(Vector3::new(point.at.x, y, point.at.z))
+                    })
+                    .expect("a drinking spot on the mesh near the water's edge");
+                Errand {
+                    at,
+                    facing: -inland,
+                }
+            })
+            .collect();
         let mut places: Vec<Place> = Vec::new();
         for attempt in 0..(plan.count * 256) {
             let id = u128::from(attempt);
@@ -620,6 +697,11 @@ impl Herd {
             if places
                 .iter()
                 .any(|p| across(p.at, candidate) < num(PLACE_SPACING))
+                || drinking.iter().any(|d| {
+                    // Clear of the spot, and of a lane inland from it.
+                    across(d.at, candidate) < num(SPOT_CLEARANCE)
+                        || (candidate - d.at).dot(along).abs() < num(LANE)
+                })
             {
                 continue;
             }
@@ -656,6 +738,7 @@ impl Herd {
             places,
             goal,
             along,
+            drinking,
             log_closed: false,
             ticks: 0,
             counts: HerdCounts::default(),
@@ -790,7 +873,7 @@ impl Herd {
             animal.steered_to = match animal.next {
                 Some(Next::Corner { at, .. }) => Some(at),
                 Some(Next::Arrived | Next::NoWay { .. }) => {
-                    Some(animal.place.unwrap_or(animal.foot))
+                    Some(animal.target().unwrap_or(animal.foot))
                 }
                 _ => None,
             };
@@ -830,6 +913,10 @@ impl Herd {
         for (i, animal) in self.animals.iter_mut().enumerate() {
             if animal.standing {
                 animal.velocity = Vector3::ZERO;
+                if let Some(errand) = animal.errand {
+                    // At its spot it turns to face the way the spot faces.
+                    animal.facing = turn_towards(animal.facing, errand.facing);
+                }
                 continue;
             }
             let answer = self.avoidance.answer(i).velocity;
@@ -860,7 +947,7 @@ impl Herd {
                 if held_up(
                     &mut self.places,
                     &mut self.mesh,
-                    self.goal,
+                    (self.goal, &self.drinking),
                     animal,
                     &mut counts,
                 ) {
@@ -868,7 +955,7 @@ impl Herd {
                 }
             }
             let arrived = matches!(animal.next, Some(Next::Arrived | Next::NoWay { .. }));
-            if arrived && animal.place.is_some() && speed < num(STANDING_SPEED) {
+            if arrived && animal.target().is_some() && speed < num(STANDING_SPEED) {
                 animal.standing = true;
                 animal.velocity = Vector3::ZERO;
                 self.mesh.clear_route(animal.id);
@@ -1008,7 +1095,7 @@ impl Herd {
                 (velocity, true)
             }
             Some(Next::Arrived | Next::NoWay { .. }) => {
-                let at = me.place.unwrap_or(me.foot);
+                let at = me.target().unwrap_or(me.foot);
                 let target = Vector3::new(at.x, me.foot.y, at.z);
                 (arrive(me.foot, target, speed, Number::ONE, dt()), false)
             }
@@ -1037,6 +1124,35 @@ impl Herd {
         }
         let wanted = flat(combine(&terms));
         flat(limits(tuning).apply(me.velocity, wanted))
+    }
+
+    /// Send a member standing on the bank to a spot instead of its place: it walks there on
+    /// its route and stands at it, facing the spot's way.
+    pub fn send(&mut self, i: usize, errand: Errand) {
+        let animal = &mut self.animals[i];
+        animal.errand = Some(errand);
+        animal.standing = false;
+        animal.held = 0;
+        self.mesh.set_route(animal.id, request(errand.at));
+    }
+
+    /// Send a member back from its spot to its place on the bank.
+    pub fn send_back(&mut self, i: usize) {
+        let animal = &mut self.animals[i];
+        if animal.errand.take().is_none() {
+            return;
+        }
+        animal.standing = false;
+        animal.held = 0;
+        if let Some(place) = animal.place {
+            self.mesh.set_route(animal.id, request(place));
+        }
+    }
+
+    /// The drinking spots on the bank, if the plan has any.
+    #[must_use]
+    pub fn drinking_spots(&self) -> &[Errand] {
+        &self.drinking
     }
 
     /// The members.
@@ -1105,6 +1221,10 @@ impl StateEncode for Herd {
             animal.standing.encode(digest);
             animal.held.encode(digest);
             animal.on_bank.encode(digest);
+            animal
+                .errand
+                .map_or([Number::ZERO; 3], |e| [e.at.x, e.at.y, e.at.z])
+                .encode(digest);
             animal
                 .place
                 .map_or([Number::ZERO; 3], |p| [p.x, p.y, p.z])

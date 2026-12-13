@@ -29,7 +29,7 @@ impl WildlifeDriver {
     /// The proving ground's herd and flock over the selection, feeding `feed`.
     #[must_use]
     pub fn new(valley: Arc<NavValley>, feed: OverlayFeed) -> Self {
-        let wildlife = Wildlife::new(&valley, HerdPlan::crossing(), FlockPlan::circling());
+        let wildlife = Wildlife::with_turns(&valley, HerdPlan::drinking(), FlockPlan::circling());
         let driver = Self {
             valley,
             wildlife,
@@ -85,7 +85,8 @@ impl WildlifeDriver {
             animal_solids(animal.foot, animal.facing, &mut solids);
         }
         for bird in self.wildlife.flock().birds() {
-            bird_solids(bird.position, bird.velocity, &mut solids);
+            let sitting = bird.perch.filter(|_| bird.perched).map(|p| p.facing);
+            bird_solids(bird.position, bird.velocity, sitting, &mut solids);
         }
         self.feed.set_solids(&solids);
     }
@@ -106,6 +107,9 @@ impl WildlifeDriver {
             "standing": herd.animals().iter().filter(|a| a.standing).count(),
             "herd": feet,
             "birds": self.wildlife.flock().birds().len(),
+            "perched": self.wildlife.flock().birds().iter().filter(|b| b.perched).count(),
+            "options": self.wildlife.turns().map(|t| t.deer_options().collect::<Vec<_>>()),
+            "drank": self.wildlife.turns().map(|t| t.thirst().map(|n| n.turns).collect::<Vec<_>>()),
             "digest": format!("{:016x}", self.wildlife.digest()),
         })
     }
@@ -144,10 +148,18 @@ fn animal_solids(foot: Vector3, facing: Vector3, out: &mut Vec<OverlaySolid>) {
     }
 }
 
-/// A stand-in bird: a body along its flight and wings across it.
-fn bird_solids(position: Vector3, velocity: Vector3, out: &mut Vec<OverlaySolid>) {
+/// A stand-in bird: a body along its flight and wings across it, folded
+/// along its body when it sits on a perch facing `sitting`.
+fn bird_solids(
+    position: Vector3,
+    velocity: Vector3,
+    sitting: Option<Vector3>,
+    out: &mut Vec<OverlaySolid>,
+) {
     let speed = velocity.length();
-    let forward = if speed > Number::ZERO {
+    let forward = if let Some(facing) = sitting {
+        facing
+    } else if speed > Number::ZERO {
         velocity / speed
     } else {
         Vector3::AXES[0]
@@ -160,6 +172,20 @@ fn bird_solids(position: Vector3, velocity: Vector3, out: &mut Vec<OverlaySolid>
     };
     let up = side.cross(forward);
     let half = |a: f32, h: f32, s: f32| [forward * num(a), up * num(h), side * num(s)];
+    if sitting.is_some() {
+        // Sitting upright on the post's top, wings folded.
+        out.push(block(
+            position + up * num(0.12),
+            half(0.14, 0.12, 0.09),
+            BIRD,
+        ));
+        out.push(block(
+            position + up * num(0.28) + forward * num(0.08),
+            half(0.06, 0.05, 0.05),
+            BIRD,
+        ));
+        return;
+    }
     out.push(block(position, half(0.28, 0.07, 0.07), BIRD));
     out.push(block(
         position + forward * num(0.04),
