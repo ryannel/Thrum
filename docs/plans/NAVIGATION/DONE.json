@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 6af3b4458, 36 Mac tests passed. No held outcome repeats a served search at rest. The request, held path, mesh change flag, progress and passed count round-trip. See gate-repair.md for the code inspection. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.1.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -770,8 +770,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 6af3b4458, five Mac tests passed including invalid crossing indices, corridor entries and passed counts. The unchanged route waits until opening. See gate-repair.md and gate-after.log for the 9,352 cases. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.2.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -800,8 +800,8 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 6af3b4458, 13 Mac tests passed. Development and release matched vectors and both treks. Both changed digests failed at tick 61. See notes.md for the retained files. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.3.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -830,8 +830,8 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 6af3b4458, Chrome Wasm matched the vectors and both treks, including rewind. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.4.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -860,8 +860,8 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 6af3b4458, iPhone simulator matched the vectors and both treks, including rewind. Function only. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.5.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
