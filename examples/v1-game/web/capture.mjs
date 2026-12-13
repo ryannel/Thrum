@@ -779,14 +779,16 @@ async function captureCloudView(view, extent) {
   const warmupEnd = performance.now() + 3000;
   const warmupStart = game.presented();
   const targetSubmission = view.warmup_submission;
-  if (targetSubmission !== undefined && (mode !== 'fixed' ||
+  // Both realtime and fixed views can wait for a repeatable amount of
+  // cache fill at the held tick before starting the capture clock.
+  if (targetSubmission !== undefined && (
       !Number.isSafeInteger(targetSubmission) || targetSubmission <= Number(warmupStart))) {
-    fail('invalid fixed cloud warmup submission');
+    fail('invalid cloud warmup submission');
   }
   const deadline = performance.now() + 30000;
   while (targetSubmission === undefined ? performance.now() < warmupEnd
       : Number(game.presented()) < targetSubmission) {
-    if (performance.now() >= deadline) fail('fixed cloud warmup missed its submission');
+    if (performance.now() >= deadline) fail('cloud warmup missed its submission');
     if (hidden) fail('cloud view became hidden during warmup');
     if (game.route_slot_ready()) game.frame(heldTime);
     await wait(2);
