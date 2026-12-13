@@ -42,6 +42,8 @@ const CASCADE_CENTRE_ALLOWANCE_TEXELS: f32 = 1.0;
 const MINIMUM_DEPTH_BIAS: f32 = 4e-7;
 pub(super) mod cast_width;
 mod secondary;
+mod upload;
+pub(super) use upload::layer_volume;
 
 pub(super) const OUTLINE_EXTRA: u32 = SUN_OUTLINE_SAMPLES - 1;
 pub(super) const SECONDARY_CASCADES: u32 = 2;
@@ -187,7 +189,7 @@ pub(super) struct FittedShadow {
 impl FittedShadow {
     pub(super) fn caster_volume(&self, index: usize) -> SecondaryShadowCascade {
         let view = self.caster_view(index, MAPS);
-        SecondaryShadowCascade::new(Mat4::from_cols_array_2d(&view.light_view_proj))
+        layer_volume(None, index, Mat4::from_cols_array_2d(&view.light_view_proj))
     }
 
     fn contains_caster(&self, instance: &InstanceRecord, caster: CasterBox) -> bool {
@@ -252,7 +254,7 @@ pub(super) struct ShadowPrepared {
     cascades: Vec<Cascade>,
     queue: wgpu::Queue,
     view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
-    inputs: FitInputs,
+    pub(super) inputs: FitInputs,
     fitted: Box<FittedShadow>,
     pub(super) sample_buffer: wgpu::Buffer,
     pub(super) filter_sampler: wgpu::Sampler,
@@ -498,11 +500,9 @@ impl ShadowPrepared {
     ) -> Vec<SecondaryShadowCascade> {
         let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
         let fit = cooked.as_ref().unwrap_or(&self.fitted);
-        fit.matrices[..fit.count as usize]
-            .iter()
-            .chain(std::iter::once(&fit.matrices[HEIGHT_LAYER]))
-            .copied()
-            .map(SecondaryShadowCascade::new)
+        (0..fit.count as usize)
+            .chain(std::iter::once(HEIGHT_LAYER))
+            .map(|index| fit.caster_volume(index))
             .collect()
     }
 
@@ -611,7 +611,7 @@ impl ShadowTarget {
 }
 
 #[derive(Clone)]
-struct FitInputs {
+pub(super) struct FitInputs {
     camera: Vec3,
     rotation: Mat4,
     caster_depth: Option<(f32, f32)>,
@@ -832,6 +832,7 @@ mod tests {
     mod observer;
     mod penumbra;
     mod scene_view_anchor;
+    mod sun_layer_upload;
 
     use super::*;
 

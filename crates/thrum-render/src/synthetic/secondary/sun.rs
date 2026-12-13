@@ -355,7 +355,7 @@ impl SceneContext<'_> {
                 .as_deref()
                 .filter(|entry| entry.secondary_views_enabled())
                 .map(|entry| {
-                    let cascade = crate::contribution::SecondaryShadowCascade::new(matrices[layer]);
+                    let cascade = shadow::layer_volume(Some(index), layer, matrices[layer]);
                     shadow::CasterContribution::Secondary(entry, index, cascade)
                 }),
         )

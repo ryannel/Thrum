@@ -227,6 +227,7 @@ fn assert_routing(list: &SceneContributions, routed: bool) {
         render_extent: [1, 1],
         generation: 1,
         sun_casters: None,
+        sun_layers: Default::default(),
         history_reset: false,
     };
     for index in 0..3 {

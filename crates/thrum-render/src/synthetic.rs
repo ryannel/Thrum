@@ -832,11 +832,11 @@ impl SceneContext<'_> {
         )
     }
 
-    fn contribution_upload(&mut self) {
+    fn contribution_upload(&mut self) -> Result<(), RenderError> {
         if let Some(contribution) = self.contribution.as_deref_mut() {
             contribution.encode_upload(self.encoder, &self.contribution_frame);
             if !self.prepared.secondary.is_empty() {
-                let (views, count) = self.prepared.upload_secondary_views();
+                let (views, count) = self.prepared.upload_secondary_views()?;
                 if contribution.secondary_views_enabled() {
                     contribution.encode_secondary_upload(
                         self.encoder,
@@ -846,6 +846,7 @@ impl SceneContext<'_> {
                 }
             }
         }
+        Ok(())
     }
 
     fn contribution_compute(&mut self, compiled: &CompiledPass) -> Result<(), RenderError> {

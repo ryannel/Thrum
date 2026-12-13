@@ -244,6 +244,12 @@ impl PreparedSynthetic {
                 .map(crate::atmosphere::AtmospherePrepared::environment),
             view_proj: view.raster_projection().to_cols_array_2d(),
             unjittered_view_proj: view.view_proj_columns(),
+            sun_layers: self
+                .shadow
+                .as_ref()
+                .map_or_else(Default::default, |shadow| {
+                    shadow.main_layers(self.cascade_casters())
+                }),
             sun_casters: self
                 .shadow
                 .as_ref()

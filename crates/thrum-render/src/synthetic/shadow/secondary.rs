@@ -53,11 +53,7 @@ impl ShadowPrepared {
         bounds: Option<ShadowBounds>,
     ) -> Result<[super::Mat4; SECONDARY_LAYERS as usize], RenderError> {
         let bounds = bounds.filter(|bounds| world.inputs.fit(Some(*bounds)).is_ok());
-        let inputs = FitInputs {
-            camera: super::Vec3::from_array(camera.camera_position()),
-            profile: Some(profile),
-            ..world.inputs
-        };
+        let inputs = world.inputs.for_secondary(camera, profile);
         let mut fitted = inputs.fit(bounds)?;
         let world_fit = world.inputs.fit(bounds)?;
         fitted.matrices[super::HEIGHT_LAYER] = world_fit.matrices[super::HEIGHT_LAYER];

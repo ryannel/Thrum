@@ -380,7 +380,7 @@
     {
       "id": "WP5",
       "name": "Main and mirror views report Sun cascade coverage and texel size before pose selection",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The current frame\u2019s final Sun caster matrices and viewport sizes are the reference for upload.",
       "items": [
         {

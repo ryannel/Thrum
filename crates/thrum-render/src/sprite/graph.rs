@@ -342,6 +342,7 @@ impl SpriteTarget {
             environment: None,
             view_uniform_offset: 0,
             sun_casters: None,
+            sun_layers: Default::default(),
             history_reset: false,
         })
     }

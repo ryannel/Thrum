@@ -16,7 +16,7 @@ pub(super) fn box_instance(slot: u32, center: [f32; 3], half: [f32; 3]) -> Insta
 
 #[test]
 fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
-    use crate::contribution::{SecondaryShadowCascade, ShadowBounds};
+    use crate::contribution::{SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds, SunLayer};
     use std::cell::Cell;
 
     struct Probe {
@@ -25,6 +25,8 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
         overlap: Cell<[bool; 4]>,
         count: Cell<usize>,
         main_draws: Cell<usize>,
+        main: Vec<SunLayer>,
+        local: Vec<SunLayer>,
     }
 
     impl SceneContribution for Probe {
@@ -38,15 +40,27 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
             self.ask.passes()
         }
         fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+            self.main.extend_from_slice(frame.sun_layers.as_slice());
             self.ask.encode_upload(encoder, frame);
+        }
+        fn encode_secondary_upload(
+            &mut self,
+            _: &mut wgpu::CommandEncoder,
+            frame: &ContributionFrame,
+            views: &[SecondaryViewFrame],
+        ) {
+            assert_eq!(self.main, frame.sun_layers.as_slice());
+            self.local.extend_from_slice(views[0].sun_layers.as_slice());
         }
         fn secondary_views_enabled(&self) -> bool {
             true
         }
         fn shadow_bounds(&self) -> Option<ShadowBounds> {
+            assert_eq!((self.main.len(), self.local.len()), (20, 4));
             Some(self.bounds)
         }
-        fn draw_shadow(&self, _: &mut wgpu::RenderPass<'_>) {
+        fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, _: &mut wgpu::RenderPass<'_>) {
+            assert_eq!(self.main[self.main_draws.get()].key, cascade.key);
             self.main_draws.set(self.main_draws.get() + 1);
         }
         fn draw_secondary_shadow(
@@ -56,6 +70,9 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
             _: &mut wgpu::RenderPass<'_>,
         ) {
             assert_eq!(index, 0);
+            let layer = self.local[self.count.get()];
+            assert_eq!(layer.key, cascade.key);
+            assert_eq!(layer.overlaps(self.bounds), cascade.overlaps(self.bounds));
             let mut overlap = self.overlap.get();
             overlap[self.count.get()] = cascade.overlaps(self.bounds);
             self.overlap.set(overlap);
@@ -138,6 +155,8 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
         overlap: Cell::new([false; 4]),
         count: Cell::new(0),
         main_draws: Cell::new(0),
+        main: Vec::new(),
+        local: Vec::new(),
     };
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     prepared

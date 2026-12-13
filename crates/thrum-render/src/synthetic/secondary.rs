@@ -779,36 +779,67 @@ impl SecondaryPrepared {
     }
 }
 
+type UploadViews = (
+    [crate::contribution::SecondaryViewFrame; SecondaryViewSlot::MAX_COUNT],
+    usize,
+);
+
 impl PreparedSynthetic {
-    pub(super) fn upload_secondary_views(
-        &self,
-    ) -> (
-        [crate::contribution::SecondaryViewFrame; SecondaryViewSlot::MAX_COUNT],
-        usize,
-    ) {
-        let mut frames =
-            [crate::contribution::SecondaryViewFrame::default(); SecondaryViewSlot::MAX_COUNT];
-        let mut count = 0;
-        for (index, slot) in self.secondary.iter().enumerate() {
-            let Some(request) = slot.handle.asked() else {
-                continue;
-            };
-            let camera = SecondaryPrepared::camera(self, &request);
-            let record = slot.upload(&request, &camera, f32::from_bits(self.exposure_bits));
-            frames[count] = crate::contribution::SecondaryViewFrame {
-                index,
-                record,
-                shadow_count: request.cascades,
-                shadow_reach: request.shadow_reach,
-                sun_casters: self
+    pub(super) fn upload_secondary_views(&self) -> Result<UploadViews, RenderError> {
+        upload_views(
+            self.secondary.iter().map(|slot| slot.handle.asked()),
+            self.shadow.as_ref().map(|world| &world.inputs),
+            |index, request| {
+                let camera = SecondaryPrepared::camera(self, request);
+                let record = self.secondary[index].upload(
+                    request,
+                    &camera,
+                    f32::from_bits(self.exposure_bits),
+                );
+                let casters = self
                     .shadow
                     .as_ref()
-                    .map(|shadow| shadow.receiver_casters(camera.raster_projection())),
-            };
-            count += 1;
-        }
-        (frames, count)
+                    .map(|shadow| shadow.receiver_casters(camera.raster_projection()));
+                (record, casters)
+            },
+        )
     }
+}
+
+/// Compact only after assigning the stable surface index.
+pub(super) fn upload_views(
+    requests: impl Iterator<Item = Option<SecondaryViewRequest>>,
+    world: Option<&super::shadow::FitInputs>,
+    mut upload: impl FnMut(
+        usize,
+        &SecondaryViewRequest,
+    ) -> (
+        SecondaryViewRecord,
+        Option<crate::contribution::SunCasterVolume>,
+    ),
+) -> Result<UploadViews, RenderError> {
+    let mut frames =
+        [crate::contribution::SecondaryViewFrame::default(); SecondaryViewSlot::MAX_COUNT];
+    let mut count = 0;
+    for (index, request) in requests.enumerate() {
+        let Some(request) = request else { continue };
+        let (record, sun_casters) = upload(index, &request);
+        frames[count] = crate::contribution::SecondaryViewFrame {
+            index,
+            record,
+            sun_casters,
+            shadow_count: request.cascades,
+            shadow_reach: request.shadow_reach,
+            sun_layers: match world {
+                Some(inputs) => inputs
+                    .for_secondary(&request.camera, (request.cascades, request.shadow_reach))
+                    .local_layers(index)?,
+                None => Default::default(),
+            },
+        };
+        count += 1;
+    }
+    Ok((frames, count))
 }
 
 impl SceneContext<'_> {

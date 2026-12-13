@@ -23,6 +23,9 @@ pub struct SecondaryViewFrame {
     pub shadow_reach: f32,
     /// Receiver influence for the local cascades and the shared height map.
     pub sun_casters: Option<super::SunCasterVolume>,
+    /// Local draws only. The shared height map is in the main frame.
+    pub sun_layers:
+        super::SunLayers<{ (2 * crate::shader_constants::SUN_OUTLINE_SAMPLES) as usize }>,
 }
 
 /// Pipeline inputs for an opted-in opaque producer. This lends no slot

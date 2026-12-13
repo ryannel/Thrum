@@ -1710,10 +1710,9 @@ impl super::SyntheticTargetInputs {
                 })
             }
             PassKey::Taau => B::new(id, PassKind::Compute, |frame, pass| frame.taau(pass)),
-            PassKey::ContributionUpload => B::new(id, PassKind::Copy, |frame, _| {
-                frame.contribution_upload();
-                Ok(())
-            }),
+            PassKey::ContributionUpload => {
+                B::new(id, PassKind::Copy, |frame, _| frame.contribution_upload())
+            }
             PassKey::ContributionCompute => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.contribution_compute(pass)
             }),

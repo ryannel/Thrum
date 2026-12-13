@@ -72,7 +72,7 @@ pub use graph::{
 pub use list::SceneContributions;
 pub use quality::{QualityError, QualityInvalidation, QualityKnob, QualitySettings};
 pub use state::{EffectState, EffectStep, EffectTime, HistoryBinding};
-pub use sun::SunCasterVolume;
+pub use sun::{SunCasterVolume, SunLayer, SunLayerKey, SunLayers};
 pub(crate) use views::ViewRequestState;
 pub use views::{
     SecondarySceneSurface, SecondaryView, SecondaryViewError, SecondaryViewFrame,
@@ -579,16 +579,23 @@ impl ShadowBounds {
     }
 }
 
-/// The fitted light volume of one secondary Sun pass.
+/// The fitted light volume of one main or secondary Sun pass.
 #[derive(Clone, Copy)]
 pub struct SecondaryShadowCascade {
+    /// Identity of the matching layer at upload.
+    pub key: SunLayerKey,
     planes: [glam::Vec4; 6],
 }
 
 impl SecondaryShadowCascade {
     pub(crate) fn new(matrix: glam::Mat4) -> Self {
+        Self::for_layer(matrix, SunLayerKey::Height)
+    }
+
+    pub(crate) fn for_layer(matrix: glam::Mat4, key: SunLayerKey) -> Self {
         let [x, y, z, w] = std::array::from_fn(|row| matrix.row(row));
         Self {
+            key,
             planes: [w + x, w - x, w + y, w - y, z, w - z],
         }
     }
@@ -605,10 +612,17 @@ impl SecondaryShadowCascade {
     /// Casters outside the camera frustum can still overlap this volume.
     #[must_use]
     pub fn overlaps(&self, bounds: ShadowBounds) -> bool {
+        bounds.overlaps_planes(&self.planes)
+    }
+}
+
+impl ShadowBounds {
+    fn overlaps_planes(self, planes: &[glam::Vec4]) -> bool {
+        let bounds = self;
         let magnitude = glam::Vec3::from_array(bounds.min)
             .abs()
             .max(glam::Vec3::from_array(bounds.max).abs());
-        !self.planes.iter().any(|plane| {
+        !planes.iter().any(|plane| {
             let (_, high) = bounds.depth_interval(plane.truncate().to_array());
             // Keep boxes at the clip boundary despite CPU/GPU rounding.
             let guard =
@@ -638,6 +652,14 @@ pub struct ContributionFrame {
     pub unjittered_view_proj: [[f32; 4]; 4],
     /// Main receiver influence before fitting caster depth, when Sun maps exist.
     pub sun_casters: Option<SunCasterVolume>,
+    /// Main cascades and the shared height map, available at ordinary upload.
+    pub sun_layers: SunLayers<
+        {
+            (crate::shader_constants::SUN_CASCADE_COUNT
+                * crate::shader_constants::SUN_OUTLINE_SAMPLES
+                + 1) as usize
+        },
+    >,
     /// Pixel extent rasterized into the top-left of the scene attachments.
     pub render_extent: [u32; 2],
     /// Dynamic byte offset of the packed main view selected for this recording.
