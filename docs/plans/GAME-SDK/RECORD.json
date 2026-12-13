@@ -1,43 +1,27 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "f97f244398e1ced4e475894be25031d2ea01d012",
-    "hash": "715d51a231c733b33aee217b85dda725795062cf7616f07c283430e7c61fb954",
+    "commit": "d4e1a3a2a72d17bde889e41671873a2cd64a6764",
+    "hash": "94d2a129a1cdfaa46ec20fe1e22083841116b604552dfd1bcfb8fe0e30419864",
     "by": "review",
-    "host": "antigravity",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 1783680,
-      "output": 19747,
+      "input": 82373,
+      "cached": 1228800,
+      "output": 4613,
       "turns": 1
     },
-    "at": "2026-12-13T12:05:29Z",
-    "items_owed": [
-      "WP57",
-      "WP58",
-      "WP59",
-      "WP60",
-      "WP61",
-      "WP62",
-      "WP63",
-      "WP64",
-      "WP65",
-      "WP66",
-      "WP67",
-      "WP68",
-      "WP69",
-      "WP70",
-      "WP71",
-      "WP72",
-      "WP73"
-    ]
+    "at": "2026-12-13T14:59:58Z"
   },
   "work_packages": {
     "WP1": {
@@ -7224,6 +7208,45 @@
         "turns": 1
       },
       "at": "2026-12-13T11:40:53Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-65.md",
+      "commit": "f97f244398e1ced4e475894be25031d2ea01d012",
+      "hash": "715d51a231c733b33aee217b85dda725795062cf7616f07c283430e7c61fb954",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 1783680,
+        "output": 19747,
+        "turns": 1
+      },
+      "at": "2026-12-13T12:05:29Z",
+      "items_owed": [
+        "WP57",
+        "WP58",
+        "WP59",
+        "WP60",
+        "WP61",
+        "WP62",
+        "WP63",
+        "WP64",
+        "WP65",
+        "WP66",
+        "WP67",
+        "WP68",
+        "WP69",
+        "WP70",
+        "WP71",
+        "WP72",
+        "WP73"
+      ]
     }
   ],
   "decisions": [
