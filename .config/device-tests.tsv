@@ -686,10 +686,13 @@ thrum-core	profile::tests::arithmetic_fixture_matches_retained_words	cpu	workspa
 thrum-core	profile::tests::direction_turn_matches_axes_octants_and_an_off_axis_vector	cpu	workspace	crates/thrum-core/src/profile/tests.rs
 thrum-core	profile::tests::encoding_cannot_observe_nan_sign_or_payload	cpu	workspace	crates/thrum-core/src/profile/tests.rs
 thrum-core	profile::tests::fixture_includes_every_wire_value_and_rounding_boundary	cpu	workspace	crates/thrum-core/src/profile/tests.rs
-thrum-core	profile::tests::philox_matches_random123_published_known_answers	cpu	workspace	crates/thrum-core/src/profile/tests.rs
+thrum-core	profile::tests::keyed_draw_changes_when_each_key_bit_is_flipped	cpu	workspace	crates/thrum-core/src/profile/tests.rs
+thrum-core	profile::tests::keyed_draw_distinguishes_keys_that_folded_together	cpu	workspace	crates/thrum-core/src/profile/tests.rs
+thrum-core	profile::tests::keyed_draw_has_no_call_order_or_thread_state	cpu	workspace	crates/thrum-core/src/profile/tests.rs
+thrum-core	profile::tests::keyed_draw_matches_random123_published_known_answers	cpu	workspace	crates/thrum-core/src/profile/tests.rs
 thrum-core	profile::tests::random_fraction_uses_only_the_top_24_bits	cpu	workspace	crates/thrum-core/src/profile/tests.rs
-thrum-core	profile::tests::random_has_no_call_order_or_thread_state	cpu	workspace	crates/thrum-core/src/profile/tests.rs
 thrum-core	profile::tests::sdk_rotations_match_retained_words	cpu	workspace	crates/thrum-core/src/profile/tests.rs
+thrum-core	profile::tests::two_word_matches_random123_published_known_answers	cpu	workspace	crates/thrum-core/src/profile/tests.rs
 thrum-core	sim::clocked_world::tests::configured_cap_controls_each_call_and_pause_preserves_accepted_backlog	cpu	workspace	crates/thrum-core/src/sim/clocked_world/tests.rs
 thrum-core	sim::clocked_world::tests::display_samples_do_not_admit_world_time_and_clock_faults_preserve_state	cpu	workspace	crates/thrum-core/src/sim/clocked_world/tests.rs
 thrum-core	sim::clocked_world::tests::failed_tick_remains_queued_and_prior_commits_are_not_repeated	cpu	workspace	crates/thrum-core/src/sim/clocked_world/tests.rs
