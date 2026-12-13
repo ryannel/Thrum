@@ -5075,7 +5075,50 @@
     },
     "WP36": {
       "definitions": "b32045b91969b7d42c040ceb4bb9f3e70b04a21876f1d3cce05315250a3831c6",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "89b0d8dddc99ee3be440e33e9a4d893f9fc52dda",
+          "review": ".orchestrate/evidence/WATERS/WP36-review.md",
+          "items": {
+            "WP36.1": "pass",
+            "WP36.2": "pass",
+            "WP36.3": "fail",
+            "WP36.4": "fail",
+            "WP36.5": "pass",
+            "WP36.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Medium caustics flicker as twinkling speckle",
+              "item": "WP36.3",
+              "repeat": false
+            },
+            {
+              "name": "Low drops the scenery reflection on a rippled lake",
+              "item": "WP36.4",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL. The presets themselves are sound. The physical profile, the body query and the wake are untouched at every preset. High is the prepared water from before WP36, Ultra shows nothing less than High, and a change under way settles with no flash. Two presets fail as looks, though. At Low, a lake rippled by wind loses its reflection of the scenery entirely, on Chrome and on the Mac, so Low becomes different water rather than water with less detail. At Medium, the underwater caustics twinkle as a speckle that pulses every other frame instead of a coarser net of light.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 244325,
+            "cached": 14811186,
+            "output": 48460,
+            "cost_usd": 5.885229,
+            "turns": 1
+          },
+          "at": "2026-12-13T02:21:44Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner (12 Dec): we want GTA VI-quality water. Research on how GTA VI's water compares with ours is at tmp/water-research",
