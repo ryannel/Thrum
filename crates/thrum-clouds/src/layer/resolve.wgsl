@@ -60,9 +60,15 @@ fn sparse_sky_fresh(at: vec2<i32>, offset: vec2<i32>, stride: i32, traced: bool)
     let value = (a.transport*weights.x + b.transport*weights.y + c.transport*weights.z + d.transport*weights.w) / total;
     let front_weights = weights * (1.0 - vec4(a.transport.a,b.transport.a,c.transport.a,d.transport.a));
     let distance = dot(vec4(a.front,b.front,c.front,d.front), front_weights) / max(1e-8,dot(front_weights,vec4(1.0)));
+    // On a lattice row or column only two neighbours contribute. An
+    // unused bright tap in the next row must not keep an old highlight
+    // alive across the entire current row. Invalid taps have no vote either.
+    let va = select(value, a.transport, weights.x > 0.0);
+    let vb = select(value, b.transport, weights.y > 0.0);
+    let vc = select(value, c.transport, weights.z > 0.0);
+    let vd = select(value, d.transport, weights.w > 0.0);
     return CloudFresh(value,distance,1.0-value.a,
-        min(min(a.transport,b.transport),min(c.transport,d.transport)),
-        max(max(a.transport,b.transport),max(c.transport,d.transport)));
+        min(min(va,vb),min(vc,vd)), max(max(va,vb),max(vc,vd)));
 }
 
 fn cloud_fresh(at: vec2<i32>, offset: vec2<i32>, stride: i32, traced: bool) -> CloudFresh {
@@ -201,7 +207,15 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                             // sub-lattice detail only within the light range
                             // of this phase, in current storage units.
                             let retained = retained_in_current_storage(old);
-                            value = vec4(clamp(retained.rgb, sample.low.rgb, sample.high.rgb), retained.a);
+                            // Even the contributing taps can straddle a
+                            // moving shadow. Limit the retained contrast in
+                            // opaque interiors without changing the contour.
+                            let fresh_rgb = sample.transport.rgb;
+                            let bounded = clamp(retained.rgb, sample.low.rgb, sample.high.rgb);
+                            let delta = bounded - fresh_rgb;
+                            let limit = 0.02 * fresh_rgb;
+                            let interior = smoothstep(0.75, 0.98, sample.opacity);
+                            value = vec4(mix(bounded, fresh_rgb + clamp(delta, -limit, limit), interior), retained.a);
                             distance = old_front.x;
                             age = old_age+1.0;
                         } else if motion < 0.5 {
