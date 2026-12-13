@@ -1001,13 +1001,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// Re-prepare the attached scene contribution in place, along the path a visual
     /// republication takes, for a change of what it declares, such as a quality preset.
     /// Reconstruction history is reset. A contribution without one is left as it is.
+    /// It replaces the frame slots, so it runs only with no submitted frame pending.
     ///
     /// # Errors
-    /// Reports why the contribution refused re-preparation; it is then detached, as after any
-    /// failed rebuild, and the base scene remains usable.
+    /// Refuses while submitted frames await completion, leaving everything as it was. Reports
+    /// why the contribution refused re-preparation; it is then detached, as after any failed
+    /// rebuild, and the base scene remains usable.
     pub fn reprepare_scene_contribution(&mut self) -> Result<(), FrameError> {
         if self.contribution.is_none() {
             return Ok(());
+        }
+        if self.pending_frames() != 0 {
+            return Err(FrameError::InvalidState(
+                "re-preparation waits for submitted frames to complete",
+            ));
         }
         self.contribution_error = None;
         self.rebuild_contribution();
@@ -2228,6 +2235,16 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .as_ref()
             .is_some_and(|contribution| contribution.wants_reprepare())
         {
+            // Re-preparation replaces the frame slots, so it waits at the same GPU-safe
+            // barrier as a published view: no new frame is admitted until the submitted ones
+            // complete. The world has ticked; only this view is dropped.
+            self.poll_gpu()?;
+            if self.pending_frames() != 0 {
+                self.dropped_views += 1;
+                report.dropped_view = true;
+                report.wall = wall_start.elapsed();
+                return Ok(report);
+            }
             // A refusal detaches the contribution and is reported by `contribution_error`.
             drop(self.reprepare_scene_contribution());
         }
