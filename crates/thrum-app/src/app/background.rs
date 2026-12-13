@@ -29,7 +29,7 @@ pub(super) struct LaunchOptions {
     pub(super) report: Option<String>,
     pub(super) params: Option<std::path::PathBuf>,
     selector: Option<std::ffi::OsString>,
-    role: bool,
+    role: Option<String>,
     lease_display: Option<u32>,
     sitting: Option<String>,
     journal: Option<std::path::PathBuf>,
@@ -61,9 +61,9 @@ impl LaunchOptions {
                 _ => {}
             }
         }
-        options.role = thrum_panel_policy::is_role(role.as_deref());
-        options.unattended = requested_by(background.as_deref(), role.as_deref())
-            && !(options.role && options.built_in);
+        options.role = role.filter(|role| thrum_panel_policy::is_role(Some(role)));
+        options.unattended = requested_by(background.as_deref(), options.role.as_deref())
+            && !(options.role.is_some() && options.built_in);
         options
     }
 
@@ -72,7 +72,7 @@ impl LaunchOptions {
     }
 
     fn panel_decision(&self, live: impl FnOnce(Option<&str>) -> bool) -> Result<(), &'static str> {
-        if !self.role {
+        if self.role.is_none() {
             return Ok(());
         }
         if !self.unattended {
@@ -467,7 +467,9 @@ impl Background {
             return Err("THRUM_DISPLAY does not select the required built-in display".into());
         }
         let mut screen = screens.swap_remove(index);
-        if options.role && (Some(screen.id) != options.lease_display || built_in(screen.id)) {
+        if options.role.is_some()
+            && (Some(screen.id) != options.lease_display || built_in(screen.id))
+        {
             return Err(LEASE_REQUIRED.into());
         }
         match area {

@@ -1137,6 +1137,17 @@ impl<G: WindowGame + 'static> App<G> {
         self.samples.push(sample);
     }
 
+    fn record_submission(&mut self) -> Result<(), String> {
+        self.presented += 1;
+        if self.presented == 1 {
+            self.submission_bounds.0 = Some(Instant::now());
+        }
+        if self.presented == self.target_frames {
+            self.submission_bounds.1 = Some(Instant::now());
+        }
+        self.report_background_submission()
+    }
+
     fn receive_render(&mut self, mut reply: RenderReply<G::Readback>) -> Result<(), String> {
         self.trim_history();
         if let Some((id, image)) = reply.platform.picture.take() {
@@ -1250,14 +1261,7 @@ impl<G: WindowGame + 'static> App<G> {
         }
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
-                self.presented += 1;
-                if self.presented == 1 {
-                    self.submission_bounds.0 = Some(Instant::now());
-                }
-                if self.presented == self.target_frames {
-                    self.submission_bounds.1 = Some(Instant::now());
-                }
-                self.report_background_submission()?;
+                self.record_submission()?;
                 if self.transition_proof.as_ref().is_some_and(|proof| {
                     proof
                         .finish_after_tick
