@@ -72,7 +72,7 @@ class WindowMatch(sockets.Match):
     def launch_native(self, peer, arguments, stderr):
         env = background_launch.environment()
         path = stderr.with_suffix(".window.jsonl")
-        if env["THRUM_BACKGROUND"] == "1":
+        if background_launch.requested(env):
             env["THRUM_WINDOW_REPORT"] = str(path)
             self.windows[peer] = sockets.Log(path)
         # caffeinate is scoped to the complete proof, not another foreground app.

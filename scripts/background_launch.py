@@ -20,11 +20,10 @@ import panel_access
 
 def requested(base=None):
     child = os.environ if base is None else base
-    return child.get("THRUM_BACKGROUND", fallback(child)) == "1"
-
-
-def fallback(child):
-    return "1" if child.get("ORCHESTRATE_ROLE") in panel_access.ROLES else "0"
+    background = child.get("THRUM_BACKGROUND")
+    if child.get("ORCHESTRATE_ROLE") in panel_access.ROLES:
+        return background != "0" and child.get("THRUM_REQUIRE_BUILTIN_DISPLAY") != "1"
+    return background == "1"
 
 
 def environment(base=None):
@@ -79,7 +78,7 @@ def open_background(bundle, *args, base=None):
     """LaunchServices does not reliably forward the parent's shell environment."""
     child = environment(base)
     command = ["/usr/bin/open", "-g", "-n", "-W"]
-    if not requested(child) or child.get("THRUM_REQUIRE_BUILTIN_DISPLAY") == "1":
+    if not requested(child):
         require_sitting(child)
     for key in (*PANEL_KEYS, "THRUM_DISPLAY", VIRTUAL_ID, DEADLINE):
         if key in child:
@@ -493,7 +492,7 @@ def virtual_display(base=None, *, existing=False, limit=None):
     """
     limit = lease_limit(limit)
     child = environment(base)
-    if not requested(child) or child.get("THRUM_REQUIRE_BUILTIN_DISPLAY") == "1":
+    if not requested(child):
         require_sitting(child)
     if sys.platform != "darwin" or not requested(child) or existing or display_metadata(child):
         yield child, display_metadata(child)
@@ -612,12 +611,14 @@ def native_entry(*, existing=False, force_background=False, limit=None):
     base = environment()
     if force_background:
         base["THRUM_BACKGROUND"] = "1"
-    if not requested(base):
-        require_sitting(base)
-    if not requested(base) or sys.platform != "darwin" or existing:
-        yield
-        return
     try:
+        if not requested(base):
+            require_sitting(base)
+            yield
+            return
+        if sys.platform != "darwin" or existing:
+            yield
+            return
         with virtual_display(base, limit=limit) as (child, _):
             keys = LEASE_KEYS
             previous = {key: os.environ.get(key) for key in keys}
@@ -631,6 +632,7 @@ def native_entry(*, existing=False, force_background=False, limit=None):
                     else:
                         os.environ[key] = value
     except DisplayDeferred as failure:
+        print(failure, file=sys.stderr)
         raise SystemExit(75) from failure
     except LeaseEnded as ended:
         print(f"virtual-display lease ended: {ended.reason}", file=sys.stderr, flush=True)

@@ -1940,6 +1940,7 @@ def sitting_arms(output, observer, program, screen_index, granted):
     if granted:
         active = result["sitting"]
         grant = next(row for row in sockets.Log(history).events("grant") if row["grant"] == active["grant"])
+        assert 599 < grant["end"] - grant["time"] <= 600, grant
         assert relevant[-1]["reason"] == "command_exit" and relevant[-1]["command"] == [str(program)], relevant
         relevant.insert(0, grant)
     (output / "sitting-log.json").write_text(json.dumps(relevant, indent=2) + "\n")
