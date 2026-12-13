@@ -5,6 +5,7 @@ use crate::support;
 #[cfg(target_os = "macos")]
 fn weather_and_sun_path_work_with_default_limits() {
     support::conformance("weather_and_sun_path_work_with_default_limits", true);
+    sky_trace_with_placed_volumes_and_ground_fog();
 }
 
 #[test]
@@ -17,9 +18,8 @@ fn sun_path_is_continuous_with_default_limits() {
 // fog together: the widest set of cloud trace bindings. WebGPU's portable
 // device allows eight storage buffers a stage; one more fails the trace's
 // pipeline layout with a validation error, as main did after WP46.
-#[test]
 #[cfg(target_os = "macos")]
-fn sky_trace_with_placed_volumes_and_ground_fog_fits_default_limits() {
+fn sky_trace_with_placed_volumes_and_ground_fog() {
     use crate::placed_fixture::Fixture;
     use std::sync::Arc;
     use thrum_cloud_model::{Affinity, Fog, Ground, GroundProfile, Surface, SurfacePoint};
