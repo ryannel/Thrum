@@ -1,4 +1,5 @@
 //! Radius-bounded ambient visibility published after submission.
+use crate::light_group as slots;
 use std::{
     collections::BTreeSet,
     sync::{Arc, Mutex},
@@ -293,8 +294,8 @@ impl Ambient {
 
     pub(in crate::synthetic) fn light_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
         [
-            binding::uniform(24, FRAGMENT, FRAME_BYTES),
-            sampled(25, FRAGMENT, FLOAT),
+            binding::uniform(slots::AMBIENT_FRAME, FRAGMENT, FRAME_BYTES),
+            sampled(slots::AMBIENT_HISTORY, FRAGMENT, FLOAT),
         ]
     }
 
@@ -377,10 +378,10 @@ pub(in crate::synthetic) fn light_bindings<'a>(
 ) -> [wgpu::BindGroupEntry<'a>; 2] {
     [
         wgpu::BindGroupEntry {
-            binding: 24,
+            binding: slots::AMBIENT_FRAME,
             resource: uniform.as_entire_binding(),
         },
-        view_entry(25, visibility),
+        view_entry(slots::AMBIENT_HISTORY, visibility),
     ]
 }
 

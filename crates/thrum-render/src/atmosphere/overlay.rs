@@ -6,8 +6,9 @@ const EDGE: u32 = 48;
 // Store physical radiance with headroom for the bright sky near the Sun.
 // Decode before the BRDF and exposure, just as for the clear-sky encoding.
 const GAIN: f32 = 32.0;
-pub(crate) const CHART_LIGHTING_BINDING: u32 = 30;
-pub(crate) const REFLECTION_TAGS_BINDING: u32 = 31;
+pub(crate) use crate::light_group::{
+    CHART_LIGHTING as CHART_LIGHTING_BINDING, REFLECTION_TAGS as REFLECTION_TAGS_BINDING,
+};
 pub(crate) const REFLECTION_TAGS_BYTES: u64 = size_of::<ReflectionTags>() as u64;
 
 #[repr(C, align(16))]

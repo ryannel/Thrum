@@ -1,4 +1,5 @@
 //! Submitted soft Sun visibility for the opaque forward pass.
+use crate::light_group as slots;
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -295,9 +296,9 @@ impl SoftPipelines {
 
     pub(in crate::synthetic) fn light_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
         [
-            binding::uniform(19, FRAGMENT, FRAME_BYTES),
-            sampled(20, FRAGMENT, FLOAT),
-            sampled(21, FRAGMENT, UINT),
+            binding::uniform(slots::SOFT_FRAME, FRAGMENT, FRAME_BYTES),
+            sampled(slots::SOFT_VALUES, FRAGMENT, FLOAT),
+            sampled(slots::SOFT_SAMPLES, FRAGMENT, UINT),
         ]
     }
 }
@@ -490,11 +491,11 @@ impl SoftTarget {
     ) -> [wgpu::BindGroupEntry<'_>; 3] {
         [
             wgpu::BindGroupEntry {
-                binding: 19,
+                binding: slots::SOFT_FRAME,
                 resource: self.uniform.as_entire_binding(),
             },
-            view_entry(20, &self.history.values[side]),
-            view_entry(21, &self.history.samples[side]),
+            view_entry(slots::SOFT_VALUES, &self.history.values[side]),
+            view_entry(slots::SOFT_SAMPLES, &self.history.samples[side]),
         ]
     }
 

@@ -16,7 +16,7 @@ use super::{
 use crate::abi::AbiError;
 use crate::atmosphere::{AtmospherePrepared, CloudPrepared, ground_band};
 use crate::binding;
-use crate::light::{DIRECTIONAL_BYTES, ENVIRONMENT_BINDING, ENVIRONMENT_BYTES};
+use crate::light::{DIRECTIONAL_BYTES, ENVIRONMENT_BYTES};
 use crate::pass_key::PipelineRole;
 use crate::records::{CloudField, ClusterHead, LocalSource};
 use std::sync::Arc;
@@ -123,14 +123,20 @@ impl PreparedSynthetic {
             .as_ref()
             .is_some_and(SunOpticalDepth::has_ground_band);
         let atmosphere_lit = matches!(lighting, FrameLighting::Atmosphere(_));
-        if limits.max_bindings_per_bind_group
-            <= if ambient_enabled {
-                25
-            } else if has_ground_band {
-                ground_band::MAPPING_BINDING
-            } else {
-                ENVIRONMENT_BINDING
-            }
+        let (light_entries, mapped) = light_layout_entries(LightFeatures {
+            atmosphere: atmosphere_lit,
+            overlay: scene.sky_overlay,
+            cloud: crate::shaders::CloudVariant::from_provider(scene.sun_optical_depth.as_ref()),
+            sun_path: scene.sun_path.is_some(),
+            wetness: scene.wetness.is_some(),
+            trace_lights,
+            ambient_enabled,
+            soft_sun: soft_sun_enabled,
+            lamp_shadows: shadow_selection.lamps,
+        });
+        if light_entries
+            .iter()
+            .any(|entry| entry.binding >= limits.max_bindings_per_bind_group)
             || atmosphere_lit
                 && limits.max_samplers_per_shader_stage
                     < 3 + u32::from(shadow_enabled) + u32::from(scene.sun_path.is_some())
@@ -300,108 +306,9 @@ impl PreparedSynthetic {
             label: Some("synthetic view and target aux"),
             entries: &view_entries,
         });
-        let mut light_entries = vec![
-            binding::uniform(0, wgpu::ShaderStages::FRAGMENT, DIRECTIONAL_BYTES),
-            binding::storage(
-                1,
-                wgpu::ShaderStages::FRAGMENT,
-                true,
-                size_of::<LocalSource>() as u64,
-            ),
-            binding::storage(
-                2,
-                wgpu::ShaderStages::FRAGMENT,
-                true,
-                size_of::<ClusterHead>() as u64,
-            ),
-            binding::storage(
-                3,
-                wgpu::ShaderStages::FRAGMENT,
-                true,
-                size_of::<u32>() as u64,
-            ),
-            binding::uniform(
-                ENVIRONMENT_BINDING,
-                wgpu::ShaderStages::FRAGMENT,
-                ENVIRONMENT_BYTES,
-            ),
-        ];
-        if matches!(lighting, FrameLighting::Atmosphere(_)) {
-            if scene.sky_overlay {
-                light_entries.extend(
-                    crate::atmosphere::overlay::ChartBindings::for_ground(
-                        cloud.as_ref().is_some_and(|cloud| cloud.band.is_some()),
-                    )
-                    .layout(wgpu::ShaderStages::FRAGMENT),
-                );
-            }
-            for (binding, dimension) in [
-                (4, wgpu::TextureViewDimension::D2Array),
-                (5, wgpu::TextureViewDimension::D2Array),
-                (8, wgpu::TextureViewDimension::Cube),
-                (9, wgpu::TextureViewDimension::D2),
-                (11, wgpu::TextureViewDimension::D2),
-            ] {
-                light_entries.push(binding::texture(
-                    binding,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::TextureSampleType::Float { filterable: true },
-                    dimension,
-                ));
-            }
-            for binding in [6, 10] {
-                light_entries.push(binding::sampler(
-                    binding,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::SamplerBindingType::Filtering,
-                ));
-            }
-            light_entries.push(binding::uniform(
-                7,
-                wgpu::ShaderStages::FRAGMENT,
-                size_of::<crate::records::Atmosphere>() as u64,
-            ));
-        }
-        light_entries.push(binding::uniform(
-            12,
-            wgpu::ShaderStages::FRAGMENT,
-            size_of::<[f32; 4]>() as u64,
-        ));
-        if cloud.is_some() {
-            light_entries.push(binding::texture(
-                13,
-                wgpu::ShaderStages::FRAGMENT,
-                wgpu::TextureSampleType::Float { filterable: true },
-                wgpu::TextureViewDimension::D2,
-            ));
-            light_entries.push(binding::uniform(
-                14,
-                wgpu::ShaderStages::FRAGMENT,
-                if scene
-                    .sun_optical_depth
-                    .as_ref()
-                    .is_some_and(SunOpticalDepth::gpu_written)
-                {
-                    size_of::<crate::atmosphere::GpuSunMapping>() as u64
-                } else {
-                    size_of::<CloudField>() as u64
-                },
-            ));
-        }
-        if cloud.as_ref().is_some_and(|cloud| cloud.band.is_some()) {
-            light_entries.extend(ground_band::GroundBandPrepared::layout(
-                wgpu::ShaderStages::FRAGMENT,
-            ));
-        }
-        if sun_path.is_some() {
-            light_entries.extend(crate::sun_path::SunPathTarget::layouts());
-        }
-        if wetness.is_some() {
-            light_entries.push(crate::wetness::PreparedWetness::forward_layout());
-        }
         let map_light_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("synthetic directional and clustered sources"),
-            entries: &light_entries,
+            entries: &light_entries[..mapped],
         });
         let lamp_shadows = shadow_selection
             .lamps
@@ -416,21 +323,6 @@ impl PreparedSynthetic {
             .screen_radius()
             .map(|radius| super::screen_occlusion::ScreenOcclusion::new(device, radius));
         let light_layout = if traced_forward || ambient_enabled {
-            if trace_lights {
-                light_entries.push(binding::acceleration_structure(
-                    15,
-                    wgpu::ShaderStages::FRAGMENT,
-                ));
-            }
-            if ambient_enabled {
-                light_entries.extend(raytrace::ambient::Ambient::light_entries());
-            }
-            if soft_sun.is_some() {
-                light_entries.extend(raytrace::soft::SoftPipelines::light_entries());
-            }
-            if lamp_shadows.is_some() {
-                light_entries.extend(raytrace::LampShadows::layout_entries());
-            }
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic forward light effects"),
                 entries: &light_entries,
@@ -1254,6 +1146,156 @@ pub(super) fn material_group(
     })
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent optional light resources"
+)]
+struct LightFeatures {
+    atmosphere: bool,
+    overlay: bool,
+    cloud: crate::shaders::CloudVariant,
+    sun_path: bool,
+    wetness: bool,
+    trace_lights: bool,
+    ambient_enabled: bool,
+    soft_sun: bool,
+    lamp_shadows: bool,
+}
+
+// Secondary views use the mapped prefix. Primary views may append traced effects.
+fn light_layout_entries(
+    LightFeatures {
+        atmosphere,
+        overlay,
+        cloud,
+        sun_path,
+        wetness,
+        trace_lights,
+        ambient_enabled,
+        soft_sun,
+        lamp_shadows,
+    }: LightFeatures,
+) -> (Vec<wgpu::BindGroupLayoutEntry>, usize) {
+    use crate::light_group as slots;
+    let mut light_entries = vec![
+        binding::uniform(
+            slots::LIGHT,
+            wgpu::ShaderStages::FRAGMENT,
+            DIRECTIONAL_BYTES,
+        ),
+        binding::storage(
+            slots::LOCAL_LIGHTS,
+            wgpu::ShaderStages::FRAGMENT,
+            true,
+            size_of::<LocalSource>() as u64,
+        ),
+        binding::storage(
+            slots::CLUSTER_HEADS,
+            wgpu::ShaderStages::FRAGMENT,
+            true,
+            size_of::<ClusterHead>() as u64,
+        ),
+        binding::storage(
+            slots::CLUSTER_INDICES,
+            wgpu::ShaderStages::FRAGMENT,
+            true,
+            size_of::<u32>() as u64,
+        ),
+        binding::uniform(
+            slots::ENVIRONMENT_LIGHT,
+            wgpu::ShaderStages::FRAGMENT,
+            ENVIRONMENT_BYTES,
+        ),
+    ];
+    if atmosphere {
+        if overlay {
+            light_entries.extend(
+                crate::atmosphere::overlay::ChartBindings::for_ground(cloud.ground())
+                    .layout(wgpu::ShaderStages::FRAGMENT),
+            );
+        }
+        for (binding, dimension) in [
+            (slots::AERIAL_SCATTER, wgpu::TextureViewDimension::D2Array),
+            (
+                slots::AERIAL_TRANSMITTANCE,
+                wgpu::TextureViewDimension::D2Array,
+            ),
+            (slots::SKY_REFLECTION, wgpu::TextureViewDimension::Cube),
+            (slots::SKY_DFG, wgpu::TextureViewDimension::D2),
+            (slots::SURFACE_TRANSMITTANCE, wgpu::TextureViewDimension::D2),
+        ] {
+            light_entries.push(binding::texture(
+                binding,
+                wgpu::ShaderStages::FRAGMENT,
+                wgpu::TextureSampleType::Float { filterable: true },
+                dimension,
+            ));
+        }
+        for binding in [slots::AERIAL_SAMPLER, slots::SKY_REFLECTION_SAMPLER] {
+            light_entries.push(binding::sampler(
+                binding,
+                wgpu::ShaderStages::FRAGMENT,
+                wgpu::SamplerBindingType::Filtering,
+            ));
+        }
+        light_entries.push(binding::uniform(
+            slots::AERIAL_FRAME,
+            wgpu::ShaderStages::FRAGMENT,
+            size_of::<crate::records::Atmosphere>() as u64,
+        ));
+    }
+    light_entries.push(binding::uniform(
+        slots::SCENE_EXPOSURE,
+        wgpu::ShaderStages::FRAGMENT,
+        size_of::<[f32; 4]>() as u64,
+    ));
+    if cloud.present() {
+        light_entries.push(binding::texture(
+            slots::CLOUD_OPTICAL_DEPTH,
+            wgpu::ShaderStages::FRAGMENT,
+            wgpu::TextureSampleType::Float { filterable: true },
+            wgpu::TextureViewDimension::D2,
+        ));
+        light_entries.push(binding::uniform(
+            slots::CLOUD_FIELD,
+            wgpu::ShaderStages::FRAGMENT,
+            if cloud.gpu() {
+                size_of::<crate::atmosphere::GpuSunMapping>() as u64
+            } else {
+                size_of::<CloudField>() as u64
+            },
+        ));
+    }
+    if cloud.ground() {
+        light_entries.extend(ground_band::GroundBandPrepared::layout(
+            wgpu::ShaderStages::FRAGMENT,
+        ));
+    }
+    if sun_path {
+        light_entries.extend(crate::sun_path::SunPathTarget::layouts());
+    }
+    if wetness {
+        light_entries.push(crate::wetness::PreparedWetness::forward_layout());
+    }
+    let mapped = light_entries.len();
+    if trace_lights {
+        light_entries.push(binding::acceleration_structure(
+            slots::SCENE_STRUCTURE,
+            wgpu::ShaderStages::FRAGMENT,
+        ));
+    }
+    if ambient_enabled {
+        light_entries.extend(raytrace::ambient::Ambient::light_entries());
+    }
+    if soft_sun {
+        light_entries.extend(raytrace::soft::SoftPipelines::light_entries());
+    }
+    if lamp_shadows {
+        light_entries.extend(raytrace::LampShadows::layout_entries());
+    }
+    (light_entries, mapped)
+}
+
 #[cfg(test)]
 mod ambient_occlusion_selection {
     use super::*;
@@ -1288,3 +1330,6 @@ mod ambient_occlusion_selection {
         }
     }
 }
+
+#[cfg(test)]
+mod light_group_binding;

@@ -5,7 +5,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-const BINDING: u32 = 26;
+use crate::light_group::WETNESS_FIELD as BINDING;
 
 /// Prepared field data and the WGSL that interprets it. The shader defines
 /// `wet_material(position, normal, base, roughness, metalness)` and returns

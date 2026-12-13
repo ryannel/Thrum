@@ -105,6 +105,13 @@ macro_rules! layout {
 }
 
 records! {
+    SunPathMapping {
+        window: [f32; 4],
+        sun: [f32; 4],
+        quality: [u32; 4],
+        column_bounds: [f32; 4],
+        outside_column: [f32; 4],
+    }
     ViewRecord {
         view_proj: Matrix,
         previous_view_proj: Matrix,

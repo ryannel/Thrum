@@ -3,9 +3,7 @@ use std::sync::Arc;
 
 use crate::{binding, error::RenderError};
 
-// The forward light group uses 19–21 for traced Sun visibility.
-pub(crate) const TEXTURE_BINDING: u32 = 22;
-pub(crate) const MAPPING_BINDING: u32 = 23;
+use crate::light_group::{GROUND_BAND as TEXTURE_BINDING, GROUND_BAND_MAPPING as MAPPING_BINDING};
 
 /// Mapping of a ground band whose rows are measured from the local surface.
 #[repr(C)]

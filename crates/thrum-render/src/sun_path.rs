@@ -2,10 +2,11 @@
 
 use crate::{abi::AbiError, binding};
 
-const FIELD: u32 = 27;
-const COLUMNS: u32 = 28;
-const SAMPLER: u32 = 29;
-const MAPPING: u32 = 30;
+use crate::light_group::{
+    SUN_PATH_COLUMNS as COLUMNS, SUN_PATH_FIELD as FIELD, SUN_PATH_MAPPING as MAPPING,
+    SUN_PATH_SAMPLER as SAMPLER,
+};
+
 const MAPPING_BYTES: u64 = 80;
 
 pub(crate) const FIELD_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -184,9 +185,10 @@ pub(crate) fn compose(mut scene: String, provider: Option<&str>, shadowed: bool)
 @group(1) @binding({COLUMNS}) var sun_path_columns: texture_2d<f32>;
 @group(1) @binding({SAMPLER}) var sun_path_sampler: sampler;
 struct SunPathSample {{ exit: vec3<f32>, factor: f32, submerged: bool }}
-struct SunPathMapping {{ window: vec4<f32>, sun: vec4<f32>, quality: vec4<u32>, column_bounds: vec4<f32>, outside_column: vec4<f32> }}
+{mapping}
 @group(1) @binding({MAPPING}) var<uniform> sun_path_mapping: SunPathMapping;
 {source}",
+        mapping = crate::shaders::wgsl!("records/sun_path_mapping.wgsl"),
     )
     .expect("writing to a String");
     scene

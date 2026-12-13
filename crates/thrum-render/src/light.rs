@@ -36,7 +36,6 @@ pub(crate) struct EnvironmentLight {
 
 pub(crate) const DIRECTIONAL_BYTES: u64 = size_of::<DirectionalLight>() as u64;
 pub(crate) const ENVIRONMENT_BYTES: u64 = size_of::<EnvironmentLight>() as u64;
-pub(crate) const ENVIRONMENT_BINDING: u32 = 18;
 
 #[cfg(test)]
 mod tests;

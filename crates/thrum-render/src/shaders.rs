@@ -905,7 +905,63 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
             }
         }
     }
+    for variant in light_variants() {
+        sources.push(("Scene", Shader::Scene(variant).source()));
+        sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
+    }
     sources
+}
+
+// Exercise the provider seams without depending on the crates that implement them.
+pub(crate) fn light_variants() -> [SceneVariant; 5] {
+    use crate::atmosphere::overlay::Lighting;
+    const PATH: &str = "fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
+        let uv = point.xz * sun_path_mapping.window.w;
+        let field = textureSampleLevel(sun_path_field, sun_path_sampler, uv, 0, 0.0);
+        let level = textureLoad(sun_path_columns, vec2<i32>(0), 0).x;
+        return SunPathSample(point, field.x, point.y < level);
+    }";
+    const WET: &str = "fn wet_material(p: vec3<f32>, n: vec3<f32>, base: vec3<f32>, roughness: f32, metalness: f32) -> vec4<f32> {
+        return vec4<f32>(base, roughness * textureLoad(wetness_field, vec2<i32>(0), 0).x);
+    }";
+    let base = SceneVariant {
+        lighting: Lighting::Clear,
+        atmosphere: AtmosphereVariant::Shadowed,
+        cloud: CloudVariant::Gpu,
+        wetness: None,
+        sun_path: None,
+        shadows: SunShadows::Enabled,
+        mapped_sun: crate::synthetic::scene_source::MappedSunFilter::WideGather,
+        sun: SunShadowMethod::Maps,
+        traced_lamps: false,
+        soft_sun: false,
+        occlusion: None,
+    };
+    [
+        SceneVariant {
+            lighting: Lighting::Overlay,
+            ..base
+        },
+        SceneVariant {
+            lighting: Lighting::OverlayAndHaze,
+            ..base
+        },
+        SceneVariant {
+            sun_path: Some(PATH),
+            ..base
+        },
+        SceneVariant {
+            wetness: Some(WET),
+            ..base
+        },
+        SceneVariant {
+            lighting: Lighting::OverlayAndHaze,
+            cloud: CloudVariant::GpuGround,
+            wetness: Some(WET),
+            sun_path: Some(PATH),
+            ..base
+        },
+    ]
 }
 
 #[cfg(test)]

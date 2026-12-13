@@ -69,7 +69,7 @@ async fn clear_exposure_follows_falling_sun(gpu: &thrum_test_support::Opened) {
 }
 
 #[test]
-fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
+fn sky_overlay_with_sun_path_and_solar_only_haze() {
     let Some(gpu) = thrum_test_support::open(
         "haze scale",
         Some(wgpu::Backend::Metal),
@@ -97,6 +97,7 @@ fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
         [25_000.0, 0.0, 0.0, 0.0],
     ];
     pollster::block_on(async {
+        combined_lighting(&gpu).await;
         clear_exposure_follows_falling_sun(&gpu).await;
         for night in [false, true] {
             let frame = AtmosphereFrame::new([0.0, -0.2, 0.979_795_9], 70_000.0, [1.0; 3], 40.0, 1)
@@ -153,4 +154,57 @@ fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
             "view-volume scenes keep their own solar in-scatter"
         );
     });
+}
+
+async fn combined_lighting(gpu: &thrum_test_support::Opened) {
+    use thrum_render::{
+        atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
+        sun_path::SunPathProvider,
+        synthetic::SyntheticScene,
+    };
+    // Small receiver using all four provider bindings, including the mapped window.
+    const RECEIVER: &str = "
+fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
+    let uv = point.xz * sun_path_mapping.window.w + vec2<f32>(0.5);
+    let column = textureLoad(sun_path_columns, vec2<i32>(0), 0);
+    let field = textureSampleLevel(sun_path_field, sun_path_sampler, uv, 0, 0.0);
+    return SunPathSample(point, 0.75 + field.x, point.y <= column.x);
+}";
+    let mut scene = SyntheticScene::grid(1).expect("receiver");
+    // Centre the receiver in the fixture camera at 40 m.
+    scene.instances[0].current[3] = [0., 40., 1., 1.];
+    scene.instances[0].previous = scene.instances[0].current;
+    let region = [-100., -100., 100., 100.];
+    let band = GroundBand::new(
+        [2; 3],
+        GroundBandMapping {
+            region,
+            top_m: 80.,
+            border_m: 5.,
+            padding: [0.; 2],
+        },
+        &[[0.4, 0., 1.]; 8],
+    )
+    .expect("ground fog");
+    scene.sun_optical_depth = Some(
+        SunOpticalDepth::new([2; 2], &[0.4; 4], 1500., region, 0.1, 1)
+            .expect("overhead clouds")
+            .with_ground_band(band),
+    );
+    let frame = AtmosphereFrame::new([0., 1., 0.], 4000., [1.; 3], 40., 1).expect("daylight");
+    // The volume supplies near medium instead of the legacy haze multiplier.
+    for air in [frame, frame.with_view_volume_medium(1)] {
+        for mapped in [false, true] {
+            scene.sun_path = mapped.then(|| SunPathProvider::new(RECEIVER, 4, 2));
+            let (mut host, _) =
+                world_light_fixture::prepare_scene(gpu, air, Some(overlay), None, scene.clone())
+                    .await;
+            assert!(
+                !host
+                    .capture_pixels()
+                    .expect("submit combined lighting")
+                    .is_empty()
+            );
+        }
+    }
 }

@@ -1,6 +1,7 @@
 //! The shared light-group schema, with camera-dependent products supplied by
 //! each view and the world's light/environment/exposure resources borrowed.
 
+use crate::light_group as slots;
 pub(in crate::synthetic) type AerialBindings<'a> = (
     [&'a wgpu::TextureView; 2],
     &'a wgpu::Sampler,
@@ -33,23 +34,23 @@ impl LightBindings<'_> {
     ) -> [wgpu::BindGroup; 2] {
         let mut entries = vec![
             wgpu::BindGroupEntry {
-                binding: 0,
+                binding: slots::LIGHT,
                 resource: self.directional.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
-                binding: 1,
+                binding: slots::LOCAL_LIGHTS,
                 resource: self.local.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
-                binding: 2,
+                binding: slots::CLUSTER_HEADS,
                 resource: self.heads.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
-                binding: 3,
+                binding: slots::CLUSTER_INDICES,
                 resource: self.indices.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
-                binding: crate::light::ENVIRONMENT_BINDING,
+                binding: slots::ENVIRONMENT_LIGHT,
                 resource: self.environment_light.as_entire_binding(),
             },
         ];
@@ -60,35 +61,35 @@ impl LightBindings<'_> {
             let (reflection, dfg, reflection_sampler) = atmosphere.reflection_sampled();
             entries.extend([
                 wgpu::BindGroupEntry {
-                    binding: 4,
+                    binding: slots::AERIAL_SCATTER,
                     resource: wgpu::BindingResource::TextureView(views[0]),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 5,
+                    binding: slots::AERIAL_TRANSMITTANCE,
                     resource: wgpu::BindingResource::TextureView(views[1]),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 6,
+                    binding: slots::AERIAL_SAMPLER,
                     resource: wgpu::BindingResource::Sampler(sampler),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 7,
+                    binding: slots::AERIAL_FRAME,
                     resource: uniform.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 8,
+                    binding: slots::SKY_REFLECTION,
                     resource: wgpu::BindingResource::TextureView(reflection),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 9,
+                    binding: slots::SKY_DFG,
                     resource: wgpu::BindingResource::TextureView(dfg),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 10,
+                    binding: slots::SKY_REFLECTION_SAMPLER,
                     resource: wgpu::BindingResource::Sampler(reflection_sampler),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 11,
+                    binding: slots::SURFACE_TRANSMITTANCE,
                     resource: wgpu::BindingResource::TextureView(atmosphere.transmittance_view()),
                 },
             ]);
@@ -96,11 +97,11 @@ impl LightBindings<'_> {
         if let Some(cloud) = self.cloud {
             entries.extend([
                 wgpu::BindGroupEntry {
-                    binding: 13,
+                    binding: slots::CLOUD_OPTICAL_DEPTH,
                     resource: wgpu::BindingResource::TextureView(&cloud.view),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 14,
+                    binding: slots::CLOUD_FIELD,
                     resource: cloud.uniform.as_entire_binding(),
                 },
             ]);
@@ -116,7 +117,7 @@ impl LightBindings<'_> {
         }
         if let Some(structure) = structure {
             entries.push(wgpu::BindGroupEntry {
-                binding: 15,
+                binding: slots::SCENE_STRUCTURE,
                 resource: structure.as_binding(),
             });
         }
@@ -131,7 +132,7 @@ impl LightBindings<'_> {
         }
         std::array::from_fn(|side| {
             entries.push(wgpu::BindGroupEntry {
-                binding: 12,
+                binding: slots::SCENE_EXPOSURE,
                 resource: exposure[side].as_entire_binding(),
             });
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {

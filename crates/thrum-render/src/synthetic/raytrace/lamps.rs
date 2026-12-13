@@ -1,5 +1,6 @@
 use crate::binding;
 use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
+use crate::light_group as slots;
 use crate::records::LampShadowQuality;
 
 pub(in crate::synthetic) struct LampShadows {
@@ -72,22 +73,27 @@ impl LampShadows {
     pub(in crate::synthetic) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
         [
             binding::uniform(
-                16,
+                slots::LAMP_SHADOW_QUALITY,
                 wgpu::ShaderStages::FRAGMENT,
                 size_of::<LampShadowQuality>() as u64,
             ),
-            binding::storage(17, wgpu::ShaderStages::FRAGMENT, false, 4),
+            binding::storage(
+                slots::UNSHADOWED_LAMP_REFERENCES,
+                wgpu::ShaderStages::FRAGMENT,
+                false,
+                4,
+            ),
         ]
     }
 
     pub(in crate::synthetic) fn bindings(&self) -> [wgpu::BindGroupEntry<'_>; 2] {
         [
             wgpu::BindGroupEntry {
-                binding: 16,
+                binding: slots::LAMP_SHADOW_QUALITY,
                 resource: self.quality.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
-                binding: 17,
+                binding: slots::UNSHADOWED_LAMP_REFERENCES,
                 resource: self.unshadowed.as_entire_binding(),
             },
         ]

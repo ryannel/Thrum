@@ -52,6 +52,13 @@ impl SceneContribution for Borrow {
                 target.size(),
             );
         }
+        if let Some(path) = surface.sun_path {
+            surface.queue.write_buffer(
+                &path.mapping,
+                0,
+                bytemuck::bytes_of(&[0.0_f32, 0., 0., 0.005]),
+            );
+        }
         *self.products.lock().expect("observer") = surface.environment_products();
         Ok(())
     }
@@ -82,8 +89,27 @@ pub(super) async fn prepare_host(
     crate::support::Host,
     Arc<Mutex<Option<EnvironmentProducts>>>,
 ) {
+    prepare_scene(
+        opened,
+        frame,
+        overlay,
+        surface,
+        SyntheticScene::grid(1).expect("scene"),
+    )
+    .await
+}
+
+pub(super) async fn prepare_scene(
+    opened: &thrum_test_support::Opened,
+    frame: AtmosphereFrame,
+    overlay: Option<Overlay>,
+    surface: Option<SurfaceProfile>,
+    mut scene: SyntheticScene,
+) -> (
+    crate::support::Host,
+    Arc<Mutex<Option<EnvironmentProducts>>>,
+) {
     let caps = DeviceCapabilities::capture(&opened.gpu.adapter, &opened.device, 1);
-    let mut scene = SyntheticScene::grid(1).expect("scene");
     scene.sky_overlay = overlay.is_some();
     scene.view = SyntheticView::perspective(
         [0.0, 40.0, 0.0],
