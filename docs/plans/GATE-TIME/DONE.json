@@ -1576,7 +1576,7 @@
     {
       "id": "WP36",
       "name": "A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "PLATFORM-RUNTIME-MAC:WP9"
       ],
