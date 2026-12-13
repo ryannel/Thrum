@@ -351,6 +351,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Antigravity permissions:** skip-permissions
 - **Claude permissions:** bypassPermissions
 - **Pre-queue check:** cargo fmt --all --check
+- **Antigravity builder:** claude-opus-5-5 medium
 
 ## Native motion qualification
 
