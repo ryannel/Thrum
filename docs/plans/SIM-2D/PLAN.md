@@ -16,7 +16,7 @@ its code was thrown away on purpose, so build from the design.
 - Assumption: bodies are circles. Boxes and capsules are shapes a game can ask about, and no rigid-body physics (stacking, joints, spinning) is built.
 - Assumption: a world is finite. Positions keep millimetre resolution within 16 km of the origin at one unit per metre, queries are refused beyond 16,777,216 units, and an endless map is not built.
 - Assumption: devices agree for one build of one rule set. A recording made on one engine version is not promised to replay on a later one.
-- Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. No rule package uses one today.
+- Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. A rule package's tests are held to this too, as they are to the older refusals. No rule code uses one today; one test in `thrum-npc` counts with an atomic, and WP4 changes its counter.
 
 ## WP1 A crowd of 10,000, stepped from one recorded trace, holds the same state tick for tick on the Mac, in Chrome and on the iPhone simulator
 
@@ -58,7 +58,17 @@ Stop rules, for every work package:
 
 ## WP4 The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call
 
+Criteria: WP4.1–WP4.2 in the done-when file.
+
 [The design](DESIGN.md#the-profile-holds-the-base-crate-and-refuses-process-local-state-wp4) lists what is
-refused. The guard is `scripts/sim2d_profile.py`, its configuration and controls are under
-`.config/sim2d-profile/`, and `sync` copies the configuration to each rule package. Leave
-`tools/thrum-cli/support/portable-profile.toml` alone: `GAME-SDK` WP46 copies it after you.
+refused, which of the guard's checks `thrum-sim2d` takes, and the four things exempt there with the reason for
+each. The guard is `scripts/sim2d_profile.py`, its configuration and controls are under
+`.config/sim2d-profile/`, and `sync` copies the configuration to each rule package. Its manifest and source
+checks run before Clippy and refuse a build script and an `env!`, so the exemption has to reach that step.
+
+- Keep `thrum_sim2d::SIMULATION_BUILD` and the build script that feeds it. `crates/thrum` folds it into a
+  match's simulation identity, so removing it to pass the guard breaks multiplayer for `SESSION` and `GAME-SDK`.
+- `crates/thrum-npc/tests/world.rs` is `NPC`'s file. Change only how its edge source counts and where
+  `tests/edges.rs` reads the count, keep what the test asserts, and touch no rule code there.
+- `scripts/repo_check.py` calls the guard's manifest and source checks too.
+- Leave `tools/thrum-cli/support/portable-profile.toml` alone: `GAME-SDK` WP46 copies it after you.

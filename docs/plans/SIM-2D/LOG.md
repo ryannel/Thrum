@@ -226,3 +226,8 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   profile. Not planned here: C1b-1 (the keyed random function returns the same draw for different keys), which
   is this module's and moves every recorded digest; it is in the track's second round for this module's planner.
   One assumption added.
+- 2026-12-13 Revised WP4 after [the design review](../../../.orchestrate/evidence/SIM-2D/design-review.md) asked for changes with one Must Fix.
+  The design now says which guard checks `thrum-sim2d` takes: the Clippy lints in all six builds, and every
+  manifest and source check except its build identity and its test allocator, four named things recorded in the
+  registry. Tests are held to the new refusals, so the builder changes one counter in a `thrum-npc` test. WP4.1
+  and WP4.2 are rewritten to these claims. [What changed for each finding](../../../.orchestrate/evidence/SIM-2D/design-revision-2026-12-13.md).

@@ -323,7 +323,7 @@ traces only. Once retained, a trace's digests are an exact comparison owned by t
 | The reference crowd (rule package `crowd-2d`), its traces and retained digests; its runners for the three targets and the input-route test in a package beside it, `crowd-2d-run`, which is not a rule package and also depends on `thrum-network` for the wire's codec | `examples/crowd-2d` (this module) | Game content |
 | The tick, committed state, undo, pages, input admission | `thrum-core`, as G1 and G2S left it | Authority |
 
-The queries sit beside `thrum-core`, not in it: they are scene queries (P3), not world state (WP1), and a game
+The queries sit beside `thrum-core`, not in it: they are scene queries (P3), not world state (W1), and a game
 with no 2D crowd should not compile them.
 
 **A tick, walked.** (1) The game admits the tick's input frames; a rule that reads their axes gets converted
@@ -448,25 +448,59 @@ Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#
 **The base crate.** The profile guard checks each package the registry marks as a rule package. `thrum-sim2d`
 is the crate every rule package is built on, and the guard allows it as a dependency without checking it. An
 `f32::sqrt`, a `HashMap` iteration or a clock read added there would pass `./dev check`, and `thrum-npc`,
-`thrum-nav`, `thrum-sim3d` and every game's rules would inherit it. Its source is clean today. From WP4 the
-guard checks `thrum-sim2d` as it checks a rule package, on the same targets and profiles; how the registry
-marks it is the builder's. `thrum-core` is not added: it holds the clocks, threads and float code the engine
-needs outside rules, and rules reach only its `profile` module.
+`thrum-nav`, `thrum-sim3d` and every game's rules would inherit it. From WP4 the guard holds `thrum-sim2d` to
+the profile, with one exemption. `thrum-core` is not added: it holds the clocks, threads and float code the
+engine needs outside rules, and rules reach only its `profile` module.
+
+The guard checks a rule package in two steps, and the base crate takes both:
+
+- **The profile's Clippy lints,** with the refusals below, on every target of the crate, tests included, in the
+  six builds a rule package is checked in: the Mac, Wasm and the iPhone simulator, each in the development and
+  release profiles. Nothing is exempt from this step. The crate as merged on 13 December passes it in all six
+  builds, tried while planning with the lints the guard forces and the profile's configuration; a cold run
+  took about three minutes, most of it the graphics library `thrum-test-support` brings in.
+- **The manifest and source checks** that come first, each as a rule package takes it: the crate carries the
+  profile's configuration; it suppresses no lint; it holds no `env!`, `option_env!`, `include!` or `#[path]`;
+  it has no build script and no features and is not a proc macro; and it depends on nothing outside the
+  profile's allow-list. The exemption below is the only difference.
+
+**What is exempt is the crate's build identity and its allocation count,** four named things:
+
+| Exempt in `thrum-sim2d` | Why |
+|---|---|
+| The build script, which fingerprints the crate's own source through `thrum_build_id::emit` | A match's simulation identity folds `thrum_sim2d::SIMULATION_BUILD` in beside `thrum-core`'s and `thrum-network`'s (`crates/thrum/src/game/multiplayer/identity.rs`). That identity is how [one build of one rule set](#interfaces) is held for `SESSION` and `GAME-SDK`: without it, two builds with different queries could join one match. The value is fixed when the crate is compiled, so it is the same in every process of one build and cannot make two peers of that build disagree |
+| The one `env!("THRUM_SIMULATION_BUILD")`, which reads what the script wrote | The same |
+| The build dependency on `thrum-build-id` | The same |
+| The dev dependency on `thrum-test-support` | WP2's allocation count needs a counting allocator, which cannot be written inside the profile: it takes unsafe code and an atomic. It is in the test build only, never in a match |
+
+The exemption covers these four things and not their kinds. A second `env!`, another dependency, or any of them
+in a rule package is refused as before. `thrum-sim2d`'s entry in `.config/architecture.toml` marks it as the
+crate the profile is built on and records the exemption with its reason, and the guard takes the exemption from
+that entry and from nowhere else. How the entry spells it is the builder's.
 
 **Process-local state.** The profile refuses clocks, files, float arithmetic and hash containers. It does not
 refuse state that outlives a call and differs between two processes, which D1 (the same result from the same
 admitted input on every device) cannot survive: a rule that numbers things from a `static` counter gives a
 host that has run for minutes and a player who joins late different answers. From WP4 the profile's Clippy
-configuration also refuses, anywhere in a rule package:
+configuration also refuses, in a rule package and in `thrum-sim2d`:
 
 - `std::hash::RandomState` and `BuildHasher::hash_one`, whose values are random for each process;
 - the atomic types, `Mutex`, `RwLock`, `OnceLock`, `LazyLock`, `Once` and `Condvar`;
 - `thread_local!`;
 - unsafe code, which is also what a `static mut` needs to be read or written.
 
-They are refused by type and by macro, not only inside a `static`, because that is what the lint can see and a
-rule has no use for them: rule code runs on one thread from its inputs. No rule package uses any of them on
-13 December. The guard's controls gain one refused fixture for each line above.
+They are refused by type and by macro, wherever they are written and not only inside a `static`, because that
+is what the lint can see and a rule has no use for them: rule code runs on one thread from its inputs. The
+guard's controls gain the eight refused fixtures WP4.2 names. One of them holds an atomic in a local variable,
+which a guard that looked only at `static` items would pass.
+
+**Tests are held to the same refusals,** as they are to the older ones: a package has one configuration, and
+the guard lints every target with it, as the rule author's guide says. On 13 December no rule code in
+any registered rule package or in `thrum-sim2d` uses a refused construct. One test does: `thrum-npc`'s
+counting edge source (`crates/thrum-npc/tests/world.rs`) holds an `AtomicU64`. The WP4 builder changes that
+counter to a type the profile allows, and the test keeps its assertion that the source is asked once for each
+body solved. `EdgeSource` requires `Sync`, so a `Cell` does not fit; a channel's sender is `Sync` and is not
+refused, which was tried while planning. No rule code in `thrum-npc` changes, and no claim of `NPC`'s.
 
 The same configuration ships to game makers as the SDK tool's portable profile.
 [`GAME-SDK` WP46](../GAME-SDK/PLAN.md) follows this work package: it copies the configuration, holds the two
