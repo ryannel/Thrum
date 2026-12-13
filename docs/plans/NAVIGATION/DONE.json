@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.1-recheck.log, .orchestrate/evidence/NAVIGATION/WP8/review-fixes.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -770,8 +770,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.2-recheck.log, .orchestrate/evidence/NAVIGATION/WP8/mutation-sweep.log, .orchestrate/evidence/NAVIGATION/WP8/review-fixes.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -800,8 +800,8 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.3-recheck.log, .orchestrate/evidence/NAVIGATION/WP8/review-fixes.md, .orchestrate/evidence/NAVIGATION/WP8/retain-vectors.json, .orchestrate/evidence/NAVIGATION/WP8/retain-route-trek.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -830,8 +830,8 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.4-recheck.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -860,8 +860,8 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.5-recheck.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
