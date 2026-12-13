@@ -2772,8 +2772,8 @@
         },
         {
           "id": "WP52.4",
-          "statement": "The default delivers the improved sky within WP47\u2019s production cost. More expensive improvements remain selectable.",
-          "ask": "Does the capture-off WP47.1 comparison in the 2 m release window at 67%, stride two and local light cache show the default preserves WP47\u2019s savings? Check matched off/on/off whole-frame GPU means over complete cycles, frame medians, load and effective settings against WP47 and the unchanged integrated arm, repeating ambiguous differences. Are the 1.00 ms cloud and 8.33 ms frame tripwires recorded, and any costlier gain separately timed and selectable without cutting another effect?",
+          "statement": "The default preserves WP47\u2019s production savings without adding GPU cost in the views that exercise the sunset contour, shaded interior and daylight wisp corrections. Costlier gains remain selectable.",
+          "ask": "Does WP52.1 show where each correction runs in the timed frames? Check WP47.1\u2019s noon comparison against its production record and a matched replay of the affected descent or walk ticks for work noon misses. In each capture-off Metal release view (67%, stride two, local light cache, 2 m at noon), does the default hold cost against the same warmed integrated build with only the correction disabled? Compare clouds-off/on/off whole-frame GPU means over complete cycles and frame medians per view, matching load, effective settings, camera, weather and Sun. Repeat ambiguous differences. Are the 1.00 ms cloud and 8.33 ms frame tripwires recorded and costlier gains separately timed and selectable without cutting another effect?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

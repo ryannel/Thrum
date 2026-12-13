@@ -1855,8 +1855,14 @@ coverage and the valley route fixed across arms.
 
 **Cost.** Prefer reusing existing samples. Account for extra reads per occupied step times
 occupied steps and fresh rays, any changes to refresh work and cache bytes, before choosing a
-path. Compare the integrated build with the change disabled and enabled in the same warmed
-run, alongside WP47’s production record. Separate intervening costs from the change. Keep the
+path. Retain WP47.1’s noon comparison against its production record. For the sunset contour,
+shaded interior and daylight wisp, use WP52.1’s diagnosis to show which timed frames execute
+the correction on the affected cloud samples. Noon can cover shared work. Where it misses a
+correction, time the affected stretch of the low-Sun descent or daylight walk separately.
+
+In each view compare clouds on with the correction disabled and enabled on the same warmed
+integrated build under matched load. Replay the same camera, weather and Sun ticks in both arms
+and retain the clouds-off flanks for cloud cost. Judge each view separately. Keep the
 default within WP47’s cost and retain any more expensive gain as a selectable cloud quality
 setting. Preserve the default’s other cues, output scale and cadence. WP29 still owns the
 frame limit.
