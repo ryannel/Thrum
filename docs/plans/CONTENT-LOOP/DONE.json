@@ -641,6 +641,14 @@
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/README.md",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "An SDK caller parses one documented versioned JSON result from thrum-cook cook --json. Test the real command against a fresh successful cook, unchanged success, a good edit alongside a broken asset, and the same broken input again with no publication. Check success, success, partial and failed respectively, exit zero only for success, failure names and reasons, and the new generation and manifest hash against the reopened store or null when unchanged. The partial manifest contains the edit and retains the broken asset\u2019s last good product. A profile refusal alone stays successful and is reported separately.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cook_json_result/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,
@@ -676,6 +684,94 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP20",
+      "name": "Cook custom glTF attributes and paired cutout and linear textures",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "GAME-SDK:WP46",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8"
+      ],
+      "quality_bar": "Valid extra data leaves ordinary geometry intact. Each texture decodes as it does when cooked alone.",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "Cook a GLB and an external-buffer glTF with _WIND and another valid custom attribute through discovery and import. With neither selected, compare reopened geometry and UVs to the stripped controls. An invalid WIND semantic and an out-of-bounds accessor still fail without replacing good geometry.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/custom_semantic/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "Cook sword.cutout.png and sword.linear.png together in both creation orders. Reopen sword.cutout and sword.linear and compare each profile\u2019s colour space and mips with separate cooks including half-alpha coverage. Edit one and verify only its product changes. Add and remove a sibling incrementally and compare names and hashes to clean builds, including the original singleton name. Two sources for one role still fail naming both paths.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/texture_siblings/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP21",
+      "name": "Read authored wind weights from cooked meshes",
+      "status": "not_started",
+      "depends_on": [
+        "VEGETATION:WP6"
+      ],
+      "quality_bar": "Every decoded corner carries its own bend and tip independently of shared UVs.",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "Opt into _WIND on full and reduced meshes with multiple primitives and a reflected nonuniform node. Compare decoded bend and tip by triangle corner through portable and meshlet indices on mapped and fetched products, including coincident vertices differing only in weights. Legacy meshes reopen without the stream. Changing selection, external weight bytes or method version invalidates the action.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/vertex_wind_roundtrip/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP21.2",
+          "statement": "Missing _WIND on the second primitive, wrong type, width or count, NaN and weights below zero or above one each identify source, primitive and attribute and preserve the last good mesh. Mapped and fetched readers reject truncated, nonfinite and out-of-range streams with otherwise valid hashes.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/vertex_wind_invalid/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP22",
+      "name": "Read signed tangents and linear normal maps from cooked content",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The decoded frame preserves the authored UV0 bake, including handedness on reflected geometry.",
+      "items": [
+        {
+          "id": "WP22.1",
+          "statement": "Cook full and reduced meshes with tangents alone and with wind. Through mapped and fetched portable and meshlet indices compare per-corner N, T, sign and reconstructed increasing-V direction to the authored frame on ordinary and mirrored charts under positive and reflected nonuniform nodes. Include corners differing only in sign, simultaneous wind splits, a separate mipmapped linear RGB normal with positive green, and a legacy mesh without either stream. Selection, external tangent bytes and method version each affect the action key.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/signed_basis_roundtrip/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP22.2",
+          "statement": "On a multi-primitive mesh refuse missing TANGENT, NORMAL or TEXCOORD_0, wrong tangent type, width or count, nonfinite data, zero or parallel frames, invalid sign, collapsed UVs and singular nodes with source, primitive and offending input. Preserve the prior mesh. Both readers reject truncated streams, invalid signs and nonfinite frames with otherwise valid hashes.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/signed_basis_invalid/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     },
     {
       "id": "WP14",

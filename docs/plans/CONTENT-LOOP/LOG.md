@@ -335,3 +335,10 @@
   using a scratch store. Action keys use the locked library versions, container format and kind
   version. On the Mac, the CLI and all 11 kind goldens passed, and a pre-WP12 store recooked once
   before reusing its new actions. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP12/README.md)
+
+- 2026-12-13 External valley report at `dac9f35f4`. “Plan the fixes ahead of other unstarted feature work, behind round one.”
+  “A Khronos-valid, application-specific vertex attribute (a leading underscore, `_WIND`) made the glTF import reject the whole mesh as an invalid semantic.”
+  “`sword.cutout.png` and `sword.linear.png` collided on one logical name.” WP20 follows the review repairs.
+  After VEGETATION WP6, WP21 supplies wind for WP7 and WP22 supplies signed tangents and normals for WP8.
+- 2026-12-13 “Check that WP12's items cover a partial publish, with a machine-readable result that tells full success from a partial publish, because the valley's SDK automation will read it.”
+  WP12.1 covers the exit and good product. Added only WP12.3 for the missing structured result.

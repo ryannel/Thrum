@@ -6,8 +6,8 @@ without a stall. [Design](DESIGN.md) · [done-when file](DONE.json), which owns 
 
 Work packages run in the order below.
 
-The streaming work below follows both review fixes. Give the valley's first external ground and capture
-delivery (V01–V03) priority in scheduling. There is no SDK build prerequisite. Use the
+After the two review fixes, WP20 waits for the rest of track 12 round one. WP21 and WP22 follow the V07 trial before streaming. Give the valley's first external ground and capture
+delivery (V01–V03) priority in scheduling. Streaming itself needs no SDK build. Use the
 [streaming design](DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10) and engine fixtures throughout.
 WP10 stays last because NAVIGATION WP5 and SPLIT-SCREEN need the complete fast route.
 
@@ -66,8 +66,8 @@ Read [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselin
 
 ## WP12 A cook that fails says so, and a changed cooker never serves an old product
 
-[The design](DESIGN.md#a-failed-cook-fails-and-a-cached-product-is-keyed-by-what-made-it-wp12) gives both
-parts. The callers of `thrum-cook cook` are under `scripts/`; the review names `apple_presentation.py`,
+[The design](DESIGN.md#a-failed-cook-fails-and-a-cached-product-is-keyed-by-what-made-it-wp12) covers the exit, JSON result and cache identity.
+Document the JSON contract with example success and partial results. The callers of `thrum-cook cook` are under `scripts/`; the review names `apple_presentation.py`,
 `game_ui.py`, `game_sdk_proof.py`, `ray_tracing_proof.py`, `apple_governor_proof.py`, `game_ui_status.py` and
 `capture_mesh_rows.py`. If a product kind does not cook to the same bytes twice on this Mac, end `BLOCKED`
 naming the kind: the golden test cannot hold it, and the plan changes.
@@ -81,6 +81,18 @@ the reserved bytes the exit scene reports on the Mac's default profile before an
 reservation paragraph of `docs/COOKED-MESH-ROWS.md` with the rule. The showcase game in `thrum-games` calls the
 same `CookedRows` constructors, so keep their signatures unless the design cannot be met with them; if they
 must change, say so in the log for the lead.
+
+## WP20 Cook custom glTF attributes and paired cutout and linear textures
+
+Use small generated fixtures. The private river-bend source and v07 folders are optional local smoke inputs only. Never commit their art or products or use them for qualification.
+
+## WP21 Read authored wind weights from cooked meshes
+
+Read the VEGETATION WP6 trial before fixing the representation. Return any conflict to planning. Give the lead the validated wind example for VEGETATION WP7.
+
+## WP22 Read signed tangents and linear normal maps from cooked content
+
+Give the lead the combined example for VEGETATION WP8 and COOKED-DRAW. Keep lighting, pose transport and SDK syntax with their consumers.
 
 ## WP14 A cooked world can be loaded in parts across authoring boundaries
 

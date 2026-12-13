@@ -861,6 +861,15 @@ exits nonzero when any asset failed, after printing every failure as now. An ass
 profile does not take it is not a failure. There is no flag to allow failures: the watch and serve loops,
 which must go on, do not use this command. This is an assumption in [the plan](PLAN.md).
 
+**Automation.** For a completed cycle, `thrum-cook cook <source> <store> --json` writes one JSON
+object to stdout, with diagnostics on stderr. Document schema version 1. Derive `status` and exit
+from the same CookReport. No failed assets means `success` even on a cache hit or profile refusal.
+With failures, a new publication means `partial`, otherwise `failed`. Both exit nonzero. Include
+`failed` (asset and reason), `refused` (asset, profile and reason) and `published` (new generation
+and manifest hash, or null). An existing HEAD may contain last-good bytes. Never infer this cycle's
+outcome from its presence. A command error without a report exits nonzero and callers must treat
+a missing result as failure. Preserve default text output.
+
 **The action key.** A cached action is reused when its key matches, and a hit is never checked again. The key
 holds a hand-bumped cooker version, a hand-typed string of five encoder versions copied from the manifest,
 and three constants added case by case. A cooker change that nobody remembers to version keeps serving old
@@ -930,3 +939,51 @@ thousands of vertices in one save, which a restart or a declared capacity alread
 portable profile; and through the proving-ground game's own path with no capacity declared, with the existing
 row tests, the pixel equality of an edited and a fresh scene among them, passing unchanged. No budget is set on
 frame time. The builder records the reserved bytes the exit scene reports before and after.
+
+## Custom attributes and texture names (WP20)
+
+A creator can cook the supplied mesh before deciding which attributes a material needs.
+Use the same validating glTF parser for external buffer discovery and mesh import. The locked
+glTF 1.4.1 parser gates underscore semantics behind its extras feature. Enable that support and
+ignore unselected application attributes after structural validation. Keep rejection of malformed
+standard semantics and invalid references. No wind-specific rewrite of source JSON is needed.
+
+The cooker currently strips both texture tags before grouping sources. Resolve texture roles
+within each relative stem before the duplicate check. When cutout and linear coexist, retain
+both tags in their logical names (`sword.cutout`, `sword.linear`). A plain sibling keeps the bare
+stem. Preserve the old bare name for a lone tagged texture so existing stores and bindings work.
+Adding or removing the other role can therefore rename a product. Document the transition and
+publish withdrawals and additions in one manifest. Recompute the group from the source set on
+edits, independent of discovery order or store history. Reject duplicate final names including
+two encodings of the same role. Keep recipe selection independent of the resolved name. Include
+cutout coverage and linear encoding in action identity even for identical source bytes. This
+costs one grouping pass at cook time and no additional runtime lookup.
+
+## Optional mesh attributes for V07 (WP21 and WP22)
+
+Follow [VEGETATION's provider request](../VEGETATION/DESIGN.md#deliveries-requested-from-other-owners)
+and reconcile the WP6 trial before committing to a layout. Offer additive, independent per-mesh
+cook selections for wind and signed tangents. Keep old constructors, defaults and products usable.
+Validate every participating triangle primitive on each supplied detail mesh before publication.
+Refuse missing or malformed requested data with source, primitive and attribute. Keep the last
+good product. Include selections, source and buffer hashes and method version in WP12's action key.
+
+Carry selected values in the weld key and apply the geometry remap to them through vertex fetch
+optimization, portable indices and meshlet reorder. Otherwise two coincident corners can silently
+inherit each other's motion or lighting. Store once per mesh with its geometry under the same
+content address. Budget 8 bytes per vertex for wind and 16 for tangents before packing, zero
+stream bytes when absent. Check lengths against vertex count, types, finiteness and decoded
+ranges on write and on mapped and fetched open before exposing immutable views. No per-instance
+copy or frame work. Use small generated meshes and in-memory fetched bytes in CPU regression tests.
+
+- WP21 reads `_WIND` FLOAT VEC2 as bend and tip in [0,1]. Preserve both scalars through node
+  flattening, independent of colour, UV and transform. VEGETATION owns roots, attachment continuity,
+  mask selection and motion.
+- WP22 reads signed MikkTSpace FLOAT VEC4 `TANGENT` baked against final triangles, NORMAL and
+  TEXCOORD_0. Preserve chart splits and reject singular transforms, collapsed UV triangles,
+  nonfinite, zero or parallel frames and signs outside {−1,+1}. For node linear part A, normalize
+  inverse-transpose N, project A T.xyz off that normal and normalize. Multiply T.w by sign(det A)
+  once alongside winding repair. With B = sign × cross(N,T), mirroring U reverses T and sign
+  together and preserves B. Deliver separate linear RGB mipmapped normal textures through the
+  existing profile recipes and leases, with red along T, green toward increasing V and blue outward.
+  Leave material evaluation and deformation to the consumers. Preserve projected rock detail.
