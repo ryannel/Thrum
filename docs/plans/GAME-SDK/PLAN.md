@@ -8,8 +8,9 @@
 - Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting remain the owner's decisions, and the checkout keeps its `cargo play` alias until WP10.
 - Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, pads run on Mac and Chrome while phones use touch, and WP19 is the owner's hardware sitting for pad feel and sound.
 - Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8.
+- Assumption: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages.
 
-## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window: done
+## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate: done
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
@@ -21,7 +22,7 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does: done
+## WP2 A crowd of 10,000 written on the SDK steps identically on the Mac, in Chrome and on the iPhone simulator: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
@@ -41,7 +42,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 
-## WP23 A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout: done
+## WP23 A game in its own repository installs one tool and runs from a template on the Mac and in Chrome: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
 
@@ -65,7 +66,7 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
 
-## WP24 `thrum` is ready to publish: a game names it by one line with a version and features, and it builds from its packaged crates with nothing patched: done
+## WP24 `thrum` is ready to publish and builds from its packaged crates with nothing patched: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP24-review.md)
 
@@ -105,9 +106,14 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP18-review.md)
 
-## WP45 A second `thrum run` of an unchanged game starts without compiling anything again
+## WP45 A second `thrum run` of an unchanged game starts without compiling anything again: done
+[Record](RECORD.json)
 
-Blocks PLATFORM-RUNTIME-MAC WP9, whose [handoff](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md) has the measurement. [Design](DESIGN.md#a-repeat-run-builds-on-the-last-one-wp45). `scripts/sdk_repeat_run.py` builds real games, so it stays out of `./dev check`; it needs no window if it stops each `thrum run` when its game build ends.
+## WP46 `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does
+
+Copy `SIM-2D` WP4's profile; do not write a second list. Refusals by syntax are plain unit tests, and those a
+lint makes share one prepared build.
+[Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 

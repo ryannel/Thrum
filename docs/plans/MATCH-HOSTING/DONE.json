@@ -255,6 +255,32 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP8",
+      "name": "The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac",
+      "status": "not_started",
+      "quality_bar": "As steady as a service's integration tests in a well-kept suite: they wait for what the service reports, and no assertion depends on how fast the machine started a process.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "The fifteen `launcher::` and `bounds::` cases of `thrum-matches` run in the merge tier: none is ignored, the `thrum-matches it` line is gone from `.config/long-tests.txt`, and the device-case inventory lists them as `workspace` cases. Each waits for what the service or a host reports (a line it prints, a socket that answers, an exit) until the test runner would stop it, and the fixture holds no shorter limit of its own. No case asserts that a report arrived inside a wall-clock window, except where the window is the behaviour under test and the service's manual clock drives it. Each case asserts what it asserted before. Guard: the cases, run in `./dev check`.",
+          "check": "sh -c \"rustup run stable cargo nextest run --locked --offline -p thrum-matches --test it --no-tests=fail -E 'test(/^(launcher|bounds)::/)' && ! git grep -q 'long: ./dev long-tests (thrum-matches' -- crates examples\"",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "On this Mac, with more runnable work than processors, the fifteen cases pass in five runs in a row of the merge check's runner, and in one quiet control; two runs started side by side both pass. The record gives each run's measured load and its slowest case. Record: the logs of the seven runs, in the evidence folder.",
+          "ask": "Do the five loaded logs show all fifteen cases passing with the load above the processor count, and both side-by-side runs passing? Read `launcher.rs`, `bounds.rs` and the fixture's wait: is any assertion still decided by how fast this Mac started a child process, or by a port a case chose? Was any assertion dropped or weakened to pass?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP3",
       "name": "A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link",
       "status": "not_started",

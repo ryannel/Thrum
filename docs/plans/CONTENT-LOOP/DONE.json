@@ -615,6 +615,36 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP12",
+      "name": "A cook that fails says so, and a changed cooker never serves an old product",
+      "status": "not_started",
+      "quality_bar": "As trustworthy as a build system's action cache, such as Bazel's: the key is everything that decides the output, a failed action is a failed build, and a stale hit cannot happen by forgetting.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "`thrum-cook cook` exits nonzero when any asset fails to cook, after printing each failure as it does now, and exits 0 when every asset cooked or was refused only for the profile. A test cooks a folder with one good asset and one that cannot be decoded and sees the nonzero exit, the failure's line and the good product published; the same folder without the bad asset exits 0. Every script under `scripts/` that runs the `cook` subcommand stops on its nonzero exit, or says beside the call why it goes on. Guard: tests in `thrum-cook` whose names contain `cook_exit`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cook_exit/)'",
+          "ask": "Read each caller of `thrum-cook cook` under `scripts/`: can any of them record a proof, or draw from a reused store, after a cook that reported a failed asset?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "A cached product is reused only when the cooker that made it would write the same bytes. The action key holds the resolved version of each library the design lists, read from the lockfile when the cooker is built and typed nowhere by hand; `thrum-asset`'s container format; and a version for the product's kind. Tests show the key changes when a listed library's resolved version changes, when the container format changes and when that kind's version changes, that a change to one kind's version leaves another kind's key alone, and that the key is otherwise the same from run to run. One golden test for each product kind (mesh, texture, volume, sprite sheet, font, sound, music, skeleton, skin, animation clip and locomotion set) cooks a small fixture and compares the product's content hash with a pinned value. A store written before this work is cooked again and not read. Guard: tests in `thrum-cook` whose names contain `cooker_identity`, run in `./dev check`; each cooks the smallest fixture of its kind.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cooker_identity/)'",
+          "ask": "Is any part of the key still a hand-typed copy of a version the lockfile also states? Pick two product kinds: would a change to what the cooker writes for each fail its golden test until that kind's version and pin move together? Does each golden test take about a second or less, on the smallest fixture that shows its kind?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "Two fast-moving players stream terrain and scenery within one residency budget",
       "status": "not_started",

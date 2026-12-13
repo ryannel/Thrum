@@ -21,6 +21,7 @@ Read [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselin
 - Assumption: G5 closes with CAS garbage collection, layered EAC volumes and parameter files as a product kind still parked, and with any iPhone volume encoding owed; the ledger names each.
 - Assumption: G5 closes with watcher publications as presentation-only previews, which the G5 decision put in force as the reading of C05. A save the cooker can tell is bad keeps the last good content, but an incomplete save that still validates (a changed glTF saved before its buffer) is shown until the save finishes, then replaced by the intended content. Refusing it needs source admission (T1), which also brings build provenance and is not built here.
 - Assumption: when the running game cannot take one product of a save (a mesh too large for the entity arena, a volume the device cannot hold), nothing from that save or a later one appears until it is fixed, and the reason is named. The other choice shows the rest of the save and holds back only that product.
+- Assumption: `thrum-cook cook` exits nonzero when any asset fails, with no flag to allow failures. A script that means to go on after a failed asset says so at its call.
 
 ## WP1 A second engine module reads cooked volumes and textures in its own passes and follows edits to them, on Mac and in Chrome: done
 
@@ -74,6 +75,14 @@ Generic fixture content is sufficient to prove the binding before SHOWCASE resum
 ## WP11 A cooked placement can bind a shared rock detail normal map
 
 Deliver the [placement binding](DESIGN.md#placement-detail-normals-wp11) to COOKED-DRAW WP2 before the forest walk. Racer streaming in WP10 follows the forest.
+
+## WP12 A cook that fails says so, and a changed cooker never serves an old product
+
+[The design](DESIGN.md#a-failed-cook-fails-and-a-cached-product-is-keyed-by-what-made-it-wp12) gives both
+parts. The callers of `thrum-cook cook` are under `scripts/`; the review names `apple_presentation.py`,
+`game_ui.py`, `game_sdk_proof.py`, `ray_tracing_proof.py`, `apple_governor_proof.py`, `game_ui_status.py` and
+`capture_mesh_rows.py`. If a product kind does not cook to the same bytes twice on this Mac, end `BLOCKED`
+naming the kind: the golden test cannot hold it, and the plan changes.
 
 ## WP10 Two fast-moving players stream terrain and scenery within one residency budget
 

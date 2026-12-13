@@ -7,53 +7,56 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## Open for the user
 
 - Assumption: a release point is the V1 exit's closing record or anything published. Every tier runs on one commit there. SHOWCASE's next replan adds the long tests to its closing work package.
-- Assumption: macOS keeps checking each new binary. The owner decides any change to the builders' Developer Tools permissions.
-- Assumption: the targeted merge rule covers script suites. A merge runs the suites that read its changed inputs. Main runs them all each hour.
-- Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. A reader nobody declared is caught by the whole run on main.
+- Assumption: macOS keeps checking each new binary. Changing the builders' Developer Tools permissions is the owner's.
+- Assumption: a merge runs only the script suites that read its changed inputs. Main runs them all each hour.
+- Assumption: a file under `tests/fixtures/` selects only the Rust tests declared to read it. The whole run on main catches an undeclared reader.
 - Assumption: the merge cache may keep one whole test build, about 14 GB, above the 30 GB free-space floor.
 - Assumption: a module's build cache is capped at 24 GiB and removed after 48 hours unused. The owner or lead may change either number.
-- Assumption: the whole CPU workspace runs on main every four hours, not hourly. A test the merge selection missed can sit on main for about four and a half hours. The GPU check stays hourly.
+- Assumption: the whole CPU workspace runs on main every four hours, so a test the merge selection missed can sit about four and a half hours. The GPU check stays hourly.
 - Assumption: a check on main's tip judges only what differs from the nearest commit a check passed on. `workspace-tests` then finds a test that fails on main outside a merge's selection, not the next Ready for Review.
 - Assumption: a case a busy Mac stops twice in a main-branch check leaves the run unjudged. A real hang then waits for a quiet run.
 - Assumption: the pass record does not know the machine. After a macOS or tool update, the fault is found at the next commit that reaches a package.
+- Assumption: a merge's retry is judged on processor time, so a test that mostly waits can take thirty seconds alone and pass. The other choice is a verdict that moves with the Mac's load.
+- Assumption: CPU tests behind a Cargo feature run in every merge that reaches their package, one more test binary for the SDK, not only in the four-hourly long tests.
+- Assumption: only a work package a planner wrote can hold a test out of its tier. A builder cannot move a failing test to the long tier alone.
 
-## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
+## WP1 The gale, stepped-hour, flythrough and shore-blend tests run on main, not in a merge's check: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
 
-## WP6 A change that breaks a test behind a Cargo feature fails its merge's check, and those tests run on main after each merge: done
+## WP6 A change that breaks a test behind a Cargo feature fails its merge's check: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP6-review.md)
 
-## WP8 A merge's check runs its tests side by side and takes minutes where it took twenty: it says where its time went, and a test that runs over a minute fails it: done
+## WP8 A merge's check runs its tests side by side and says where its time went: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP8-review.md)
 
-## WP7 A merge's check runs only the tests of the packages its change can reach, and the whole workspace's tests run on main after each merge: done
+## WP7 A merge's check runs only the tests of the packages its change can reach: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP7-review.md)
 
-## WP2 Nothing in a merge's check is built and run twice, and the atmosphere's Monte Carlo reference no longer runs in it: done
+## WP2 Nothing in a merge's check is built and run twice: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP2-review.md)
 
-## WP10 A record shows where a builder's session goes: the model's own time, each kind of command and each wait: done
+## WP10 A record shows where a builder's session goes: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP10-review.md)
 
-## WP12 A merge's check refuses a new test-limit exemption, main-tier test or test binary that no plan asked for, and reports the tests' summed time and the GPU tests' share: done
+## WP12 A merge's check refuses an unplanned limit exemption, main-tier test or test binary: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP12-review.md)
 
-## WP9 Every test in a merge's check takes about ten seconds or less, outside the water scene: each slower one was made fast, or runs on main after merges with its risk written down: done
+## WP9 Every test in a merge's check takes about ten seconds or less: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP9-review.md)
 
-## WP13 A test over ten seconds in a merge's check is stopped, and fails the check unless it passes within ten seconds alone: done
+## WP13 A test over ten seconds in a merge's check is stopped: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP13-review.md)
 
-## WP11 Each package's integration tests build into one test binary, and a merge's check spends less time linking them and running each for the first time: done
+## WP11 Each package's integration tests build into one test binary: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP11-review.md)
 
-## WP3 The water scene's slow tests leave a merge's check or are made fast: the foam's ten-minute moored run passes on main after each merge, and the check still runs the wind sweep: done
+## WP3 The water scene's slow tests leave a merge's check or are made fast: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP3-review.md)
 
-## WP4 Three tests that held GPU output to a reference are replaced by short tests of the behaviour: the mirror pool, the cooked cloud march and the scene-view shader text: done
+## WP4 Three GPU reference tests become short behaviour tests: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP4-review.md)
 
-## WP14 The full workspace check passes when a fast test needs more time on a busy Mac: done
+## WP14 The full workspace check passes on a busy Mac: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP14-review.md)
 
 ## WP15 Merge verification reuses a bounded local Cargo cache: done
@@ -62,7 +65,7 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP17 A busy Mac can verify a merge when fast tests time out on their first attempt: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP17-review.md)
 
-## WP16 The long tests on main pass every run: each test behind a Cargo feature runs in a process of its own, as tests do before a merge: done
+## WP16 The long tests on main pass every run: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP16-review.md)
 
 ## WP18 Merge check logs survive worktree cleanup and check-log rotation: done
@@ -77,16 +80,16 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP21 Overlapping Rust checks finish sooner under builder load: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP21-review.md)
 
-## WP22 Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions: done
+## WP22 Water tests leave the next merge eligible for cache reuse: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP22-review.md)
 
-## WP23 The test supervisor reports the case outcome and exact retries recover under sustained contention: done
+## WP23 Exact retries recover under sustained contention: done
 [review record](RECORD.json)
 
-## WP24 A change to test data or a script runs only the Rust tests and script suites that read it: done
+## WP24 A change to test data or a script runs only what reads it: done
 [review record](RECORD.json)
 
-## WP25 A merge check that follows another compiles only the packages its change reaches, and the 20 landings after it ships are collected for the five-minute count: done
+## WP25 A merge check that follows another compiles only what its change reaches: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP25-review.md)
 
 ## WP26 Selected tests start while the remaining workspace test binaries build: done
@@ -95,10 +98,10 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP28 Device tests are identifiable and their workspace count can only fall: done
 [review record](RECORD.json)
 
-## WP27 Independent checkouts can verify concurrently and a queued check judges its requested inputs: done
+## WP27 Independent checkouts can verify concurrently: done
 [review record](RECORD.json)
 
-## WP29 An hourly main check covers device tests and builders can select touched crates: done
+## WP29 An hourly main check covers device tests: done
 [review record](RECORD.json)
 
 ## WP30 Shared render changes get a GPU check under one minute before review: done
@@ -110,27 +113,45 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP32 Merge and builder checks finish without acquiring or waiting for the GPU: done
 [review record](RECORD.json)
 
-## WP33 Repeat failures reach their owners with evidence and the queue cost is measured: done
+## WP33 Repeat failures reach their owners with evidence: done
 [review record](RECORD.json)
 
-## WP35 A merge's check passes on a Mac loaded by compilers: tests that are fast alone are no longer stopped for the time the load took: done
+## WP35 A merge's check passes on a Mac loaded by compilers: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP35-review.md)
 
-## WP34 A builder run reuses its module's build cache, and each module's build output stays under a fixed size: done
+## WP34 A builder run reuses its module's build cache: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP34-review.md)
 
-## WP36 A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict
+## WP36 A merge that will fail on formatting, a guard or a lint is told so at its first failed step: done
+[review record](RECORD.json)
 
-Build after `PLATFORM-RUNTIME-MAC` WP9, from [the design](DESIGN.md#machine-time-for-the-checks).
-
-## WP37 A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it
-
-Reuse WP35's busy measure and fixture. If a case in WP37.2 was renamed, replay its replacement and say so.
-Ask the lead to hold builders for the quiet control.
+## WP37 A main-branch check fails only for a fault, and a case a busy Mac stopped twice blames no commit: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP37-review.md)
 
 ## WP38 A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads
 
 Edit no guard and no suite. WP24's audit in the evidence folder shows how the first nine suites were established.
+
+## WP43 A merge's check gives a test the same verdict on a busy Mac and a quiet one: its retry is judged on the processor time the test itself used
+
+Reuse WP37's loaded replay and fixture, and ask the lead to hold builders for the quiet control. If load moves a
+passing case's processor time across its bound, end `BLOCKED` with the record: the plan changes, not the bound.
+
+## WP44 A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check
+
+Clear each of today's ten wasm lint warnings by fixing the code; an `#[expect]` needs the reason the lint rules
+ask for.
+
+## WP45 Every CPU test the workspace compiles runs before a merge that reaches it: tests behind a Cargo feature run, and a test missing from the inventory fails the check
+
+## WP46 A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes
+
+[The design](DESIGN.md#a-change-to-data-selects-the-tests-that-read-it-wp46) lists the five reads the review
+found; the audit will find more.
+
+## WP47 A test held out of its tier names the work package that will return it, and the docs check fails a line that names none
+
+`MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 own today's two lines; a line already removed needs no annotation.
 
 ## WP39 A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace
 

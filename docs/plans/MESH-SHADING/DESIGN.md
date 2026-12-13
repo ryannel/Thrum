@@ -505,3 +505,21 @@ about 25% worse than its last record, growth that is not linear in what it shoul
 ## Open questions
 
 None that blocks a work package. What the owner may want decided is in [the plan](PLAN.md#open-for-the-human).
+
+## The mesh-stage device tests run again (WP4)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding GR2-6. The game's `mesh_stage_gpu` binary holds this
+module's ten device cases. Since 20 November `.config/long-tests.txt` has listed it as `not-run`: run whole in
+one process, four to six of the ten fail, a different set each time, with a buffer or pipeline reported
+invalid or a wrong submission index on readback, and all pass one at a time. So the cases share state inside
+one process, nobody has found which, and the module's only device proof has run in no tier for three weeks.
+The proof scripts run one case at a time, which hides it.
+
+WP4 finds the shared state and fixes it. It is either the tests' (a device, a cache or a readback helper they
+share) or the engine's (state the renderer keeps for a process that two renderers in it disturb). The
+difference matters beyond the tests: a second view or a tool beside the game would meet an engine fault too.
+Where it is the engine's, the fix is in the engine with a test of its own, and the owner of that code is
+named in the log. The binary then moves to a feature line of the main-tier list and runs in the scheduled
+`long-tests` check; the five ignored `valley::` cases stay measurements that a script runs.
+[`GATE-TIME` WP47](../GATE-TIME/DESIGN.md#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)
+makes a held-out line name its work package, and this is the one for that line.

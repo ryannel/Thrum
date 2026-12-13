@@ -459,3 +459,8 @@ loss after the present call. Times are relative to the measured arm's start.
   their own build made, not the root target's. Verified: a CPU test that fails on the reviewed code; D9.1 `launch`
   and D9.3 `no-compile` pass with no root cooker present. D12.2 `archive-witness` fails in metallib export, as on
   base before WP9. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP12 for findings SC2-1 and SC2-2, with the medium SC2-4 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): a host that fails
+  is recorded and not started again by the waiting lease, a refusal that will recur is held for the boot, a lease
+  can tighten a running host's budget and threshold, and the audit compares the values. WP12 creates no display.
+  For the lead: the audit names six worktrees that predate the budget on 13 December, to bring to main or remove.
+  Running the audit when a builder starts is the orchestrate script's and has gone to its maintainers.

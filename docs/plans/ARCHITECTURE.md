@@ -37,7 +37,7 @@
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46 |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
@@ -4273,6 +4273,127 @@ Waiting, each with the module that will own it:
 | Reflections by ray on glossy props and ground, and global illumination | `RAY-TRACING`, when a scene has something to show them |
 | Shelter behind buildings and harbour walls, lamps under water, many waters in one large map | `WATERS`, when a scene has them |
 
+## Track 12: the code review of 12 December
+
+Added 13 December 2026. The owner, as the lead gave it: "The owner wants the fixes from the code review
+planned." The review is `tmp/code-review-2026-12-12/REVIEW.md` in the main checkout, taken at `038917660`: 561
+findings, each confirmed by a second reader, of which 64 are must fix, 261 medium and 236 nitpick. The outcome
+asked for: "work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those
+modules' unfinished feature work", with a medium finding brought in only "where it shares the fix or the root
+cause with a must-fix". The rest of the medium tier and the nitpicks are a later round.
+
+About a third of the must-fix tier is about the checks and not the engine, and the lead put those first: "Those
+decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature
+building to get them in." This track therefore has two rounds. **Round one, planned here with items,** is the
+20 findings about checks, tools and records: 15 work packages in eleven modules. **Round two** is the 42
+findings in engine code: this section groups them and names the module that owns each group, and each of those
+modules' planners writes the work packages, ahead of its unfinished feature work.
+
+Two must-fix findings sit in the orchestrate script and have gone to its maintainers: GAP3-1 (one pass in two
+attempts lands a merge) and GAP3-3 (checks re-test commits that change no code), with the medium GAP3-2 and
+GAP3-5.
+Nothing here plans them.
+
+No new module. Each fix is a work package of the module that owns the code, and where a module has a builder
+at work the new work package follows the running one.
+
+### What had changed by 13 December
+
+The findings are evidence from a frozen revision, and main had moved by 107 commits when this was planned.
+
+- **GR5-1** (the hourly GPU check fails for load) is fixed: `GATE-TIME` WP37 landed on 13 December, and a case a
+  busy Mac stops twice now leaves the run unjudged. What is left of it is GAP3-3, the script's.
+- **GR4-1** (merges cost far more than planned) is a measurement, not a defect of its own. Its three causes are
+  formatting that failed late (`GATE-TIME` WP36, landed 13 December), steps that run for changes they cannot
+  judge (`GATE-TIME` WP38 to WP42, planned on 12 December) and tests stopped for the Mac's load (T1-1, WP43
+  below). `GATE-TIME` WP5 measures the result.
+- Every other finding of round one was read against `93c996a17` and stands. Three were tried:
+  the iPhone build has not compiled since 5 December (`examples/v1-game/src/host/scene_source.rs` names a star
+  catalogue that the iPhone build leaves out, from `106cbe463`), with eleven lint warnings behind the error; the
+  SDK's Chrome code compiles with ten lint warnings and the AudioWorklet module is clean; the game's shipped Mac
+  feature set compiles, with one unfulfilled lint expectation in the pinned `wgpu-core`. Six worktrees still
+  predate the display creation budget.
+- Round two's findings were not re-read against main. `CLOUDS` WP46 and WP47 and `WATERS` WP36 have changed files
+  that CL1-1, CL3-1, W2-6 and M1-1 name, so those modules' planners check them first.
+
+### Round one: the checks, grouped by what makes a verdict wrong
+
+| Group | Findings | Fixed by |
+|---|---|---|
+| A verdict that depends on the Mac's load | T1-1; GR5-1 and GR4-1 as above | `GATE-TIME` WP43: the serial retry is judged on the case's own processor time |
+| Code no check compiles or runs | GR1-1 (the SDK's Chrome code and the AudioWorklet module) | `GATE-TIME` WP44, in the merge check's wasm lint |
+| | GR2-1 (67 CPU tests behind `multiplayer,dev`), with GR2-4 below | `GATE-TIME` WP45 |
+| | GR1-2 (the iPhone build), GAP5-1 (the shipped Mac feature set, with ARCH1-3) and the medium GAP2-3 (creation counters without pinned Metal) | `TEST-SUPPORT` WP9, in the scheduled `cross-target` check |
+| Hand-kept lists nothing compares with the code | GR2-4 (the test inventory against the compiled tests, with T1-3 and SC1-2) | `GATE-TIME` WP45 |
+| | T1-2 (tests that read changed data are not selected, with GR2-5) and T1-4 (a GPU proof reads as reusable after its data changed) | `GATE-TIME` WP46. It lands before `GATE-TIME` WP40, which would otherwise skip the whole-workspace run for exactly those changes |
+| | GR2-6 (tests held out of their tier with no owner, with T1-5, GAP5-5 and GR5-3) | `GATE-TIME` WP47 for the rule; `MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 for the two sets of tests held out today |
+| | ARCH1-2 (the renderer's layering count was never registered) | `REPO-RULES` WP6, taken out of WP3, which waits for every other cleanup |
+| A tool that reports success for a failure | AS3-2 (`thrum-cook cook` exits 0 when an asset fails) and AS3-1 (a changed cooker can serve an old product) | `CONTENT-LOOP` WP12 |
+| | SC3-1 (cost records write their own justification) | `WATERS` WP41 for `water_cost.py`, ahead of WP37; `CLOUDS` WP48 for `cloud_cost.py`, ahead of WP29 |
+| The determinism profile | S1-2 (`thrum-sim2d` is not held to it) | `SIM-2D` WP4, which also adds process-local state to what the engine's profile refuses |
+| | T2-2 (a game's rules may keep process-local state) and the medium T2-3 (the shipped checker has no refusal tests) | `GAME-SDK` WP46 |
+| The display creation budget | SC2-1 (old checkouts and a stale host escape it), SC2-2 (a crashed host is started again, each start able to spend a creation) and the medium SC2-4 (a refusal that will recur is rediscovered by creating again) | `PLATFORM-RUNTIME-MAC` WP12. The six old worktrees are the lead's to bring to main or remove, and starting the audit with each builder is the orchestrate script's |
+
+**Not fixed, and why.** SC3-4 (each cost script fails only on a collapse, at two to twelve times the frame
+interval) is left as it is. The collapse limits are the owner's policy of 6 and 15 November: a timing inside
+a work package is a tripwire taken beside other builders, and no budget is invented. The review's remedy of a
+recurring cost run on main spends the machine time the owner asked on 12 December to save. What the policy does
+ask and four scripts lack, a comparison with the last comparable record, joins the medium round for `TERRAIN`,
+`VEGETATION`, `ANIMATION` and `FAUNA`.
+
+### Round two: the engine findings, grouped by owner
+
+Each row is one work package unless its module's planner finds a better cut. A planner reads the findings in
+`result.json` by their IDs, checks each against main, and places the work packages ahead of the module's
+unfinished feature work.
+
+| Module | Findings, grouped | Note for its planner |
+|---|---|---|
+| `SIM-2D` | C1b-1: the keyed random function returns the same draw for different keys, and the 3D conformance corpus is two cases | Every recorded digest that draws from it moves: `SIM-2D`'s and `SIM-3D`'s vectors, the seeded corpus, `NPC`'s and `NAVIGATION`'s records, the kit games. One landing, agreed with those modules; `NPC` WP4 is building on it now |
+| `CONTENT-LOOP` | R3-1: the live mesh arena reserves about 4 GiB of vertices and 4 GiB of indices on the default Mac profile | The top finding of the review |
+| `AUDIO` | AU1-1: a lost Mac output device is never reopened | |
+| `CLOUDS` | CL3-1 (a moving camera rebuilds the whole Sun path every other frame with placed shapes on) and CL1-1 (a weather ramp turns sparse refresh off) | WP46 and WP47 changed these files |
+| `GAME-SDK` | Saved data is never lost or fatal: G1b-3, G1b-2 with G2c-1, and A1a-1 | |
+| | Saves and settings leave the tick and the render thread: G1b-1 with G2c-3 | After the row above |
+| | A type's identity and a binding are checked, not spelt: S3a-1, G2a-1 with S3a-2 | Changes every save and wire schema identity once |
+| | Rules stay sound after a refused or enable-only edit: GAP4-1, G2b-2 | GAP4-1 is undefined behaviour reachable from safe code |
+| | Bytes from a peer or a file are refused, not trusted: G2b-1, GAP4-3 | |
+| | A failed Host and a reconnect leave the player in the game: N1-1, N1-2, with the medium N1-4 | |
+| | `Space2d` sweeps ask the grid first: GAP4-2 | |
+| | A level larger than the tile pool, and the iPhone launcher: G1a-1, G1a-5 | |
+| `NAVIGATION` | The route pass costs what its allowance says: S2a-1, S2a-2, S2a-3; a decoded path with no corners is refused: S2a-4 | |
+| `WATERS` | Growing the window with the lens on: W1-1 | A bug: first |
+| | Work whose output nobody sees: W3-1 (the lens above dry air), W3-2 (caustics at night) | |
+| | The map is not cloned and re-flooded each frame: M1-1, W3-3, with W2-5, PERF2-1 and W1-2 | |
+| | The interaction waves: W2-1, W2-2; whitewater: W2-6 | W2-6 says to profile first: fold it into WP37, which already lowers the water's cost |
+| `ATMOSPHERE` | R5b-1 (the reflection prefilter's 512 to 1,024 taps a texel) and GAP2-2 (two users of forward light binding 30) | R5b-1 is the earlier review's M31, deferred once already |
+| `ANIMATION` | AS4-1: a degenerate leg panics the pose | |
+| `VEGETATION` | AS1-1, with PERF2-2 and AS2-5: plants are re-staged and re-uploaded every frame and view | Unmeasured: measure first |
+| `RAY-TRACING` | R4a-2: the ray effects are outside the frame-time governor | |
+| `APPLE-PRESENTATION` | The Apple frame path under a lost device and across frames: U1-1, U1-2 with GAP6-3, GAP1-1 | U1-2's worker thread is shared with `HOST` and the iPhone shell |
+
+Two findings wait for the medium round, because no code reaches them today and neither is worth a work
+package alone: R6a-2 (a sprite pushed then removed in one patch panics; every caller removes only what it did
+not push) goes with `RENDER-2D`'s medium findings, and C1a-3 (a staged edit overrides a later system's direct
+write; no registered system pairs the two) with `thrum-core`'s.
+
+### What starts at once, and what waits
+
+Building when this was planned: `CLOUDS` WP47, `FOREST-ASSETS` WP7, `GATE-TIME` WP38 and `NPC` WP4, with `WATERS`
+WP36 in progress. None of their items changed.
+
+| Starts | Work packages | Because |
+|---|---|---|
+| At once, side by side | `TEST-SUPPORT` WP9, `PLATFORM-RUNTIME-MAC` WP12, `REPO-RULES` WP6, `SIM-2D` WP4, `CONTENT-LOOP` WP12, `MESH-SHADING` WP4, `MATCH-HOSTING` WP8 | Each works in its own scripts, crate or tool. None edits `tools/xtask`, and none touches a file a running builder holds |
+| After `SIM-2D` WP4 | `GAME-SDK` WP46 | It copies the profile that work package changes |
+| After `GATE-TIME` WP38, in this order | `GATE-TIME` WP43, WP44, WP45, WP46, WP47, then WP39 to WP42 | All are in `tools/xtask`, where one builder works at a time. WP46 must precede WP40 |
+| After `WATERS` WP36 | `WATERS` WP41, then WP37 | WP36's builder holds `water_cost.py`; WP37 is the next work package to take a cost record |
+| After `CLOUDS` WP47 | `CLOUDS` WP48, then WP29 | The same, for `cloud_cost.py` |
+
+Two pairs meet in a file and rebase: `GATE-TIME` WP44 and `TEST-SUPPORT` WP9 both clear lint warnings in
+`crates/thrum/src/game/play/hosted.rs`, and `MESH-SHADING` WP4, `MATCH-HOSTING` WP8 and `GATE-TIME` WP47 each
+edit lines of `.config/long-tests.txt`.
+
 ## Owner decisions
 
 Nothing below is decided by this plan.
@@ -5250,3 +5371,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-12 Added [track 11](#track-11-water-to-the-bar-of-grand-theft-auto-vi) from the owner's three decisions on water of that day, after `WATERS`' design review found they stopped at that module's edge. One new module, `PARTICLES`, row 51. Owner decisions 23 and 31 are reversed in the owner's words, with the matching `SCENE-VIEWS` assumption. `RAY-TRACING` gains WP8, the radiance at a hit, ahead of its WP6, with rulings 14 and 15 of track 5. `WATERS` WP38 and WP39 get items and a new WP40 takes spray off breaking waves. Decisions 81 to 85. No building work package or item changed, and no item of `WATERS` WP36, WP37 or WP11 or of `RAY-TRACING` WP6.
 - 2026-12-12 Owner, as the lead gave it: "make the delivery, build and orchestration process as efficient as possible; its performance is the project's bottleneck." `GATE-TIME` gains WP36 to WP42, after `PLATFORM-RUNTIME-MAC` WP9, and [ruling 18 of track 6](#seam-rulings-for-track-6): a check runs only the steps its change touches, a main-branch check reports a busy Mac as unjudged, checks judge only what differs from the last commit they passed on, and `workspace-tests` moves to every four hours while `gpu-tests` stays hourly. No other module's files or items change.
 - 2026-12-12 `RAY-TRACING`'s design review found that water, the first caller of the radiance at a hit, could not be given it: a list admits ray demand only if every leaf supports candidate preparation, and the water did not. [Ruling 16 of track 5](#seam-rulings-for-track-5): `RAY-TRACING` gains WP9, which opts the water and the water scene's craft and floats in, `PARTICLES` WP1 opts its own contribution in, and `WATERS` WP39 waits for both. The radiance-at-a-hit interface row names the condition. No building work package changed, and no item of `WATERS` WP36, WP37 or WP11 or of `RAY-TRACING` WP6.
+- 2026-12-13 Added [track 12](#track-12-the-code-review-of-12-december) from the lead's task on the code review of 12 December (`038917660`; 64 must fix). Round one is planned with items: 15 work packages in eleven modules for the 20 findings about checks, tools and records (`GATE-TIME` WP43 to WP47 between WP38 and WP39, `TEST-SUPPORT` WP9, `PLATFORM-RUNTIME-MAC` WP12, `REPO-RULES` WP6 ahead of WP3, `SIM-2D` WP4, `GAME-SDK` WP46 ahead of WP4, `CONTENT-LOOP` WP12 ahead of WP10, `WATERS` WP41 ahead of WP37, `CLOUDS` WP48 ahead of WP29, `MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 ahead of WP3). Round two, the 42 engine findings, is grouped by owner in the track and left to those modules' planners. SC3-4 is not fixed, with the reason; R6a-2 and C1a-3 wait for the medium round. No building work package or item changed. Tried on `93c996a17`: the iPhone build has not compiled since 5 December.

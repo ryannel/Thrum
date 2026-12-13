@@ -1720,3 +1720,11 @@
   only when it changes. Verified on mac-metal at `b1a205985` (WP45.1, `scripts/sdk_repeat_run.py`): every second run
   compiled 0 units (2.0–5.1 s, was 121.7 s for multiplayer check) and the root-name refusal is unchanged. By hand
   only: a bin-only game repeats fresh. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP46 ahead of WP4, after `SIM-2D` WP4, for finding T2-2 and the medium T2-3 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)):
+  `thrum check` refuses process-local state in a game's rules, and each refusal is tested through the shipped
+  checker. `GATE-TIME` WP44 and WP45 will lint the SDK's Chrome code and run the `multiplayer,dev` tests in this
+  module's merges. Not planned here: this module's fourteen engine findings, grouped in the track's second round
+  for this module's planner. One assumption added.
+- 2026-12-13 The plan file was over its 1,500 words. WP45 is Done and now shows as done, the headings of the Done
+  WP1, WP2, WP23 and WP24 are shortened in the plan only (their names in `DONE.json` are unchanged), and WP46's
+  note moved to the design.

@@ -15,6 +15,7 @@
 - Assumption: WP11's one panel sitting follows WP36 and WP37 and runs at the default preset. WP38, WP40 and WP39 follow it.
 - Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
 - Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
+- Assumption: a cost tripwire that trips needs the builder's written finding before its record checks. No figure fails by its size. [Cost records](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
 
 ## WP1 Where water lies is worked out on the CPU alone: a sea, a lake in a hollow and a channel with a current each have a level, a depth and a flow at every point
 
@@ -32,7 +33,7 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP3-review.md)
 
-## WP4 A lake lies in a hollow of the hills and the sea meets a beach: each ends where the ground rises, the lake stays calm while the sea runs, and waves fade as the water shallows and run the waterline up and down the sand
+## WP4 A lake lies in a hollow of the hills and the sea meets a beach: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP4-review.md)
 
@@ -40,7 +41,7 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP5-review.md)
 
-## WP6 The craft leaves a wake that spreads behind it, outlives it and lifts a float it crosses, and a stone dropped in the lake sends rings that slow in the shallows and die at the shore
+## WP6 The craft leaves a wake that spreads behind it, and a dropped stone sends rings: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP6-review.md)
 
@@ -110,7 +111,7 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP29-review.md)
 
-## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
+## WP10 A visitor takes the water from glassy calm to gale and from dawn to night with the controls: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP10-review.md)
 
@@ -146,6 +147,11 @@ WP35 follows the accepted treatment on Apple.
 High prepares what the water prepares today. Level values are yours, by measurement and by eye. Keep
 WP36.3's recordings: WP37 and WP40 are judged beside them.
 [Design](DESIGN.md#quality-settings-and-presets-wp36)
+
+## WP41 A water cost tripwire that trips is answered by what its builder found, and never by the script
+
+Keep `check`'s command line as it is: WP37.1 runs it.
+[Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
 
 ## WP37 Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record
 

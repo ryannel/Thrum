@@ -2767,6 +2767,25 @@
       ]
     },
     {
+      "id": "WP41",
+      "name": "A water cost tripwire that trips is answered by what its builder found, and never by the script",
+      "status": "not_started",
+      "quality_bar": "As honest as a performance dashboard a studio trusts: a regression shows as open until someone has said what caused it.",
+      "items": [
+        {
+          "id": "WP41.1",
+          "statement": "`scripts/water_cost.py` writes no disposition of its own. When a record trips one of the script's tripwires, the record holds the measurement with the flag open, and `check` fails, naming each open flag, until the builder has written its disposition in a file kept beside the record: what was found, and the work package or plan item that follows it up. Cases on stand-in records show, for each tripwire the script has (a whole frame over the refresh interval, a pass at least 25% over its prior record or its paired scene, and a term flagged against its paired arm): (1) a tripwire that trips with no disposition supplied fails `check` and names the scene and the row; (2) with one supplied it passes, and the record gives the text and the file it came from; (3) a disposition supplied for a tripwire that did not trip is refused as stale; (4) an empty disposition is refused; (5) a record that trips nothing needs no file; (6) a record taken before this work keeps its text, marked as written by the script, and still checks. `check`'s command line is unchanged, and a timing still fails the script only on a collapse or a missing measurement. Guard: cases in `scripts/test_water_cost.py` whose names contain `disposition`, run in `./dev check` when the suite's inputs change.",
+          "check": "python3 -m unittest discover -s scripts -p test_water_cost.py -k disposition",
+          "ask": "Search `scripts/water_cost.py` for text that explains or excuses a measurement. Does any path attach such text to a tripwire that tripped without it having come from the builder's file? List the tripwires from the code: is each closed only that way? Could a figure now fail a work package by its size alone?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP37",
       "name": "Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record",
       "status": "not_started",

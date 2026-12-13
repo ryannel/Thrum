@@ -16,6 +16,7 @@ its code was thrown away on purpose, so build from the design.
 - Assumption: bodies are circles. Boxes and capsules are shapes a game can ask about, and no rigid-body physics (stacking, joints, spinning) is built.
 - Assumption: a world is finite. Positions keep millimetre resolution within 16 km of the origin at one unit per metre, queries are refused beyond 16,777,216 units, and an endless map is not built.
 - Assumption: devices agree for one build of one rule set. A recording made on one engine version is not promised to replay on a later one.
+- Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. No rule package uses one today.
 
 ## WP1 A crowd of 10,000, stepped from one recorded trace, holds the same state tick for tick on the Mac, in Chrome and on the iPhone simulator
 
@@ -54,3 +55,10 @@ Stop rules, for every work package:
 - Record only runs of the commit being claimed, with the load on the machine.
 - Chrome and the simulator start outside the Codex sandbox. If a launch is refused, leave the item open and say so; do not substitute Node or another target's result.
 - Run the exact-baseline verifier before `land`, and again when `land` refuses a rebased commit for lack of a proof.
+
+## WP4 The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call
+
+[The design](DESIGN.md#the-profile-holds-the-base-crate-and-refuses-process-local-state-wp4) lists what is
+refused. The guard is `scripts/sim2d_profile.py`, its configuration and controls are under
+`.config/sim2d-profile/`, and `sync` copies the configuration to each rule package. Leave
+`tools/thrum-cli/support/portable-profile.toml` alone: `GAME-SDK` WP46 copies it after you.

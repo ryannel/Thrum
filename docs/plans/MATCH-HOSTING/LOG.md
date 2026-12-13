@@ -91,3 +91,6 @@
   with a reload and the container's stop (WP3.1), and saves kept apart on Linux, a reused port included
   (WP3.2). The service is reached directly over HTTP. The HTTPS proxy with a real game stays in parked WP4.
   No design change, no assumption added and no name proposed.
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP8 ahead of WP3 for finding GR2-6 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): the fifteen launcher and bounds cases
+  that `GATE-TIME` WP33 moved to the long tier on 8 December return to the merge tier, waiting for what the
+  service reports and not for the clock. `GATE-TIME` WP47 names this work package on their line.

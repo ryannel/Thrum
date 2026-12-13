@@ -4106,3 +4106,22 @@ WP33 authorises these `long:` tests and the corresponding version and baseline u
 **Not part of this.** `water-scene::controls field_overlay_restores_the_same_submitted_water_when_disabled`
 also fails now and then on main, in loaded runs only: 60 quiet rounds at Trade and at Gale restored the first
 image exactly. Record whether the repair's cause reaches it. Its own repair is not WP33's.
+
+## A cost tripwire that trips is answered by the builder, not by the script (WP41)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding SC3-1. `scripts/water_cost.py` has tripwires, as
+[the cost account](#cost-account) asks: a whole frame over the refresh interval, a pass at least 25% over its
+prior record or its paired scene, and the terms it flags against a paired arm. When one trips, the script
+appends an investigation whose disposition is a sentence written in the script, and `check` then asserts that
+the investigation is there. The script writes the answer and marks it, so a tripwire that trips can never hold
+anything up and nobody has to look.
+
+From WP41 the script writes the measurement and leaves the flag open. `check` fails, naming each open flag,
+until the builder has written its disposition in a file kept beside the record: what was found, and the work
+package or plan item that follows it up. A disposition for a flag that did not trip is refused as stale, and
+the record says which file each came from. The command line of `check` does not change, so the checks of
+WP37 and later work packages stand as written.
+
+A timing still fails nothing by its size: the owner's rule of 6 and 15 November stands, that a figure taken
+beside other builders is a tripwire and fails only on a collapse or a missing measurement. What changes is
+who answers one that trips. A record taken before WP41 keeps the text it has, marked as written by the script.

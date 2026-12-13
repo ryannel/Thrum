@@ -1869,6 +1869,28 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP46",
+      "name": "`thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does",
+      "status": "not_started",
+      "depends_on": [
+        "SIM-2D:WP4"
+      ],
+      "quality_bar": "As dependable as a compiler's own error tests: every refusal the tool promises is exercised through the tool a game maker runs, with the message they will read.",
+      "items": [
+        {
+          "id": "WP46.1",
+          "statement": "`thrum check` refuses a rules module that could give different results in two processes, and its refusals are tested through the shipped checker. A table of rules modules, each one passing module with one construct added, shows a refusal whose diagnostic names the construct and says what to use in its place for: (1) `std::hash::RandomState`; (2) `BuildHasher::hash_one`; (3) a `static` of an atomic type; (4) a `static` holding a `Mutex`, an `RwLock`, a `OnceLock` or a `LazyLock`; (5) `thread_local!`; (6) `static mut`; (7) an `unsafe` block; and, among what the checker refused before, (8) `env!`; (9) a `cfg` attribute; (10) `std::time::Instant`; (11) `HashMap`; (12) float arithmetic; (13) an `f32` method the profile lists. The unchanged module passes, and so does a `static` of plain data. `tools/thrum-cli/support/portable-profile.toml` equals `.config/sim2d-profile/clippy.toml` apart from comments, and a test fails when they differ. A case that needs the compiler and cannot run inside the merge tier's limit for one test is a long test in the main tier, which this item asks for: only a compile through the shipped tool shows that it applies the profile's lints. Guard: tests in `thrum-cli` whose names contain `rules_refusal`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cli --no-tests=fail -E 'test(/rules_refusal/)'",
+          "ask": "Does each of the thirteen constructs have a case that runs the checker a game maker runs, and not `scripts/game_rules.py`? Does each diagnostic name the construct and what to use instead? Can a rules module still hold state between calls by a construct the table does not list, such as an atomic behind a type alias?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
       "status": "not_started",

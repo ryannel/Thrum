@@ -129,3 +129,9 @@
   on termination. WP8.1 forces that exit and checks both the removed root and a live sibling's file before the sibling exits.
   A Mac CPU design probe used two child process groups and a private pipe per root. After SIGKILL to the first group,
   its directory disappeared and the second child read its nested file before exiting. The Rust guard is still to build.
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP9 for findings GR1-2 and GAP5-1, with the medium GAP2-3 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): the scheduled
+  `cross-target` check also lints the iPhone build and the game's shipped Mac feature set. Tried on `93c996a17`:
+  the iPhone build fails in `examples/v1-game/src/host/scene_source.rs` and has not compiled since `106cbe463`
+  (5 December), with eleven lint warnings behind the error; the shipped Mac feature set compiles with one
+  unfulfilled lint expectation in the pinned `wgpu-core`. One assumption added: these run every four hours on
+  main, not in a merge's check.

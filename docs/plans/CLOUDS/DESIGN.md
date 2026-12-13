@@ -4098,3 +4098,22 @@ test build with the default Nextest profile and worker count used for the worksp
 Keep the usual test groups and timeout settings. Under normal builder load, both cases must pass on that first run in
 at most 9 seconds each, leaving at least 1 second before the existing 10-second timeout. Measure each case
 alone for comparison with the isolated baseline in the log.
+
+## A cost tripwire that trips is answered by the builder, not by the script (WP48)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding SC3-1. `scripts/cloud_cost.py` has tripwires: a whole frame
+or a shade pass over the refresh interval, a pass at least 25% over its reference, time that grows faster
+than the work it counts, and the mist-day and deck tripwires. When one trips, the script builds the investigation
+itself, with a disposition from a table of sentences in the script, and `check` passes when the record's
+investigation equals what the script would build again. A tripwire that trips therefore holds nothing up and nobody
+has to look.
+
+From WP48 the script writes the measurement and leaves the flag open. `check` fails, naming each open flag,
+until the builder has written its disposition in a file kept beside the record: what was found, and the work
+package or plan item that follows it up. A disposition for a flag that did not trip is refused as stale, and
+the record says which file each came from. No command line changes.
+
+A timing still fails nothing by its size: the 1.00 ms cloud cost and the 8.33 ms frame stay targets recorded
+as tripwires, as the plan's assumptions say. A record taken before WP48 keeps the text it has, marked as
+written by the script. `WATERS` WP41 makes the same change to `scripts/water_cost.py`; the two scripts share
+no code today and WP48 does not merge them.

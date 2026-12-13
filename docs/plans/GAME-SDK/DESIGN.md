@@ -8009,3 +8009,30 @@ them, incompatible declarations are isolated, and each uses the smallest game th
 outcomes. Only compiler diagnostics need the compiler inside a test. Ticks, input and frame time are
 advanced explicitly, and captures and timing records stay in the work package's evidence.
 
+## The rules check refuses process-local state, and each refusal is tested (WP46)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding T2-2 and the medium T2-3. `thrum check` is the only thing
+that holds a game's rules to D1. It forces three Clippy lints from the portable profile and refuses `cfg`,
+`path`, `allow`, `expect`, `include` and `env` by syntax. It does not refuse state that outlives a call and
+differs between two processes, so a rules module with `static NEXT: AtomicU32` passes and the check calls it
+portable. And the checker itself has no test that feeds it a violating module: the merge's suite tests the
+Python twin in `scripts/game_rules.py`, so an edit that stops the Rust checker refusing `env!` or `Instant`
+passes every check.
+
+From WP46:
+
+- **The portable profile equals the engine's.** [`SIM-2D` WP4](../SIM-2D/DESIGN.md#the-profile-holds-the-base-crate-and-refuses-process-local-state-wp4)
+  adds `RandomState`, `hash_one`, the atomic and lock types, the lazily initialised cells and `thread_local!`
+  to the engine's profile. `tools/thrum-cli/support/portable-profile.toml` is a copy of it, and a test fails
+  when the two differ.
+- **The checker refuses by syntax what a lint cannot see in a game's module:** a `static mut`, a
+  `thread_local!`, an `unsafe` block or function, and a `static` whose type names an atomic, a lock or a
+  lazily initialised cell. A `static` of plain data passes.
+- **Each refusal has a test through the shipped checker.** A table of rules modules, each one passing module
+  with one construct added, covers the new refusals and the ones the checker already made, and asserts a
+  diagnostic that names the construct and says what to use in its place.
+
+The checker is `tools/thrum-cli/src/rules.rs` with `rules/probe.rs`. A game maker who wants a table computed
+once passes it in as data. A game's rules may therefore hold no atomics, locks or lazy statics at all; this is
+an assumption in [the plan](PLAN.md). Not done here: the three copies of the checker (Rust, Python and the digest in
+`thrum-derive`) stay three, which is the rest of T2-3 and a later round's.

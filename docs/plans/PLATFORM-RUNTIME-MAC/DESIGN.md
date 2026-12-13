@@ -526,6 +526,59 @@ replaced by the faked cases. WP11's whole build stays within one boot's budget. 
 which the gate admits a creation, so the Mac is restarted after the 12 December overload before it runs; if
 the gate refuses, the builder records the reading and stops, and does not ask for anything to be killed.
 
+### Every way to spend a creation is counted, and a failure is reported once (WP12)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december),
+findings SC2-1 and SC2-2 and the medium SC2-4. WP11's budget holds for a host that runs as designed. Three
+paths go round it.
+
+**A host that fails is started again.** WP11 says a refusal is never retried and nothing starts hosts in a
+loop. That holds only for a refusal the host raises itself. When the host ends any other way (the `screens`
+helper exits nonzero, its output or the display child's does not parse, a key is missing), it records nothing,
+its error output is thrown away, and the waiting lease starts another host, up to five times. Each start that
+fails after the creation was counted spends one more creation, so one lease on a Mac that is already
+struggling can spend the boot's budget and then report only that the host did not answer. A host that merely
+lost the start race to another counts as a failed start too, so leases that start together can give up while
+the winner is still starting. From WP12:
+
+- Any failure of a host after it starts is a recorded refusal that names the failure, and the host's error
+  output is kept in its log. The waiting lease returns the deferred result (exit 75) with that reason and the
+  log's path.
+- A lease starts no further host once a host it waited on has counted a creation. That includes a host that
+  was killed and could record nothing: the lease returns the deferred result naming the log. A later lease
+  starts a new host, whose creation is counted and gated as WP11 says.
+- A host that lost the start race is not a failed start. Leases that start together wait for the one winner.
+
+**A refusal that will recur is rediscovered by creating again.** Two refusals come after a creation has been
+counted and will come again for the rest of the boot: a display whose identity differs from the recorded one,
+and the display child's own deferral. Each new lease starts a host that creates the display, finds the same
+refusal and exits, so one such cause spends the whole budget. From WP12 the boot's record holds the refusal,
+and the gate returns it to every later lease of that boot without creating anything. A display that did not
+appear in time is not held, because the Mac's load decides it. A new boot clears the record.
+
+**An old host or checkout keeps looser numbers.** A host keeps the code it started with for the boot, and a
+lease checks only its protocol, so when main tightens the budget or the threshold a running host goes on
+using the old ones: on 12 December the live host held a threshold of 2.37 after main had lowered it to 1.39.
+And the checkout audit passes any checkout whose budget is an integer, whatever the integer, and never reads
+the threshold. From WP12:
+
+- A lease states its own checkout's budget and threshold, and the host applies the lower of each from then on.
+  Nothing a lease states can raise either, which keeps WP11's rule that no argument, variable or file raises
+  the budget. The status report gives the values in force and where each came from.
+- The audit names a checkout whose budget is larger, or whose threshold is higher, than those of the checkout
+  it is run from, and one whose values it cannot read as literal numbers.
+
+**What this does not reach.** A checkout from before WP10 runs its own code and creates a display for every
+run. Six of the repository's 22 worktrees were of that kind on 13 December. Nothing in a current checkout can
+refuse on their behalf, as WP11 says. They are stopped by being brought to main or removed, which is the
+lead's, and by the audit running whenever a builder starts, which is the orchestrate script's and has gone to
+its maintainers. The load gate remains the backstop.
+
+**Proving it.** Every case is proved with allocation, the boot and the reading faked, in a state folder of
+the test's own, as WP11's are. WP12 creates no display, runs no live arm of
+`scripts/check_background_windows.py` and does not stop or replace the running host, so it spends nothing from
+the boot's budget. The new host code takes effect at the next logout or restart.
+
 ## Ownership and lifetime
 
 Core's `ClockedWorld` and native `WorldLane` own authoritative time and tick admission under

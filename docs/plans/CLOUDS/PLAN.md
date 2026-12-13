@@ -12,6 +12,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17.7 uses the [gameplay qualification protocol](DESIGN.md#gameplay-cost-wp177).
 - Assumption: sunset uses ordinary valley framing, fair or overcast weather and a matching cloud-off control.
 - Assumption: the fair sky qualifies on the 8.33 ms frame and displayed cadence at 67%. The 1.00 ms cloud cost is a design target recorded as a tripwire, as the project settings ask of speed, and no longer stops a qualification by itself.
+- Assumption: a cost tripwire that trips needs the builder's written finding before its record checks. No figure fails by its size.
 
 ## WP1 The weather over any place and time is computed on the CPU alone, from a clear sky to overcast, and repeats exactly: done
 [Review](RECORD.json)
@@ -134,13 +135,16 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP44-review.md)
 
-## WP46 Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache
-
-The code is merged. Answer WP46.2 and WP46.3 from the 13 December takes, and retake only what a question lacks. The valley is cooked with `target/release/thrum-cook cook examples/v1-game/assets/showcase tmp/clouds-wp46/store/valley`. [Handoff](../../../.orchestrate/evidence/CLOUDS/WP46-handoff.md) · [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29) · [Session record](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+## WP46 Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache: done
+[Review](../../../.orchestrate/evidence/CLOUDS/WP46-review.md)
 
 ## WP47 The cloud march spends its time only where cloud is, and the sky looks the same
 
 Take WP47.1's before arms first, on WP46's merged build. The 12 December diagnostic patch, `.orchestrate/evidence/CLOUDS/WP29/session4/ab-arms.patch`, is not for merge as it stands, but has arms for constant lighting, no detail noise and the march skipped (codes 17, 49 and 81 in `cloud_ab_arm`). [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+
+## WP48 A cloud cost tripwire that trips is answered by what its builder found, and never by the script
+
+[The design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp48) gives the rule.
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 

@@ -764,3 +764,37 @@ Exercise a route larger than the residency cap at the shared fixture’s 100 m/s
 with a cold start, split demand, a slow fetch and repeated laps. Record per-frame upload bytes, peak CPU/GPU
 residency including retiring products, visible transitions and frame-time tails on Mac and Chrome. [Consumer and
 gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).
+
+## A failed cook fails, and a cached product is keyed by what made it (WP12)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), findings AS3-2 and AS3-1.
+
+**The exit code.** `thrum-cook cook` prints `failed <asset>: <reason>` for an asset that did not cook and exits
+0. At least seven proof scripts run it and rely on its status, so a proof can be recorded from a store that
+is missing a product, or that still serves the product of the last cook that worked. From WP12 the command
+exits nonzero when any asset failed, after printing every failure as now. An asset refused only because the
+profile does not take it is not a failure. There is no flag to allow failures: the watch and serve loops,
+which must go on, do not use this command. This is an assumption in [the plan](PLAN.md).
+
+**The action key.** A cached action is reused when its key matches, and a hit is never checked again. The key
+holds a hand-bumped cooker version, a hand-typed string of five encoder versions copied from the manifest,
+and three constants added case by case. A cooker change that nobody remembers to version keeps serving old
+bytes; the mesh change of `dde826a1a` was versioned later the same day, and the locomotion cooker was rewritten
+three times with no change to the key. From WP12 the key holds a cooker identity made of three parts:
+
+- the resolved version of each library that shapes product bytes, read from the lockfile when the cooker is
+  built: the five the string names today (`astcenc-rs`, `intel_tex_2`, `meshopt`, `image`, `gltf`), the font
+  stack (`harfrust`, `skrifa`, `zeno`, `unicode-normalization`), `ron`, `serde_json`, `glam` and the audio
+  codecs;
+- `thrum-asset`'s container format;
+- a version for the product's kind, the kind version, with the meshlet limits and the other constants the key holds
+  today folded into the kinds they belong to.
+
+One golden test for each product kind cooks a small fixture and compares the product's content hash with a
+pinned value. A change to what the cooker writes for a kind then fails until that kind's version and
+its pin move in the same landing, which is the deliberate bump the old constant relied on memory for. A store
+written before WP12 has keys of the old form, so everything in it is cooked again once.
+
+The earlier line of this design that "the cooker's version is in every action key, so an old product is never
+read as a new one" was true only while someone bumped the version; from WP12 it holds by construction for
+what the three parts cover. A change in a library the list leaves out, or in the compiler, is not covered.

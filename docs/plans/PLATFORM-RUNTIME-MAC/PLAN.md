@@ -108,6 +108,15 @@ merges.
 - If a display-list query takes over 10 seconds at any point, stop creating displays and report the times.
 - The games repository needs no change: its scripts lease through this checkout's launcher. The audit reads it.
 
+## WP12 A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget
+
+Build [the design](DESIGN.md#every-way-to-spend-a-creation-is-counted-and-a-failure-is-reported-once-wp12) in
+`scripts/display_host.py`, `scripts/background_launch.py`, `scripts/display_audit.py` and
+`scripts/test_background_launch.py`. Create no display and open no window: every case is faked, and the host
+that is running is left alone. The suite's case that expects a killed host to lead to a second counted
+creation describes the behaviour this replaces for the lease that was waiting; a later lease still starts a
+new host. The six worktrees the audit names today are the lead's to clear.
+
 ## WP9 A background window never outlives its run or keeps the display awake
 
 WP9's code is merged at `5a0f5be26` and its four items passed for the builder before the Mac wedged. After WP11,

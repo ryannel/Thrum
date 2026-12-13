@@ -312,3 +312,8 @@
   chain for two placements. Both sources kept the old pixels after missing, sRGB and incomplete
   detail. After a discarded switch they submitted the mesh, base colour and detail together.
   COOKED-DRAW WP2 owns the authored visual witness. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP11/README.md)
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP12 ahead of WP10 for findings AS3-2 and AS3-1 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): `thrum-cook cook` exits
+  nonzero when an asset fails, and the action key takes its library versions from the lockfile, with the
+  container format and a recipe version for each product kind held by golden tests. Not planned here: R3-1 (the
+  live mesh arena reserves about 8 GiB on the default Mac profile), the review's top finding, which is in the
+  track's second round for this module's planner. One assumption added.

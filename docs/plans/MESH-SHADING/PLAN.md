@@ -36,3 +36,12 @@ Rulings 1, 2, 4 and 8 are built here, ruling 8 for the view and light layouts. T
 ## WP3 A person turns the object and mesh stages on for this Mac with one launch setting, and the record shows how the valley looks and what it costs beside the path it replaces
 
 `RAY-TRACING` WP6 is the same kind of work package, and where its launch selection or its record's layout has landed, follow it. The proving ground's valley gains one launch selection, off by default. Ruling 12's recipe preference is built here, in `capabilities.rs` and `capabilities/recipe.rs`, unless another work package has landed it; `recipe::resolve` returns portable for every launch that names no recipe today, and still must where no preference is stated. The pair's existing-path arm names `THRUM_RECIPE=apple-tile`, and the opt-in arm names no recipe. `scripts/mesh_stage_cost.py` from WP2 takes the pair, under the `gpu` lock and while other builders work; its `check` reads the retained record and measures nothing, so it passes on a busy machine. No sitting is asked for.
+
+## WP4 The mesh-stage device tests run on main again, with the state they shared found and fixed
+
+[The design](DESIGN.md#the-mesh-stage-device-tests-run-again-wp4) and the log's entry of 21 November say what
+is known. The cases are in `examples/v1-game/tests/mesh_stage_gpu/`, and `support.rs` holds the readback that
+reports the wrong submission index. On `93c996a17` a whole run still failed four of the ten (`cull_equal`, `lifecycle`,
+`material` and `selection`, in `support.rs` at lines 419 and 436) in about three seconds. One whole pass is weak
+evidence, because the failing set changed each run, so the item asks for five. If the state is the engine's and its fix is more than this work package can
+hold, end `BLOCKED` naming it, with the line left as it is.

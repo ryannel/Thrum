@@ -17,6 +17,7 @@ work package. The scheduled `exact-images` check covers changes to `scripts/` af
 - Assumption: `thrum-render` stays one crate, and its frame runtime and presenter go on naming the scene renderer's types. The review wanted that dependency turned round and the crate split in three. A rename cannot do it and no module plans the interface it needs, so a rule stops the dependency growing and holds the graph and timing clean. Say so and the interface is planned as its own work package.
 - Assumption: nothing is built now to stop a stalled browser tick from changing one record's identity in a Chrome capture, which is what stopped WP1. It is known twice, each costing one more verifier run of about 17 minutes, and no image is wrong. The fix changes a covered path, so landing it alone makes every builder with an open proof run the verifier again. Say so and it becomes an item of `HOST` WP2, which rewrites that policy, or a work package of its own now.
 - Assumption: three of the review's themes get no fix work package now, because its order of attack does not schedule them: shader source assembled four ways (T7), environment variables read as configuration (T8, beyond a rule that stops new reads in libraries) and mechanisms built several times (T11).
+- Assumption: the `layering` count is taken as main stands when WP6 lands, about 61 references where the design of 14 November found 14. The growth is frozen and not undone. The other choice asks renderer builders to remove references before the rule lands.
 
 ## WP1 A change that adds a string error, a hidden reach across packages, an environment read in a library or a copied device request is refused by `./dev check`
 
@@ -70,6 +71,12 @@ the original G7 bytes. Run the production Markdown walk and link check with the 
 link to the tracked page still yields a diagnostic after restore. WP5 lands through the normal `./dev check`
 gate, which checks the registered exact-baseline references. The scheduled `exact-images` check compares
 rendered images on main after merges.
+
+## WP6 The frame runtime and the presenter gain no new dependency on the scene renderer
+
+Register the rule as [the design](DESIGN.md#the-layering-count-is-registered-ahead-of-the-rename-wp6) says, in
+`scripts/shape_rules.py`, `scripts/shape_matchers.py` and `.config/shape-baseline.json`, as the other counted
+rules are. Rename nothing and move no code: that is WP3's.
 
 ## WP3 Names describe their jobs and the renderer's layers point one way
 

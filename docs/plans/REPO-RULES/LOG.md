@@ -111,3 +111,7 @@
   cover the reader and evidence changes, and the checked merge passed the exact-baseline reference guard.
 - 2026-11-24 Reran WP5.1–WP5.3 on the M3 Max against the authorized plan at `ce8611efa`. The shape-rule
   suite, repository guard, and byte-for-byte history recovery passed. [Proof logs](../../../.orchestrate/evidence/REPO-RULES/WP5/replan/).
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP6 ahead of WP3 for finding ARCH1-2 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): the `layering` rule is registered now, at
+  main's counts, where it waited for the rename. The frame runtime's references to the scene renderer in
+  production code went from 14 on 15 November to 61 on 12 December. WP3's items are unchanged. One assumption
+  added: the growth is frozen, not undone.

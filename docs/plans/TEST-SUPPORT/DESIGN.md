@@ -195,6 +195,42 @@ lead gives its module the fix. WP2 adds this line under the settings' Rules, in 
 - **Main-branch check cross-target:** `bash scripts/check_cross_target.sh`; every 1h; timeout 15m  *(planner, 20 Nov 2026: the Linux and Windows type-check of the tests runs on main, not in a merge's check)*
 ```
 
+<a id="shipped-configurations"></a>
+
+**7a. The iPhone build and the game's shipped Mac feature set are linted by the same command (WP9).** Added 13
+December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december),
+findings GR1-2 and GAP5-1. Two things a player is given were compiled by no check:
+
+- **The iPhone build.** About 230 `target_os = "ios"` sites, the UIKit shell in `thrum-app`, the SDK's iPhone
+  launcher and the iPhone branches of the audio output and the Apple tile path are compiled only when someone
+  builds for the iPhone by hand. Breaks reached main twice before and were found by later work. On 13 December
+  the build had been broken for eight days: `examples/v1-game/src/host/scene_source.rs` names a star catalogue
+  that the iPhone build leaves out (`106cbe463`, 5 December), with eleven lint warnings behind the error.
+- **The shipped Mac feature set.** Four packages' dev-dependencies turn on `thrum-render`'s `creation-counters`
+  and `test-support`, and Cargo unifies features across one invocation. So every workspace-wide lint, test and
+  type-check builds the renderer with them, and the code the game ships without them (the device site in
+  `runtime/creation_off.rs` and about 150 `cfg(not(feature = "creation-counters"))` arms) is never compiled on
+  the Mac. On 13 December it compiled, with one unfulfilled lint expectation in the pinned `wgpu-core`.
+
+From WP9 `scripts/check_cross_target.sh` also lints these, with warnings denied, each in a Cargo invocation of
+its own so that no other package's features are unified in:
+
+| Configuration | Packages | For |
+|---|---|---|
+| The iPhone | `thrum-app`, `thrum-engine`, `v1-game-ios` | `aarch64-apple-ios` and `aarch64-apple-ios-sim` |
+| The shipped Mac feature set | `v1-game` and `thrum-app`, libraries and binaries only, so no dev-dependency applies | the Mac host |
+| Creation counters without pinned Metal (the medium finding GAP2-3) | `thrum-render`'s library | the Mac host: it compiles, or the crate refuses the pair with a `compile_error!` that names the missing feature |
+
+The Linux and Windows type-check is unchanged and still allows warnings. `--list` prints one line for each
+configuration the script checks, so a reader and a check can see what it covers.
+
+These run on main in the `cross-target` check, every four hours, and not in a merge's check: each is a second
+build of the renderer and what depends on it, and a merge's check is planned at about five minutes. The risk
+accepted is that a break sits on main for about four and a half hours, where the iPhone's sat for eight days;
+the script then traces it to its commit. This is an assumption in [the plan](PLAN.md). The SDK's Chrome code,
+which changes weekly and shares the wasm build the merge already makes, is linted in the merge check by
+[`GATE-TIME` WP44](../GATE-TIME/DESIGN.md#the-sdks-chrome-code-is-linted-before-a-merge-wp44).
+
 <a id="writing-a-test"></a>
 
 **8. How to write a test is said once, in five lines, and the kit has the target they name.** WP6 builds both. A
@@ -340,7 +376,7 @@ leaked the leased-texels store without a GPU or a ten-second stall.
 | The rules `test-readback` and `test-deadline`, each a count that can only fall | Every builder who writes a GPU test: read back and wait through the kit |
 | The small target, `thrum_test_support::target`: a colour target, and a depth target where asked, at the kit's one small size, with the size as a constant | Every new GPU test that draws, and `GATE-TIME` WP9 and WP3 where they shrink a target |
 | The block on writing a test in the engineering skill, and the five pattern entries under the anchors `the-smallest-world`, `logic-without-a-device`, `simulated-time`, `an-existing-test-binary` and `a-main-tier-test` | Every builder who writes a test. `GATE-TIME` WP12, whose rule messages link to the entries and which adds each rule's name to its entry |
-| The cross-target type-check, `scripts/check_cross_target.sh`, and the main-branch check `cross-target` that runs it | Every module that writes a test: a change that breaks the Linux or Windows build of one is its module's to fix. `GATE-TIME`, which owns the tiers, names the check with the main tier's others |
+| The cross-target type-check, `scripts/check_cross_target.sh`, and the main-branch check `cross-target` that runs it. From WP9 it also lints the iPhone build and the game's shipped Mac feature set, warnings denied ([mechanism 7a](#shipped-configurations)) | Every module that writes a test: a change that breaks the Linux or Windows build of one is its module's to fix. From WP9, every module with code under an iPhone condition or under `cfg(not(feature = "creation-counters"))`: a break there is found on main and is its module's to fix. `GATE-TIME`, which owns the tiers, names the check with the main tier's others |
 
 ## Files each work package touches
 
@@ -399,6 +435,10 @@ tiers.
 
 Linux and Windows are proved as [mechanism 7](#other-platforms) says: the type-check passing for both targets,
 and two questions a reviewer answers by reading. No item claims a run there.
+
+The iPhone build and the shipped Mac feature set are proved as [mechanism 7a](#shipped-configurations) says: the
+script passing on the merged tip, and a scratch fault in each that fails it, kept as a record. Nothing is run on
+an iPhone or its simulator for this.
 
 The gate is proved from outside: its tests run a child test process with the adapter forced absent and read the
 child's exit code and output, in both modes. Adoption is proved by the rules at zero, and by what ran: the tests'

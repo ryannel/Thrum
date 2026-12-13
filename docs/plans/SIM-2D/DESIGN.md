@@ -440,3 +440,34 @@ What stays required is correctness: equal digests, the oracle, and the runs on t
 - Whether the neighbour pass at 10,000 fits beside drawing in Chrome. Settled by WP1's and WP2's cost rows.
 - Whether a game needs an angle or a rotation inside a rule. An engine request for one would need a function
   written from the profile's operations, with vectors on the three targets.
+
+## The profile holds the base crate and refuses process-local state (WP4)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding S1-2 and the engine's half of T2-2.
+
+**The base crate.** The profile guard checks each package the registry marks as a rule package. `thrum-sim2d`
+is the crate every rule package is built on, and the guard allows it as a dependency without checking it. An
+`f32::sqrt`, a `HashMap` iteration or a clock read added there would pass `./dev check`, and `thrum-npc`,
+`thrum-nav`, `thrum-sim3d` and every game's rules would inherit it. Its source is clean today. From WP4 the
+guard checks `thrum-sim2d` as it checks a rule package, on the same targets and profiles; how the registry
+marks it is the builder's. `thrum-core` is not added: it holds the clocks, threads and float code the engine
+needs outside rules, and rules reach only its `profile` module.
+
+**Process-local state.** The profile refuses clocks, files, float arithmetic and hash containers. It does not
+refuse state that outlives a call and differs between two processes, which D1 (the same result from the same
+admitted input on every device) cannot survive: a rule that numbers things from a `static` counter gives a
+host that has run for minutes and a player who joins late different answers. From WP4 the profile's Clippy
+configuration also refuses, anywhere in a rule package:
+
+- `std::hash::RandomState` and `BuildHasher::hash_one`, whose values are random for each process;
+- the atomic types, `Mutex`, `RwLock`, `OnceLock`, `LazyLock`, `Once` and `Condvar`;
+- `thread_local!`;
+- unsafe code, which is also what a `static mut` needs to be read or written.
+
+They are refused by type and by macro, not only inside a `static`, because that is what the lint can see and a
+rule has no use for them: rule code runs on one thread from its inputs. No rule package uses any of them on
+13 December. The guard's controls gain one refused fixture for each line above.
+
+The same configuration ships to game makers as the SDK tool's portable profile.
+[`GAME-SDK` WP46](../GAME-SDK/PLAN.md) follows this work package: it copies the configuration, holds the two
+equal by a test, and adds the refusals a game's rules need in `thrum check`.

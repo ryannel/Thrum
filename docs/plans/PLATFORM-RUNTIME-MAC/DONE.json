@@ -502,6 +502,41 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP12",
+      "name": "A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget",
+      "status": "not_started",
+      "quality_bar": "As careful as a rate limiter guarding a shared service: every path that can spend from the budget is counted, a failure is reported once with its cause, and nothing retries.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "A host that fails after it starts leaves its cause on record and is not started again by the lease that waited. With allocation, the boot and the reading faked, in a state folder of the test's own: (1) the `screens` helper exiting nonzero, (2) output from it that does not parse and (3) output from the display child that does not parse each end the host with a recorded refusal that names the failure, and the waiting lease returns the deferred result (exit 75) with that reason and the host log's path; (4) in each, where the failure follows a counted creation, the boot's count is one and the lease starts no further host; (5) a host killed after its creation was counted leaves the waiting lease deferred, naming the host log, with the count at one, and a later lease starts a new host whose creation is counted; (6) three leases started together with no host running are all granted by one host, the count is one, and none reports that the host did not answer; (7) the host's error output is in its log. No case creates a display. Guard: cases in `scripts/test_background_launch.py` whose names contain `host_failure`, run in `./dev check` when the suite's inputs change.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k host_failure",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.2",
+          "statement": "A refusal that will recur for the rest of the boot costs one creation. After a creation that ends in a display identity different from the recorded one, or in the display child's own deferral, the boot's record holds the refusal: faked cases show three further leases in the same boot each return it with its remedy, no host creates a display for them and the count stays at one; that a display which did not appear in time is not held, so the next lease may create; and that a new boot clears the held refusal. Guard: cases in the same suite whose names contain `held_refusal`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k held_refusal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "A running host cannot keep a looser gate than the checkout that asks it, and the audit reads the numbers. Faked cases show: (1) a host started with a threshold of 2.37 and asked by a lease that states 1.39 refuses the next creation at a reading of 1.5, naming 1.39; (2) a host started with a budget of 5 and asked by a lease that states 3 refuses the fourth creation; (3) a lease that states a larger budget or a higher threshold changes neither; (4) the status report gives the budget and threshold in force and where each came from; (5) the checkout audit names a checkout whose budget is 50, one whose threshold is 2.37 where the auditing checkout's is 1.39, and one whose budget is computed and not a literal, and passes a checkout whose two values equal the auditor's. `docs/CAPTURE.md` says that a lease can tighten a running host and that the audit compares the values. Guard: cases in the same suite whose names contain `gate_values`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k gate_values",
+          "ask": "Reading `scripts/display_host.py` and `scripts/background_launch.py`: is there any path on which a host that has counted a creation ends without a recorded refusal or a line in its log, or on which the same lease starts a second host after a counted creation? Can anything a lease sends raise the budget or the threshold a host applies? Did this work package's own proof create a display or stop the running host?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

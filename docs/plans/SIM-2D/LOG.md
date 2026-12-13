@@ -220,3 +220,9 @@ The native public API test and all three published two-word known answers pass.
 All 26 Mac, Chrome Wasm and iPhone simulator rows match the retained folds and checkpoints.
 The guide recording matches 603 Crowd data rows, and the sine control diverges at tick 1.
 [Evidence and target limits](../../../.orchestrate/evidence/SIM-2D/M3-random-draw.md).
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP4 for finding S1-2 and the engine's half of T2-2 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): the profile guard checks
+  `thrum-sim2d`, and the profile refuses `RandomState`, `hash_one`, atomics, locks, lazily initialised cells,
+  `thread_local!` and unsafe code. No rule package uses any of them today. `GAME-SDK` WP46 follows and copies the
+  profile. Not planned here: C1b-1 (the keyed random function returns the same draw for different keys), which
+  is this module's and moves every recorded digest; it is in the track's second round for this module's planner.
+  One assumption added.

@@ -532,3 +532,24 @@ owner’s parking decision for both hosted work packages.
   log what it registered.
 - **Whether hosts in the image are one program for one game or several.** WP2 builds one. An operator who
   hosts several games runs the recipe once for each until a later plan says otherwise.
+
+## The launcher and bounds tests wait for the service, not for the clock (WP8)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding GR2-6. Fifteen cases of `thrum-matches`, in
+`tests/launcher.rs` and `tests/bounds.rs`, start the service or a host as a child process and assert on what
+it does. They take 3.3 s in all. Under load they fail: the fixture's wait for a child to report gives up after
+six seconds, and several assertions hold a report to a window of 650 ms to one second. On 8 December
+`GATE-TIME` WP33 moved them to the long tier, where they run every four hours and still fail, in six of
+twelve runs to 12 December. A regression in the service's launcher or its bounds therefore passes every merge.
+
+WP8 returns them to the merge tier by removing what the Mac's speed decides:
+
+- A wait for a child ends when the child reports (a line it prints, a socket that answers, an exit) or when
+  the test runner stops the case. The fixture holds no shorter limit of its own.
+- An assertion that a report arrived within a window stays only where the window is the behaviour under test,
+  and is then driven by the service's manual clock, which the bounds tests already use for rates.
+- No case fails because a port it chose was taken: two runs of the cases side by side both pass.
+
+Every case asserts what it asserted. The line `thrum-matches it release` leaves `.config/long-tests.txt`, and
+[`GATE-TIME` WP47](../GATE-TIME/DESIGN.md#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)
+names this work package as the one that removes it.

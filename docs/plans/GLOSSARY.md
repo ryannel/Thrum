@@ -1543,3 +1543,14 @@ in [the gate-time design](GATE-TIME/DESIGN.md#the-pass-record-and-a-checkout-tha
 - **Source** — coined for the checks' tooling; build systems call the idea a test-result cache.
 
 Proposed: the planner chose the name.
+
+### Held-out test
+
+A test that the main-tier list keeps out of the tier its speed puts it in, for a failure and not for its
+length: a binary listed as not run, or a fast test kept in the long tier because it failed under load. Its line
+names the open work package that will return it. Called a quarantined test in the field. Defined in
+[the gate-time design](GATE-TIME/DESIGN.md#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47).
+
+- **Source** — the field's term is quarantined test; "held out" says where the test is and avoids a status word.
+
+Proposed: the planner chose the name.

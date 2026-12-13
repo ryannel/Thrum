@@ -52,6 +52,13 @@ deployment or spending, including setup on a free tier.
 
 [Review](../../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 
+## WP8 The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac
+
+[The design](DESIGN.md#the-launcher-and-bounds-tests-wait-for-the-service-not-for-the-clock-wp8) says what
+changes. The wait is `wait` in `crates/thrum-matches/tests/fixture.rs`. Take the loaded runs with a workspace
+build running beside them, as `GATE-TIME` WP35's replays did, and ask the lead to hold builders for the quiet
+control.
+
 ## WP3 A game made with the SDK is hosted under the recipe: its exported host is started by the service and its exported website is joined by an invite link
 
 `GAME-SDK:WP27`'s last item already puts one exported host in the package and joins it from the exported

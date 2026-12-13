@@ -665,3 +665,13 @@
   case was renamed by CLOUDS WP46; its replacement ran. No kept record of 5–12 Dec shows a suite failing on its
   own wait; `sim2d_profile.py` exit 120 is listed for `SIM-2D`. Not shown: how often main now ends unjudged.
   [Record](../../../.orchestrate/evidence/GATE-TIME/WP37/record.md).
+- 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Of the checks: "Those decide whether any builder's proof can be trusted, so they come
+  first." Planned WP43 to WP47 between WP38 and WP39, for findings T1-1, GR1-1, GR2-1, GR2-4, T1-2, T1-4 and
+  GR2-6 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)). WP46 precedes WP40, which would otherwise skip the whole run for changes to data that the
+  selection cannot yet see a reader for. GR5-1 is WP37 as built, and GR4-1 is WP36, WP38 to WP42 and WP43 together,
+  measured by WP5. The design's WP36 paragraph claimed the inventory guard compared the file with the cases
+  discovered; corrected. Tried on `93c996a17`: the SDK lints for wasm with ten warnings and the AudioWorklet
+  module is clean. No item of WP38 to WP42 changed. Three assumptions added.
+- 2026-12-13 The plan file was over its 1,500 words. WP36 and WP37 are Done and now show as done, the headings of
+  Done work packages are shortened in the plan only (their names in `DONE.json` are unchanged), and the notes under
+  WP43 to WP47 keep only what the design does not say.

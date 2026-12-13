@@ -305,6 +305,26 @@
           "review": ".orchestrate/evidence/MESH-SHADING/WP3-review.md"
         }
       ]
+    },
+    {
+      "id": "WP4",
+      "name": "The mesh-stage device tests run on main again, with the state they shared found and fixed",
+      "status": "not_started",
+      "quality_bar": "As sound as a renderer whose tests can run in any order in one process: no test passes only because it ran alone.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The ten `metal::` device cases of the game's `mesh_stage_gpu` binary pass when the binary is run whole in one process on this Mac, five times in a row, where four to six of them failed each run on 20 November. The module's log names the state the cases shared, with the code that showed it, and says whether it was the tests' or the engine's; where it was the engine's, the fix is in the engine and a test that needs no second case holds it. The binary's line in `.config/long-tests.txt` is a feature line and no longer `not-run`, the device-case inventory lists its ten cases as run by `./dev long-tests`, and its five ignored `valley::` cases stay measurements that a script runs. This item asks for that main-tier line: only a device shows that two users of it in one process keep their buffers and submissions apart. Guard: the binary, run by the scheduled `long-tests` check.",
+          "check": "sh -c 'for i in 1 2 3 4 5; do THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p v1-game --features draw-probe --test mesh_stage_gpu metal:: || exit 1; done; grep -q \"mesh_stage_gpu\" .config/long-tests.txt && ! grep -q \"not-run mesh_stage_gpu\" .config/long-tests.txt'",
+          "ask": "Does the log name the shared state and the code that showed it, and do the five runs show all ten cases passing in one process each time? If the engine held the state, could two renderers in one game process (a second view, a tool beside the game) have met the same fault, and does the new test show they no longer do? Was any case made to pass by running it alone or in turn?",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

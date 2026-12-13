@@ -490,6 +490,32 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP9",
+      "name": "A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit",
+      "status": "not_started",
+      "quality_bar": "As complete as a release pipeline's build matrix: every target and feature set a player is given is compiled and linted by a check that runs without anyone asking.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "`scripts/check_cross_target.sh` lints, with warnings denied and each in a Cargo invocation of its own: (1) `thrum-app`, `thrum-engine` and `v1-game-ios` for `aarch64-apple-ios` and for `aarch64-apple-ios-sim`; (2) `v1-game` and `thrum-app`, libraries and binaries only, for the Mac host, so that `thrum-render` is built with the features the game ships and with neither `creation-counters` nor `test-support`; (3) `thrum-render`'s library with `creation-counters` and without `pinned-metal` for the Mac host, which compiles, or which the crate refuses with a `compile_error!` naming the missing feature. `--list` prints one line for each configuration the script checks, the Linux and Windows type-check among them, and runs nothing. All of it passes on the merged tip, and the Linux and Windows type-check still allows warnings. Guard: the scheduled main-branch check `cross-target`, which runs the script.",
+          "check": "sh -c 'bash scripts/check_cross_target.sh --list | grep -q aarch64-apple-ios-sim && bash scripts/check_cross_target.sh'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "The script fails for a fault in each new configuration, and its settings line still fits it. A scratch commit that names a macOS-only item in `crates/thrum-app/src/ios.rs` fails it naming the iPhone configuration, and one that leaves an unfulfilled `#[expect]` under `cfg(not(feature = \"creation-counters\"))` in `thrum-render` fails it naming the shipped Mac feature set. The record gives the feature tree of configuration (2), which shows `thrum-render` with `default` and `pinned-metal` only, and the script's time from cold and warm on this Mac with the load. The `cross-target` settings line's timeout is above the cold time, this design's mechanism 7a and interface row, the Main row of `ORCHESTRATE.md`'s test tiers and `CONTRIBUTING.md` say what the check covers, and the module's log lists each fix made to another module's code. Record: the two failing outputs, the feature tree and the timed runs, in the evidence folder.",
+          "ask": "Do the two outputs show the script failing and naming the configuration? Does the feature tree show the renderer without `creation-counters` and `test-support`? Is the settings line's timeout above the recorded cold time? Was any warning cleared by an `#[allow]`, or an `#[expect]` without the reason the workspace's lint rules ask for? Do the documents say what the check now covers and how long a break can sit on main?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

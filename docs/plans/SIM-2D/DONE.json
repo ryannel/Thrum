@@ -379,6 +379,33 @@
       "diagnoses": 0,
       "status": "done",
       "quality_bar": "As hard to get wrong as Rapier's `enhanced-determinism` build or Photon Quantum's fixed-point API, where the operations that differ between machines are simply not on offer. A rule that breaks the profile fails `./dev check` with a message that names the class, and the guide is enough to write a rule package without reading engine source."
+    },
+    {
+      "id": "WP4",
+      "name": "The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call",
+      "status": "not_started",
+      "quality_bar": "As strict as a lockstep engine's determinism lint: what could differ between two processes is refused where it is written, in the base crate as in a rule package.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The profile guard checks `thrum-sim2d` as it checks a rule package: its record of a check lists `thrum-sim2d` with a passing row for each target and profile it checks a rule package on, and the crate passes as merged. A scratch `f32::sqrt`, a scratch `HashMap` iteration and a scratch `Instant::now` added to `thrum-sim2d` each fail the guard; the record keeps the three outputs. Guard: the 2D profile guard, run in `./dev check`.",
+          "check": "sh -c 'python3 scripts/sim2d_profile.py check --output tmp/sim2d/profile-check.json >/dev/null && python3 -c \"import json,sys; rows=json.load(open(\\\"tmp/sim2d/profile-check.json\\\"))[\\\"rows\\\"]; sys.exit(0 if sum(r.get(\\\"package\\\")==\\\"thrum-sim2d\\\" and r.get(\\\"result\\\")==\\\"pass\\\" for r in rows)>=2 else 1)\"'",
+          "ask": "Do the three recorded outputs show the guard refusing each scratch line in `thrum-sim2d`? Is `thrum-sim2d` checked on every target and profile a rule package is checked on?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "The profile refuses state that outlives a call and differs between two processes, in every rule package and in `thrum-sim2d`. The guard's controls hold one refused fixture for each of: `std::hash::RandomState` (class `random-state`); `BuildHasher::hash_one` (`hash-one`); a `static` of an atomic type, of a `Mutex` and of a `OnceLock` (`shared-static`); `thread_local!` (`thread-local`); and an `unsafe` block (`unsafe-block`); each names its diagnostic, and the passing fixture still passes on every target and profile. Every registered rule package still passes the guard as merged, which WP4.1's check shows. `docs/SIM2D-RULES.md`, which tells a rule author what the profile refuses, lists the additions. Guard: the 2D profile guard's controls, run in `./dev check` when the guard or its configuration changes.",
+          "check": "sh -c 'python3 scripts/sim2d_profile.py controls --output tmp/sim2d/profile-controls.json >/dev/null && python3 -c \"import json,sys; c={r[\\\"class\\\"] for r in json.load(open(\\\"tmp/sim2d/profile-controls.json\\\"))[\\\"rows\\\"] if r.get(\\\"diagnostic\\\")}; sys.exit(0 if {\\\"random-state\\\",\\\"hash-one\\\",\\\"shared-static\\\",\\\"thread-local\\\",\\\"unsafe-block\\\"} <= c else 1)\"'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

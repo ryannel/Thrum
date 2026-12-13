@@ -14,6 +14,7 @@ WP5 and WP6 were added after WP3 and WP4 and are built before them.
 - Assumption: test files are not all moved to one layout. New tests follow the adopted layout, and an old file moves when a task already touches it.
 - Assumption: nothing runs the tests on Linux or Windows, so WP2 proves from this Mac that they build there, by a type-check, and proves by reading that no CPU test is hidden and no GPU test fails for want of Metal. Linking, the C and C++ build scripts, doc tests and GPU tests on another backend stay unproved. The other choice is a real run, in a Linux container on this Mac or on GitHub's Ubuntu and Windows runners, which builds the whole workspace each time and, on GitHub, spends runner minutes.
 - Assumption: that type-check allows warnings. Off macOS the test code has about 139, mostly helpers that only macOS-gated tests use, so a Linux or Windows `./dev check` still stops at Clippy before it runs a test. The other choice clears them and fails the check on a new one, which every module that writes a macOS-gated test then pays for.
+- Assumption: the iPhone build and the game's shipped Mac feature set are linted on main every four hours, not before each merge. A break can sit on main for about four and a half hours. The other choice adds two more builds of the renderer to every merge's check.
 
 ## WP1 A GPU test in the sea, asset and cooker crates gets its device from one helper, and with no GPU it is skipped with a line anyone running the tests sees, or fails when a GPU is required: done
 
@@ -70,3 +71,14 @@ CULLING WP4 takes the completion helper into the field flythrough. PLATFORM-RUNT
 After [CONTENT-LOOP WP8](../CONTENT-LOOP/DESIGN.md#test-folders-left-behind-wp8) lands the four guards,
 use [the kit's timeout cleanup](DESIGN.md#cooked-scratch-after-a-timeout-wp8) at those sites. Prove the
 lifetime on the Mac with the two-process CPU regression in the kit's existing library test binary.
+
+## WP9 A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit
+
+[Mechanism 7a](DESIGN.md#shipped-configurations) names the three configurations. On `93c996a17` the iPhone
+build fails in `examples/v1-game/src/host/scene_source.rs` (the forest night star catalogue), with eleven lint
+warnings behind it in `crates/thrum/src/game/play/` (`hosted.rs`, `ios.rs`, `scene_entry.rs`) and
+`crates/thrum-app/src/sky.rs`; the shipped Mac feature set has one unfulfilled lint expectation, in
+`vendor/wgpu-core-30.0.1/src/lock/ranked.rs`. Those files belong to other modules, and none has a builder in them: fix the code, list each fix in this
+module's log, and clear no warning with a bare `#[allow]`.
+`GATE-TIME` WP44 clears wasm warnings in `hosted.rs` too, so the second of you to land rebases. Tell the lead to
+fast-forward the main checkout if the `cross-target` settings line changes.

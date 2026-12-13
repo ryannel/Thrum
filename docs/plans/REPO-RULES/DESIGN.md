@@ -228,3 +228,27 @@ the rule is first listed with the new base's counts. Bulk removal is
 proved by the manifest check, a restore that reproduces hashes, a file put from one worktree and restored in
 another, the link check and the exact-baseline verifier. The rename is proved by `./dev check`, the verifier,
 `history-names` at zero and a comparison of test names before and after.
+
+## The layering count is registered ahead of the rename (WP6)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding ARCH1-2. Mechanism 5 accepts that the frame runtime and the
+presenter depend on the scene renderer only under a ratchet: their imports are counted when the `layering` rule
+is registered and may not grow. The rule was to be registered by WP3, with the rename. WP3 waits for the last
+work package of eight other modules, and in the four weeks since this design the frame runtime's references to
+the scene renderer in production code went from 14 to 61, with nothing to stop them.
+
+WP6 registers the rule now, by itself, at the counts main holds when it lands:
+
+- In production code of the frame runtime (`runtime.rs` and `runtime/`) and of the presenter, each reference
+  to the scene renderer is counted: a `use` and a path that names it without one. Today it is
+  `crate::synthetic`.
+- In the graph and the pass timing, each reference to the scene renderer or the atmosphere is counted the same
+  way. WP3 still takes those to zero.
+- Test modules and test files are not counted.
+
+The count can only fall, as with every shape rule: a landing that adds a reference fails with the file and the
+line. A builder who needs something from the scene renderer in the runtime reaches it through what the frame
+host already holds, or writes the proposal in its module's log. The growth since 14 November is frozen, not
+undone; undoing it needs the frame host to hold its scene through an interface, which no module plans. WP3's
+items are unchanged: it renames the scene renderer, moves the rule to the new name, and puts each counted
+reference on record with the type it needs.
