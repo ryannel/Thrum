@@ -1883,8 +1883,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cli --no-tests=fail -E 'test(/rules_refusal/)' && rustup run stable cargo test --locked --offline -p thrum-cli rules_refusal -- --ignored",
           "ask": "1. Does each of the thirteen constructs have a case with `rules_refusal` in its name, so that the check runs it, and does that case run the checker a game maker runs, not `scripts/game_rules.py`? 2. Does each case assert text that names the construct and says what to use instead, in the form `thrum check` prints by default? 3. Is a `static` whose atomic type is written through a type alias (`type C = AtomicU32; static X: C`) refused?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP46/README.md",
           "verdict": "",
           "review": ""
         }

@@ -1763,6 +1763,12 @@
 - 2026-12-13 External valley request, relayed by the lead, “a supported way for a game or an agent to see which systems dominate a frame” and “per-frame resident geometry, texture and terrain bytes, and cull counts.”
   WP85 follows WP73 and WP77 in V11–V13 after round one. Link the provider requests before release.
 
+- 2026-12-13 WP46.1. The CLI and derive now use the engine's deterministic rules profile. The syntax
+  check catches direct declarations and unsafe code. Clippy resolves aliases. Both report alternatives.
+  On mac-metal the two fast tests passed, and the checkout checker accepted both controls and refused
+  all 18 additions with advice on stderr. The long test builds the game probe and catches missed lints
+  and lost advice. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP46/README.md)
+
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP86 Two outside projects try painting and sampling ground · WP87 An outside game paints ground and samples its own surface layers · WP88 Paint stays anchored when a refined bank leaves memory and returns.
 
