@@ -710,7 +710,7 @@
         {
           "verdict": "fail",
           "commit": "89b82113b226255acac6a1335f47e0eb66deaaf5",
-          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review-2.md",
           "items": {
             "WP9.1": "pass",
             "WP9.2": "pass",
@@ -740,6 +740,34 @@
             "turns": 1
           },
           "at": "2026-12-13T03:04:00Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "8f4f18a99bf6629aea4167f27fe8f67ec08da1d7",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass",
+            "WP9.4": "pass"
+          },
+          "summary": "WP9 passes. All four items pass. The second review's Must Fix (\"Apple creation proofs cook with the root target's thrum-cook, not their own build's\") is resolved. `cook_store` now takes the cooker that was built beside the binary the check runs. A new CPU test fails on the old code. I also ran APPLE-PRESENTATION D9.1 `launch` live from this clean checkout, which has no `target/release/thrum-cook`, and it passed using the creation-proof target's own cooker. The lease code hasn't changed since the earlier reviews, which passed it live.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 58881,
+            "cached": 1275159,
+            "output": 10108,
+            "cost_usd": 0.928056,
+            "turns": 1
+          },
+          "at": "2026-12-13T03:57:09Z"
         }
       ],
       "authorised": {
@@ -780,6 +808,13 @@
           "cost_usd": 4.436223,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8f4f18a99bf6629aea4167f27fe8f67ec08da1d7",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md",
+        "checked": "7febd8a481b5ad29b642c96521ed15edf848ba5d",
+        "at": "2026-12-13T03:57:09Z"
       }
     },
     "WP10": {

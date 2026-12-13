@@ -434,7 +434,7 @@
     {
       "id": "WP9",
       "name": "A background window never outlives its run or keeps the display awake",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GAME-SDK:WP45"
       ],
@@ -501,13 +501,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Apple creation proofs cook with the root target's thrum-cook, not their own build's",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
