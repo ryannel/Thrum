@@ -1212,7 +1212,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
             let draw_probe_cpu = select_cpu_draw_probe_cases(&inventory, &chosen.rust);
             let run_draw_probe = !cpu_only && game_selected(&chosen.rust)
                 || !draw_probe_cpu.is_empty();
-            check_schedule::run(
+            check_schedule::run_selected(
                 &mut record,
                 run_draw_probe,
                 !all && merge_build_overlap::enabled(),
@@ -1221,6 +1221,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
                 } else {
                     check_schedule::OnFailure::ReportAll
                 },
+                &|step| chosen.steps.runs_step(step),
                 |step, record| {
                     run_check_step(
                         step,
@@ -1326,16 +1327,21 @@ fn run_check_step(
     cpu_cases: Option<&[device_tests::TestCase]>,
 ) -> TaskResult {
     use check_schedule::Step;
+    use selection::steps::Part;
 
     match step {
-        Step::Profile2d => {
-            python_cpu_only(&["scripts/sim2d_profile.py", "check"])?;
-            python_cpu_only(&["scripts/sim2d_profile.py", "controls"])
-        }
-        Step::SdkSurface => {
-            python_cpu_only(&["scripts/sdk_surface.py", "check"])?;
-            python_cpu_only(&["scripts/sdk_surface.py", "controls"])
-        }
+        Step::Profile2d => guard(
+            &chosen.steps,
+            "scripts/sim2d_profile.py",
+            Part::Profile2dCheck,
+            Part::Profile2dControls,
+        ),
+        Step::SdkSurface => guard(
+            &chosen.steps,
+            "scripts/sdk_surface.py",
+            Part::SdkSurfaceCheck,
+            Part::SdkSurfaceControls,
+        ),
         Step::SdkGuides => python_cpu_only(&["scripts/test_sdk_guides.py", "--compile"]),
         Step::ExactBaseline => python_cpu_only(&["scripts/exact_baselines.py", "guard"]),
         Step::RepoGuards => python_cpu_only(&["scripts/repo_check.py"]),
@@ -1369,6 +1375,28 @@ fn run_check_step(
         }
         Step::DrawProbe => draw_probe_tests(record, store),
     }
+}
+
+/// A guard's check and its controls, each where the change's step selection runs it.
+fn guard(
+    steps: &selection::steps::Selection,
+    script: &str,
+    check: selection::steps::Part,
+    controls: selection::steps::Part,
+) -> TaskResult {
+    for (part, action) in [(check, "check"), (controls, "controls")] {
+        if steps.runs(part) {
+            python_cpu_only(&[script, action])?;
+        } else {
+            writeln!(
+                std::io::stdout().lock(),
+                "{}: {}",
+                part.name(),
+                check_schedule::NOT_RUN
+            )?;
+        }
+    }
+    Ok(())
 }
 
 fn draw_probe_tests(record: &mut CheckRecord, store: &Path) -> TaskResult {

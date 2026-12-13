@@ -150,11 +150,23 @@ is how to work with them.
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
 **What `./dev check` runs.** After selection, the guards and selected CPU script suites can run alongside the
-workspace build and lints. The 2D profile, game SDK surface, compiled SDK guide examples, exact-baseline and repository guards run on every
-merge. So do rustfmt and the Clippy checks for the workspace, the V1 game's Wasm build and the tests behind a
-Cargo feature. Those feature tests are built and linted before a merge and run on main. The check runs the
+workspace build and lints. Each step runs when the change reaches what it reads (GATE-TIME WP38):
+
+| Step | Runs when the change |
+|---|---|
+| Exact-baseline guard, repository guards, docs checks | Always |
+| rustfmt | Touches a Rust file or a shared input |
+| Clippy (workspace, the V1 game's Wasm build, the tests behind a Cargo feature), the test build, doc tests | Reaches any package or a shared input. They then run whole |
+| 2D profile guard and the game SDK surface and guide guards: the check itself | Reaches a package the guard reads, the guard's script or the files that script reaches, or its configuration |
+| The same guards' controls, which prove the guard still refuses | Touches the guard's script or the files it reaches, its fixtures, its configuration or a shared input |
+| A script suite | Touches its inputs |
+
+A shared input, a path with no rule and a change that cannot be computed run every step. A change that reaches
+no package, such as one to the plans, compiles nothing. Each guard's reads are declared in
+`tools/xtask/src/selection/steps.rs`; if you give a guard a new read, declare it there in the same landing.
+The feature tests are built and linted before a merge and run on main. The check runs the
 selected CPU Rust tests from `.config/device-tests.tsv` side by side with cargo-nextest (with `THRUM_FORBID_GPU=1`,
-so an attempted device acquisition fails visibly) and every doc test. It takes no GPU lock and dispatches zero device
+so an attempted device acquisition fails visibly) and, when it compiles, every doc test. It takes no GPU lock and dispatches zero device
 or draw-probe cases; `./dev gpu-tests` covers device proofs on main and before review. An unchanged crate's build is reused.
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
@@ -207,12 +219,12 @@ suite and the files it reaches. If you add a suite that reads outside `scripts/`
 way, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
 A suite with inputs that are not established runs on every merge.
 
-A shared input selects every Rust test and script suite. Shared inputs include the root `Cargo.toml`, `Cargo.lock`,
+A shared input selects every step, Rust test and script suite. Shared inputs include the root `Cargo.toml`, `Cargo.lock`,
 `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask` and the test runner's configuration
 (`.config/long-tests.txt` and `.config/nextest.toml`). A path with no rule, a checkout with no merge base and a
 checkout that doesn't differ from main also select everything. The check reports its selection, and
 `./dev selection` prints it without running the tests. A fault missed because of an undeclared input can sit
-on main for up to an hour and one run of `workspace-tests`, which runs every fast test and script suite.
+on main for up to an hour and one run of `workspace-tests`, which runs every step, fast test and script suite.
 
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with

@@ -148,7 +148,7 @@ fn merge_build_overlap_reads_planned_counts_from_nextest() {
 
 #[test]
 fn merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs() {
-    use crate::check_schedule::{OnFailure, Step, run};
+    use crate::check_schedule::{OnFailure, Step, run_selected};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Mutex, mpsc};
     let released = AtomicBool::new(false);
@@ -156,11 +156,12 @@ fn merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs()
     let (done, controls) = mpsc::channel();
     let controls = Mutex::new(controls);
     let mut record = CheckRecord::default();
-    run(
+    run_selected(
         &mut record,
         true,
         true,
         OnFailure::StopAtFirst,
+        &|_| true,
         |step, record| {
             match step {
                 Step::WorkspaceTests => {

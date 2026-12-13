@@ -11,6 +11,17 @@ use std::os::unix::process::CommandExt;
 
 use super::*;
 
+/// The schedule with every step selected, as before GATE-TIME WP38.
+fn run(
+    record: &mut CheckRecord,
+    draw_probe: bool,
+    overlap: bool,
+    on_failure: OnFailure,
+    dispatch: impl Fn(Step, &mut CheckRecord) -> TaskResult + Sync,
+) -> TaskResult {
+    run_selected(record, draw_probe, overlap, on_failure, &|_| true, dispatch)
+}
+
 const PREFLIGHT_NAMES: &[&str] = &["exact-baseline reference guard", "repository guards"];
 const INDEPENDENT_NAMES: &[&str] = &["script suites"];
 const GAME_RULES_NAMES: &[&str] = &["external game rules suite"];
@@ -582,5 +593,49 @@ fn exercise(
         );
     } else {
         result.unwrap();
+    }
+}
+
+#[test]
+fn step_selection_dispatches_no_step_it_leaves_out_and_runs_a_guard_without_the_test_build() {
+    // A change to the 2D profile guard's script: no step that compiles the workspace runs, and
+    // the guard still runs although the overlapped schedule would wait for the test build.
+    let chosen = [
+        Step::ExactBaseline,
+        Step::RepoGuards,
+        Step::ScriptSuites,
+        Step::GameRulesSuite,
+        Step::Profile2d,
+    ];
+    for (overlap, on_failure) in [false, true]
+        .into_iter()
+        .flat_map(|o| MODES.map(|m| (o, m)))
+    {
+        let mut record = CheckRecord::default();
+        let result = run_selected(
+            &mut record,
+            false,
+            overlap,
+            on_failure,
+            &|step| chosen.contains(&step),
+            |step, record| {
+                release_after_build(step, record);
+                Ok(())
+            },
+        );
+        assert!(result.is_ok(), "{result:?}");
+        let mut dispatched = record.dispatched.clone();
+        dispatched.sort_by_key(|step| step.name());
+        let mut expected = chosen.to_vec();
+        expected.sort_by_key(|step| step.name());
+        assert_eq!(dispatched, expected, "overlap {overlap}, {on_failure:?}");
+        assert!(
+            record
+                .steps
+                .iter()
+                .all(|(name, _, _)| chosen.iter().any(|step| step.name() == name)),
+            "{:?}",
+            record.steps
+        );
     }
 }

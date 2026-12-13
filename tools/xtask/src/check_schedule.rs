@@ -155,13 +155,21 @@ impl Stop {
     }
 }
 
-pub(crate) fn run(
+/// The NOT_RUN line of a step the change's step selection leaves out (GATE-TIME WP38).
+pub(crate) const NOT_RUN: &str = "not run, because the change reaches none of its inputs";
+
+/// Runs the steps `selected` admits and leaves the others out, each named on one line. A step
+/// left out is neither dispatched nor timed. The overlapped schedule needs the test build, so
+/// a selection without it runs the workspace lane in order.
+pub(crate) fn run_selected(
     record: &mut CheckRecord,
     draw_probe: bool,
     overlap: bool,
     on_failure: OnFailure,
+    selected: &(dyn Fn(Step) -> bool + Sync),
     dispatch: impl Fn(Step, &mut CheckRecord) -> TaskResult + Sync,
 ) -> TaskResult {
+    let overlap = overlap && selected(Step::WorkspaceTests);
     let stop = Stop {
         on_failure,
         first: Mutex::new(None),
@@ -174,6 +182,11 @@ pub(crate) fn run(
                 mut dispatched: Option<mpsc::Sender<()>>|
      -> Result<(), String> {
         for &step in steps {
+            if !selected(step) {
+                writeln!(std::io::stdout().lock(), "==> {}: {NOT_RUN}", step.name())
+                    .map_err(|error| error.to_string())?;
+                continue;
+            }
             if !stop.admit(step) {
                 return Err(format!("{}: not started{STOPPED}", step.name()));
             }

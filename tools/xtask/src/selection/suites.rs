@@ -16,9 +16,15 @@ const SHAPE_RULE_INPUTS: &[&str] = &[
     ".agents/skills/thrum-engineering/references/patterns.md",
 ];
 
+const REPO_CHECK_INPUTS: &[&str] = &[
+    "docs/plans/",
+    ".agents/skills/thrum-engineering/references/patterns.md",
+    "scripts/module_build_cache.py",
+];
+
 /// Inputs outside scripts/ of suites whose repository reads are established. A folder ends in '/'.
 /// Workspace packages name their folders and their transitive workspace dependencies. Other
-/// suites run on every merge. See the input audit in the GATE-TIME WP24 evidence.
+/// suites run on every merge. See the input audits in the GATE-TIME WP24 and WP38 evidence.
 const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
         "test_exact_baselines.py",
@@ -86,7 +92,8 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
         "test_repo_check.py",
         Inputs {
-            paths: SHAPE_RULE_INPUTS, // Its dev launcher input is already shared.
+            // Its dev launcher input is already shared; `dev help` runs module_build_cache.py.
+            paths: REPO_CHECK_INPUTS,
             packages: &[],
         },
     ),
@@ -94,6 +101,237 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         "test_shape_rules.py",
         Inputs {
             paths: SHAPE_RULE_INPUTS,
+            packages: &[],
+        },
+    ), // GATE-TIME WP38: the suites that ran on every merge for lack of established inputs. Its
+    // audit gives each suite's reads and how they were found; `dev` is a shared input already.
+    (
+        "test_apple_presentation.py",
+        Inputs {
+            paths: &["examples/v1-game/routes/moving-v1.json"],
+            packages: &[],
+        },
+    ),
+    (
+        "test_apple_tile_matrix_selection.py",
+        Inputs {
+            paths: &[
+                "examples/v1-game/routes/moving-v1.json",
+                "examples/v1-game/params/",
+                "examples/v1-game/tests/fixtures/exact-images/native/",
+            ],
+            packages: &[],
+        },
+    ),
+    (
+        "test_background_launch.py",
+        Inputs {
+            paths: &[
+                "scripts/",
+                "tests/fixtures/platform-runtime-mac/colorsync-readings.json",
+                "tests/fixtures/platform-runtime-mac/lease-sites.json",
+                "tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json",
+                "docs/CAPTURE.md",
+                "AGENTS.md",
+            ],
+            packages: &[],
+        },
+    ),
+    (
+        "test_browser_capture_shutdown.mjs",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_browser_capture_upload.mjs",
+        Inputs {
+            paths: &[
+                "examples/v1-game/web/capture_upload.mjs",
+                "examples/cooked-cliff/source/capture_limits.mjs",
+            ],
+            packages: &[],
+        },
+    ),
+    (
+        "test_cloud_cadence_capture.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_evidence_store.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_game_gate.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_host_lifecycle.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_mac_m2_window.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_mac_numbered_window_audit.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_merge_window.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_panel_sitting.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_render2d.py",
+        Inputs {
+            paths: &["tests/fixtures/render-2d/"],
+            packages: &[],
+        },
+    ),
+    (
+        "test_scene_package.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_sdk_guides.py",
+        Inputs {
+            paths: &[
+                "docs/sdk/",
+                "docs/GAME-INTERFACE.md",
+                "docs/SOUND.md",
+                "docs/SPRITE-SHEETS.md",
+                "docs/SPRITE-SCENES.md",
+                "README.md",
+            ],
+            packages: &[],
+        },
+    ),
+    (
+        "test_session_match.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_shape_ratchet.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_showcase_frames.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_sim2d_conformance.py",
+        Inputs {
+            paths: &[
+                ".config/architecture.toml",
+                "crates/thrum-core/src/profile/vectors.json",
+                "examples/crowd-2d/retained/crowd.txt",
+                "examples/crowd-2d/retained/mixed.txt",
+                "tests/fixtures/sim-2d/prior-costs-mac-metal.json",
+            ],
+            packages: &[],
+        },
+    ),
+    (
+        "test_sim3d_conformance.py",
+        Inputs {
+            paths: &[
+                "tests/fixtures/sim-2d/costs-mac-metal.json",
+                "tests/fixtures/sim-2d/costs-chrome-webgpu.json",
+            ],
+            packages: &[],
+        },
+    ),
+    (
+        "test_simulator_lifecycle.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_status_cost_shutdown.mjs",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_t2_capture.py",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_vegetation_cost.py",
+        Inputs {
+            paths: &["examples/v1-game/assets/forest-family-source/family-pins.json"],
+            packages: &[],
+        },
+    ),
+    (
+        "test_verification_admission.py",
+        Inputs {
+            paths: &["ORCHESTRATE.md"],
+            packages: &[],
+        },
+    ),
+    (
+        "test_wasm_receipt.mjs",
+        Inputs {
+            paths: &[],
+            packages: &[],
+        },
+    ),
+    (
+        "test_water_cost.py",
+        Inputs {
+            paths: &[
+                "examples/water/tests/fixtures/shallow-beams-wp16.json",
+                "examples/water/tests/fixtures/surf-cache-investigation.json",
+                "examples/water/tests/fixtures/surf-cost-wp13.json",
+            ],
             packages: &[],
         },
     ),
@@ -168,7 +406,22 @@ impl Selection {
     }
 }
 
-pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
+/// The scripts whose reach by name the selection reads: each suite with declared inputs.
+pub(crate) fn roots() -> Vec<String> {
+    DECLARED_INPUTS
+        .iter()
+        .map(|(name, _)| format!("scripts/{name}"))
+        .collect()
+}
+
+/// Selects the suites for a change of `paths`, where `closures` holds what [`roots`] reach by
+/// name, from [`script_closures`].
+pub(crate) fn select(
+    dir: &Path,
+    graph: &Graph,
+    paths: &[String],
+    closures: &Result<Dependencies, String>,
+) -> Selection {
     let available = match crate::ScriptSuites::discover(dir) {
         Ok(suites) => suites.runnable,
         Err(error) => {
@@ -180,7 +433,7 @@ pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
         .filter(|path| path.starts_with("scripts/"))
         .map(String::as_str)
         .collect();
-    let dependencies = match script_dependencies(dir, &changed) {
+    let dependencies = match closures {
         Ok(dependencies) => dependencies,
         Err(error) => {
             return Selection::All(format!("script inputs cannot be read: {error}"));
@@ -205,11 +458,27 @@ pub(crate) fn select(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
     )
 }
 
-type Dependencies = BTreeMap<String, Option<Vec<String>>>;
+pub(crate) type Dependencies = BTreeMap<String, Option<Vec<String>>>;
+
+/// What each of `roots` reaches by name under `scripts/`, for a change of `paths`: the guards of
+/// `./dev check` are selected by their scripts' reach as the suites are (GATE-TIME WP38).
+pub(crate) fn script_closures(
+    dir: &Path,
+    paths: &[String],
+    roots: &[String],
+) -> Result<Dependencies, Box<dyn Error>> {
+    let changed: BTreeSet<_> = paths
+        .iter()
+        .filter(|path| path.starts_with("scripts/"))
+        .map(String::as_str)
+        .collect();
+    script_dependencies(dir, &changed, roots)
+}
 
 fn script_dependencies(
     dir: &Path,
     changed: &BTreeSet<&str>,
+    roots: &[String],
 ) -> Result<Dependencies, Box<dyn Error>> {
     let files = git(
         dir,
@@ -227,11 +496,7 @@ fn script_dependencies(
         // Keep deleted/renamed helpers (and paths supplied explicitly to selection --paths).
         .chain(changed.iter().copied().map(str::to_owned))
         .collect();
-    let roots: Vec<_> = DECLARED_INPUTS
-        .iter()
-        .map(|(name, _)| format!("scripts/{name}"))
-        .collect();
-    read_dependencies(dir, &candidates, &roots, INDIRECT_SCRIPT_INPUTS)
+    read_dependencies(dir, &candidates, roots, INDIRECT_SCRIPT_INPUTS)
 }
 
 fn read_dependencies(

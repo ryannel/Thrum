@@ -13,6 +13,7 @@ use std::{
     process::Command,
 };
 
+pub(crate) mod steps;
 pub(crate) mod suites;
 
 /// The main branch a checkout's change is measured from: ORCHESTRATE.md's `Remote` and `Branch`.
@@ -20,7 +21,7 @@ pub(crate) const MAIN_BRANCH: &str = "origin/main";
 
 /// Inputs every package's build or tests share. A change to one runs the whole workspace's tests.
 /// A name that ends in `/` is a folder.
-const SHARED_INPUTS: &[(&str, &str)] = &[
+pub(crate) const SHARED_INPUTS: &[(&str, &str)] = &[
     ("Cargo.toml", "the root manifest"),
     ("Cargo.lock", "the lockfile"),
     ("rust-toolchain.toml", "the toolchain file"),
@@ -402,6 +403,8 @@ pub(crate) fn change(dir: &Path, main: &str) -> Result<(String, Vec<String>), St
 pub(crate) struct CheckSelection {
     pub(crate) rust: Selection,
     pub(crate) suites: suites::Selection,
+    /// The steps of `./dev check` the change runs (GATE-TIME WP38).
+    pub(crate) steps: steps::Selection,
     pub(crate) lines: Vec<String>,
 }
 
@@ -425,28 +428,70 @@ impl CheckSelection {
                 return Self::whole(format!("the dependency graph cannot be read: {error}"));
             }
         };
-        let rust = select(&graph, paths);
-        let suites = match &rust {
-            Selection::Whole(why) => suites::Selection::All(why.clone()),
-            Selection::Packages(_) => suites::select(dir, &graph, paths),
+        Self::with_graph(dir, &graph, paths, whence, || {
+            // One reading of `scripts/` serves the suites and the guards.
+            suites::script_closures(dir, paths, &Self::script_roots())
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    /// The scripts whose reach by name the selection reads: the declared suites and the guards.
+    pub(crate) fn script_roots() -> Vec<String> {
+        let mut roots = suites::roots();
+        roots.extend(steps::GUARDS.iter().map(|guard| guard.script.to_owned()));
+        roots
+    }
+
+    /// The selection for `paths` on `graph`, where `closures` gives what
+    /// [`script_roots`](Self::script_roots) reach by name, read only when the change selects by it.
+    pub(crate) fn with_graph(
+        dir: &Path,
+        graph: &Graph,
+        paths: &[String],
+        whence: &str,
+        closures: impl FnOnce() -> Result<suites::Dependencies, String>,
+    ) -> Self {
+        let rust = select(graph, paths);
+        let (suites, steps) = match &rust {
+            Selection::Whole(why) => (
+                suites::Selection::All(why.clone()),
+                steps::Selection::All(why.clone()),
+            ),
+            Selection::Packages(_) => {
+                let closures = closures();
+                (
+                    suites::select(dir, graph, paths, &closures),
+                    steps::select(
+                        graph,
+                        paths,
+                        &rust,
+                        &steps::GuardReads::read(dir, &closures),
+                    ),
+                )
+            }
         };
-        let mut lines = report(&rust, Some((&graph, whence, paths)));
+        let mut lines = report(&rust, Some((graph, whence, paths)));
         lines.push(suites.report());
+        lines.extend(steps.report());
         Self {
             rust,
             suites,
+            steps,
             lines,
         }
     }
 
     pub(crate) fn whole(why: String) -> Self {
         let suites = suites::Selection::All(why.clone());
+        let steps = steps::Selection::All(why.clone());
         let rust = Selection::Whole(why);
         let mut lines = report(&rust, None);
         lines.push(suites.report());
+        lines.extend(steps.report());
         Self {
             rust,
             suites,
+            steps,
             lines,
         }
     }

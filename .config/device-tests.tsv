@@ -2933,6 +2933,7 @@ xtask::bin/xtask	check_schedule::tests::merge_check_step_schedule_propagates_eit
 xtask::bin/xtask	check_schedule::tests::overlapped_success_runs_every_selected_check_once	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	check_schedule::tests::rejecting_guards_never_start_expensive_lanes	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	check_schedule::tests::without_first_failure_every_lane_finishes_and_every_failure_is_named	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
+xtask::bin/xtask	check_schedule::tests::step_selection_dispatches_no_step_it_leaves_out_and_runs_a_guard_without_the_test_build	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	device_tests::proof::tests::dependency_closure_follows_forward_workspace_edges_only	cpu	workspace	tools/xtask/src/device_tests/proof.rs
 xtask::bin/xtask	device_tests::proof::tests::proof_record_reuse_preserves_unrelated_edit_and_invalidates_gpu_input_edit	cpu	workspace	tools/xtask/src/device_tests/proof.rs
 xtask::bin/xtask	device_tests::proof::tests::sha256_matches_fips_180_4_vectors	cpu	workspace	tools/xtask/src/device_tests/proof.rs
@@ -3013,6 +3014,15 @@ xtask::bin/xtask	selection::tests::selection_runs_the_whole_workspace_for_a_path
 xtask::bin/xtask	selection::tests::selection_runs_the_whole_workspace_for_each_shared_input	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_takes_a_dev_dependency_edge_in_the_graph	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_takes_no_rust_test_for_documents_scripts_and_guard_data	cpu	workspace	tools/xtask/src/selection.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_of_a_plans_file_runs_the_guards_and_docs_checks_and_compiles_nothing	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_of_a_rust_file_no_guard_reads_compiles_whole_and_runs_no_guard	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_of_a_rust_file_the_profile_guard_reads_runs_its_check_alone	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_of_the_profile_guard_script_or_configuration_runs_check_and_controls_and_no_clippy	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_of_the_sdk_surface_script_runs_its_check_and_controls	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_reads_the_registered_rule_packages	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_runs_every_step_for_a_path_with_no_rule	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_runs_every_step_for_each_shared_input	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	selection::steps::tests::step_selection_runs_every_step_when_the_change_cannot_be_computed	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	tests::check_pool_width_is_one_for_both_passes_of_dev_check_and_the_merge_check	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::check_pool_width_is_the_machine_s_for_check_all_long_tests_and_gpu_tests	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::excluded_script_suites_are_reported_once_and_not_dispatched	cpu	workspace	tools/xtask/src/main.rs

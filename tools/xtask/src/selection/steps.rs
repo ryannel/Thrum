@@ -1,0 +1,359 @@
+//! Which steps of `./dev check` a change runs (GATE-TIME WP38), as the Rust tests and the script
+//! suites are chosen by what they read.
+//!
+//! The exact-baseline guard and the repository guards always run. rustfmt runs for a changed Rust
+//! file. The three Clippy steps, the test build and the doc tests run, whole, when the change
+//! reaches any package. The 2D profile guard and the game SDK surface and guide guards run their
+//! check when the change reaches a package the guard reads, the guard's script or a file that
+//! script reaches by name, or the guard's configuration, and their controls when the change
+//! touches the script, the files it reaches or the guard's fixtures and configuration. A shared
+//! input, a path with no rule and a change that cannot be computed run every step, as they run the
+//! whole workspace's tests. A landing that gives a guard a new read declares it in [`GUARDS`].
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+use super::{Graph, Selection as Rust, matches, suites::Dependencies, under};
+use crate::check_schedule::Step;
+
+/// A part of a step that the selection can leave out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Part {
+    /// rustfmt.
+    Format,
+    /// The three Clippy steps, the test build and the doc tests.
+    Compile,
+    /// The 2D profile guard's check of the registered rule packages.
+    Profile2dCheck,
+    /// The 2D profile guard's controls, which prove it still refuses.
+    Profile2dControls,
+    /// The game SDK surface guard's check.
+    SdkSurfaceCheck,
+    /// The game SDK surface guard's controls.
+    SdkSurfaceControls,
+    /// The game SDK guide guard, which compiles the guides' examples.
+    SdkGuidesCheck,
+}
+
+impl Part {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Format,
+        Self::Compile,
+        Self::Profile2dCheck,
+        Self::Profile2dControls,
+        Self::SdkSurfaceCheck,
+        Self::SdkSurfaceControls,
+        Self::SdkGuidesCheck,
+    ];
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Format => "rustfmt",
+            Self::Compile => {
+                "Clippy (workspace, wasm, feature tests), the test build and doc tests"
+            }
+            Self::Profile2dCheck => "2D profile guard check",
+            Self::Profile2dControls => "2D profile guard controls",
+            Self::SdkSurfaceCheck => "game SDK surface guard check",
+            Self::SdkSurfaceControls => "game SDK surface guard controls",
+            Self::SdkGuidesCheck => "SDK guide examples",
+        }
+    }
+}
+
+/// What a guard reads. Its script's reach by name under `scripts/` is derived, as a suite's is.
+pub(crate) struct Guard {
+    /// The guard's script, from the workspace root.
+    pub(crate) script: &'static str,
+    pub(crate) check: Part,
+    /// Paths outside `scripts/` the check reads. A name that ends in `/` is a folder.
+    pub(crate) paths: &'static [&'static str],
+    /// Workspace packages the check reads or builds: each stands for its folder and those of the
+    /// workspace packages it depends on.
+    pub(crate) packages: &'static [&'static str],
+    /// With the registered rule packages of `.config/architecture.toml` as well.
+    pub(crate) rule_packages: bool,
+    /// The controls and the paths outside `scripts/` they read: fixtures and configuration.
+    pub(crate) controls: Option<(Part, &'static [&'static str])>,
+}
+
+/// The guards of `./dev check`. Inputs found by reading each script and the scripts it reaches;
+/// see the GATE-TIME WP38 audit.
+pub(crate) const GUARDS: &[Guard] = &[
+    Guard {
+        script: "scripts/sim2d_profile.py",
+        check: Part::Profile2dCheck,
+        // The registry of rule packages, the profile and its fixtures, and the rules compiler
+        // wrapper that `game_rules.py` builds for the SDK rules modules.
+        paths: &[
+            ".config/architecture.toml",
+            ".config/sim2d-profile/",
+            "tools/thrum-cli/support/rules-rustc.rs",
+        ],
+        // The SDK package name, and the crates a rule package may depend on.
+        packages: &["thrum-engine", "thrum-core", "thrum-sim2d"],
+        rule_packages: true,
+        controls: Some((Part::Profile2dControls, &[".config/sim2d-profile/"])),
+    },
+    Guard {
+        script: "scripts/sdk_surface.py",
+        check: Part::SdkSurfaceCheck,
+        paths: &[],
+        // The rustdoc JSON of the SDK and its derive crate.
+        packages: &["thrum-engine", "thrum-derive"],
+        rule_packages: false,
+        // The controls build a scratch crate written by the script alone.
+        controls: Some((Part::SdkSurfaceControls, &[])),
+    },
+    Guard {
+        script: "scripts/test_sdk_guides.py",
+        check: Part::SdkGuidesCheck,
+        paths: &[
+            "docs/sdk/",
+            "docs/GAME-INTERFACE.md",
+            "docs/SOUND.md",
+            "docs/SPRITE-SHEETS.md",
+            "docs/SPRITE-SCENES.md",
+            "README.md",
+        ],
+        // The guides' examples compile against the SDK.
+        packages: &["thrum-engine"],
+        rule_packages: false,
+        controls: None,
+    },
+];
+
+/// The steps a change runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Selection {
+    /// Every step, and why.
+    All(String),
+    /// The parts that run, each with why. A part that is absent does not run.
+    Parts(BTreeMap<Part, String>),
+}
+
+impl Selection {
+    pub(crate) fn runs(&self, part: Part) -> bool {
+        match self {
+            Self::All(_) => true,
+            Self::Parts(parts) => parts.contains_key(&part),
+        }
+    }
+
+    /// Whether `step` runs at all. The guards and the script-suite steps always do: the suites
+    /// they run are chosen by the suite selection.
+    pub(crate) fn runs_step(&self, step: Step) -> bool {
+        match step {
+            Step::ExactBaseline
+            | Step::RepoGuards
+            | Step::ScriptSuites
+            | Step::GameRulesSuite
+            | Step::DrawProbe => true,
+            Step::Format => self.runs(Part::Format),
+            Step::ClippyWorkspace
+            | Step::ClippyWasm
+            | Step::ClippyFeatureTests
+            | Step::WorkspaceTests
+            | Step::DocTests => self.runs(Part::Compile),
+            Step::Profile2d => {
+                self.runs(Part::Profile2dCheck) || self.runs(Part::Profile2dControls)
+            }
+            Step::SdkSurface => {
+                self.runs(Part::SdkSurfaceCheck) || self.runs(Part::SdkSurfaceControls)
+            }
+            Step::SdkGuides => self.runs(Part::SdkGuidesCheck),
+        }
+    }
+
+    /// The lines `./dev selection` and `./dev check` print, starting `steps:`.
+    pub(crate) fn report(&self) -> Vec<String> {
+        match self {
+            Self::All(why) => vec![format!("steps: all ({why})")],
+            Self::Parts(parts) => {
+                let mut lines = vec![
+                    "steps: the exact-baseline reference guard and the repository guards, always"
+                        .to_owned(),
+                ];
+                for part in Part::ALL {
+                    lines.push(match parts.get(&part) {
+                        Some(why) => format!("  {}: runs, because {why}", part.name()),
+                        None => format!(
+                            "  {}: not run; the change reaches none of its inputs",
+                            part.name()
+                        ),
+                    });
+                }
+                lines
+            }
+        }
+    }
+}
+
+/// What each guard script reaches by name under `scripts/`, by script, or `None` where its inputs
+/// cannot be read; and the registered rule packages, or why they cannot be read.
+pub(crate) struct GuardReads {
+    pub(crate) scripts: BTreeMap<String, Option<Vec<String>>>,
+    pub(crate) rule_packages: Result<Vec<String>, String>,
+}
+
+impl GuardReads {
+    pub(crate) fn read(dir: &Path, closures: &Result<Dependencies, String>) -> Self {
+        let scripts = GUARDS
+            .iter()
+            .map(|guard| {
+                let reach = closures
+                    .as_ref()
+                    .ok()
+                    .and_then(|closures| closures.get(guard.script).cloned().flatten());
+                (guard.script.to_owned(), reach)
+            })
+            .collect();
+        let rule_packages = std::fs::read_to_string(dir.join(".config/architecture.toml"))
+            .map_err(|error| format!(".config/architecture.toml cannot be read: {error}"))
+            .map(|text| rule_packages(&text));
+        Self {
+            scripts,
+            rule_packages,
+        }
+    }
+}
+
+/// The packages `.config/architecture.toml` registers with `rule_package = true`.
+pub(crate) fn rule_packages(text: &str) -> Vec<String> {
+    let mut current: Option<&str> = None;
+    let mut found = Vec::new();
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or_default().trim();
+        if let Some(header) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            current = header
+                .strip_prefix("packages.")
+                .map(|name| name.trim_matches('"'));
+        } else if let (Some(name), Some((key, value))) = (current, line.split_once('='))
+            && key.trim() == "rule_package"
+            && value.trim() == "true"
+        {
+            found.push(name.to_owned());
+        }
+    }
+    found
+}
+
+/// The first changed path in `package` or in a workspace package it depends on, with that
+/// package's name; or why the package cannot be followed.
+fn reached(graph: &Graph, paths: &[String], package: &str) -> Option<String> {
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![package.to_owned()];
+    while let Some(name) = pending.pop() {
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let Some(found) = graph.packages.iter().find(|p| p.name == name) else {
+            // A declared package the graph lacks is not a reason to skip the guard.
+            return Some(format!(
+                "it reads package {name}, which the graph does not hold"
+            ));
+        };
+        if let Some(path) = paths.iter().find(|path| under(path, &found.folder)) {
+            return Some(if name == package {
+                format!("{path} is in package {package}, which it reads")
+            } else {
+                format!("{path} is in package {name}, which {package} depends on")
+            });
+        }
+        pending.extend(found.dependencies.iter().cloned());
+    }
+    None
+}
+
+/// The first changed path the guard's script reaches, or why its reach cannot be read.
+fn script_touched(guard: &Guard, reads: &GuardReads, paths: &[String]) -> Option<String> {
+    match reads.scripts.get(guard.script) {
+        Some(Some(reach)) => paths
+            .iter()
+            .find(|path| reach.contains(path) || path.as_str() == guard.script)
+            .map(|path| {
+                if path == guard.script {
+                    format!("{path} is its script")
+                } else {
+                    format!("{path} is reached by name from {}", guard.script)
+                }
+            }),
+        _ => Some(format!("the inputs of {} cannot be read", guard.script)),
+    }
+}
+
+fn path_touched(rules: &[&str], paths: &[String]) -> Option<String> {
+    paths
+        .iter()
+        .find(|path| rules.iter().any(|rule| matches(path, rule)))
+        .map(|path| format!("{path} is one of its inputs"))
+}
+
+/// The steps for a change whose Rust selection is `rust`.
+pub(crate) fn select(
+    graph: &Graph,
+    paths: &[String],
+    rust: &Rust,
+    reads: &GuardReads,
+) -> Selection {
+    let chosen = match rust {
+        Rust::Whole(why) => return Selection::All(why.clone()),
+        Rust::Packages(chosen) => chosen,
+    };
+    let mut parts = BTreeMap::new();
+    if let Some(path) = paths
+        .iter()
+        .find(|path| Path::new(path).extension().is_some_and(|e| e == "rs"))
+    {
+        parts.insert(Part::Format, format!("{path} is a Rust file"));
+    }
+    // Any path in a package reaches it, Markdown included: a crate's README can be its docs.
+    let in_package = paths
+        .iter()
+        .find_map(|path| graph.owner(path).map(|package| (path, package)));
+    if let Some((path, package)) = in_package {
+        parts.insert(
+            Part::Compile,
+            format!("{path} is in package {}", package.name),
+        );
+    } else if let Some((name, why)) = chosen.iter().next() {
+        parts.insert(
+            Part::Compile,
+            format!("the change selects the tests of package {name}, which {why}"),
+        );
+    }
+    for guard in GUARDS {
+        let script = script_touched(guard, reads, paths);
+        let mut check = script
+            .clone()
+            .or_else(|| path_touched(guard.paths, paths))
+            .or_else(|| {
+                guard
+                    .packages
+                    .iter()
+                    .find_map(|package| reached(graph, paths, package))
+            });
+        if check.is_none() && guard.rule_packages {
+            check = match &reads.rule_packages {
+                Ok(packages) => packages
+                    .iter()
+                    .find_map(|package| reached(graph, paths, package)),
+                Err(why) => Some(why.clone()),
+            };
+        }
+        if let Some(why) = check {
+            parts.insert(guard.check, why);
+        }
+        if let Some((controls, inputs)) = guard.controls
+            && let Some(why) = script.or_else(|| path_touched(inputs, paths))
+        {
+            parts.insert(controls, why);
+        }
+    }
+    Selection::Parts(parts)
+}
+
+#[cfg(test)]
+mod tests;

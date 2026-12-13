@@ -192,14 +192,14 @@ is in the merge check, under [What keeps the merge tier fast](#what-keeps-the-me
 that builds it: the long tests' move (WP1), the tests behind a Cargo feature (WP6), the side-by-side run and the
 limit on one test (WP8), the selection with the whole run on main (WP7), the guard rules (WP12), the ten-second
 bound (WP9, and WP3 for the water scene), the stop at ten seconds (WP13), one test binary a package (WP11),
-and selection by test data and script-suite inputs (WP24). The 7 December changes below take effect with WP28–32.
+selection by test data and script-suite inputs (WP24), and the selection of each step by its inputs (WP38). The 7 December changes below take effect with WP28–32.
 Until its work package is Done, `./dev check` runs what it ran
 before. The two rules for how a test is written need nothing built: they bind a test written or changed from
 21 November 2026, and WP9 and WP3 apply them to the tests over ten seconds that exist.
 
 | Tier | When | What runs | Risk it accepts | How a fault gets back to its cause |
 |---|---|---|---|---|
-| **Merge** | Before every merge | From GATE-TIME WP32, formatting, whole-workspace build and lint, feature-test compilation, architecture, reference and test-count guards, docs checks, selected CPU tests and CPU script suites. Even whole-workspace fallback runs on CPU. The merge takes no GPU slot, opens no device and never waits for GPU proof. A typical landing should take a few minutes. | A driver, shader, submission or readback fault can reach main. A missing dependency edge can hide a CPU fault. | A failing merge names the branch. Small worlds exercise shared contracts through the synthetic renderer on CPU. The scheduled GPU and whole-workspace CPU checks cover omissions. |
+| **Merge** | Before every merge | From GATE-TIME WP32, formatting, whole-workspace build and lint, feature-test compilation, architecture, reference and test-count guards, docs checks, selected CPU tests and CPU script suites; from WP38, each step only when the change reaches what it reads. Even whole-workspace fallback runs on CPU. The merge takes no GPU slot, opens no device and never waits for GPU proof. A typical landing should take a few minutes. | A driver, shader, submission or readback fault can reach main. A missing dependency edge can hide a CPU fault. | A failing merge names the branch. Small worlds exercise shared contracts through the synthetic renderer on CPU. The scheduled GPU and whole-workspace CPU checks cover omissions. |
 | **Main** | After merges | From WP29 an hourly GPU check runs the device cases moved out of merge on a pinned main revision under the GPU lock. The same WP29 landing moves hourly workspace testing to the complementary CPU selection. Exact images, long and feature tests retain their scheduled proofs. | The owner accepts about two hours from merge to detection of a GPU-only regression. A busy or unavailable device can delay a verdict. | Record the first failure immediately. Retry to confirm, bisect from the last pass and route the first failing commit to its owning module for a fix, or revert it. Attribution and repair may take longer. The lead follows up overdue or unjudged runs. |
 | **Work package and release** | During development, before Ready for Review, and at release | Builders select GPU tests only for touched crates. Before review they prove the module's GPU tests on the candidate and retain its required captures, inspections, cost records and sittings. A shared render or GPU crate change also requires a targeted real-device check under one minute, outside merge admission. At release, run the workspace check, all scheduled checks and release items on one revision. | A local sample can miss a downstream GPU consumer. | Keep the case names, revision, duration and verdict with the work package. The scheduled run covers the downstream consumers. |
 
@@ -262,15 +262,25 @@ before. The two rules for how a test is written need nothing built: they bind a 
   imports and spelled file names in the suite and the files it reaches. The landing that adds a reader of a path
   outside `scripts/`, or of a script reached another way, declares the input in
   `tools/xtask/src/selection/suites.rs`. The change is what differs from the
-  checkout's merge base with main. The build, lints, repository guards and exact-baseline guard run whole on
-  every merge. *(The suite selection is the planner's reading of the owner's 20 November decision.)*
+  checkout's merge base with main. *(The suite selection is the planner's reading of the owner's 20 November decision.)*
+- **Each step runs when the change reaches what it reads (from GATE-TIME WP38).** The exact-baseline guard,
+  the repository guards and the docs checks run on every merge. rustfmt runs when the change touches a Rust
+  file or a shared input. The three Clippy steps (workspace, wasm, tests behind a feature), the test build and
+  the doc tests run, whole, when the change reaches any package or a shared input; a change that reaches no
+  package compiles nothing. The 2D profile guard and the game SDK surface and guide guards run their check
+  when the change reaches a package the guard reads, the guard's script or the files that script reaches, or
+  its configuration, and their controls, which prove the guard still refuses, when the change touches the
+  guard's script or the files it reaches, its fixtures, its configuration or a shared input. A script suite
+  runs when the change touches its inputs. The landing that gives a guard a new read declares it in
+  `tools/xtask/src/selection/steps.rs`, as a suite's input is declared. `./dev selection` prints the steps a
+  change runs.
 - **A shared input selects everything.** A change to the root manifest, the lockfile, the toolchain file, the
-  lint configuration, `./dev` itself, `tools/xtask` or the test runner's configuration runs every workspace
-  test and script suite in the merge tier (CPU-only from WP32). So does a path the selection has no rule for, or a checkout whose change it cannot
-  compute. Documents, the plans, `scripts/` and guard data under `.config/` select no Rust tests except where
+  lint configuration, `./dev` itself, `tools/xtask` or the test runner's configuration runs every step, every
+  workspace test and every script suite in the merge tier (CPU-only from WP32). So does a path the selection has
+  no rule for, or a checkout whose change it cannot compute. Documents, the plans, `scripts/` and guard data under `.config/` select no Rust tests except where
   a shared input or declared edge covers them. Script suites that read them are selected by their inputs.
-- **The risk the selection accepts.** Nothing finds a new reader when its Rust test edge or script suite
-  input goes undeclared. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
+- **The risk the selection accepts.** Nothing finds a new reader when its Rust test edge, script suite
+  input or guard input goes undeclared. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
   test and every script suite in its tier. From WP29 this is the CPU tier. A fault missed by the merge selection can sit on main until that check, up to
   its interval and one run. Naming the commit can take some hours more. Until that commit
   is fixed or reverted the script still counts main as passing, and two things fail for a fault they did not
