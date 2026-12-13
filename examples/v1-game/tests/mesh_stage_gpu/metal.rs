@@ -5,7 +5,7 @@ use super::support;
 use std::{
     io::Write as _,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
 #[cfg(target_os = "macos")]
 use thrum_asset_gpu::CookedDrawPath::{Auto, Direct, Indirect, MeshStages};
@@ -16,6 +16,8 @@ use thrum_render::{
     capabilities::Recipe,
     contribution::{SecondaryViewRequest, ViewAir},
 };
+#[cfg(target_os = "macos")]
+use thrum_test_support::progress::Pending;
 
 thrum_test_support::macos_gpu_test! {
 fn selection() {
@@ -39,7 +41,7 @@ fn selection() {
             Some("device did not enable mesh-stages"),
         ),
     ] {
-        let gpu = support::Gpu::new(&test_gpu, enabled, recipe, |_| {});
+        let gpu = support::Gpu::untimed(&test_gpu, enabled, recipe, |_| {});
         let expected_recipe = if recipe == "apple-tile" {
             Recipe::AppleTile
         } else {
@@ -123,7 +125,7 @@ fn prepared() {
     let Some(test_gpu) = thrum_test_support::gpu("prepared", Some(wgpu::Backend::Metal)) else {
         return;
     };
-    let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |_| {});
+    let gpu = support::Gpu::untimed(&test_gpu, true, "apple-tile", |_| {});
     let fixture = support::Fixture::new("prepared", false);
     let mut scene = gpu.scene(&fixture, MeshStages, true, false);
     let ready = scene.host.creation_report();
@@ -180,7 +182,7 @@ fn eligibility() {
         "max_storage_buffer_binding_size",
         "max_task_workgroup_total_count",
     ] {
-        let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |limits| {
+        let gpu = support::Gpu::untimed(&test_gpu, true, "apple-tile", |limits| {
             if reason == "max_storage_buffer_binding_size" {
                 limits.max_storage_buffer_binding_size = 160 << 10;
             } else {
@@ -213,8 +215,8 @@ fn residency() {
         return;
     };
     let fixture = support::Fixture::new("residency", true);
-    let ordinary = support::Gpu::new(&test_gpu, false, "apple-tile", |_| {});
-    let enabled = support::Gpu::new(&test_gpu, true, "apple-tile", |_| {});
+    let ordinary = support::Gpu::untimed(&test_gpu, false, "apple-tile", |_| {});
+    let enabled = support::Gpu::untimed(&test_gpu, true, "apple-tile", |_| {});
     for path in [Auto, Direct, Indirect] {
         let reference = ordinary.scene(&fixture, path, true, false);
         let candidate = enabled.scene(&fixture, path, true, false);
@@ -267,7 +269,7 @@ fn parity() {
         return;
     };
     let fixture = support::Fixture::new("parity", false);
-    let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |_| {});
+    let gpu = support::Gpu::untimed(&test_gpu, true, "apple-tile", |_| {});
     let mut mesh = gpu.scene(&fixture, MeshStages, false, false);
     let mut indexed = gpu.scene(&fixture, Indirect, false, false);
     for (label, eye, cut) in [
@@ -304,7 +306,7 @@ fn cull_equal() {
         return;
     };
     let fixture = support::Fixture::new("cull-equal", false);
-    let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |_| {});
+    let gpu = support::Gpu::untimed(&test_gpu, true, "apple-tile", |_| {});
     let geometry = fixture.mesh("meshes/small");
     let mut culled = gpu.scene(&fixture, MeshStages, true, false);
     let mut unculled = gpu.scene(&fixture, MeshStages, false, false);
@@ -424,7 +426,6 @@ fn await_candidate_off_frame(
     scene: &support::Scene<'_>,
     old: &thrum_render::runtime::CreationReport,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(10);
     let total = |report: &thrum_render::runtime::CreationReport| {
         report
             .pipelines
@@ -433,7 +434,9 @@ fn await_candidate_off_frame(
             .map(|row| row.mesh)
             .sum::<u64>()
     };
-    loop {
+    // A cold Metal shader cache can take seconds per compile when several cases compile at
+    // once, so the wait has the hang allowance, not a wall-clock deadline.
+    Pending::new("cooked material candidate", "off-frame preparation").until(|_| {
         let prepared = scene.host.creation_report();
         if total(&prepared) > total(old) {
             assert_eq!(prepared.frames, old.frames);
@@ -443,14 +446,11 @@ fn await_candidate_off_frame(
                 "material prepared outside frame {prepared}"
             )
             .expect("ledger");
-            break;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "the requested material candidate did not prepare"
-        );
         std::thread::sleep(Duration::from_millis(2));
-    }
+        None
+    });
 }
 
 #[cfg(target_os = "macos")]
@@ -474,7 +474,7 @@ fn material() {
         return;
     };
     let fixture = support::Fixture::new("material", true);
-    let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |limits| {
+    let gpu = support::Gpu::untimed(&test_gpu, true, "apple-tile", |limits| {
         limits.max_task_workgroup_total_count = 1;
     });
     let mut scene = gpu.scene(&fixture, MeshStages, false, false);
@@ -493,8 +493,7 @@ fn material() {
         name: "refused.wgsl".into(),
         source: "this is not a shader".into(),
     });
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
+    Pending::new("cooked material hook", "refused-hook diagnostics").until(|_| {
         let refused = scene.frame();
         assert_eq!(refused.colour, red_image.colour);
         let outcomes = scene.reload.take_outcomes();
@@ -505,13 +504,10 @@ fn material() {
             );
             writeln!(std::io::stdout(), "{outcomes:?}").expect("diagnostics");
             refused.save("material", "refused");
-            break;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "expected invalid hook diagnostics"
-        );
-    }
+        None
+    });
     let before = scene.host.creation_report();
     let blue = scene
         .reload
@@ -531,11 +527,16 @@ fn shadows_off() {
     };
     let mut fixture = support::Fixture::new("shadows-off", false);
     fixture.shadows = false;
+    // Two timed renderers in one process, each on a wgpu device of its own (one Metal device
+    // underneath), drawn in turn: each keeps its own buffers, submissions and timestamps.
     let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |_| {});
+    let beside = support::Gpu::new(&test_gpu, true, "apple-tile", |_| {});
     let mut culled = gpu.scene(&fixture, MeshStages, true, false);
-    let mut unculled = gpu.scene(&fixture, MeshStages, false, false);
+    let mut unculled = beside.scene(&fixture, MeshStages, false, false);
     let frame = culled.frame();
-    frame.equal(&unculled.frame());
+    let other = unculled.frame();
+    frame.equal(&other);
+    assert!(other.sample.gpu_pass_ns.is_some(), "second renderer's GPU timings");
     let gpu = frame.sample.gpu_pass_ns.expect("GPU timings");
     assert!(gpu.passes().iter().all(
         |pass| !pass.name.contains("Sun shadow") && !pass.name.contains("Sun horizon heights")
@@ -562,7 +563,7 @@ fn publication_edit() {
     second.transform[3][0] = 0.8;
     second.transform[3][2] = -1.8;
     fixture.placements.push(second);
-    let gpu = support::Gpu::new(&test_gpu, true, "apple-tile", |limits| {
+    let gpu = support::Gpu::untimed(&test_gpu, true, "apple-tile", |limits| {
         limits.max_task_workgroup_total_count = 1;
     });
     let mut live = gpu.scene(&fixture, MeshStages, false, false);
@@ -578,8 +579,7 @@ fn publication_edit() {
         (Some(12), 0.62, 3),
     ] {
         let published = fixture.publish_edit(divisions, height);
-        let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
+        Pending::new("cooked publication", format_args!("generation {published}")).until(|_| {
             let image = live.frame();
             let stats = live.stats.lock().expect("stats");
             if stats.drawn == Some(published) {
@@ -609,7 +609,7 @@ fn publication_edit() {
                 );
                 previous = image.colour;
                 generation = published;
-                break;
+                return Some(());
             }
             assert_eq!(stats.drawn, Some(generation));
             assert_eq!(image.colour, previous, "pre-switch frame used edited data");
@@ -620,13 +620,10 @@ fn publication_edit() {
                     "publication {published} refused on submission {}, retained {generation}: {:?}",
                     image.sample.submission_order, stats.errors
                 );
-                break;
+                return Some(());
             }
-            assert!(
-                Instant::now() < deadline,
-                "waiting for publication {published}"
-            );
-        }
+            None
+        });
     }
 }
 }
@@ -638,7 +635,7 @@ fn lifecycle() {
     };
     let fixture = support::Fixture::new("lifecycle", true);
     let restrict = |limits: &mut wgpu::Limits| limits.max_task_workgroup_total_count = 1;
-    let old = support::Gpu::new(&test_gpu, true, "apple-tile", restrict);
+    let old = support::Gpu::untimed(&test_gpu, true, "apple-tile", restrict);
     let replacement = old.replacement(restrict);
     let mut scene = old.scene(&fixture, MeshStages, true, false);
     let baseline = scene.frame().colour;
@@ -652,8 +649,7 @@ fn lifecycle() {
     assert_ne!(edited, baseline);
     assert_promoted(&scene, serial);
     scene.replace_device(&replacement);
-    let deadline = Instant::now() + Duration::from_secs(20);
-    loop {
+    Pending::new("replacement device", "accepted material restored").until(|_| {
         let actual = scene.frame();
         let stats = scene.stats.lock().expect("draw stats");
         if stats.drawn_device_generation == Some(2) {
@@ -666,18 +662,15 @@ fn lifecycle() {
                     "generation 2 reproduced the whole edited frame from generation 1 on both draw paths, submission {}",
                     actual.sample.submission_order
                 );
-                break;
+                return Some(());
             }
             assert_eq!(
                 actual.colour, baseline,
                 "replacement used a partial material candidate"
             );
         }
-        assert!(
-            Instant::now() < deadline,
-            "replacement did not restore the accepted material"
-        );
-    }
+        None
+    });
     scene.discard();
     assert_eq!(scene.frame().colour, edited);
 }
@@ -686,8 +679,11 @@ fn lifecycle() {
 #[cfg(target_os = "macos")]
 fn discard_candidate(scene: &mut support::Scene<'_>, serial: u64) {
     let submitted = scene.stats.lock().expect("stats").submitted_frames;
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
+    Pending::new(
+        "cooked material candidate",
+        format_args!("discarded recording of {serial}"),
+    )
+    .until(|_| {
         scene.discard();
         let stats = scene.stats.lock().expect("stats");
         assert_eq!(stats.submitted_frames, submitted);
@@ -699,11 +695,8 @@ fn discard_candidate(scene: &mut support::Scene<'_>, serial: u64) {
                 "discarded encoding of candidate {serial} after submission {submitted}"
             )
             .expect("discard receipt");
-            return;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "candidate did not reach a discarded recording"
-        );
-    }
+        None
+    });
 }

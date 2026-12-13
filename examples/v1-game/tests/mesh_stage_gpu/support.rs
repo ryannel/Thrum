@@ -268,25 +268,55 @@ impl Drop for Fixture {
     }
 }
 
+/// Timestamp features a device opened by [`Gpu::untimed`] goes without.
+const TIMESTAMPS: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY
+    .union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS)
+    .union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES);
+
+/// A Metal process holds at most 32 timestamp query sets, whichever wgpu device asks
+/// (`docs/plans/APPLE-PRESENTATION/DESIGN.md#timestamp-query-sets-and-metals-limit-wp16`). A
+/// timed frame host with the submitted-colour tap holds four (one per frame slot and one per
+/// staging slot) and briefly six while it replaces its slots, and the engine refuses a host it
+/// has no room for. The `metal::` cases run side by side in one process, so only the cases that
+/// read GPU time open timed devices; the rest open [`Gpu::untimed`] devices, which hold none.
 pub(super) struct Gpu {
     gate: thrum_test_support::Gpu,
     pub(super) device: wgpu::Device,
     pub(super) queue: wgpu::Queue,
     pub(super) capabilities: DeviceCapabilities,
+    timed: bool,
 }
 
 impl Gpu {
+    /// A device with timestamp queries, for a case that reads GPU time.
     pub(super) fn new(
         gpu: &thrum_test_support::Gpu,
         stages: bool,
         recipe: &str,
         restrict: impl Fn(&mut wgpu::Limits),
     ) -> Self {
-        Self::generation(gpu.fresh_adapter(), stages, recipe, 1, restrict)
+        Self::generation(gpu.fresh_adapter(), stages, recipe, 1, true, restrict)
+    }
+
+    /// A device without timestamp queries, whose frame hosts take no timestamp query set.
+    pub(super) fn untimed(
+        gpu: &thrum_test_support::Gpu,
+        stages: bool,
+        recipe: &str,
+        restrict: impl Fn(&mut wgpu::Limits),
+    ) -> Self {
+        Self::generation(gpu.fresh_adapter(), stages, recipe, 1, false, restrict)
     }
 
     pub(super) fn replacement(&self, restrict: impl Fn(&mut wgpu::Limits)) -> Self {
-        Self::generation(self.gate.fresh_adapter(), true, "apple-tile", 2, restrict)
+        Self::generation(
+            self.gate.fresh_adapter(),
+            true,
+            "apple-tile",
+            2,
+            self.timed,
+            restrict,
+        )
     }
 
     fn generation(
@@ -294,20 +324,30 @@ impl Gpu {
         stages: bool,
         recipe: &str,
         generation: u64,
+        timed: bool,
         restrict: impl Fn(&mut wgpu::Limits),
     ) -> Self {
         let hardware =
             HardwareRequest::parse(if stages { "mesh-stages" } else { "" }).expect("hardware");
+        let restriction = thrum_test_support::Restriction {
+            features: (!timed).then(|| wgpu::Features::all() - TIMESTAMPS),
+            ..Default::default()
+        };
         let (device, queue, capabilities) = gate
             .device_with_hardware_adjusted(
                 thrum_test_support::Profile::Portable,
-                &thrum_test_support::Restriction::default(),
+                &restriction,
                 generation,
                 &hardware,
                 |descriptor| restrict(&mut descriptor.required_limits),
             )
             .expect("explicit Metal launch");
         assert_eq!(device.adapter_info().backend, wgpu::Backend::Metal);
+        assert_eq!(
+            device.features().contains(wgpu::Features::TIMESTAMP_QUERY),
+            timed,
+            "timestamp queries as asked"
+        );
         let capabilities = capabilities
             .with_recipe_override(recipe)
             .expect("native recipe");
@@ -316,6 +356,7 @@ impl Gpu {
             device,
             queue,
             capabilities,
+            timed,
         }
     }
 
@@ -344,6 +385,7 @@ impl Gpu {
             device,
             queue,
             capabilities,
+            timed: true,
         }
     }
 

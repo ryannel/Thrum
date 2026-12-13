@@ -592,7 +592,6 @@
         "examples/v1-game/tests/effect_display_phase_gpu.rs": 1,
         "examples/v1-game/tests/exit_scene_gpu.rs": 1,
         "examples/v1-game/tests/lent_products_gpu.rs": 4,
-        "examples/v1-game/tests/mesh_stage_gpu/metal.rs": 5,
         "examples/v1-game/tests/ray_tracing/proof/cost.rs": 1,
         "examples/v1-game/tests/ray_tracing_gpu.rs": 2,
         "examples/v1-game/tests/temporal_volume_gpu.rs": 1
