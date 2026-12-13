@@ -5,7 +5,12 @@
     "words": "Fold in, then unpark",
     "at": "2026-12-10T22:35:57Z",
     "verdict": "ok",
-    "hash": "136fc91d231795eb45d0f9abce469e0e99f221e91da7f27f434a2a14b07ce2f5"
+    "hash": "136fc91d231795eb45d0f9abce469e0e99f221e91da7f27f434a2a14b07ce2f5",
+    "items_owed": [
+      "WP10",
+      "WP8",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -513,6 +518,33 @@
         "checked": "f7f15f5d1186d8690a0aed9643346366be1837f5",
         "at": "2026-12-11T17:55:16Z"
       }
+    },
+    "WP8": {
+      "definitions": "6f21ad843452d5954a40c37c85e09f9e8be883b2d5ad59ea3ac374ba2bbde369",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:33:22Z"
+      }
+    },
+    "WP9": {
+      "definitions": "a500962ef68f175995d1ddba41c44e62c076a2d0a13a6d9ec7eacc63718046b9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:33:22Z"
+      }
+    },
+    "WP10": {
+      "definitions": "adbb85bf5c50cf6e0b06da0de2c110c50c09c49243a8843de3b88fa86c8d03a8",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:33:22Z"
+      }
     }
   },
   "tasks": [
@@ -563,11 +595,15 @@
     {
       "task": "The owner has approved the game AI design (NPC, NAVIGATION, ANIMATION and GAME-SDK; recorded as human accept 'Fold in, then unpark' on 10 December 2026). Return every work package of NPC, NAVIGATION and ANIMATION that was parked waiting for that approval to the build queue, in each plan's existing order. Change nothing else in the designs.",
       "at": "2026-12-10T22:46:15Z"
+    },
+    {
+      "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
+      "at": "2026-12-13T11:33:22Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-10T22:46:15Z"
+    "at": "2026-12-13T11:33:22Z"
   },
   "design_history": [
     {
