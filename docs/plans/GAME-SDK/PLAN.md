@@ -1,6 +1,6 @@
 # GAME-SDK plan
 
-[Design](DESIGN.md), [items](DONE.json), [log](LOG.md),
+[Design](DESIGN.md), [integration checks](DESIGN.md#sdk-integration-checks), [items](DONE.json), [log](LOG.md),
 [modules](../ARCHITECTURE.md#track-7-the-game-sdk)
 
 ## Open for the user
@@ -111,96 +111,124 @@
 ## WP45 A second `thrum run` compiles nothing: done
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
-## WP46 `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does
+## WP46 Checks reject persistent rule state and test each refusal
 
-Copy `SIM-2D` WP4's profile; do not write a second list. Syntax refusals are plain unit tests; lint cases share
-one prepared build, and are long tests only where that cannot make them fast.
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
-## WP47 A rule that only enables, disables or moves an entity cannot make the next rule alias a component
+## WP47 Structural edits cannot alias components in the next rule
 
 WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56).
 
-## WP48 A save the game could not read at startup is kept, and the player is told
+## WP48 Unreadable saves survive startup and players see a warning
 
-## WP49 A game starts whatever is wrong with its stored settings, and an iPhone keeps bindings
+## WP49 Games tolerate broken settings and iPhone keeps bindings
 
-## WP50 Saving and changing a setting never stall a tick or a frame on the disk
+## WP50 Disk writes never stall ticks or frames
 
-## WP51 A doc comment, a `pub` or a rebound key no longer invalidates saves, recordings and peers
+## WP51 Documentation, visibility and binding edits preserve compatibility
 
 ## WP52 A misspelt or unsupported key in `#[bind]` is a compile error
 
-## WP53 A broken heading from a peer and a broken world image are refused
+## WP53 Invalid peer headings and world images are refused
 
-## WP54 A failed Host keeps the solo game, and a reconnect during a profile upload still ends in a seat
+## WP54 Failed hosting preserves solo play and reconnects restore seats
 
-## WP55 A shot swept through a crowd tests only the bodies near its path
+## WP55 Swept shots test only nearby bodies
 
-## WP56 A level within its scene's tile limit shows every tile, and a larger one is refused
+## WP56 Levels draw every tile within the limit and reject overflow
 
-## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
+## WP57 Two outside programs try the proposed terrain and camera API
 
-Leave legacy `thrum_app::sky` scenes until WP10 (seam ruling 6) and stationary `MeshPlacement` layout unchanged; keep `templates::` a fast merge-tier file check and run the outside-checkout `3d` template build/test in `WP4/check.py`.
+[External terrain and capture](DESIGN.md#external-terrain-and-capture) governs WP57–WP73. Start the SDK proof driver here and add each case with its package.
 
-## WP14 A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once
+## WP58 A project validates its own height grid and matching surface
 
-## WP16 A 3D character walks over hills, climbs steps and is stopped by walls, proved with no window
+## WP59 One cook produces adjoining ground tiles and collision
 
-Expose 3D space and terrain types unconditionally over `thrum-sim3d` (including `--no-default-features`) and allow `thrum-sim3d` on `thrum-engine` in `.config/architecture.toml`.
+## WP60 A headless game reads the ground under a walk
 
-## WP17 A third-person 3D game on the Mac and in Chrome stands on the ground it draws
+## WP61 A project recooks changed inputs without changing the engine
 
-Cook terrain mesh and `thrum-sim3d` heights from one source (seam ruling 9); hold live solid-shape edits until restart while promoting textures live.
+## WP62 A scene restores named views and daylight at a held tick
 
-## WP35 A game's characters find a way by routes, move as a herd or a crowd and walk with planted feet, in three small games written on the SDK
+## WP63 Offscreen Metal draws a project's tiled ground in daylight
+
+## WP64 An outside project captures four marks and sees its edits on the same Mac pin
+
+## WP65 Hardware Chrome captures the same bare ground and marks
+
+## WP66 A survey cooks one bounded flowing reach
+
+## WP67 A game queries both banks of the cooked river
+
+## WP68 Offscreen Metal shows the bend, dry gravel and running shallows
+
+## WP69 Hardware Chrome follows the same reach and views
+
+## WP70 A game holds sunset and replays cloud and river mist edits
+
+## WP71 A project binds plant families, rocks and deadwood by stable identity
+
+## WP72 A planted tree stays rooted from the trail to the overlook
+
+## WP73 A maker measures the same bank-to-overlook walk on both targets
+
+## WP4 A 3D game runs with sky, moving models and sliders on Mac and Chrome
+
+Reuse WP62–WP65.
+
+## WP14 Mac hosts a responsive 3D match with Chrome
+
+## WP16 A headless character climbs steps and stops at walls
+
+Extend WP60.
+
+## WP17 A third-person character stands on the rendered terrain on Mac and Chrome
+
+Reuse WP59.
+
+## WP35 Three games demonstrate navigation, herd movement and foot planting
 
 Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Needs NAVIGATION WP7,
 NPC WP2 and ANIMATION WP2.
 
-## WP36 A game's characters take turns at spots, choose with a record of why, notice and remember the player, sleep far from the players and do what they chose, in three small games written on the SDK
+## WP36 Three games demonstrate decisions, memory, turn-taking and distant sleep
 
 Gets items after track 10's approval. Needs NPC WP6,
 WP11 and WP12 and ANIMATION WP8.
 
-## WP37 A wall, a door or a tree that a rule spawns blocks the way as part of the level, and stops when it is despawned
+## WP37 Spawned solids block movement until despawn
 
-## WP38 AI rivals drive craft by the players' own control function in any number, a late joiner takes one over, and craft that move together are resolved together
+## WP38 AI rivals share player controls, resolve together and yield to late joiners
 
-## WP39 A restored save brings back who was chasing whom, with what each character had chosen, sensed and claimed
+## WP39 Saves restore pursuit, decisions, perception and claims
 
 ## WP40 A character takes advice from outside the tick, replayed exactly
 
 ## WP41 A two-legged character moves by motion matching, waves and reaches
 
-## WP44 A game runs at double and triple speed, and keeps its hours by a day clock
+## WP44 Games support double and triple speed and a day clock
 
 Gets items after track 10's approval. Needs WP36 and NPC WP6.
 
-## WP26 Friends play one match found by an invite code, and a player who drops comes back to their seat
+## WP26 Friends join by invite code and reclaim dropped seats
 
-Use `thrum-matches`'s HTTP protocol and `GAME-UI`'s browser clipboard route (seam ruling 14) as built.
+## WP27 Export Mac, web, Xcode and Linux host builds
 
-## WP27 A game is exported as a Mac app, a website folder, an Xcode project and a Linux host
+## WP25 A standalone SDK book includes playable games and llms.txt
 
-Keep `export_guards::` fast and `--offline` for refusals and `--no-dev` closure checks; build the four release exports and scan/size their artifacts in `WP27/check.py`.
+Ask the lead to commission WP25.3’s fresh reader.
 
-## WP25 A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt
+## WP30 Code changes reload within seconds while preserving the world
 
-Add `Book.test_standalone_book` in `scripts/test_sdk_guides.py` for seam ruling 15's guides and `docs/MATCH-HOSTING.md`; ask the lead to commission WP25.3's fresh-reader session.
+Preflight WP30.6 access before taking the GPU lock.
 
-## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
+## WP8 A newcomer builds 2D, 3D and online games from the book
 
-Precompile separate library variants for `code_reload_world::` and `code_reload_recordings::` in a `.config/nextest.toml` setup script outside the 10 s test timer. Keep `WP30.3` unattended; for `WP30.6` (`THRUM_BACKGROUND=0`), preflight unlocked console, Screen Recording and Accessibility before taking `gpu` (else end `BLOCKED needs_access`).
+Ask the lead to commission three fresh readers.
 
-## WP8 A newcomer builds a 2D game, a 3D game and an online game from the book alone
+## WP19 The owner evaluates 2D and 3D games with gamepad and sound
 
-Enforce seam ruling 5 in `repo_check.py` and `game_gate.py` (exempting the proving ground and its iPhone app, `examples/` engine proofs, old sky-kit scenes until WP10, and `thrum-games`'s showcase until WP9 plus its thin `thrum-app` iPhone shell); ask the lead to commission the three fresh-reader sessions.
+## WP9 The SDK showcase passes V1 exit from the games repository
 
-## WP19 The owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong
-
-## WP9 The showcase is written on the SDK, and passes the V1 exit check from the games repository
-
-Drop `v1-game`'s game-package exemption in `.config/architecture.toml` while retaining a scoped `thrum-app` exemption for `thrum-games`'s thin iPhone shell folder, which must still compile for `aarch64-apple-ios-sim`.
-
-## WP10 The SDK is the one way to make a game: the old kit is gone and the engine's guides point at it
+## WP10 The SDK replaces the old kit and guides

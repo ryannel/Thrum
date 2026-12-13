@@ -2143,6 +2143,377 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP57",
+      "name": "Two outside programs try the proposed terrain and camera API",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP57.1",
+          "statement": "Compile a ground probe and a four-view game against a local signature sketch under the proposed single import. Exercise a second origin, a missing sample and a named mark with spaces. Record code and friction in the log for planner review. This proves call shape only.",
+          "check": "python3 scripts/sdk_landscape.py examples cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can both callers express their own revision, grid, surface, views and lookup without naming an example, renderer, solver or cooker type?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP58",
+      "name": "A project validates its own height grid and matching surface",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP58.1",
+          "statement": "The installed tool validates the documented versioned example and a shifted non-square grid with half-metre spacing. Independently change origin, spacing, dimensions, revision and byte count of the surface. Reject each plus overflow dimensions, unknown class, negative relief, weight above one, NaN height and unsupported version with field, location where applicable and correction. No publication on failure.",
+          "check": "python3 scripts/sdk_landscape.py source cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP59",
+      "name": "One cook produces adjoining ground tiles and collision",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP59.1",
+          "statement": "Cook the 513 by 769 metre-spaced grid and a shifted half-metre grid with partial last tiles. Decode C05 meshes and SIM-3D heights independently. Check common edge positions and normals, complete cell coverage, 00–11 diagonals, far corner, material keys and source binding. Record bytes and cold and cached cook time.",
+          "check": "python3 scripts/sdk_landscape.py tiles cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do tile placements and collision derive from the same validated samples with no example code dependency?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "TERRAIN:WP1",
+        "SIM-3D:WP3",
+        "CONTENT-LOOP:WP9",
+        "COOKED-DRAW:WP2"
+      ]
+    },
+    {
+      "id": "WP60",
+      "name": "A headless game reads the ground under a walk",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP60.1",
+          "statement": "Load the cooked field on a named layer through the public crate with default features disabled. Compare fixed-level hits and public samples with source and decoded fine triangles at vertices, folded centre, both half cells, across x and z seams and at the last corner on both grids. Outside returns absent. For height, weight and relief use the first fixture tolerances in the design. Compare normals, exact nearest class including ties and both 00–11 continuous fields against hand values distinguishing bilinear interpolation. Document precision and prove an intentionally flipped diagonal fails.",
+          "check": "python3 scripts/sdk_landscape.py footing cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP61",
+      "name": "A project recooks changed inputs without changing the engine",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP61.1",
+          "statement": "From a clean outside project run thrum cook --target mac twice and compare source and product IDs. Change bank, material and mark separately at the same paths and label. Verify invalidation and reuse per design. Substitute an old root, corrupt payload and unsupported cooked version. Demand a named diagnostic and recovery, preserving the last good publication after failed conversion. No dependency or lockfile change.",
+          "check": "python3 scripts/sdk_landscape.py identity cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP62",
+      "name": "A scene restores named views and daylight at a held tick",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP62.1",
+          "statement": "Exercise the normal Camera3d and Sky extraction with Opening, Trail, Gravel bar and Overlook. Check selected and batch order, actual eye, forward, vertical lens, extent, held tick and projected asymmetric landmarks against independent calculations. Refuse missing and duplicate names, zero and vertical directions, non-finite eye, invalid lens, zero extent and output traversal. Preserve unmarked shot syntax.",
+          "check": "python3 scripts/sdk_landscape.py marks cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "depends_on": [
+        "ATMOSPHERE:WP5"
+      ]
+    },
+    {
+      "id": "WP63",
+      "name": "Offscreen Metal draws a project's tiled ground in daylight",
+      "status": "not_started",
+      "quality_bar": "TERRAIN WP1's Horizon Forbidden West ridge separation and ATMOSPHERE WP18's Red Dead Redemption 2 daylight for continuity at trail height and depth from above. Judge integration on bare ground.",
+      "items": [
+        {
+          "id": "WP63.1",
+          "statement": "Through thrum shot submit the full grid at a low mark and the shifted grid from above. Check actual camera, tile and material IDs, visible landmark projections and depth against source, record resident bytes, visible tiles, frame costs and zero unchanged terrain reuploads after warm-up.",
+          "check": "python3 scripts/sdk_landscape.py draw mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "At trail height and from above, 1. Does the daylight landscape read with the reference depth? 2. Are slopes continuous across joins? 3. Do the intended material boundaries and distant ridges remain legible?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "TERRAIN:WP2"
+      ]
+    },
+    {
+      "id": "WP64",
+      "name": "An outside project captures four marks and sees its edits on the same Mac pin",
+      "status": "not_started",
+      "quality_bar": "TERRAIN WP1's Horizon Forbidden West ridge separation and ATMOSPHERE WP18's Red Dead Redemption 2 daylight for continuity at trail height and depth from above. Judge integration on bare ground.",
+      "items": [
+        {
+          "id": "WP64.1",
+          "statement": "V01–V03 delivery. Follow the published commands with an installed tool in an isolated outside project. At 1280 by 720 compare single Gravel bar and all four held daylight captures plus repeat and a fixed seam walk. Match submitted metadata to the loaded products and actual view. Use clear Sun at 38° elevation and 235° azimuth, 58° vertical lens and one recorded exposure. Independently raise the bank by 0.50 m leaving the seam unchanged, darken scree and turn the camera by 5° at fixed eye and pitch. Each changes the predicted image region beyond repeat variation with expected IDs. Prove an invalid surface gives no new shot. Record unchanged engine pin, clean engine and no V1 dependency, build revision and reproduction guide.",
+          "check": "python3 scripts/sdk_landscape.py capture mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch the walk and compare four frames, repeats and edits. 1. Does the whole valley retain the reference daylight depth? 2. Is the walk free of cracks and footing jumps in both directions? 3. Are the repeat framings steady and the bank, material and viewpoint edits individually visible?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP65",
+      "name": "Hardware Chrome captures the same bare ground and marks",
+      "status": "not_started",
+      "quality_bar": "TERRAIN WP1's Horizon Forbidden West ridge separation and ATMOSPHERE WP18's Red Dead Redemption 2 daylight for continuity at trail height and depth from above. Judge integration on bare ground.",
+      "items": [
+        {
+          "id": "WP65.1",
+          "statement": "Run thrum run --web and web shots from the Mac proof project on hardware WebGPU. Match source ID, fine probes, scale, projected landmarks, mark order, fixed exposure, daylight and actual lens against paired Mac records. Check web products, adapter, recipe and fallback, repeat held shots, change a bank and repeat the seam walk without repinning. Record timings and supported revision. Refuse a stale web root.",
+          "check": "python3 scripts/sdk_landscape.py browser web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Compare the four submitted views and crossing to Mac. 1. Is the same daylight landscape and depth apparent? 2. Do landmarks frame alike? 3. Is motion free of gaps and sudden height changes?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP66",
+      "name": "A survey cooks one bounded flowing reach",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP66.1",
+          "statement": "Bind an ordered bend to a terrain. Exercise spring and stage inputs on small fixtures, solve offline and reload by key. Check positive through-flow to the receiver and a dry tongue. Changing bed, discharge or roughness invalidates the solve. Reject missing boundary, reversed section, spill, disconnected pool cutting the route and folded wet-footprint disagreement by section or coordinate. Report probe depth, velocity and loss for a missing riffle. Document units and measure solve cost.",
+          "check": "python3 scripts/sdk_landscape.py reach cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "depends_on": [
+        "RIVERS:WP3",
+        "TERRAIN:WP2"
+      ]
+    },
+    {
+      "id": "WP67",
+      "name": "A game queries both banks of the cooked river",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP67.1",
+          "statement": "Load the solved reach through the public catalog. At both banks, centre, zero depth, dry tongue, pool, riffle and outside compare public level, depth and current or absence with the WATERS map. Reject a chart from the previous bed. Check mist inputs over wet and dry nodes.",
+          "check": "python3 scripts/sdk_landscape.py banks cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do query, mist support and water extraction consume the same bound chart without a runtime solve or layout plane?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "WATERS:WP9"
+      ]
+    },
+    {
+      "id": "WP68",
+      "name": "Offscreen Metal shows the bend, dry gravel and running shallows",
+      "status": "not_started",
+      "quality_bar": "RIVERS WP5's Red Dead Redemption 2 shallows and reflective pools, with ENVIRONMENT WP1's mountain weather for the changing sky.",
+      "items": [
+        {
+          "id": "WP68.1",
+          "statement": "Submit a fixed walk past pool and riffle. Compare drawn wet support at marked bank transects to the public samples. Trace bound chart and bed keys and reflected scene participation, record water timing.",
+          "check": "python3 scripts/sdk_landscape.py river mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "At walking height follow the bend through the pool and riffle. 1. Does it read as the reference running stream? 2. Does detail travel downstream faster through rough shallows? 3. Does the calmer pool reflect while the tongue stays dry?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "RIVERS:WP5"
+      ]
+    },
+    {
+      "id": "WP69",
+      "name": "Hardware Chrome follows the same reach and views",
+      "status": "not_started",
+      "quality_bar": "RIVERS WP5's Red Dead Redemption 2 shallows and reflective pools, with ENVIRONMENT WP1's mountain weather for the changing sky.",
+      "items": [
+        {
+          "id": "WP69.1",
+          "statement": "V06. Load Mac's source and solved chart on hardware Chrome without solver execution. Compare paired fixed frames, wet probes on each bank and tongue, projected landmarks, scale and source IDs. Report target products, active fallbacks and timings. Repeat with changed discharge.",
+          "check": "python3 scripts/sdk_landscape.py river web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "At walking height follow the bend through the pool and riffle. 1. Does it read as the reference running stream? 2. Does detail travel downstream faster through rough shallows? 3. Does the calmer pool reflect while the tongue stays dry?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP70",
+      "name": "A game holds sunset and replays cloud and river mist edits",
+      "status": "not_started",
+      "quality_bar": "RIVERS WP5's Red Dead Redemption 2 shallows and reflective pools, with ENVIRONMENT WP1's mountain weather for the changing sky.",
+      "items": [
+        {
+          "id": "WP70.1",
+          "statement": "V05. From the same mark compare held day and 3° sunset at 333° azimuth, vary cloud cover and low mist separately and replay a timed walk with moving water, reflections and light. Verify committed ticks, applied controls, matching replay states and documented ranges and experimental flags.",
+          "check": "python3 scripts/sdk_landscape.py weather mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch held pairs and replay. 1. Does the scene read as one mountain weather system? 2. Does changed cover shade the ground consistently? 3. Does mist collect low without obscuring foreground detail? 4. Do reflections and moving water follow the changing light without a jump?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP70.2",
+          "statement": "V05. From the same mark compare held day and 3° sunset at 333° azimuth, vary cloud cover and low mist separately and replay a timed walk with moving water, reflections and light. Verify committed ticks, applied controls, matching replay states and documented ranges and experimental flags.",
+          "check": "python3 scripts/sdk_landscape.py weather web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch held pairs and replay. 1. Does the scene read as one mountain weather system? 2. Does changed cover shade the ground consistently? 3. Does mist collect low without obscuring foreground detail? 4. Do reflections and moving water follow the changing light without a jump?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "ENVIRONMENT:WP1"
+      ]
+    },
+    {
+      "id": "WP71",
+      "name": "A project binds plant families, rocks and deadwood by stable identity",
+      "status": "not_started",
+      "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
+      "items": [
+        {
+          "id": "WP71.1",
+          "statement": "Cook two variants of one plant family, a rock and deadwood. Check material cutoff, anchor, wind weights, distance products and grounded transforms against input. Reorder instances and replace one family. Preserve string IDs, tagged hero transforms and unaffected products. Exercise trail and wet-area exclusions separately. Reject duplicate IDs, missing variants and ordinary placements inside exclusions. Document inputs.",
+          "check": "python3 scripts/sdk_landscape.py families cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "depends_on": [
+        "VEGETATION:WP2"
+      ]
+    },
+    {
+      "id": "WP72",
+      "name": "A planted tree stays rooted from the trail to the overlook",
+      "status": "not_started",
+      "quality_bar": "VEGETATION WP2's Horizon Forbidden West forest silhouettes and TERRAIN WP2's Red Dead Redemption 2 ground contact.",
+      "items": [
+        {
+          "id": "WP72.1",
+          "statement": "V07. Follow one identified tree and nearby rock and wood through a distance transition and reflected view, then repeat after a family replacement at the same engine pin. Check selected representations, shadow and reflection participation, replacement hashes and stable anchors.",
+          "check": "python3 scripts/sdk_landscape.py stand mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch approach and retreat, including the reflection. 1. Does the stand read with the reference depth and contact? 2. Do roots and inert props stay fixed as crowns bend? 3. Are cutout silhouettes continuous through the transition and recognisable in shadow and reflection?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP72.2",
+          "statement": "V07. Follow one identified tree and nearby rock and wood through a distance transition and reflected view, then repeat after a family replacement at the same engine pin. Check selected representations, shadow and reflection participation, replacement hashes and stable anchors.",
+          "check": "python3 scripts/sdk_landscape.py stand web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch approach and retreat, including the reflection. 1. Does the stand read with the reference depth and contact? 2. Do roots and inert props stay fixed as crowns bend? 3. Are cutout silhouettes continuous through the transition and recognisable in shadow and reflection?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP73",
+      "name": "A maker measures the same bank-to-overlook walk on both targets",
+      "status": "not_started",
+      "quality_bar": "The existing SDK profile's named rows with enough identity and units to reproduce a budget comparison.",
+      "items": [
+        {
+          "id": "WP73.1",
+          "statement": "V08. Capture two passes of one timed route per target. For each ten-second half and stationary overlook recompute frame median and p95. Reconcile CPU and available GPU timings, visible and transition counts, mesh, texture and instance residency, peak staging memory, upload bytes and quality with renderer records and terrain, water, sky, vegetation, shadow and reflection timings with pass names. Toggle plants to verify attribution. Identify shared work and unavailable hardware counters explicitly. Record device and load.",
+          "check": "python3 scripts/sdk_landscape.py profile mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP73.2",
+          "statement": "V08. Capture two passes of one timed route per target. For each ten-second half and stationary overlook recompute frame median and p95. Reconcile CPU and available GPU timings, visible and transition counts, mesh, texture and instance residency, peak staging memory, upload bytes and quality with renderer records and terrain, water, sky, vegetation, shadow and reflection timings with pass names. Toggle plants to verify attribution. Identify shared work and unavailable hardware counters explicitly. Record device and load.",
+          "check": "python3 scripts/sdk_landscape.py profile web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
       "status": "not_started",

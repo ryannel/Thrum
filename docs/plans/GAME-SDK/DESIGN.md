@@ -2939,7 +2939,7 @@ methods: `Collider3d`, `Space3d`, `Level3d`, `LevelMut3d`, `Move3d`, `Moved3d`. 
   and what is stood on together. `Level3d` is on the control table's second row, so a 3D character runs
   ahead against the ground it stands on.
 - **One terrain is one thing, drawn and stood on.** A `Terrain` is content: a field of a record, cooked from
-  a height image and a small file beside it that gives its size and its material, as a sheet is cooked.
+  a [generated grid](#external-terrain-and-capture) or a height image with size and material metadata.
   `LevelMut3d::load(&terrain, LAYER)` makes it the level's ground: its collision, and the ground this scene
   draws, from the one source, as a 2D load draws the tiles it makes solid. So a region chosen at run time
   cannot stand on one terrain and show another. A test makes one with `Terrain::from_heights(rows, cell)`.
@@ -6757,7 +6757,7 @@ measurement or a collapse:
 
 ## The work packages
 
-Thirty-four, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP57–WP73 follow those fixes before WP4. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -6780,7 +6780,7 @@ WP4.2, which moved to WP28.1.
 **4 December, the next outside game.** The earlier SDK work through WP7 keeps its place. WP15 supplies the
 pad adapter. WP18 uses the live Mac, Chrome and simulator shells after WP7. Its exported-site proof
 belongs with WP27, which still waits for hosted play. The 3D foundations WP4, WP14, WP16 and WP17
-precede WP26 in the outline. WP4 sits unparked after WP18 with all its recorded `depends_on` waits intact. This orders the earlier SDK
+precede WP26 in the outline. WP4 sits unparked after WP73 with all its recorded `depends_on` waits intact. This orders the earlier SDK
 promises so the post-exit [racer work](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) can reuse
 them while MATCH-HOSTING is held. SPLIT-SCREEN WP4 integrates the public SDK's camera, level and
 frame-function interfaces with the region and guided-move providers. Its WP5 implements view-local shake on the
@@ -6839,6 +6839,7 @@ each capture by its own two ticks and fraction.
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
+| WP57–WP73 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
@@ -7672,8 +7673,8 @@ in place of each prefab and a plain position in place of `Transform2d`.
     buffer, and the first scripted pad run on the Mac.
 16. **A terrain cannot be drawn from the source it is stood on.** The engine draws cooked meshes, so the
     cooker must make a terrain's mesh and its collision heights from the one height image. Early sign:
-    WP17's first capture. The fallback keeps the shape: a terrain given as a cooked mesh, whose own
-    triangles are its collision, as a solid model's are.
+    WP59 compares the decoded draw and collision before WP63 submits the ground. Repair a mismatch
+    at the common grid cook so terrain queries and the drawn surface keep the same diagonal.
 17. **A save that keeps entities outgrows its limit** in a game with thousands of them. Early sign: WP13's
     record of a save of a thousand entities beside the 64 KiB default. `#[save(max_kib = n)]` raises it.
 18. **The compiler cannot hold `keep.all` to what a prefab's spawn must bring**, or says it in words nobody
@@ -7792,8 +7793,7 @@ keeps reading as what is true.
   pays whose path is one straight leg over the whole tick.
 - **Which fixed direction is the normal where no way out is the shallowest.** WP2's builder chooses, and the
   reference says it.
-- **How a terrain's height image is laid out, and how fine its cells are.** WP16's builder chooses, over what
-  `SIM-3D` gives, and the reference says it.
+- **How WP17 reads a height image.** Its adapter targets WP58's grid. The project supplies cell spacing.
 - **Which sound formats a `MusicAsset` streams from.** `AUDIO`'s planner chooses, and WP18 follows.
 - **How the tool learns the revision it was built from**, for the dependency line a template writes and for
   the comparison with a game's `thrum`. WP23's builder chooses, and says in the log what a maker sees when
@@ -8010,6 +8010,188 @@ CPU guards stay in the existing `thrum::it` target, linked game fixtures are bui
 them, incompatible declarations are isolated, and each uses the smallest game that distinguishes the
 outcomes. Only compiler diagnostics need the compiler inside a test. Ticks, input and frame time are
 advanced explicitly, and captures and timing records stay in the work package's evidence.
+
+## SDK integration checks
+
+- **WP4** keeps the legacy `thrum_app::sky` scenes until WP10 under seam ruling 6 and preserves the
+  stationary `MeshPlacement` layout. Keep `templates::` a fast file check. Build and test the external
+  `3d` template in `WP4/check.py`.
+- **WP16 and WP17** expose 3D space and terrain even with `--no-default-features`. Register the
+  `thrum-engine` dependency on `thrum-sim3d` in `.config/architecture.toml` when WP60 first needs it.
+  Under seam ruling 9, WP17 uses the WP59 cook for mesh and collision, promotes texture edits live
+  and holds changed solid geometry until restart.
+- **WP26** uses the existing `thrum-matches` HTTP protocol and GAME-UI browser clipboard route under
+  seam ruling 14. **WP27** keeps `export_guards::` offline and fast for refusals and `--no-dev`
+  closure checks. Build, scan and measure all four release exports in `WP27/check.py`.
+- **WP25** covers seam ruling 15’s guides and `docs/MATCH-HOSTING.md` in
+  `scripts/test_sdk_guides.py` through `Book.test_standalone_book`.
+- **WP30** precompiles separate library variants for `code_reload_world::` and
+  `code_reload_recordings::` in a `.config/nextest.toml` setup script outside the ten-second timer.
+  WP30.3 stays unattended. WP30.6 uses `THRUM_BACKGROUND=0`. Check the unlocked console, Screen
+  Recording and Accessibility before taking `gpu`. Missing permissions mean `BLOCKED needs_access`.
+- **WP8** enforces seam ruling 5 in `repo_check.py` and `game_gate.py`. Exempt the proving ground and
+  its iPhone app, engine proofs under `examples/`, old sky-kit scenes until WP10 and the sibling
+  showcase until WP9. **WP9** removes the `v1-game` package exemption from `.config/architecture.toml`.
+  Retain the narrow `thrum-app` exception for the sibling showcase’s thin iPhone shell and check
+  that it compiles for `aarch64-apple-ios-sim`.
+
+## External terrain and capture
+
+From 13 December 2026 the forest valley is an independent SDK consumer. This design follows inspection of
+the V01–V08 log, example index 7f99e2f8460a, the SDK tool and the proving ground. First a maker can change
+a bank and see it under daylight from their own four marks. Walking over a tile edge changes neither footing
+nor shading abruptly. The second target loads the same world. The owner and valley team own generation,
+conversion, asset selection, composition, routes and artistic acceptance. Nothing in Thrum reads their index,
+runs their builder, depends on a sibling checkout, or changes either V1 project, pins or baselines.
+
+### What the maker writes
+
+Extend the installed tool and the existing game catalog. These are proposed invocations for an external game
+with one pinned engine dependency, package `thrum-engine` imported as `thrum`. Keep current shot syntax.
+
+```sh
+thrum cook --target mac
+thrum shot bank.png --mark "Gravel bar" --tick 60
+thrum shot frames --all-marks --tick 60
+thrum cook --target web
+thrum run --web
+thrum shot frames-web --all-marks --tick 60 --web
+```
+
+The converter writes versioned SDK source data to the project. Give it a documented manifest with relative
+paths, explicit lengths and hashes, a project revision label and stable catalog keys. Publish a small annotated
+example and refusal guide. No Rust build dependency for conversion. The CLI alone drives the current C05
+cooker and cache. No public raw cooked layout, mesh upload, solver or GPU API. In WP57 try the proposed
+surface in two compiling external Rust programs using a disposable signature sketch before implementation.
+Report signature or ownership problems in LOG for planner resolution before building dependants.
+
+- A content record names a `Terrain`. Load it once on scene entry with `level.load(&land.terrain, GROUND)`.
+  Read `land.terrain.sample(x, z)` headless or running for optional height, geometric normal, class, planting
+  weight and relief. Use the existing rule numbers and layer. WP60 brings forward only this load and ground
+  query subset of WP16. A scene registers named views as `Camera3d::looking_at(eye, eye + forward).fov(degrees)`
+  with output extent. The CLI selects one by exact name or all in declaration order. Use the normal scene
+  camera and Sky for interactive use and the same view at capture. No second capture renderer.
+- The grid is a single bounded image, +Y up, metres, first x/z sample at the declared origin, positive
+  square spacing, x fastest along +X then rows along +Z. At least two vertices per side. One little-endian
+  binary32 absolute height per vertex. Matching surface planes carry a class key into a material table,
+  [0,1] planting weight and nonnegative micro-relief in metres. Map earth, needles, scree and rock through
+  the table. Use binary32 for both scalar planes. Nearest class with half ties toward increasing indices,
+  00–11 triangle interpolation for continuous fields, no displacement from relief. Preserve the outer vertices, return absent outside.
+  Reject misregistered planes including origin, dimensions, spacing or source mismatch, overflow before
+  allocation, non-finite fields, invalid keys and unsupported versions with typed path, field or sample,
+  expected and actual values and remedy. Keep the prior complete publication on failure and fail the shot.
+- Quantize once at input. Binary32 samples survive exactly at vertices. For the first fixture require absolute errors at most 1 mm in height, 0.00001 in weight and
+  0.00001 m in relief, with exact class. Report mesh error separately. Full detail adds zero
+  simplification error. Measure decoded vertex error including any product quantization. Compare
+  independent triangle evaluation, decoded fine draw coordinates and SIM-3D queries on both sides of the
+  00–11 diagonal, at both tile edges and at the far corner. For example a unit rise at 11 alone yields
+  0.5 m at centre, where bilinear height would give 0.25 m. Use SIM-3D's existing Heightfield and fixed
+  level. Carry the same solid identity into rule compatibility, apply changed solids on restart.
+- Cook cullable tiles internally from that grid via CONTENT-LOOP, duplicating common vertices from the
+  same samples and using adjacent samples for normals. Use 64-cell tiles for the trial and include partial last tiles. Start at full detail,
+  including through shorelines, so no independent edge simplification or LOD history changes are required.
+  A 513 by 769 grid is 394,497 samples, 1,577,988 height bytes and 786,432 triangles before culling.
+  Measure cook time, resident and upload bytes, visible tiles and pass time. Preload once, cull per view,
+  reuse placements, and measure unchanged frames for reuploads. If traversal cost warrants LOD, return to
+  TERRAIN's stitched edges and accepted-history rule before enabling it. No streaming requirement here.
+- Use one source digest over canonical inputs including referenced bytes, separate subkeys for solid,
+  appearance, views and later reach, and record the opaque project label separately. Target recipe, format
+  and cooker version participate in product identity. Publish a complete catalog atomically. Run and shot
+  ensure freshness, recooking changed inputs and derivatives or diagnosing stale, incompatible or missing
+  products by key with a recovery command. Reject mixed roots at load. Only cooked project products travel
+  to the browser. A changed camera reuses terrain, a changed bank invalidates collision, draw and dependent
+  river, a material replacement preserves collision. A new process suffices for creative iteration.
+- Named views use finite eye, nonzero direction independent of world up, vertical FOV in (0,180) degrees
+  and positive pixel dimensions. Reject duplicate or unknown marks and unsafe output paths. Reset to one
+  starting state and fixed history warm-up per view, advance to the requested tick with held environment,
+  and record actual submitted view, lens, extent, tick, light/time, quality, recipe, fallback, adapter,
+  project label, source and loaded product IDs and engine revision beside the image. Compare repeated held
+  frames against the same-target repeat variation and a moved-camera control. A saved request alone proves
+  nothing about what ran.
+
+### Later consumers of the same catalog
+
+**V04 and V06.** Bind one optional reach to the terrain key. Accept ordered downstream sections with centre
+and left/right limits in world x/z metres, a bounded solve extent and spacing, Manning n in s/m^(1/3),
+a spring point, radius (m) and discharge (m³/s) or upstream seed, extent, stage and range (m), and downstream
+receiver seed, extent and low stage (m). Treat the supplied conditions as a trial. Sections delimit and
+check the corridor. The fine triangles supply bed heights. Follow [TERRAIN's wet footprint](../TERRAIN/DESIGN.md#from-ground-contact-to-water-and-mist)
+including the folded-bank test. Refuse an inconsistent crossing with location and request refined inputs.
+Never reshape the author's bed or take a provisional plane for solved water. Bound the lattice to the
+reach, cost cells and solve time offline, cache by terrain, survey, boundaries and solver version. RIVERS
+already supplies Grid, Declaration, solve, key and write. Check connected positive depth from inlet to
+receiver and escapes across the declared banks. Identify section and world position on failure.
+Load the same chart into WATERS on both targets. A public water sample at x/z returns absent on dry ground,
+otherwise level, depth and current from that map. Return probe velocity, depth and chart loss in W/m² for a failed riffle or pool trial. Use the map for reflections and mist support as well.
+
+**V05.** Expose existing ENVIRONMENT controls through settings and held tick presets with units, ranges
+and supported or experimental status. One state drives ATMOSPHERE daylight, CLOUDS cover and mist and
+WATERS wind. Supply solved positive-depth surface support to mist over the river and fine heights elsewhere.
+Replay project camera samples and timed edits through the same clock. Reflections follow the active recipe.
+
+**V07.** Accept catalog families referring to cooked mesh and material variants, coverage cutoff, root
+anchor, bend weights and distance representations. The project supplies stable string instance IDs, family,
+transform, variation seed, exclusions and protected IDs. Check exclusions for ordinary placements and
+preserve explicit protected placements. Use ground samples for attachment. Bind living instances to
+VEGETATION's wind, view selection, shadow and reflection paths and inert wood and rock to cooked placements.
+Reuse family products across instances and update changed families by key. No procedural forest authoring.
+
+**V08.** Extend the existing profile and capture report with the route interval, active settings, frame
+distribution, visible instance counts, resident byte accounting by resource owner and named pass costs for
+ground, water, sky, vegetation, shadows and reflections. Keep shared passes separate, mark unavailable
+counters with reasons, use asynchronous timing and never wait for readback to advance a frame.
+
+### Consumer acceptance after SDK proof
+
+The team's 13 December answers distinguish their trial from the independent SDK fixtures. Provide the public
+probe, shot and reporting commands so the team can run these comparisons on revision 7f99e2f8460a.
+Keep the inputs and expected values on their side. The eleven probes include the x = 64 m seam at z = −32 m
+and its neighbours at ±0.25 m, both sloping half cells and all four classes. Use their exact four vectors
+with world up, no roll, 58° vertical, 1280 × 720. Hold clear Sun elevation 38°, azimuth 235° clockwise from
+−Z and one reported exposure across views and devices. Opening shows the tongue left, Trail the path and
+channel, Gravel bar the shallow bed, Overlook the bend and slopes. Against base, independently raise the bank
+at (37, −32) by 0.50 m feathered over 5 m, darken scree and turn Opening from −27° to −22° yaw. Keep the
+seam fixed. Echo /base, /bank1, /scree1 and /turn1 labels with their full revision prefix.
+
+Their hydraulic trial uses the section centres from z = −640 to 70 m with 24 m either side in x, bounded
+end caps, a 12 m³/s spring of radius 3 m at (−7, −640), n = 0.045 and a receiver centred on the supplied
+seed (−15, 78) within x [−31, 1], z [66, 90] at −1.4 m. Include the receiver in the solve extent. Neither
+nominal banks nor provisional stages prescribe water. Probe tongue, shallow reach, pool, bank and trail.
+Return failures for author revision. Do not promise this trial solves.
+
+Use 3° elevation and 333° azimuth for held sunset. Compare clear and thin river mist, including upper
+ridge, tree silhouettes and reflected sky gap. Measure the first and second ten seconds of a 2 m/s walk
+at 1.65 m eye height separately from a stationary overlook. Exclude the 2.4 m trail and solved wet area
+from fern placement, preserve hero transforms and exercise a frond variant and opaque cobble replacement.
+
+### Delivery and ownership
+
+GAME-SDK owns source validation, catalog orchestration, scene extraction, commands, guides and outside
+proofs over existing providers. The terrain example's binding is in `examples/v1-game/src/forest_terrain.rs`.
+Use the crate interfaces it consumes. Do not link the example. WP4 extends the shared camera, sky and
+submission path with moving models, orbit and kit games. WP16 completes general queries and movement.
+WP17 adapts the height image and metadata into this same cook and adds third-person controls and live edits.
+The later scatter extension remains distinct from explicit placements.
+
+Route provider gaps to the lead for separate planning. TERRAIN owns generalising any example-only tile or
+surface preparation required beyond the SDK composition. CONTENT-LOOP owns missing target material products,
+COOKED-DRAW their draw support, SIM-3D any missing field query. RIVERS owns new boundary or solve diagnostics,
+WATERS any mismatch between chart queries, draw and reflections. ENVIRONMENT owns missing time or weather
+state, CLOUDS low mist response, ATMOSPHERE lighting response. VEGETATION owns missing family, wind or
+reflected instance support. CREATOR owns missing profiler rows and T2-CAPTURE missing submission records.
+These are requests if the existing path falls short. No provider contract changes here. Return a concrete
+shortfall before building a substitute. No wait on forest art, V1 migration or an attended sitting.
+
+Each check below names a case in a builder-supplied SDK proof driver. Keep small CPU regressions in the
+owning existing test binaries. Stage an independent project outside the workspace in a disposable directory,
+using the installed tool and pinned public dependency, isolated caches and independent test data. Remove
+the directory afterwards. No private stores or paths into engine sources. Use an asymmetric second grid,
+a folded cell, contrasting materials and landmarks, plus the full consumer dimensions. For device checks
+save T2 fixed submitted sequences, actual adapter and load, timings and input identities in module evidence.
+Inspect at output size and normal speed. Use hardware Chrome WebGPU, reject software. Compare framing and
+geometry across recipes, never demand identical shading. Record first verified merged revision and commands
+for the lead at Mac and Chrome delivery. The external team runs those on its own conversion. Keep its actual
+valley acceptance separate from SDK evidence. No shipping or display-refresh claim.
 
 ## The rules check refuses process-local state, and each refusal is tested (WP46)
 
