@@ -368,7 +368,7 @@
         {
           "verdict": "fail",
           "commit": "4c971722fbbbddf049491d74663e38645830e9da",
-          "review": ".orchestrate/evidence/ANIMATION/WP8-review.md",
+          "review": ".orchestrate/evidence/ANIMATION/WP8-review-2.md",
           "items": {
             "WP8.1": "fail",
             "WP8.2": "fail",
@@ -408,6 +408,36 @@
             "turns": 1
           },
           "at": "2026-12-13T15:19:22Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "4867f91f8a19fd2bd78dd5f9912e69882c156777",
+          "review": ".orchestrate/evidence/ANIMATION/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass",
+            "WP8.6": "pass"
+          },
+          "summary": "WP8 passes all six items. The resting roe now folds and rises on the bank without burying or flipping its legs on Metal or hardware Chrome. The drinker and walker retain their gradual changes of posture, and the rig, time, stance, scale and cook checks cover the agreed behaviors.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 124377,
+            "cached": 7283072,
+            "output": 13775,
+            "turns": 1
+          },
+          "at": "2026-12-13T17:26:36Z"
         }
       ],
       "authorised": {
@@ -445,6 +475,13 @@
           "output": 23342,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4867f91f8a19fd2bd78dd5f9912e69882c156777",
+        "review": ".orchestrate/evidence/ANIMATION/WP8-review.md",
+        "checked": "f6ddda994daff670f680a6c7deab8b27475d5371",
+        "at": "2026-12-13T17:26:36Z"
       }
     },
     "WP9": {

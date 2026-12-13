@@ -259,7 +259,7 @@
     {
       "id": "WP8",
       "name": "An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Red Dead Redemption 2's deer drinking at a river and bedding down: the head lowered and lifted with the body's weight behind it, and legs folding under the animal and unfolding in one motion, on feet that do not move. The Last of Us Part II's Ellie going into and out of a crouch on the move: one continuous change of posture with every foot planted.",
       "items": [
         {
@@ -269,7 +269,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP8/fold/WP8.1.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP8-review.md"
         },
         {
@@ -279,7 +279,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP8/fold/WP8.2.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP8-review.md"
         },
         {
@@ -367,21 +367,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "resting-roe-legs-sink-and-flip-mac",
-          "item": "WP8.1",
-          "different": "The earlier drinker and walker rises are continuous. The other animal's legs sink into the slope and flip during get-up on Metal.",
-          "repeat": false
-        },
-        {
-          "name": "resting-roe-legs-sink-and-flip-chrome",
-          "item": "WP8.2",
-          "different": "The earlier drinker and walker rises are continuous. The other animal's legs sink into the slope and flip during get-up on hardware Chrome.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP11",
