@@ -399,3 +399,9 @@
   under load near 100 on 14 cores. The pass case waited for retrying while the verifier reported no
   release at checkpoint 44. `bc9d87616` widened only the verdict-only cases. WP7 replaces elapsed
   waits with checkpoint and FIFO observations and checks when the retry receives its watchdog budget.
+
+- 2026-12-13 WP7. The CPU fixture now holds checkpoint 44 and observes live FIFO tickets and command
+  budgets. On Mac at `d4507b835`, both retries stayed queued through logical minute 46 and received
+  2700 seconds after publication. All four verdicts, the legacy bisect, all 28 file tests and
+  `./dev check` passed. Production timing and pins are unchanged.
+  [WP7.1 observations](../../../.orchestrate/evidence/BASELINE-GUARD/WP7/trace.md)

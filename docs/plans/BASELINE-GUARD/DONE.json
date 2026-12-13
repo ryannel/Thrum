@@ -337,8 +337,8 @@
           "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest -v test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict",
           "ask": "Trace the four cases in the test and CPU verifier. 1. Do checkpoint and receipt events control yield and release, with elapsed time used only to detect hangs? 2. Would the assertions fail if either handoff returned before a live worker ticket, if the retry started its timed command before worker cleanup or lost part of its watchdog budget in the queue, or if one capture counted twice? 3. Do the real runner, dispatcher, device locks and bisect supply the observations, with no synthetic verdicts or retries of the test?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP7/trace.md",
           "verdict": "",
           "review": ""
         }
