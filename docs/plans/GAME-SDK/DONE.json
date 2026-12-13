@@ -2355,7 +2355,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP75",
@@ -2379,7 +2381,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP76",
@@ -2409,7 +2413,9 @@
       ],
       "depends_on": [
         "CONTENT-LOOP:WP12"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP66",
@@ -2664,7 +2670,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP78",
@@ -2691,7 +2699,9 @@
       ],
       "depends_on": [
         "CONTENT-LOOP:WP14"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP79",
@@ -2718,7 +2728,9 @@
           "lock": "chrome"
         }
       ],
-      "park_reason": "Link T2-CAPTURE layer delivery and visible sample producers listed in the design before release."
+      "park_reason": "Link T2-CAPTURE layer delivery and visible sample producers listed in the design before release.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP80",
@@ -2751,7 +2763,9 @@
           "review": ""
         }
       ],
-      "park_reason": "Release with WP79 and the output sample mapping from APPLE-PRESENTATION."
+      "park_reason": "Release with WP79 and the output sample mapping from APPLE-PRESENTATION.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP81",
@@ -2774,7 +2788,9 @@
       "depends_on": [
         "CONTENT-LOOP:WP17"
       ],
-      "park_reason": "Link CONTENT-LOOP grouped edits and SIM-3D fixed-piece support before release."
+      "park_reason": "Link CONTENT-LOOP grouped edits and SIM-3D fixed-piece support before release.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP82",
@@ -2805,7 +2821,9 @@
         "CONTENT-LOOP:WP18",
         "CONTENT-LOOP:WP19"
       ],
-      "park_reason": "Release after WP79\u2013WP81 and linked VEGETATION, shadow and reflected-view invalidation deliveries."
+      "park_reason": "Release after WP79\u2013WP81 and linked VEGETATION, shadow and reflected-view invalidation deliveries.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
