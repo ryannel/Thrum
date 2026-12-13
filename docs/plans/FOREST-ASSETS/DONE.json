@@ -217,7 +217,8 @@
     {
       "id": "WP7",
       "name": "Look down at a forest floor of litter, moss, grass and seedlings",
-      "status": "in_progress",
+      "status": "parked",
+      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this asset work back into Thrum.",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -260,7 +261,8 @@
     {
       "id": "WP8",
       "name": "Pass under a spruce and a fir on the climb and see boughs, not cards",
-      "status": "not_started",
+      "status": "parked",
+      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this asset work back into Thrum.",
       "depends_on": [
         "CONTENT-LOOP:WP9"
       ],
@@ -304,7 +306,7 @@
       "id": "WP6",
       "name": "See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light",
       "status": "parked",
-      "park_reason": "The owner approves the game AI design before any build (9 December 2026). Reopen when the lead records that approval.",
+      "park_reason": "The owner and another agent are building the forest valley showcase in /Users/ryannel/Workspace/valley-showcase using Thrum's SDK. Reopen only if the owner brings this asset work back into Thrum.",
       "depends_on": [
         "ANIMATION:WP8"
       ],

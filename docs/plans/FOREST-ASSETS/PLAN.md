@@ -1,8 +1,8 @@
 # FOREST-ASSETS plan
 
-The [design](DESIGN.md) goes through independent design review before the next delivery. Each work package ends in the running scene on native Mac and hardware Chrome.
-
-Whenever an engine builder has no eligible engine package, the lead assigns the next unclaimed asset family from the [standing queue](DESIGN.md#a-standing-queue). While the last queued delivery is in flight, the lead commissions the next numbered package against a named gap visible in the latest running forest. Its design review and native/browser inspection follow the same rules. Only the deliveries explicitly named by engine consumers gate their work.
+The owner and another agent are building the forest valley showcase in `/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK.
+The [standing queue](DESIGN.md#a-standing-queue) is closed. WP7 and WP8 are parked and WP6 stays parked.
+Do not assign these packages to Thrum builders. The notes below preserve the handoffs.
 
 ## WP4 See a close spruce and a distinct mid-distance crown from the forest floor
 
@@ -22,22 +22,19 @@ Deliver one versioned walking publication per target containing the accepted WP4
 
 ## WP7 Look down at a forest floor of litter, moss, grass and seedlings
 
-SHOWCASE WP15 is blocked on this through TERRAIN WP3 and VEGETATION WP4, so it comes before any other queued family. [Ground kit](DESIGN.md#ground-kit-wp7) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
+Parked during review. [Ground kit](DESIGN.md#ground-kit-wp7) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)
 
-The kit is built. Continue from the unmerged branch `build/forest-assets-ff03e040` at `0bf625184481`, whose
-round 12 root (`3401b176f2f4`, commit `7f05e0dc1`) strictly restores on both targets, and keep its materials, forms
-and layout. WP7.1 and WP7.2 now judge only what the kit owns, so tune the layout no further for how the whole floor
-reads; VEGETATION WP4 judges that in the full scene. What is left is the audition of the pinned root on both targets
-against the new questions, and `WP7/inspection.md`, which still describes the first audition and is rewritten for
-the root that passes. [WP7 handoff](../../../.orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md)
+The kit was built on `build/forest-assets-ff03e040` at `0bf625184481`. The round 12 root
+(`3401b176f2f4`, commit `7f05e0dc1`) restored strictly on both targets. The revised WP7.1 and WP7.2
+questions cover the kit alone. The original inspection and [WP7 handoff](../../../.orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md) remain on file.
 
 ## WP8 Pass under a spruce and a fir on the climb and see boughs, not cards
 
-SHOWCASE WP15 is blocked on this. It needs nothing from WP7 and can build beside it. Start from the climb frames in the [WP15 takes](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md), ticks 800 to 1350, which show the defect. [Close crowns on the climb](DESIGN.md#close-crowns-on-the-climb-wp8)
+Parked before work started. The climb frames in the [WP15 takes](../../../.orchestrate/evidence/SHOWCASE/WP15/run.md), ticks 800 to 1350, show the defect. [Close crowns on the climb](DESIGN.md#close-crowns-on-the-climb-wp8)
 
 ## WP6 See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light
 
-Parked with [track 10](../ARCHITECTURE.md#track-10-game-ai) until the owner approves its design. It extends
+Still parked. The proposed delivery extends
 WP3's recipes in `examples/v1-game/assets/forest-fauna-source/`: `build_deer.py`, `build_bird.py`,
 `verify_fauna.py`, `restore.py` and `fauna.json`. ANIMATION WP1, WP2 and WP8 left the cooker for a rig, the
 clearing's pace, ground and activity takes, and the fixture animal whose generator shows how a trot, a lying

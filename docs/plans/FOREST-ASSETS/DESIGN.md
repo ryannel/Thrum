@@ -4,11 +4,13 @@ Give the running valley a forest floor, replacement conifer crowns, understory a
 
 ## A standing queue
 
-When a builder has no eligible engine work, take the next needed asset family. First deliver the close spruce and distinct mid-distance crown blocking the walking stand (WP4). The standing queue continues with the CC0 bank kit (WP1), the shoulder fir revision for the backlit walk (WP5), the full trail-to-skyline plant family (WP2), a deer and a suitable bird (WP3), then the gaits and activities a herd and a flock need (WP6), once FAUNA WP3 may build. SHOWCASE WP15 named two more, which gate it: the ground kit (WP7) and close crowns for the climb (WP8). The library already has 42 tree forms, 28 understory forms and authored wind loops. Inspect those as inputs. Its coastal and garden wildlife supplies possible bird source material. The forest mammal is missing. Use material, species, life stage, silhouette and camera distance to select a small coherent set. One accepted tree shown in several real views is worth more than a catalogue of unreviewed variants.
+The standing queue closed on 13 December 2026. The owner and another agent are building the forest valley
+showcase in `/Users/ryannel/Workspace/valley-showcase` using Thrum's SDK. The ground kit (WP7), close crowns
+on the climb (WP8) and animal gaits and activities (WP6) are parked. Their designs remain for reference.
+
+The library already has 42 tree forms, 28 understory forms and authored wind loops. Inspect those as inputs. Its coastal and garden wildlife supplies possible bird source material. The forest mammal is missing. Use material, species, life stage, silhouette and camera distance to select a small coherent set. One accepted tree shown in several real views is worth more than a catalogue of unreviewed variants.
 
 Deliver the rock and deadwood at authored size in metres, Y up, with the intended ground-contact plane at local y = 0. Record that convention with the pinned kit. Both the proving ground and TERRAIN can seat either prop at unit scale by aligning its contact plane to the bank surface at the placement point. Judge the cleanly staged kit placed this way at walking distance in morning and grazing light.
-
-The lead can assign distinct unclaimed packages in the owner's asset library alongside one another, even while the next engine integration is gated. Record the claimant, family ID, target shot, licence and expected retained output before generating. Only the assigned module builder changes its plan delivery and consumer pin. If a necessary family is holding a scene milestone, finish that delivery. After the planned deliveries, keep taking bounded improvements from the last running-scene review (crown against the sky, bank transition, bird silhouette, drink contact). Complete one visible improvement, record its old and new pins and nominate the next. Additional asset work never postpones acceptance of a qualifying scene.
 
 ## Walking-height crown delivery
 
