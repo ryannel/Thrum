@@ -1779,6 +1779,9 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - Verified on the assertion-free shared virtual display at 1920×1080 with 67% draw, TAAU, the local light cache and stride two. Under load, production fell from 27.45 to 26.07 ms of whole-frame GPU time and from 15.56 to 13.49 ms of trace time. Lighting arithmetic, the largest before difference, fell from 6.43 to 4.29 ms. The largest remaining diagnostic difference is traversal. Conservative per-tile occupancy bounds are the next reduction. [WP47.1](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.1.md)
 - Verified on Metal and portable Chrome that the matched banks keep their form, margins, opacity, lighting and motion through the pans, descent and lapse, including the floor walk on Metal. All 23 Chrome takes report zero overloads and timestamp clamps. [WP47.2](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.2.md) · [WP47.3](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.3.md)
 
+- 2026-12-13 WP47 review follow-up. Restored variable droplet tables by binding the fixed hemisphere light as a uniform. Restricted retained highlights to contributing sky samples. During accelerated weather the cache refreshes visible nodes using the previous view’s requests.
+- Verified 15 and 16 rows on Metal, the portable binding layout with placed volumes and fog, seven [Metal takes](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.2-recheck.md) and 23 [Chrome takes](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.3-recheck.md). The old dot grid and vertical wipe did not recur. [Controls and limitations](../../../.orchestrate/evidence/CLOUDS/WP47/repair-notes.md)
+
 - 2026-12-13 WP52.4, design review Must Fix 1. The noon comparison could miss low-Sun lighting work.
   The design and item now tie each symptom to timed samples and require a matched descent or walk
   replay where noon misses the correction. Each view compares the integrated default with the
