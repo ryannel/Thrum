@@ -2895,6 +2895,10 @@
   up to 2.6. High and Ultra are unchanged. All checks pass at the merged head `cb42b7598`; new takes at
   `84df58de5`. Probable, not verified: Low's rippled reflection is slightly stronger and streakier than
   High's at the shore and boat, the usual screen-trace look. [Takes and review](../../../.orchestrate/evidence/WATERS/WP36/takes/README.md).
+- 2026-12-13 The wake height used to switch off the drawn crown lift in narrow strips, leaving triangular
+  walls on near crests. The lift now tapers by distance from each hull, including in the previous view.
+  Verified on Apple Metal at High ticks 71 and 86 and in the hardware Chrome chase. The 16 nearest hulls
+  receive this treatment. [Retakes](../../../.orchestrate/evidence/WATERS/WP36/crest/README.md).
 - 2026-12-13 The new Metal case (WP36.2) would have raised the workspace device count by one. To hold it, the
   existing display-cadence check now runs inside that case on the same device rather than as its own case.
   Under the `gpu-tests` profile the combined case takes 17 s at load average about 60, inside its 60 s limit.
