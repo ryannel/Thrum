@@ -33,6 +33,12 @@ impl Game {
         let path = std::env::temp_dir().join(format!("rules-refusal-{}", std::process::id()));
         fs::create_dir(&path).expect("create game directory");
         let game = Self(path);
+        // The build cache can replace the original harness during a long run.
+        fs::copy(
+            std::env::current_exe().expect("locate checkout test executable"),
+            game.checker(),
+        )
+        .expect("retain the same checker for every case");
         fs::create_dir(game.0.join("src")).expect("create source directory");
         let sdk = serde_json::to_string(&checkout().join("crates/thrum")).expect("quote SDK path");
         let package = env!("THRUM_SDK_PACKAGE");
@@ -71,6 +77,11 @@ pub fn game() -> thrum::Game {
         game
     }
 
+    fn checker(&self) -> PathBuf {
+        self.0
+            .join(format!("checker{}", std::env::consts::EXE_SUFFIX))
+    }
+
     fn command(&self, program: impl AsRef<std::ffi::OsStr>) -> Command {
         let mut cmd = Command::new(program);
         cmd.current_dir(&self.0)
@@ -91,7 +102,7 @@ pub fn game() -> thrum::Game {
         )
         .expect("write rules case");
         let output = self
-            .command(std::env::current_exe().expect("locate checkout test executable"))
+            .command(self.checker())
             .args([
                 "--ignored",
                 "--exact",
