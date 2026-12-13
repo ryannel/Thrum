@@ -1823,6 +1823,44 @@ of the march, each from main in its own run. WP29 integrates, screens and replay
 the binary for WP30–31. WP29 keeps the 8.33 ms frame; WP46 and WP47 are each proved by an in-run saving
 and an unchanged look, and record the frame as a tripwire.
 
+#### Cumulus edges and interior detail (WP52)
+
+After the WP48–51 review fixes and before WP29 screens the release, revisit the two WP47
+Metal takes at `93c996a17`. At 1920×1080, inspect these rectangles in output pixels from the top left.
+
+| Frame | x, y, width, height | What to follow |
+|---|---|---|
+| `metal/descent/png/000152.png` | 878, 21, 764, 387 | Pale line around the sunset mass, smooth shaded body and the warm light passing through the underside |
+| `metal/walk/png/000087.png` | 755, 96, 610, 374 | Upright wisp with soft stripes beside a much thicker billow |
+
+Match camera, weather, tick and Sun from the take records on the integrated build. Follow the
+same forms through adjacent frames even when they leave the rectangles. Compare thin and thick
+regions with natural cumulus under similar lighting, holding exposure and display transform
+within each comparison. Use the photographs to describe the missing cues in words. The
+Burning Shores and Red Dead Redemption 2 gameplay views above set the standard for the moving sky.
+
+**Locate the loss before changing the look.** Confirm the active form and light path for each
+take. Across a thin edge, a sheltered core and a lit shoulder, follow extinction and transmittance,
+then scattered light, then the resolved image. Is structure absent in the source or lost in
+sampling, light transport or reconstruction? Vary one contributor at a time on matched rays.
+For example, move only the Sun on a frozen bank to distinguish a lit rim from a contour tied to
+opacity. Compare fresh samples with accumulated output to locate smoothing. Record which
+control changes each symptom and what remains on the current build. If an intervening fix
+already restores a cue, isolate that change and retain the result.
+
+Correct the responsible stage. Preserve variation in optical thickness through the fringe and
+light and shade across nested billows in the body. Keep the forms attached to the moving bank.
+Sharpening the final image or adding grain cannot supply that depth. Keep weather, exposure,
+coverage and the valley route fixed across arms.
+
+**Cost.** Prefer reusing existing samples. Account for extra reads per occupied step times
+occupied steps and fresh rays, any changes to refresh work and cache bytes, before choosing a
+path. Compare the integrated build with the change disabled and enabled in the same warmed
+run, alongside WP47’s production record. Separate intervening costs from the change. Keep the
+default within WP47’s cost and retain any more expensive gain as a selectable cloud quality
+setting. Preserve the default’s other cues, output scale and cadence. WP29 still owns the
+frame limit.
+
 #### Gameplay cost (WP17.7)
 
 **The frame is the limit and 1.00 ms is the target.** The deciding GPU limit at each height and extent

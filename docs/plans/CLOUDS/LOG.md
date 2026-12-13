@@ -1768,3 +1768,6 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-13 CLOUDS design review, Must Fix 1. WP51 now requires a full sparse refresh cycle with corrected or bounded history during rapid sunset.
   Each full trace for continuous Sun motion needs a replay showing the defect it prevents and its cost.
   Took all three WP49–50 suggestions. [Revision details](../../../.orchestrate/evidence/CLOUDS/design-revision-df6a877e1.md)
+- 2026-12-13 WP52, valley showcase finding confirmed by the lead at `93c996a17`. “Against shipped high-end games' skies, edges should vary in transparency, the interior should hold detail at several scales, and rim brightness should follow the illumination, not run as a uniform outline. The warm, translucent underside is good; keep it. Judge thin and thick areas against a natural cumulus at held exposure, in motion and at native scale.”
+  “Keep within the cost WP47 sets: an expensive gain becomes a quality setting, never a cut. This is about the look, not a known technical fault, so the work package should find the cause first.”
+  Reviewed both crops. WP52 follows WP47 and the queued review fixes so WP29 measures the corrected sky.

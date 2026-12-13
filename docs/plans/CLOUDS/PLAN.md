@@ -11,8 +11,8 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 - Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17.7 uses the [gameplay qualification protocol](DESIGN.md#gameplay-cost-wp177).
 - Assumption: sunset uses ordinary valley framing, fair or overcast weather and a matching cloud-off control.
-- Assumption: the fair sky qualifies on the 8.33 ms frame and displayed cadence at 67%. The 1.00 ms cloud cost is a design target recorded as a tripwire, as the project settings ask of speed, and no longer stops a qualification by itself.
-- Assumption: a cost tripwire that trips needs the builder's written finding before its record checks. No figure fails by its size.
+- Assumption: the fair sky qualifies on the 8.33 ms frame and displayed cadence at 67%. The 1.00 ms cloud target is a tripwire only.
+- Assumption: tripped cost records require the builder’s written finding, regardless of magnitude.
 
 ## WP1 The weather over any place and time is computed on the CPU alone, from a clear sky to overcast, and repeats exactly: done
 [Review](RECORD.json)
@@ -156,9 +156,13 @@ Take WP47.1's before arms first, on WP46's merged build. The 12 December diagnos
 
 ## WP51 A moving Sun keeps the sky's sparse refresh
 
+## WP52 Thin wisps break up and thick clouds show layered relief
+
+[Diagnosis and cost](DESIGN.md#cumulus-edges-and-interior-detail-wp52)
+
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Integrate WP43–51 and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
+Integrate WP43–52 and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 
