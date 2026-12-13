@@ -460,7 +460,7 @@
     {
       "id": "WP4",
       "name": "Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Correctness for claims and choices: one holder to a spot on every device, and a record that explains a choice without the code. At the bank the animals take turns as deer drinking at a river do in Red Dead Redemption 2: some drink, the rest wait or graze nearby, and places change hands without a scrum.",
       "items": [
         {
@@ -687,7 +687,17 @@
           "item": "WP4.8",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP4.8 line 4: spots still stand idle for 27\u201365 s while distant deer seek a drink, and the longest waits are 2.5\u20134 minutes. A measurable bar from the planner, or a change to how the next drinker is chosen or where the herd grazes, is needed beyond tuning.",
+        "work": {
+          "commit": "29d1cc52f67ad2c7d404fff04fca0b2bd316180f",
+          "branch": "build/npc-4ccd5aa8",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/NPC/WP4-handoff.md"
+      }
     },
     {
       "id": "WP10",
