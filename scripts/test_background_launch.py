@@ -45,6 +45,15 @@ def log(event, **extra):
 fcntl.flock(int(sys.argv[2]), fcntl.LOCK_EX | fcntl.LOCK_NB)
 log('create', argv=sys.argv[1:], display_id=%d)
 fail = os.environ.get('TEST_DISPLAY_FAIL', '')
+if fail == 'garbage':
+    sys.stderr.write('fake display child: something went wrong\\n')
+    sys.stderr.flush()
+    print('this is not a result', flush=True)
+    sys.stdin.read()
+    sys.exit(1)
+if fail == 'slow':
+    sys.stdin.read()
+    sys.exit(1)
 if fail == 'refuse':
     print(json.dumps({'result': 'deferred', 'operation': 'applySettings', 'macOS': 'faked'}), flush=True)
     sys.exit(75)
@@ -63,10 +72,22 @@ log('remove', display_id=%d)
 
 # The host's display-list query, faked: it answers, or hangs like a wedged Mac.
 FAKE_SCREENS = """
-import json, os, time
+import json, os, sys, time
 with open(os.environ['TEST_EVENTS'], 'a') as f:
     f.write(json.dumps({'event': 'query', 'pid': os.getpid(), 't': time.time()}) + '\\n')
 time.sleep(float(os.environ.get('TEST_QUERY_SLEEP', '0')))
+# TEST_SCREENS_FAIL fails the helper from its TEST_SCREENS_FAIL_FROM-th call on: 'nonzero' or 'garbage'.
+fail = os.environ.get('TEST_SCREENS_FAIL', '')
+if fail:
+    counter = os.path.join(os.path.dirname(os.environ['TEST_EVENTS']), 'screens-calls')
+    with open(counter, 'a') as f:
+        f.write('.')
+    if os.path.getsize(counter) >= int(os.environ.get('TEST_SCREENS_FAIL_FROM', '1')):
+        if fail == 'nonzero':
+            sys.stderr.write('fake screens helper: CGGetOnlineDisplayList failed\\n')
+            sys.exit(3)
+        print('{"screens": [unparseable')
+        sys.exit(0)
 print(json.dumps({'screens': [{'id': 1, 'name': 'Built-in Retina Display'},
                               {'id': %d, 'name': 'Thrum Shared Display'}]}))
 """ % FAKE_ID
@@ -96,9 +117,10 @@ import os, sys
 sys.path.insert(0, %r)
 here = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(here, 'fakes.py')).read())
+_event('host_process')
 display_host.display_command = lambda binary, fd: [sys.executable, os.path.join(here, 'fake_display.py'), 'display', str(fd)]
 display_host.screens_command = lambda binary: [sys.executable, os.path.join(here, 'fake_screens.py')]
-for name in ('QUERY_TIMEOUT', 'PROTOCOL'):
+for name in ('QUERY_TIMEOUT', 'PROTOCOL', 'DISPLAY_READY_TIMEOUT', 'CREATION_BUDGET', 'READING_THRESHOLD'):
     if 'TEST_HOST_' + name in os.environ:
         setattr(display_host, name, type(getattr(display_host, name))(float(os.environ['TEST_HOST_' + name])))
 if 'TEST_CLOCK_SCALE' in os.environ:
@@ -129,6 +151,12 @@ background_launch._host_command = lambda binary: [sys.executable, os.path.join(h
     '--binary', str(binary), '--state', str(state), '--checkout', 'test-host-checkout']
 if 'TEST_AREA_WAIT' in os.environ:
     background_launch.AREA_WAIT = float(os.environ['TEST_AREA_WAIT'])
+# The budget and threshold this lease's checkout states to the host.
+if 'TEST_LEASE_BUDGET' in os.environ:
+    display_host.gate_values = lambda: {'budget': int(os.environ['TEST_LEASE_BUDGET']),
+                                        'threshold': float(os.environ.get('TEST_LEASE_THRESHOLD', '1.39'))}
+elif 'TEST_LEASE_THRESHOLD' in os.environ:
+    display_host.gate_values = lambda: {'budget': 5, 'threshold': float(os.environ['TEST_LEASE_THRESHOLD'])}
 # A rig's leases belong to the test: their launching run is the chain up to the test process, so an
 # exit above it (the shell or tool that started the test) does not end a test's lease as run_gone.
 _ancestors = background_launch.launch_ancestors
@@ -394,7 +422,7 @@ class SharedDisplayTests(unittest.TestCase):
         until(lambda: any(proc.poll() is not None for proc in hosts), "one host to give way")
         lost = next(proc for proc in hosts if proc.poll() is not None)
         kept = next(proc for proc in hosts if proc is not lost)
-        self.assertEqual(lost.returncode, 0)
+        self.assertEqual(lost.returncode, display_host.LOST_RACE_EXIT)
         until(lambda: rig.events("create"), "the display")
         time.sleep(.3)
         self.assertIsNone(kept.poll())
@@ -716,13 +744,16 @@ class DisplayBudgetTests(unittest.TestCase):
         record = rig.creations()
         self.assertEqual(len(record["creations"]), 1)
         self.assertLess(record["creations"][0]["time"], rig.events("create")[0]["t"])
-        # A creation that kills its host is counted too; the next host creates the display and counts again.
+        # A creation that kills its host is counted too. Since WP12 the lease that waited starts no further
+        # host (test_host_failure_05); a later lease's host creates the display and counts again.
         rig = Rig(self, TEST_DISPLAY_FAIL="kill-host")
         run = rig.launch("killer", sys.executable, "-c", "pass")
-        self.assertEqual(run.wait(), 0, run.text())
+        self.assertEqual(run.wait(), 75, run.text())
+        later = rig.launch("later", sys.executable, "-c", "pass")
+        self.assertEqual(later.wait(), 0, later.text())
         killed = rig.events("kill_host")[0]["host"]
         record = rig.creations()["creations"]
-        self.assertEqual([row["host_pid"] for row in record], [killed, run.row("ready")["host_pid"]])
+        self.assertEqual([row["host_pid"] for row in record], [killed, later.row("ready")["host_pid"]])
         self.assertEqual(len(rig.events("create")), 2)
 
     def test_04_with_the_budget_spent_a_new_host_creates_nothing_and_names_the_remedy(self):
@@ -1113,6 +1144,261 @@ sys.exit(background_launch.main())
                     record.write_text(json.dumps({"boot": recorded, "creations": [mine, mine]}))
                     self.assertEqual(len(display_host.read_record(state, boot)["creations"]), counted)
                     self.assertEqual(display_host.record_status(state, boot)["creations"], counted)
+
+
+class HostFailureTests(unittest.TestCase):
+    """WP12: every way to spend a creation is counted and a failure is reported once. Allocation, the boot
+    and the reading are faked, in each test's own state folder; no case creates a display."""
+
+    def deferred_of(self, rig, run):
+        self.assertEqual(run.wait(), 75, run.text())
+        deferred = [row for row in run.rows() if row.get("result") == "deferred"]
+        self.assertEqual(len(deferred), 1, run.text())
+        self.assertEqual(deferred[0]["host_log"], str(display_host.paths(rig.state)["log"]))
+        self.assertIsNone(rig.record(run.name), "the command started")
+        return deferred[0]
+
+    def count(self, rig):
+        return len(rig.creations()["creations"])
+
+    def test_host_failure_01_to_04_and_07_a_failed_host_is_a_recorded_refusal_and_is_not_started_again(self):
+        cases = (
+            ("screens exits nonzero", {"TEST_SCREENS_FAIL": "nonzero", "TEST_SCREENS_FAIL_FROM": "2"},
+             "the screens helper exited 3", "CGGetOnlineDisplayList failed"),
+            ("screens output does not parse", {"TEST_SCREENS_FAIL": "garbage", "TEST_SCREENS_FAIL_FROM": "2"},
+             "the screens helper's output did not parse", None),
+            ("display child output does not parse", {"TEST_DISPLAY_FAIL": "garbage"},
+             "the display child's output did not parse", "fake display child: something went wrong"))
+        for label, env, reason, error_output in cases:
+            with self.subTest(case=label):
+                rig = Rig(self, **env)
+                run = rig.launch("lease", sys.executable, "-c", "pass")
+                deferred = self.deferred_of(rig, run)
+                self.assertEqual(deferred["reason"], reason, deferred)
+                self.assertIn("remedy", deferred)
+                # (4) The failure followed a counted creation: the count is one and no further host started.
+                self.assertEqual(self.count(rig), 1)
+                self.assertEqual(len(rig.events("host_process")), 1, rig.events("host_process"))
+                self.assertEqual(len(rig.events("create")), 1)
+                record = rig.creations()
+                self.assertEqual(record["last_refusal"]["reason"], reason)
+                self.assertNotIn("held_refusal", record, "a failure that may not recur is not held")
+                refused = rig.host_log("refused")
+                self.assertEqual([row["reason"] for row in refused], [reason])
+                # (7) The host's error output is in its log.
+                if error_output:
+                    stderr = " ".join(row["text"] for row in rig.host_log("stderr"))
+                    self.assertIn(error_output, stderr)
+                exits = until(lambda: rig.host_log("exit"), "the refusing host's exit", seconds=10)
+                self.assertEqual([row["outcome"] for row in exits], ["refused"])
+        # Before the creation is counted the same failure is reported once, with nothing counted.
+        rig = Rig(self, TEST_SCREENS_FAIL="nonzero")
+        deferred = self.deferred_of(rig, rig.launch("early", sys.executable, "-c", "pass"))
+        self.assertEqual(deferred["reason"], "the screens helper exited 3")
+        self.assertEqual((self.count(rig), len(rig.events("host_process")), rig.events("create")), (0, 1, []))
+
+    def test_host_failure_05_a_killed_host_defers_the_waiting_lease_and_a_later_lease_starts_a_new_host(self):
+        rig = Rig(self, TEST_DISPLAY_FAIL="kill-host")
+        run = rig.launch("waiting", sys.executable, "-c", "pass")
+        deferred = self.deferred_of(rig, run)
+        killed = rig.events("kill_host")[0]["host"]
+        self.assertEqual(deferred["reason"], "the display host ended after counting a creation and recorded no reason")
+        self.assertEqual(deferred["counted_by"], [killed])
+        self.assertEqual(self.count(rig), 1)
+        self.assertEqual(len(rig.events("host_process")), 1)
+        later = rig.launch("later", sys.executable, "-c", "pass")
+        self.assertEqual(later.wait(), 0, later.text())
+        self.assertNotEqual(later.row("ready")["host_pid"], killed)
+        self.assertEqual(self.count(rig), 2)
+        self.assertEqual(rig.creations()["creations"][-1]["host_pid"], later.row("ready")["host_pid"])
+
+    def test_host_failure_06_leases_started_together_wait_for_the_one_host_that_wins_the_start_race(self):
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                rig = Rig(self)
+                runs = [rig.launch(f"together{index}") for index in range(3)]
+                hosts = {run.ready()["host_pid"] for run in runs}
+                for run in runs:
+                    run.release()
+                for run in runs:
+                    self.assertEqual(run.wait(), 0, run.text())
+                    self.assertNotIn("did not answer", run.text())
+                self.assertEqual(len(hosts), 1, hosts)
+                self.assertEqual(rig.host_pids(), hosts)
+                self.assertEqual(self.count(rig), 1)
+                self.assertEqual(len(rig.events("create")), 1)
+
+    def test_held_refusal_a_refusal_that_will_recur_costs_one_creation_for_the_boot(self):
+        other = "AD884E06-38F2-4575-8815-C3F634AAF75A"
+        for label, env, reason, remedy in (
+                ("another display identity", {"TEST_UUID": other}, "unexpected display UUID",
+                 "Update scripts/virtual_display.m"),
+                ("the display child's deferral", {"TEST_DISPLAY_FAIL": "refuse"},
+                 "the display child deferred: applySettings", "CGVirtualDisplay")):
+            with self.subTest(case=label):
+                rig = Rig(self, **env)
+                rig.state.mkdir(parents=True)
+                display_host.paths(rig.state)["uuid"].write_text(KNOWN_UUID + "\n")
+                first = self.deferred_of(rig, rig.launch("first", sys.executable, "-c", "pass"))
+                self.assertEqual(first["reason"], reason)
+                self.assertIn(display_host.REMEDY_HELD, first["remedy"])
+                self.hosts_gone(rig)
+                held = rig.creations()["held_refusal"]
+                self.assertEqual(held["reason"], reason)
+                for index in range(3):
+                    deferred = self.deferred_of(rig, rig.launch(f"again{index}", sys.executable, "-c", "pass"))
+                    self.assertEqual((deferred["reason"], deferred["held"]), (reason, True))
+                    self.assertIn(remedy, deferred["remedy"])
+                    self.assertIn(display_host.REMEDY_HELD, deferred["remedy"])
+                    self.hosts_gone(rig)
+                self.assertEqual(len(rig.events("create")), 1)
+                self.assertEqual(self.count(rig), 1)
+                self.assertEqual(rig.events("reading")[1:], [], "a held refusal needs no reading")
+                self.assertEqual(display_host.paths(rig.state)["uuid"].read_text().strip(), KNOWN_UUID)
+                # A new boot clears the held refusal.
+                new_boot = "00000000-0000-4000-8000-000000000009"
+                after = rig.launch("new-boot", sys.executable, "-c", "pass",
+                                   env={"TEST_BOOT": new_boot, "TEST_UUID": KNOWN_UUID, "TEST_DISPLAY_FAIL": ""})
+                self.assertEqual(after.wait(), 0, after.text())
+                record = rig.creations()
+                self.assertEqual((record["boot"], len(record["creations"])), (new_boot, 1))
+                self.assertNotIn("held_refusal", record)
+
+    def test_held_refusal_is_not_taken_for_a_display_that_did_not_appear_in_time(self):
+        rig = Rig(self, TEST_DISPLAY_FAIL="slow", TEST_HOST_DISPLAY_READY_TIMEOUT="0.5")
+        deferred = self.deferred_of(rig, rig.launch("slow", sys.executable, "-c", "pass"))
+        self.assertEqual(deferred["reason"], "the display did not appear in time")
+        self.assertNotIn("held_refusal", rig.creations())
+        self.hosts_gone(rig)
+        run = rig.launch("next", sys.executable, "-c", "pass", env={"TEST_DISPLAY_FAIL": ""})
+        self.assertEqual(run.wait(), 0, run.text())
+        self.assertEqual((self.count(rig), len(rig.events("create"))), (2, 2))
+
+    def hosts_gone(self, rig):
+        """A refusing host answers leases for a short linger; a later lease is one that comes after it."""
+        until(lambda: not any(alive(pid) for pid in rig.host_pids()), "the refusing host's exit", seconds=10)
+
+    def stop_host(self, rig, pid):
+        self.assertEqual(rig.stop().returncode, 0)
+        until(lambda: not alive(pid), "the host's exit")
+
+    def test_gate_values_1_a_lease_lowers_a_running_hosts_threshold_for_the_next_creation(self):
+        self.assertEqual(display_host.READING_THRESHOLD, 1.39)
+        loose = {"TEST_HOST_READING_THRESHOLD": "2.37"}
+        rig = Rig(self)
+        host = rig.host(env=loose)
+        until(lambda: rig.status(), "the 2.37 host")
+        self.assertEqual(rig.report()["threshold"], 2.37)
+        lease = rig.launch("tight", sys.executable, "-c", "pass")
+        self.assertEqual(lease.wait(), 0, lease.text())
+        report = rig.report()
+        self.assertEqual(report["threshold"], 1.39)
+        self.assertEqual(report["threshold_from"]["source"], "a lease")
+        self.stop_host(rig, host.pid)
+        # The next creation, by a host of the 2.37 checkout asked by a lease of that checkout, at a reading of 1.5.
+        run = rig.launch("next", sys.executable, "-c", "pass",
+                         env={**loose, "TEST_LEASE_THRESHOLD": "2.37", "TEST_READING": "1.5"})
+        deferred = self.deferred_of(rig, run)
+        self.assertEqual((deferred["reason"], deferred["reading"], deferred["threshold"]),
+                         ("ColorSync daemons overloaded", 1.5, 1.39))
+        self.assertEqual(deferred["threshold_from"]["source"], "a lease")
+        self.assertEqual((self.count(rig), len(rig.events("create"))), (1, 1))
+
+    def test_gate_values_2_a_lease_lowers_a_running_hosts_budget_and_the_fourth_creation_is_refused(self):
+        rig = Rig(self)
+        rig.write_creations(2)
+        host = rig.host()
+        until(lambda: rig.status(), "the budget-5 host")
+        self.assertEqual((rig.report()["budget"], self.count(rig)), (5, 3))
+        lease = rig.launch("tight", sys.executable, "-c", "pass", env={"TEST_LEASE_BUDGET": "3"})
+        self.assertEqual(lease.wait(), 0, lease.text())
+        self.assertEqual(rig.report()["budget"], 3)
+        self.stop_host(rig, host.pid)
+        deferred = self.deferred_of(rig, rig.launch("fourth", sys.executable, "-c", "pass"))
+        self.assertEqual((deferred["reason"], deferred["budget"], deferred["creations"]),
+                         ("display creation budget spent", 3, 3))
+        self.assertEqual(deferred["budget_from"]["source"], "a lease")
+        self.assertEqual((self.count(rig), len(rig.events("create"))), (3, 1))
+
+    def test_gate_values_3_and_4_a_looser_statement_changes_nothing_and_the_status_names_each_source(self):
+        rig = Rig(self)
+        idle = rig.report()
+        self.assertEqual((idle["budget"], idle["threshold"]), (5, 1.39))
+        self.assertEqual(idle["budget_from"], {"source": "this checkout's code"})
+        self.assertEqual(idle["threshold_from"], {"source": "this checkout's code"})
+        first = rig.launch("first", sys.executable, "-c", "pass")
+        self.assertEqual(first.wait(), 0, first.text())
+        for label, env in (("larger budget", {"TEST_LEASE_BUDGET": "50"}),
+                           ("higher threshold", {"TEST_LEASE_THRESHOLD": "9.5"}),
+                           ("both", {"TEST_LEASE_BUDGET": "50", "TEST_LEASE_THRESHOLD": "9.5"})):
+            with self.subTest(statement=label):
+                run = rig.launch(label.replace(" ", "-"), sys.executable, "-c", "pass", env=env)
+                self.assertEqual(run.wait(), 0, run.text())
+                report = rig.report()
+                self.assertEqual((report["budget"], report["threshold"]), (5, 1.39))
+                self.assertEqual(report["budget_from"]["source"], "the host's code")
+                self.assertEqual(report["threshold_from"]["source"], "the host's code")
+                self.assertNotIn("gate", rig.creations())
+        # Stated values that are not numbers of the right kind change nothing either.
+        host = display_host.Host(rig.state, None, "test")
+        with mock.patch.object(display_host, "boot_id", return_value=FAKE_BOOT):
+            for bad in ({"budget": True, "threshold": "0.1"}, {"budget": 2.5, "threshold": None}, {"budget": -1},
+                        {"threshold": float("nan")}, {"threshold": -0.5}):
+                host.tighten(bad)
+                self.assertNotIn("gate", rig.creations(), bad)
+        lowered = rig.launch("lowered", sys.executable, "-c", "pass",
+                             env={"TEST_LEASE_BUDGET": "4", "TEST_LEASE_THRESHOLD": "1.2"})
+        self.assertEqual(lowered.wait(), 0, lowered.text())
+        report = rig.report()
+        self.assertEqual((report["budget"], report["threshold"]), (4, 1.2))
+        for key in ("budget_from", "threshold_from"):
+            self.assertEqual(report[key]["source"], "a lease")
+            self.assertEqual(report[key]["checkout"], str(SCRIPTS_DIR.parent))
+        self.assertEqual(lowered.row("ready")["budget"], 4)
+        self.assertEqual(lowered.row("ready")["threshold"], 1.2)
+        self.stop_host(rig, first.row("ready")["host_pid"])
+        # With no host running, the boot's record still holds the lowered values (the status command reads
+        # the real boot, so the faked boot's record is read here directly).
+        idle = display_host.record_status(rig.state, FAKE_BOOT)
+        self.assertEqual((idle["budget"], idle["threshold"]), (4, 1.2))
+        self.assertEqual(idle["budget_from"]["source"], "a lease")
+
+    def test_gate_values_5_the_audit_names_a_looser_or_unreadable_budget_or_threshold(self):
+        self.assertEqual((display_host.CREATION_BUDGET, display_host.READING_THRESHOLD), (5, 1.39))
+        source = (SCRIPTS_DIR / "display_host.py").read_text()
+        variants = {"budget-50": ("CREATION_BUDGET = 5\n", "CREATION_BUDGET = 50\n", "larger"),
+                    "threshold-2.37": ("READING_THRESHOLD = 1.39\n", "READING_THRESHOLD = 2.37\n", "higher"),
+                    "budget-computed": ("CREATION_BUDGET = 5\n", "CREATION_BUDGET = 2 + 3\n", "not a literal number"),
+                    "equal": (None, None, None),
+                    "tighter": ("CREATION_BUDGET = 5\n", "CREATION_BUDGET = 3\n", None)}
+        with tempfile.TemporaryDirectory(prefix="wp12-audit-") as directory:
+            paths = {}
+            for name, (old, new, _) in variants.items():
+                checkout = Path(directory) / name
+                shutil.copytree(SCRIPTS_DIR, checkout / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+                if old is not None:
+                    self.assertEqual(source.count(old), 1)
+                    (checkout / "scripts/display_host.py").write_text(source.replace(old, new))
+                paths[name] = checkout
+            result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_host.py"), "audit", "--only", "--json",
+                                     *map(str, paths.values())], capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        rows = {Path(row["path"]).name: row for row in map(json.loads, result.stdout.splitlines())}
+        for name, (_, _, finding) in variants.items():
+            with self.subTest(checkout=name):
+                row = rows[name]
+                if finding is None:
+                    self.assertEqual((row["verdict"], row["findings"]), ("pass", []), row)
+                else:
+                    self.assertEqual(row["verdict"], "named", row)
+                    self.assertTrue(any(finding in text for text in row["findings"]), row)
+        self.assertIn("50, larger than this checkout's 5", " ".join(rows["budget-50"]["findings"]))
+        self.assertIn("2.37, higher than this checkout's 1.39", " ".join(rows["threshold-2.37"]["findings"]))
+
+    def test_gate_values_documented(self):
+        text = (SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text()
+        self.assertIn("tighten a running host", text)
+        self.assertIn("the audit compares", text)
 
 
 class VirtualDisplayPolicyTests(unittest.TestCase):

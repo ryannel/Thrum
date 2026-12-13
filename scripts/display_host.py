@@ -14,6 +14,13 @@ counts it in a per-user record keyed by the kernel's boot session UUID, refuses 
 is spent, and refuses when the ColorSync daemons are already as busy as a spent budget would
 make them. A refusal is answered to the waiting leases and the host exits; nothing retries.
 
+Any failure of a host after it starts is such a refusal: it names the failure, the host's error output
+goes to its log, and the boot's record keeps it so a lease whose host has gone reports it. A refusal
+that will come again for the rest of the boot (a display identity other than the recorded one, or the
+display child's own deferral) is held in the record and returned to every later lease of the boot
+without a creation. A lease states its own checkout's budget and threshold, and the host applies the
+lower of each from then on; nothing a lease states raises either.
+
 The host belongs to no run. It needs nothing from the checkout that started it once running:
 this module imports only the standard library, and it runs from a private copy of the helper.
 Nothing here needs root, holds a sleep assertion, or deletes or edits macOS's display records.
@@ -80,6 +87,14 @@ READING_TIMEOUT = 60.0
 READING_THRESHOLD = 1.39
 READING_PREDICATE = ('process == "colorsync.displayservices" AND '
                      'eventMessage CONTAINS "received XPC_DISPLAY_INFO_REQUEST"')
+REMEDY_HELD = ("This refusal will come again for the rest of the boot, so it is held: every lease of this boot "
+               "returns it without creating a display. A restart of the Mac clears it.")
+# A display that did not appear in time is not held: the Mac's load decides it, and a later creation may succeed.
+TIMED_OPERATIONS = ("wait for the display to start", "wait for extended CoreGraphics display",
+                    "wait for NSScreen ID and localized name")
+# A host that finds another holding the lock exits with this status: it lost the start race, which is not a
+# failed start. The holder writes its process ID into the lock file, so a lease can wait for it.
+LOST_RACE_EXIT = 3
 STOP_COMMAND = "python3 scripts/display_host.py stop"
 AUDIT_COMMAND = "python3 scripts/display_host.py audit"
 
@@ -96,7 +111,36 @@ def paths(state):
     a WP10 lease cannot connect to. The UUID record is shared with WP10."""
     return {"lock": state / "display.lock", "socket": state / "display.sock", "uuid": state / "display-uuid",
             "log": state / "host.log", "record": state / "creations.json",
+            "child_errors": state / "display-child.err",
             "legacy_lock": state / "host.lock", "legacy_socket": state / "host.sock"}
+
+
+def gate_values():
+    """The creation budget and the load gate's threshold of this checkout, which a lease states to the host."""
+    return {"budget": CREATION_BUDGET, "threshold": READING_THRESHOLD}
+
+
+def _gate_number(value, integer):
+    """A stated gate value, or None when it is not a finite number of the right kind."""
+    if isinstance(value, bool) or not isinstance(value, int if integer else (int, float)):
+        return None
+    return value if value >= 0 and value == value and value != float("inf") else None
+
+
+def gate_in_force(record, checkout=""):
+    """The budget and threshold a creation is checked against: this code's constants, lowered by any
+    lease of this boot that stated lower ones. Each comes with where it came from."""
+    held = record.get("gate") if isinstance(record.get("gate"), dict) else {}
+    own = {"source": "the host's code", "checkout": checkout} if checkout else {"source": "this checkout's code"}
+    result = {}
+    for key, value in gate_values().items():
+        stated = held.get(key) if isinstance(held.get(key), dict) else {}
+        number = _gate_number(stated.get("value"), key == "budget")
+        if number is not None and number < value:
+            result[key], result[key + "_from"] = number, {k: v for k, v in stated.items() if k != "value"}
+        else:
+            result[key], result[key + "_from"] = value, own
+    return result
 
 
 def log(state, **row):
@@ -216,16 +260,17 @@ def read_record(state, boot):
     return record
 
 
-def record_status(state, boot=None):
-    """The boot's creation count, the budget and the last reading, read without changing anything."""
+def record_status(state, boot=None, checkout=""):
+    """The boot's creation count, the budget and threshold in force with where each came from, the last
+    reading and any refusal, read without changing anything."""
     boot = boot_id() if boot is None else boot
     try:
         record = read_record(state, boot)
     except Refused as refused:
         return {"boot": boot, "creations": None, "budget": CREATION_BUDGET, "record_error": refused.row}
-    return {"boot": boot, "creations": len(record["creations"]), "budget": CREATION_BUDGET,
-            "threshold": READING_THRESHOLD, "last_reading": record.get("last_reading"),
-            "last_refusal": record.get("last_refusal")}
+    return {"boot": boot, "creations": len(record["creations"]), **gate_in_force(record, checkout),
+            "last_reading": record.get("last_reading"), "last_refusal": record.get("last_refusal"),
+            "held_refusal": record.get("held_refusal")}
 
 
 def screens_command(binary):
@@ -241,11 +286,24 @@ def query_displays(binary, timeout=None):
     timeout = QUERY_TIMEOUT if timeout is None else timeout
     started = time.monotonic()
     try:
-        output = subprocess.run(screens_command(binary), capture_output=True, text=True, timeout=timeout,
-                                stdin=subprocess.DEVNULL, check=True).stdout
+        result = subprocess.run(screens_command(binary), capture_output=True, text=True, timeout=timeout,
+                                stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return time.monotonic() - started, None
-    return time.monotonic() - started, json.loads(output).get("screens", [])
+    failure = {"result": "deferred", "operation": "display-list query", "exit": result.returncode,
+               "stderr": result.stderr.strip()[-2000:], "macOS": platform.mac_ver()[0],
+               "remedy": ("The display helper's `screens` command failed; its error output is in the host log. "
+                          "Do not retry in a loop; report what it says.")}
+    if result.returncode != 0:
+        raise Refused({**failure, "reason": f"the screens helper exited {result.returncode}"})
+    try:
+        screens = json.loads(result.stdout).get("screens")
+        if not isinstance(screens, list):
+            raise ValueError("no list of screens")
+    except (ValueError, AttributeError) as unparsed:
+        raise Refused({**failure, "reason": "the screens helper's output did not parse", "error": str(unparsed),
+                       "output": result.stdout.strip()[:500]}) from None
+    return time.monotonic() - started, screens
 
 
 def _readline(stream, seconds):
@@ -258,17 +316,59 @@ def _readline(stream, seconds):
     return None
 
 
+REMEDY_HELPER = "Rerun on a macOS build supporting CGVirtualDisplay or update the repository helper."
+READY_KEYS = ("display_id", "uuid", "name")
+
+
+def child_errors(state):
+    """The display child's error output so far, for the host log."""
+    try:
+        return paths(state)["child_errors"].read_text(errors="replace").strip()[-4000:]
+    except OSError:
+        return ""
+
+
 def create_display(binary, lock_fd, state):
-    """Start the display child. Returns (child, ready row) or raises Refused."""
-    child = subprocess.Popen(display_command(binary, lock_fd), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL, text=True, pass_fds=(lock_fd,), start_new_session=True)
+    """Start the display child. Returns (child, ready row) or raises Refused. The child's error output
+    goes to a file beside the host log and is copied into the log when the child fails."""
+    with paths(state)["child_errors"].open("w") as errors:
+        child = subprocess.Popen(display_command(binary, lock_fd), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=errors, text=True, pass_fds=(lock_fd,), start_new_session=True)
     line = _readline(child.stdout, DISPLAY_READY_TIMEOUT)
-    row = json.loads(line) if line else {"result": "deferred", "operation": "wait for the display to start",
-                                         "macOS": platform.mac_ver()[0]}
+    base = {"result": "deferred", "macOS": platform.mac_ver()[0]}
+    if line is None:
+        row = {**base, "operation": "wait for the display to start", "reason": "the display did not appear in time",
+               "seconds": DISPLAY_READY_TIMEOUT}
+    elif not line.strip():
+        remove_display(child, timeout=5)
+        row = {**base, "operation": "wait for the display to start",
+               "reason": f"the display child exited without a result ({child.returncode})"}
+    else:
+        try:
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise ValueError("not an object")
+        except ValueError as unparsed:
+            row = {**base, "operation": "read the display child's result",
+                   "reason": "the display child's output did not parse", "error": str(unparsed),
+                   "output": line.strip()[:500]}
+        else:
+            if row.get("result") == "ready" and not all(key in row for key in READY_KEYS):
+                row = {**base, "operation": "read the display child's result",
+                       "reason": "the display child's ready lacks " +
+                                 ", ".join(key for key in READY_KEYS if key not in row), "output": line.strip()[:500]}
+            elif row.get("result") not in ("ready", "deferred"):
+                row = {**base, "operation": "read the display child's result",
+                       "reason": "the display child's output is not a result", "output": line.strip()[:500]}
+            elif row.get("result") == "deferred":
+                # The child's own deferral comes again for the rest of the boot, unless it only waited too long.
+                row = {**row, "reason": row.get("reason") or f"the display child deferred: {row.get('operation')}",
+                       "held": row.get("operation") not in TIMED_OPERATIONS}
     if row.get("result") != "ready":
         remove_display(child)
-        raise Refused({**row, "result": "deferred", "remedy": row.get("remedy") or
-                       "Rerun on a macOS build supporting CGVirtualDisplay or update the repository helper."})
+        stderr = child_errors(state)
+        raise Refused({**row, "result": "deferred", "remedy": row.get("remedy") or REMEDY_HELPER,
+                       **({"stderr": stderr} if stderr else {})})
     return child, row
 
 
@@ -409,9 +509,16 @@ class Host:
         self.boot = boot_id()
         record = read_record(self.state, self.boot)
         count = len(record["creations"])
-        if count >= CREATION_BUDGET:
+        held = record.get("held_refusal")
+        if isinstance(held, dict):
+            raise Refused({**held, "result": "deferred", "held": True, "creations": count,
+                           "held_since": held.get("time"), "held_by_host": held.get("host_pid")})
+        gate = gate_in_force(record, self.checkout)
+        budget, threshold = gate["budget"], gate["threshold"]
+        if count >= budget:
             raise Refused({"result": "deferred", "operation": "create the shared display",
-                           "reason": "display creation budget spent", "budget": CREATION_BUDGET,
+                           "reason": "display creation budget spent", "budget": budget,
+                           "budget_from": gate["budget_from"],
                            "creations": count, "boot": self.boot, "file": str(paths(self.state)["record"]),
                            "remedy": REMEDY_RESTART})
         try:
@@ -422,24 +529,25 @@ class Host:
             _write_json(paths(self.state)["record"], record)
             raise Refused({"result": "deferred", "operation": "read the ColorSync load",
                            "reason": "ColorSync reading unavailable", "why": str(unavailable),
-                           "threshold": READING_THRESHOLD, "unit": READING_UNIT,
+                           "threshold": threshold, "unit": READING_UNIT,
                            "remedy": ("The host creates nothing when it cannot tell how busy the ColorSync "
                                       "daemons are. Check that `log show` works for this user; if the Mac is "
                                       "slow to answer, " + REMEDY_RESTART)}) from None
-        record["last_reading"] = {**reading, "threshold": READING_THRESHOLD}
+        record["last_reading"] = {**reading, "threshold": threshold}
         log(self.state, event="reading", **record["last_reading"])
-        if reading["value"] >= READING_THRESHOLD:
+        if reading["value"] >= threshold:
             _write_json(paths(self.state)["record"], record)
             raise Refused({"result": "deferred", "operation": "create the shared display",
                            "reason": "ColorSync daemons overloaded", "reading": reading["value"],
-                           "threshold": READING_THRESHOLD, "unit": READING_UNIT, "creations": count,
-                           "budget": CREATION_BUDGET, "remedy": REMEDY_RESTART})
+                           "threshold": threshold, "threshold_from": gate["threshold_from"], "unit": READING_UNIT,
+                           "creations": count, "budget": budget, "remedy": REMEDY_RESTART})
         self.query()
         record["creations"].append({"time": round(time.time(), 3), "host_pid": os.getpid(),
                                     "checkout": self.checkout, "commit": self.commit,
                                     "reading": reading["value"]})
         _write_json(paths(self.state)["record"], record)
-        log(self.state, event="creation_counted", creations=len(record["creations"]), budget=CREATION_BUDGET)
+        log(self.state, event="creation_counted", creations=len(record["creations"]), budget=budget,
+            threshold=threshold)
 
     def start_display(self, lock_fd):
         if display_command is _REAL_DISPLAY_COMMAND and self.state != state_directory():
@@ -456,7 +564,7 @@ class Host:
             self.display = None
             raise Refused({"result": "deferred", "operation": "check the shared display's UUID",
                            "reason": "unexpected display UUID", "recorded": known, "reported": ready.get("uuid"),
-                           "macOS": platform.mac_ver()[0], "remedy": REMEDY_UUID})
+                           "macOS": platform.mac_ver()[0], "remedy": REMEDY_UUID, "held": True})
         if not known:
             partial = record.with_suffix(".partial")
             partial.write_text(ready["uuid"] + "\n")
@@ -471,6 +579,7 @@ class Host:
                 remove_display(self.display)
                 self.display = None
                 raise Refused({"result": "deferred", "operation": "wait for NSScreen ID and localized name",
+                               "reason": "the display did not appear in time",
                                "display_id": ready["display_id"], "macOS": platform.mac_ver()[0],
                                "remedy": "Rerun on a macOS build supporting CGVirtualDisplay or update "
                                          "the repository helper."})
@@ -544,11 +653,12 @@ class Host:
                              "reason": "a lease is held", "held_areas": held, "waiting": len(self.waiting),
                              "remedy": "Stop the host only when no lease is held or waiting."})
                 return
-            count = record_status(self.state, self.boot).get("creations")
+            report = record_status(self.state, self.boot, self.checkout)
+            count, budget = report.get("creations"), report.get("budget")
             client.send({"result": "stopping", "host_pid": os.getpid(), "display_id": (self.ready or {}).get("display_id"),
-                         "creations": count, "budget": CREATION_BUDGET,
+                         "creations": count, "budget": budget,
                          "note": (f"The display is removed. The next lease starts a new host, which spends one "
-                                  f"creation of this boot's budget ({count} of {CREATION_BUDGET} spent).")})
+                                  f"creation of this boot's budget ({count} of {budget} spent).")})
             log(self.state, event="stop_requested")
             self.stop_requested = True
             return
@@ -567,6 +677,7 @@ class Host:
                                         "lease then spends one creation of the boot's budget.")})
                 self.drop(client)
                 return
+            self.tighten(message)
             if self.failure is not None:
                 client.send(self.failure)
                 self.drop(client)
@@ -583,6 +694,33 @@ class Host:
             log(self.state, event="release", area=client.area + 1, pgid=client.hello["pgid"],
                 drained=message.get("drained"))
 
+    def tighten(self, message):
+        """Apply a lease's stated budget and threshold where they are lower than those in force, for the
+        rest of the boot. A higher value, or one that is not a number, changes nothing."""
+        stated = {key: _gate_number(message.get(key), key == "budget") for key in gate_values()}
+        if all(value is None for value in stated.values()):
+            return
+        try:
+            boot = self.boot or boot_id()
+            record = read_record(self.state, boot)
+        except (Refused, OSError):
+            return
+        gate = gate_in_force(record, self.checkout)
+        lowered = {key: value for key, value in stated.items() if value is not None and value < gate[key]}
+        if not lowered:
+            return
+        source = {"source": "a lease", "checkout": message.get("checkout"), "pgid": message.get("pgid"),
+                  "time": round(time.time(), 3)}
+        held = record.get("gate") if isinstance(record.get("gate"), dict) else {}
+        record["gate"] = {**held, **{key: {"value": value, **source} for key, value in lowered.items()}}
+        try:
+            _write_json(paths(self.state)["record"], record)
+        except OSError as failure:
+            log(self.state, event="tighten_failed", error=str(failure), **lowered)
+            return
+        log(self.state, event="tightened", **lowered, was={key: gate[key] for key in lowered},
+            checkout=message.get("checkout"))
+
     def grant(self):
         for index, holder in enumerate(self.areas):
             if holder is not None or not self.waiting:
@@ -594,8 +732,8 @@ class Host:
                    "areas": len(AREAS), "display_id": self.ready["display_id"], "uuid": self.ready["uuid"],
                    "name": self.ready["name"], "display_points": list(DISPLAY_POINTS), "host_pid": os.getpid(),
                    "host_checkout": self.checkout, "host_commit": self.commit,
-                   **{key: value for key, value in record_status(self.state, self.boot).items()
-                      if key in ("boot", "creations", "budget", "last_reading")}}
+                   **{key: value for key, value in record_status(self.state, self.boot, self.checkout).items()
+                      if key in ("boot", "creations", "budget", "threshold", "last_reading")}}
             log(self.state, event="granted", area=index + 1, pgid=client.hello["pgid"])
             if not client.send(row):
                 self.drop(client)
@@ -618,7 +756,7 @@ class Host:
                            (self.stopping[index].pgid if index in self.stopping else None)}
                           for index, holder in enumerate(self.areas)],
                 "waiting": len(self.waiting), "queries": self.queries,
-                **{key: value for key, value in record_status(self.state, self.boot).items()}}
+                **{key: value for key, value in record_status(self.state, self.boot, self.checkout).items()}}
 
     # The loop ------------------------------------------------------------------------------
     def serve(self, listener):
@@ -640,18 +778,32 @@ class Host:
             self.advance()
         return "stopped"
 
-    def refuse_all(self, listener, row, linger=1.0):
-        """Answer every lease that asks within a short linger, then let the host exit. The refusal is
-        kept in the record, so a lease whose host exited before it connected reports it too."""
+    def record_failure(self, row):
+        """Keep a refusal in the log and the boot's record, naming the host log, so a lease whose host
+        exited before it connected reports it too. A refusal that will recur for the boot is held."""
+        row = {**row, "result": "deferred", "host_log": str(paths(self.state)["log"]), "host_pid": os.getpid()}
+        if row.get("held") is True and REMEDY_HELD not in row.get("remedy", ""):
+            row["remedy"] = f"{row.get('remedy', '')} {REMEDY_HELD}".strip()
         self.failure = row
+        if row.get("stderr"):
+            log(self.state, event="stderr", source=row.get("operation"), text=row["stderr"])
         log(self.state, event="refused", **row)
         try:
             boot = self.boot or boot_id()
             record = read_record(self.state, boot)
-            record["last_refusal"] = {**row, "time": round(time.time(), 3), "host_pid": os.getpid()}
+            stamped = {**row, "time": round(time.time(), 3)}
+            record["last_refusal"] = stamped
+            if row.get("held") is True and not isinstance(record.get("held_refusal"), dict):
+                record["held_refusal"] = stamped
+                log(self.state, event="refusal_held", reason=row.get("reason"), operation=row.get("operation"))
             _write_json(paths(self.state)["record"], record)
         except (Refused, OSError):
             pass
+        return row
+
+    def refuse_all(self, listener, row, linger=1.0):
+        """Answer every lease that asks within a short linger, then let the host exit."""
+        self.record_failure(row)
         self.selector.register(listener, selectors.EVENT_READ, "listener")
         end = time.monotonic() + linger
         while time.monotonic() < end or self.clients:
@@ -725,6 +877,50 @@ def _commit_of(checkout):
         return ""
 
 
+class _LogStream:
+    """The host's error output, as rows of its log: it has no terminal, and a line here is all a lease
+    or a person can read after it has gone."""
+
+    def __init__(self, state):
+        self.state, self.pending = state, ""
+
+    def write(self, text):
+        self.pending += text
+        while "\n" in self.pending:
+            line, self.pending = self.pending.split("\n", 1)
+            log(self.state, event="stderr", source="host", text=line)
+        return len(text)
+
+    def flush(self):
+        if self.pending:
+            log(self.state, event="stderr", source="host", text=self.pending)
+            self.pending = ""
+
+
+def failed_row(failure, state):
+    """A refusal for a failure the host did not foresee, with its traceback in the host's log."""
+    import traceback
+    trace = "".join(traceback.format_exception(type(failure), failure, failure.__traceback__))
+    sys.stderr.write(trace)
+    sys.stderr.flush()
+    errors = child_errors(state)
+    return {"result": "deferred", "operation": "run the display host",
+            "reason": f"the display host failed: {type(failure).__name__}: {failure}"[:500],
+            "macOS": platform.mac_ver()[0], **({"stderr": errors} if errors else {}),
+            "remedy": ("The display host failed; its log holds the error. Do not retry in a loop; report the "
+                       "failure with the log.")}
+
+
+def lock_holder(state):
+    """The process ID the running host wrote into the lock file, while that process lives; else None."""
+    try:
+        text = paths(state)["lock"].read_text().strip()
+    except OSError:
+        return None
+    pid = int(text) if text.isdigit() else 0
+    return pid if process_live(pid) else None
+
+
 def serve_host(args):
     state = args.state or state_directory()
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -733,10 +929,15 @@ def serve_host(args):
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        # Another host holds the lock, or the last one's display is still being removed.
+        # Another host holds the lock, or the last one's display is still being removed. Losing this
+        # race is not a failed start: the lease waits for the holder.
         os.close(lock_fd)
-        return 0
+        return LOST_RACE_EXIT
+    os.ftruncate(lock_fd, 0)
+    os.pwrite(lock_fd, f"{os.getpid()}\n".encode(), 0)
     os.set_inheritable(lock_fd, False)
+    # From here every failure is a recorded refusal, and the host's error output is in its log.
+    sys.stderr = _LogStream(state)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     commit = args.commit if args.commit is not None else (_commit_of(args.checkout) if args.checkout else "")
@@ -773,7 +974,20 @@ def serve_host(args):
             host.refuse_all(listener, refused.row)
             outcome = "refused"
             return 0
-        outcome = host.serve(listener)
+        except Exception as failure:
+            host.refuse_all(listener, failed_row(failure, state))
+            outcome = "refused"
+            return 0
+        try:
+            outcome = host.serve(listener)
+        except Exception as failure:
+            # The leases holding areas see the display go; a later lease reads why from the record.
+            host.record_failure(failed_row(failure, state))
+            outcome = "failed"
+        if outcome == "display_gone":
+            errors = child_errors(state)
+            if errors:
+                log(state, event="stderr", source="display child", text=errors)
     finally:
         # Close the door first: a lease that arrives now starts a new host, which can take the lock
         # only once this host and its display are gone.

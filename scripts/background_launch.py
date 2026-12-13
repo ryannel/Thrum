@@ -214,9 +214,11 @@ CHECKOUT = Path(__file__).resolve().parent.parent
 # A lease waits this long for a run area, or for a host to answer, before it is deferred.
 AREA_WAIT = 5 * 60
 HELPER_WAIT = 20
-# A lease starts at most this many hosts. A host that loses the start race to another exits at once;
-# one that refuses records why. Nothing starts hosts in a loop.
-HOST_STARTS = 5
+# A lease starts at most this many hosts that end without a word. A host that loses the start race to
+# another is not one: the lease waits for the winner. A host that refuses or fails records why, and the
+# lease reports it. Once a host it waited on has counted a creation, the lease starts no further host.
+HOST_STARTS = 3
+LOST_RACE_PAUSE = 0.5
 
 
 def _host_module():
@@ -334,63 +336,110 @@ def _deferred(row):
     return DisplayDeferred(text)
 
 
+def _counted_since(record, asked, waited):
+    """Creations counted by a host this lease waited on, or since it began to ask."""
+    return [row for row in record.get("creations", []) if isinstance(row, dict) and
+            (row.get("host_pid") in waited or row.get("time", 0) >= asked)]
+
+
 def _acquire(binary, owner, helper):
     """Ask the display host for a run area, starting a host when none answers.
 
     Returns (grant, connection). The connection is the hold. Raises DisplayDeferred when the
-    host refuses, or when no area is granted within the wait.
+    host refuses or fails, when a host this lease waited on ended after counting a creation, or
+    when no area is granted within the wait. A lease never starts a second host after a counted
+    creation: a later lease does, and that creation is counted and gated like any other.
     """
     host = _host_module()
     state = state_directory()
-    path = host.paths(state)["socket"]
+    where = host.paths(state)
+    path = where["socket"]
     started = time.monotonic()
     asked = time.time()
     deadline = started + AREA_WAIT
     spawned = None
-    starts = 0
+    silent = 0  # hosts this lease started that ended without a word and without losing the race
+    waited = set()
     queued = None
+    hello = {"op": "hello", "version": host.PROTOCOL, "pgid": owner, "helper": helper.pid,
+             "checkout": str(CHECKOUT), **host.gate_values()}
+
+    def ended(row):
+        return {**row, "host_log": str(where["log"]), "waited_on": sorted(waited)}
+
     while True:
         if time.monotonic() >= deadline:
-            raise _deferred({"result": "deferred", "operation": "wait for a run area",
-                             "reason": "display_full" if queued else "display host did not answer",
-                             "display": host.SHARED_NAME, "areas": len(host.AREAS),
-                             "waited_s": round(time.monotonic() - started, 1),
-                             "remedy": "Every run area of the shared display stayed held. Retry once a run ends."})
+            raise _deferred(ended({"result": "deferred", "operation": "wait for a run area",
+                                   "reason": "display_full" if queued else "display host did not answer",
+                                   "display": host.SHARED_NAME, "areas": len(host.AREAS),
+                                   "waited_s": round(time.monotonic() - started, 1),
+                                   "remedy": ("Every run area of the shared display stayed held. Retry once a run "
+                                              "ends." if queued else "Run `python3 scripts/display_host.py status` "
+                                              "and read the host log.")}))
         if helper.poll() is not None:
             raise RuntimeError(f"Virtual display helper exited while waiting for an area ({helper.returncode})")
+        holder = host.lock_holder(state)
+        if holder:
+            waited.add(holder)
         conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             conn.connect(str(path))
         except (FileNotFoundError, ConnectionRefusedError):
             conn.close()
-            # No host answers. Start one unless the one this lease started is still starting.
-            if spawned is None or spawned.poll() is not None:
-                if spawned is not None:
-                    # A host that refused and exited before this lease connected left its refusal
-                    # in the record. It is reported, not retried.
-                    refusal = host.record_status(state).get("last_refusal")
-                    if refusal and refusal.get("time", 0) >= asked - 1:
-                        raise _deferred({key: value for key, value in refusal.items() if key != "time"})
-                if starts >= HOST_STARTS:
-                    raise _deferred({"result": "deferred", "operation": "start the display host",
-                                     "reason": "display host did not answer", "starts": starts,
-                                     "remedy": "Run `python3 scripts/display_host.py status` and report what it says."})
-                spawned = _start_host(binary)
-                starts += 1
+            if holder or (spawned is not None and spawned.poll() is None):
+                # A host is starting, or its display is being removed: wait for it, start nothing.
+                time.sleep(.1)
+                continue
+            status = host.record_status(state)
+            refusal = status.get("last_refusal")
+            if isinstance(refusal, dict) and (refusal.get("time", 0) >= asked or refusal.get("host_pid") in waited):
+                # A host that refused or failed before this lease connected left its refusal in the record.
+                # It is reported, not retried.
+                raise _deferred({key: value for key, value in refusal.items() if key != "time"})
+            if status.get("creations") is None:
+                raise _deferred(status["record_error"])
+            try:
+                counted = _counted_since(host.read_record(state, status["boot"]), asked, waited)
+            except host.Refused as unreadable:
+                raise _deferred(unreadable.row) from None
+            if counted:
+                raise _deferred(ended({
+                    "result": "deferred", "operation": "wait for the display host",
+                    "reason": "the display host ended after counting a creation and recorded no reason",
+                    "creations": status["creations"], "budget": status["budget"],
+                    "counted_by": [row.get("host_pid") for row in counted],
+                    "remedy": ("The host was killed or crashed after it counted a creation. This lease starts no "
+                               "further host, so it spends nothing more; read the host log. A later lease starts a "
+                               "new host, which spends one more creation of the boot's budget.")}))
+            if spawned is not None:
+                if spawned.returncode == host.LOST_RACE_EXIT:
+                    # Lost the start race to a host that has since gone: start again after a pause.
+                    spawned = None
+                    time.sleep(LOST_RACE_PAUSE)
+                    continue
+                silent += 1
+            if silent >= HOST_STARTS:
+                raise _deferred(ended({"result": "deferred", "operation": "start the display host",
+                                       "reason": "display host did not answer", "starts": silent,
+                                       "remedy": "Run `python3 scripts/display_host.py status` and read the host log."}))
+            spawned = _start_host(binary)
+            waited.add(spawned.pid)
             time.sleep(.1)
             continue
         try:
-            conn.sendall((json.dumps({"op": "hello", "version": host.PROTOCOL, "pgid": owner, "helper": helper.pid,
-                                      "checkout": str(CHECKOUT)}) + "\n").encode())
+            conn.sendall((json.dumps(hello) + "\n").encode())
             buffer = b""
             while time.monotonic() < deadline:
                 if helper.poll() is not None:
                     raise RuntimeError(f"Virtual display helper exited while waiting ({helper.returncode})")
                 if not select.select([conn], [], [], 1)[0]:
+                    holder = host.lock_holder(state)
+                    if holder:
+                        waited.add(holder)
                     continue
                 chunk = conn.recv(65536)
                 if not chunk:
-                    break  # The host closed before a grant, as when it is exiting. Start over.
+                    break  # The host closed before a grant, as when it is exiting or was killed. Look again.
                 buffer += chunk
                 while b"\n" in buffer:
                     line, buffer = buffer.split(b"\n", 1)

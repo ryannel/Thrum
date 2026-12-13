@@ -86,6 +86,20 @@ The remedy is to restart the Mac (or log out and in); do not retry, kill a proce
 macOS's display records. The host also refuses, and creates nothing, when the display-list query does not answer
 within 10 seconds or the display reports a UUID other than the recorded one.
 
+**A failure is reported once, and costs at most one creation.** Any failure of a host after it starts (a helper
+that exits nonzero, output that does not parse) is a refusal like those above: it names the failure and the host
+log (`host.log` in the same folder), which holds the host's error output, and the waiting lease returns it. A
+lease starts no further host once a host it waited on has counted a creation, even one that was killed and could
+record nothing; a later lease starts a new one, which is counted and gated as usual. Leases started together
+wait for the one host that wins the start race. A refusal that would come again for the rest of the boot (a UUID
+other than the recorded one, or the display helper's own deferral) is held in the boot's record and returned to
+every later lease without a creation until the Mac restarts; a display that did not appear in time is not held.
+
+**A lease can tighten a running host.** Each lease states its own checkout's budget and threshold, and the host
+applies the lower of each for the rest of the boot (kept in the boot's record, so a later host of an older
+checkout applies them too). Nothing a lease states raises either. The status report gives the budget and
+threshold in force and where each came from.
+
 - `python3 scripts/display_host.py status` gives the boot's creation count, the budget, the last reading and
   threshold, and the running host's process, display, areas, and the checkout and commit it started from.
 - `python3 scripts/display_host.py stop` ends the host and removes the display, only when no lease is held; the
@@ -94,8 +108,9 @@ within 10 seconds or the display reports a UUID other than the recorded one.
   script stops, kills or waits for the host.
 - `python3 scripts/display_host.py audit [PATH ...]` names every worktree of this repository and of the games
   repository, and any path given (pass scratch clones by path), whose code can create a virtual display other
-  than through a display host speaking the current protocol. It reads files, changes none and exits 1 when it
-  names any.
+  than through a display host speaking the current protocol. It also reads each host's budget and threshold:
+  the audit compares them with its own checkout's and names a larger budget, a higher threshold, or a value that
+  is not a literal number. It reads files, changes none and exits 1 when it names any.
 
 **A builder whose checkout the audit names takes `main` before it opens a window.** A checkout from before the
 shared display creates a display per run, and one from the first shared-display build creates one each time its

@@ -13,6 +13,9 @@ it is given, and decides by what each checkout's code can do, not by recognising
   the boot's creation record, beside the host's lock, counts the creation within the budget, and the
   checkout's ``scripts/display_host.py`` is the only thing that starts it: a host that speaks this
   protocol and passes the creation budget and the ColorSync load gate before every creation.
+- **Its numbers.** That host's creation budget and load-gate threshold must be literal numbers no
+  looser than those of the checkout the audit runs from: a larger budget or a higher threshold is
+  named, as is a value that is computed rather than written as a number.
 
 A checkout with no creator passes. The audit reads files and changes none. It exits 1 when it names
 any checkout, and 0 otherwise.
@@ -47,6 +50,30 @@ def current_protocol():
     return _constant(ast.parse((ROOT / "scripts/display_host.py").read_text()), "PROTOCOL")
 
 
+def current_gate():
+    """The creation budget and threshold of the checkout the audit runs from."""
+    tree = ast.parse((ROOT / "scripts/display_host.py").read_text())
+    return {"budget": _constant(tree, "CREATION_BUDGET"), "threshold": _constant(tree, "READING_THRESHOLD")}
+
+
+def _number(value, integer):
+    if isinstance(value, bool) or not isinstance(value, int if integer else (int, float)):
+        return None
+    return value
+
+
+def gate_findings(tree, gate):
+    """Why a host's budget or threshold is looser than the auditor's, or cannot be read as a number."""
+    findings = []
+    for key, name, word in (("budget", "CREATION_BUDGET", "larger"), ("threshold", "READING_THRESHOLD", "higher")):
+        value = _number(_constant(tree, name), key == "budget")
+        if value is None:
+            findings.append(f"its display host's {name} is not a literal number")
+        elif gate.get(key) is not None and value > gate[key]:
+            findings.append(f"its display host's {name} is {value}, {word} than this checkout's {gate[key]}")
+    return findings
+
+
 def _constant(tree, name):
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
@@ -77,7 +104,7 @@ def _calls(function):
     return [name for *_, name in sorted(names)]
 
 
-def host_findings(checkout, protocol):
+def host_findings(checkout, protocol, gate=None):
     """Why the checkout's display host is not one that speaks this protocol and gates every creation."""
     path = checkout / "scripts/display_host.py"
     if not path.exists():
@@ -90,8 +117,7 @@ def host_findings(checkout, protocol):
     spoken = _constant(tree, "PROTOCOL")
     if spoken != protocol:
         findings.append(f"its display host speaks protocol {spoken}, not {protocol}")
-    if not isinstance(_constant(tree, "CREATION_BUDGET"), int):
-        findings.append("its display host has no creation budget")
+    findings.extend(gate_findings(tree, current_gate() if gate is None else gate))
     start = _function(tree, "start_display", "Host")
     admit = _function(tree, "admit_creation", "Host")
     calls = _calls(start) if start else []
@@ -157,9 +183,10 @@ def creators(checkout):
     return sorted(found)
 
 
-def audit(checkout, protocol=None):
+def audit(checkout, protocol=None, gate=None):
     """One checkout's verdict: {"path", "verdict": "pass" | "named", "creators", "findings"}."""
     protocol = current_protocol() if protocol is None else protocol
+    gate = current_gate() if gate is None else gate
     checkout = Path(checkout)
     if not checkout.is_dir():
         return {"path": str(checkout), "verdict": "missing", "creators": [], "findings": ["no such directory"]}
@@ -174,7 +201,7 @@ def audit(checkout, protocol=None):
             why.append("it is not the display host's helper")
         else:
             why.extend(creator_findings(path))
-            why.extend(host_findings(checkout, protocol))
+            why.extend(host_findings(checkout, protocol, gate))
         findings.extend(f"{relative}: {reason}" for reason in why)
     return {"path": str(checkout), "verdict": "named" if findings else "pass",
             "creators": [str(path.relative_to(checkout)) for path in found], "findings": findings}
@@ -214,13 +241,13 @@ def main(argv=None):
             if repository is not None and repository.exists():
                 targets.extend(worktrees(repository))
     seen, rows = set(), []
-    protocol = current_protocol()
+    protocol, gate = current_protocol(), current_gate()
     for target in targets:
         key = os.path.realpath(target)
         if key in seen:
             continue
         seen.add(key)
-        rows.append(audit(target, protocol))
+        rows.append(audit(target, protocol, gate))
     # A worktree whose folder is gone holds no code, so it can create nothing.
     named = [row for row in rows if row["verdict"] == "named"]
     for row in rows:

@@ -1591,8 +1591,10 @@ def admission(binary):
     budget and the ColorSync reading a new host would check. Raises Refused or Unhealthy."""
     host = background_launch._host_module()
     seconds, listed = host.query_displays(binary)
-    row = {"boot": host.boot_id(), "boot_time": host.boot_time(), "creations": creation_count(), "budget": host.CREATION_BUDGET,
-           "threshold": host.READING_THRESHOLD, "query_s": round(seconds, 3), "query_time": time.time()}
+    gate = host.record_status(background_launch.state_directory())
+    row = {"boot": host.boot_id(), "boot_time": host.boot_time(), "creations": creation_count(), "budget": gate["budget"],
+           "threshold": gate["threshold"], "held_refusal": gate.get("held_refusal"), "query_s": round(seconds, 3),
+           "query_time": time.time()}
     if listed is None:
         raise Unhealthy(json.dumps({**row, "reason": "a display-list query did not answer within "
                                     f"{host.QUERY_TIMEOUT:g} s"}))
@@ -1605,9 +1607,12 @@ def admission(binary):
     except host.ReadingUnavailable as unavailable:
         row["reading"] = {"value": None, "unavailable": str(unavailable)}
     if status is None:
-        if row["creations"] >= host.CREATION_BUDGET:
+        if row["held_refusal"]:
+            raise Refused(json.dumps({**row, "reason": "a refusal is held for this boot",
+                                      "remedy": row["held_refusal"].get("remedy")}))
+        if row["creations"] >= row["budget"]:
             raise Refused(json.dumps({**row, "reason": "display creation budget spent", "remedy": host.REMEDY_RESTART}))
-        if row["reading"]["value"] is None or row["reading"]["value"] >= host.READING_THRESHOLD:
+        if row["reading"]["value"] is None or row["reading"]["value"] >= row["threshold"]:
             raise Refused(json.dumps({**row, "reason": "the ColorSync load gate would refuse a creation",
                                       "remedy": host.REMEDY_RESTART}))
     return row
