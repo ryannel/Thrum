@@ -328,7 +328,7 @@
     {
       "id": "WP7",
       "name": "The scheduled exact-image test gives the same verdict under load",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The real scheduler and pinned dispatcher demonstrate the WP4 FIFO handoffs, attempt limits and verdicts in the CPU fixture, independent of process speed.",
       "items": [
         {

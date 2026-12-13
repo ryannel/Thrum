@@ -1,6 +1,7 @@
 """Small CPU verifier installed as a revision's own verify --full in a fixture repository."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,23 +21,28 @@ assert activation or Path('legacy-only').is_file()
 # Independently verify the caller owns both real repository device locks.
 worker = next(p for p in (orchestrate / 'locks/exact-images-worker').glob('*.hold'))
 pid = json.loads(worker.read_text())['pid']
+directory = Path(os.environ['FIXTURE_WORKER'])
+identity = json.loads((directory / 'identity.json').read_text())
+assert identity['revision'] == revision
 for resource in ('gpu', 'chrome'):
     assert any(json.loads(p.read_text())['pid'] == pid
                for p in (orchestrate / f'locks/{resource}').glob('*.hold')), resource
 with (control / 'runs.jsonl').open('a') as events:
     def emit(**fields):
-        events.write(json.dumps({'run': run, 'revision': revision, 'worker': pid,
+        events.write(json.dumps({'run': run, 'revision': revision, 'worker': pid, 'directory': str(directory),
                                  'route': 'fixed' if activation else 'legacy', **fields}) + '\n')
         events.flush()
 
     emit(phase='build')
     for minute in range(1, 52 if activation else 2):
         emit(phase='checkpoint', minute=minute)
-        if activation and minute == 44:
-            limit = time.monotonic() + 17
-            while not (control / 'finish').exists():
-                if time.monotonic() > limit:
-                    raise RuntimeError('fixture never released checkpoint 44')
+        if activation and not mode and identity['run'] == 1 and minute == 44:
+            (directory / '44').touch()
+            while not (directory / 'release').exists():
+                if (control / 'abort').exists():
+                    raise RuntimeError('fixture aborted')
+                if (directory / 'advance').exists():
+                    (directory / '46').touch()
                 time.sleep(0.03)
     passed = Path('refs/image').read_bytes() == Path('fresh-image').read_bytes()
     record = Path('tmp/baseline-guard') / f'verify-{run}' / 'record.json'

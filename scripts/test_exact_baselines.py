@@ -820,9 +820,53 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
         activate()
         oid = self.git('hash-object', '-w', 'scripts/exact_images_dispatch.py')
         self.assertIn(f'git cat-file blob {oid}', spec['command'])
-        scale = 'scope.update(YIELD_AFTER=0.85, ACK_TIMEOUT=5.0, POLL=0.025); '
-        spec = {**spec, 'timeout_s': 8.0, 'command': spec['command'].replace(
-            'sys.exit(scope.get("main")(source))', scale + 'sys.exit(scope.get("main")(source))')}
+        # Install observers only in the collector's namespace. The detached worker
+        # still runs the original blob, with real supervision and lock clocks.
+        observers = """
+from types import SimpleNamespace
+start, watch, acknowledge = start_worker, observe, wait_for_ticket
+real_time = time
+
+def start_worker(directory, identity, number, handoff):
+    os.environ["FIXTURE_WORKER"] = str(directory / str(number))
+    return start(directory, identity, number, handoff)
+
+def observe(loop, worker):
+    global time
+    initial = True
+
+    def clock():
+        nonlocal initial
+        if initial:
+            initial = False
+            return 0
+        return 44 * 60 if (worker / "44").exists() else 0
+
+    time = SimpleNamespace(monotonic=clock, sleep=real_time.sleep)
+    try:
+        return watch(loop, worker)
+    finally:
+        time = real_time
+
+def wait_for_ticket(loop, worker):
+    global time
+    previous = time
+    time = real_time
+    try:
+        ok = acknowledge(loop, worker)
+        if ok:
+            identity = read(worker / "identity.json")
+            queue = Path(identity["common"]) / "orchestrate" / "locks" / RESULT_LOCK
+            put(worker / "ack.json", loop.lock_tickets(queue))
+        return ok
+    finally:
+        time = previous
+
+ACK_TIMEOUT = 300
+POLL = 0.025
+"""
+        launch = 'sys.exit(scope.get("main")(source))'
+        spec['command'] = spec['command'].replace(launch, f'exec({json.dumps(observers)},scope); {launch}')
         self.commit('activate exact schedule')
         pass_tip = self.git('rev-parse', 'HEAD')
         # Make the failure case activate from the same legacy midpoint.
@@ -841,27 +885,59 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
         control.mkdir()
         events = control / 'runs.jsonl'
 
+        queue = loop.loop_dir(self.root) / 'locks/exact-images-result'
+        commands = []
+        forward = loop.processes.run_proc
+
+        def tickets():
+            return [(row.get('pid'), row['state']) for row in loop.lock_tickets(queue)]
+
+        def timed(command, cwd, timeout_s, *args, **kwargs):
+            if command != spec['command']:
+                return forward(command, cwd, timeout_s, *args, **kwargs)
+            current = loop.main_check_flight(folder)
+            entry = {'flight': current, 'budget': timeout_s, 'tickets': tickets(),
+                     'published': [str(path.parent) for path in folder.glob('dispatch/*/*/delivery.json')]}
+            commands.append(entry)
+            result = forward(command, cwd, timeout_s, *args, **kwargs)
+            entry['exit'] = result[0]
+            return result
+
+        self.enterContext(patch.object(loop.processes, 'run_proc', timed))
+
+        def diagnostics():
+            logs = {str(path.relative_to(folder)): path.read_text(errors='replace')[-2000:]
+                    for pattern in ('**/*.log', 'logs/*.stderr') for path in folder.glob(pattern)}
+            return (loop.main_check_flight(folder), tickets(), commands, logs)
+
         def wait_for_workers():
-            pids = {int(path.read_text()) for path in folder.glob('dispatch/*/*/pid')}
-            deadline = time.monotonic() + 8
-            while any(loop.pid_alive(pid) for pid in pids) and time.monotonic() < deadline:
-                time.sleep(0.03)
+            (control / 'abort').touch()
+            deadline = time.monotonic() + 60
+            for path in folder.glob('dispatch/*/*/pid'):
+                pid = int(path.read_text())
+                while loop.pid_alive(pid):
+                    if time.monotonic() >= deadline:
+                        os.kill(pid, signal.SIGTERM)
+                        self.fail(diagnostics())
+                    time.sleep(0.03)
 
         self.addCleanup(wait_for_workers)
 
-        def wait_until(predicate):
-            deadline = time.monotonic() + 30
-            while time.monotonic() < deadline:
+        def wait_until(flight, predicate):
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline and not flight.done():
                 if result := predicate():
                     return result
                 time.sleep(0.02)
-            logs = {str(path.relative_to(folder)): path.read_text(errors='replace')
-                    for path in folder.glob('**/*.log')}
-            self.fail(f'fixture did not reach expected scheduler state: {logs}')
+            (control / 'abort').touch()
+            self.fail(f'missing scheduler event: {diagnostics()}')
 
-        def flight_in_retry(loop, folder):
-            current = loop.main_check_flight(folder)
-            return current if current and current.get('state') == 'retrying' else None
+        def check_ack(worker):
+            rows = json.loads((worker / 'ack.json').read_text())
+            pid = int((worker / 'pid').read_text())
+            self.assertEqual([(row['pid'], row['state']) for row in rows],
+                             [(os.getpid(), 'hold'), (pid, 'wait')])
+            print('ack', worker, rows)
 
         def event_rows():
             if not events.exists():
@@ -870,24 +946,52 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
 
         def run(req, advances, fail):
             self.git('update-ref', 'refs/heads/main', req)
-            (control / 'finish').unlink(missing_ok=True)
+            commands.clear()
             events.unlink(missing_ok=True)
+            before = loop.main_check_runs(folder, unjudged=True)
             with ThreadPoolExecutor(1) as pool, patch.multiple(loop, RUN_POLL_S=0.03, LOCK_POLL_S=(0.03, 0.08)):
                 flight = pool.submit(loop.main_check_runner, self.root, profile, 'exact-images', spec, True)
                 try:
-                    wait_until(lambda: any(row.get('minute') == 44 for row in event_rows()))
-                    retry = wait_until(lambda: flight_in_retry(loop, folder))
-                    self.assertFalse(any(row['commit'] == req for row in loop.main_check_runs(folder, unjudged=True)))
-                    self.assertEqual(loop.main_check_cover(self.root, loop.main_check_runs(folder), req), (None, None))
+                    checkpoint = wait_until(flight, lambda: next(
+                        (row for row in event_rows() if row.get('minute') == 44 and row['revision'] == req), None))
+                    worker = Path(checkpoint['directory'])
+                    identity = json.loads((worker / 'identity.json').read_text())
+                    pending = [(checkpoint['worker'], 'hold'), (os.getpid(), 'wait')]
+                    wait_until(flight, lambda: tickets() == pending)
+                    retry = loop.main_check_flight(folder)
+                    self.assertEqual((retry['state'], retry['commit'], retry['started_s'], retry['pid']),
+                                     ('retrying', req, identity['started_s'], identity['scheduler_pid']))
+                    check_ack(worker)
                     self.git('update-ref', 'refs/heads/main', advances)
-                    # Keep checkpoint 51 beyond the original attempt's watchdog.
-                    wait_until(lambda: time.time() >= retry['started_s'] + spec['timeout_s'] + 0.25)
-                    self.assertFalse(any(row['commit'] == req for row in loop.main_check_runs(folder, unjudged=True)))
-                finally:
-                    (control / 'finish').touch()
-                # The scaled attempt watchdog is part of the proof. Allow more
-                # wall time for the fixture to clean up and run the bisect.
-                result = flight.result(timeout=45)
+                    (worker / 'advance').touch()
+                    wait_until(flight, lambda: (worker / '46').exists())
+                    self.assertEqual(loop.main_check_flight(folder), retry)
+                    self.assertEqual(tickets(), pending)
+                    self.assertEqual([cmd.get('exit') for cmd in commands], [75])
+                    self.assertFalse((worker / 'delivery.json').exists())
+                    self.assertEqual(loop.main_check_runs(folder, unjudged=True), before)
+                    self.assertEqual(loop.main_check_cover(self.root, loop.main_check_runs(folder), req), (None, None))
+                    print('minute 46', retry, pending, commands)
+                    self.assertEqual(event_rows()[-1], checkpoint)
+                    (worker / 'release').touch()
+                    result = flight.result(timeout=300)
+                except BaseException:
+                    (control / 'abort').touch()
+                    print(diagnostics())
+                    raise
+            for index in range(2 if fail else 1):
+                directory = worker.parent / str(index + 1)
+                if index:
+                    check_ack(directory)
+                launch = commands[index + 1]
+                self.assertIn(str(directory), launch['published'])
+                self.assertEqual(launch['tickets'], [(os.getpid(), 'hold')])
+                self.assertEqual(launch['flight'], retry)
+                self.assertEqual(launch['budget'], 45 * 60)
+            self.assertEqual([row.get('minute') for row in event_rows()
+                              if row['run'] == checkpoint['run'] and row['phase'] == 'checkpoint'],
+                             list(range(1, 52)))
+            print('timed commands', commands)
             rows = loop.main_check_runs(folder, unjudged=True)
             tip = next(row for row in rows if row['commit'] == req and row['kind'] == 'tip')
             details = [{key: Path(attempt[key]).read_text() for key in ('stdout', 'stderr')}
@@ -897,7 +1001,12 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
             self.assertEqual((result['commit'], result['result']), (req, 'fail' if fail else 'pass'), details)
             self.assertIn('live FIFO ticket acknowledged', Path(tip['attempts'][0]['stdout']).read_text())
             terminals = [row for row in event_rows() if row['phase'] == 'terminal' and row['revision'] == req]
-            self.assertEqual(len(terminals), 2 if fail else 1)
+            self.assertEqual([row['directory'] for row in terminals],
+                             [str(worker), str(worker.parent / '2')] if fail else [str(worker)])
+            self.assertEqual(terminals[0]['run'], checkpoint['run'])
+            self.assertEqual([row['exit'] for row in terminals], [1, 1] if fail else [0])
+            for row in terminals:
+                self.assertEqual(row['worker'], int((Path(row['directory']) / 'pid').read_text()))
             self.assertEqual(len({row['run'] for row in terminals}), len(terminals))
             self.assertEqual(len({row['worker'] for row in terminals}), len(terminals))
             self.assertEqual(self.git('rev-parse', 'main'), advances)
@@ -921,10 +1030,6 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
                            'finished_s': 1, 'result': 'pass', 'command': spec['command']})
         run(fail_tip, later, True)
 
-        # These cases test the delivered verdicts, not an elapsed-time handoff.
-        # Leave room for both the verifier subprocess and the next FIFO ticket.
-        spec.update(timeout_s=45.0, command=spec['command'].replace(
-            'YIELD_AFTER=0.85, ACK_TIMEOUT=5.0', 'YIELD_AFTER=20.0, ACK_TIMEOUT=15.0'))
         for mode, requested, expected in [('first-incomplete', fail_tip, [75, 1, 1]),
                                           ('missing-comparison', pass_tip, [1, 1])]:
             with self.subTest(mode=mode):
@@ -941,6 +1046,11 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
                               for line in Path(attempt['stdout']).read_text().splitlines() if line.startswith('{')]
                 self.assertEqual([row['run'] for row in deliveries], list(range(1, len(expected) + 1)))
                 self.assertTrue(all(row['revision'] == requested for row in deliveries))
+                self.assertEqual([row['exit'] for row in deliveries], expected)
+                captures = [row for row in event_rows() if row['revision'] == requested and row['phase'] == 'terminal']
+                self.assertEqual(len({row['worker'] for row in captures}), len(expected))
+                for capture in captures[1:]:
+                    check_ack(Path(capture['directory']))
                 if mode == 'missing-comparison':
                     self.assertTrue(all('comparison inventory differs' in row['detail'] for row in deliveries))
                 print(json.dumps({'scenario': mode, 'deliveries': deliveries}))
