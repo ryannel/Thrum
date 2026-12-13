@@ -21,7 +21,10 @@
       "output": 2655,
       "turns": 1
     },
-    "at": "2026-12-13T14:13:50Z"
+    "at": "2026-12-13T14:13:50Z",
+    "items_owed": [
+      "WP52"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4878,6 +4881,15 @@
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its Must Fix findin",
         "at": "2026-12-13T13:41:53Z"
       }
+    },
+    "WP52": {
+      "definitions": "31308c6f2747e13115be9e64d538a0c7cf3827f7b4325b73df10a14cf39089b2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Visual finding on the clouds' look, from the valley showcase agent, which I have checked myself. In CLOUDS WP47's captur",
+        "at": "2026-12-13T16:37:35Z"
+      }
     }
   },
   "tasks": [
@@ -5228,11 +5240,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its Must Fix findings.",
       "at": "2026-12-13T13:41:53Z"
+    },
+    {
+      "task": "Visual finding on the clouds' look, from the valley showcase agent, which I have checked myself. In CLOUDS WP47's captures at 93c996a17, metal/descent/png/000152.png (1920x1080, crop at (878,21), 764x387), the sunset mass has a pale, nearly continuous halo outline around a soft, smooth, low-detail interior. In metal/walk/png/000087.png (crop at (755,96), 610x374), the upright central wisp reads as a solid plume with soft striations. Crops are at /Users/ryannel/Workspace/asset-library/tmp/grove/qa/sunset-edge.png and day-edge.png.\n\nAgainst shipped high-end games' skies, edges should vary in transparency, the interior should hold detail at several scales, and rim brightness should follow the illumination, not run as a uniform outline. The warm, translucent underside is good; keep it. Judge thin and thick areas against a natural cumulus at held exposure, in motion and at native scale.\n\nPlan a work package that fixes the edge and detail fidelity, ahead of other unstarted CLOUDS feature work and after WP47. Keep within the cost WP47 sets: an expensive gain becomes a quality setting, never a cut. This is about the look, not a known technical fault, so the work package should find the cause first.",
+      "at": "2026-12-13T16:37:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T13:41:53Z"
+    "at": "2026-12-13T16:37:35Z"
   },
   "design_history": [
     {

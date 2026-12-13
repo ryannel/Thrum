@@ -2738,7 +2738,7 @@
       "name": "Thin wisps break up and thick clouds show layered relief",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West: Burning Shores for overlapping billows and delicate margins, Red Dead Redemption 2 for relief in low Sun. Compare natural cumulus for variation through thin and thick areas at held exposure. Judge the unmarked moving sky in words at player size. Keep WP47’s production cost at default quality.",
+      "quality_bar": "Horizon Forbidden West: Burning Shores for overlapping billows and delicate margins, Red Dead Redemption 2 for relief in low Sun. Compare natural cumulus for variation through thin and thick areas at held exposure. Judge the unmarked moving sky in words at player size. Keep WP47\u2019s production cost at default quality.",
       "items": [
         {
           "id": "WP52.1",
@@ -2753,7 +2753,7 @@
         {
           "id": "WP52.2",
           "statement": "On Metal at gameplay cost, the daylight wisp and sunset bank show varied transparency, layered relief and light that follows the Sun through motion.",
-          "inspect": "Would this moving sky pass in a shipped high-end game? Run the release on Metal at stride two with T2 realtime for the WP47 floor walk and low-Sun descent. Watch unmarked at normal speed first. Use T2 fixed at the two WP52 poses and adjacent ticks at 1920×1080. Compare before and after at held exposure with natural cumulus alongside, full frames then 1:1 crops. Repeat for any higher setting offered. 1. Does the upright wisp feather into patches of visible sky while its thick neighbour keeps weight? 2. In both bodies do broad lobes, smaller folds and fine irregular edges separate in light and shade without smooth fill, parallel streaks or grain? 3. As the Sun descends, does brightness concentrate on exposed edges and fall away in shelter, breaking the pale outline while the underside stays warm and translucent? 4. Does detail travel with the bank without shimmer, crawling or trails? Retain the sequences, poses and effective settings.",
+          "inspect": "Would this moving sky pass in a shipped high-end game? Run the release on Metal at stride two with T2 realtime for the WP47 floor walk and low-Sun descent. Watch unmarked at normal speed first. Use T2 fixed at the two WP52 poses and adjacent ticks at 1920\u00d71080. Compare before and after at held exposure with natural cumulus alongside, full frames then 1:1 crops. Repeat for any higher setting offered. 1. Does the upright wisp feather into patches of visible sky while its thick neighbour keeps weight? 2. In both bodies do broad lobes, smaller folds and fine irregular edges separate in light and shade without smooth fill, parallel streaks or grain? 3. As the Sun descends, does brightness concentrate on exposed edges and fall away in shelter, breaking the pale outline while the underside stays warm and translucent? 4. Does detail travel with the bank without shimmer, crawling or trails? Retain the sequences, poses and effective settings.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2763,7 +2763,7 @@
         {
           "id": "WP52.3",
           "statement": "On portable Chrome WebGPU at gameplay cost, the daylight wisp and sunset bank show varied transparency, layered relief and light that follows the Sun through motion.",
-          "inspect": "Would this moving sky pass in a shipped high-end game? Run the release on portable Chrome WebGPU at stride two with T2 realtime for the WP47 floor walk and low-Sun descent. Watch unmarked at normal speed first. Use T2 fixed at the two WP52 poses and adjacent ticks at 1920×1080. Compare before and after at held exposure with natural cumulus alongside, full frames then 1:1 crops. Repeat for any higher setting offered. 1. Does the upright wisp feather into patches of visible sky while its thick neighbour keeps weight? 2. In both bodies do broad lobes, smaller folds and fine irregular edges separate in light and shade without smooth fill, parallel streaks or grain? 3. As the Sun descends, does brightness concentrate on exposed edges and fall away in shelter, breaking the pale outline while the underside stays warm and translucent? 4. Does detail travel with the bank without shimmer, crawling or trails? Retain the sequences, poses and effective settings. 5. Do the same thin openings, shaded folds and rim breaks read as on Metal?",
+          "inspect": "Would this moving sky pass in a shipped high-end game? Run the release on portable Chrome WebGPU at stride two with T2 realtime for the WP47 floor walk and low-Sun descent. Watch unmarked at normal speed first. Use T2 fixed at the two WP52 poses and adjacent ticks at 1920\u00d71080. Compare before and after at held exposure with natural cumulus alongside, full frames then 1:1 crops. Repeat for any higher setting offered. 1. Does the upright wisp feather into patches of visible sky while its thick neighbour keeps weight? 2. In both bodies do broad lobes, smaller folds and fine irregular edges separate in light and shade without smooth fill, parallel streaks or grain? 3. As the Sun descends, does brightness concentrate on exposed edges and fall away in shelter, breaking the pale outline while the underside stays warm and translucent? 4. Does detail travel with the bank without shimmer, crawling or trails? Retain the sequences, poses and effective settings. 5. Do the same thin openings, shaded folds and rim breaks read as on Metal?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2772,8 +2772,8 @@
         },
         {
           "id": "WP52.4",
-          "statement": "The default delivers the improved sky within WP47’s production cost. More expensive improvements remain selectable.",
-          "ask": "Does the capture-off WP47.1 comparison in the 2 m release window at 67%, stride two and local light cache show the default preserves WP47’s savings? Check matched off/on/off whole-frame GPU means over complete cycles, frame medians, load and effective settings against WP47 and the unchanged integrated arm, repeating ambiguous differences. Are the 1.00 ms cloud and 8.33 ms frame tripwires recorded, and any costlier gain separately timed and selectable without cutting another effect?",
+          "statement": "The default delivers the improved sky within WP47\u2019s production cost. More expensive improvements remain selectable.",
+          "ask": "Does the capture-off WP47.1 comparison in the 2 m release window at 67%, stride two and local light cache show the default preserves WP47\u2019s savings? Check matched off/on/off whole-frame GPU means over complete cycles, frame medians, load and effective settings against WP47 and the unchanged integrated arm, repeating ambiguous differences. Are the 1.00 ms cloud and 8.33 ms frame tripwires recorded, and any costlier gain separately timed and selectable without cutting another effect?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
