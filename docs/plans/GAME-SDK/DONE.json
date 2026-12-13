@@ -2220,7 +2220,9 @@
           "check": "python3 scripts/sdk_landscape.py footing cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2238,7 +2240,9 @@
           "check": "python3 scripts/sdk_landscape.py identity cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -2346,7 +2350,9 @@
           "check": "python3 scripts/sdk_landscape.py reach cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "depends_on": [
@@ -2476,7 +2482,9 @@
           "check": "python3 scripts/sdk_landscape.py families cpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "depends_on": [
@@ -2532,7 +2540,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "lock": "gpu"
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP73.2",
@@ -2541,7 +2551,9 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

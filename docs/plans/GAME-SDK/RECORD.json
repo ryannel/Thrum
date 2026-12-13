@@ -5140,21 +5140,21 @@
       }
     },
     "WP60": {
-      "definitions": "90dfcb2e08ef492077a035117203aad186aafbc5371466b414aa0f1aa238b027",
+      "definitions": "e5dd80aff5a8d7088499bb014fc55c085faa01f7f117fb0b0e5f30550c0cd690",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     },
     "WP61": {
-      "definitions": "a8c26ab7eb456a4efdff35fe276196154a152056556e85e3539722b221fa4340",
+      "definitions": "2821385f89b83eb27e2f35182111952418f36771e67aa465c7d93f238f78d3ed",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     },
     "WP62": {
@@ -5194,21 +5194,21 @@
       }
     },
     "WP66": {
-      "definitions": "0a3b0f9a4d396318f80eebd23c32d4737156438e4b0e77709ac2139aa4b199c2",
+      "definitions": "3d7f626b0b232fd20dabf1eb308e1aff7e084fe1c37ae379e859c0b3ab97e879",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     },
     "WP67": {
-      "definitions": "393cac660354138bb9ce0029cc5a2b47e625010cc1c616b6291dd0fb46412e24",
+      "definitions": "2acea58950ffe14da9df0dd1c4a403b9fffc883f9ab785d8a4784543b2c26d14",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     },
     "WP68": {
@@ -5239,30 +5239,30 @@
       }
     },
     "WP71": {
-      "definitions": "5ef100def50dd3f790b755738a1571af2e1324c1b4d82d4dd49b425fdb71ab1a",
+      "definitions": "93b1c31c7ad45de0aba38f9ed682fe3b31f181a9fc360ebce7139181e6ae9dab",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     },
     "WP72": {
-      "definitions": "7f7df07aeb79ef6597d9f9ec8a3811cb5becf12bb147d31d60098347ee0694dc",
+      "definitions": "4034f648247f4c64e7d3752c77b1d19005d1d9b7d4f9dbf277bbe2a8231b569d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     },
     "WP73": {
-      "definitions": "6f66dae59c3acb7f37aa90ab4a33eb0375b899a1874da4dc665e0b878568b485",
+      "definitions": "2410ede37978e7b1fed9f64ca5088ca6fd468c4f2cc1b1e7e0c082aa4f2538b1",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, ",
-        "at": "2026-12-13T14:55:57Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-13T15:07:20Z"
       }
     }
   },
@@ -5519,11 +5519,15 @@
     {
       "task": "Owner, 13 Dec 2026: the forest valley showcase is now built outside Thrum, in /Users/ryannel/Workspace/valley-showcase, by the owner and another agent. Its requirements on Thrum's SDK and capabilities come first; plan them ahead of other unstarted GAME-SDK feature work, but behind the round-one guardrail fixes already planned.\n\nIts first need: a project outside this repository renders its own independently versioned valley. That valley comes from generated, metre-scale height and surface data, a river channel survey and camera marks, all authored and converted on the valley's side. The first proof is an offscreen capture on the Mac from that external project. Next comes hardware Chrome from the same source. A creative edit to the valley must not need a new engine pin, or any change to Thrum or to v1-game.\n\nRequirements as they stand are in tmp/valley-handoff/ and in the valley repository's own requirements log, if it has one. The handoff's first message lists the parts the valley team expects: a cooker, tiles and a river binding. Thrum has terrain, rivers, vegetation, water, clouds and atmosphere inside the engine, but no public path from an outside project to them. GAME-SDK WP4, WP16 and WP17 are the nearest plans.\n\nDecide what public surface the SDK owes this consumer, and which engine modules need work behind it. Plan it as work packages a builder can each finish and prove in one session. Where another engine module owns a part, name that module and the change it needs. Write down any questions for the valley team in tmp/valley-handoff/sdk-questions.md, rather than guessing their formats.\n\nThe failure mode to avoid is designing their content pipeline for them. Thrum owns the public engine boundary. The valley's authoring and conversion are theirs.",
       "at": "2026-12-13T14:55:57Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-13T15:07:20Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T14:55:57Z"
+    "at": "2026-12-13T15:07:20Z"
   },
   "design_history": [
     {
