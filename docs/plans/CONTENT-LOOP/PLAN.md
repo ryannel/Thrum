@@ -6,27 +6,27 @@ without a stall. [Design](DESIGN.md) · [done-when file](DONE.json), which owns 
 
 Work packages run in the order below.
 
+The streaming work below follows both review fixes. Give the valley's first external ground and capture
+delivery (V01–V03) priority in scheduling. There is no SDK build prerequisite. Use the
+[streaming design](DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10) and engine fixtures throughout.
+WP10 stays last because NAVIGATION WP5 and SPLIT-SCREEN need the complete fast route.
+
 Read [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselines),
 [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff) and
 [Exact baselines](../ARCHITECTURE.md#exact-baselines) before starting any work package. Follow the [builder rules](DESIGN.md#builder-rules).
 
 ## Open for the owner
 
-- Assumption: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target.
-- Assumption: leases (WP1) are built now, ahead of the owner's decision on when the sea and cloud port starts; the port decision says to keep the foundation converging on readiness, and no sea or cloud pass is built here.
-- Assumption: "edited meshes" includes meshes the instance field's entities draw, so an edit replaces them live (WP2) instead of asking for a restart. The narrower reading drops WP2's live replacement and keeps only cooked meshes as rows at launch.
-- Assumption: "without a stall" is judged by bounds asserted in the game, the existing tripwires against their load-class history and the game's own frame records, not by a frame-time budget (brief decision 3) and not by panel cadence, which the Mac qualification owns.
-- Assumption: in Chrome, "without a stall" is claimed for products of the size the valley and a twelve-volume cloud library use. The browser client verifies and stages on the page's one thread; WP3 records the size at which a frame is first lost, and a client that works off that thread is built only if the record shows a need.
-- Assumption: gate G5 closes after TAAU (WP3 waits for `APPLE-PRESENTATION:WP3`), so an edit is judged once on the image the exit shows. The other choice closes G5 earlier and leaves the reconstructed look of an edit to `SHOWCASE`.
-- Assumption: G5 closes with CAS garbage collection, layered EAC volumes and parameter files as a product kind still parked, and with any iPhone volume encoding owed; the ledger names each.
-- Assumption: G5 closes with watcher publications as presentation-only previews, which the G5 decision put in force as the reading of C05. A save the cooker can tell is bad keeps the last good content, but an incomplete save that still validates (a changed glTF saved before its buffer) is shown until the save finishes, then replaced by the intended content. Refusing it needs source admission (T1), which also brings build provenance and is not built here.
-- Assumption: when the running game cannot take one product of a save (a mesh too large for the entity arena, a volume the device cannot hold), nothing from that save or a later one appears until it is fixed, and the reason is named. The other choice shows the rest of the save and holds back only that product.
-- Assumption: `thrum-cook cook` exits nonzero when any asset fails, with no flag to allow failures. A script that means to go on after a failed asset says so at its call.
-- Assumption: an edit that needs more room in the entity mesh arena than the scene reserved (twice its starting geometry plus 16 MiB a buffer, or the capacity the game declared) is refused with the reason named, like any mesh too large for the arena, until the game restarts or declares more. The other choice grows the arena while the game runs, which moves every reader of it in one frame and is not planned.
+- Assumption: Aim for about two seconds per fast test run alone on a quiet Mac.
+- Assumption: Judge stalls by in-game bounds, historical tripwires and frame records. Chrome coverage extends to valley assets and a twelve-volume cloud library.
+- Assumption: Watcher publications remain presentation-only previews. A valid intermediate save may appear before the full edit arrives.
+- Assumption: If one product exceeds runtime capacity, hold the entire publication and subsequent saves until the fault is fixed.
+- Assumption: `thrum-cook cook` exits nonzero on any failed asset. Callers decide whether to continue.
+- Assumption: An oversized mesh edit requires a restart or a larger declared reservation.
 
-## WP1 A second engine module reads cooked volumes and textures in its own passes and follows edits to them, on Mac and in Chrome: done
+## WP1 A second engine module reads cooked volumes and textures in its own passes and follows edits to them, on Mac and in Chrome
 
-[review](../../../.orchestrate/evidence/CONTENT-LOOP/WP1-review.md)
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP1-review.md)
 
 ## WP4 A saved source is always cooked and published, even when macOS reports the save late or never, so the full check stops failing on a busy Mac
 
@@ -42,40 +42,27 @@ Read [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselin
 
 ## WP5 Small cooked publications prove supersession and safe reuse
 
-Use the [fixture design](DESIGN.md#cooked-publication-regressions-wp5) for the cases in the
-[workspace case list and baseline times](LOG.md#m5-workspace-timing-baseline).
-
-Record each case’s disposition, any replacement coverage and its before-and-after time in the workspace
-check’s default Nextest build on the Mac, excluding compilation. Measure the fast cases alone and in a
-focused batch under normal builder load. The batch passes the existing ten-second limit on its first run.
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP5-review.md)
 
 ## WP6 A running game can say exactly which cooked content it is drawing, so two stores at the same generation cannot be mistaken for each other
 
-Read [the drawn publication's identity](DESIGN.md#the-drawn-publications-identity-wp6). The change is to
-`thrum-asset-gpu` alone. `SHOWCASE` WP7 waits for it and connects the game's reports to it on its own branch,
-`build/showcase`, so leave the game's reports and the launcher as they are.
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP6-review.md)
 
 ## WP7 Discarded frames leave a partially uploaded edit unchanged
 
-Repair the existing fast GPU guard on the mapped-store path. The [discard comparison](DESIGN.md#discarding-a-frame-during-a-cooked-upload-wp7)
-describes when the two hosts can start comparing submitted frames. Use the same byte budget for both
-and retain the control host that advances without rendering.
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP7-review.md)
 
 ## WP8 The four cooked test roots are removed on return or panic
 
-Read [test folders left behind](DESIGN.md#test-folders-left-behind-wp8). Convert the four creation sites in the two test files
-to the existing scratch guard. This can land on its own. [TEST-SUPPORT WP8](../TEST-SUPPORT/DONE.json)
-then extends those sites to cover runner termination. Its item WP8.1 checks cleanup while a second case is live.
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP8-review.md)
 
 ## WP9 A cooked entity row draws its authored base colour with its geometry
 
-Deliver the [row base-colour binding](DESIGN.md#base-colour-on-a-cooked-mesh-row-wp9) for SHOWCASE WP10.
-Use the renderer and residency interfaces named in the [ruling](../ARCHITECTURE.md#row-base-colour).
-Generic fixture content is sufficient to prove the binding before SHOWCASE resumes on its retained branch.
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP9-review.md)
 
 ## WP11 A cooked placement can bind a shared rock detail normal map
 
-Deliver the [placement binding](DESIGN.md#placement-detail-normals-wp11) to COOKED-DRAW WP2 before the forest walk. Racer streaming in WP10 follows the forest.
+[Review](../../../.orchestrate/evidence/CONTENT-LOOP/WP11-review.md)
 
 ## WP12 A cook that fails says so, and a changed cooker never serves an old product
 
@@ -95,6 +82,30 @@ reservation paragraph of `docs/COOKED-MESH-ROWS.md` with the rule. The showcase 
 same `CookedRows` constructors, so keep their signatures unless the design cannot be met with them; if they
 must change, say so in the log for the lead.
 
+## WP14 A cooked world can be loaded in parts across authoring boundaries
+
+Cook a small world twice. Include an obstacle spanning an edge and a shared product. Prove lookup from both sides.
+
+## WP15 Views and movers share bounded requests across turns and cuts
+
+Drive the real scheduler with controlled completions and simulated time. Keep a request and byte ledger for WP18.
+
+## WP16 A walker crosses only on admitted ground and replay keeps the crossing tick
+
+Use the fixed level and character move in the proving ground. Record both admission and closure for NAVIGATION WP5.
+
+## WP17 An edited instance returns with its changed collision after eviction
+
+Use opaque fixture IDs and sparse edits at the engine boundary. Keep public syntax and game save policy with GAME-SDK.
+
+## WP18 Streamed detail switches on submission within the upload budget
+
+Connect mapped and fetched products to scene residency. Exercise a small submitted switch on Metal before the route runs.
+
+## WP19 A walk, reversal and distant view leave the same world on return
+
+Run V09 and V10 on the engine walk. Keep the camera cut separate from the walk away that forces eviction.
+
 ## WP10 Two fast-moving players stream terrain and scenery within one residency budget
 
-This racer package starts after delivery of the forest in SHOWCASE WP17.
+Reuse the walk harness with the track 9 speed fixture and two demands. No split-screen compositor, guided move or showcase delivery is required.

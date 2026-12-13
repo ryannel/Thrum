@@ -678,46 +678,194 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP14",
+      "name": "A cooked world can be loaded in parts across authoring boundaries",
+      "status": "not_started",
+      "quality_bar": "One admitted source yields the same placements and shared edges under either partition.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "Repartition shuffled 20 m cells into regions both smaller and larger than a cell. Compare range queries against the source at a seam, a corner and a straddling solid. Each ID appears once in the union, with the same transform, product and solid binding. Adjacent ground samples match.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^world_stream::partition/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "Duplicate IDs, an absent required product and incompatible boundary revisions each refuse the candidate with a diagnostic and preserve the admitted root.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' crates/thrum-cook/tests/it.rs && cargo nextest run --locked --offline -p thrum-cook --test it -E 'test(/^world_stream::invalid_region/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP15",
+      "name": "Views and movers share bounded requests across turns and cuts",
+      "status": "not_started",
+      "quality_bar": "Required support wins under pressure. Superseded work cannot replace a live generation.",
+      "items": [
+        {
+          "id": "WP15.1",
+          "statement": "With overlapping and disjoint demand, the same product is fetched once while shared. Reversal, hint withdrawal, a camera cut and respawn cancel only unneeded work. A late completion after re-request cannot publish or leak a reservation. Turning away preserves mover demand.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^world_stream::demand/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP15.2",
+          "statement": "Under a cap smaller than the world, a new required request displaces optional work. Pinned overflow blocks admission. Check pending and retired counts, evictions, resident and in-flight bytes against a hand-counted trace through release and drain.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^world_stream::pressure/)' --no-tests=fail",
+          "ask": "Which index and retained buffers limit the steady tick to nearby candidates and changed requests when the distant world grows?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP16",
+      "name": "A walker crosses only on admitted ground and replay keeps the crossing tick",
+      "status": "not_started",
+      "quality_bar": "C05 holds through a late load, closure and rewind.",
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "Turn the camera away and walk into a solid. Delay the next ground and then the next obstacle separately. The walker stays supported on the closed side until both are ready, then meets the obstacle. Closure prevents new entry while a swept body still queries the old floor. Release permits eviction.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^world_stream::walk_support/)' --no-tests=fail",
+          "ask": "Where does production W2 close entry and keep the last support lease through the final sweep independently of view residency?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.2",
+          "statement": "Rewind before a forced wait with a warm cache. Replaying identical inputs matches each held and committed pose, admission and closing ticks, region pieces and collision generations through crossing and retirement.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^world_stream::replay_admission/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "depends_on": [
+        "SIM-3D:WP4"
+      ]
+    },
+    {
+      "id": "WP17",
+      "name": "An edited instance returns with its changed collision after eviction",
+      "status": "not_started",
+      "quality_bar": "A sparse change survives loss of all resident copies without a second world submission.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "Move one of two instances of the same mesh, evict its region and resident representations, then reload from base plus the single retained edit. Query misses at the old pose and hits at the new on the first open tick. Placement agrees, the sibling is unchanged and the input trace has one base registration and one edit.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^world_stream::restore/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP17.2",
+          "statement": "A newer edit during preparation supersedes the stale result. A wrong base revision, unknown ID and invalid transform each fail with a typed error and leave placements, collision and the retained edit unchanged.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^world_stream::reject_delta/)' --no-tests=fail",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP18",
+      "name": "Streamed detail switches on submission within the upload budget",
+      "status": "not_started",
+      "quality_bar": "A coarse cover or the last usable detail remains available through discard and retirement.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "On CPU, exercise production submission accounting. Drive mapped and fetched input through the same multi-frame upload, discard the last copy, retry and retire. Both keep the old selection until submission, charge only committed copies to the submitted total and release the old allocation only after completion. Check the per-frame cap and peak overlap.",
+          "target": "mac-metal",
+          "check": "rg -q 'mod world_stream;' crates/thrum-asset-gpu/tests/it.rs && cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E 'test(/^world_stream::detail_switch/)' --no-tests=fail",
+          "ask": "Trace the submitted Metal test from the discarded copy to the first changed pixels. Which production submission and completion events govern visibility and reuse?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP19",
+      "name": "A walk, reversal and distant view leave the same world on return",
+      "status": "not_started",
+      "quality_bar": "Use the V1 valley for terrain and scenery continuity and the same fixture fully resident at matched poses for seams and landmark identity.",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "Cross the 20 m and engine seams, reverse, hint and visit the overlook, return, turn away, cut the camera separately and force a slow load. Walk out to eviction and back. The edited landmark alone moves and its solid matches on return. Verify the cold and warm records against the design\u2019s per-target ledger and declared caps. The verifier accepts a complete trace and rejects missing eviction, excess upload and a crossing before admission.",
+          "target": "mac-metal",
+          "inspect": "Run the route on this target with --run-and-verify and require passing live cold and warm records. Compare T2 fixed views and realtime motion with the resident control. 1. Does the walk read as continuous ground and scenery in both directions? 2. Are both seams closed through reversal and detail overlap? 3. After the distant view and cut, is the landmark single and grounded at the edited pose? 4. Does the delayed crossing hold and resume without sinking or passing through the obstacle?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "test -f scripts/check_world_stream.py && python3 scripts/check_world_stream.py --route walk --target mac-metal --test-verifier"
+        },
+        {
+          "id": "WP19.2",
+          "statement": "Cross the 20 m and engine seams, reverse, hint and visit the overlook, return, turn away, cut the camera separately and force a slow load. Walk out to eviction and back. The edited landmark alone moves and its solid matches on return. Verify the cold and warm records against the design\u2019s per-target ledger and declared caps. The verifier accepts a complete trace and rejects missing eviction, excess upload and a crossing before admission.",
+          "target": "chrome-webgpu",
+          "inspect": "Run the route on this target with --run-and-verify and require passing live cold and warm records. Compare T2 fixed views and realtime motion with the resident control. 1. Does the walk read as continuous ground and scenery in both directions? 2. Are both seams closed through reversal and detail overlap? 3. After the distant view and cut, is the landmark single and grounded at the edited pose? 4. Does the delayed crossing hold and resume without sinking or passing through the obstacle?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "check": "test -f scripts/check_world_stream.py && python3 scripts/check_world_stream.py --route walk --target chrome-webgpu --test-verifier"
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "Two fast-moving players stream terrain and scenery within one residency budget",
       "status": "not_started",
-      "depends_on": [
-        "SHOWCASE:WP8",
-        "SIM-3D:WP3",
-        "SHOWCASE:WP17"
-      ],
-      "quality_bar": "The V1 valley sets the ground and scenery quality. Successive bends remain continuous at the fixture\u2019s authored maximum speed on both targets.",
+      "quality_bar": "Use the V1 valley for terrain and scenery continuity and the same fixture fully resident at matched poses for seams and landmark identity.",
       "items": [
         {
           "id": "WP10.1",
-          "statement": "On a route larger than the residency cap, overlapping regions share products and separated movers retain support. After reversal and respawn, a late old generation leaves the active generation intact. On a warm lap with one camera, the off-camera rival's approach requests the next region's absent fixed collision before entry. With an on-time fetch it crosses on the first tick its input carries it past the boundary. The region stays outside camera demand and a fixed collision query beneath the rival's committed position on that tick hits its ground. Resident and in-flight bytes and per-frame uploads stay within the declared budgets. With one required fetch delayed, the live mover waits at the closed boundary until the collision is admitted and then crosses. Replaying the same inputs from before the wait with that collision already cached yields the same opening tick and identical committed mover state on every tick from the first held tick through the crossing.",
+          "statement": "On a warm lap with one camera a rival approaches an absent region outside camera demand. Its own request arrives on time. On the first eligible crossing tick a fixed query beneath its committed pose hits the new floor. Delay that fetch and replay from before the wait with cached collision. Opening tick and every committed state through crossing match.",
           "target": "mac-metal",
-          "check": "rg -q 'mod route_residency;' crates/thrum-asset-gpu/tests/it.rs && for scenario in shared_residency off_camera_rival replay_admission; do cargo nextest run --locked --offline -p thrum-asset-gpu --test it -E \"test(/^route_residency::${scenario}/)\" --no-tests=fail || exit 1; done",
-          "ask": "Trace one cold request through the C05 world activation boundary and retirement while its last submitted view and a moving collider still reference it. Who owns each lease?",
+          "check": "rg -q 'mod world_stream;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^world_stream::off_camera_rival/)' --no-tests=fail",
           "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
+          "evidence": ""
         },
         {
           "id": "WP10.2",
-          "statement": "Run a cold lap at 100 m/s, repeated boost laps at 200 m/s and two separated observers through the same cooked region boundaries. Record speed, budgets, GPU/CPU peaks, fetch delay, upload bytes and frame-time tails. Delay one required fetch on a separate run.",
+          "statement": "At 60 ticks/s run 100 m/s cruise and repeated 200 m/s boost laps, separate and reunite two movers, reverse and respawn with a late old generation, then delay a required fetch separately. Both retain support and only the delayed entry waits. Verify the cold and warm records against the design\u2019s per-target ledger and declared caps. The verifier accepts a complete trace and rejects missing eviction, excess upload and a crossing before admission.",
           "target": "mac-metal",
-          "inspect": "Inspect T2 fixed boundary views and realtime motion. 1. Does the route read as continuous terrain in both directions with scenery ready at normal and maximum speed? 2. At separation and reunion do both observers keep their ground without cracks or disappearing landmarks? 3. Under the forced miss does entry wait safely and resume on matching visible and solid ground?",
+          "inspect": "Run the route on this target with --run-and-verify and require passing live cold and warm records. Inspect T2 boundary views and realtime sequences for each observer. 1. Does the route read as continuous terrain and scenery at cruise and boost? 2. Do both keep ground and landmarks without cracks through separation, reversal and reunion? 3. Does the delayed crossing resume on matching visible and solid ground?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "check": "test -f scripts/check_world_stream.py && python3 scripts/check_world_stream.py --route race --target mac-metal --test-verifier"
         },
         {
           "id": "WP10.3",
-          "statement": "Run a cold lap at 100 m/s, repeated boost laps at 200 m/s and two separated observers through the same cooked region boundaries. Record speed, budgets, GPU/CPU peaks, fetch delay, upload bytes and frame-time tails. Delay one required fetch on a separate run.",
+          "statement": "At 60 ticks/s run 100 m/s cruise and repeated 200 m/s boost laps, separate and reunite two movers, reverse and respawn with a late old generation, then delay a required fetch separately. Both retain support and only the delayed entry waits. Verify the cold and warm records against the design\u2019s per-target ledger and declared caps. The verifier accepts a complete trace and rejects missing eviction, excess upload and a crossing before admission.",
           "target": "chrome-webgpu",
-          "inspect": "Inspect T2 fixed boundary views and realtime motion. 1. Does the route read as continuous terrain in both directions with scenery ready at normal and maximum speed? 2. At separation and reunion do both observers keep their ground without cracks or disappearing landmarks? 3. Under the forced miss does entry wait safely and resume on matching visible and solid ground?",
+          "inspect": "Run the route on this target with --run-and-verify and require passing live cold and warm records. Inspect T2 boundary views and realtime sequences for each observer. 1. Does the route read as continuous terrain and scenery at cruise and boost? 2. Do both keep ground and landmarks without cracks through separation, reversal and reunion? 3. Does the delayed crossing resume on matching visible and solid ground?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "check": "test -f scripts/check_world_stream.py && python3 scripts/check_world_stream.py --route race --target chrome-webgpu --test-verifier"
         }
       ],
       "failed_reviews": 0,

@@ -320,3 +320,12 @@
 - 2026-12-13 From the lead, round two of the code review of 12 December: "Plan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work." Planned WP13 after WP12 and ahead of WP10 for R3-1, which stands on main at `a24cb27b9`.
   [The design](DESIGN.md#the-live-arenas-reservation-wp13) holds the rule and why growing the arena live was
   ruled out. No medium finding shares the fix: R3-5, R3-3 and AS2-4 wait for the medium round. One assumption added.
+- 2026-12-13 Owner: “Re-plan WP10 so that it serves that consumer, as well as the racer case it was written for, with dependencies that can run without SHOWCASE. Split it where one builder session couldn't prove it.”
+  “Don't place this ahead of round one's guardrail work packages.” After WP12 and WP13, WP14–WP19 deliver
+  the shared loader and valley V09/V10 walk. WP10 retains the racer proof and downstream dependency ID.
+  The [design](DESIGN.md#follow-up-for-the-owning-planners) names the other modules' work.
+
+- 2026-12-13 Moved completed G5 scheduling notes out of the plan. WP1 provided leases ahead of
+  the sea and cloud passes. WP2 included live edits to entity rows. WP3 judged edits after TAAU.
+  G5 left CAS garbage collection, layered EAC volumes, parameter products and iPhone volume encoding
+  outside its gate. WP5–WP9 and WP11 now link directly to their recorded reviews.

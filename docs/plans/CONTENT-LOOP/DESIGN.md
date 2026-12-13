@@ -415,8 +415,8 @@ the next machine that drops a notice.
 G5 publications are **previews**: the watcher cooks working files, not an admitted source revision. Three
 promises hold for every publication and one does not. The items claim only the first three.
 
-**Held: presentation only.** Nothing in simulation, collision, navigation or region activation reads a cooked
-product, so no publication can activate a gameplay product. This is the reading of C05's "Filesystem watcher
+**Held: presentation only.** Nothing in simulation, collision, navigation or region activation reads a G5 preview
+product. Streamed gameplay uses a separately admitted immutable root. This is the reading of C05's "Filesystem watcher
 events cannot activate a partly written external change set" that
 [the G5 decision](../../design/decisions/G5-CONTENT-ADDRESSED-LOOP.md#contract-questions-recorded-reversible-option-taken)
 put in force, and it stays in force.
@@ -455,6 +455,10 @@ must never show two. "Without a stall" is judged three ways, none of them a
 budget: deterministic bounds asserted in the game (copy bytes per frame, staging peak); the existing tripwires
 against their load-class history; and the game's own frame records, edit windows beside steady windows of the
 same run. Panel cadence stays with `PLATFORM-RUNTIME-MAC`.
+
+Chrome's edit proof covers valley assets and a twelve-volume cloud library. Verification and staging
+share the page thread. Record the first product size that costs a frame to determine whether the
+client needs to move work off that thread.
 
 ### Check that it can work
 
@@ -735,37 +739,116 @@ owns cleanup on that exit for the same four roots. It builds on these conversion
 
 ## Terrain and scenery along a fast route (WP10)
 
-This racer work follows the forest delivery in SHOWCASE WP17.
+The first consumer walks across a 20 m authoring boundary, doubles back, looks out across the
+valley and returns. Looking away leaves a solid in the way. After leaving far enough to evict the
+region, the walker finds an edited landmark and its collision where they left it. The same mechanism
+supports two racers travelling apart. This revision starts from the existing racer plan, the valley's
+13 December V09 and V10 follow-up and [C05](../../design/CONTRACTS.md#c05-assets-streaming-and-retirement--f4-with-w2-v1-and-p7).
+Use small engine-owned worlds in the proving ground, preserving the frozen exit content.
 
-The exit's layout is a fixed set of placements. The staged upload ring in `thrum-asset-gpu/src/staging.rs`
-already caps copy bytes per frame and retires submitted work. Racing needs spatial selection and eviction above
-it. Cook a route's terrain and placements in regions indexed along travel, with a coarse visible fallback,
-shared edges and manifest bindings to fixed collision from the same source. The game declares maximum speed and
-the memory and upload budgets. Request terrain and scenery for both players' current and approaching views,
-and fixed collision for each simulated mover's current and approaching regions. Deduplicate by product. Lead distance covers
-speed times the measured fetch, preparation and upload delay plus braking or controlled entry distance. A
-turn, reversal or respawn reprioritises demand. Retain the previous usable detail until the replacement is ready.
+### World index and demand (WP14 and WP15)
 
-Under C05 the loader owns product availability and leases. WP10 delivers the W2 region activation step over that
-loader. It admits required collision before traversal at a tick boundary, pins swept support and closes entry
-before retirement. If the required set cannot arrive in time or fit, report a loading boundary and hold entry.
-Optional scenery can fall back independently. One player's progress must never evict the other's floor.
-On a warm lap with one camera, place a rival a bend ahead, approaching a region outside camera demand whose
-fixed collision is absent. Its approach requests that collision before entry. With an on-time fetch the rival
-crosses on the first tick its motion takes it past the boundary. A fixed collision query beneath its committed
-position on that tick must hit the new region's ground while camera demand stays elsewhere and the declared
-budgets hold.
+A course index alone fails on a sideways approach or a distant view. At cook time index bounds in
+world space, with region size chosen for locality and working set. Map each source cell to the regions
+it intersects and each region to its contributing patches and persistent instance IDs. Retain one
+canonical record per ID with references across overlaps. Half-open ownership resolves exact edges.
+Include the full extent of straddling solids in lookup. For example, with 32 m regions from zero,
+[20,40) contributes to two regions and [0,32) draws from two cells. Test both directions across
+20 and 32 m and a corner. Repartitioning leaves identity independent of coordinates, order and LOD.
+Bind shared edges, halo dependencies, coarse cover, detail and fixed collision to the admitted
+manifest and source correspondence under C05. Validate before replacing the index.
 
-Record the tick at which W2 admits the region and its collision generation on the game timeline. Replay applies
-that admission before movement on the recorded tick. To prove it, delay one required collision fetch while the
-mover tries to cross. Record the held ticks and the first tick of admitted movement. Rewind to before the wait
-and replay the same inputs with the matching collision already cached. Compare the opening tick and the
-mover's committed state at each tick from the first held tick through the crossing.
+The game supplies speed limits, CPU and GPU caps, in-flight and upload budgets, current and approaching
+views and mover sweeps. It may add a replaceable distant view (pose and extent) for optional prefetch
+and withdraw it on return. A cut replaces actual view demand immediately and starts with coarse cover
+where detail is unavailable. Neither operation moves the body. A respawn changes mover demand too,
+holding the old safe state until the destination admits entry.
 
-Exercise a route larger than the residency cap at the shared fixture’s 100 m/s cruise and 200 m/s boost,
-with a cold start, split demand, a slow fetch and repeated laps. Record per-frame upload bytes, peak CPU/GPU
-residency including retiring products, visible transitions and frame-time tails on Mac and Chrome. [Consumer and
-gate](../ARCHITECTURE.md#track-9-the-engine-for-the-racer).
+The engine queries the index per changed view and mover, unions demand by product and retains reasons
+for each lease. Required support takes priority over optional detail and speculative hints. Lead covers
+maximum speed times measured fetch, preparation and upload delay plus stopping or controlled entry
+distance. At 200 m/s each extra 50 ms costs 10 m of lead. If latency outruns the estimate, close entry.
+Recompute on turns and reversals. The engine drops queued work on the last withdrawal, cancels running
+work where possible and drains unavoidable completions against their original reservations. Check root,
+request epoch and edit revision before publishing even on a return to the same location.
+
+Reuse candidate and queue storage. Per tick visit intersecting ranges and changed leases, per frame
+transfer changed bytes only. Charge the index and sparse edits, resident products once per allocation,
+in-flight staging, overlapping replacements and retiring allocations until released. Reserve before
+dispatch. Reclaim unpinned optional detail first, in least recent use order. Defer optional demand or
+report blocked loading for required demand that still cannot fit. Bound outstanding jobs as well as
+bytes. Measure candidates visited, queue high water and bytes copied as distant content grows.
+
+### Entry, edits and retirement (WP16 and WP17)
+
+F4 supplies validated bytes and leases. CONTENT-LOOP delivers W2 activation over those leases. Stage
+the base plus latest game save overlay and required representations off-world. Check generation, hashes,
+boundary compatibility and capacity together. Commit before movement, opening entry last. Missing
+ground **or** a missing obstacle keeps the crossing closed. Hold at the last supported position and
+report the reason without waiting on I/O in the tick. Close new entry first on retirement. Preserve
+support through contacts, sweeps, joints and any committed traversal until each releases its pin.
+Record region pieces, edit and collision generations, admissions and closures as ticked world state.
+Rewind restores them. Replay stages matching products and applies the recorded decisions before
+movement even when bytes arrive early. If late, wait outside simulation before advancing that tick.
+
+The game owns persistent IDs and durable changes. Keep a sparse overlay scoped to the admitted world
+and keyed by ID outside evictable products. Index edits by affected bounds including old and new
+coverage. A transform change invalidates both placements and fixed pieces. Prepare replacements from
+one version, suppress the base at the old location, switch affected regions together and publish the
+same version to presentation. Never expose a partial edit. On reload resolve only affected IDs against
+the base, including edits received while absent. Test a move across a region edge with identical mesh
+siblings and a delayed stale build. The engine fixture supplies only the initial base and changed ID,
+transform and revision. No game-specific save format enters the loader.
+
+### Submitted scenery (WP18)
+
+Use the existing staged upload ring and scene publication barrier for mapped and fetched products.
+Retain usable detail or coarse coverage until its replacement is complete. A discard leaves selection
+unchanged. Switch on submission and hold old resources until GPU completion. Keep this visual switch
+independent of traversal. Extend an existing small Metal submission proof for discard, retry and pixels.
+Exercise accounting on CPU and keep production progress independent of GPU readback.
+
+### Walk and fast route records (WP19 and WP10)
+
+Run the same input timeline twice per target, once with an empty product cache and again retaining
+verified product bytes but resetting scene residency, starting edits and simulation. Record actual
+misses and hits. Use a world larger than the cap. Require observed eviction and re-fetch or reuse on
+return. Keep the resident reference separate from measured runs. Replay the recorded admissions for
+state comparison, and measure live cold and warm waits separately so replay does not mask stalls.
+
+WP19 supplies scripts/check_world_stream.py. The CPU item check exercises the verifier with valid and
+corrupted records for the named route and target. For inspection replace --test-verifier with
+--run-and-verify under the target lock. This drives the real device and verifies its fresh records. WP10 extends it at 60 ticks/s with
+100 m/s cruise and repeated 200 m/s boost, one off-camera rival and overlapping then separated
+observers. Use independent view samples under simultaneous demand. SPLIT-SCREEN owns final composition.
+For each route run a separate forced delay and compare the first eligible crossing to the on-time run.
+
+On Mac Metal and hardware Chrome WebGPU save the target, recipe, root, inputs, speeds, caps and cache
+state with T2 checkpoints and realtime sequences. Record per tick or submitted frame as applicable:
+
+- pending counts and bytes by stage, completions, cancellations, cache hits and misses, fetch latency,
+  evicted IDs and bytes, and the reason and duration in ticks for each blocked crossing
+- CPU and GPU resident and peak bytes including staging and retirement, committed upload bytes per frame,
+  visible IDs and old/new detail overlap counts, bytes and duration
+- frame intervals, p95, p99 and worst frame, with stalls over the target refresh interval located on
+  the request timeline. Distinguish frame stalls from held movement. Mark unavailable GPU timings.
+
+Reconcile the records against request, allocation, submission and release events. Fail missing samples,
+wrong target or cache state, cap overruns, stale publication, unaccounted work after drain, unsupported
+crossings or a missing forced wait. Include a witnessed transition and eviction. Timing tails are
+observations under decision 3. Preserve the captures and records in module evidence.
+
+### Follow-up for the owning planners
+
+- GAME-SDK owns public persistent IDs, sparse versioned edits, budget settings, view hints, cuts and
+  reporting. Try a walk/edit/reload client and a two-mover client before fixing the public spelling.
+- VEGETATION must preserve one tree's ID, form, wind phase, shadow and ground contact across near/far
+  changes and return after eviction. Check both directions in motion. The generic landmark proves
+  residency only.
+- SIM-3D owns fixed representations and their replacement from changed instances, including support
+  through closure. Use existing fixed queries and character motion here. NAVIGATION WP5 follows
+  admission, changed pieces and closing ticks, invalidates affected tiles and stale paths and never
+  drives loading. Keep its existing WP10 dependency.
 
 ## A failed cook fails, and a cached product is keyed by what made it (WP12)
 

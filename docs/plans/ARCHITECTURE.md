@@ -1,5 +1,11 @@
 # Thrum module list
 
+**CONTENT-LOOP scheduling update, 13 December 2026.** This supersedes the SHOWCASE prerequisites
+for streaming in row 12 and track 9. After WP12 and WP13, [WP14–WP19](CONTENT-LOOP/PLAN.md)
+deliver world streaming for the external valley walk, then WP10 proves the two-player route.
+Only WP16 needs another module, SIM-3D WP4 for character movement. NAVIGATION and SPLIT-SCREEN
+still consume WP10. Their own schedules are unchanged.
+
 | # | Module | What it's for | Needs |
 |---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss | |
