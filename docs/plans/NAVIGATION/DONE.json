@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -771,7 +771,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/keys.md",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -801,7 +801,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/keys.md",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -831,7 +831,7 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/keys.md",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -861,7 +861,7 @@
           ],
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/keys.md",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
