@@ -401,6 +401,25 @@ fn restored_crossings_must_name_a_segment_and_a_corridor_transition() {
     assert_eq!(word(index) as usize, crossing.corner - 1);
     assert_eq!(word(entry) as usize, crossing.entry);
     assert_eq!(word(passed), 0);
+    // The encoded stop immediately precedes the segment index. Keep the
+    // indices valid and move only the stop, along and across the segment.
+    let stop = crossing.stop;
+    for (axis, original, bad) in [
+        (0, stop.x, west.x - n(1)),
+        (0, stop.x, east.x + n(1)),
+        (0, stop.x, n(80)),
+        (1, stop.y, stop.y + ratio(1, 4)),
+        (2, stop.z, stop.z - ratio(1, 4)),
+    ] {
+        let offset = index - 12 + axis * 4;
+        assert_eq!(word(offset), original.to_bits());
+        let mut damaged = bytes.clone();
+        damaged[offset..offset + 4].copy_from_slice(&bad.to_bits().to_le_bytes());
+        assert!(
+            matches!(decode(&damaged), Err(StateDecodeError::Invalid)),
+            "axis {axis}, value {bad:?}"
+        );
+    }
     for (offset, bound) in [
         (index, path.corners.len() - 1),
         (entry, path.corridor.len()),
@@ -514,4 +533,74 @@ fn held_generations_must_cover_exactly_the_corridor_tiles() {
     assert_eq!(pass(&mut mesh), [CORNER]);
     assert_eq!(pass(&mut mesh), []);
     assert!(matches!(mesh.next_step(CORNER), Some(Next::Corner { .. })));
+}
+
+#[test]
+fn two_gates_on_one_stretch_survive_restore() {
+    let level = gate_rooms(true, false);
+    let mut gates = room_gates();
+    let mut second = gates[0];
+    second.id = 9;
+    second.center.x = ratio(53, 2);
+    second.size.z = n(10);
+    gates.push(second);
+    let nav = nav(&level, &gates);
+    let (west, mut east) = across(n(6));
+    east.z = east.z + ratio(1, 3);
+    let mut mesh = NavMesh::build_whole(nav, walker(), &mut TileBuilder::default());
+    let filter = NavFilter::new().opens_gates(n(1));
+    for id in [DOOR, second.id] {
+        mesh.set_gate_open(id, false);
+    }
+    let path = mesh.long_path_filtered(west, east, 4096, &filter).unwrap();
+    assert_eq!(path.crossings.len(), 2);
+    assert_eq!(path.corners.len(), 4);
+    mesh.set_route(
+        GATE,
+        RouteRequest::to(east, ratio(1, 4)).with_filter(filter),
+    );
+    let pass = |mesh: &mut NavMesh, foot| {
+        mesh.route_pass(&|_| Some(foot), 10_000, |jobs, run| {
+            jobs.iter_mut().for_each(run);
+        });
+        mesh.next_step(GATE)
+    };
+    assert_eq!(pass(&mut mesh, west), Some(Next::Searching));
+    for crossing in &path.crossings {
+        let bytes = encoded(mesh.state());
+        // Both components are in bounds, but they name different fractions
+        // of the diagonal stretch. Change only the stored z coordinate.
+        let stop = crossing.stop;
+        assert!(stop.z > west.z && stop.z < east.z);
+        let mut field = StateBytes::new(BUDGET);
+        field.record(|d| [stop.x, stop.y, stop.z].encode(d));
+        let field = field.into_bytes().unwrap();
+        let start = bytes.windows(field.len()).position(|w| w == field).unwrap();
+        let mut damaged = bytes.clone();
+        let end = start + field.len();
+        damaged[end - 4..end].copy_from_slice(&west.z.to_bits().to_le_bytes());
+        assert!(matches!(decode(&damaged), Err(StateDecodeError::Invalid)));
+        let state = decode(&bytes).unwrap();
+        assert_eq!(encoded(&state), bytes);
+        mesh.restore(&state);
+        mesh.ready(nav, &NoStore, |jobs, build| jobs.iter_mut().for_each(build));
+        for _ in 0..3 {
+            assert_eq!(
+                pass(&mut mesh, crossing.stop),
+                Some(Next::Gate {
+                    gate: crossing.gate,
+                    stop: crossing.stop
+                })
+            );
+        }
+        mesh.set_gate_open(crossing.gate, true);
+        assert!(matches!(
+            pass(&mut mesh, crossing.stop),
+            Some(Next::Corner { .. })
+        ));
+    }
+    assert!(matches!(
+        mesh.next_step(GATE),
+        Some(Next::Corner { last: true, .. })
+    ));
 }

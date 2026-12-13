@@ -204,6 +204,22 @@ fn a_goal_off_the_mesh_is_walked_to_its_nearest_reachable_point_and_rests_there(
             .expect("a long path");
         assert_eq!(long.outcome, PathOutcome::NoWay, "{what}");
         assert_eq!(long.corners.last().copied(), Some(nearest), "{what}");
+        if goal == rest_room_goal() {
+            // Prove the west and south approaches independently with
+            // complete paths. Either side may win a tie.
+            for point in [
+                v(ratio(59, 2), nearest.y, goal.z),
+                v(goal.x, nearest.y, ratio(43, 2)),
+            ] {
+                let approach = world.mesh.path(rest_start(), point, UNREACHED).unwrap();
+                assert_eq!(approach.outcome, PathOutcome::Complete);
+                assert_eq!(approach.corners.last(), Some(&point));
+                assert!(
+                    flat(nearest, goal) <= flat(point, goal),
+                    "{nearest:?} loses to {point:?}"
+                );
+            }
+        }
         world.quiet(QUIET, Next::NoWay { nearest }, what);
     }
 }

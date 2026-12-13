@@ -1011,6 +1011,34 @@ impl StateEncode for Held {
     }
 }
 
+// Removing inserted stops leaves the original stretch. Each coordinate
+// must allow the same interpolation fraction on that stretch. Allow for
+// binary32 rounding in subtraction, scaling and addition, including stops
+// interpolated from an earlier stop on the same stretch.
+fn on_stretch(a: Vector3, b: Vector3, stop: Vector3) -> bool {
+    let (mut low, mut high) = (Number::ZERO, Number::ONE);
+    for (start, end, value) in [(a.x, b.x, stop.x), (a.y, b.y, stop.y), (a.z, b.z, stop.z)] {
+        let scale = start.abs().max(end.abs()).max(Number::ONE);
+        let slack = scale * Number::literal(8.0 * f32::EPSILON);
+        let delta = end - start;
+        let offset = value - start;
+        if !delta.is_finite() || !offset.is_finite() {
+            return false;
+        }
+        if delta == Number::ZERO {
+            if offset.abs() > slack {
+                return false;
+            }
+        } else {
+            let left = (offset - slack) / delta;
+            let right = (offset + slack) / delta;
+            low = low.max(left.min(right));
+            high = high.min(left.max(right));
+        }
+    }
+    low <= high
+}
+
 impl StateDecode for Held {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
         let goal = decode_vector(reader)?;
@@ -1069,7 +1097,9 @@ impl StateDecode for Held {
             };
             // Each crossing enters a new corridor polygon. Several can lie
             // on one stretch, whose end is always after the start corner.
-            if !(1..corners.len()).contains(&(crossing.index as usize))
+            let end = crossing.index as usize;
+            if !(1..corners.len()).contains(&end)
+                || !on_stretch(corners[end - 1], corners[end], crossing.stop)
                 || !(1..corridor.len()).contains(&(crossing.entry as usize))
                 || crossings
                     .last()

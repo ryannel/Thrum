@@ -499,10 +499,10 @@ impl NavMesh {
         if beyond {
             outcome = PathOutcome::Incomplete;
         }
-        if goal_poly.is_none() {
-            // End on the polygon whose own closest point to the goal is
-            // nearest: the built frontier for a goal beyond the built tiles,
-            // and the reachable point nearest a goal off the mesh.
+        if goal_poly.is_none() || outcome == PathOutcome::NoWay {
+            // A portal midpoint ranks progress during a bounded search.
+            // When the goal is unreachable, even on another mesh island,
+            // compare the actual ground reachable on every explored polygon.
             let mut nearest: Option<(Number, usize)> = None;
             for (index, node) in nodes.iter().enumerate() {
                 let points = self.polygon(node.poly).unwrap_or_default();
