@@ -506,7 +506,7 @@
     {
       "id": "WP12",
       "name": "A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As careful as a rate limiter guarding a shared service: every path that can spend from the budget is counted, a failure is reported once with its cause, and nothing retries.",
       "items": [
         {
