@@ -342,3 +342,8 @@
   After VEGETATION WP6, WP21 supplies wind for WP7 and WP22 supplies signed tangents and normals for WP8.
 - 2026-12-13 “Check that WP12's items cover a partial publish, with a machine-readable result that tells full success from a partial publish, because the valley's SDK automation will read it.”
   WP12.1 covers the exit and good product. Added only WP12.3 for the missing structured result.
+
+- 2026-12-13 WP12.3 added version 1 of the one-shot JSON result and documented success and
+  partial examples in the cooker README. All three [Mac checks](../../../.orchestrate/evidence/CONTENT-LOOP/WP12/all-items.json)
+  passed. The CLI test reopened the store after success, unchanged success, partial publication
+  and repeated failure, checking the edit and the broken texture's last good product.

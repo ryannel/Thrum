@@ -626,8 +626,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cook_exit/)'",
           "ask": "Read each caller of `thrum-cook cook` under `scripts/`: can any of them record a proof, or draw from a reused store, after a cook that reported a failed asset?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/WP12.1.md",
           "verdict": "",
           "review": ""
         },
@@ -637,8 +637,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cooker_identity/)'",
           "ask": "Is any part of the key still a hand-typed copy of a version the lockfile also states? Pick two product kinds: would a change to what the cooker writes for each fail its golden test until that kind's version and pin move together? Does each golden test take about a second or less, on the smallest fixture that shows its kind?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/WP12.2.md",
           "verdict": "",
           "review": ""
         },
@@ -647,8 +647,8 @@
           "statement": "An SDK caller parses one documented versioned JSON result from thrum-cook cook --json. Test the real command against a fresh successful cook, unchanged success, a good edit alongside a broken asset, and the same broken input again with no publication. Check success, success, partial and failed respectively, exit zero only for success, failure names and reasons, and the new generation and manifest hash against the reopened store or null when unchanged. The partial manifest contains the edit and retains the broken asset\u2019s last good product. A profile refusal alone stays successful and is reported separately.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cook_json_result/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/WP12.3.md",
           "verdict": "",
           "review": ""
         }
