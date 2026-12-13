@@ -5101,12 +5101,12 @@
       }
     },
     "WP56": {
-      "definitions": "fed7ed2aa809082eb735125384dc8a460a9250e54d04af68439aad87cab66241",
+      "definitions": "094fed48c3b9d3a09b74c0a1f4368a2e82c06d8e2b5640c401576fc88474c59a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:35:33Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
+        "at": "2026-12-13T12:01:01Z"
       }
     }
   },
@@ -5355,11 +5355,15 @@
     {
       "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
       "at": "2026-12-13T11:35:33Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-13T12:01:01Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T11:35:33Z"
+    "at": "2026-12-13T12:01:01Z"
   },
   "design_history": [
     {
