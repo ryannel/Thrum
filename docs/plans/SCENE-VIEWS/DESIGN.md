@@ -258,6 +258,25 @@ The forward shader is shared text. What it reads splits by whether the quantity 
   geometry drew and 0 elsewhere, in alpha, and uncovered colour is zero. Depth is the standard reversed depth
   of the view's projection, so the view's inverse matrix turns a texel back into a world point.
 
+#### Sun layers at upload
+
+WP5 lets a contribution choose one pose before it supplies `shadow_bounds`. A receiver extrusion admits
+off-camera casters but cannot say which map they reach or how many texels they cover. Give the main view
+its current layers alongside `sun_casters` at ordinary upload, even with no secondary slots. After requests,
+`encode_secondary_upload` sees those same main layers and the layers of each active slot. An idle slot adds
+nothing. Zero local cascades still permits the shared height map. With Sun maps disabled there are no layers.
+
+Use the renderer's own lateral fit for both upload and drawing. Expose conservative world-bounds overlap
+against the four lateral planes and metres per texel at the actual viewport. Include the guard, snapping and
+each active outline sample's shift. Key each layer by main or stable secondary slot, cascade and sample,
+with a distinct key for the single shared height map drawn by the main pass. Carry the matching key into
+each shadow draw callback so a producer can bind the list it staged even when slots or layer counts change.
+
+Compute the lateral data per active layer, independent of instance count. Only after admission does the
+renderer fit depth from caster bounds and supply the full clip volume for drawing. Keep the existing
+receiver test, cast width policy, map resolution and pass order. No readback, extra GPU pass or previous
+frame's fit enters staging. A camera cut or a new request takes effect on its first frame.
+
 #### Where the height map is laid out
 
 The scene's fit lays the caster height map out round the horizontal position **the camera declares**: the

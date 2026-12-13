@@ -56,7 +56,7 @@ still consume WP10. Their own schedules are unchanged.
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
@@ -865,6 +865,11 @@ before, but for where ruling 3 lays its height map out.
    view, and the indirect path culls meshlets for the view into arguments of its own. If the indirect path
    cannot hold a second set inside a device's limits, a view of cooked placements resolves to the direct
    path and reports it. Residency, publication and the main view's path selection are untouched.
+
+6. **Sun layers at upload** (`SCENE-VIEWS:WP5` → `ANIMATION:WP3`). In `thrum-render`'s contribution and
+   synthetic shadow and view paths, SCENE-VIEWS exposes [the current lateral fit](SCENE-VIEWS/DESIGN.md#sun-layers-at-upload)
+   for main and secondary views before caster bounds are collected. The renderer owns the fit and draw identity.
+   ANIMATION owns pose selection and per-view instance lists in `thrum-asset-gpu`.
 
 Once built, each belongs to the owner of the files it is in: later work there keeps its tests passing.
 
@@ -1985,9 +1990,10 @@ scene's contribution list, and it puts clouds into the environment reflection pr
 
 ### SCENE-VIEWS
 
-Planned on 14 November 2026: [design](SCENE-VIEWS/DESIGN.md), [plan](SCENE-VIEWS/PLAN.md). Three work packages:
-entities in a view on the Mac, cooked placements with a mirror example, then Chrome, cost and the close.
-`WATERS` WP14 needs its last, WP3. Its planner judged ray query for the Apple recipe and did not select it:
+Planned on 14 November 2026: [design](SCENE-VIEWS/DESIGN.md), [plan](SCENE-VIEWS/PLAN.md). The first three work packages cover
+entities on the Mac, cooked placements with a mirror example, then Chrome and cost. WP4 shortens the air and shade
+test. WP5 supplies Sun layers at upload for ANIMATION WP3.
+`WATERS` WP14 needs WP3. Its planner judged ray query for the Apple recipe and did not select it:
 the raster view has to exist for Chrome whatever else does, and wgpu's ray query is experimental. Later
 consumers whose camera stands elsewhere (a probe, a portal, a monitor in the world) are refused today: a view
 reads the frame's terrain shadows, which are its own only on the main camera's vertical. Serving one adds a

@@ -52,9 +52,9 @@ example or beside it, on ground wide enough to hold 2,000 animals from the camer
 by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's tier. Far
 instances are drawn as [the design](DESIGN.md#4-cost-that-follows-the-view) says: the cooked meshlet draw
 (`src/draw.rs`, `src/cull.wgsl`) and the foliage draw (`src/draw/foliage.rs`) of `crates/thrum-asset-gpu` show
-how that crate already chooses instances on the GPU and selects indirect or direct. SCENE-VIEWS's mirror
-and shadow views are used as they stand: if a far instance cannot be drawn in one without changing SCENE-VIEWS,
-write the proposal in the log and end `BLOCKED`. FAUNA WP1 already samples less often at distance, which is where
+how that crate already chooses instances on the GPU and selects indirect or direct. Use [SCENE-VIEWS WP5](../SCENE-VIEWS/DESIGN.md#sun-layers-at-upload)
+before staging the shared pose. Exercise a shadow-only animal whose tier changes with mirror reach on the
+first frame of the request. Keep renderer changes in SCENE-VIEWS. FAUNA WP1 already samples less often at distance, which is where
 the mid tier starts.
 
 ## WP4 Each device skins the way that measured fastest for it

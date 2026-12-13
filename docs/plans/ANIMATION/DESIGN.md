@@ -337,6 +337,12 @@ game time, and its bank and pitch, which are rigid, go into the transform it is 
 committed one. One pose serves every view of an instance, so an instance takes the richest tier any view asks of
 it, and one seen only in a mirror or a shadow takes the cheapest tier that view needs.
 
+At upload, test published bounds against each view's receiver extrusion and the lateral footprints from
+[SCENE-VIEWS WP5](../SCENE-VIEWS/DESIGN.md#sun-layers-at-upload). For a contributing layer divide the
+world diameter by its metres per texel. Combine those sizes with the camera sizes before advancing an
+animator or staging a palette. Keep that pose through bounds collection and all draws. Match shadow lists
+by the renderer's layer key, counting the shared height map once.
+
 **Where far instances are drawn.** In `crates/thrum-asset-gpu`, beside the skinned draw this module took over
 from FAUNA WP1 (`src/skin/`), as instances of the cooked skinned mesh:
 

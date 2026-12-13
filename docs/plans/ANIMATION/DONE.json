@@ -467,7 +467,8 @@
       "status": "blocked",
       "depends_on": [
         "CULLING:WP3",
-        "SCENE-VIEWS:WP3"
+        "SCENE-VIEWS:WP3",
+        "SCENE-VIEWS:WP5"
       ],
       "quality_bar": "Assassin's Creed Unity's street crowds for the mass: every figure individually animated into the distance, with no visible change as the camera closes on one. Red Dead Redemption 2's deer for the animal beside the camera.",
       "items": [

@@ -334,3 +334,6 @@
   from the same camera on the texture switch frame. [Ruling](../ARCHITECTURE.md#row-base-colour)
 
 - 2026-12-12 User, as the lead's task gives it: "Ray-traced reflections on water: yes, try them, under the same quality-settings rule." The plan's assumption that ray-traced reflection is not planned is reversed. Nothing of this module is built or changed: `RAY-TRACING` WP8 and `WATERS` WP39 build it, and a secondary view still traces no rays. [Track 11](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi)
+
+- 2026-12-13 WP5 takes the [ANIMATION WP3 proposal](../../../.orchestrate/evidence/ANIMATION/WP3/shadow-fit.md).
+  The lateral fit is available before caster admission. Depth still follows the selected casters.

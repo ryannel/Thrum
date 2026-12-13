@@ -50,3 +50,10 @@ times where available. The batch passes the existing ten-second limit on its fir
 These are the cases from the passing `747909d1c` workspace check, with seconds from that run.
 
 - 7.226 s — `thrum-render::scene_view_air_shaded_gpu plane_panels_match_the_main_camera_at_the_crossing_and_reject_wrong_stretches`
+
+## WP5 Main and mirror views report Sun cascade coverage and texel size before pose selection
+
+Follow [ruling 6](../ARCHITECTURE.md#seam-rulings-for-scene-views) and [Sun layers at upload](DESIGN.md#sun-layers-at-upload).
+Compare upload data with the final caster matrices and viewport sizes in the renderer's CPU tests.
+The [ANIMATION handoff](../../../.orchestrate/evidence/ANIMATION/WP3/shadow-fit.md) explains the ordering.
+ANIMATION WP3 tests the herd separately.
