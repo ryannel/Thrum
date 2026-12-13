@@ -2694,7 +2694,7 @@
           "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib quality_preset | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/wp36-1.log: cargo test -p thrum-water --lib quality_preset, 9 passed, 0 failed at 41dc88111.",
+          "evidence": ".orchestrate/evidence/WATERS/WP36/items-check-cb42b7598.log: cargo test -p thrum-water --lib quality_preset PASS at cb42b7598 (the merged head with main), after the review fixes.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2705,7 +2705,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/wp36-2.log: preset_change_keeps_query_answers_and_wake PASS on portable Metal at 41dc88111 (17 s under the gpu-tests profile). Ultra -> Low -> Ultra under way: query answers bit-equal to the held High run, wake about 0.25 m at every checkpoint, history false at each change and true on the next submission, foam resets equal.",
+          "evidence": ".orchestrate/evidence/WATERS/WP36/items-check-cb42b7598.log: preset_change_keeps_query_answers_and_wake PASS on portable Metal at cb42b7598; Ultra -> Low -> Ultra under way, query answers bit-equal to the held High run, wake kept, history valid on the next submission.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2714,8 +2714,8 @@
           "statement": "On the Apple recipe with MetalFX at the 67% render scale, every preset reads as the same water at its own level of detail, High is the accepted look, Ultra shows nothing less than High, and a change of preset under way settles without a flash. Record: T2 `realtime` sequences of the four views at each preset and of one change take.",
           "inspect": "Watch at 1\u00d7 and native size, as a player would, before opening any still: the Gale chase, the dawn lake hold with the craft crossing, the Trade beach from the sand, and the dive to the Breeze bed, each at Low, Medium, High and Ultra; then one Gale chase that goes Ultra, Low, Ultra under way. 1. At every preset, would this pass as water in a shipped high-end game at that setting, as Red Dead Redemption 2's does from its lowest water setting to its highest? Say what gives it away where it would not. 2. Is High the look that WP10, WP13, WP14 and WP16 accepted in these views? 3. Does Ultra show everything High shows, with nothing coarser, dimmer or missing? 4. At Medium and at Low, is each loss one of detail (a softer or simpler reflection, a coarser net of light, fewer shafts or none, less spray or none), with no black or blank reflection, hole, seam, flicker or pop? 5. At Low, does a float still sit on the surface that is drawn, does the craft keep its wake and its foam trail, and does the far shore still reflect in the still lake in some form? 6. In the change take, does the picture settle within a second with no flash, and do the craft, its wake and its foam carry on unbroken?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP36/takes/README.md: final/ takes at 84df58de5 (Apple recipe, MetalFX, 67%): four views x four presets, the change take, and the dawn lake with the wind rising at Low and High. Review Must Fix 2 fixed: Medium caustics a soft net, frame difference 0.69 steady (High 0.74), no alternation. Sheets in review-v2/.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2724,8 +2724,8 @@
           "statement": "In hardware Chrome the four presets resolve from the page's control, High is the accepted look, and Low and Ultra hold up. Record: T2 `realtime` sequences of the Gale chase and the dawn lake hold at Low, High and Ultra.",
           "inspect": "Watch the Gale chase and the dawn lake hold at 1\u00d7 at Low, High and Ultra. 1. At each, would this pass as water in a shipped high-end game at that setting? 2. Is High the look WP10 and WP14 accepted in Chrome? 3. Does Ultra show nothing less than High, and does the page say which levels resolved lower because Chrome cannot run them? 4. At Low, is each loss one of detail, with no blank reflection, hole, seam, flicker or pop?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP36/takes/README.md: final-chrome/ takes at 84df58de5 in hardware Chrome (ANGLE Metal, M3 Max): Gale chase and dawn lake at Low, High, Ultra; Asked = Runs on every page. Review Must Fix 1 fixed: Low keeps a rippled reflection of hill, trees and boat under breeze and Trade (review-v2/chrome-lake-lhu.png).",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2736,7 +2736,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/gale-quality-41dc8811198f.json (log wp36-5.log): PASS, four presets on both recipes at Showcase extent, taken under the gpu lock at load average about 50 with tripwire investigations beside the spans.",
+          "evidence": ".orchestrate/evidence/WATERS/WP36/gale-quality-cb42b75983da.json (items-check-cb42b7598.log): PASS at cb42b7598, four presets on both recipes at Showcase extent, under the gpu lock at load average about 50-70.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2746,7 +2746,7 @@
           "check": "sh -c 'grep -qi \"quality preset\" docs/sdk/water.md && grep -qi \"quality setting\" docs/sdk/water.md && for p in Low Medium High Ultra; do grep -qw \"$p\" docs/sdk/water.md || exit 1; done'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/wp36-6.log: guide grep check PASS; docs/sdk/water.md names quality settings, quality presets and Low, Medium, High, Ultra.",
+          "evidence": ".orchestrate/evidence/WATERS/WP36/items-check-cb42b7598.log: guide grep check PASS at cb42b7598.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         }

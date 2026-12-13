@@ -2887,6 +2887,14 @@
     against about 1.0 at High. For WP37.
   - The water surface pass costs about 13 ms at every preset under that run's load (load average about 70).
     Crest spray costs 7–11 ms at Medium and above and none at Low. For WP37.
+- 2026-12-13 After the review (FAIL, two Must Fixes). Verified: at Low, where no mirror view is drawn, the
+  screen trace now stands in for it on rippled water, its ray relaxing toward the level reflection as the
+  ripple widens; the dawn lake keeps a rippled reflection of hill, trees and boat as the wind rises to Trade,
+  in hardware Chrome and on the Mac. Medium caustics now evaluate every frame with every depth rung and a
+  coarser cell; their frame-to-frame change over the bed is steady at 0.69 (High 0.74), where it alternated
+  up to 2.6. High and Ultra are unchanged. All checks pass at the merged head `cb42b7598`; new takes at
+  `84df58de5`. Probable, not verified: Low's rippled reflection is slightly stronger and streakier than
+  High's at the shore and boat, the usual screen-trace look. [Takes and review](../../../.orchestrate/evidence/WATERS/WP36/takes/README.md).
 - 2026-12-13 The new Metal case (WP36.2) would have raised the workspace device count by one. To hold it, the
   existing display-cadence check now runs inside that case on the same device rather than as its own case.
   Under the `gpu-tests` profile the combined case takes 17 s at load average about 60, inside its 60 s limit.
