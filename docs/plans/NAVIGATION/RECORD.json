@@ -611,7 +611,7 @@
         {
           "verdict": "fail",
           "commit": "77e8ba125583598bb63b9a728eddcddff87ca328",
-          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review-3.md",
           "items": {
             "WP8.1": "pass",
             "WP8.2": "pass",
@@ -642,6 +642,46 @@
             "turns": 1
           },
           "at": "2026-12-13T20:07:39Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "9330e6ecf4e71ff672c17cc0a6d58a23fbabf6df",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "items": {
+            "WP8.1": "fail",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Decoded gate stop lies beyond its segment and directs the walker through a shut nav gate",
+              "repeat": false
+            },
+            {
+              "name": "Closed-room route stops farther away than a reachable point",
+              "item": "WP8.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails because a damaged gate stop sends the walker through a shut nav gate and the closed-room route overlooks a nearer reachable point. All five earlier Must Fixes are resolved. The device comparisons and the specified byte sweep pass.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 74786,
+            "cached": 1227008,
+            "output": 5649,
+            "turns": 1
+          },
+          "at": "2026-12-13T23:04:02Z"
         }
       ],
       "authorised": {

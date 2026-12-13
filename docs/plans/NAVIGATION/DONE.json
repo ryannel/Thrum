@@ -727,7 +727,7 @@
     {
       "id": "WP8",
       "name": "A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: a route at rest asks for no search, and no bytes given to the decoder can make the route pass panic, the same on every device.",
       "items": [
         {
@@ -748,9 +748,9 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/keys.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
         {
@@ -866,11 +866,16 @@
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
       ],
-      "failed_reviews": 3,
+      "failed_reviews": 4,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "Decoded generation list omits a corridor tile and hides its rebuild",
+          "name": "Decoded gate stop lies beyond its segment and directs the walker through a shut nav gate",
+          "repeat": false
+        },
+        {
+          "name": "Closed-room route stops farther away than a reachable point",
+          "item": "WP8.1",
           "repeat": false
         }
       ]
