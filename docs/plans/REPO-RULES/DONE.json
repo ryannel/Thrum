@@ -195,7 +195,7 @@
     {
       "id": "WP6",
       "name": "The frame runtime and the presenter gain no new dependency on the scene renderer",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "As firm as the other counts that only fall: the number is taken once, and a merge that adds to it is refused with the line that did.",
       "items": [
         {

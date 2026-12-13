@@ -252,6 +252,22 @@
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
         "at": "2026-12-13T08:42:38Z"
+      },
+      "ready_for_review": {
+        "commit": "eff55f1c7c9a500f99741f455487b16c75b4bce1",
+        "checked": "eff55f1c7c9a500f99741f455487b16c75b4bce1",
+        "at": "2026-12-13T15:49:11Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {},
+        "cli": "codex-cli 0.177.4"
+      },
+      "done": {
+        "by": "checks",
+        "commit": "eff55f1c7c9a500f99741f455487b16c75b4bce1",
+        "checked": "eff55f1c7c9a500f99741f455487b16c75b4bce1",
+        "at": "2026-12-13T15:49:11Z"
       }
     }
   },
