@@ -1,6 +1,6 @@
 //! Feed the clock-free quality policy from the frame owner's lifecycle.
 
-use super::{FrameHost, FrameSample, FrameWorld, SceneSource};
+use super::{FrameError, FrameHost, FrameSample, FrameWorld, SceneSource};
 use crate::{
     contribution::QualityKnob,
     governor::{DisplayRecord, FrameCost, Governor, QualityState, SampleMark, TimingSource},
@@ -57,6 +57,37 @@ pub(super) struct DisplayTick {
 }
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
+    /// Re-prepare the attached scene contribution in place, along the path a visual
+    /// republication takes, for a change of what it declares, such as a quality preset.
+    /// Reconstruction history is reset. A contribution without one is left as it is.
+    /// It replaces the frame slots, so it runs only with no submitted frame pending.
+    ///
+    /// # Errors
+    /// Refuses while submitted frames await completion, leaving everything as it was. Reports
+    /// why the contribution refused re-preparation; it is then detached, as after any failed
+    /// rebuild, and the base scene remains usable.
+    pub fn reprepare_scene_contribution(&mut self) -> Result<(), FrameError> {
+        if self.contribution.is_none() {
+            return Ok(());
+        }
+        if self.pending_frames() != 0 {
+            return Err(FrameError::InvalidState(
+                "re-preparation waits for submitted frames to complete",
+            ));
+        }
+        self.contribution_error = None;
+        self.rebuild_contribution();
+        self.reset_replacement_history();
+        self.request_history_reset(true);
+        if let Some(governor) = &mut self.governor {
+            governor.refresh();
+        }
+        match &self.contribution_error {
+            Some(error) => Err(FrameError::Scene(error.clone())),
+            None => Ok(()),
+        }
+    }
+
     /// Report whether the last submitted 3D frame retained view, soft-Sun and ambient histories.
     #[cfg(feature = "creation-counters")]
     #[must_use]
@@ -248,7 +279,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         );
     }
 
-    pub(super) fn commit_governor(&mut self, now: Duration) -> Result<(), super::FrameError> {
+    pub(super) fn commit_governor(&mut self, now: Duration) -> Result<(), FrameError> {
         let Some(governor) = &mut self.governor else {
             return Ok(());
         };
@@ -271,7 +302,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             let value = steps[usize::from(state.tier)];
             if value != knob.value {
                 self.set_quality_knob(&knob.name, value)
-                    .map_err(|error| super::FrameError::Scene(error.to_string()))?;
+                    .map_err(|error| FrameError::Scene(error.to_string()))?;
             }
         }
         if let Some(governor) = &mut self.governor {

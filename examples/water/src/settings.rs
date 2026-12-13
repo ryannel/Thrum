@@ -60,6 +60,22 @@ const SURF: (&str, &str) = ("surf", "THRUM_WATER_SURF");
 const RAIN: (&str, &str) = ("rain", "THRUM_WATER_RAIN");
 const QUALITY: (&str, &str) = ("quality", "THRUM_WATER_QUALITY");
 
+/// A launch value that names neither a water quality preset nor `setting=level` pairs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownQuality(pub String);
+
+impl std::fmt::Display for UnknownQuality {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "unknown water quality {:?}: name low, medium, high or ultra, or setting=level pairs",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for UnknownQuality {}
+
 /// The water quality named by `THRUM_WATER_QUALITY`: a preset (`low`, `medium`, `high`,
 /// `ultra`) or `setting=level` pairs. None names High.
 ///
@@ -67,7 +83,7 @@ const QUALITY: (&str, &str) = ("quality", "THRUM_WATER_QUALITY");
 /// Names a value that is neither.
 pub fn quality_from_variables(
     variable: impl Fn(&str) -> Option<String>,
-) -> Result<thrum_water::quality::Selection, String> {
+) -> Result<thrum_water::quality::Selection, UnknownQuality> {
     parse_quality(variable(QUALITY.1))
 }
 
@@ -75,16 +91,16 @@ pub fn quality_from_variables(
 ///
 /// # Errors
 /// Names a value that is neither a preset nor `setting=level` pairs.
-pub fn quality_from_query(query: &str) -> Result<thrum_water::quality::Selection, String> {
+pub fn quality_from_query(query: &str) -> Result<thrum_water::quality::Selection, UnknownQuality> {
     parse_quality(query_value(query, QUALITY.0))
 }
 
-fn parse_quality(value: Option<String>) -> Result<thrum_water::quality::Selection, String> {
+fn parse_quality(value: Option<String>) -> Result<thrum_water::quality::Selection, UnknownQuality> {
     value.map_or_else(
         || Ok(thrum_water::quality::Selection::default()),
         |value| {
             thrum_water::quality::Selection::parse(&value.replace("%3D", "=").replace("%2C", ","))
-                .ok_or_else(|| format!("unknown water quality {value:?}"))
+                .ok_or(UnknownQuality(value))
         },
     )
 }

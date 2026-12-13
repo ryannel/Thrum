@@ -998,37 +998,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.contribution_error.as_deref()
     }
 
-    /// Re-prepare the attached scene contribution in place, along the path a visual
-    /// republication takes, for a change of what it declares, such as a quality preset.
-    /// Reconstruction history is reset. A contribution without one is left as it is.
-    /// It replaces the frame slots, so it runs only with no submitted frame pending.
-    ///
-    /// # Errors
-    /// Refuses while submitted frames await completion, leaving everything as it was. Reports
-    /// why the contribution refused re-preparation; it is then detached, as after any failed
-    /// rebuild, and the base scene remains usable.
-    pub fn reprepare_scene_contribution(&mut self) -> Result<(), FrameError> {
-        if self.contribution.is_none() {
-            return Ok(());
-        }
-        if self.pending_frames() != 0 {
-            return Err(FrameError::InvalidState(
-                "re-preparation waits for submitted frames to complete",
-            ));
-        }
-        self.contribution_error = None;
-        self.rebuild_contribution();
-        self.reset_replacement_history();
-        self.request_history_reset(true);
-        if let Some(governor) = &mut self.governor {
-            governor.refresh();
-        }
-        match &self.contribution_error {
-            Some(error) => Err(FrameError::Scene(error.clone())),
-            None => Ok(()),
-        }
-    }
-
     /// Rebuild members before accepting their new generation's declarations. Optional
     /// content can refuse reconstruction; the base scene remains usable when detached.
     fn rebuild_contribution(&mut self) {

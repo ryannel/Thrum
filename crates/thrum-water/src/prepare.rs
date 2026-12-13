@@ -1,4 +1,6 @@
+mod carried;
 pub(crate) mod hollow_tiles;
+pub(super) use carried::Carried;
 #[cfg(not(target_arch = "wasm32"))]
 mod mirror_bindings;
 #[cfg(not(target_arch = "wasm32"))]
@@ -15,7 +17,6 @@ use super::{
     overlay::depth::Depth,
     query::{self, QueryMailbox, Readback},
     rain::Rain,
-    records::Parameters,
     surf::{SurfGpu, cache::Cache},
     underwater::{
         cut_gpu::{self, Cut},
@@ -98,34 +99,6 @@ pub(super) struct Prepared {
     pub(super) surface_indices: [usize; 2],
     pub(super) hollow_tiles: Option<hollow_tiles::HollowTiles>,
 }
-/// Tick state kept when only presentation is re-prepared, as for a change of quality: the
-/// map, the wave field, interaction waves, the body query's readback ring and the foam stocks.
-#[derive(Default)]
-pub(super) struct Carried {
-    map: Option<MapGpu>,
-    surf: Option<SurfGpu>,
-    ambient: Option<thrum_sea::Ambient>,
-    parameters: Option<wgpu::Buffer>,
-    interaction: Option<Interaction>,
-    query: Option<Readback>,
-    foam: Option<Foam>,
-}
-
-impl Prepared {
-    /// Release presentation and keep the tick's state for the next preparation.
-    pub(super) fn into_carried(self) -> Carried {
-        Carried {
-            map: self.map,
-            surf: self.surf,
-            ambient: self.ambient,
-            parameters: Some(self.parameters),
-            interaction: self.interaction,
-            query: self.query,
-            foam: self.foam,
-        }
-    }
-}
-
 pub(super) struct UnderwaterPipelines {
     pub(super) surface: wgpu::RenderPipeline,
     pub(super) river: Option<wgpu::RenderPipeline>,
@@ -635,23 +608,8 @@ pub(super) fn new(
 ) -> Result<Prepared, String> {
     let device = surface.device;
     let carried = carried.unwrap_or_default();
-    let map_gpu = match carried.map {
-        Some(map) => Some(map),
-        None => mapped
-            .then_some(map)
-            .map(|map| MapGpu::new(device, surface.queue, map))
-            .transpose()
-            .map_err(|e| e.to_string())?,
-    };
-    let surf = match carried.surf {
-        Some(surf) => Some(surf),
-        None => map
-            .surf_profile()
-            .filter(|_| mapped && !profile.omit_waves)
-            .map(|profile| SurfGpu::new(device, surface.queue, map, profile))
-            .transpose()
-            .map_err(|error| error.to_string())?,
-    };
+    let map_gpu = carried::map(carried.map, surface, mapped.then_some(map))?;
+    let surf = carried::surf(carried.surf, surface, map, mapped && !profile.omit_waves)?;
     let tidal_grid = mapped && map.surf_profile().is_none() && has_tidal_join(map);
     let overlay_depth = field_overlay.and_then(|_| Depth::new(surface));
     let overlay_surf = surf.as_ref().filter(|_| field_overlay.is_some());
@@ -823,14 +781,7 @@ pub(super) fn new(
             .is_some_and(|map| map.hollows_entry().is_some());
     let wet_ground = projection.filter(|_| standing_film || mapped && whitewater.is_some());
     let gathers = profile.optics.is_some() || standing_film;
-    let parameters = carried.parameters.unwrap_or_else(|| {
-        device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("water parameters"),
-            size: size_of::<Parameters>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        })
-    });
+    let parameters = carried::parameters(carried.parameters, device);
     let mut entries: Vec<_> = (0..5)
         .filter(|&binding| {
             binding == 0 || ambient.is_some() || binding == 3 && whitewater.is_some()

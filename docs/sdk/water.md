@@ -86,8 +86,10 @@ capability the profile leaves out stays out at every preset. A level the device 
 resolves to the highest it can; `Water::quality()` and `WaterReport::quality` name what was asked,
 what runs and why each lowered setting runs lower. With the quality governor on, each knob starts
 at the preset's value and is only ever lowered from it. A change while running re-prepares
-presentation and resets reconstruction history; interaction waves, the query's mailbox and ring,
-and the foam stocks are kept, so a wake already laid stays and no float moves. Ask for
+presentation once the frames already submitted complete, so the picture holds for a frame or
+two, and resets reconstruction history. Interaction waves, the query's mailbox and ring, and the
+foam stocks are kept, the stocks re-sampled where the foam level size changes, so a wake and its
+foam trail already laid stay and no float moves. Ask for
 `sun_path_provider()` after choosing the quality: a scene launched with caustics off has none.
 `Selection::parse` reads a preset name or `setting=level` pairs, as the water scene's
 `THRUM_WATER_QUALITY` launch value and `quality=` page parameter do.

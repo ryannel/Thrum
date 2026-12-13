@@ -2817,8 +2817,8 @@ water-scene::it	wake_scene_gpu::float_twenty_metres_off_track_responds_to_the_pu
 water-scene::it	wake_scene_gpu::moored_craft_keeps_its_draft_and_refuses_reactions_by_capacity	device	ignored:workspace, long:water-scene:it:release	examples/water/tests/wake_scene_gpu.rs
 water-scene::it	wake_scene_gpu::moored_craft_keeps_its_draft_when_only_one_level_admits_pressure	device	ignored:workspace, long:water-scene:it:release	examples/water/tests/wake_scene_gpu.rs
 water-scene::it	wake_scene_gpu::the_island_lake_wake_leaves_the_pond_and_sea_at_rest	device	workspace	examples/water/tests/wake_scene_gpu.rs
-water-scene::knobs_gpu	display_cadence_preserves_all_body_answers	device	workspace	examples/water/tests/knobs_gpu.rs
 water-scene::knobs_gpu	gale_body_answers_match_checkpoint	device	workspace	examples/water/tests/knobs_gpu.rs
+water-scene::knobs_gpu	preset_change_keeps_query_answers_and_wake	device	workspace	examples/water/tests/knobs_gpu.rs
 water-scene::lens_gpu	lens_review::metal_admits_rain_rings_that_reach_a_dry_still_water_lens	device	workspace	examples/water/tests/lens_review/mod.rs
 water-scene::lens_gpu	lens_review::metal_keeps_the_lens_dry_above_still_water_without_rain	device	workspace	examples/water/tests/lens_review/mod.rs
 water-scene::lens_gpu	lens_review::metal_keeps_wind_displacement_in_the_shared_rain_array	device	workspace	examples/water/tests/lens_review/mod.rs
@@ -3217,3 +3217,13 @@ thrum-nav::it	route::a_goal_moved_within_the_tolerance_behind_a_wall_searches_an
 thrum-nav::it	route::an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits	cpu	workspace	crates/thrum-nav/tests/route.rs
 thrum-nav::it	route::a_no_way_goal_nudged_within_the_tolerance_keeps_no_way_and_searches_no_more	cpu	workspace	crates/thrum-nav/tests/route.rs
 thrum-clouds	layer::light_cache::tests::alternate_selection_starts_with_the_cache	cpu	workspace	crates/thrum-clouds/src/layer/light_cache.rs
+thrum-water	quality::tests::quality_preset_none_named_is_high_and_prepares_what_the_water_did_before	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_ultra_holds_every_setting_at_its_highest_level	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_keeps_the_physical_profile_and_query_bands	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_absent_capability_stays_absent	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_off_level_declares_no_pass_and_no_resource	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_level_the_device_cannot_run_resolves_to_the_highest_it_can	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_governor_steps_start_at_the_preset_and_never_exceed_it	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_levels_are_ordered_and_named	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_change_request_is_taken_at_preparation	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+water-scene	settings::tests::quality_launch_value_names_a_preset_or_levels	cpu	workspace	examples/water/src/settings.rs

@@ -5,15 +5,16 @@ use thrum_render::contribution::QualityInvalidation::{Age, EffectHistory, None a
 #[cfg(target_os = "macos")]
 mod support;
 
-thrum_test_support::macos_gpu_test! {
-fn display_cadence_preserves_all_body_answers() {
+/// Display cadences and the reduced mesh leave every body answer as it was. A helper of the
+/// preset change case, which runs it on the same portable Metal device.
+#[cfg(target_os = "macos")]
+fn display_cadence_preserves_all_body_answers(gpu: &thrum_test_support::Gpu) {
     use std::time::Duration;
     use support::optics::{EXTENT, Rig, camera, sun, water_with_spectrum};
     use thrum_app::sky::StillWorld;
     use thrum_render::runtime::FrameWorld;
     use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
 
-    let Some(gpu) = thrum_test_support::gpu("water cadence knobs", Some(wgpu::Backend::Metal)) else { return };
     let spectrum = thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("example spectrum");
     assert!(spectrum.cascades[2].variance() > 0.0);
     let view = camera([0.0, 8.0, 0.0], [0.0, 0.0, 20.0], 0.7, 1.0 / 1024.0);
@@ -118,7 +119,6 @@ fn display_cadence_preserves_all_body_answers() {
             assert_eq!(a.supported[3], cutoff.is_none());
         }
     }
-}
 }
 
 thrum_test_support::macos_gpu_test! {
@@ -358,5 +358,6 @@ fn preset_change_keeps_query_answers_and_wake() {
             assert_eq!(a.bed, b.bed, "tick {tick}");
         }
     }
+    display_cadence_preserves_all_body_answers(&gpu);
 }
 }
