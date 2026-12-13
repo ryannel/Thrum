@@ -617,7 +617,7 @@
     {
       "id": "WP12",
       "name": "A cook that fails says so, and a changed cooker never serves an old product",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "As trustworthy as a build system's action cache, such as Bazel's: the key is everything that decides the output, a failed action is a failed build, and a stale hit cannot happen by forgetting.",
       "items": [
         {
