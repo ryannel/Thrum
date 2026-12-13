@@ -552,7 +552,9 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_sitting",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.2",
@@ -572,7 +574,9 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP13.4",
@@ -604,7 +608,9 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k display_hold",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP14.2",
@@ -628,7 +634,9 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
