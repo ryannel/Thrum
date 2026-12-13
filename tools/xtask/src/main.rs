@@ -759,7 +759,7 @@ impl CheckRecord {
     }
 
     /// The admitted profile supplies the weights and covers the queue wait. The supervisor uses
-    /// the same observed execution limits as the unadmitted retry.
+    /// the same execution limits as the unadmitted retry.
     fn retry_profile(&self) -> &'static str {
         if self.admit_first_pass {
             self.first_profile()
@@ -772,7 +772,7 @@ impl CheckRecord {
     fn pool_width(&self) -> PoolWidth {
         match self.rerun_limit {
             RerunLimit::Workspace => PoolWidth::Machine,
-            RerunLimit::Merge | RerunLimit::ObservedMerge => PoolWidth::One,
+            RerunLimit::Merge | RerunLimit::ProcessorTimeMerge => PoolWidth::One,
         }
     }
 
@@ -884,11 +884,11 @@ impl CheckRecord {
             for rerun in again.iter().filter(|rerun| !rerun.passed) {
                 writeln!(
                     out,
-                    "test stopped: {} ran for over {SLOW_TEST_SECONDS} s side by side and did not pass \
-                     within {} s alone. A test in a merge's check takes about ten \
+                    "test stopped: {} ran for over {SLOW_TEST_SECONDS} s side by side and failed \
+                     its serial retry. A test in a merge's check takes about ten \
                      seconds or less alone: make it fast, or mark it #[ignore = \"long: <reason>\"] and \
                      list its binary in .config/long-tests.txt (ORCHESTRATE.md, Test tiers)",
-                    rerun.name, rerun.limit
+                    rerun.name
                 )?;
             }
         }
@@ -1472,7 +1472,7 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
 /// `./dev help`, one command to a line so that edits to different commands merge cleanly.
 const HELP: &[&str] = &[
     "Thrum contributor commands:",
-    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites, doc tests, and the CPU workspace tests from .config/device-tests.tsv for the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, with a 10 s limit or up to 30 s if another run is observed testing during its first 10 s on the Mac; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
+    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites, doc tests, and the CPU workspace tests from .config/device-tests.tsv for the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, on the Mac with a 30 s wall limit and a 10 s processor-time bound per declared thread, elsewhere with a 10 s wall limit; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
@@ -1516,6 +1516,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         merge_build_overlap::cargo_adapter(&args, Path::new(&messages))?;
         return Ok(0);
     }
+    #[cfg(target_os = "macos")]
     if let [command, gate, test @ ..] = args.as_slice()
         && command == "__merge-retry"
     {
@@ -1988,7 +1989,7 @@ mod tests {
         assert!(!passes_after_reruns(&first, &merge, true));
         assert!(!passes_after_reruns(&first, &workspace, false));
         let lines = rerun_lines(&workspace);
-        assert!(lines[1].ends_with("(limit 30 s)"));
+        assert!(lines[1].ends_with("(wall limit 30 s)"));
         assert!(lines[1].contains("10.000 s side by side, 15.000 s alone, passed  p::t real_case"));
         assert!(lines[2].contains("recovery above the 10 s fast-test target: p::t real_case"));
 
@@ -2408,7 +2409,7 @@ mod load_verdict_tests {
     #[test]
     fn load_verdict_check_all_has_no_device_and_its_merge_twin_keeps_its_retry() {
         // `./dev check-all` opens no device, so it has no unavailable-device verdict; its exit 75
-        // for a slot not granted is the admission's. `./dev check` keeps WP35's retry unchanged.
+        // for a slot not granted is the admission's. `./dev check` keeps its processor-time retry.
         let check = CheckRecord::for_command(false, true, false);
         assert!(!matches!(check.rerun_limit, super::RerunLimit::Workspace));
         assert_eq!(check.exit(Ok(())).unwrap(), 0);

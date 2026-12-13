@@ -188,14 +188,14 @@ pub(crate) const SLOW_TEST_SECONDS: f64 = FAST_TEST_LIMIT.as_secs_f64();
 pub(crate) enum RerunLimit {
     #[default]
     Merge,
-    ObservedMerge,
+    ProcessorTimeMerge,
     Workspace,
 }
 
 impl RerunLimit {
-    pub(crate) fn merge(host_can_observe: bool) -> Self {
-        if host_can_observe {
-            Self::ObservedMerge
+    pub(crate) fn merge(mac: bool) -> Self {
+        if mac {
+            Self::ProcessorTimeMerge
         } else {
             Self::Merge
         }
@@ -204,7 +204,7 @@ impl RerunLimit {
     pub(crate) fn profile(self) -> &'static str {
         match self {
             Self::Merge => "default",
-            Self::ObservedMerge => "merge-rerun",
+            Self::ProcessorTimeMerge => "merge-rerun",
             Self::Workspace => "workspace-rerun",
         }
     }
@@ -212,7 +212,7 @@ impl RerunLimit {
     pub(crate) fn seconds(self) -> f64 {
         match self {
             Self::Merge => SLOW_TEST_SECONDS,
-            Self::ObservedMerge | Self::Workspace => EXTENDED_RETRY_LIMIT.as_secs_f64(),
+            Self::ProcessorTimeMerge | Self::Workspace => EXTENDED_RETRY_LIMIT.as_secs_f64(),
         }
     }
 }
@@ -225,7 +225,8 @@ pub(crate) struct Rerun {
     pub(crate) alone: Option<f64>,
     pub(crate) limit: f64,
     pub(crate) overlap: Option<Overlap>,
-    pub(crate) busy: Option<Load>,
+    pub(crate) load: Option<Load>,
+    pub(crate) processor: Option<(Duration, Duration)>,
     pub(crate) queued: Option<Duration>,
     pub(crate) passed: bool,
     pub(crate) probe: bool,
@@ -251,33 +252,25 @@ pub(crate) fn reruns(stopped: &[&TestTime], alone: &[TestTime], limit: RerunLimi
         .map(|test| {
             let mut matching = alone.iter().filter(|other| other.name == test.name);
             let again = matching.next().filter(|_| matching.next().is_none());
-            let observed = matches!(limit, RerunLimit::ObservedMerge);
-            let report = again.and_then(|again| again.retry).filter(|_| observed);
-            let seconds = if observed {
+            let measured = matches!(limit, RerunLimit::ProcessorTimeMerge);
+            let report = again.and_then(|again| again.retry).filter(|_| measured);
+            let seconds = if measured {
                 report.map(|report| report.elapsed.as_secs_f64())
             } else {
                 again.map(|again| again.seconds)
             };
-            let applicable = report.map_or_else(
-                || {
-                    if observed {
-                        SLOW_TEST_SECONDS
-                    } else {
-                        limit.seconds()
-                    }
-                },
-                RetryReport::limit,
-            );
+            let applicable = limit.seconds();
             Rerun {
                 name: test.name.clone(),
                 side_by_side: test.seconds,
                 alone: seconds,
                 limit: applicable,
                 overlap: report.and_then(|report| report.overlap),
-                busy: report.and_then(|report| report.busy),
+                load: report.and_then(|report| report.load),
+                processor: report.map(|report| (report.processor_time, report.processor_bound)),
                 queued: report.and_then(|report| report.queued),
                 passed: again.is_some_and(|again| !again.failed && again.seconds.is_finite())
-                    && (!observed || report.is_some_and(RetryReport::passed))
+                    && (!measured || report.is_some_and(RetryReport::passed))
                     && seconds.is_some_and(|seconds| (0.0..=applicable).contains(&seconds)),
                 probe: test.probe,
             }
@@ -567,9 +560,16 @@ pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
             ""
         };
         lines.push(format!(
-            "  {:>6.3} s side by side, {alone} alone, {verdict}  {}{pass} (limit {} s)",
+            "  {:>6.3} s side by side, {alone} alone, {verdict}  {}{pass} (wall limit {} s)",
             rerun.side_by_side, rerun.name, rerun.limit
         ));
+        if let Some((used, bound)) = rerun.processor {
+            lines.push(format!(
+                "    processor time {:.3} s (bound {} s)",
+                used.as_secs_f64(),
+                bound.as_secs_f64()
+            ));
+        }
         if let Some(queued) = rerun.queued {
             let wait = queued.as_secs_f64();
             let elapsed = wait + rerun.alone.unwrap_or_default();
@@ -585,10 +585,11 @@ pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
                 overlap.elapsed.as_secs_f64()
             ));
         }
-        if let Some(load) = rerun.busy {
+        if let Some(load) = rerun.load {
             lines.push(format!(
-                "    busy Mac: {:.1} runnable threads outside the case on {} processors, \
+                "    {} Mac: {:.1} runnable threads outside the case on {} processors, \
                  mean of {} samples to {:.3} s into the retry",
+                if load.busy() { "busy" } else { "quiet" },
                 load.runnable,
                 load.processors,
                 load.samples,

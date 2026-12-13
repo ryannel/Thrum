@@ -304,14 +304,14 @@ before. The two rules for how a test is written need nothing built: they bind a 
   tests. Those are reports: nothing fails on how long a check takes, because checks run beside builders. The following
   rules do fail a merge, beside the other counts that only fall. *(owner, 21 Nov 2026: "Yes, plan it")*
   - *The GPU test count only falls*, from WP28. Compare distinct device-requiring cases across the workspace with the ratchet baseline, including feature-gated and long cases. Touched-crate or merge selection never sets the ceiling. Moving or renaming a case leaves its device requirement intact.
-  - *The limit on one test.* A test still running at ten seconds is stopped (`GATE-TIME` WP13), and the check
-    runs it once more, alone, after the others. The retry has ten seconds. On the Mac, an observation of
-    another run executing a test during that retry's first ten seconds grants the same attempt thirty seconds
-    total (GATE-TIME WP17), and so does a busy Mac: more runnable threads outside the case than processors,
-    as the mean of the retry's samples in its first ten seconds, whatever runs them (WP35). A quiet Mac
-    keeps the ten-second retry. In `./dev check-all` every serial retry has thirty seconds. The closing lines
-    give both durations, the applicable limit, the verdict and any qualifying overlap or busy measurement. An
-    assertion or runner error fails the check.
+  - *The limit on one test.* A test still running at ten seconds is stopped, and the check runs it once more,
+    alone, after the others. On the Mac the retry has a thirty-second wall limit and must pass its assertions
+    within a bound of ten seconds of user and system processor time per thread declared in
+    `.config/nextest.toml` (one by default). This includes any processes the case started and waited for.
+    At the wall limit the runner stops the case and its process group. Load and overlap appear in the report
+    alongside both wall durations, the processor time, its bound and the verdict. Off the Mac the merge
+    retry has a ten-second wall limit. `./dev check-all` uses its own thirty-second serial retry and main-branch
+    verdict rule above. Assertion failures and runner errors fail the check.
   - *One thread wide*, from `GATE-TIME` WP35. `./dev check` runs every test process, on both passes and as
     the merge's check, with Rayon's default pool one thread wide (`RAYON_NUM_THREADS=1`). A test that proves a
     many-thread route asks for its width itself and declares that weight in `.config/nextest.toml`.
@@ -333,7 +333,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **A test runs in a process of its own, beside others**, from `GATE-TIME` WP8. It relies on no other test of its binary having run and
   on no static shared with one, so a mutex in a test file does not make tests take turns. A test that needs a
   device to itself joins a group in `.config/nextest.toml`, and one that starts a thread pool is counted there as
-  heavy, in the landing that adds it. The merge runner gives a timed-out case one serial retry. Apply the load-only failure rule above to its recorded outcomes. `./dev check` needs cargo-nextest installed, and says so where it is missing.
+  heavy, in the landing that adds it. The merge runner gives a timed-out case one serial retry. `./dev check` needs cargo-nextest installed, and says so where it is missing.
 - **A change is tested where it is made.** A builder runs the tests of what it touched while it works, and
   `./dev check` once, to merge. When a work package changes what a long test or a test behind a feature
   guards, its item runs the affected test or a focused check of that behaviour. The scheduled `long-tests`

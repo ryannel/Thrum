@@ -83,10 +83,8 @@ run-wrapper = "merge-first"
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [profile.merge-rerun]
-# Only the Mac merge's serial pass. The wrapper stops a test at 10 s or, after observing
-# another run testing in the first 10 s (WP17) or measuring the Mac busy then (WP35: a mean of more
-# runnable threads outside the case than processors), at 30 s. Nextest's outer limit catches a
-# stuck wrapper.
+# Only the Mac merge's local serial pass. The wrapper enforces a 30 s wall stop and a
+# processor-time bound of 10 s per declared thread. Nextest's outer limit catches a stuck wrapper.
 slow-timeout = { period = "35s", terminate-after = 1, grace-period = "0s" }
 
 [profile.merge-rerun.junit]
@@ -208,9 +206,15 @@ filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_a
 threads-required = 4
 
 [[profile.default.overrides]]
-# Evaluate the island's shared whole-reach lattice and its CPU columns in bounded parallel jobs.
-filter = 'package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)'
-threads-required = 8
+# WholeCut builds a shared lattice with up to 12 workers. The island test also runs its
+# column queries in seven scoped workers after the lattice is ready.
+filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
+threads-required = 12
+
+[[profile.default.overrides]]
+# The 2,000-body memory match uses a four-thread Rayon pool for the replicas.
+filter = 'package(match-proof) & test(=steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link)'
+threads-required = 4
 
 # The exempt list: each test over ten seconds alone on the test build `./dev check` uses, as
 # GATE-TIME M8 measured it. It is empty: GATE-TIME M2, M9 and M3 made each test fast or moved it to
@@ -222,7 +226,7 @@ filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial
 threads-required = 4
 
 # Nextest uses the default profile's threads-required to schedule locally. Pass the
-# same weight to the Mac admission wrapper. The merge verification suite checks the pairing.
+# same weight to the Mac admission and local retry wrappers. The merge verification suite checks both.
 
 [[profile.merge-first.overrides]]
 filter = 'package(thrum-river-model)'
@@ -249,9 +253,49 @@ filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_a
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
-filter = 'package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)'
-run-extra-args = ["--thrum-merge-weight=8"]
+filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
+run-extra-args = ["--thrum-merge-weight=12"]
 
 [[profile.merge-first.overrides]]
+filter = 'package(match-proof) & test(=steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(thrum-river-model)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(=thrum-core) & ((binary(=it) & test(/^(g2s_chunked_kernel::(forced_rayon_runs_independent_chunks_at_the_same_time|serial_rayon_and_forced_chunks_commit_refuse_and_rewind_identically|earlier_writers_and_unchanged_rows_restore_exactly_in_every_mode|a_kernel_panic_restores_every_chunk_in_every_mode)|profile_resources::nonfinite_resources_refuse_atomically_after_merges_and_recover|g2_edit_ownership::ordered_parallel_merge_cannot_append_another_systems_structural_edit)$/)) | (kind(lib) & test(=sim::publication::page_tests::parallel_warm_capture_matches_serial_for_endpoint_and_temporal_columns_without_a_directory)))'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_another_thread_delivers)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
+run-extra-args = ["--thrum-merge-weight=12"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(match-proof) & test(=steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 run-extra-args = ["--thrum-merge-weight=4"]

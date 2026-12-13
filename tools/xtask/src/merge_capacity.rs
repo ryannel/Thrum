@@ -182,7 +182,7 @@ extern "C" fn mark_interrupted(_: libc::c_int) {
     unsafe_code,
     reason = "the wrapper and supervisor trap cancellation so the test process group can be stopped"
 )]
-fn trap_cancellation() -> io::Result<()> {
+pub(crate) fn trap_cancellation() -> io::Result<()> {
     let action = libc::sigaction {
         sa_sigaction: mark_interrupted as *const () as libc::sighandler_t,
         sa_mask: 0,
@@ -275,7 +275,7 @@ fn timestamp() -> io::Result<u128> {
         .map_err(io::Error::other)
 }
 
-fn weight(args: &mut Vec<String>) -> Result<usize, Box<dyn std::error::Error>> {
+pub(crate) fn weight(args: &mut Vec<String>) -> Result<usize, Box<dyn std::error::Error>> {
     let Some(index) = args.iter().position(|arg| arg.starts_with(WEIGHT_ARG)) else {
         return Ok(1);
     };
@@ -356,7 +356,7 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     Ok(())
 }
 
-fn case_name(command: &[String]) -> String {
+pub(crate) fn case_name(command: &[String]) -> String {
     match (
         std::env::var("NEXTEST_BINARY_ID"),
         std::env::var("NEXTEST_TEST_NAME"),
@@ -397,11 +397,11 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
         .ok()
         .map(|gate| gate.parse())
         .transpose()?;
-    let weight = admission_weight(weight, retry_gate.is_some());
+    let admission = admission_weight(weight, retry_gate.is_some());
     let queued = timestamp()?;
     let queued_at = Instant::now();
     let lease = Queue::open(PathBuf::from(directory))
-        .and_then(|queue| queue.admit(run, weight, wrapper))
+        .and_then(|queue| queue.admit(run, admission, wrapper))
         .map_err(|error| case_error(&case, "admit test capacity", &error))?;
     let mut command = Command::new(program);
     command.args(args).process_group(0);
@@ -430,7 +430,7 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
     let child =
         ChildGroup::new(child).map_err(|error| case_error(&case, "read child PID", &error))?;
     if let Some(gate) = retry_gate {
-        return crate::merge_retry::run_admitted(gate, child, clock, &case, wait, lease);
+        return crate::merge_retry::run_admitted(gate, child, clock, &case, weight, wait, lease);
     }
     report_first(child, clock, &case, weight, queued, started, lease)
 }

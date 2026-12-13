@@ -13,14 +13,14 @@ fn merge_test_capacity_recovers_real_darwin_zombie_group_permission_error() {
         // Model the stale running observation at the deadline by letting the
         // leader exit before the signal, while preserving its waitable status.
         assert!(child.observe_exit(0).expect("wait for exit"));
-        let status = child
+        child
             .stop_with("exited-case", |group| {
                 let error = signal_group(group).expect_err("Darwin zombie group denies signal");
                 assert_eq!(error.raw_os_error(), Some(libc::EPERM));
                 Err(error)
             })
             .expect("recover the observed child status");
-        assert_eq!(status.code(), Some(expected));
+        assert_eq!(child.child.wait().unwrap().code(), Some(expected));
     }
 }
 
@@ -34,7 +34,7 @@ fn merge_test_capacity_retries_permission_error_before_concluding_the_group_stop
     let mut child = ChildGroup::new(child).expect("group");
     assert!(child.observe_exit(0).expect("wait for exit"));
     let mut attempts = 0;
-    let status = child
+    child
         .stop_with("exiting-group", |group| {
             attempts += 1;
             if attempts == 1 {
@@ -45,7 +45,7 @@ fn merge_test_capacity_retries_permission_error_before_concluding_the_group_stop
         })
         .expect("a successful cleanup retry preserves the child's status");
     assert_eq!(attempts, 2);
-    assert!(status.success());
+    assert!(child.child.wait().unwrap().success());
 }
 
 #[test]
@@ -86,5 +86,64 @@ fn merge_test_capacity_rejects_permission_denial_with_an_exited_leader_and_live_
             .expect_err("the group still has live work")
             .to_string(),
         "descendant-case: killpg(SIGKILL): Operation not permitted (os error 1)"
+    );
+}
+
+#[test]
+fn processor_time_cleanup_stops_the_case_and_its_child() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "/bin/sleep 120 & echo $!; wait"])
+        .stdout(std::process::Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let mut output = String::new();
+    use std::io::BufRead as _;
+    io::BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut output)
+        .unwrap();
+    let descendant: u32 = output.trim().parse().unwrap();
+    let mut group = ChildGroup::new(child).unwrap();
+    let (status, _) = group.stop_measured("timed-out fixture").unwrap();
+    assert_eq!(status.signal(), Some(libc::SIGKILL));
+
+    let pids = format!("{pid},{descendant}");
+    let remaining = Command::new("/bin/ps")
+        .args(["-p", &pids, "-o", "pid="])
+        .output()
+        .unwrap();
+    assert!(remaining.stdout.is_empty(), "{remaining:?}");
+}
+
+#[test]
+fn processor_time_includes_waited_descendants_and_excludes_other_children() {
+    let python = std::env::var_os("THRUM_PYTHON").unwrap_or_else(|| "python3".into());
+    let spin =
+        "import time; end = time.process_time() + 0.2\nwhile time.process_time() < end: pass";
+    // Reap unrelated work in this same supervisor before measuring the selected child's tree.
+    assert!(
+        Command::new(&python)
+            .args(["-c", spin])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let child = Command::new(&python)
+        .args([
+            "-c",
+            "import subprocess, sys; subprocess.run([sys.executable, '-c', sys.argv[1]], check=True)",
+            spin,
+        ])
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let mut group = ChildGroup::new(child).unwrap();
+    assert!(group.observe_exit(0).unwrap());
+    let (status, used) = group.stop_measured("waited fixture").unwrap();
+    assert!(status.success());
+    assert!(
+        (Duration::from_millis(195)..Duration::from_millis(400)).contains(&used),
+        "{used:?}"
     );
 }

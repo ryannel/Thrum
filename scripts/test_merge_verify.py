@@ -242,7 +242,7 @@ os.kill(os.getppid(), signal.SIGKILL)
                 self.assertFalse((old_checkout / relative).exists())
                 self.assertEqual(snapshot, inventory())
 
-    def test_first_pass_passes_nextests_threads_required_to_the_wrapper(self):
+    def test_mac_wrappers_receive_nextests_threads_required(self):
         profile_path = Path(__file__).resolve().parents[1] / ".config/nextest.toml"
         with profile_path.open("rb") as source:
             profiles = tomllib.load(source)["profile"]
@@ -250,9 +250,11 @@ os.kill(os.getppid(), signal.SIGKILL)
             (rule["filter"], [f"--thrum-merge-weight={rule['threads-required']}"])
             for rule in profiles["default"]["overrides"] if "threads-required" in rule
         ]
-        merge_weights = [(rule["filter"], rule["run-extra-args"])
-                         for rule in profiles["merge-first"]["overrides"]]
-        self.assertEqual(merge_weights, default_weights)
+        for profile in ("merge-first", "merge-rerun"):
+            with self.subTest(profile=profile):
+                merge_weights = [(rule["filter"], rule["run-extra-args"])
+                                 for rule in profiles[profile]["overrides"]]
+                self.assertEqual(merge_weights, default_weights)
 
     def test_candidate_verdict_and_isolated_outputs(self):
         self.assert_check(self.run_check(), 0, "cold", f"base={self.base}", f"check cwd={self.checkout}")

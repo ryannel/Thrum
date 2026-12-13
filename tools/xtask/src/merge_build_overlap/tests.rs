@@ -64,7 +64,7 @@ fn merge_build_overlap_retries_exact_timeout_once_after_build_and_both_batches()
     let events = RefCell::new(Vec::new());
     let mut record = CheckRecord {
         admit_first_pass: true,
-        rerun_limit: nextest::RerunLimit::ObservedMerge,
+        rerun_limit: nextest::RerunLimit::ProcessorTimeMerge,
         ..CheckRecord::default()
     };
     let verdict = joined_first_pass(
@@ -98,7 +98,7 @@ fn merge_build_overlap_retries_exact_timeout_once_after_build_and_both_batches()
                     "--cargo-metadata", "cargo.json", "--binaries-metadata", "full.json",
                     "-E", "(binary_id(=early-lib) & test(=exact::stopped))", "--test-threads", "1",
                 ]);
-                Ok((Ok(()), r#"<testcase classname="early-lib" name="exact::stopped" time="1.0"><system-out>thrum merge retry: pass 1000000000 queue=0
+                Ok((Ok(()), r#"<testcase classname="early-lib" name="exact::stopped" time="1.0"><system-out>thrum merge retry: pass 1000000000 processor=500000000 bound=10000000000 queue=0
 </system-out></testcase>"#.into()))
             })
         },
