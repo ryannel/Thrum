@@ -533,7 +533,7 @@
         {
           "verdict": "fail",
           "commit": "214b3fb691df692fe23f48c29f5b136e0f6abf95",
-          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review-1.md",
           "items": {
             "WP8.1": "pass",
             "WP8.2": "pass",
@@ -572,6 +572,41 @@
             "turns": 1
           },
           "at": "2026-12-13T14:30:59Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "51a099206793a86ae961f5e730a80528e3e6ba6b",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Decoded crossing index zero bypasses a shut nav gate",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails because a single damaged byte in a saved crossing makes a walker aim through a shut nav gate. All five listed proofs pass and the three previous Must Fixes are resolved. The byte sweep exercises this mutation but accepts any route pass that finishes without a panic.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 52747,
+            "cached": 587776,
+            "output": 3982,
+            "turns": 1
+          },
+          "at": "2026-12-13T18:04:33Z"
         }
       ],
       "authorised": {
