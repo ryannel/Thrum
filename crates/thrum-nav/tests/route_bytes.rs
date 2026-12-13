@@ -448,7 +448,7 @@ fn held_generations_must_cover_exactly_the_corridor_tiles() {
     let goal = v(n(36), Number::ZERO, n(8));
     let pass = |mesh: &mut NavMesh| {
         mesh.route_pass(&|_| Some(start), 10_000, |jobs, run| {
-            jobs.iter_mut().for_each(run)
+            jobs.iter_mut().for_each(run);
         })
         .served_routes
     };
@@ -505,13 +505,13 @@ fn held_generations_must_cover_exactly_the_corridor_tiles() {
     mesh.ready(nav, &NoStore, |jobs, build| jobs.iter_mut().for_each(build));
     let at = v(n(3), Number::ZERO, n(3));
     assert_eq!(mesh.level_changed(at, at), [[0, 0]]);
-    assert!(pass(&mut mesh).is_empty());
+    assert_eq!(pass(&mut mesh), []);
     assert_eq!(mesh.next_step(CORNER), Some(Next::Searching));
     let stale = encoded(mesh.state());
     mesh.restore(&decode(&stale).unwrap());
     mesh.ready(nav, &NoStore, |jobs, build| jobs.iter_mut().for_each(build));
     mesh.build_pending(nav, &mut TileBuilder::default());
     assert_eq!(pass(&mut mesh), [CORNER]);
-    assert!(pass(&mut mesh).is_empty());
+    assert_eq!(pass(&mut mesh), []);
     assert!(matches!(mesh.next_step(CORNER), Some(Next::Corner { .. })));
 }
