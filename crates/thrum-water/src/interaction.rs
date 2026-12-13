@@ -150,8 +150,7 @@ impl Mailbox {
             .range(..=tick)
             .next_back()
             .or_else(|| pages.bodies.first_key_value())
-            .map(|(_, page)| page.bodies.clone())
-            .unwrap_or_default()
+            .map_or_else(Vec::new, |(_, page)| page.bodies.clone())
     }
 
     /// Post a vertical impulse for its named tick. Pending impulses remain
