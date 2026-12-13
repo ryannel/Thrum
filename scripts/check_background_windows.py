@@ -1866,7 +1866,7 @@ def observed_process(log, began_at, *, pids=(), group=None):
 
 def submitted_span(path):
     report = path.read_text()
-    match = re.search(r"presented=(\d+); submission_span=([.\d]+) s;", report)
+    match = re.search(r"presented=(\d+);[^\n]*; submission_span=([.\d]+) s", report)
     assert match and int(match[1]) == 720 and float(match[2]) >= 5, report[-4000:]
     return {"submitted": int(match[1]), "submission_span_seconds": float(match[2])}
 
