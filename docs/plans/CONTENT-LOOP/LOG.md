@@ -317,3 +317,6 @@
   container format and a recipe version for each product kind held by golden tests. Not planned here: R3-1 (the
   live mesh arena reserves about 8 GiB on the default Mac profile), the review's top finding, which is in the
   track's second round for this module's planner. One assumption added.
+- 2026-12-13 From the lead, round two of the code review of 12 December: "Plan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work." Planned WP13 after WP12 and ahead of WP10 for R3-1, which stands on main at `a24cb27b9`.
+  [The design](DESIGN.md#the-live-arenas-reservation-wp13) holds the rule and why growing the arena live was
+  ruled out. No medium finding shares the fix: R3-5, R3-3 and AS2-4 wait for the medium round. One assumption added.

@@ -572,6 +572,8 @@ volume, belong to those modules and are not loosened.
 - **Memory:** live products, plus old and new for a publication's changed products from its first copy until its
   switch commits, plus retired arena space until it is reused. Reported from descriptors; physical residency is
   not measured.
+- **The live arena:** two buffers reserved when the scene is prepared, sized from its content
+  ([the live arena's reservation](#the-live-arenas-reservation-wp13)).
 
 Recorded as tripwires, never gates: the two G5 benches against their load-class history, with a leased scenario
 added; render-thread time on upload frames beside steady frames; and about 25% paired regression on the valley
@@ -798,3 +800,50 @@ written before WP12 has keys of the old form, so everything in it is cooked agai
 The earlier line of this design that "the cooker's version is in every action key, so an old product is never
 read as a new one" was true only while someone bumped the version; from WP12 it holds by construction for
 what the three parts cover. A change in a library the list leaves out, or in the compiler, is not covered.
+
+## The live arena's reservation (WP13)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding R3-1, read again on main at `a24cb27b9`, where it stands unchanged.
+
+**What is wrong.** A scene with live rows creates its two arena buffers once, at the arena's limits, so that an
+edit never has to move a buffer every reader is bound to. The limits come from the device's storage-binding
+limit, and nothing narrows them: `CookedRows` hands the same device limit back as the scene's capacity. On the
+Mac's default device profile that limit is about 4 GiB, so the exit scene's handful of rocks reserves about
+4 GiB of vertices and 4 GiB of indices. The portable profile, which Chrome and the tests use, reserves 256 MiB
+for the same rocks. Whether Metal commits those pages was not measured, and the fix does not wait on it: a
+reservation is a claim on memory the content never asked for. The row report already carries the figure, and
+no test reads it.
+
+**The rule.** The buffers are still created once, when the scene is prepared, and never moved while it runs.
+Their size now follows the content:
+
+- **By default**, each buffer is twice the bytes the scene's selection occupies at preparation, plus 16 MiB.
+  Twice, because a publication's old and new geometry are both held until its switch commits, so every row can
+  be replaced at once at its present size. The 16 MiB is room for meshes to grow under editing: about 349,000
+  more vertices and 4 million more indices.
+- **A game that expects larger edits declares its capacity** before the scene is prepared, with the call that
+  narrows the limit today, and each buffer is that size.
+- **Either is bounded by the device's storage-binding limit**, which still decides what one product may be
+  admitted at. The device's limit by itself is never the size.
+- **The same rule sizes every preparation**: the first, and the ones after a resize or a device replacement,
+  which start from the newest committed geometry.
+- **The report tells the truth.** The row report's reserved bytes are the sizes of the buffers created.
+
+A scene with no live rows keeps its allocation, which grows with its content.
+
+**What an edit can no longer do.** Until now an edit could grow a mesh to anything the device could bind. From
+WP13 an edit that needs more room than the reservation is refused for capacity, as [cooked mesh rows](#cooked-mesh-rows-wp2)
+already says of any arena refusal: its whole publication is refused, the old rows keep drawing and the reason
+is named. Restarting the game, which sizes the arena from the larger mesh, or declaring a capacity, takes the
+edit. This is an assumption in [the plan](PLAN.md).
+
+**Ruled out: growing the arena while the game runs.** New buffers at a publication's switch would keep every
+edit possible, and the forward draw, the depth prepass, the compaction's mesh table, the Sun casters, the ray
+structures and every retained or detached scene candidate would each have to move to them in that one frame.
+That is a second switch mechanism through every reader, to serve an edit that grows a mesh by hundreds of
+thousands of vertices in one save, which a restart or a declared capacity already serves.
+
+**Proof.** The rule is held on a device opened with the Mac's default profile, where the finding was, and on the
+portable profile; and through the proving-ground game's own path with no capacity declared, with the existing
+row tests, the pixel equality of an edited and a fresh scene among them, passing unchanged. No budget is set on
+frame time. The builder records the reserved bytes the exit scene reports before and after.

@@ -647,6 +647,35 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP13",
+      "name": "A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows",
+      "status": "not_started",
+      "quality_bar": "A handful of rocks reserves tens of megabytes on every device profile, not gigabytes. The reservation is a stated function of the scene's content that a test holds on the Mac's default profile, the way a shipped engine sizes a geometry pool from a content budget and never from the device's ceiling.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "A live arena creates each of its two buffers at twice the bytes the scene's selection occupies when it is prepared plus 16 MiB, or at the capacity the game declared when it declared one; either is bounded by the device's storage-binding limit, and the device's limit by itself is never the size. Tests in `thrum-render` whose names contain `live_reservation` show five cases. 1. On a device opened with the default profile on this Mac, a scene of live rows holding under 1 MiB of geometry creates under 64 MiB of arena buffers in total, and the row report's reserved bytes equal the sum of the two created buffers' sizes. 2. The same holds on the portable profile. 3. A declared capacity is the size created. 4. A selection whose rule passes the binding limit gets the limit. 5. A replacement that needs more room than is reserved is refused for capacity and leaves the row's old range in place, and a later replacement that fits is allocated. Cases 3 to 5 may run without a GPU. A scene with no live rows allocates as it does today.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/live_reservation/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "A game that prepares cooked rows and declares no capacity gets the reservation the rule gives: `CookedRows` uses the device's limit to admit a product and no longer passes it on as the arena's capacity. In the proving-ground game's row tests, a test whose name contains `live_reservation` prepares the row fixture with no declared capacity, sees a reported reservation under 64 MiB, edits a row and sees the edit drawn. Every other test of the `cooked_rows_gpu` module passes with what it asserts unchanged.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^cooked_rows_gpu::.*live_reservation/)' --no-tests=fail && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^cooked_rows_gpu::/)' --no-tests=fail",
+          "ask": "Name each place that sets a live arena's capacity: `CookedRows`, the proving-ground game's Mac and browser hosts, and the tests. Does any of them still hand the device's binding limit to the arena as its capacity? Is the reported reservation read from the buffers that were created, and not worked out again from the limits?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "Two fast-moving players stream terrain and scenery within one residency budget",
       "status": "not_started",

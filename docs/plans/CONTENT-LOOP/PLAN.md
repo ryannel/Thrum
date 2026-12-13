@@ -22,6 +22,7 @@ Read [Shared files and exact baselines](DESIGN.md#shared-files-and-exact-baselin
 - Assumption: G5 closes with watcher publications as presentation-only previews, which the G5 decision put in force as the reading of C05. A save the cooker can tell is bad keeps the last good content, but an incomplete save that still validates (a changed glTF saved before its buffer) is shown until the save finishes, then replaced by the intended content. Refusing it needs source admission (T1), which also brings build provenance and is not built here.
 - Assumption: when the running game cannot take one product of a save (a mesh too large for the entity arena, a volume the device cannot hold), nothing from that save or a later one appears until it is fixed, and the reason is named. The other choice shows the rest of the save and holds back only that product.
 - Assumption: `thrum-cook cook` exits nonzero when any asset fails, with no flag to allow failures. A script that means to go on after a failed asset says so at its call.
+- Assumption: an edit that needs more room in the entity mesh arena than the scene reserved (twice its starting geometry plus 16 MiB a buffer, or the capacity the game declared) is refused with the reason named, like any mesh too large for the arena, until the game restarts or declares more. The other choice grows the arena while the game runs, which moves every reader of it in one frame and is not planned.
 
 ## WP1 A second engine module reads cooked volumes and textures in its own passes and follows edits to them, on Mac and in Chrome: done
 
@@ -83,6 +84,16 @@ parts. The callers of `thrum-cook cook` are under `scripts/`; the review names `
 `game_ui.py`, `game_sdk_proof.py`, `ray_tracing_proof.py`, `apple_governor_proof.py`, `game_ui_status.py` and
 `capture_mesh_rows.py`. If a product kind does not cook to the same bytes twice on this Mac, end `BLOCKED`
 naming the kind: the golden test cannot hold it, and the plan changes.
+
+## WP13 A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows
+
+[The design](DESIGN.md#the-live-arenas-reservation-wp13) gives the rule and what it rules out. The arena and
+the route are `CULLING`'s files, changed here under the same seam ruling as WP2, and the row tests' exact
+comparisons are the oracle: if one fails, diagnose, and never change what it compares. Record in the evidence
+the reserved bytes the exit scene reports on the Mac's default profile before and after, and replace the
+reservation paragraph of `docs/COOKED-MESH-ROWS.md` with the rule. The showcase game in `thrum-games` calls the
+same `CookedRows` constructors, so keep their signatures unless the design cannot be met with them; if they
+must change, say so in the log for the lead.
 
 ## WP10 Two fast-moving players stream terrain and scenery within one residency budget
 
