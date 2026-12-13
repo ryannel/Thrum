@@ -506,8 +506,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3.log",
           "verdict": "",
           "review": ""
         },
@@ -528,8 +528,8 @@
             "examples/clearing/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.4-final.log",
           "verdict": "",
           "review": ""
         },
