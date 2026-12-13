@@ -21,7 +21,11 @@
       "cost_usd": 0.933758,
       "turns": 1
     },
-    "at": "2026-12-10T02:28:51Z"
+    "at": "2026-12-10T02:28:51Z",
+    "items_owed": [
+      "WP16",
+      "WP17"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1929,6 +1933,24 @@
         "checked": "aaa14e14c89f32c639c281c116cc4b4f6c0cb629",
         "at": "2026-12-10T06:26:44Z"
       }
+    },
+    "WP16": {
+      "definitions": "df782494d72018f234030acb269a147d48003be38686c7ff162265c6247d97e8",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) raised a visual ",
+        "at": "2026-12-13T21:32:36Z"
+      }
+    },
+    "WP17": {
+      "definitions": "1153c0c4e3c9e375f48d8544612ec10225133e0e270227cf049934fcb2eba4fb",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) raised a visual ",
+        "at": "2026-12-13T21:32:36Z"
+      }
     }
   },
   "tasks": [
@@ -2098,11 +2120,15 @@
     {
       "task": "Main check gpu-tests repeatedly flakes on water-scene::river_controls_gpu river_controls_preserve_pipelines_resources_and_foam: 5.3 s alone, 29-36 s under builder load, and it hit the 60 s timeout on e359ed41a (log .git/orchestrate/main-checks/gpu-tests/logs/20261210-004730-e359ed41a6d1-79818-723.stderr). It is a timing flake, not a wrong answer. Make the test prove the same thing with far less GPU work (smaller world, fewer frames, shared setup), so it stays well under the timeout on a loaded machine; do not raise the timeout. Prove it with the gpu-tests check.",
       "at": "2026-12-10T02:25:34Z"
+    },
+    {
+      "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) raised a visual acceptance case from the owner's own playtest. The owner judged the Thrum river at River Bend \"glassy\". The Godot prototype shows the breakup he wants: tree and sky reflections broken by wind ripples and a moving current.\n\nAcceptance case: the same bend, at walking height and in a fixed-camera video.\n- Downstream movement is legible.\n- Small ripples keep changing.\n- Shallows are more disturbed and pools are calmer.\n- The water keeps readable dark forest reflections and warm Sun reflections.\n- Roughening the water until the reflection disappears fails the case.\n- Judge it against shipped high-end games, in motion.\n\nReferences:\n- Appearance: /Users/ryannel/Workspace/asset-library/tmp/grove/reels/river-bend.mp4, first four seconds. Its shader is art-directed, with no calibrated wind.\n- Current Thrum still: /Users/ryannel/Workspace/asset-library/tmp/grove/th-live2/00000.png.\n\nTwo related findings from the same consumer, at 7f67d5af3:\n1. On a 0.0025-grade BodyKind::Chart, with reflection_reach 192 m and scene_mirror enabled, the submitted_mirrors slots are [None, None]. The valley needs dark banks and trees reflected reliably while panning above and below the horizon, including contributors that are off screen. Say whether this is by design, and give the representation a river should use.\n2. A Chart that supplies a current, with FlowBands enabled, did not visibly move the water. The valley is testing Map::add_river with a registered sample and a running clock. It wants a clear SDK path to attach its own surveyed bed and velocity data as a visibly moving river, plus an explicit diagnostic when flow is inactive.\n\nRIVERS owns how a river reads (its WP5). WATERS owns the surface and its reflections. Plan the fixes in whichever module owns each part, and name the other module's change where one is needed. Coordinate with WATERS WP36 if it is still in progress. Place this ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Put questions for the valley in sdk-questions.md.\n\nA planner limited to RIVERS stopped. The end of its report:\nConfirmed both findings at `7f67d5af3`.\n\n- **Reflections:** Charts are deliberately excluded from mirror selection. Keep the sloping Chart and register it as a River. WATERS must add off-screen reflections for graded reaches.\n- **Motion:** A Chart current alone supplies no flow-band gains. The valley\u2019s probe needs registered samples, nonzero gains and advancing water time. I added guidance and controlled-test questions to `sdk-questions.md`.\n\nThe proposed work, behind round one and ahead of unstarted features, is:\n\n1. **RIVERS WP16** \u2014 surveyed river registration, runnable SDK example and explicit inactive-flow diagnostics.\n2. **WATERS WP49** \u2014 graded Chart reflections, coordinated with the still-active WP36 presets.\n3. **RIVERS WP17** \u2014 River Bend motion acceptance on Mac and Chrome, including the fixed walking-height video and horizon pan.\n\nThe visual bar is *Red Dead Redemption 2* for running water and the supplied Godot clip for ripple breakup while retaining dark forest and warm Sun reflections.\n\nNo new assumptions or terminology. The plan remains unmerged because the reflection dependency requires WATERS-owned files outside this session\u2019s scope.\n\nBLOCKED: needs WATERS's files",
+      "at": "2026-12-13T21:32:36Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-10T02:25:34Z"
+    "host": "codex",
+    "at": "2026-12-13T21:32:36Z"
   },
   "design_history": [
     {
