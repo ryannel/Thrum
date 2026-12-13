@@ -6,10 +6,11 @@
 ## Open for the user
 
 - Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting remain the owner's decisions, and the checkout keeps its `cargo play` alias until WP10.
-- Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, pads run on Mac and Chrome while phones use touch, and WP19 is the owner's hardware sitting for pad feel and sound.
+- Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, and pads run on Mac and Chrome while phones use touch.
 - Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8.
 - Assumption: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages.
 - Assumption: WP51 changes every save, recording and join-image identity once; none made before it loads.
+- Assumption: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow.
 
 ## WP1 Scenes, phases and rules in plain Rust against one crate: done
 
@@ -136,7 +137,7 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP55 A shot swept through a crowd tests only the bodies near its path
 
-## WP56 A level larger than 2,304 drawn tiles shows every tile
+## WP56 A level within its scene's tile limit shows every tile, and a larger one is refused
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
@@ -190,7 +191,7 @@ Add `Book.test_standalone_book` in `scripts/test_sdk_guides.py` for seam ruling 
 
 ## WP30 A saved change to a game's code is in the running game within seconds, with the world as it was
 
-Precompile separate library variants for `code_reload_world::` and `code_reload_recordings::` in a `.config/nextest.toml` setup script (following `build_sdk_dev_fixtures.py` and WP21) outside the 10 s test timer. Keep `WP30.3` unattended; for `WP30.6` (`THRUM_BACKGROUND=0`), preflight unlocked console, Screen Recording and Accessibility before taking `gpu` (ending `BLOCKED needs_access` unlocked if unavailable).
+Precompile separate library variants for `code_reload_world::` and `code_reload_recordings::` in a `.config/nextest.toml` setup script outside the 10 s test timer. Keep `WP30.3` unattended; for `WP30.6` (`THRUM_BACKGROUND=0`), preflight unlocked console, Screen Recording and Accessibility before taking `gpu` (else end `BLOCKED needs_access`).
 
 ## WP8 A newcomer builds a 2D game, a 3D game and an online game from the book alone
 
@@ -200,8 +201,6 @@ Enforce seam ruling 5 in `repo_check.py` and `game_gate.py` (exempting the provi
 
 ## WP9 The showcase is written on the SDK, and passes the V1 exit check from the games repository
 
-Drop `v1-game`'s game-package exemption in `.config/architecture.toml` while retaining a scoped `thrum-app` exemption for `thrum-games`'s thin iPhone shell folder (keeping it compiling for `aarch64-apple-ios-sim` if already moved by `GAME-SPLIT` WP5).
+Drop `v1-game`'s game-package exemption in `.config/architecture.toml` while retaining a scoped `thrum-app` exemption for `thrum-games`'s thin iPhone shell folder, which must still compile for `aarch64-apple-ios-sim`.
 
 ## WP10 The SDK is the one way to make a game: the old kit is gone and the engine's guides point at it
-
-Builder's notes: [the log](LOG.md), 10 December 2026.

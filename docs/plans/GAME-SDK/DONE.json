@@ -2123,17 +2123,20 @@
     },
     {
       "id": "WP56",
-      "name": "A level larger than 2,304 drawn tiles shows every tile",
+      "name": "A level within its scene's tile limit shows every tile, and a larger one is refused",
       "status": "not_started",
       "quality_bar": "As any shipped tile-map engine, Godot's TileMap or LDtk's runtimes: a level draws whole or says why not; it never draws with holes.",
       "items": [
         {
           "id": "WP56.1",
-          "statement": "Every cell a level draws is extracted for drawing. At the default entity capacity, the rows extracted for (1) a level of one layer with 2,304 drawn cells, (2) one layer with 100,000 drawn cells, (3) three layers of 40,000 drawn cells each, and (4) a level of 1,000 drawn cells replaced, while the game runs, by one of 50,000, number exactly the drawn cells, each with its own slot. (5) Returning from the level of (2) to a level of 100 cells and back extracts every cell again. (6) Where a level's drawn cells exceed what the renderer's tile storage can hold at all, the level is refused when it loads, with an error that names the level, its drawn cells and the limit. No path skips a tile without an error. Every case is a test of `thrum-engine` with `tile_pool` in its name, run without a GPU device.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/tile_pool/)' --no-tests=fail",
+          "statement": "A level within its scene's tile limit has a sprite row for every drawn cell, and a level over it is refused. (1) At the default limit, a level of one layer with 2,304 drawn cells and one with 16,384, and (2) in a scene that says `level_tiles(120_000)`, a level of one layer with 100,000 drawn cells and one of three layers with 40,000 each: the tile pool holds exactly one row for each drawn cell, each with its own slot, and every slot is below the world capacity the host declares to the sprite pass. (3) A level of 1,000 drawn cells replaced by one of 50,000 while the game runs, then by one of 100, then by the 50,000 again, holds every cell each time. (4) The world capacity the host declares is the entity capacity plus the sprite capacity plus the largest tile limit among the game's scenes, the tile pool's size is that tile limit, and a game with no tiles declares no tile rows. (5) A `load`, and an `add_tiles`, that would bring the level to 16,385 drawn cells at the default limit is refused with an error that names the scene, the drawn cells, the limit and `level_tiles`, and the level is what it was before. (6) A world image whose level draws more than the limit is refused. (7) Two games that differ only in a scene's tile limit have different rule-set identities. (8) The renderer's `SpriteRowStorageLimit` at start-up is reported as an error that names the scene with the largest tile limit, that limit and `level_tiles`. Every case is a test of `thrum-engine` with `tile_pool` in its name, run without a GPU device.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features multiplayer,dev -E 'test(/tile_pool/)' --no-tests=fail",
+          "ask": "Read the host's scene preparation and the tile pool in `crates/thrum/src/game/play/hosted.rs` and `hosted/extraction.rs`, and the level's edits in `crates/thrum/src/level.rs`. 1. Do the tile pool's size, the tile share of the `world_capacity` given to the sprite pass and the limit `load` and `add_tiles` refuse above all come from the scene's one tile limit, with no second constant? 2. Can any slot the tile pool hands out be at or above that `world_capacity`, where `SpriteSink::push` would count and drop it? The answer must be no. 3. Is there a way a level's recipe is set, other than `load`, `add_tiles`, a world image and the return to a state already accepted, that does not count its drawn cells? The answer must be no.",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

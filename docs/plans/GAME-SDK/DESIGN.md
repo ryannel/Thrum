@@ -1544,6 +1544,8 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   from that endpoint. The travel allowance for an arriving hit applies only to that hit.
 - **A change to the level is a rule's act.** It lands when the rule finishes and is undone with a refused
   tick. The recipe holds a fixed number of added maps and shapes, 256 unless `scene.level_shapes(n)` says otherwise.
+  Its maps draw a fixed number of cells at most, 16,384 unless `scene.level_tiles(n)` says otherwise
+  ([WP56](#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56)).
 - **What a rule adds, it can take away.** `add_rect`, `add_segment` and `add_tiles` each return a
   `LevelPiece`: a name for that piece of the recipe, plain data a resource or a component keeps.
   `remove(piece)` takes the piece out and returns whether this call did, as `despawn` does. A piece's name
@@ -8193,6 +8195,8 @@ because it changes what is sent.
   after it, and the changelog says so. Recorded fixtures in this repository that hold an identity are
   recorded again in this work package. No shipped game holds a save: the games in `thrum-games` declare no
   saved resource.
+  `python3 scripts/game_gate.py v1-game` shows whether the showcase game holds a recorded identity; one that
+  changes here is recorded again, not a fault.
 
 ### A binding is a value the compiler checks (WP52)
 
@@ -8267,14 +8271,41 @@ swept against a crowd of 10,000, as the reference crowd does, cost about 120,000
   query made. It is a harness reading and costs a game nothing.
 - A measurement, not a pass condition: the reference crowd's tick before and after.
 
-### A level draws every tile it has (WP56)
+### A level draws every tile it has, within a limit the scene sets (WP56)
 
 Finding G1a-1. A drawn tile takes a slot from a pool of the entity capacity plus 2,048. A level with more
 drawn cells than that (2,304 at the default capacity, counted across its layers) shows holes, with no error
 and no count.
 
-- **The pool is sized from the level.** When a level's recipe is loaded or changes, the tile pool holds
-  every cell its layers draw. A level the renderer cannot hold at all is refused when it loads, with an error
-  that names the level, the count and the limit. No tile is skipped in silence in either case.
-- **The range:** a level of one layer and of several, of 2,304 cells and fewer (unchanged), and of 100,000
-  drawn cells, which is a 1,000 by 100 map filled; a level swapped for a larger one while the game runs.
+- **The limit is one declared number, and the sprite pass is prepared for it.** A scene's level draws at most
+  its tile limit of cells, counted across its layers: 16,384 unless `scene.level_tiles(n)` says otherwise,
+  beside `scene.level_shapes(n)`. The sprite pass's world capacity is declared when the scene is prepared and
+  does not change afterwards
+  ([RENDER-2D's sprite rows](../RENDER-2D/DESIGN.md#3-sprite-rows), "Both capacities are declared when the scene
+  is prepared"), and it counts and drops a row above it. So the host declares the entity capacity, the sprite
+  capacity and the largest tile limit of the game's scenes as that world capacity, and gives the tile pool
+  exactly the tile limit's share of it. Every slot the pool can hand out is one the sprite world holds. The
+  pool, the declared capacity and the refusal below read the one number; the `+ 2,048` goes. A game with no
+  tiles declares no tile rows, as now.
+- **A level over the limit is refused where it is made, so one never reaches the screen.** The level changes
+  only by a rule's `load` and `add_tiles`, and by a world image (a join or a save). `load` and `add_tiles`
+  count the drawn cells the level would have and refuse a level over the limit as they refuse a piece over
+  `level_shapes` (`T0607`): an error with its own code that names the scene, the drawn cells, the limit and
+  `level_tiles`, and the level stays as it was. A world image whose level draws more than the limit is
+  refused as an image with too many pieces is. The count is the rules' own, made from the recipe, the
+  tileset and the content with no renderer, so a windowless Host and every peer refuse the same level. The
+  limit is part of the rule-set identity, as `level_shapes` is; that changes each game's identity once, in
+  the release that carries WP51's change.
+- **A limit the device cannot hold is refused at start-up.** The renderer's own check of the row storage
+  against the device's storage binding size (`row_storage` in `thrum-render`'s `sprite/pass.rs`,
+  `RenderError::SpriteRowStorageLimit`) is the only limit above the declared one. The SDK does not compute a
+  second: it reports that refusal as the game's start-up error, naming the scene with the largest tile limit,
+  that limit and `level_tiles`.
+- **Why not storage that grows with the level.** It would change the sprite pass's fixed capacity, which is
+  `RENDER-2D`'s contract and `thrum-render`'s code, for a number a game maker can state. `max_entities` and
+  `level_shapes` are declared the same way. No file of `thrum-render` changes in WP56.
+- **The range:** at the default limit, a level of 2,304 drawn cells and of 16,384; at a declared limit of
+  120,000, a level of one layer of 100,000 drawn cells (a 1,000 by 100 map filled) and of three layers of
+  40,000; a level swapped for a larger one while the game runs, and back; one cell over the limit.
+- A measurement, not a pass condition: the frame time of a tile game at the default limit with a 2,304-cell
+  level, before and after, since the prepared world capacity rises from 2,816 rows to 16,896.
