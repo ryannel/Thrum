@@ -391,6 +391,14 @@
     "device": "Apple M3 Max, macOS 26.6.2. The temporary display mode simulates refresh. No physical cadence or smoothness claim.",
     "evidence": "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6/README.md"
   },
+  "mac_panel_sitting": {
+    "scope": "PLATFORM-RUNTIME-MAC WP13 role-run window admission",
+    "implementation": "The Mac shell and launchers check a bounded panel sitting for attended role runs. The sitting launcher checks the caller and its ancestors, records grants, and supervises the command and display hold.",
+    "correctness": "Faked Mac checks cover role and grant refusal, expiry and withdrawal, one sitting at a time, and command cleanup. Rust, Python, Node and Swift check the same sitting reference and lock protocol.",
+    "visuals": "The window-server observer records placement and window presence.",
+    "device": "Apple Silicon Mac, macOS 26.6.2. The denied direct launches and off-screen run produced zero windows. The leased run submitted 720 frames over 11.968 seconds in its run area. A granted run on the built-in panel remains open for WP13.4.",
+    "evidence": "../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/sitting/20261213-160934/result.json"
+  },
   "execution_plan": {
     "milestone": "V1: one beautiful single-player 10k scene on this Mac at 120 Hz with physical sky, cooked assets, shadows, MetalFX and EDR; Chrome portable at showcase quality; demo controls; headless multiplayer fitness; labelled iPhone proxies, physical iPhone pending",
     "active": [

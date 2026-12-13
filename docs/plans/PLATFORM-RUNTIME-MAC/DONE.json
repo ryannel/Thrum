@@ -555,8 +555,8 @@
           "statement": "A panel sitting is recorded, bounded and opened only with the lead's or owner's say. With the panel, the quiet lock, the clock and other processes' environments faked, in a state folder of the test's own: (1) a caller with no role in its own or any ancestor's environment opens a sitting, and the per-user record names who opened it, what for, its command, its start and its limit; (2) a caller with a build, review or plan role and no sitting grant is refused with exit 75 before any lock is asked for, the panel is woken or the command starts, and the message tells it to end `BLOCKED needs_access` naming the sitting it needs; (3) a caller whose own environment has no role but whose ancestor's has one is refused as in 2; (4) a grant asked for by a caller with a role is refused, one given by a caller with none is recorded with its purpose and its end, a caller with a role then opens a sitting inside it, and after the grant's time has passed or it is withdrawn the same caller is refused; (5) a second sitting while one is open is refused with exit 75 naming the first; (6) a sitting with no limit named carries 30 minutes, a limit above two hours or of zero or less is refused, and when the limit passes or the process that opened the sitting exits, the command's processes are stopped, the record closes with that reason and the hold is released; (7) the sitting wakes a sleeping panel and holds the display awake from its admission to its end and at no other time, and nothing is woken or held while only a grant is open; (8) a sitting that does not ask for the quiet window takes no quiet lock, and one that does keeps today's preflight and admission checks with their exit 75; (9) the per-user log has one line for each sitting, grant and refusal above, and the status command prints them. Guard: cases in `scripts/test_background_launch.py` whose names contain `panel_sitting`, run in `./dev check` when the suite's inputs change.",
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_sitting",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/WP13.1.log",
           "verdict": "",
           "review": ""
         },
@@ -566,8 +566,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-app -p thrum-cli -E 'test(/panel_decision/)' --no-tests=fail && python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_decision",
           "target": "mac-metal",
           "ask": "Reading the workspace: does every native window, in `thrum-app`, the proving ground, the examples and the helper bundles, reach the one placement decision before it is created, so that none can open in a role run without a lease or a live sitting? Is the role and the sitting reference passed explicitly wherever a tool starts a bundle through LaunchServices? Can any argument, variable or file a role run controls, other than clearing its own role, make the decision admit an attended window without a live sitting? Does `thrum-app` decide without reading any other process's environment, arguments or parentage? Do the Python `panel_decision` cases run the `.mjs` driver and the Swift helpers' guard, not a copy of their logic?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/WP13.2.md",
           "verdict": "",
           "review": ""
         },
@@ -577,8 +577,8 @@
           "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k panel_sitting && python3 scripts/check_background_windows.py sitting",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/sitting/20261213-160934/result.json",
           "verdict": "",
           "review": ""
         },

@@ -480,3 +480,12 @@ loss after the present call. Times are relative to the measured arm's start.
   follows a saved gate, including limits that equal the host's, so a looser successor uses the saved limits.
   Verified on the Mac with private state and fake allocation, including read and write failures and both
   limits through host replacement. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12/recheck.md)
+
+- 2026-12-13 WP13 adds time-bounded panel sittings and sitting grants, an active record checked before window admission,
+  and role and sitting propagation through LaunchServices. WP13.1 and WP13.2 passed their faked Mac checks.
+  WP13.3 passed on the live Mac at `8440dadc2` with zero windows for both direct refusals, the off-screen run and the
+  ungranted sitting. The leased game submitted 720 frames over 11.968 seconds in its run area with zero new display
+  creations. WP13.4 still needs the lead's ten-minute sitting grant with the built-in panel online.
+  [Sitting tests](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/WP13.1.log)
+  · [Decision audit](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/WP13.2.md)
+  · [Live replay](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/sitting/20261213-160934/result.json)
