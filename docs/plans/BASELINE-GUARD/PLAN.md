@@ -58,3 +58,12 @@ changes the loaded settings in the process (local merge, no setup command, the c
 Adding the configured command to the seeded record makes today's test pass on 3.5.1, and with it all 28
 tests pass ([log](../../../.orchestrate/evidence/BASELINE-GUARD/WP6-planning/suite-3.5.1-with-seed.log)).
 That confirms the cause, and it is not the fix, because the next change to the runner would break it again.
+
+## WP7 The scheduled exact-image test gives the same verdict under load
+
+Repair only `CaptureTiers.test_scheduled_exact_verdict` in `scripts/test_exact_baselines.py` and its
+[CPU verifier](../../../tests/fixtures/baseline-guard/scheduled-verifier.py). Follow the
+[checkpoint protocol](DESIGN.md#the-scheduled-exact-test-wp7). Leave production timing, pins and the
+installed scheduler unchanged. Run the focused item with the installed script. As in WP6, run the full
+file outside item checks with `python3 -m unittest discover -v -s scripts -p test_exact_baselines.py`
+and `ORCHESTRATE_SCRIPT` set. Keep the event order and suite output in the WP7 evidence folder.

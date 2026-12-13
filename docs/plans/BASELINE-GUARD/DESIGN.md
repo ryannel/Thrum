@@ -470,6 +470,30 @@ guard in `./dev check`, a tree read and two reads of the registry. The times are
   skip above. Its design is this file at `4101a7cf`, and the fuller derived key it withdrew is recorded there
   with [the planner's measurements](../../../.orchestrate/evidence/BASELINE-GUARD/WP2-plan/README.md).
 
+## The scheduled exact test (WP7)
+
+Use the fixture's checkpoints as logical minutes. In the configured command's test scope, drive the
+dispatcher's yield clock from progress in the first activation capture. Hold at 44 until the test
+releases that capture. Keep the clock below yield for the legacy midpoint and both verdict-only cases.
+Let the real dispatcher observe receipts and live FIFO tickets. At each handoff observe the new worker's
+live request while the collector still holds the result lock, for example at the acknowledgement itself.
+A later log message alone cannot prove that order.
+
+After exit 75, wait for the requested flight to be retrying with the checkpoint worker holding
+`exact-images-result` and the runner queued behind it. Advance main and cross minute 45 while the
+checkpoint stays held. Prove the watchdog boundary by observing actual timed command starts and budgets.
+The first command has ended, the retry has no running timer during the wait and gets its full configured
+45 minutes only after publication and cleanup release the lock. A forwarding observer at the scheduler's
+command launch can record this without changing its decisions. Check pending records and coverage before
+release, then let the same worker reach 51. Keep the real four-hour settings check, device lock assertions,
+confirmation and legacy bisect. Match observations by flight, revision and worker so a stale event cannot
+release a later run.
+
+Use bounded failure guards for hangs only. A missing event or early runner exit must fail with the last
+flight, tickets and worker logs. Release barriers and clean up workers on errors. No participant should
+race a short independent deadline against the parent, including at checkpoint 44 or ticket acknowledgement.
+Keep simulated time local to the fixture so process supervision and lock liveness use real clocks.
+
 ## Limits on builders
 
 - Never refresh, regenerate or edit a file under a registered baseline, except under a ruling in the module list

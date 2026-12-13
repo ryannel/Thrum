@@ -324,6 +324,25 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP7",
+      "name": "The scheduled exact-image test gives the same verdict under load",
+      "status": "not_started",
+      "quality_bar": "The real scheduler and pinned dispatcher demonstrate the WP4 FIFO handoffs, attempt limits and verdicts in the CPU fixture, independent of process speed.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "In test_scheduled_exact_verdict the first worker reaches checkpoint 44 and retains exact-images-result ahead of the queued retry after exit 75. Across main advancing and the original watchdog boundary, the same flight stays pending with no new timed command, result, coverage or bisect. The worker finishes at 51. A pass takes one capture and exits 75, 0. A last-byte mismatch takes two distinct workers and captures on the requested SHA, exits 75, 1, 1 and bisects through the passing legacy midpoint to the activation commit and fresh-image. First-incomplete still fails with 75, 1, 1 and missing-comparison with 1, 1 and the inventory error, with successive deliveries on the requested SHA.",
+          "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest -v test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict",
+          "ask": "Trace the four cases in the test and CPU verifier. 1. Do checkpoint and receipt events control yield and release, with elapsed time used only to detect hangs? 2. Would the assertions fail if either handoff returned before a live worker ticket, if the retry started its timed command before worker cleanup or lost part of its watchdog budget in the queue, or if one capture counted twice? 3. Do the real runner, dispatcher, device locks and bisect supply the observations, with no synthetic verdicts or retries of the test?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

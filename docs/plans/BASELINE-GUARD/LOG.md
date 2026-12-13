@@ -394,3 +394,8 @@
   [WP6.1 focused test](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/quiet-dispatch-final.log) ·
   [WP6.2 full suite](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/exact-baselines-suite-final.log) ·
   [Source inspection](../../../.orchestrate/evidence/BASELINE-GUARD/WP6/scheduler-row-audit.md)
+
+- 2026-12-13 WP7 planned. At `bf79042d626d`, workspace-tests passed at 18:06 CET and failed at 18:37
+  under load near 100 on 14 cores. The pass case waited for retrying while the verifier reported no
+  release at checkpoint 44. `bc9d87616` widened only the verdict-only cases. WP7 replaces elapsed
+  waits with checkpoint and FIFO observations and checks when the retry receives its watchdog budget.
