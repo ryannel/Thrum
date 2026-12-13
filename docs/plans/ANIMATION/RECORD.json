@@ -3,22 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/ANIMATION/design-review.md",
-    "commit": "0c1385243acc9bef69683f0f4cca73ae57bf1ab9",
+    "commit": "df6a877e1ed688e609756fe436acb59258bd2f26",
     "hash": "3a4c444fe0d40411bcef7eea3cb085abc43c96a25d9780b8c7a294f2419517c2",
     "by": "review",
-    "host": "antigravity",
+    "host": "claude",
     "model": "claude-opus-5-5",
-    "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "effort": "high",
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 234227,
-      "output": 4339,
+      "input": 35700,
+      "cached": 292995,
+      "output": 3540,
+      "cost_usd": 0.414935,
       "turns": 1
     },
-    "at": "2026-12-13T11:38:25Z"
+    "at": "2026-12-13T13:19:48Z"
   },
   "work_packages": {
     "WP1": {
@@ -658,6 +661,26 @@
         "turns": 1
       },
       "at": "2026-12-13T11:35:10Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ANIMATION/design-review-9.md",
+      "commit": "0c1385243acc9bef69683f0f4cca73ae57bf1ab9",
+      "hash": "3a4c444fe0d40411bcef7eea3cb085abc43c96a25d9780b8c7a294f2419517c2",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 234227,
+        "output": 4339,
+        "turns": 1
+      },
+      "at": "2026-12-13T11:38:25Z"
     }
   ],
   "decisions": [
