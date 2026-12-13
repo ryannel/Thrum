@@ -578,7 +578,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/sitting/20261213-160934/result.json",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/live-after-lint/result.json",
           "verdict": "",
           "review": ""
         },

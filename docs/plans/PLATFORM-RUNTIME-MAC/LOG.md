@@ -489,3 +489,5 @@ loss after the present call. Times are relative to the measured arm's start.
   [Sitting tests](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/WP13.1.log)
   · [Decision audit](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/WP13.2.md)
   · [Live replay](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/sitting/20261213-160934/result.json)
+  The release replay at `20c97df07` after the lint fixes passed the same checks and submitted 720 frames over
+  12.069 seconds. [Repeat replay](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13/live-after-lint/result.json)
