@@ -460,7 +460,7 @@
     {
       "id": "WP4",
       "name": "Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "Correctness for claims and choices: one holder to a spot on every device, and a record that explains a choice without the code. At the bank the animals take turns as deer drinking at a river do in Red Dead Redemption 2: some drink, the rest wait or graze nearby, and places change hands without a scrum.",
       "items": [
         {
