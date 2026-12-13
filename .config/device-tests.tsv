@@ -3259,6 +3259,16 @@ thrum-nav::it	route::a_goal_following_a_moving_target_searches_only_as_its_drift
 thrum-nav::it	route::a_goal_moved_within_the_tolerance_behind_a_wall_searches_and_arrives_round_it	cpu	workspace	crates/thrum-nav/tests/route.rs
 thrum-nav::it	route::an_arrived_route_whose_goal_moves_far_is_not_arrived_while_its_search_waits	cpu	workspace	crates/thrum-nav/tests/route.rs
 thrum-nav::it	route::a_no_way_goal_nudged_within_the_tolerance_keeps_no_way_and_searches_no_more	cpu	workspace	crates/thrum-nav/tests/route.rs
+thrum-nav::it	route_rest::a_goal_beyond_the_built_tiles_waits_at_the_frontier_until_the_next_tile_comes	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::a_piece_closing_over_the_walkers_tile_is_followed_by_one_search_once_it_returns	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::routes_at_rest_take_no_turn_from_routes_set_after_them	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::a_goal_moved_past_the_tolerance_is_searched_for_once_on_the_next_tick	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::a_goal_nudged_within_the_tolerance_every_tick_wakes_no_route_at_rest	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::a_goal_off_the_mesh_is_walked_to_its_nearest_reachable_point_and_rests_there	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::a_search_limit_below_the_way_still_comes_to_rest_where_the_walker_stands	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::the_three_goals_have_no_nearest_point_and_lie_inside_built_tiles	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_bytes::a_held_path_with_no_corners_or_an_empty_corridor_is_refused	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
+thrum-nav::it	route_bytes::no_bytes_given_to_the_decoder_make_the_route_pass_panic	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-clouds	layer::light_cache::tests::alternate_selection_starts_with_the_cache	cpu	workspace	crates/thrum-clouds/src/layer/light_cache.rs
 thrum-water	quality::tests::quality_preset_none_named_is_high_and_prepares_what_the_water_did_before	cpu	workspace	crates/thrum-water/src/quality/tests.rs
 thrum-water	quality::tests::quality_preset_ultra_holds_every_setting_at_its_highest_level	cpu	workspace	crates/thrum-water/src/quality/tests.rs
