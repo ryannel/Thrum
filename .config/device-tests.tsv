@@ -40,6 +40,7 @@ skylark::it	skylark_rules::two_ticks_of_coyote_time_jump_but_eight_ticks_are_too
 thrum-app	app::background::tests::automation_defaults_leave_ordinary_owner_launches_interactive	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::a_run_area_rides_in_the_selector_and_bounds_placement	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::exact_names_and_indices_use_appkit_screen_order	cpu	workspace	crates/thrum-app/src/app/background.rs
+thrum-app	app::background::tests::panel_decision_preserves_owner_launches_and_checks_role_routes	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::the_shared_display_without_an_area_is_refused_by_name_and_by_index	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::edit_flow::tests::a_frame_in_flight_during_an_edit_cannot_revert_it	cpu	workspace	crates/thrum-app/src/app/edit_flow/tests.rs
 thrum-app	app::edit_flow::tests::an_edit_cancelled_by_gpu_replacement_is_applied_after_recovery	cpu	workspace	crates/thrum-app/src/app/edit_flow/tests.rs
@@ -334,6 +335,7 @@ thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_i
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
 thrum-cli	mcp::tests::only_a_picture_moves_png_bytes_to_image_content	cpu	workspace	tools/thrum-cli/src/mcp.rs
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
+thrum-cli	tools_page::panel_tests::panel_decision_checks_an_attended_browser_only_in_role_runs	cpu	workspace	tools/thrum-cli/src/tools_page.rs
 thrum-cli::it	dev_changes::asset_handles_round_trip_through_plain_optional_and_bounded_list_edits	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::button_edges_follow_the_presser_screen_across_pause_and_resume	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::composite_values_are_validated_admitted_and_replayed	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
@@ -1261,6 +1263,7 @@ thrum-npc::it	steering::match_heading_turns_toward_the_neighbours_heading	cpu	wo
 thrum-npc::it	steering::seek_closes_on_its_target	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::the_limits_hold_for_any_previous_and_wanted_velocity	cpu	workspace	crates/thrum-npc/tests/steering.rs
 thrum-npc::it	steering::wander_replays_from_its_seed_and_differs_between_entities	cpu	workspace	crates/thrum-npc/tests/steering.rs
+thrum-panel-policy	tests::panel_decision_requires_matching_unexpired_record_and_live_lock	cpu	workspace	crates/thrum-panel-policy/src/lib.rs
 thrum-rain-model	tree::equality::tests::negative_zero_differs_from_zero_as_its_bytes_do	cpu	workspace	crates/thrum-rain-model/src/tree/equality.rs
 thrum-rain-model::it	account::a_puddle_on_ground_that_passes_the_rain_down_does_not_grow	cpu	workspace	crates/thrum-rain-model/tests/account.rs
 thrum-rain-model::it	account::six_times_the_catchment_fills_in_a_sixth_of_the_time	cpu	workspace	crates/thrum-rain-model/tests/account.rs

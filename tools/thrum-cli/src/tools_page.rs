@@ -53,12 +53,9 @@ impl Browser {
         };
     }
 
-    #[cfg(target_os = "macos")]
-    fn admit(&self, live: impl FnOnce(Option<&str>) -> bool) -> Result<()> {
-        if self.needs_sitting && !live(self.sitting.as_deref()) {
-            return Err(thrum_panel_policy::SITTING_REQUIRED.into());
-        }
-        Ok(())
+    #[cfg(any(target_os = "macos", test))]
+    fn admitted(&self, live: impl FnOnce(Option<&str>) -> bool) -> bool {
+        !self.needs_sitting || live(self.sitting.as_deref())
     }
 }
 
@@ -195,7 +192,9 @@ pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<()> {
 
 fn open(address: &str, browser: &Browser) -> Result<()> {
     #[cfg(target_os = "macos")]
-    browser.admit(thrum_panel_policy::live)?;
+    if !browser.admitted(thrum_panel_policy::live) {
+        return Err(thrum_panel_policy::SITTING_REQUIRED.into());
+    }
     if browser.unattended && browser.program.is_none() {
         writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={address}")?;
         return Ok(());
@@ -391,7 +390,7 @@ fn reply(socket: &mut TcpStream, status: &str, mime: &str, body: &str) -> io::Re
     )
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod panel_tests {
     use super::*;
 
@@ -406,6 +405,8 @@ mod panel_tests {
             (None, true, true, false, true),
         ] {
             browser.select(background, role, built_in);
+            let required = cfg!(target_os = "macos") && required;
+            let unattended = unattended || (!cfg!(target_os = "macos") && role && built_in);
             assert_eq!(browser.unattended, unattended);
             for reference in [
                 None,
@@ -415,11 +416,11 @@ mod panel_tests {
                 Some("live"),
             ] {
                 browser.sitting = reference.map(str::to_owned);
-                let result = browser.admit(|candidate| {
+                let result = browser.admitted(|candidate| {
                     assert!(required, "unexpected sitting lookup");
                     candidate == Some("live")
                 });
-                assert_eq!(result.is_ok(), !required || reference == Some("live"));
+                assert_eq!(result, !required || reference == Some("live"));
             }
         }
     }
