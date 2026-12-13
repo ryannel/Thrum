@@ -2192,7 +2192,7 @@ try {{
                             stream.flush()
                             if locked:
                                 fcntl.flock(stream, fcntl.LOCK_EX)
-                            with mock.patch("panel_access.state_directory", return_value=state):
+                            with mock.patch.object(background_launch.panel_access, "state_directory", return_value=state):
                                 for launch in (background_launch.attended,
                                                lambda base: background_launch.physical_panel("proof", base)):
                                     if admit:
