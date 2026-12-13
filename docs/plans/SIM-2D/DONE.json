@@ -404,7 +404,9 @@
           "check": "sh -c 'python3 scripts/sim2d_profile.py controls --output tmp/sim2d/profile-controls.json >/dev/null && python3 -c \"import json,sys; c={r[\\\"class\\\"] for r in json.load(open(\\\"tmp/sim2d/profile-controls.json\\\"))[\\\"rows\\\"] if r.get(\\\"diagnostic\\\")}; sys.exit(0 if {\\\"random_state\\\",\\\"hash_one\\\",\\\"static_atomic\\\",\\\"static_mutex\\\",\\\"static_once_lock\\\",\\\"local_atomic\\\",\\\"thread_local\\\",\\\"unsafe_block\\\"} <= c else 1)\"'",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
