@@ -402,6 +402,6 @@ judges the record and reruns what it retains.
 | Role            | Codex                | Antigravity            | Claude |
 |-----------------|----------------------|------------------------|--------|
 | Planner         | gpt-6.3-astra medium | -                      | -      |
-| Builder         | gpt-6.2-sol medium   | claude-opus-5-5 medium | -      |
+| Builder         | gpt-6.3-astra low    | claude-opus-5-5 medium | -      |
 | Reviewer        | gpt-6.3-astra medium | claude-opus-5-5 medium | -      |
 | Design reviewer | gpt-6.3-astra medium | claude-opus-5-5 medium | -      |
