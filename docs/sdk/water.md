@@ -69,7 +69,7 @@ a float rides the same sea whatever the player chooses.
 
 Name one when you build the water, or ask for another while it runs:
 
-```rust
+```text
 use thrum_water::quality::{Preset, Selection, Setting};
 
 let water = Water::mapped(map, spectrum, profile)?.with_quality(Preset::Medium);

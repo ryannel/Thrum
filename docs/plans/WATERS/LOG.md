@@ -2864,3 +2864,38 @@
 - 2026-12-12 Design review Must Fix 2: WP38.1 names no side of a turn. The count of births on each side follows what the body reaction displaces on that side, as the design now says, so the check and WP38.3's point 4 no longer disagree.
 - 2026-12-12 Suggestions taken: WP38.5 and WP39.4 gain an ask on what the public guide says; still water takes nothing from the ray gather's history; WP40.2's point 2 is judged at the budget High resolves to. WP36.6 and WP37 are left as they were.
 - 2026-12-12 `RAY-TRACING` design review Must Fix 1: a scene with water in it could not be given the radiance at a hit, because the water lacks candidate preparation. `RAY-TRACING` WP9 gives it to the water and to the craft-and-floats draw, in this module's files, and `PARTICLES` WP1 to particles. WP39 now waits for `RAY-TRACING` WP9 and `PARTICLES` WP1; WP39.1 names the fourth case in which a ray level resolves lower, and WP39.2 proves the level resolves with craft, floats and thrown water in the scene. "Where it runs" says the same. No other item changed. [Review](../../../.orchestrate/evidence/RAY-TRACING/design-review.md)
+
+## WP36 quality presets
+
+- 2026-12-13 Verified: the water takes a preset (Low, Medium, High, Ultra) or a level for each of the seven
+  quality settings. It is chosen at launch (`THRUM_WATER_QUALITY` or the page's `quality=`) or from the
+  `water.quality` controls, and High is what the water prepared before. Nine CPU tests of the resolved
+  preparation pass. On portable Metal, a Gale chase changed Ultra → Low → Ultra under way returned query
+  answers bit-equal to a run held at High; the wake was still there after each change (about 0.25 m at the
+  checkpoints); the submission after each change's history reset reported valid history; and foam resets
+  matched the held run. Sixteen Apple-recipe takes at 67%, one change take, and six Chrome takes all passed;
+  the reviews are beside them. The paired cost record covers all four presets on both recipes
+  ([record](../../../.orchestrate/evidence/WATERS/WP36/gale-quality-41dc8811198f.json)).
+  [Evidence](../../../.orchestrate/evidence/WATERS/WP36/) ·
+  [Metal review](../../../.orchestrate/evidence/WATERS/WP36/apple-tile/README.md) ·
+  [Chrome review](../../../.orchestrate/evidence/WATERS/WP36/chrome/README.md).
+- 2026-12-13 Proposed (engine interface, for the planner): a runtime change of preset re-prepares presentation
+  in place. `SceneContribution::wants_reprepare` asks for it. `FrameHost::reprepare_scene_contribution` runs it
+  only with no submitted frame pending, because it replaces the frame slots: `finish_advance` drops views until
+  the GPU drains, about 0.12 s on the change take. Tick state carries across (map, wave field, interaction waves,
+  the query readback ring, foam stocks). Nothing else uses this path yet; CONTRACTS.md should name it if it stays.
+- 2026-12-13 Foam stocks are now re-sampled into the new window when the foam level size changes, where they
+  used to be cleared. A preset change and the governor's step on `water.foam_level_size` both take this path, so
+  the craft's foam trail survives either. Verified on the change take and in the Metal case; not separately
+  watched under the governor.
+- 2026-12-13 Known limits, probable rather than measured:
+  - Thrown water (crest spray) turned on at runtime after a launch with it off does nothing until the foam is
+    prepared afresh, because the spray pass is built with the foam.
+  - Medium caustics at cadence 2 show a fine speckle in motion; frame differences alternate about 0.5 / 1.5
+    against about 1.0 at High. For WP37.
+  - The water surface pass costs about 13 ms at every preset under that run's load (load average about 70).
+    Crest spray costs 7–11 ms at Medium and above and none at Low. For WP37.
+- 2026-12-13 The new Metal case (WP36.2) would have raised the workspace device count by one. To hold it, the
+  existing display-cadence check now runs inside that case on the same device rather than as its own case.
+  Under the `gpu-tests` profile the combined case takes 17 s at load average about 60, inside its 60 s limit.
+  One main-tier run under heavier contention took 108 s.
