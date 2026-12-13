@@ -455,3 +455,7 @@ loss after the present call. Times are relative to the measured arm's start.
   windowed's late join and sdk_publish_ready's `cargo package`. Open for the planner: the hot-reload rebuilds
   inside sdk_outside_game and sdk_tools_page leases are what those proofs assert, recorded as `rebuilds`.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
+- 2026-12-13 WP9 builder, after the second review's Must Fix. Presentation checks now cook with the thrum-cook
+  their own build made, not the root target's. Verified: a CPU test that fails on the reviewed code; D9.1 `launch`
+  and D9.3 `no-compile` pass with no root cooker present. D12.2 `archive-witness` fails in metallib export, as on
+  base before WP9. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9/README.md)
