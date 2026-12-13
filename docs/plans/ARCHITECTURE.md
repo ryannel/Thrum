@@ -4351,7 +4351,7 @@ unfinished feature work.
 |---|---|---|
 | `SIM-2D` | C1b-1: the keyed random function returns the same draw for different keys, and the 3D conformance corpus is two cases | Every recorded digest that draws from it moves: `SIM-2D`'s and `SIM-3D`'s vectors, the seeded corpus, `NPC`'s and `NAVIGATION`'s records, the kit games. One landing, agreed with those modules; `NPC` WP4 is building on it now |
 | `CONTENT-LOOP` | R3-1: the live mesh arena reserves about 4 GiB of vertices and 4 GiB of indices on the default Mac profile | The top finding of the review |
-| `AUDIO` | AU1-1: a lost Mac output device is never reopened | |
+| `AUDIO` | AU1-1: a lost Mac output device is never reopened | Planned 13 December as `AUDIO` WP6, with the part of the medium AU1-3 that let the fault pass its test. Unchanged on main since the review |
 | `CLOUDS` | CL3-1 (a moving camera rebuilds the whole Sun path every other frame with placed shapes on) and CL1-1 (a weather ramp turns sparse refresh off) | WP46 and WP47 changed these files |
 | `GAME-SDK` | Saved data is never lost or fatal: G1b-3, G1b-2 with G2c-1, and A1a-1 | |
 | | Saves and settings leave the tick and the render thread: G1b-1 with G2c-3 | After the row above |

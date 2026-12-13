@@ -32,21 +32,23 @@ what was measured before the design was written. Its code was thrown away on pur
 ## WP4 A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets: done
 [review](../../../.orchestrate/evidence/AUDIO/WP4-review.md)
 
-## WP5 Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed
+## WP5 Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed: done
+[review](../../../.orchestrate/evidence/AUDIO/WP5-review.md)
 
-WP2 left the music stream, the cook's music arm and the reference script. [Mechanism 13](DESIGN.md#13-music-in-layers)
-keeps one stream for a track and gives it layers, so the three stream slots, the cross-fade and the loop
-point stay as they are. The reference script gains a layered section after its existing ones, so the digest
-of what was there before can still be read from the section boundaries; the kept digest changes on purpose,
-and the log says so. Make layer fixtures by arithmetic or keep them to a second or less, and list each in
-`docs/provenance/AUDIO.md`. WP3's and WP4's record drivers in the working folder show how the Mac's tap and
-Chrome's worklet are read; keep WP5's there too. The SDK's spelling of a layered `Music(..)` file and its
-catalog entries are `GAME-SDK` WP18's.
+## WP6 A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted
 
-Three things the items rest on. `thrum-test-support`'s counter counts no frees and is `TEST-SUPPORT`'s, so
-WP5.5 counts frees in the test binary's own allocator, which each test binary declares for itself.
-`scripts/audio.py costs` was retired at WP4's closeout, so WP5.10's rows come from WP5's record driver in the
-working folder; WP1's and WP2's cost sources are kept in `.orchestrate/evidence/AUDIO/WP4/retired-tools/`. WP4's `close-reopen` case in its Chrome driver
-shows how an output is closed and opened again on one handle and how its close checkpoint is read, which
-WP5.11 extends: today that checkpoint finds a stream's bytes by its track identity, which is the fault
-[mechanism 13](DESIGN.md#13-music-in-layers) rules out.
+From the code review of 12 December, finding AU1-1, which stands on main as written: no audio code has changed
+since the review's revision. [A lost device is found again](DESIGN.md#a-lost-device-is-found-again) settles the
+mechanism. The work is in `crates/thrum-audio`'s Apple output, its tests and its `audio-proof` example, with
+`crates/thrum-audio/README.md` and the Apple part of `docs/SOUND.md`.
+
+The SDK's owner, `crates/thrum/src/sound/output/apple.rs`, is `GAME-SDK`'s and is the consumer this is fixed
+for: it opens once and then calls `service` every 20 ms. It needs no change, so make none. If the fix seems to
+need one, that is a proposal for the log.
+
+WP3's tests in `output_open` drive the stand-in by a route signal that arrives after the output has closed and
+by calling `open` again themselves. The narrowed stand-in ends the first, so rewrite those tests on it and keep
+what each one claims: the epoch closed once, what a working opening restores, and a suspended output not
+restarted. WP6's own tests are named under `output_found::` in the same test binary, which is why the two
+checks fail until they exist. The iPhone output is not in this work package: it must still compile, and its
+session path is left as it is.

@@ -2,7 +2,8 @@
 
 27 November 2026, revised 28 November 2026 after [design review 1](../../../.orchestrate/evidence/AUDIO/design-review-1.md),
 [design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) and the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review-4.md).
-On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track were added, as WP5, from the first outside game's request, and revised that day after [WP5's design review](../../../.orchestrate/evidence/AUDIO/design-review-5.md) and [its second](../../../.orchestrate/evidence/AUDIO/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track were added, as WP5, from the first outside game's request, and revised that day after [WP5's design review](../../../.orchestrate/evidence/AUDIO/design-review-5.md) and [its second](../../../.orchestrate/evidence/AUDIO/design-review.md).
+On 13 December 2026 [a lost device is found again](#a-lost-device-is-found-again) was added to mechanism 10, as WP6, from the code review of 12 December (finding AU1-1). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md).
 [C11 in CONTRACTS](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) governs, and
 [the Game SDK's audio entry](../GAME-SDK/DESIGN.md#audio) is what the first consumer expects.
@@ -461,6 +462,52 @@ before any frame is rendered:
 That is C11's rule for an interruption: one-shots already queued are consumed and never replay, and what is
 continuous goes on from current state.
 
+#### A lost device is found again
+
+Added 13 December 2026 for WP6. As WP3 built it, a Mac output that lost its device closed, dropped its
+route listeners, and waited for a caller to open it again, and an output whose first opening found no device
+never listened at all. No caller did open it again: the SDK's owner opens once and then calls only `service`.
+So pulling out headphones, or starting a game before a device was there, left the game silent until it was
+quit (the code review of 12 December, AU1-1).
+
+**The output finds a device itself.** An owner says once that it wants sound, by opening, and takes that back
+by closing. Between the two, the Mac output is **wanted**, and a wanted output that is without a device
+tries to open on the system's present default device from inside `service`, the call its owner already makes.
+No caller opens it again, and nothing else is asked of an owner.
+
+- **What prompts a try.** The output keeps listening for the system's default output device for as long as it
+  is wanted, with or without a device, so a device that arrives or becomes the default prompts a try at the
+  next `service`. A notification alone is not enough, because a try can fail on a device that is the default
+  and not yet ready, as a Bluetooth device is for a moment, and nothing more is then signalled. So a wanted
+  output without a device also tries again after **the retry interval**, a fixed time between a quarter of a
+  second and two seconds that WP6's builder chooses and records.
+- **What a try costs.** `service` between tries does what it did: atomic reads, and now one read of the
+  clock while the output is without a device. A try runs on the owner's thread, never in a pull and never in
+  the game's frame.
+- **A failed try changes nothing.** The state stays `without a device`, the epoch does not move, the handle
+  goes on working and a play gets `nothing pulling`.
+- **A try that works is a working opening**, as above: it restores the requested emitters and music at the
+  handle's present state, rising from silence over one ramp. The loss closed the epoch once, when pulling
+  stopped, and the opening does not close it again. A one-shot caught by the loss has expired under its
+  number and is never heard late.
+- **The owner's word wins.** An output its owner closed is not wanted and is never opened by `service`. An
+  output its owner suspended makes no try until the owner resumes it. A first opening that fails still
+  returns its typed error to the caller, once, and the output stays wanted.
+- **A healthy change of route is not a loss.** The default unit follows a change of default device while the
+  old one is alive, as it did. Only a device that went away closes the epoch.
+
+This is the Mac's. The iPhone output keeps its audio-session path as WP3 built it, where a reset of the media
+services already opens the unit again.
+
+**The device-free stand-in replaces Core Audio and nothing else.** WP3's test of a lost device passed while
+the real path failed, because its stand-in branched the owner's own decisions and signalled a change after
+the output had closed, when Core Audio, with no listener left, signals nothing. From WP6 the stand-in takes
+the place of the calls into Core Audio alone: whether there is a default device and whether it is alive, the
+registering of a listener, and the audio unit. Whether to close, to try and to open is decided by the same
+code for both. The stand-in delivers a notification only where a listener is registered at that moment, as
+Core Audio does. No check unplugs a real device, so the proof of a real loss stops at that boundary, and a
+reviewer traces the native side of it.
+
 **Silenced, with a tap.** An output can be opened silenced, for proof. It does everything an audible output
 does, up to and including writing the mix's frames into the device's own channel buffers in the device's
 layout. **The output tap** then copies what those buffers hold into a store of a fixed size, made when the
@@ -634,6 +681,7 @@ builder's; the calls and their meaning are fixed here.
 | Update, once a frame | Settles which emitters hold a voice and sends the frame's commands |
 | Read the record | The latest the mix published |
 | Open an output for a mix, audible or silenced; suspend; resume; read its state and its epoch; read a silenced output's tap | [Mechanism 10](#10-sound-outputs). In Chrome, opening takes the mix module's bytes |
+| Service an Apple output, from its owner's thread and often | Handles the device's and the audio session's notifications. From WP6, on the Mac it also [opens a wanted output that is without a device](#a-lost-device-is-found-again), so an owner that opens once and then only services gets sound back after a loss |
 | Pull frames into a buffer; say that pulling stopped or started | For a mix with no output. Interleaved stereo float. Stopping and starting are the calls an output uses, and advance the epoch the same way |
 | Cook a source | In `thrum-cook`: source bytes and "sound" or "music with this loop point" give product bytes or a named refusal. Music may be given one to four layers' sources, of one length and of different names, and each is an input of the track |
 
@@ -748,6 +796,7 @@ No agent can hear. An agent proves what was mixed and what the device was handed
 | Chrome's port stays bounded | A track of minutes transferred while a script plays sounds and moves the listener each frame: every play is in the tap or has an outcome that says why not, the listener applied last is the last one set, the most commands, pieces and messages in flight stay inside their bounds, and the tap preserves the sample sequence. Delivery during transfer is measured against the same workload with the track already loaded ([mechanism 10](#10-sound-outputs)) | WP4 |
 | B11 | The dependency closure of a package without sound, and of the audio crate without the cook | WP2 |
 | B13 and a replaced track | CPU tests on the buffer and of the cook, on short fixtures whose layers and recordings can be told apart in the output: a layer brought in late is shown 90,000 frames in, which shows the mechanism, and the literal minute is `GAME-SDK` WP18's, in the buffer through the SDK's calls. A gain said again every frame; a replaced track's old data released at once when no stream holds it and after its stream ends when one does; a saved recording published under the track's name; a changed list refused; hostile layered products refused. The reference script's layered section to the kept digest on the Mac's output and in Chrome's worklet. [The handle run for layers](#12-the-reference-script-and-the-handle-run) on both. In Chrome, an output closed and opened again part-way through a replacement | WP5 |
+| A lost or absent Mac device is found again | Device-free tests through the stand-in, on an owner that opens once and then only services: a loss with a replacement, no device at the first opening, a device that is ready only after a failed try, and an owner's close and suspend. One run on the Mac's real output, silenced, to show a healthy device is opened once and left alone. A reviewer's question on the native path, which no check can unplug | WP6 |
 | Costs | [Tripwire records](#performance) | WP1 to WP4 |
 
 Proof stops at the device's own buffers. That a speaker played them, at the right speed and on the right
@@ -801,6 +850,10 @@ game and listen again after tuning.
 6. **The digest is taken for the sound.** A wrong curve gives a stable digest too, and so does an output that
    ignores a game. The CPU tests compare frames with what they must be, the digest only carries that to the
    other targets, and the handle run shows a game's calls arrive.
+8. **The stand-in passes and the Mac does not**, as happened to WP3's test of a lost device. From WP6 the
+   stand-in replaces Core Audio's calls alone and signals only what a registered listener would hear
+   ([mechanism 10](#a-lost-device-is-found-again)), and a reviewer traces the native side. Early sign: a
+   branch on the stand-in anywhere but at a call into Core Audio.
 7. **Two modules edit the cooker at once.** `GAME-SDK` WP3 and WP4 change `thrum-cook` for sheets and
    content. WP2 here adds a kind beside theirs and integrates on what has landed.
 
@@ -863,7 +916,7 @@ These hold in every work package.
 
 ## The work packages
 
-Five, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds its items.
+Six, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds its items.
 
 | Work package | Builds | Waits for |
 |---|---|---|
@@ -872,6 +925,7 @@ Five, in the order they are built. [The plan](PLAN.md) names each and [the done-
 | WP3 | The Apple output, on the Mac and in the simulator, with the silenced opening, the output tap, the output epoch across a suspend, and the handle run on both | Nothing |
 | WP4 | The Chrome output with its bounded port, the handle run in Chrome, the build command for the mix module, the engine's guide to sound with the listening room as its example, and the maturity entry. `GAME-SDK` WP18 waits for it | Nothing |
 | WP5 | Mechanism 13: music in layers and a replaced track, in the buffer, in the cook and the cooked form's reader, in the reference script and the handle run for layers on the Mac's output and in Chrome's worklet, across a Chrome output opened again, with the guide's page for both. The simulator's output is the Mac's code and was proved in WP3, so it is not run again. **`GAME-SDK` WP18 waits for this too**, and it is the module's last | Nothing |
+| WP6 | [A lost device is found again](#a-lost-device-is-found-again), in the Mac output's owner, with the stand-in narrowed to Core Audio's calls and the crate's guide and README saying what an owner does. From the code review of 12 December, finding AU1-1. No consumer changes | Nothing |
 
 The owner's judgement of how it sounds is not a work package here. It is `GAME-SDK` WP19's
 ([what only an ear can judge](#what-only-an-ear-can-judge)).

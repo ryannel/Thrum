@@ -636,6 +636,69 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP6",
+      "name": "A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted",
+      "status": "not_started",
+      "quality_bar": "As a shipped Mac game behaves: pull out the headphones and the sound carries on from the speakers within a moment, with no restart and no setting to touch. Held on the owner's states, the output epoch and the frames a device-free stand-in is handed, and on one silenced run of the real output. No item is judged by ear, and no check unplugs a real device: the native path past the stand-in is a reviewer's to trace.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "On the device-free stand-in, a Mac output whose owner opens it once and from then on calls only `service` comes back by itself. Three cases, each making no call to open after the first. (1) Lost and replaced: a running output with a sounding emitter, current music and one play queued loses its device; `service` reports the loss, the state is `without a device` and the epoch has gone up by exactly one. The stand-in then has a default device again and notifies of it, and a later `service` leaves the output running in that same epoch. The first frames pulled rise from silence over one ramp, carry the emitter and the music at the settings the handle holds then, which were changed while there was no device, and carry no frame of the queued play, whose one outcome is interrupted, in the old epoch, under its own number. (2) Absent at the start: the first opening returns the typed unavailable error with the epoch unmoved; a device then appears and is notified, and a later `service` leaves the output running, with a play made after that started. (3) Ready late: a device is the default but opening it fails, so a try prompted by its notification fails; the device then becomes ready with nothing notified, and the output is running within five seconds of `service` calls. In every case a failed try leaves the state `without a device` and the epoch unmoved, and a play made then gets nothing pulling.",
+          "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^output_found::/)' --no-tests=fail",
+          "target": "stand_in:mac-metal",
+          "reads": [
+            "crates/thrum-audio/",
+            "crates/thrum-audio-format/",
+            "crates/thrum-test-support/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "On the device-free stand-in, the output opens itself only when its owner wants sound, and no more often than the retry interval. (1) With a device present and notified throughout: an output its owner closed stays `without a device` through 1,000 `service` calls and through more than two retry intervals; an output its owner suspended and whose device was then lost makes no try until the owner resumes it, and after the resume it is running with no call to open. (2) A running output with nothing notified makes no try in 1,000 `service` calls. (3) Straight after a failed try with nothing notified, 1,000 `service` calls make at most one further try. (4) A change of default device while the old device is alive leaves the output running in the same epoch. The retry interval the builder chose is between 0.25 and 2 seconds and is written in the module's log.",
+          "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^output_found::/)' --no-tests=fail",
+          "target": "stand_in:mac-metal",
+          "reads": [
+            "crates/thrum-audio/",
+            "crates/thrum-audio-format/",
+            "crates/thrum-test-support/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The Mac's real default output, opened silenced once by an owner that then calls `service` every 20 ms for three seconds, is left alone: it is running throughout, its epoch never moves, it makes no try after the first opening, and its tap holds a sound played through the handle after the opening, bit for bit and once. The command prints the state, the epoch, the count of tries and the comparison, makes no sound, and exits 0 only when all four hold. Record: its output, with the commit and the device's name.",
+          "check": "cargo run --locked --offline -p thrum-audio --example audio-proof -- owner",
+          "target": "mac-metal",
+          "reads": [
+            "crates/thrum-audio/",
+            "crates/thrum-audio-format/",
+            "crates/thrum-test-support/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "The Mac's native path does what the stand-in's tests show, and the documents say what an owner does. The stand-in takes the place of Core Audio's calls alone, so the decisions WP6.1 and WP6.2 test are the ones a real device meets.",
+          "ask": "Read the Mac output's owner and its route code, and answer each yes or no with the lines that show it. (1) After a real device goes away (`kAudioDevicePropertyDeviceIsAlive` is no longer 1) and the output has closed, is a listener for the system's default output device still registered, so that a new default raises a change `service` will see? (2) When the first opening finds no default device and returns its error, is that listener registered when the call returns? (3) With no notification at all, does a wanted output without a device try again from `service` after the retry interval, by a path that does not depend on the stand-in? (4) Is every branch on the stand-in at a call into Core Audio (a device query, the registering or removing of a listener, the audio unit), with none in the decision to close, to try or to open? (5) Does the stand-in raise a change only through a listener that is registered at that moment? (6) Do `crates/thrum-audio/README.md` and `docs/SOUND.md` say that an owner opens once and services, and no longer tell it to retry the opening itself?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }
