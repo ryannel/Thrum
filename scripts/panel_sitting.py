@@ -283,20 +283,13 @@ def sit(state, args, command, role, ancestors):
                 signal.signal(sig, old)
 
 
-def seconds(value):
-    count = float(value)
-    if not 0 < count <= MAX_LIMIT:
-        raise argparse.ArgumentTypeError(f"limit must be above 0 and at most {MAX_LIMIT} seconds")
-    return count
-
-
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     # Keep the existing options-only invocation used by qualification commands.
     action = argv.pop(0) if argv and argv[0] in {"grant", "withdraw", "status"} else "open"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--purpose", required=action == "grant")
-    parser.add_argument("--limit", type=seconds, default=600 if action == "grant" else DEFAULT_LIMIT)
+    parser.add_argument("--limit", type=float, default=600 if action == "grant" else DEFAULT_LIMIT)
     if action == "open":
         parser.add_argument("--wait", default="10m", help="longest drain for the quiet window")
         parser.add_argument("--record", type=Path, help="directory for the panel checks")
@@ -319,6 +312,8 @@ def main(argv=None):
     ancestors = launch_ancestors()
     role = role_of(ancestors)
     try:
+        if action in {"open", "grant"} and not 0 < args.limit <= MAX_LIMIT:
+            raise Refusal(f"limit must be above 0 and at most {MAX_LIMIT} seconds")
         if action != "open":
             change_grant(state, action, role, args.purpose, args.limit)
             return 0

@@ -2110,9 +2110,8 @@ class PanelSittingPolicyTests(unittest.TestCase):
 
     def test_panel_sitting_stops_the_group_and_releases_the_hold(self):
         for value in ("0", "-1", "7201", "nan", "inf"):
-            with self.assertRaises(SystemExit) as result:
-                self.open("--limit", value)
-            self.assertEqual(result.exception.code, 2)
+            self.assertEqual(self.open("--limit", value), 75)
+            self.assertEqual(self.rows()[-1]["event"], "refusal")
         proc = mock.MagicMock()
         waitid = mock.patch.object(self.s.os, "waitid", return_value=None)
         waitid.start()
