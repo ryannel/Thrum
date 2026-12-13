@@ -4,7 +4,7 @@ use thrum_animation::{Pose, solve_leg};
 use thrum_asset::animation::Leg;
 
 pub(crate) fn finite(pose: &Pose) {
-    assert!(pose.model.iter().all(|m| m.is_finite()));
+    assert!(pose.model.iter().all(Mat4::is_finite));
     assert!(pose.rotations.iter().all(|q| q.is_finite()));
     assert!(
         pose.translations
