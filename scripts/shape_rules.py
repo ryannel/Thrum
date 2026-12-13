@@ -15,9 +15,9 @@ import tomllib
 import device_tests
 import evidence_store
 
-from shape_matchers import (CODE, RULES, SOURCE_SUFFIXES, dependency_sites, evidence_path_lines, game_names, limit_exempt, main_tier_lines, mask,
-                            package_for, path_attributes, rust_sites, test_binary, test_edge_sites, uncalled_scripts,
-                            unrun_benches, LONG_TESTS)
+from shape_matchers import (CODE, RULES, SOURCE_SUFFIXES, dependency_sites, evidence_path_lines, game_names,
+                            layering_sites, limit_exempt, main_tier_lines, mask, package_for, path_attributes,
+                            rust_sites, test_binary, test_edge_sites, uncalled_scripts, unrun_benches, LONG_TESTS)
 
 BASELINE = ".config/shape-baseline.json"
 PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
@@ -81,6 +81,7 @@ def inventory(root, honor_pins=False):
     sites = {name: [] for name in RULES}
     evidence_paths = evidence_store.tracked(root) if owns_history(root) else paths
     sites["evidence-size"] = [(p, 1) for p in evidence_store.oversized(root, evidence_paths)]
+    sites["layering"] = list(layering_sites(root, paths))
     sites["script-caller"] = [(p, 1) for p in uncalled_scripts(root, paths)]
     sites["bench-runner"] = list(unrun_benches(root, paths, manifests))
     sites["limit-exempt"], refused = limit_exempt(root, paths)

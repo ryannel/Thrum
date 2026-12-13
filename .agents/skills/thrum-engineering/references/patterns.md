@@ -313,6 +313,16 @@ test-only), or in a shared dev-only crate registered in `architecture.toml`.
 Qualification and diagnostic code for the engine belongs to the engine, not inside the showcase game's public
 library (H20).
 
+<a id="renderer-layering"></a>
+
+## Renderer layering
+
+The `layering` rule counts references to the scene renderer (`synthetic`) from the frame runtime and
+the presenter. It also counts references to the scene renderer and atmosphere from the frame graph and
+pass timing. It looks at spelled-out Rust path segments in imports and in other paths, outside test
+files and test-only modules. The baseline uses the shape-rule ratchet. Reuse an interface already owned
+by the layer, and run `python3 scripts/shape_rules.py tighten` when the count falls.
+
 ## Platform shells
 
 The macOS shell (`thrum-app/src/app`), the browser shell (`thrum-app/src/web`) and the iOS shell

@@ -467,6 +467,77 @@ test_role="fixtures"
         self.write("crates/engine/src/doc.rs", 'const WGSL: &str = "x.replace(a)";\n#[cfg(test)]\nmod tests { fn t(s: &str) { s.replace("a", "b"); } }')
         self.assertEqual(self.sites("shader-text-edit"), [])
 
+    def test_layering_ratchets_runtime_imports_and_paths(self):
+        path = "crates/thrum-render/src/runtime.rs"
+        baseline = "use crate::synthetic::Existing;\n"
+        self.write(path, baseline)
+        self.committed()
+        self.passes("layering")
+
+        for added in ("use crate::synthetic::New;", "fn frame() { crate::synthetic::draw(); }"):
+            with self.subTest(added=added):
+                self.write(path, baseline + added)
+                self.assertIn(f"{path}:2: layering:", self.refused("layering"))
+                self.assertTrue(shapes.check(self.root, tighten=True))
+
+        self.write(path, baseline + "#[cfg(test)] mod test_only { use crate::synthetic::Fixture; }")
+        self.passes("layering")
+        self.write(path, "")
+        self.committed()
+        self.passes("layering")
+        self.write(path, baseline)
+        self.assertIn(f"{path}:1: layering:", self.refused("layering"))
+
+    def test_layering_counts_scoped_use_trees_and_paths(self):
+        source = """use crate::{
+    synthetic::{First, Second},
+    atmosphere as sky,
+    unrelated as synthetic,
+};
+fn frame() { super::synthetic::draw(); crate::atmosphere::prepare(); }
+// crate::synthetic::comment
+const LABEL: &str = "crate::synthetic::literal";
+"""
+        render = "crates/thrum-render/src/"
+        expected = []
+        for relative, lines in (
+            ("graph.rs", [2, 3, 6, 6]),
+            ("present/surface.rs", [2, 6]),
+            ("runtime/frame.rs", [2, 6]),
+            ("timing/query.rs", [2, 3, 6, 6]),
+            ("contribution/graph.rs", []),
+            ("runtime_helpers.rs", []),
+            ("runtime/example_tests.rs", []),
+            ("runtime/tests/helper.rs", []),
+        ):
+            self.write(render + relative, source)
+            expected.extend((render + relative, line) for line in lines)
+        self.assertCountEqual(self.sites("layering"), expected)
+
+    def test_layering_ignores_test_only_modules_and_files(self):
+        render = "crates/thrum-render/src/"
+        self.write(render + "runtime.rs", """#[cfg(all(target_os = "macos", test))]
+mod fixtures;
+mod sandbox;
+#[cfg(test)]
+pub(crate) mod local {
+    #[cfg(test)]
+    mod sandbox;
+    use crate::synthetic::Fixture;
+}
+#[cfg(any(test, feature = "drawing"))]
+mod drawing { use crate::synthetic::Draw; }
+""")
+        reference = "use crate::synthetic::Fixture;"
+        self.write(render + "runtime/fixtures.rs", reference)
+        self.write(render + "runtime/fixtures/data.rs", reference)
+        self.write(render + "runtime/sandbox.rs", reference)
+        self.write(render + "runtime/standalone.rs", "#![cfg(test)]\n" + reference)
+        self.assertCountEqual(self.sites("layering"), [
+            (render + "runtime.rs", 11),
+            (render + "runtime/sandbox.rs", 1),
+        ])
+
     KIT = '[packages.support]\nmanifest="crates/support/Cargo.toml"\ntest_role="support"\n'
 
     def frozen(self, rule, bad, more, path):
@@ -800,7 +871,7 @@ slow-timeout = { period = "10s" }
 
     def test_the_pattern_entries_exist_and_name_their_rules(self):
         patterns = (Path(shapes.ROOT) / shapes.PATTERNS).read_text()
-        for rule in ("limit-exempt", "main-tier", "test-binary", "device-tests"):
+        for rule in ("limit-exempt", "main-tier", "test-binary", "device-tests", "layering"):
             section = shapes.RULES[rule][1]
             self.assertIn(f'<a id="{section}"></a>', patterns)
             entry = patterns.split(f'<a id="{section}"></a>', 1)[1].split("<a id=", 1)[0]

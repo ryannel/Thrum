@@ -17,6 +17,7 @@ RULES = {
     "package-reach": (1, "crossing-crate-boundaries", "use a public package API or registered shared fixture package"),
     "path-attribute": (1, "tests", "use the normal module tree (foo.rs and foo/)"),
     "library-env": (2, "configuration", "parse settings at the process edge and pass typed values to the library"),
+    "layering": (1, "renderer-layering", "keep higher-layer dependencies within the existing count"),
     "device-request": (1, "device-setup", "use the shared capabilities device recipe and test-support gate"),
     "whole-file-gpu-gate": (1, "tests", "gate only the individual tests that need a GPU"),
     "history-names": (3, "names", "name the file, variable or Cargo target for what it does"),
@@ -94,9 +95,13 @@ def test_file(relative):
             or path.stem in {"test", "tests"} or path.stem.endswith("_tests"))
 
 
-def without_test_modules(code):
+def without_test_modules(code, modules=None):
+    if modules is None:
+        modules = re.finditer(
+            r'#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub\s+)?mod\s+\w+\s*\{', code
+        )
     chars = list(code)
-    for match in re.finditer(r'#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub\s+)?mod\s+\w+\s*\{', code):
+    for match in modules:
         end, depth = match.end(), 1
         while end < len(code) and depth:
             depth += (code[end] == "{") - (code[end] == "}")
@@ -236,9 +241,9 @@ PLATFORM = re.compile(r'\b(?:target_os\s*=|target_family\s*=|target_vendor\s*=|(
 PLATFORM_ONLY = re.compile(r'//[ \t]*platform-only tests:[ \t]*\S[^\n]*\n\s*$')
 
 
-def alternatives(cfg):
-    """Top-level arguments of `any(...)`, or the whole condition."""
-    outer = re.fullmatch(r'\s*any\s*\((.*)\)\s*', cfg, re.S)
+def alternatives(cfg, operator="any"):
+    """Top-level arguments of the named cfg operator, or the whole condition."""
+    outer = re.fullmatch(rf'\s*{operator}\s*\((.*)\)\s*', cfg, re.S)
     if not outer:
         return [cfg.strip()]
     parts, depth, start = [], 0, 0
@@ -283,17 +288,83 @@ def module_files(path, name):
     return found
 
 
+RENDER_SOURCE = "crates/thrum-render/src/"
+LAYERING_LAYERS = re.compile(r"(runtime|present|graph|timing)(?:\.rs$|/)")
+LAYERING_REFERENCE = re.compile(
+    r"\buse\s+(?=[\w:{])(?P<tree>[^;]+);|\b(?P<module>synthetic|atmosphere)\b\s*::(?!\s*<)"
+)
+LAYERING_USE_SEGMENT = re.compile(r"(?:^|::|[{,])\s*(?:r#)?(?P<module>synthetic|atmosphere)\b")
+MODULE_ATTRIBUTES = re.compile(
+    r'(?P<attrs>(?:\#\s*\[[^\]]*\]\s*)+)(?:pub(?:\s*\([^)]*\))?\s+)?'
+    r'mod\s+(?P<name>\w+)\s*(?P<end>[;{])'
+)
+CFG = r'\[\s*cfg\s*\(([^\]]*)\)\s*\]'
+
+
+def requires_test(cfg):
+    """Recognize conditions that require a positive test term."""
+    cfg = cfg.strip()
+    if cfg == "test":
+        return True
+    if re.match(r"all\s*\(", cfg):
+        return any(requires_test(part) for part in alternatives(cfg, "all"))
+    if re.match(r"any\s*\(", cfg):
+        return all(requires_test(part) for part in alternatives(cfg) if part)
+    return False
+
+
+def layering_sites(root, paths):
+    """Count spelled-out dependencies in the frame runtime, presenter, graph and timing.
+
+    A module segment in an import tree counts once, even if it supplies several leaves.
+    Discover test-only child files before counting so file order has no effect.
+    """
+    sources, excluded = [], set()
+    for relative in paths:
+        if not relative.startswith(RENDER_SOURCE) or not relative.endswith(".rs") or test_file(relative):
+            continue
+        layer = LAYERING_LAYERS.match(relative.removeprefix(RENDER_SOURCE))
+        if not layer:
+            continue
+        path = Path(relative)
+        code = mask((root / path).read_text(), strings=True)
+        header = re.match(r'(?:\s*#\s*!\s*\[[^\]]*\])+', code)
+        if header and any(requires_test(cfg) for cfg in re.findall(CFG, header[0])):
+            excluded.update((path, child_dir(path)))
+            continue
+        inline = [module for module in MODULE_ATTRIBUTES.finditer(code) if module["end"] == "{"
+                  and any(requires_test(cfg) for cfg in re.findall(CFG, module["attrs"]))]
+        code = without_test_modules(code, inline)
+        for module in MODULE_ATTRIBUTES.finditer(code):
+            if module["end"] == ";" and any(requires_test(cfg) for cfg in re.findall(CFG, module["attrs"])):
+                child = child_dir(path) / module["name"]
+                excluded.update((child, child.with_suffix(".rs")))
+        sources.append((path, layer[1], code))
+
+    for path, layer, code in sources:
+        if path in excluded or any(parent in excluded for parent in path.parents):
+            continue
+        modules = {"synthetic", "atmosphere"} if layer in {"graph", "timing"} else {"synthetic"}
+        for reference in LAYERING_REFERENCE.finditer(code):
+            tree = reference["tree"]
+            if tree is None:
+                if reference["module"] in modules:
+                    yield path.as_posix(), line_of(code, reference.start())
+                continue
+            for match in LAYERING_USE_SEGMENT.finditer(tree):
+                if match["module"] in modules:
+                    yield path.as_posix(), line_of(code, reference.start("tree") + match.start("module"))
+
+
 def has_tests(files):
     return any(TEST_DECLARATION.search(code) for code in files.values())
 
 
 def os_test_module_sites(root, relative, code, text):
     """Find OS conditions that remove tests: on a test module, or on any module or file holding tests."""
-    attributes = re.compile(r'(?P<attrs>(?:\#\s*\[[^\]]*\]\s*)+)'
-                            r'(?:pub(?:\([^)]*\))?\s+)?mod\s+(?P<name>\w+)\s*(?P<end>[;{])')
     test_only = re.compile(r'^\s*(?:test\s*$|all\s*\([^\]]*\btest\b)')
     path = root / relative
-    for match in attributes.finditer(code):
+    for match in MODULE_ATTRIBUTES.finditer(code):
         conditions = list(re.finditer(r'\#\s*\[\s*cfg\s*\(([^\]]*)\)\s*\]', match["attrs"]))
         platform = [condition for condition in conditions if platform_condition(condition[1])]
         if not platform:

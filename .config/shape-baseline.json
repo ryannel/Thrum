@@ -428,6 +428,27 @@
         "scripts/test_t2_capture.py": 1
       }
     },
+    "layering": {
+      "version": 1,
+      "files": {
+        "crates/thrum-render/src/present.rs": 1,
+        "crates/thrum-render/src/runtime.rs": 28,
+        "crates/thrum-render/src/runtime/device.rs": 4,
+        "crates/thrum-render/src/runtime/endpoint.rs": 2,
+        "crates/thrum-render/src/runtime/extent.rs": 1,
+        "crates/thrum-render/src/runtime/extent_transition.rs": 1,
+        "crates/thrum-render/src/runtime/frame_timing.rs": 2,
+        "crates/thrum-render/src/runtime/governor.rs": 1,
+        "crates/thrum-render/src/runtime/interface.rs": 1,
+        "crates/thrum-render/src/runtime/native_provider.rs": 1,
+        "crates/thrum-render/src/runtime/preparation.rs": 7,
+        "crates/thrum-render/src/runtime/recording.rs": 2,
+        "crates/thrum-render/src/runtime/sprites.rs": 1,
+        "crates/thrum-render/src/runtime/submitted_capture.rs": 6,
+        "crates/thrum-render/src/runtime/tokens.rs": 2,
+        "crates/thrum-render/src/runtime/visual.rs": 1
+      }
+    },
     "library-env": {
       "version": 2,
       "files": {
