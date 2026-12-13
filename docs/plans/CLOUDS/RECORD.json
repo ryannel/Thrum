@@ -4762,7 +4762,36 @@
     },
     "WP46": {
       "definitions": "4a1b6b84b2aba20a073642f4daaeaed5f507a923402c5568fa9d2075bc9cc5e5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "979a57a9deefb6f5781e8e4912ed24d2f17d7b9e",
+          "review": ".orchestrate/evidence/CLOUDS/WP46-review.md",
+          "items": {
+            "WP46.1": "pass",
+            "WP46.2": "pass",
+            "WP46.3": "pass",
+            "WP46.4": "pass"
+          },
+          "summary": "PASS. In production, a lit valley sample reads its light from a view-free cache that sits in the weather volume's own addressing and is filled a bounded amount each frame by the tap code itself. The taps stay as a diagnostic knob. I built release from `979a57a9d` and took my own captures on Metal and in Chrome. They reproduce the builder's records exactly and show the tap-lit sky's lobes and recesses, with slightly softer billow-scale contrast (85% at noon, 92% at low Sun) that is hard to see at player size. The cache arm is cheaper by about 20 ms of frame. There are no Must Fixes, only Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 176898,
+            "cached": 9928853,
+            "output": 40265,
+            "cost_usd": 4.205631,
+            "turns": 1
+          },
+          "at": "2026-12-13T03:30:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "CLOUDS WP46 is blocked: WP46.2 and WP46.3 question 8 can't be met as written, because the procedural low deck has no cac",
@@ -4796,6 +4825,13 @@
           "turns": 5,
           "cost_usd": 40.446644
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "979a57a9deefb6f5781e8e4912ed24d2f17d7b9e",
+        "review": ".orchestrate/evidence/CLOUDS/WP46-review.md",
+        "checked": "282f1da029355f2edd56d7afeb9463544e8ab5db",
+        "at": "2026-12-13T03:30:58Z"
       }
     },
     "WP47": {
