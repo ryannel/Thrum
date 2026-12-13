@@ -534,6 +534,16 @@
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
         "at": "2026-12-13T11:33:22Z"
+      },
+      "ready_for_review": {
+        "commit": "8dcde2738055f909119900c5fb9e54959f3b5a69",
+        "checked": "8dcde2738055f909119900c5fb9e54959f3b5a69",
+        "at": "2026-12-13T14:27:12Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {},
+        "cli": "codex-cli 0.177.4"
       }
     },
     "WP9": {
