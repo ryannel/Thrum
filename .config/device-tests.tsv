@@ -337,6 +337,7 @@ thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	work
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
 thrum-cli	mcp::tests::only_a_picture_moves_png_bytes_to_image_content	cpu	workspace	tools/thrum-cli/src/mcp.rs
+thrum-cli	rules::tests::rules_refusal_syntax_before_expansion	cpu	workspace	tools/thrum-cli/src/rules.rs
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli::it	dev_changes::asset_handles_round_trip_through_plain_optional_and_bounded_list_edits	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::button_edges_follow_the_presser_screen_across_pause_and_resume	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
@@ -411,6 +412,8 @@ thrum-cli::it	match_world::the_baseline_carries_level_collision_and_tile_appeara
 thrum-cli::it	match_world::the_public_rehearsal_guest_hits_the_wall_and_draws_the_selected_tile	cpu	workspace	tools/thrum-cli/tests/match_world.rs
 thrum-cli::it	named_commands::game_maker_commands_use_the_installed_parser	cpu	workspace	tools/thrum-cli/tests/named_commands.rs
 thrum-cli::it	named_commands::planted_commands_are_refused	cpu	workspace	tools/thrum-cli/tests/named_commands.rs
+thrum-cli::it	rules_refusal::checked_game	cpu	ignored:workspace, long:thrum-cli:it:release	tools/thrum-cli/tests/rules_refusal.rs
+thrum-cli::it	rules_refusal::profiles_match	cpu	workspace	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	templates::each_template_writes_a_game_and_pins_the_tool_revision	cpu	workspace	tools/thrum-cli/tests/templates.rs
 thrum-cli::it	tools_page::no_running_game_explains_how_to_start_one	cpu	workspace	tools/thrum-cli/tests/tools_page.rs
 thrum-cli::it	tools_page::tools_opens_the_running_loopback_address	cpu	workspace	tools/thrum-cli/tests/tools_page.rs

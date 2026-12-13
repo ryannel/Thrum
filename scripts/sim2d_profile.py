@@ -13,9 +13,9 @@ from sdk_release_name import sdk_package_name
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / ".config/sim2d-profile/clippy.toml"
 SDK_FINGERPRINT_PROFILE = ROOT / "crates/thrum-derive/support/portable-profile.toml"
-SDK_FINGERPRINT_LINTS = ["float_arithmetic", "disallowed_methods", "disallowed_types"]
+SDK_FINGERPRINT_LINTS = ["float_arithmetic", "disallowed_methods", "disallowed_types", "disallowed_macros", "unsafe_code"]
 PROFILE_LINT_FLAGS = ["-F", "unsafe_code", *[
-    flag for lint in [*SDK_FINGERPRINT_LINTS, "disallowed_macros"] for flag in ["-F", f"clippy::{lint}"]
+    flag for lint in SDK_FINGERPRINT_LINTS if lint != "unsafe_code" for flag in ["-F", f"clippy::{lint}"]
 ]]
 TARGETS = ("native", "wasm32-unknown-unknown", "aarch64-apple-ios-sim")
 PROFILES = ("dev", "release")

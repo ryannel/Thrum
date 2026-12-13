@@ -472,9 +472,9 @@
       }
     },
     "main-tier": {
-      "version": 14,
+      "version": 15,
       "files": {
-        ".config/long-tests.txt": 18,
+        ".config/long-tests.txt": 19,
         "crates/thrum-sea/tests/ambient_gpu.rs": 1,
         "crates/thrum-sea/tests/forward_cache_gpu.rs": 2,
         "crates/thrum-water-model/tests/shore_blend.rs": 1,
@@ -486,7 +486,8 @@
         "examples/water/tests/foam_scene_gpu.rs": 1,
         "examples/water/tests/held_frames_gpu.rs": 3,
         "examples/water/tests/river_gpu.rs": 2,
-        "examples/water/tests/wake_scene_gpu.rs": 3
+        "examples/water/tests/wake_scene_gpu.rs": 3,
+        "tools/thrum-cli/tests/rules_refusal.rs": 1
       }
     },
     "package-reach": {

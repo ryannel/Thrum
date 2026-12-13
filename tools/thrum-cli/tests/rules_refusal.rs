@@ -1,0 +1,228 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+};
+
+fn checkout() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
+}
+
+#[test]
+fn profiles_match() {
+    let canonical = fs::read(checkout().join(".config/sim2d-profile/clippy.toml")).unwrap();
+    assert_eq!(
+        include_bytes!("../support/portable-profile.toml").as_slice(),
+        canonical
+    );
+}
+
+struct Game(PathBuf);
+impl Drop for Game {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+impl Game {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("rules-refusal-{}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        let game = Self(path);
+        fs::create_dir(game.0.join("src")).unwrap();
+        let sdk = checkout().join("crates/thrum");
+        let package = env!("THRUM_SDK_PACKAGE");
+        fs::write(
+            game.0.join("Cargo.toml"),
+            format!(
+                r#"[workspace]
+[package]
+name = "checked-example"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+thrum = {{ package = "{package}", path = {sdk:?}, default-features = false }}
+"#
+            ),
+        )
+        .unwrap();
+        fs::write(
+            game.0.join("src/lib.rs"),
+            r#"mod rules;
+use thrum::Rules;
+pub fn game() -> thrum::Game {
+    thrum::Game::new("Checked").add(thrum::rules_module!(crate::rules))
+        .scene(|scene: &mut thrum::Scene| scene.rules(rules::score))
+}
+"#,
+        )
+        .unwrap();
+        assert!(
+            game.command("cargo")
+                .args(["generate-lockfile", "--offline"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        game
+    }
+
+    fn command(&self, program: impl AsRef<std::ffi::OsStr>) -> Command {
+        let mut cmd = Command::new(program);
+        cmd.current_dir(&self.0)
+            .env("CARGO_TARGET_DIR", self.0.join("target"))
+            .env("CARGO_PROFILE_DEV_DEBUG", "0")
+            .env(
+                "CARGO_BUILD_BUILD_DIR",
+                checkout().join("target/rules-refusal-build"),
+            )
+            .env("CARGO_INCREMENTAL", "0");
+        cmd
+    }
+
+    fn check(&self, addition: &str, expected: Option<(&str, &str)>) {
+        fs::write(
+            self.0.join("src/rules.rs"),
+            format!("pub fn score() {{}}\n{addition}\n"),
+        )
+        .unwrap();
+        let output = self
+            .command(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "rules_refusal::checked_game",
+                "--nocapture",
+            ])
+            .env("THRUM_TEST_CHECK_GAME", "1")
+            .output()
+            .unwrap();
+        let error = String::from_utf8_lossy(&output.stderr);
+        if let Some((name, advice)) = expected {
+            assert!(
+                !output.status.success() && error.contains(name) && error.contains(advice),
+                "{addition}: {error}"
+            );
+        } else {
+            assert!(
+                output.status.success()
+                    && String::from_utf8_lossy(&output.stdout).contains("Checked rules "),
+                "{addition}: {error}"
+            );
+        }
+    }
+}
+
+// Use the checkout entry point so the game links this worktree offline.
+// A child process gives every check the game's cwd and captures default stderr.
+#[test]
+#[ignore = "long: build the real rules crate and game probe once for the table"]
+fn checked_game() -> ExitCode {
+    if std::env::var_os("THRUM_TEST_CHECK_GAME").is_some() {
+        return thrum_cli::entry(
+            ["--check".to_owned()],
+            Some(&checkout()),
+            &thrum_cli::ProcessEnvironment::from_vars(std::env::vars_os()),
+        );
+    }
+    let build = checkout().join("target/rules-refusal-build");
+    fs::create_dir_all(&build).unwrap();
+    let lease = fs::File::create(build.join("suite.lock")).unwrap();
+    lease.lock().unwrap();
+    let game = Game::new();
+    game.check("", None);
+    game.check("static DATA: [u32; 2] = [1,2];", None);
+    for &(source, name, advice) in CASES {
+        game.check(source, Some((name, advice)));
+    }
+    ExitCode::SUCCESS
+}
+
+const STATE: &str = "Keep changing state in game components";
+const CASES: &[(&str, &str, &str)] = &[
+    (
+        "pub fn seed() { let _ = std::hash::RandomState::new(); }",
+        "RandomState",
+        "Use a deterministic hash",
+    ),
+    (
+        "pub fn hash<H: std::hash::BuildHasher>(h: H) -> u64 { h.hash_one(5) }",
+        "hash_one",
+        "Use a deterministic hash",
+    ),
+    (
+        "static X: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);",
+        "AtomicU32",
+        STATE,
+    ),
+    (
+        "type C = std::sync::atomic::AtomicU32; static X: C = C::new(0);",
+        "AtomicU32",
+        STATE,
+    ),
+    (
+        "static X: std::sync::Mutex<u32> = std::sync::Mutex::new(0);",
+        "Mutex",
+        STATE,
+    ),
+    (
+        "static X: std::sync::RwLock<u32> = std::sync::RwLock::new(0);",
+        "RwLock",
+        STATE,
+    ),
+    (
+        "static X: std::sync::OnceLock<u32> = std::sync::OnceLock::new();",
+        "OnceLock",
+        STATE,
+    ),
+    (
+        "static X: std::sync::LazyLock<u32> = std::sync::LazyLock::new(|| 0);",
+        "LazyLock",
+        STATE,
+    ),
+    (
+        "std::thread_local! { static X: std::cell::Cell<u32> = std::cell::Cell::new(0); }",
+        "thread_local!",
+        STATE,
+    ),
+    ("static mut X: u32 = 0;", "static mut", STATE),
+    (
+        "pub fn read(p: *const u32) -> u32 { unsafe { *p } }",
+        "unsafe block",
+        "Use safe Rust",
+    ),
+    ("pub unsafe fn read() {}", "unsafe fn", "Use safe Rust"),
+    (
+        r#"pub const BUILD: &str = env!("CARGO_PKG_NAME");"#,
+        "env!",
+        "Pass the value as rule input",
+    ),
+    (
+        "#[cfg(unix)] pub fn local() {}",
+        "cfg",
+        "Use the same rule source",
+    ),
+    (
+        "pub fn clock() { let _ = std::time::Instant::now(); }",
+        "Instant",
+        "Use the simulation tick",
+    ),
+    (
+        "pub fn map() { let _ = std::collections::HashMap::<u32,u32>::new(); }",
+        "HashMap",
+        "Use BTreeMap",
+    ),
+    (
+        "pub fn sum(x:f32) -> f32 { x + 1.0 }",
+        "float_arithmetic",
+        "Use thrum::Num",
+    ),
+    (
+        "pub fn round(x:f32) -> f32 { x.floor() }",
+        "floor",
+        "Use thrum::Num",
+    ),
+];

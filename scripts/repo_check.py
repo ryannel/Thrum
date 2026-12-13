@@ -3,7 +3,6 @@
 Markdown scope: inline local links and ATX headings/explicit HTML anchors, outside
 fenced code. Remote URLs are not fetched. This is not a general Markdown parser.
 """
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -942,12 +941,7 @@ def main():
     errors += check_published_manifests(ROOT, metadata, policy)
     cli_profile = (ROOT / "tools/thrum-cli/support/portable-profile.toml").read_bytes()
     derive_profile = sim2d_profile.SDK_FINGERPRINT_PROFILE.read_bytes()
-    # GAME-SDK WP46 copies the new profile. Until then accept only the exact predecessor.
-    previous_profile = "480eaa1e97742172c2d7383b88f2d3bf8efd510bc558dbe681de21821f73078f"
-    if cli_profile != derive_profile or (
-        derive_profile != sim2d_profile.PROFILE.read_bytes()
-        and hashlib.sha256(derive_profile).hexdigest() != previous_profile
-    ):
+    if cli_profile != derive_profile or derive_profile != sim2d_profile.PROFILE.read_bytes():
         errors.append("the packaged portable profiles must match each other and the workspace profile")
     errors += check_shipping_runtime_closures(ROOT, channel)
     errors += check_sdk_headless_closure(ROOT, channel)

@@ -13,7 +13,16 @@ use crate::{
 };
 
 const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
-const LINTS: [&str; 3] = ["float_arithmetic", "disallowed_methods", "disallowed_types"];
+const LINTS: [&str; 4] = [
+    "float_arithmetic",
+    "disallowed_methods",
+    "disallowed_types",
+    "disallowed_macros",
+];
+const STATE: &str =
+    "Keep changing state in game components or pass precomputed data into the rule.";
+const SAFE: &str = "Use safe Rust and pass state into the rule.";
+const ATTR: &str = "build choices and lint suppressions do not belong in rules. Use the same rule source on every target.";
 
 #[derive(Clone)]
 pub(crate) struct Cargo<'a> {
@@ -284,19 +293,31 @@ fn read_sources(root: &Path, folder: &Path, out: &mut BTreeMap<String, String>) 
     Ok(())
 }
 
+fn check_syntax(path: &Path, source: &str) -> Result<()> {
+    let mut syntax = RuleSyntax {
+        path,
+        failures: Vec::new(),
+    };
+    syntax.visit_file(&syn::parse_file(source)?);
+    if syntax.failures.is_empty() {
+        Ok(())
+    } else {
+        Err(syntax.failures.join("\n").into())
+    }
+}
+
 struct RuleSyntax<'a> {
     path: &'a Path,
     failures: Vec<String>,
 }
 
 impl RuleSyntax<'_> {
-    fn deny(&mut self, location: proc_macro2::Span, name: &syn::Path, detail: &str) {
-        let name = name.segments.last().expect("a path has a segment");
+    fn deny(&mut self, location: proc_macro2::Span, name: &str, detail: &str) {
         self.failures.push(format!(
             "{}:{}: {}: {detail}",
             self.path.display(),
             location.start().line,
-            name.ident
+            name
         ));
     }
 
@@ -313,8 +334,8 @@ impl RuleSyntax<'_> {
                 {
                     self.deny(
                         name.span(),
-                        &syn::Path::from(name),
-                        "outside source or environment access in rules",
+                        &format!("{name}!"),
+                        macro_advice(&name.to_string()),
                     );
                 }
                 TokenTree::Punct(hash) if hash.as_char() == '#' => {
@@ -326,11 +347,7 @@ impl RuleSyntax<'_> {
                         && let Some(TokenTree::Ident(name)) = group.stream().into_iter().next()
                         && forbidden_attribute(&name.to_string())
                     {
-                        self.deny(
-                            name.span(),
-                            &syn::Path::from(name),
-                            "build choices and lint suppressions do not belong in rules",
-                        );
+                        self.deny(name.span(), &name.to_string(), ATTR);
                     }
                 }
                 TokenTree::Group(group) => self.macro_tokens(group.stream()),
@@ -340,10 +357,18 @@ impl RuleSyntax<'_> {
     }
 }
 
+fn macro_advice(name: &str) -> &'static str {
+    if name == "thread_local" {
+        "Thread-local storage keeps state between calls. Keep changing state in game components."
+    } else {
+        "outside source or environment access in rules. Pass the value as rule input."
+    }
+}
+
 fn forbidden_macro(name: &str) -> bool {
     matches!(
         name,
-        "cfg" | "include" | "include_str" | "include_bytes" | "env" | "option_env"
+        "thread_local" | "cfg" | "include" | "include_str" | "include_bytes" | "env" | "option_env"
     )
 }
 
@@ -352,6 +377,26 @@ fn forbidden_attribute(name: &str) -> bool {
 }
 
 impl<'ast> Visit<'ast> for RuleSyntax<'_> {
+    fn visit_item_static(&mut self, item: &'ast syn::ItemStatic) {
+        if matches!(item.mutability, syn::StaticMutability::Mut(_)) {
+            self.deny(item.span(), "static mut", STATE);
+        }
+        StaticType(self).visit_type(&item.ty);
+        syn::visit::visit_item_static(self, item);
+    }
+
+    fn visit_expr_unsafe(&mut self, block: &'ast syn::ExprUnsafe) {
+        self.deny(block.span(), "unsafe block", SAFE);
+        syn::visit::visit_expr_unsafe(self, block);
+    }
+
+    fn visit_signature(&mut self, sig: &'ast syn::Signature) {
+        if let Some(token) = sig.unsafety {
+            self.deny(token.span(), "unsafe fn", SAFE);
+        }
+        syn::visit::visit_signature(self, sig);
+    }
+
     fn visit_attribute(&mut self, attribute: &'ast Attribute) {
         let path = attribute.path();
         if path.is_ident("expect")
@@ -359,34 +404,61 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
         {
             return;
         }
-        if path
-            .get_ident()
-            .is_some_and(|name| forbidden_attribute(&name.to_string()))
+        if let Some(name) = path.get_ident()
+            && forbidden_attribute(&name.to_string())
         {
-            self.deny(
-                attribute.span(),
-                path,
-                "build choices and lint suppressions do not belong in rules",
-            );
+            self.deny(attribute.span(), &name.to_string(), ATTR);
         }
         syn::visit::visit_attribute(self, attribute);
     }
 
     fn visit_macro(&mut self, invocation: &'ast Macro) {
-        if invocation
-            .path
-            .segments
-            .last()
-            .is_some_and(|part| forbidden_macro(&part.ident.to_string()))
+        if let Some(part) = invocation.path.segments.last()
+            && forbidden_macro(&part.ident.to_string())
         {
             self.deny(
                 invocation.span(),
-                &invocation.path,
-                "outside source or environment access in rules",
+                &format!("{}!", part.ident),
+                macro_advice(&part.ident.to_string()),
             );
         }
         self.macro_tokens(invocation.tokens.clone());
         syn::visit::visit_macro(self, invocation);
+    }
+}
+
+// Give direct static declarations an early source diagnostic. Clippy resolves
+// aliases and re-exports, including types behind a user-defined wrapper.
+struct StaticType<'a, 'b>(&'a mut RuleSyntax<'b>);
+
+impl<'ast> Visit<'ast> for StaticType<'_, '_> {
+    fn visit_type_path(&mut self, ty: &'ast syn::TypePath) {
+        if let Some(part) = ty.path.segments.last() {
+            let name = part.ident.to_string();
+            if matches!(
+                name.as_str(),
+                "Mutex" | "RwLock" | "OnceLock" | "LazyLock" | "Once" | "Condvar"
+            ) || name.strip_prefix("Atomic").is_some_and(|suffix| {
+                matches!(
+                    suffix,
+                    "Bool"
+                        | "Ptr"
+                        | "U8"
+                        | "U16"
+                        | "U32"
+                        | "U64"
+                        | "Usize"
+                        | "I8"
+                        | "I16"
+                        | "I32"
+                        | "I64"
+                        | "Isize"
+                )
+            }) {
+                self.0.deny(part.ident.span(), &name, STATE);
+            }
+        }
+        syn::visit::visit_type_path(self, ty);
     }
 }
 
@@ -396,7 +468,9 @@ fn digest(files: &BTreeMap<String, String>) -> String {
         hash.update(bytes);
     }
     let mut hash = Sha256::new();
-    hash.update(b"thrum-rule-sources-v1\0float_arithmetic,disallowed_methods,disallowed_types\0");
+    hash.update(b"thrum-rule-sources-v1\0");
+    hash.update(LINTS.join(","));
+    hash.update(b",unsafe_code\0");
     field(&mut hash, PROFILE);
     for (name, source) in files {
         field(&mut hash, name.as_bytes());
@@ -405,16 +479,75 @@ fn digest(files: &BTreeMap<String, String>) -> String {
     format!("{:x}", hash.finalize())
 }
 
-fn compiler_findings(output: &[u8], root: &Path) -> Vec<Value> {
-    let mut findings = Vec::new();
-    for line in output.split(|byte| *byte == b'\n') {
-        let Ok(line) = serde_json::from_slice::<Value>(line) else {
-            continue;
-        };
-        let message = &line["message"];
-        if line["reason"] != "compiler-message" || message["level"] != "error" {
+fn advice(code: &str, message: &str) -> Option<&'static str> {
+    match code {
+        "unsafe_code" => Some(SAFE),
+        "clippy::float_arithmetic" => {
+            Some("Use thrum::Num (or a typed unit built on it) for arithmetic in rules.")
+        }
+        "clippy::disallowed_methods" | "clippy::disallowed_types" | "clippy::disallowed_macros" => {
+            Some(
+                if message.contains("RandomState") || message.contains("hash_one") {
+                    "Use a deterministic hash with a fixed seed."
+                } else if message.contains("HashMap")
+                    || message.contains("HashSet")
+                    || message.contains("BinaryHeap")
+                {
+                    "Use BTreeMap, BTreeSet or a sorted list."
+                } else if message.contains("Instant") || message.contains("SystemTime") {
+                    "Use the simulation tick for time."
+                } else if message.contains("f32") || message.contains("f64") {
+                    "Use thrum::Num for portable maths."
+                } else if message.contains("sync::")
+                    || message.contains("atomic::")
+                    || message.contains("thread_local")
+                {
+                    STATE
+                } else {
+                    "Read external data outside the rule and pass it as rule input."
+                },
+            )
+        }
+        _ => None,
+    }
+}
+
+fn compiler_errors(output: &[u8]) -> impl Iterator<Item = Value> {
+    output.split(|byte| *byte == b'\n').filter_map(|line| {
+        let mut line = serde_json::from_slice::<Value>(line).ok()?;
+        (line["reason"] == "compiler-message" && line["message"]["level"] == "error")
+            .then(|| line["message"].take())
+    })
+}
+
+fn compiler_report(output: &[u8], root: &Path) -> String {
+    // Preserve rustc's excerpts, labels and notes in the default terminal view.
+    let mut report = String::new();
+    for message in compiler_errors(output) {
+        let rendered = message["rendered"].as_str().unwrap_or_default();
+        if report.contains(rendered) {
             continue;
         }
+        report.push_str(rendered);
+        if let Some(help) = advice(
+            message["code"]["code"].as_str().unwrap_or_default(),
+            message["message"].as_str().unwrap_or_default(),
+        ) {
+            report.push_str("  help: ");
+            report.push_str(help);
+            report.push('\n');
+        }
+    }
+    let mut report = report.replace("src/lib.rs", &root.display().to_string());
+    if let Some(parent) = root.parent() {
+        report = report.replace("--> src/", &format!("--> {}/", parent.display()));
+    }
+    report
+}
+
+fn compiler_findings(output: &[u8], root: &Path) -> Vec<Value> {
+    let mut findings = Vec::new();
+    for message in compiler_errors(output) {
         let Some(span) = message["spans"]
             .as_array()
             .and_then(|spans| spans.iter().find(|span| span["is_primary"] == true))
@@ -432,17 +565,18 @@ fn compiler_findings(output: &[u8], root: &Path) -> Vec<Value> {
             file.into()
         };
         let code = message["code"]["code"].as_str().unwrap_or("rule-compile");
-        let suggestion = if code == "clippy::float_arithmetic" {
-            Value::from("Use thrum::Num (or a typed unit built on it) for arithmetic in rules.")
-        } else {
-            message["children"]
-                .as_array()
-                .and_then(|children| children.iter().find(|child| child["level"] == "help"))
-                .map_or(
-                    Value::from("Fix the compiler error at the indicated span."),
-                    |child| child["message"].clone(),
-                )
-        };
+        let suggestion =
+            if let Some(help) = advice(code, message["message"].as_str().unwrap_or_default()) {
+                Value::from(help)
+            } else {
+                message["children"]
+                    .as_array()
+                    .and_then(|children| children.iter().find(|child| child["level"] == "help"))
+                    .map_or(
+                        Value::from("Fix the compiler error at the indicated span."),
+                        |child| child["message"].clone(),
+                    )
+            };
         let finding = serde_json::json!({
             "code": code, "message": message["message"], "suggestion": suggestion,
             "span": {"file": file, "line": span["line_start"], "column": span["column_start"],
@@ -464,14 +598,7 @@ fn check_isolated(
 ) -> Result<()> {
     for (name, source) in &files {
         let path = source_path(root, name);
-        let mut syntax = RuleSyntax {
-            path: &path,
-            failures: Vec::new(),
-        };
-        syntax.visit_file(&syn::parse_file(source)?);
-        if !syntax.failures.is_empty() {
-            return Err(syntax.failures.join("\n").into());
-        }
+        check_syntax(&path, source)?;
     }
     let project = output.join("rules");
     let source_dir = project.join("src");
@@ -517,10 +644,7 @@ fn check_isolated(
             Path::new(text(cargo.metadata, "target_directory")?).join("rules-check"),
         )
         .args(["--target", "host-tuple", "--all-targets", "--no-deps"]);
-    if cargo.structured_findings {
-        command.arg("--message-format=json");
-    }
-    command.arg("--");
+    command.args(["--message-format=json", "--", "-F", "unsafe_code"]);
     for lint in LINTS {
         command.arg("-F").arg(format!("clippy::{lint}"));
     }
@@ -534,10 +658,9 @@ fn check_isolated(
                     .into());
             }
         }
-        let mut report = String::from_utf8_lossy(&clippy.stderr)
-            .replace("src/lib.rs", &root.display().to_string());
-        if let Some(parent) = root.parent() {
-            report = report.replace("--> src/", &format!("--> {}/", parent.display()));
+        let mut report = compiler_report(&clippy.stdout, root);
+        if report.is_empty() {
+            report = String::from_utf8_lossy(&clippy.stderr).into_owned();
         }
         return Err(report.trim_end().to_owned().into());
     }
@@ -630,4 +753,75 @@ pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value[key]
         .as_str()
         .ok_or_else(|| format!("Cargo metadata omitted {key}").into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Path, check_syntax};
+
+    #[test]
+    fn rules_refusal_syntax_before_expansion() {
+        let path = Path::new("rules.rs");
+        let check =
+            |addition: &str| check_syntax(path, &format!("pub fn score() {{}}\n{addition}"));
+        check("static DATA: [u8; 2] = [1,2];").unwrap();
+        for (source, name, help) in [
+            (
+                "static X: Option<std::sync::Mutex<u8>> = None;",
+                "Mutex",
+                "Keep changing state",
+            ),
+            ("static mut X: u8 = 0;", "static mut", "Keep changing state"),
+            ("pub unsafe fn f() {}", "unsafe fn", "Use safe Rust"),
+            ("fn f() { unsafe {} }", "unsafe block", "Use safe Rust"),
+            (
+                "macro_rules! m { () => { std::thread_local! { static T: u8 = 1; } } }",
+                "thread_local!",
+                "Keep changing state",
+            ),
+            (
+                r#"fn f() { println!("{}", env!("HOME")); }"#,
+                "env!",
+                "Pass the value",
+            ),
+        ] {
+            let error = check(source).unwrap_err().to_string();
+            assert!(error.contains(name) && error.contains(help), "{error}");
+        }
+        for attr in [
+            "cfg(unix)",
+            "cfg_attr(unix, inline)",
+            "allow(dead_code)",
+            "expect(dead_code)",
+            r#"path = "alt.rs""#,
+        ] {
+            let error = check(&format!(
+                "macro_rules! m {{ () => {{ #[{attr}] mod m; }} }}"
+            ))
+            .unwrap_err()
+            .to_string();
+            let name = attr.split(['(', ' ']).next().unwrap();
+            assert!(
+                error.contains(&format!("rules.rs:2: {name}:"))
+                    && error.contains("Use the same rule source"),
+                "{error}"
+            );
+        }
+        for name in [
+            "cfg",
+            "include",
+            "include_str",
+            "include_bytes",
+            "env",
+            "option_env",
+        ] {
+            let error = check(&format!("fn f() {{ {name}!(x); }}"))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains(&format!("{name}!")) && error.contains("Pass the value"),
+                "{error}"
+            );
+        }
+    }
 }

@@ -136,7 +136,7 @@ fn collect(
 
 fn fingerprint(files: BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenStream {
     let mut hash = Sha256::new();
-    hash.update(b"thrum-rule-sources-v1\0float_arithmetic,disallowed_methods,disallowed_types\0");
+    hash.update(b"thrum-rule-sources-v1\0float_arithmetic,disallowed_methods,disallowed_types,disallowed_macros,unsafe_code\0");
     field(&mut hash, PROFILE);
     for (path, bytes) in files {
         field(&mut hash, path.as_bytes());
