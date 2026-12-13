@@ -525,10 +525,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it (GATE-TIME WP37), 13 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP37-review.md)
 - A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict (GATE-TIME WP36), 13 Dec
-- A background window never outlives its run or keeps the display awake (PLATFORM-RUNTIME-MAC WP9), 13 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md)
+- A background window never outlives its run or keeps the display awake (PLATFORM-RUNTIME-MAC WP9), 13 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md` (cleared)
 - Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46), 13 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP46-review.md)
 - A second `thrum run` of an unchanged game starts without compiling anything again (GAME-SDK WP45), 13 Dec
-- Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome (NPC WP3), 13 Dec · [review](../../.orchestrate/evidence/NPC/WP3-review.md)
+- Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome (NPC WP3), 13 Dec · review `.orchestrate/evidence/NPC/WP3-review.md` (cleared)
 - A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge (PLATFORM-RUNTIME-MAC WP11), 12 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11-review.md` (cleared)
 - Every background window shares one virtual display, however many runs use it at once (PLATFORM-RUNTIME-MAC WP10), 12 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP10-review.md` (cleared)
 - Land in view and the clouds’ updates cost the frame only when something changed (CLOUDS WP44), 11 Dec · review `.orchestrate/evidence/CLOUDS/WP44-review.md` (cleared)
@@ -536,11 +536,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A merge's check passes on a Mac loaded by compilers: tests that are fast alone are no longer stopped for the time the load took (GATE-TIME WP35), 11 Dec · review `.orchestrate/evidence/GATE-TIME/WP35-review.md` (cleared)
 - A walker follows a route the engine holds, keeps to the cheap ground and passes a door that opens for it (NAVIGATION WP7), 11 Dec · review `.orchestrate/evidence/NAVIGATION/WP7-review.md` (cleared)
 - Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches (ANIMATION WP2), 11 Dec · review `.orchestrate/evidence/ANIMATION/WP2-review.md` (cleared)
-- Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching (NPC WP2), 11 Dec · [review](../../.orchestrate/evidence/NPC/WP2-review.md)
+- Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching (NPC WP2), 11 Dec · review `.orchestrate/evidence/NPC/WP2-review.md` (cleared)
 - See the navigation mesh over the valley and watch a walker find its way from the ridge to the riverbank, on the Mac and in Chrome (NAVIGATION WP2), 11 Dec · review `.orchestrate/evidence/NAVIGATION/WP2-review.md` (cleared)
 - Distant cloud banks cost one read a sample and keep their form (CLOUDS WP43), 11 Dec · review `.orchestrate/evidence/CLOUDS/WP43-review.md` (cleared)
 - A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome (ANIMATION WP1), 11 Dec · review `.orchestrate/evidence/ANIMATION/WP1-review.md` (cleared)
-- A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator (NPC WP1), 11 Dec · [review](../../.orchestrate/evidence/NPC/WP1-review.md)
+- A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator (NPC WP1), 11 Dec · review `.orchestrate/evidence/NPC/WP1-review.md` (cleared)
 - The proving ground's cloud and frame-graph device tests pass on main again (CLOUDS WP45), 11 Dec · review `.orchestrate/evidence/CLOUDS/WP45-review.md` (cleared)
 - A path across hills, round a boulder and up a step is found the same on the Mac, in Chrome and on the iPhone simulator, and a walking character follows it to the end (NAVIGATION WP1), 11 Dec · review `.orchestrate/evidence/NAVIGATION/WP1-review.md` (cleared)
 - Builders can run Thrum on a chosen display while the owner works (PLATFORM-RUNTIME-MAC WP6), 10 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6-review.md` (cleared)
