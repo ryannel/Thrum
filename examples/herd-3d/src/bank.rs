@@ -887,7 +887,7 @@ fn score_deer(
         && (place - body.position).length() <= at_reach()
     {
         let _ = scoring.score(DRINK).about(About::Spot(spot)).by(
-            "thirst",
+            "still thirsty",
             thirst,
             Curve::rising(N::ZERO, hundredths(6)),
         );
@@ -932,7 +932,7 @@ fn score_bird(
         if distance <= at_reach() {
             // On its perch it rests until rested.
             let _ = scoring.score(PERCH).about(About::Spot(spot)).by(
-                "tired",
+                "still tired",
                 tiredness,
                 Curve::rising(N::ZERO, hundredths(6)),
             );

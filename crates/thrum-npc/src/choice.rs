@@ -509,7 +509,12 @@ impl Why {
             names.candidate(c.option, &c.about)
         };
         let mut head = format!("#{} tick {}", self.character.0, self.tick);
-        let _ = write!(head, " ({} ticks since its last scoring): ", self.elapsed);
+        let plural = if self.elapsed == 1 { "" } else { "s" };
+        let _ = write!(
+            head,
+            " ({} tick{plural} since its last scoring): ",
+            self.elapsed
+        );
         let winner = self.winner.map(label);
         let before = self.before.map(|(o, a)| names.candidate(o, &a));
         match (self.reason, &winner) {
