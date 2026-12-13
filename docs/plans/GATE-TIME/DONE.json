@@ -1635,7 +1635,7 @@
     {
       "id": "WP38",
       "name": "A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As targeted as the Rust tests already are: a plans-only change is checked by the guards and suites that read plans, and a step never skips a change that reaches it.",
       "items": [
         {
@@ -1644,7 +1644,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/step_selection/)'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP38/WP38.1-step-selection.log; .orchestrate/evidence/GATE-TIME/WP38/record.md"
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP38/WP38.1-step-selection.log; .orchestrate/evidence/GATE-TIME/WP38/record.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP38-review.md"
         },
         {
           "id": "WP38.2",
@@ -1653,8 +1655,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP38/record.md; .orchestrate/evidence/GATE-TIME/WP38/audit.md; .orchestrate/evidence/GATE-TIME/WP38/timed/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP38-review.md"
         }
       ],
       "failed_reviews": 0,

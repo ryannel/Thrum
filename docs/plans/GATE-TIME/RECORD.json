@@ -3952,7 +3952,34 @@
     },
     "WP38": {
       "definitions": "5558e6b4891ca5aabed39d6b85b09f7aad55b523272a62713ab72e4bd40100ea",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "c3b2602b6ef3de0095e8f49ff5a87e0ec7f4990e",
+          "review": ".orchestrate/evidence/GATE-TIME/WP38-review.md",
+          "items": {
+            "WP38.1": "pass",
+            "WP38.2": "pass"
+          },
+          "summary": "PASS. `./dev check` now picks each step by what the change reaches. A plans-only change compiles nothing and runs only the guards and the two suites that read plans. A shared input, a path with no rule, an uncomputable change and `check-all` still run every step. The ten `step_selection` tests pass and cover cases (1)\u2013(8). Four suites, traced independently, read nothing outside their declared inputs. No Must Fix; two Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 124066,
+            "cached": 5461715,
+            "output": 25838,
+            "cost_usd": 2.601151,
+            "turns": 1
+          },
+          "at": "2026-12-13T12:54:30Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner (12 Dec): make the delivery, build and orchestration process as efficient as possible; its performance is the proj",
@@ -3986,6 +4013,13 @@
           "turns": 12,
           "cost_usd": 32.932647
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c3b2602b6ef3de0095e8f49ff5a87e0ec7f4990e",
+        "review": ".orchestrate/evidence/GATE-TIME/WP38-review.md",
+        "checked": "7a04f875850c79f0b722633566d0b3a343d299cf",
+        "at": "2026-12-13T12:54:30Z"
       }
     },
     "WP39": {
