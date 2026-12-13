@@ -8228,7 +8228,10 @@ sample, using its actual jittered inverse view-projection and depth convention. 
 w and restore world origin in metres. Record the selected sample. A reconstruction edge can mix
 surfaces. Flag ambiguity or unavailable correspondence. Pick the visible surface, with a distinct sky
 miss and invalid-coordinate error. Never infer identity from a collision ray, colour or nearest root.
-Capture the winning covered sample after deformation, cutout and depth testing. Join its compact ID
+Capture the winning covered sample after deformation, cutout and depth testing. Freeze V04's single
+loaded reach key and authored source hash in the submission table. Where WATERS coverage shows water
+won the main-view depth test, pair the point reconstructed from that depth with the frozen reach key
+and source hash, even when the opaque ID underneath names a bed cell. For geometry, join its compact ID
 through the frozen submission table to the author ID, source hash, mesh and material keys and hashes,
 family, representation, residency, effective tier and fallback. Ground resolves to its source cell.
 Keep notes by author ID with original world point and revision. Re-query by ID after a layout change,

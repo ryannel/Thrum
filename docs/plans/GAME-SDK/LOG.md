@@ -1749,3 +1749,6 @@
   reproducible probes and measured intervals, and distinguish camera marks and river reaches.
 - 2026-12-13 Lead relaying the valley request: “Their loop is agent-first: inspect a scene or cook by machine, capture with pixel-to-source identity, make a small reversible change and replay it measured, with no editor clicks.” “Keep procedural biology, art decisions and content tooling on the valley's side; the engine provides state, queries, invalidation and rendering.”
   WP74–WP76 follow WP65. WP77–WP82 build on WP66–WP73. [Provider requests](DESIGN.md#inspect-replay-and-change-an-external-scene) gate WP79–WP82. Questions appended to the shared valley handoff. No change to approved items or provider interfaces.
+- 2026-12-13 GAME-SDK design review at `78c4209f987d`, Must Fix 1. WP79–WP80 use submitted visible
+  water coverage to pair the surface point with V04's frozen reach key and source hash. WP80.1 and
+  WP80.2 check the public pick over a submerged cell and on exposed gravel on Mac and Chrome.

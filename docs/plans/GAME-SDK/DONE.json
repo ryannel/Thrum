@@ -2740,7 +2740,7 @@
       "items": [
         {
           "id": "WP80.1",
-          "statement": "Pick known ground and overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check against authored landmarks and reprojection, including origin and jitter. Verify author ID, source hash, mesh, material, residency, tier and fallback against actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
+          "statement": "Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
           "check": "python3 scripts/sdk_landscape.py pixel_source mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2752,7 +2752,7 @@
         },
         {
           "id": "WP80.2",
-          "statement": "Pick known ground and overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check against authored landmarks and reprojection, including origin and jitter. Verify author ID, source hash, mesh, material, residency, tier and fallback against actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
+          "statement": "Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
           "check": "python3 scripts/sdk_landscape.py pixel_source web",
           "target": "chrome-webgpu",
           "builder_result": "open",
