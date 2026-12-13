@@ -616,3 +616,57 @@ fn a_partial_block_source_is_refused_by_compressed_profiles_and_served_portable(
     assert_eq!(report.refused.len(), 1, "{:?}", report.refused);
     assert_eq!(published_profiles(&store, "textures/checker").len(), 3);
 }
+
+#[test]
+fn cook_exit_reports_bad_asset_and_publishes_good_asset() {
+    // A three-pixel texture is valid for Portable and refused by the compressed profiles.
+    // After removing the bad source, those refusals alone must still give a successful exit.
+    let root = thrum_test_support::Scratch::new("cook-exit");
+    let source = root.join("source");
+    let store = root.join("store");
+    std::fs::create_dir(&source).expect("create source");
+    demo::write_checker_png(&source.join("good.png"), 3, [200, 40, 40]).expect("good PNG");
+    let bad = source.join("bad.png");
+    std::fs::write(&bad, b"not a PNG").expect("bad PNG");
+    let cook = || {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_thrum-cook"))
+            .arg("cook")
+            .arg(&source)
+            .arg(&store)
+            .output()
+            .expect("run cooker");
+        let stdout = String::from_utf8(output.stdout).expect("cook report");
+        (output.status, stdout)
+    };
+
+    let (status, stdout) = cook();
+    assert_eq!(status.code(), Some(1), "{stdout}");
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.starts_with("  failed bad: ") && line.len() > "  failed bad: ".len()),
+        "{stdout}"
+    );
+    let store = AssetStore::new(&store);
+    let manifest = manifest_of(&store);
+    let good = manifest
+        .resolve("good", &Profile::ALL)
+        .expect("good product");
+    assert_eq!(good.profile, Profile::Portable);
+    Ktx2::open(store.map(&good.product).expect("published bytes")).expect("good texture");
+    assert!(manifest.resolve("bad", &Profile::ALL).is_none());
+
+    std::fs::remove_file(bad).expect("remove bad PNG");
+    let (status, stdout) = cook();
+    assert!(status.success(), "{status}: {stdout}");
+    assert_eq!(stdout.matches("  refused good (").count(), 2, "{stdout}");
+    assert!(!stdout.contains("  failed "), "{stdout}");
+    assert!(stdout.contains("cooked 0 reused 1"), "{stdout}");
+    assert_eq!(
+        manifest_of(&store)
+            .resolve("good", &Profile::ALL)
+            .unwrap()
+            .product,
+        good.product
+    );
+}

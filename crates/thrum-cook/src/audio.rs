@@ -11,11 +11,6 @@ use thrum_asset::audio::{
 
 use crate::CookError;
 
-// Bump when the audio recipe changes which sources are accepted or what bytes they produce.
-pub(crate) const LAYERED_ACTION_VERSION: &[u8] = b"music layers=1";
-pub(crate) const ACTION_VERSION: &[u8] =
-    b"audio=2 hound=3.5.1 lewton=0.10.2 ogg=0.8.0 rubato=0.16.2";
-
 /// The cooked form to emit.
 #[derive(Clone, Copy, Debug)]
 pub enum AudioKind {

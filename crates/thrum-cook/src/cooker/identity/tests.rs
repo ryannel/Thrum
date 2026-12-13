@@ -1,0 +1,360 @@
+use std::{fs, path::Path};
+
+use thrum_test_support::Scratch;
+
+use super::*;
+use crate::{CookConfig, Cooker, Durability, demo};
+
+#[test]
+fn cooker_identity_invalidates_exactly_the_affected_keys() {
+    let source = [(PathBuf::from("fixture"), ContentHash::of(b"source bytes"))];
+    let key = |kind, identity: &CookerIdentity<'_>| {
+        identity.key(kind, Profile::Portable, Quality::Fast, false, &source)
+    };
+    let mesh = ProductKind::Mesh;
+    let font = ProductKind::Font;
+    let mesh_key = key(mesh, &COOKER_IDENTITY);
+    assert_eq!(
+        mesh_key,
+        action_key(mesh, Profile::Portable, Quality::Fast, false, &source)
+    );
+
+    // Replace each locked library version independently through the same key writer.
+    for library in COOKER_IDENTITY.libraries.split_whitespace() {
+        let (name, _) = library.split_once('=').expect("locked library and version");
+        let changed = COOKER_IDENTITY
+            .libraries
+            .replace(library, &format!("{name}=999.0.0"));
+        let next_library = CookerIdentity {
+            libraries: &changed,
+            ..COOKER_IDENTITY
+        };
+        assert_ne!(mesh_key, key(mesh, &next_library), "{name}");
+    }
+    let next_format = CookerIdentity {
+        container_format: COOKER_IDENTITY.container_format + 1,
+        ..COOKER_IDENTITY
+    };
+    assert_ne!(mesh_key, key(mesh, &next_format));
+
+    let mut versions = COOKER_IDENTITY.versions;
+    versions.mesh += 1;
+    let next_mesh = CookerIdentity {
+        versions,
+        ..COOKER_IDENTITY
+    };
+    assert_ne!(mesh_key, key(mesh, &next_mesh));
+    assert_eq!(key(font, &COOKER_IDENTITY), key(font, &next_mesh));
+}
+
+// Pins are indexed by kind version, starting at 1. Append a row for a new recipe and
+// retain the previous rows. Each row lists the published profiles in Profile::ALL order.
+fn golden(kind: ProductKind, name: &str, fixture: impl FnOnce(&Path), pins: &[&[&str]]) {
+    let version = COOKER_IDENTITY.versions.get(kind) as usize;
+    assert_eq!(
+        version,
+        pins.len(),
+        "{kind:?}: advance the kind version and pin together"
+    );
+
+    let scratch = Scratch::new("cooker-golden");
+    let source = scratch.join("source");
+    fs::create_dir(&source).expect("fixture directory");
+    fixture(&source);
+    let mut cooker = Cooker::open(CookConfig {
+        source,
+        store: scratch.join("store"),
+        profiles: Profile::ALL.to_vec(),
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    })
+    .expect("open cooker");
+    let report = cooker.cook_all().expect("cook fixture");
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
+    assert_eq!(report.reused, 0);
+    let store = cooker.store();
+    let manifest = store
+        .load_manifest(&report.published.expect("publication"))
+        .expect("manifest");
+
+    let mut products = manifest
+        .entries()
+        .filter(|entry| entry.name == name)
+        .collect::<Vec<_>>();
+    products.sort_by_key(|entry| entry.profile.code());
+    for entry in &products {
+        assert_eq!(entry.kind, kind);
+        let bytes = store.map(&entry.product).expect("published product");
+        assert_eq!(ContentHash::of(&bytes), entry.product);
+    }
+    let actual = products
+        .iter()
+        .map(|entry| entry.product.to_hex())
+        .collect::<Vec<_>>();
+    assert_eq!(actual, pins[version - 1], "{kind:?} version {version}");
+}
+
+#[test]
+fn cooker_identity_golden_mesh() {
+    golden(
+        ProductKind::Mesh,
+        "mesh",
+        |source| {
+            demo::write_grid_gltf(source, "mesh", 1, 0.125).expect("one mesh quad");
+        },
+        &[&["66f19c80b4846f19d9e2d9fde75d021952c908c46a30bc852f5541ab415fdd45"]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_texture() {
+    golden(
+        ProductKind::Texture,
+        "texture",
+        |source| {
+            let pixels = image::RgbaImage::from_fn(4, 4, |x, y| {
+                let alpha = if x == y { 0 } else { 255 };
+                image::Rgba([
+                    [0, 53, 106, 159][x as usize],
+                    [0, 37, 74, 111][y as usize],
+                    77,
+                    alpha,
+                ])
+            });
+            pixels
+                .save(source.join("texture.cutout.png"))
+                .expect("one texture block");
+        },
+        &[&[
+            "79eb33fb01bee1bbe744dc399894f584e39489fa617cd2155e00a56a2a084d22",
+            "6b90980462be51df02b87ac116d3bc9c506ddaadc039509fc21d82da26bc4886",
+            "636d771b0f652eb3eedb9fc194b538bea8e408e90a106837d1a3e123dbd691e1",
+        ]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_volume() {
+    golden(
+        ProductKind::Volume,
+        "volume",
+        |source| {
+            demo::write_cloud_volume(&source.join("volume.tvol"), 4, 1).expect("one volume block");
+        },
+        &[&[
+            "5e609ad9f46048034dac217c6005509acde4530b5c1842dc02f4281b00675fd2",
+            "35801481e50d130cb183afd6446514266c802c19df7ec73bc80848e5d5b4d325",
+            "5e609ad9f46048034dac217c6005509acde4530b5c1842dc02f4281b00675fd2",
+        ]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_sprite_sheet() {
+    golden(
+        ProductKind::SpriteSheet,
+        "sprites",
+        |source| {
+            let folder = source.join("sprites");
+            fs::create_dir(&folder).expect("sheet folder");
+            fs::write(
+                folder.join("sheet.json"),
+                br#"{"kind":"smooth","density":1,"page_size":16}"#,
+            )
+            .expect("sheet");
+            demo::write_checker_png(&folder.join("frame.png"), 4, [17, 91, 147])
+                .expect("one sprite");
+        },
+        &[&[
+            "41b0adc95f5e889d2d111501e2bbd3f625fbd35a23331376c97a284e93d9f1ee",
+            "26fe54e02e9da62a3ee00f69a4d77e76805a3b6bd62b79e82abc40df3bb452e2",
+            "7abaa4042c58ecc67e65de17603b8eab92b0f43efbd0382af7d5dc4b11a84817",
+        ]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_font() {
+    golden(
+        ProductKind::Font,
+        "type",
+        |source| {
+            let folder = source.join("type");
+            fs::create_dir(&folder).expect("font folder");
+            let roboto = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tests/fixtures/game-ui/font-source/type/Roboto-Regular.ttf");
+            fs::copy(roboto, folder.join("font.ttf")).expect("licensed font test fixture");
+            fs::write(
+            folder.join("font.json"),
+            br#"{"kind":"outline","file":"font.ttf","sizes":[{"points":12}],"scales":[1],"characters":"AV"}"#,
+        )
+        .expect("one strike with a kern pair");
+        },
+        &[&["fb3ef67ee05b39206456572e516a7edfbe23509ccc00d7874ddd7c76daf71860"]],
+    );
+}
+
+fn write_wav(path: &Path) {
+    let mut writer = hound::WavWriter::create(
+        path,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .expect("WAV");
+    for sample in [0_i16, 3000, -1000, 900, 0] {
+        writer.write_sample(sample).expect("PCM sample");
+    }
+    writer.finalize().expect("finish WAV");
+}
+
+#[test]
+fn cooker_identity_golden_sound() {
+    golden(
+        ProductKind::Sound,
+        "effect",
+        |source| write_wav(&source.join("effect.wav")),
+        &[&["23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2"]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_music() {
+    golden(
+        ProductKind::Music,
+        "theme",
+        |source| {
+            write_wav(&source.join("theme.wav"));
+            fs::write(source.join("theme.music.json"), b"{}").expect("music settings");
+        },
+        &[&["b11273b02423e82303f6a719dfe5180cbd44ec13dc8552decf0744f5475b10c0"]],
+    );
+}
+
+fn write_rig(source: &Path) {
+    fs::write(
+        source.join("rig.thanim"),
+        br#"{
+        "joints": [{"name": "root", "parent": null, "rest": [[0,0,0],[0,0,0,1],[1,1,1]]}],
+        "vertices": [
+            {"position":[0,0,0],"normal":[0,0,1],"uv":[0,0],"joints":[0,0,0,0],"weights":[1,0,0,0]},
+            {"position":[1,0,0],"normal":[0,0,1],"uv":[1,0],"joints":[0,0,0,0],"weights":[1,0,0,0]},
+            {"position":[0,1,0],"normal":[0,0,1],"uv":[0,1],"joints":[0,0,0,0],"weights":[1,0,0,0]}
+        ],
+        "triangles": [[0,1,2]],
+        "convention": "in_place",
+        "duration": 1,
+        "poses": [[[[0,0,0],[0,0,0,1],[1,1,1]]], [[[0,0.25,0],[0,0,0,1],[1,1,1]]]]
+    }"#,
+    )
+    .expect("one-joint rig with one skinned triangle and two poses");
+}
+
+#[test]
+fn cooker_identity_golden_skeleton() {
+    golden(
+        ProductKind::Skeleton,
+        "rig/skeleton",
+        write_rig,
+        &[&["16d228b1c58fda07f842ea84232525c795b0fe64c32ef49a9782874292015427"]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_skin() {
+    golden(
+        ProductKind::Skin,
+        "rig/skin",
+        write_rig,
+        &[&["409fc0ed0eff6f6150076a3c83a594df3e0b4497d34ce841d5d49a6553478291"]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_animation_clip() {
+    golden(
+        ProductKind::AnimationClip,
+        "rig/clip",
+        write_rig,
+        &[&["1c7d316bb4d63b01c444cd12328909c0c3738150ab4c5e85f74fc09a0f4871b5"]],
+    );
+}
+
+#[test]
+fn cooker_identity_golden_locomotion_set() {
+    golden(
+        ProductKind::LocomotionSet,
+        "rig/locomotion",
+        |source| {
+            write_rig(source);
+            fs::write(source.join("rig.thloco"), br#"{
+            "clips":{"idle":{"joints":["root"],"duration":1,"poses":[[[[0,0,0],[0,0,0,1],[1,1,1]]]]}},
+            "idle":"idle","feet":[],"contacts":{}
+        }"#).expect("one in-place idle");
+        },
+        &[&["032804501e1a58dd9d0ce7eb6ad91ff4459d8c637ed248f24545b380816a4c96"]],
+    );
+}
+
+#[test]
+fn cooker_identity_recooks_a_pre_wp12_action() {
+    let scratch = Scratch::new("cooker-upgrade");
+    let source = scratch.join("source");
+    fs::create_dir(&source).expect("fixture directory");
+    let path = source.join("prior.tvol");
+    // Make valid but stale products so a wrong cache hit would pass the store's integrity check.
+    fs::write(&path, crate::texture::encode_volume(2, 2, 2, &[255; 8])).unwrap();
+    let config = CookConfig {
+        source,
+        store: scratch.join("store"),
+        profiles: Profile::ALL.to_vec(),
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    };
+    let mut cooker = Cooker::open(config.clone()).unwrap();
+    let first = cooker.cook_all().unwrap();
+    assert_eq!((first.cooked, first.reused), (2, 0));
+    let before = first.published.unwrap();
+    drop(cooker);
+
+    // These are the Apple and portable action keys written by the pre-WP12 cooker
+    // for the source below. Plant the otherwise intact stale products under those keys.
+    let actions = config.store.join("actions");
+    let record = fs::read(
+        fs::read_dir(&actions)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path(),
+    )
+    .unwrap();
+    fs::remove_dir_all(&actions).unwrap();
+    fs::create_dir(&actions).unwrap();
+    for legacy in [
+        "8bc2fdb9eccf81f2925103b2004d2bd5ad1c5b2706c2b02aae7002bdda16a3ea",
+        "9a743bd53cf2fb45efd49bb750f303b6ecf3d798c0d8a3332401820fccca23ae",
+    ] {
+        fs::write(actions.join(legacy), &record).unwrap();
+    }
+    fs::write(
+        &path,
+        crate::texture::encode_volume(2, 2, 2, &[0, 1, 2, 3, 4, 5, 6, 7]),
+    )
+    .unwrap();
+
+    let mut cooker = Cooker::open(config.clone()).unwrap();
+    let upgrade = cooker.cook_all().unwrap();
+    assert!(upgrade.failed.is_empty(), "{:?}", upgrade.failed);
+    assert_eq!((upgrade.cooked, upgrade.reused), (2, 0));
+    assert_ne!(before.manifest, upgrade.published.unwrap().manifest);
+    drop(cooker);
+
+    let mut reopened = Cooker::open(config).unwrap();
+    let repeat = reopened.cook_all().unwrap();
+    assert_eq!((repeat.cooked, repeat.reused), (0, 2));
+    assert!(repeat.published.is_none());
+}

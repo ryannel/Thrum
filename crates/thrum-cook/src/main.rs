@@ -1,7 +1,8 @@
 //! `thrum-cook`: authoring command line for the G5 content-addressed loop.
 //!
 //! - `thrum-cook demo <source>` writes the deterministic demo sources;
-//! - `thrum-cook cook <source> <store> [--final]` runs one incremental cycle;
+//! - `thrum-cook cook <source> <store> [--final]` runs one incremental cycle and exits
+//!   unsuccessfully after reporting any assets that failed;
 //! - `thrum-cook read-publication <store>` reads HEAD and its manifest without changing the store;
 //! - `thrum-cook metallib <stage> <blob>` compiles one Metal stage (macOS);
 //! - `thrum-cook watch <source> <store> [--serve <address> [--allow-origin <origin>]...]` cooks
@@ -11,6 +12,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -22,7 +24,7 @@ use thrum_cook::{
 
 const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] | read-publication <store> | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |index: usize| args.get(index).map(PathBuf::from).ok_or(USAGE);
     let flag = |name: &str| args.iter().position(|value| value == name);
@@ -55,13 +57,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             writeln!(out, "{catalog}")?;
             if !valid {
                 out.flush()?;
-                std::process::exit(1);
+                return Ok(ExitCode::FAILURE);
             }
         }
         Some("cook") => {
             let mut cooker = Cooker::open(config()?)?;
             let report = cooker.cook_all()?;
             describe(&mut out, &report)?;
+            if !report.failed.is_empty() {
+                out.flush()?;
+                return Ok(ExitCode::FAILURE);
+            }
         }
         Some("read-publication") if args.len() == 2 => {
             let store = AssetStore::new(arg(1)?);
@@ -129,7 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => return Err(USAGE.into()),
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 fn describe(out: &mut impl Write, report: &CookReport) -> std::io::Result<()> {

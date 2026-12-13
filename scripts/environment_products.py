@@ -58,8 +58,7 @@ def off_parity(target, output):
     env = dict(os.environ, RUSTC_WRAPPER='')
     run(['rustup', 'run', 'stable', 'cargo', 'build', '--locked', '--offline', '-p', 'v1-game', '-p', 'thrum-cook'], env=env)
     store = TASK / 'store'
-    if not (store / 'manifest.json').exists():
-        run([ROOT / 'target/debug/thrum-cook', 'cook', ROOT / 'examples/v1-game/assets/showcase', store])
+    run([ROOT / 'target/debug/thrum-cook', 'cook', ROOT / 'examples/v1-game/assets/showcase', store])
     if target == 'chrome-webgpu':
         run(['sh', 'examples/v1-game/web/build.sh'], base, env)
         run(['sh', 'examples/v1-game/web/build.sh', '--proving'], env=env)
@@ -109,8 +108,7 @@ def cost(target, output):
         return
     run(['rustup', 'run', 'stable', 'cargo', 'build', '--locked', '--offline', '--release', '-p', 'v1-game', '-p', 'thrum-cook'], env=dict(os.environ, RUSTC_WRAPPER=''))
     store = TASK / 'store'
-    if not store.exists():
-        run([ROOT / 'target/release/thrum-cook', 'cook', ROOT / 'examples/v1-game/assets/showcase', store])
+    run([ROOT / 'target/release/thrum-cook', 'cook', ROOT / 'examples/v1-game/assets/showcase', store])
     arms = []
     for index, provider in enumerate(['off', 'on', 'on', 'off']):
         directory = output / f'{index:02}-{provider}'

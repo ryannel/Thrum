@@ -51,7 +51,13 @@ def run(command, **kwargs):
         return subprocess.run(command, cwd=ROOT, check=True, text=True,
                               capture_output=True, **kwargs).stdout.strip()
     except subprocess.CalledProcessError as error:
-        raise RuntimeError(f'{error}: {error.stderr.strip()}') from error
+        details = '\n'.join(part.strip() for part in (error.stdout, error.stderr) if part)
+        raise RuntimeError(f'{error}:\n{details}') from error
+
+
+def cook_valley(store):
+    # A failed cook can leave a partial store. Recheck it through the action cache each time.
+    run(['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(store)], timeout=180)
 
 
 def measure(scene='shade', alternatives=True):
@@ -68,8 +74,7 @@ def measure(scene='shade', alternatives=True):
          '--example', 'cloud_cost'], timeout=1200)
     run(['cargo', 'build', '--release', '--locked', '--offline', '-p', 'thrum-cook'], timeout=1200)
     store = scratch / 'valley'
-    if not store.exists():
-        run(['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(store)], timeout=180)
+    cook_valley(store)
     placed_store = scratch / 'placed'
     if scene == 'placed':
         run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'v1-game',
@@ -133,8 +138,7 @@ def cost_stores(scratch):
          '--example', 'cloud_cost', '--example', 'cook_cloud_library'], timeout=1200)
     run(['cargo', 'build', '--release', '--locked', '--offline', '-p', 'thrum-cook'], timeout=1200)
     valley = scratch / 'valley'
-    if not valley.exists():
-        run(['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(valley)], timeout=180)
+    cook_valley(valley)
     library = scratch / 'placed'
     if not library.exists():
         run(['target/release/examples/cook_cloud_library', str(scratch / 'volumes'), str(library)], timeout=1200)
@@ -901,8 +905,7 @@ def mist_near_cost():
     run(['cargo', 'build', '--release', '--locked', '--offline', '-p', 'thrum-cook',
          '--bin', 'thrum-cook'], timeout=1200)
     valley = scratch / 'valley'
-    if not valley.exists():
-        run(['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(valley)], timeout=180)
+    cook_valley(valley)
     before = os.getloadavg()
     rows = []
     for selection in ('off', 'ground-clear', 'ground-mist-bank'):
@@ -1058,8 +1061,7 @@ def mist_far_cost():
     run(['cargo', 'build', '--release', '--locked', '--offline', '-p', 'thrum-cook',
          '--bin', 'thrum-cook'], timeout=1200)
     valley = scratch / 'valley'
-    if not valley.exists():
-        run(['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(valley)], timeout=180)
+    cook_valley(valley)
     before = os.getloadavg()
     rows = []
     for selection, preset in MIST_FAR_ARMS:
@@ -1261,8 +1263,7 @@ def mist_day_cost():
     run(['cargo', 'build', '--release', '--locked', '--offline', '-p', 'thrum-cook',
          '--bin', 'thrum-cook'], timeout=1200)
     valley = scratch / 'valley'
-    if not valley.exists():
-        run(['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(valley)], timeout=180)
+    cook_valley(valley)
     before = os.getloadavg()
     rows, controls = [], []
     for rate in MIST_DAY_RATES:

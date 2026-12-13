@@ -580,6 +580,19 @@ thrum-controls	tests::views_get_ordered_choices_only_for_selection_controls	cpu	
 thrum-controls	tests::views_group_controls_by_first_declared_prefix	cpu	workspace	crates/thrum-controls/src/tests.rs
 thrum-controls::error_types	malformed_file_keeps_the_original_parser_error_and_clone_identity	cpu	workspace	crates/thrum-controls/tests/error_types.rs
 thrum-controls::error_types	public_errors_implement_error	cpu	workspace	crates/thrum-controls/tests/error_types.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_animation_clip	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_font	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_locomotion_set	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_mesh	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_music	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_skeleton	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_skin	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_sound	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_sprite_sheet	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_texture	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_volume	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_invalidates_exactly_the_affected_keys	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook	cooker::identity::tests::cooker_identity_recooks_a_pre_wp12_action	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
 thrum-cook	cooker::music_tests::music_layers_racing_saves_keep_the_last_good_binding_in_each_generation	cpu	workspace	crates/thrum-cook/src/cooker/music_tests.rs
 thrum-cook	cooker::tests::a_restored_source_retries_an_interrupted_plan_without_another_notice	cpu	workspace	crates/thrum-cook/src/cooker.rs
 thrum-cook	cooker::tests::a_source_edited_during_its_cook_is_not_cached_under_the_old_key	cpu	workspace	crates/thrum-cook/src/cooker.rs
@@ -625,6 +638,7 @@ thrum-cook::it	cook_loop::a_planning_failure_keeps_the_previous_mesh_published	c
 thrum-cook::it	cook_loop::a_running_reader_follows_a_store_that_is_wiped_and_recreated	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::an_edit_recooks_only_its_asset_and_old_readers_stay_valid	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::block_compressed_profiles_refuse_partial_blocks_but_the_portable_product_publishes	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
+thrum-cook::it	cook_loop::cook_exit_reports_bad_asset_and_publishes_good_asset	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::full_cook_publishes_every_kind_and_profile_and_the_runtime_accepts_them	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::hidden_files_named_by_the_watcher_are_not_sources	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::only_one_cooker_may_write_a_store	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs

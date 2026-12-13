@@ -14,13 +14,8 @@ use crate::texture::Quality;
 use crate::write::ContainerWriter;
 use crate::{AudioKind, CookError, audio, cook_audio, font, mesh, sheet, texture};
 
-/// Version of every cooker's output; bump to invalidate all cached actions.
-/// 3: mirrored glTF nodes keep front-face winding and outward normals.
-const COOKER_VERSION: u32 = 3;
-/// Encoder libraries and meshlet limits that shape product bytes. Cached actions persist across
-/// builds, so any change here must change every action key. Keep in step with Cargo.toml.
-const ENCODERS: &str =
-    "astcenc-rs=0.2.0 intel_tex_2=0.5.0 meshopt=0.7.0 image=0.25.10 gltf=1.4.1 meshlet=64/124/0.25";
+mod identity;
+use identity::action_key;
 
 /// What to cook and where to publish it.
 #[derive(Clone, Debug)]
@@ -1154,41 +1149,6 @@ fn logical_name(stem: &Path) -> String {
         .map(|component| component.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
         .join("/")
-}
-
-fn action_key(
-    kind: ProductKind,
-    profile: Profile,
-    quality: Quality,
-    linear: bool,
-    inputs: &[(PathBuf, ContentHash)],
-) -> ContentHash {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(b"thrum-cook action\0");
-    hasher.update(&COOKER_VERSION.to_le_bytes());
-    hasher.update(ENCODERS.as_bytes());
-    if matches!(kind, ProductKind::Sound | ProductKind::Music) {
-        hasher.update(audio::ACTION_VERSION);
-        if kind == ProductKind::Music && audio::is_music_description(&inputs[0].0) {
-            hasher.update(audio::LAYERED_ACTION_VERSION);
-        }
-    }
-    if kind == ProductKind::Texture && is_cutout(&inputs[0].0) {
-        hasher.update(b"coverage-preserving half-alpha mips v1");
-    }
-    hasher.update(&[
-        kind.code(),
-        profile.code(),
-        u8::from(quality == Quality::Final),
-        u8::from(linear),
-    ]);
-    for (path, hash) in inputs {
-        let text = path.to_string_lossy();
-        hasher.update(&(text.len() as u64).to_le_bytes());
-        hasher.update(text.as_bytes());
-        hasher.update(hash.as_bytes());
-    }
-    ContentHash::from_bytes(*hasher.finalize().as_bytes())
 }
 
 fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {

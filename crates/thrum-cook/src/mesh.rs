@@ -21,7 +21,7 @@ use crate::write::ContainerWriter;
 pub(crate) const MESHLET_VERTICES: usize = 64;
 /// Meshlet triangle limit; a multiple of four as meshoptimizer requires.
 pub(crate) const MESHLET_TRIANGLES: usize = 124;
-const CONE_WEIGHT: f32 = 0.25;
+pub(crate) const CONE_WEIGHT: f32 = 0.25;
 const OVERDRAW_THRESHOLD: f32 = 1.05;
 
 #[repr(C)]
