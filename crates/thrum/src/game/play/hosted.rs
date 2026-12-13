@@ -153,7 +153,7 @@ pub(super) enum DeviceEvent {
     #[cfg(feature = "ui")]
     Interface(thrum_ui::Event<thrum_app::KeyCode>),
     FocusLost,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     Rewind(usize),
     #[cfg(all(feature = "dev", target_os = "macos"))]
     OpenTools,
@@ -244,7 +244,7 @@ impl Hosted {
     }
 
     /// Read the shell's gamepad route each frame and send it the game's rumble.
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn use_pad(&mut self, pad: Box<dyn PadRoute>) {
         self.pad = Some(pad);
     }
@@ -1324,7 +1324,7 @@ impl FrameWorld for World {
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]
                 DeviceEvent::OpenTools => game.dev_open_tools(),
-                #[cfg(target_arch = "wasm32")]
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
                 DeviceEvent::Rewind(ticks) => {
                     #[cfg(feature = "multiplayer")]
                     if game.match_screen.is_some() {
