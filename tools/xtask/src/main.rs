@@ -611,6 +611,8 @@ struct CheckRecord {
     rerun_limit: RerunLimit,
     admit_first_pass: bool,
     test_build_release: Option<std::sync::mpsc::Sender<()>>,
+    /// The steps of `./dev check` in the order its schedule dispatched them.
+    dispatched: Vec<check_schedule::Step>,
     /// When the check started, before the cargo-nextest version check.
     started: Option<std::time::Instant>,
 }
@@ -801,7 +803,11 @@ impl CheckRecord {
         let mut out = std::io::stdout().lock();
         writeln!(out, "\n./dev check step times (wall):")?;
         for (name, elapsed, passed) in &self.steps {
-            let mark = if *passed { "" } else { "  FAILED" };
+            let mark = if *passed || name.ends_with(check_schedule::STOPPED) {
+                ""
+            } else {
+                "  FAILED"
+            };
             writeln!(out, "  {:>8.1} s  {name}{mark}", elapsed.as_secs_f64())?;
         }
         if let Some(started) = self.started {
@@ -998,6 +1004,11 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
                 &mut record,
                 run_draw_probe,
                 !all && merge_build_overlap::enabled(),
+                if !all && merge_verification() {
+                    check_schedule::OnFailure::StopAtFirst
+                } else {
+                    check_schedule::OnFailure::ReportAll
+                },
                 |step, record| {
                     run_check_step(
                         step,
@@ -1012,6 +1023,14 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         });
     record.summary()?;
     result
+}
+
+/// Whether this is a merge's check, which wants a verdict and so stops at its first failed step
+/// (GATE-TIME WP36). `./dev` hands `THRUM_MERGE_VERIFY=1 ./dev check` on a Mac to
+/// `scripts/merge_verify.py`, which removes the variable and always supplies the capacity directory.
+fn merge_verification() -> bool {
+    env::var_os("THRUM_MERGE_VERIFY").is_some_and(|value| value == "1")
+        || env::var_os("THRUM_MERGE_CAPACITY_DIR").is_some()
 }
 
 /// Intersect `selection` with the workspace CPU cases in `.config/device-tests.tsv`.

@@ -159,6 +159,8 @@ or draw-probe cases; `./dev gpu-tests` covers device proofs on main and before r
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
 test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.
+Rows are order-free: Git combines rows that two branches add by union (`.gitattributes`), so they do not
+conflict, and the repository guard still refuses a row whose case is gone and a case with no row.
 Run `python3 scripts/device_tests.py discover tmp/device-inventory` and
 `python3 scripts/device_tests.py verify tmp/device-inventory` to reconcile classifications against the Mac
 harness lists without running the tests. The repository guard checks source anchors on every merge and
@@ -294,8 +296,10 @@ execution limit. If a queued checkout's inputs change or cannot be verified, the
 without starting the check. Focused replays keep their existing scheduling.
 
 **Reading the times the check prints.** The exact-baseline guard and repository guards run first, so a failed guard stops before
-the expensive lanes start. Script suites run beside the workspace Cargo steps. The external game rules suite runs in parallel
-with its own build directory. Each lane reports its result before the check returns. Step times can
+the expensive lanes start. rustfmt then starts before any step that compiles. Script suites run beside the workspace Cargo steps. The external game rules suite runs in parallel
+with its own build directory. Your own `./dev check` lets every lane finish and names every failed step; a merge's check
+(`THRUM_MERGE_VERIFY=1`) stops at its first failed step, stops the steps still running with every process they started,
+and names that step alone, so fix it and run your own check for the full list. Step times can
 overlap, so use the reported total for elapsed wall time. The check prints these figures on every run.
 
 - `./dev check step times (wall)`: each step's wall time and the total. The tests step includes building and

@@ -13,6 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import device_tests  # noqa: E402
+import shape_rules  # noqa: E402
 
 
 def load_orchestrate():
@@ -248,6 +249,144 @@ exit 0
             self.assertEqual(unjudged_row["result"], "unjudged")
             with patch.object(time, "time", return_value=unjudged_row["started_s"] + spec["every_s"] + 1.0):
                 self.assertTrue(loop.main_check_due(spec, all_rows, None, c7_after))
+
+
+class InventoryMergesTest(unittest.TestCase):
+    """Two branches that each add a line to the device inventory combine with no conflict (GATE-TIME WP36)."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        # The repository's own attributes, so the merge rule under test is the committed one.
+        self.write(".gitattributes", (ROOT / ".gitattributes").read_text())
+        self.write("crates/engine/Cargo.toml", '[package]\nname = "engine"\nversion = "0.1.0"\n')
+        self.write("crates/engine/src/lib.rs", "")
+        self.write(".config/long-tests.txt", "")
+        self.write(device_tests.PATHS, "# none\n")
+        self.write_tests("it", ["publication", "parse_layout", "retired"])
+        self.write(device_tests.INVENTORY, "".join([
+            "# Nextest binary ID\tFully qualified case\tRequirement\tConfigurations\tRust source anchor\n",
+            self.line("it", "publication", "device"),
+            self.line("it", "parse_layout", "cpu"),
+            self.line("it", "retired", "cpu"),
+        ]))
+        self.git("init", "-q", "-b", "main")
+        self.commit("base")
+
+    def write(self, path, text):
+        destination = self.root / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text)
+
+    def write_tests(self, binary, names):
+        self.write(f"crates/engine/tests/{binary}.rs", "".join(f"#[test]\nfn {name}() {{}}\n" for name in names))
+
+    @staticmethod
+    def line(binary, case, requirement):
+        return f"engine::{binary}\t{case}\t{requirement}\tworkspace\tcrates/engine/tests/{binary}.rs\n"
+
+    def git(self, *args, check=True):
+        # Neither the user's nor the system's configuration (hooks, signing, merge tools) applies.
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+               "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
+        return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True,
+                              check=check, env=env)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def branch(self, name, tests=None, lines=(), remove=None):
+        """A branch from main that adds the test file `tests` = (binary, names), appends `lines` to
+        the inventory, and with `remove` = (binary, kept names, line) retires a case and its line."""
+        self.git("checkout", "-q", "-b", name, "main")
+        if tests:
+            self.write_tests(*tests)
+        inventory = self.root / device_tests.INVENTORY
+        text = inventory.read_text()
+        if remove:
+            binary, kept, line = remove
+            self.write_tests(binary, kept)
+            text = text.replace(line, "")
+        inventory.write_text(text + "".join(lines))
+        self.commit(name)
+        self.git("checkout", "-q", "main")
+
+    def combine(self, how, onto, other):
+        """Combine `other` with `onto` by merge or rebase on a scratch branch; return any failure's output."""
+        self.git("checkout", "-q", "-B", "combined", onto if how == "merge" else other)
+        if how == "merge":
+            result = self.git("merge", "-q", "--no-edit", other, check=False)
+        else:
+            result = self.git("rebase", "-q", onto, check=False)
+        if result.returncode:
+            self.git("merge", "--abort", check=False)
+            self.git("rebase", "--abort", check=False)
+            return result.stdout + result.stderr
+        return None
+
+    def inventory(self):
+        return (self.root / device_tests.INVENTORY).read_text()
+
+    def refusals(self):
+        """The inventory guard's refusals for the checkout, as the repository guards report them."""
+        sites = shape_rules.inventory(self.root)[1]
+        return [why for _, _, rule, why in sites["refused"] if rule == device_tests.RULE]
+
+    def two_branches(self):
+        device = self.line("draw", "draws_frame", "device")
+        cpu = self.line("pack", "packs_rows", "cpu")
+        self.branch("device", ("draw", ["draws_frame"]), [device])
+        self.branch("cpu", ("pack", ["packs_rows"]), [cpu])
+        return device, cpu
+
+    def test_inventory_merges_device_and_cpu_branches_by_merge_and_rebase_in_either_order(self):
+        device, cpu = self.two_branches()
+        for how in ("merge", "rebase"):
+            for onto, other in (("device", "cpu"), ("cpu", "device")):
+                with self.subTest(how=how, onto=onto):
+                    self.assertIsNone(self.combine(how, onto, other))
+                    self.assertEqual(self.git("status", "--porcelain").stdout, "")
+                    inventory = self.inventory()
+                    self.assertEqual(inventory.count(device), 1)
+                    self.assertEqual(inventory.count(cpu), 1)
+                    self.assertNotIn("<<<<<<<", inventory)
+                    self.assertEqual(self.refusals(), [])
+                    self.git("checkout", "-q", "main")
+
+    def test_inventory_merges_conflict_under_gits_default_merge(self):
+        # The control: the same two branches conflict in the inventory without the union rule.
+        self.write(".gitattributes", "")
+        self.commit("no attributes")
+        self.two_branches()
+        for how in ("merge", "rebase"):
+            with self.subTest(how=how):
+                conflict = self.combine(how, "device", "cpu")
+                self.assertIsNotNone(conflict)
+                self.assertIn(device_tests.INVENTORY, conflict)
+                self.git("checkout", "-q", "main")
+
+    def test_inventory_merges_still_refuse_a_stale_line_and_a_missing_line(self):
+        # One branch retires a case and its line; the other appends a line beside it. The union keeps
+        # the retired line, and the guard refuses the combined file for it.
+        retired = self.line("it", "retired", "cpu")
+        self.branch("retire", remove=("it", ["publication", "parse_layout"], retired))
+        self.branch("cpu", ("pack", ["packs_rows"]), [self.line("pack", "packs_rows", "cpu")])
+        self.assertIsNone(self.combine("merge", "retire", "cpu"))
+        self.assertIn(retired, self.inventory())
+        refusals = self.refusals()
+        self.assertTrue(any("stale test anchor" in why and why.endswith(" retired: crates/engine/tests/it.rs")
+                            for why in refusals), refusals)
+        self.git("checkout", "-q", "main")
+
+        # A combined file that lacks the line of a case that exists is refused too.
+        self.branch("unlisted", ("extra", ["unlisted_case"]))
+        self.branch("device", ("draw", ["draws_frame"]), [self.line("draw", "draws_frame", "device")])
+        self.assertIsNone(self.combine("merge", "unlisted", "device"))
+        refusals = self.refusals()
+        self.assertTrue(any("missing classification for unlisted_case" in why for why in refusals), refusals)
 
 
 if __name__ == "__main__":

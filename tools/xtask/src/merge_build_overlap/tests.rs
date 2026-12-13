@@ -148,7 +148,7 @@ fn merge_build_overlap_reads_planned_counts_from_nextest() {
 
 #[test]
 fn merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs() {
-    use crate::check_schedule::{Step, run};
+    use crate::check_schedule::{OnFailure, Step, run};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Mutex, mpsc};
     let released = AtomicBool::new(false);
@@ -156,30 +156,36 @@ fn merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs()
     let (done, controls) = mpsc::channel();
     let controls = Mutex::new(controls);
     let mut record = CheckRecord::default();
-    run(&mut record, true, true, |step, record| {
-        match step {
-            Step::WorkspaceTests => {
-                assert!(!post_build_complete.load(Ordering::Acquire));
-                released.store(true, Ordering::Release);
-                record.test_build_release.take().unwrap().send(())?;
-                controls
-                    .lock()
-                    .unwrap()
-                    .recv_timeout(Duration::from_secs(1))?;
+    run(
+        &mut record,
+        true,
+        true,
+        OnFailure::StopAtFirst,
+        |step, record| {
+            match step {
+                Step::WorkspaceTests => {
+                    assert!(!post_build_complete.load(Ordering::Acquire));
+                    released.store(true, Ordering::Release);
+                    record.test_build_release.take().unwrap().send(())?;
+                    controls
+                        .lock()
+                        .unwrap()
+                        .recv_timeout(Duration::from_secs(1))?;
+                }
+                Step::ClippyFeatureTests => {
+                    post_build_complete.store(true, Ordering::Release);
+                    done.send(())?;
+                }
+                Step::DocTests | Step::DrawProbe => {
+                    assert!(post_build_complete.load(Ordering::Acquire));
+                }
+                Step::Profile2d | Step::SdkSurface | Step::ClippyWasm | Step::ClippyWorkspace => {
+                    assert!(released.load(Ordering::Acquire));
+                }
+                _ => {}
             }
-            Step::ClippyFeatureTests => {
-                post_build_complete.store(true, Ordering::Release);
-                done.send(())?;
-            }
-            Step::DocTests | Step::DrawProbe => {
-                assert!(post_build_complete.load(Ordering::Acquire));
-            }
-            Step::Profile2d | Step::SdkSurface | Step::ClippyWasm | Step::ClippyWorkspace => {
-                assert!(released.load(Ordering::Acquire));
-            }
-            _ => {}
-        }
-        Ok(())
-    })
+            Ok(())
+        },
+    )
     .unwrap();
 }

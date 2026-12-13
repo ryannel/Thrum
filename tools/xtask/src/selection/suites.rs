@@ -55,6 +55,7 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         Inputs {
             paths: &[
                 "ORCHESTRATE.md",
+                ".gitattributes",
                 ".config/device-tests.tsv",
                 ".config/draw-probe-tests.txt",
             ],
