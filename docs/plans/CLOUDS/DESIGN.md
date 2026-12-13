@@ -4172,9 +4172,13 @@ history as well:
 - The Sun differing from the last frame by a fixed amount. A lattice builds over a cycle of `s²` frames and
   not over one, so the same threshold is too late at stride four and its meaning changes with the frame rate.
 
-**The rule.** One measure for every global input: the change between the oldest submission the refresh cycle
-still holds and this frame. Weather time is already judged this way (`weather_history_current`); coverage,
-type and the Sun join it, and no trigger compares two neighbouring frames.
+Today `weather_history_current` estimates age by multiplying the last weather interval by `s² − 1`.
+At 60 ticks and 120 submissions a second, stride two alternates between estimates of zero and three ticks.
+The last three intervals actually span one or two ticks.
+
+**The rule.** Compare this frame with the oldest submission the refresh cycle still holds, up to `s² − 1`
+submissions back. WP50 uses the actual submitted weather times, coverage and type. WP51 adds Sun direction.
+A repeated tick occupies a phase just like an advancing tick. Count only committed submissions since reset.
 
 The response is graded, the cheapest first:
 
@@ -4188,8 +4192,15 @@ The response is graded, the cheapest first:
    extent smaller than the stride). The stride returns within one refresh cycle.
 
 The tolerances are the builder's, set by eye in the scenes the inspections name and stated in the evidence.
-A full trace kept for any continuous change is a recorded exception: WP50.3 or WP51.2 names it and what it
-costs. Shipped temporal cloud renderers run weather changes and a moving Sun at one texel in sixteen a frame
+The WP50 weather ramp stays sparse throughout. In WP39’s rapid descent, require at least one complete
+stride-two cycle of four consecutive submissions where the old low-Sun trigger would force a full trace
+and the measured cycle change exceeds the new tolerance on each submission. The running layer must trace
+only the rotating sky phase and use corrected or bounded history for the rest throughout that cycle.
+For either WP51 take, use a full trace during continuous Sun motion only where a matched replay with
+corrected or bounded sparse history shows a visible failure of WP51.2 that the full trace removes.
+Record the first and last submission, elevation range and extra rays over that replay for each such interval.
+
+Shipped temporal cloud renderers run weather changes and a moving Sun at one texel in sixteen a frame
 on this arrangement ([Guerrilla on *Horizon Zero Dawn*](https://www.guerrilla-games.com/read/nubis-authoring-real-time-volumetric-cloudscapes-with-the-decima-engine),
 [Hillaire on Frostbite](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf)).
 
