@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/MESH-SHADING/design-review.md",
-    "commit": "0fbfce6f0d39ba49f82529cdc3f4d477955e4029",
-    "hash": "a29aa020cc4ba5d40f55dddc09df9d5dd6bcd30fce1c240292cd7708405926b7",
+    "commit": "0bb5c277ad9182e800c1fc7dcaccbf3c7e1d72d7",
+    "hash": "c34d3634a7a2a529829bdb0efc7a24cb1e5e55d6643b2bd2f40f469c621cecd6",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
+    "host": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
     "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
+      "model": "claude-opus-5-5"
     },
-    "cli": "codex-cli 0.169.0-alpha.11.1",
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 61719,
-      "cached": 357248,
-      "output": 2334,
+      "input": 65174,
+      "cached": 814400,
+      "output": 10263,
+      "cost_usd": 0.889404,
       "turns": 1
     },
-    "at": "2026-11-18T14:36:10Z",
-    "items_owed": [
-      "WP4"
-    ]
+    "at": "2026-12-13T10:32:37Z"
   },
   "work_packages": {
     "WP1": {
@@ -473,6 +470,32 @@
         "turns": 1
       },
       "at": "2026-11-18T05:32:40Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/MESH-SHADING/design-review.md",
+      "commit": "0fbfce6f0d39ba49f82529cdc3f4d477955e4029",
+      "hash": "a29aa020cc4ba5d40f55dddc09df9d5dd6bcd30fce1c240292cd7708405926b7",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.169.0-alpha.11.1",
+      "path": "headless",
+      "usage": {
+        "input": 61719,
+        "cached": 357248,
+        "output": 2334,
+        "turns": 1
+      },
+      "at": "2026-11-18T14:36:10Z",
+      "items_owed": [
+        "WP4"
+      ]
     }
   ]
 }
