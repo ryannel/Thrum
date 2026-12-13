@@ -65,7 +65,7 @@ fn every_row_and_half_step_including_loop_seams_and_once_endpoints() {
 fn refuses_binding_and_row_overflow_without_replacing_the_texture() {
     let mut set = source("assets/roe.thloco");
     let (mut kitchen, report) = Kitchen::new(&set);
-    assert!(report.failed.is_empty());
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
     let good = kitchen.published().0;
     let original = set["clips"]["walk"]["joints"][0].take();
     set["clips"]["walk"]["joints"][0] = "foreign".into();

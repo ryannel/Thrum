@@ -513,7 +513,9 @@ impl LocomotionSet {
         {
             return Err(bad("locomotion look chain"));
         }
-        let texture = c.range_or_empty::<[[f32; 4]; 4]>(*b"PTEX")?;
+        let texture = c
+            .range_or_empty::<[[f32; 4]; 4]>(*b"PTEX")?
+            .filter(|r| !r.is_empty());
         if texture.is_some() {
             let matrices = c.slice::<[[f32; 4]; 4]>(*b"PTEX")?;
             if matrices.len() != poses.len()

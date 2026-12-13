@@ -11,4 +11,5 @@ mod locomotion;
 mod look;
 mod rig;
 mod stance;
+mod tiers;
 mod transition;

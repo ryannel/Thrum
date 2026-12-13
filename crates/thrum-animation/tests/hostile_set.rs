@@ -13,6 +13,7 @@ fn fixture() -> (Skeleton, Vec<u8>) {
     let (joints, mut parts) = rig::rig_parts();
     // Share one frame among the five clips so every word can be tried in the CPU tier.
     parts.poses.truncate(joints.len());
+    parts.matrices = vec![Mat4::IDENTITY.to_cols_array_2d(); joints.len()];
     let keep = [0, 1, 3, rig::CROUCH_IDLE, rig::GET_UP];
     parts.loops = keep.map(|i| parts.loops[i]).to_vec();
     parts.links = keep.map(|i| parts.links[i]).to_vec();
@@ -84,7 +85,7 @@ fn every_word_and_section_cut_is_refused_or_poses() {
         bytes[offset..offset + 4].copy_from_slice(&original);
     }
     let count = u32::from_le_bytes(bytes[12..16].try_into().expect("section count"));
-    assert_eq!(count, 12);
+    assert_eq!(count, 13);
     for i in 0..count as usize {
         let offset = size_of::<ContainerHeader>() + i * size_of::<Section>() + 8;
         let start = usize::try_from(u64::from_le_bytes(

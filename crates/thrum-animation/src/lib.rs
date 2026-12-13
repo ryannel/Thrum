@@ -27,6 +27,8 @@ mod inertial;
 mod leg;
 mod look;
 mod sample;
+mod tiers;
+pub use tiers::{MidPose, Tier};
 
 use std::sync::Arc;
 
@@ -35,9 +37,9 @@ use thrum_asset::AssetError;
 use thrum_asset::animation::{LocomotionSet, Skeleton};
 
 pub use body::{
-    Animator, BEND_SECONDS, Body, HYSTERESIS, LAND_HEIGHT, LEAN_SHARE, MAX_LEAN, OVERREACH_SHARE,
-    OVERREACH_SLACK, PACE_HALF_LIFE, PoseReport, RELEASE_SECONDS, SETTLE_HALF_LIFE, START_SHARE,
-    STEP_HEIGHT, STEP_SECONDS, TURN_START,
+    Animator, BEND_SECONDS, Body, ClipPhase, HYSTERESIS, LAND_HEIGHT, LEAN_SHARE, MAX_LEAN,
+    OVERREACH_SHARE, OVERREACH_SLACK, PACE_HALF_LIFE, Playback, PoseReport, RELEASE_SECONDS,
+    SETTLE_HALF_LIFE, START_SHARE, STEP_HEIGHT, STEP_SECONDS, TURN_START,
 };
 pub use ground::{
     BODY_HALF_LIFE, DROP_HALF_LIFE, EXTENSION_SHARE, FOOT_TILT_LIMIT, GROUND_HALF_LIFE, Ground,
