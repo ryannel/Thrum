@@ -347,3 +347,6 @@
   partial examples in the cooker README. All three [Mac checks](../../../.orchestrate/evidence/CONTENT-LOOP/WP12/all-items.json)
   passed. The CLI test reopened the store after success, unchanged success, partial publication
   and repeated failure, checking the edit and the broken texture's last good product.
+
+- 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
+  [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP23 Tiles share filtered maps and repeating layers within one texture budget.

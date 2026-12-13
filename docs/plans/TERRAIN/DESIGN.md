@@ -28,6 +28,77 @@ Blend scree, exposed rock, soil and needles by authored coverage, height and slo
 
 Dress the bend with FOREST-ASSETS WP1's accepted CC0 forest-floor material, granite and deadwood. Resolve the cooked products for each target through CONTENT-LOOP and seat both props at unit scale with local y = 0 against the ground. On Mac and hardware Chrome compare the product hashes bound by the material and prop draws with the accepted target pins. The walk follows detail travelling through the rough shallows to the quieter pool, then turns uphill toward the planting area. The waterfall remains a separate island commission.
 
+## Walking-scale materials for an SDK valley
+
+From 50 cm the gravel catches a raking Sun against damp loam. Walking across a tile corner keeps the
+same grains underfoot. From the overlook the broad patches follow the land without a grid of repeats.
+This extends the existing walks and WP3's bank treatment. Use the external valley priority after
+[round one](../ARCHITECTURE.md#river-bend-priority), before WP3 and other unstarted features.
+Keep the early material proof independent of the forest kit, river solve and later streaming work.
+
+WP1 supplies stitched levels and accepted history. WP2 supplies separate gameplay fields. WP3 still owns
+forest dressing, height blending and the riffle. [GAME-SDK WP83 and WP84](../GAME-SDK/DESIGN.md#local-ground-after-the-uniform-grid-proof)
+add fixed local refinement and admission through eviction. A refined patch never changes material coordinates.
+Use the same preparation for the uniform SDK grid, WP1's moving level boundary and the later patched bank.
+
+### Blend on one terrain extent
+
+Use one globally registered broad colour and continuous weight field over the bounded grid. Filter in
+linear space before normalising nonnegative coverage. At zero coverage use the declared default layer.
+Wetness is a separate scalar that darkens and smooths the mixture before live weather. Keep the nearest
+class for rules. Changing paint preserves solids, rule identity, planting and the bed. Generate mips over
+the common extent before partition, carrying neighbour texels through each filter footprint or sharing
+the whole low-resolution chain. Clamp only at the outside. Independent tile mips would expose joins.
+
+Reuse [the rock projection](../COOKED-DRAW/DESIGN.md#wp2-shading-normals-on-cooked-rock) with one
+world origin, metres per repeat and signed bases on steep faces. Use the shared fine slope for projection
+weights through level changes. Take gradients before wrapping or branching. Filter periodic layer maps
+across the repeat, decode colour to linear and blend oriented normal perturbations and roughness by the
+same coverage. Modulate broad colour by detail relative to its mean with a neutral fallback for black.
+As the footprint grows, fade modulation to unity and unresolved relief to the undetailed normal,
+retaining filtered roughness. Filter signed normal perturbations before normalization so opposing
+slopes cancel. Use the same continuous footprint for the field mips on either side of a cell edge.
+Keep geometric shadow bias, contact and coverage unchanged.
+
+### Shared path
+
+Follow the [provider agreements](../ARCHITECTURE.md#walking-scale-terrain-materials).
+WP4 proves the default blend above on independent ground. WP3 reuses its filtering and projection
+with the kit's extra height and slope controls. Its kit size does not set the public SDK limit.
+For moving levels evaluate the fine slope from the same registered fine field on both sides,
+charging its storage. Use continuous world XZ for the fields and a common world position for
+the repeat charts through a stitched transition. Preserve accepted history on discarded frames.
+
+- GAME-SDK tries two public clients before freezing names, one using the default blend and one
+  shading two equal-roughness surfaces with different data under the same local layer key. Validate
+  registration, finite ranges, positive repeat, unique keys and missing references before publication.
+- CONTENT-LOOP must resolve the optional appearance through C05, deduplicate periodic products across
+  tiles and levels, and admit maps and layers together. Keep the previous complete set on failure.
+  Count old and new allocations through retirement. Never substitute another surface's resident slot.
+- COOKED-DRAW must expose the authored surface key and filtered field and local layer samples in a
+  documented hook, resolving from the current placement in Direct and indirect paths. Missing optional
+  data reports absence. Keep ordinary factor hooks intact. Share the default blend with custom sampling
+  and feed one shading normal to C08. Bound samples by the selected layer count and projections,
+  share arrays within the portable 16 sampled textures with Ground weather and skip resolved-away
+  detail. No steady-frame upload or depth-pass layer sampling.
+
+### Proof on independent ground
+
+Use an engine-authored asymmetric bank with three layers, a wet stripe, a zero-weight patch and a
+steep turn. Compare split and unsplit samples at an edge and four-way corner through mip transitions.
+Swap draw order, change one layer and force slot reuse. Verify only the intended surface changes.
+On native Metal and hardware Chrome WebGPU inspect fixed views at 50 cm, eye height and the overlook
+and a normal-speed out-and-back crossing under grazing light. Judge against WP3's Red Dead Redemption 2
+banks for scale and material separation. Reject swimming, sparkling, visible repeats, a colour or gloss
+step, or popping at refinement and coarsening. Repeat on the WP84 delayed admission and eviction route
+once available. Keep the external project's inputs out of the proof.
+
+Apply the route cost comparison with layers off and on. Charge all resident texture allocations including
+unrelated content, mips once, fallback formats and overlap against 64 MiB on Mac and the SDK trial's
+48 MiB on Chrome. Show shared layers counted once, separate staging and per-frame uploads, and a
+refused over-budget admission with the prior surface intact. Compare capture-off cost with the same
+route, extent and load. A denser colour chart per tile would multiply bytes across the valley.
+
 ## WP3 Stand on a bank of litter, moss and weathered rock beside a riffle that breaks white
 
 SHOWCASE WP15 walked the WP2 valley three times and stopped on what only this module can change: the riffle never

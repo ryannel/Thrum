@@ -5,6 +5,7 @@
 
 ## Open for the user
 
+- Assumption: One to four repeating layers per surface plus independent wetness covers the first valley.
 - Assumption: the release package is `thrum-engine` (imported as `thrum`); publishing, licensing, app signing and hosting remain the owner's decisions, and the checkout keeps its `cargo play` alias until WP10.
 - Assumption: `SIM-3D` and `AUDIO` back 3D space and sound; terrain shares one source for drawing and collision, solid-shape edits apply on restart while appearance edits redraw live, and pads run on Mac and Chrome while phones use touch.
 - Assumption: contract-launched `thrum serve` hosts keep saves in memory only, invite links require a configured game page (typed code entry waits for text fields), [code reload](DESIGN.md#code-that-reloads) preserves or re-enters solo worlds by compatibility, Mac exports are unsigned, `--ios` exports target the simulator, and lead-commissioned fresh readers judge the built book in WP25 and WP8.
@@ -22,11 +23,11 @@
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
-## WP20 The rules check passes on a busy Mac, and tests stop rebuilding the engine: done
+## WP20 Reliable rules checks and cached test builds: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 A crowd of 10,000 steps identically on Mac, Chrome and the iPhone simulator: done
+## WP2 Identical 10,000-agent simulation on Mac, Chrome and iPhone simulator: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
@@ -34,7 +35,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 
-## WP12 A platformer on a level from a file, proved with no window: done
+## WP12 Headless platformer with a level file: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 
@@ -42,7 +43,7 @@
 
 [Design](DESIGN.md#compiler-arguments-for-compile-error-fixtures-wp22)
 
-## WP3 A small 2D game on Mac and Chrome from one command, with a picture for an agent: done
+## WP3 One-command 2D game and capture on Mac and Chrome: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 
@@ -50,7 +51,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP23-review.md)
 
-## WP33 A test clicks what its screen shows, and a choice under a pause is kept: done
+## WP33 Screen clicks and paused choices: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP33-review.md)
 
@@ -58,15 +59,15 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP6-review.md)
 
-## WP28 A running game is read and changed from outside: done
+## WP28 External game inspection and edits: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP28-review.md)
 
-## WP29 A key press opens a running game's tools: done
+## WP29 In-game tools shortcut: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP29-review.md)
 
-## WP32 An agent drives a running game through `thrum mcp`: done
+## WP32 Game control through `thrum mcp`: done
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP32/index.md)
 
@@ -82,7 +83,7 @@
 
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP13/portable-replay-proof.md)
 
-## WP5 The crowd hosted on the Mac and joined from Chrome and a second Mac: done
+## WP5 Mac-hosted crowd with Chrome and Mac guests: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP5-review.md)
 
@@ -90,7 +91,7 @@
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP31-review.md)
 
-## WP7 A game plays on the iPhone simulator with a touch stick: done
+## WP7 Touch controls on the iPhone simulator: done
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP7-review.md)
 
@@ -117,6 +118,10 @@
 
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
+## WP86 Two outside projects try painting and sampling ground
+
+[Design](DESIGN.md#authoring-surface-layers)
+
 ## WP47 Structural edits cannot alias components in the next rule
 
 WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56).
@@ -141,7 +146,7 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP57 Two outside programs try the proposed terrain and camera API
 
-[External terrain and capture](DESIGN.md#external-terrain-and-capture) governs WP57–WP73. Start the SDK proof driver here and add each case with its package.
+[External terrain and capture](DESIGN.md#external-terrain-and-capture) governs WP57–WP73. Start the landscape proof driver.
 
 ## WP58 A project validates its own height grid and matching surface
 
@@ -159,9 +164,13 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP65 Hardware Chrome captures the same bare ground and camera marks
 
+## WP87 An outside game paints ground and samples its own surface layers
+
+[Design](DESIGN.md#authoring-surface-layers)
+
 ## WP74 Two outside agents try the inspection and edit commands
 
-[Inspect, replay and change an external scene](DESIGN.md#inspect-replay-and-change-an-external-scene) governs WP74–WP82. Use the design’s provisional valley trials. Extend the WP57 proof driver.
+[Inspect, replay and change an external scene](DESIGN.md#inspect-replay-and-change-an-external-scene) governs WP74–WP82. Extend WP57’s driver.
 
 ## WP75 A clean project discovers what each target accepts
 
@@ -185,12 +194,12 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP77 One unattended replay returns images and measured intervals
 
-Reuse the timed walk and profile reports. WP79–WP82 await the provider deliveries named in the design.
+Reuse WP73’s walk and profiles.
 
 ## WP85 A maker sees which systems took time, held memory and culled work in one frame
 
 Extend WP73 and WP77 in [V11–V13](DESIGN.md#inspect-replay-and-change-an-external-scene).
-Link the provider work listed under WP85 before release. Keep WP57–WP65 first.
+Link WP85’s providers before release.
 
 ## WP78 A maker previews a change by ID, family or region
 
@@ -199,6 +208,10 @@ Link the provider work listed under WP85 before release. Keep WP57–WP65 first.
 [Local ground](DESIGN.md#local-ground-after-the-uniform-grid-proof) governs WP83–WP84.
 
 ## WP84 A walk returns to the same refined bank after eviction
+
+## WP88 Paint stays anchored when a refined bank leaves memory and returns
+
+[Design](DESIGN.md#authoring-surface-layers)
 
 ## WP79 An agent inspects the layers of a submitted frame
 

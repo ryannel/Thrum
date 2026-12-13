@@ -145,6 +145,49 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP4",
+      "name": "Walk over a tile corner from fine gravel to a distant hillside",
+      "status": "not_started",
+      "depends_on": [
+        "COOKED-DRAW:WP4"
+      ],
+      "quality_bar": "Red Dead Redemption 2 mountain riverbanks for material scale, separation and continuity in motion. Apply the TERRAIN route cost tripwire.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "Compare split and unsplit fields at both sides of an edge, four-way corner, outer clamp and fractional mip transitions. Check normalized mixes, zero coverage default, black mean fallback, wetness independent of class, flat normals and unchanged planting, relief and collision.",
+          "check": "python3 scripts/surface_walk.py fields cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "Capture the independent bank at 50 cm, eye height and overlook under grazing light. Cross a moving stitched boundary both ways. Compare layers off and on with route cost, sample counts, unchanged uploads and peak resident allocations reconciled to 64 MiB Mac or 48 MiB Chrome.",
+          "check": "python3 scripts/surface_walk.py route mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and level changes? 4. Does the overlook retain the broad patches without a visible repeat grid?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "Capture the independent bank at 50 cm, eye height and overlook under grazing light. Cross a moving stitched boundary both ways. Compare layers off and on with route cost, sample counts, unchanged uploads and peak resident allocations reconciled to 64 MiB Mac or 48 MiB Chrome.",
+          "check": "python3 scripts/surface_walk.py route web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and level changes? 4. Does the overlook retain the broad patches without a visible repeat grid?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP3",
       "name": "Stand on a bank of litter, moss and weathered rock beside a riffle that breaks white",
       "status": "not_started",

@@ -6,7 +6,7 @@ without a stall. [Design](DESIGN.md) · [done-when file](DONE.json), which owns 
 
 Work packages run in the order below.
 
-After the two review fixes, WP20 waits for the rest of track 12 round one. WP21 and WP22 follow the V07 trial before streaming. Give the valley's first external ground and capture
+After WP12 and the round-one gates, WP23 follows GAME-SDK WP86 before WP13 and WP20. WP21 and WP22 follow the V07 trial before streaming. Give the valley's first external ground and capture
 delivery (V01–V03) priority in scheduling. Streaming itself needs no SDK build. Use the
 [streaming design](DESIGN.md#terrain-and-scenery-along-a-fast-route-wp10) and engine fixtures throughout.
 WP10 stays last because NAVIGATION WP5 and SPLIT-SCREEN need the complete fast route.
@@ -71,6 +71,10 @@ Document the JSON contract with example success and partial results. The callers
 `game_ui.py`, `game_sdk_proof.py`, `ray_tracing_proof.py`, `apple_governor_proof.py`, `game_ui_status.py` and
 `capture_mesh_rows.py`. If a product kind does not cook to the same bytes twice on this Mac, end `BLOCKED`
 naming the kind: the golden test cannot hold it, and the plan changes.
+
+## WP23 Tiles share filtered maps and repeating layers within one texture budget
+
+[Design](DESIGN.md#resident-surface-layers). Use the WP11 placement path and WP12 cache identity. Exercise admission with a small allocation model before streaming.
 
 ## WP13 A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows
 

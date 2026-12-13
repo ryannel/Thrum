@@ -421,3 +421,29 @@ CONTENT-LOOP WP11 supplies the optional linear texture in the cooked placement's
 The cooked forward surface supplies one unit world-space shading normal to the existing C08 light step before its facing correction. Use it for direct, local and environment lighting. Preserve the geometric inputs for shadow caster and receiver positioning and bias, depth, velocity and coverage. On a placement with detail enabled, shared lighting receives the G6 hook's base colour and roughness together with that placement's detail shading normal. Select detail from the placement in the normal scene launch on both targets. Reuse the shared forward lighting and material layout for the cooked paths. Neutral scenes retain their existing shader path, submitted pixels and sample count. A neutral neighbour keeps its own binding in a mixed draw. No extra pass or per-frame upload is needed.
 
 Author a small bare rock witness with identifiable ledges or fractures, a sloping and a steep face meeting across a tile join. Use a redistributable authored or scan-derived normal source with documented scale and provenance. Hold geometry, factors, colour and camera fixed while switching the normal on and off under each of two grazing light directions. Use a G6 hook that varies both base colour and roughness on the enabled witness. In one fixed near view under one grazing Sun, compare the authored binding with two edits made separately through the ordinary scene launch. Use a near face of known extent along a world projection axis so the reviewer can read metres between repeats of the same ridge. Doubling metres per repeat doubles that spacing. Reducing strength to a smaller positive value weakens the ridge lighting at the same positions. Then walk from near to receding rock at normal speed. Use the same witness on Mac and hardware Chrome. Pair its material sample counts and resource bytes with capture-off frame times, extent, recipe and concurrent load. A missing measurement or a performance collapse fails the tripwire. TERRAIN applies the proven material to its own pinned walk.
+
+## Sampling the current surface
+
+WP4 extends WP2 for [C05 surface references](../CONTENT-LOOP/DESIGN.md#resident-surface-layers).
+Direct and indirect fetch the reference from the actual placed instance in the submitted
+generation. Carry a flat selector through compaction. Resolve it inside the engine, keeping
+physical indices, bindings and sampler names private. Capture unwrapped world gradients
+before divergence. Supply the following version-one WGSL interface through GAME-SDK WP87.
+
+- Optional entry `terrain_surface(value: TerrainValue, at: TerrainPoint) -> TerrainValue`
+  receives the default blend in linear RGB `colour`, unit world `normal` and scalar `roughness`.
+  The engine supplies `at.world`, `at.surface_key` (u32), linear `at.broad_colour` and filtered
+  `at.wetness`. Pass the point unchanged to `terrain_layer(at, key: u32) -> TerrainLayer`.
+  Its fields are `present` (bool), normalized `weight`, linear `colour`, oriented world
+  `normal` and linear `roughness`. Missing keys return false, zero weight, white, unperturbed
+  normal and roughness one without sampling. Unbound draws bypass this entry.
+- Use [TERRAIN's blend](../TERRAIN/DESIGN.md#blend-on-one-terrain-extent) and WP2 chart bases.
+  Cache samples in the point for reuse in the hook. Apply returned factors and safe unit
+  shading normal before live weather and C08. Keep the existing cooked_surface signature
+  and ordinary draws unchanged. For a layered draw run that factor hook on the blend before
+  terrain_surface. Preserve the last valid pipeline on failed reload.
+- Bound periodic reads to four layers × three projections × three maps before packing.
+  Skip zero weights in the default path, retaining access to zero-weight layers for a custom
+  hook. Use explicit gradients even inside a keyed branch. Count field reads separately.
+  Verify the 16 sampled-texture limit with Ground weather, unchanged neutral path and zero
+  added reads for depth and casters. Test against the existing WP3 promotion boundary.

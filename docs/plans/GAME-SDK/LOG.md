@@ -1762,3 +1762,6 @@
   eviction. The stump keeps elder’s ID. WP74–WP82 use independent data and leave the earlier snapshot alone.
 - 2026-12-13 External valley request, relayed by the lead, “a supported way for a game or an agent to see which systems dominate a frame” and “per-frame resident geometry, texture and terrain bytes, and cull counts.”
   WP85 follows WP73 and WP77 in V11–V13 after round one. Link the provider requests before release.
+
+- 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
+  [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP86 Two outside projects try painting and sampling ground · WP87 An outside game paints ground and samples its own surface layers · WP88 Paint stays anchored when a refined bank leaves memory and returns.

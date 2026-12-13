@@ -114,3 +114,6 @@
   The tracked driver budgets the route's allowed submissions at the full gzip bound for each
   frame and reports upload failures directly. No rendering, assets or capture cadence changed.
   [Repair and target evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP2/capture-repair/report.md)
+
+- 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
+  [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP4 A shader samples the layers of the surface being drawn.

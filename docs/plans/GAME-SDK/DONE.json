@@ -1893,6 +1893,37 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP86",
+      "name": "Two outside projects try painting and sampling ground",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8",
+        "CONTENT-LOOP:WP12"
+      ],
+      "quality_bar": "The WP57 single-import standard and WGSL accepted by the portable validator.",
+      "items": [
+        {
+          "id": "WP86.1",
+          "statement": "Compile two independent clients against disposable signatures. One declares three layers with wetness and a default. The other branches on two equal-roughness surfaces sharing a local key, reads a missing layer and returns changed colour, normal and roughness. Validate the hook against the proposed prelude. Log both sources and friction for planner review.",
+          "check": "python3 scripts/sdk_surface_layers.py sketch cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can both clients express these cases using only the catalog, public SDK and documented WGSL declarations?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP47",
       "name": "A rule that only enables, disables or moves an entity cannot make the next rule alias a component, and a game steps again after a level callback is refused",
       "status": "not_started",
@@ -2337,6 +2368,49 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP87",
+      "name": "An outside game paints ground and samples its own surface layers",
+      "status": "not_started",
+      "depends_on": [
+        "TERRAIN:WP4"
+      ],
+      "quality_bar": "Red Dead Redemption 2 mountain riverbanks for material scale, separation and continuity in motion. Apply the TERRAIN route cost tripwire.",
+      "items": [
+        {
+          "id": "WP87.1",
+          "statement": "Ship the v1 source guide and both WP86 examples against the installed SDK. Cook a partial tile and four-layer limit. Exercise each documented refusal, optional omission, order change and paint-only edit. Verify diagnostic location, prior publication, appearance invalidation, solid reuse and unchanged rule digest.",
+          "check": "python3 scripts/sdk_surface_layers.py catalog cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP87.2",
+          "statement": "From an independent project cook and capture the uniform bank through the installed commands. Compare default and custom output at the same marks. Verify each equal-roughness surface selects its own layer after reordering and recooking one source. Record whole-set texture peaks and frame upload totals within the trial limits.",
+          "check": "python3 scripts/sdk_surface_layers.py outside mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and tile crossing? 4. Does the overlook retain the broad patches without a visible repeat grid?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP87.3",
+          "statement": "From an independent project cook and capture the uniform bank through the installed commands. Compare default and custom output at the same marks. Verify each equal-roughness surface selects its own layer after reordering and recooking one source. Record whole-set texture peaks and frame upload totals within the trial limits.",
+          "check": "python3 scripts/sdk_surface_layers.py outside web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and tile crossing? 4. Does the overlook retain the broad patches without a visible repeat grid?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP74",
@@ -2814,6 +2888,41 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP88",
+      "name": "Paint stays anchored when a refined bank leaves memory and returns",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP18"
+      ],
+      "quality_bar": "Red Dead Redemption 2 mountain riverbanks for material scale, separation and continuity in motion. Apply the TERRAIN route cost tripwire.",
+      "items": [
+        {
+          "id": "WP88.1",
+          "statement": "Repeat WP84 with WP87 appearance over 2× and 4× joins. Delay admission, reverse, evict, reuse slots and return. Check WP84 contact and water probes, submitted surface keys, filtered samples at fixed marks against pre-eviction values, shared allocation counts and both trial caps.",
+          "check": "python3 scripts/sdk_surface_layers.py return mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch at walking speed and step the delayed crossing and return. 1. Does the bank retain the WP87 riverbank appearance? 2. Are grain, colour and sheen continuous across both rates? 3. Is the first returned frame free of missing detail or another surface’s paint?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP88.2",
+          "statement": "Repeat WP84 with WP87 appearance over 2× and 4× joins. Delay admission, reverse, evict, reuse slots and return. Check WP84 contact and water probes, submitted surface keys, filtered samples at fixed marks against pre-eviction values, shared allocation counts and both trial caps.",
+          "check": "python3 scripts/sdk_surface_layers.py return web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch at walking speed and step the delayed crossing and return. 1. Does the bank retain the WP87 riverbank appearance? 2. Are grain, colour and sheen continuous across both rates? 3. Is the first returned frame free of missing detail or another surface’s paint?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP79",

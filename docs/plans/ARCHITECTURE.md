@@ -4425,6 +4425,26 @@ round-one checks, including WATERS WP41 after WP36. WATERS WP49 then uses that S
 and RIVERS WP17 accepts both together before parked falls or further feature starts. Round-two
 repairs remain separate. This order supersedes track 11's feature order at this point.
 
+#### Walking-scale terrain materials
+
+Share River Bend's priority immediately after round one, alongside the river chain and before
+unstarted features across tracks. GAME-SDK WP86 tries the interface after WP46 and the other
+round-one gates. CONTENT-LOOP WP23 then extends WP11 after WP12, COOKED-DRAW WP4 consumes it,
+and TERRAIN WP4 proves the moving walk before WP3. Keep the SDK repairs and uniform grid
+prerequisites in order. GAME-SDK WP87 delivers after WP65 and TERRAIN WP4, before WP74.
+WP88 repeats the crossing after WP83–84 supply local detail and streaming. Only this last
+regression waits for those features.
+
+- [GAME-SDK](GAME-SDK/DESIGN.md#authoring-surface-layers) owns the optional terrain appearance and
+  material source. One stable nonzero u32 surface key selects a set of one to four locally keyed
+  surface layers, broad colour, coverage and optional wetness.
+- [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md#resident-surface-layers) publishes that association as
+  one versioned C05 placement reference with shared maps, layer products and charged residency.
+- [COOKED-DRAW](COOKED-DRAW/DESIGN.md#sampling-the-current-surface) resolves the submitted reference
+  for both draw paths and supplies the public WGSL samples and one shaded result to C08.
+- [TERRAIN](TERRAIN/DESIGN.md#walking-scale-materials-for-an-sdk-valley) owns registration,
+  filtering, default blend and visual continuity. Class and planting queries keep their WP2 meaning.
+
 ## Owner decisions
 
 Nothing below is decided by this plan.

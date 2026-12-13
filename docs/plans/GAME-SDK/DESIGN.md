@@ -6757,7 +6757,7 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP57–WP84 are the first feature work after the fixes, behind round one. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface immediately after round one. WP57–WP65 then WP87 lead feature delivery after the repairs. WP88 follows WP84. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -6839,6 +6839,7 @@ each capture by its own two ticks and fraction.
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
+| WP86, WP87, WP88 | [Surface layers](#authoring-surface-layers) | After round one, after WP65 and TERRAIN WP4, then after WP84 respectively |
 | WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
@@ -8043,6 +8044,39 @@ a bank and see it under daylight from their own four camera marks. Walking over 
 nor shading abruptly. The second target loads the same world. The owner and valley team own generation,
 conversion, asset selection, composition, routes and artistic acceptance. Nothing in Thrum reads their index,
 runs their builder, depends on a sibling checkout, or changes either V1 project, pins or baselines.
+
+### Authoring surface layers
+
+Use `scripts/sdk_surface_layers.py` for WP86, WP87 and WP88. WP86 precedes WP57’s landscape driver.
+WP87 reuses both WP86 clients with independently authored data.
+
+WP86 tries the [shared interface](../ARCHITECTURE.md#walking-scale-terrain-materials) against
+a disposable catalog and shader prelude before provider implementation. Compile two outside
+clients and validate WGSL, including branching on equal-roughness surfaces. Return friction
+requiring an interface change to the planner in LOG before dependants start.
+
+WP87 extends the WP58 manifest with optional terrain appearance v1. The terrain references
+a catalog surface by explicit nonzero u32 key, shared across its tiles and levels. Different
+terrain records can share or independently name surfaces. Keys survive edits, sorting and
+recooks. Omission retains WP65. Describe the following in the installed guide and example.
+
+- Broad sRGB colour and one linear coverage plane per layer plus optional linear wetness
+  (absent means dry) share a rectangular grid of at least two samples per axis spanning the
+  terrain endpoints in WP58 order. Resolution may differ from heights. Samples at both ends
+  map to texel centres. Use RGB8 colour and R8 masks covering [0,1] in row order.
+- One to four layers each have a unique nonzero local u32 key, finite positive metres per
+  repeat, periodic sRGB RGB8 colour, linear RGB8 tangent normal (+U,+V, outward, 128 flat XY)
+  and linear R8 roughness. Match dimensions within each triple. Name one default key.
+  Use the same relative file, length and digest rules as heights.
+- An optional project WGSL file selects the [surface hook](../COOKED-DRAW/DESIGN.md#sampling-the-current-surface).
+  Ship the declarations and examples. Include source and keys in appearance identity only.
+  Reject duplicate definitions, unresolved keys, fifth layer, incompatible registration,
+  invalid scale, length, digest or shader with WP58 diagnostics and preserve the last good set.
+
+WP87 cooks through WP61 and exercises the installed tool on both WP65 targets with the
+[TERRAIN walk](../TERRAIN/DESIGN.md#proof-on-independent-ground) on uniform tiles. WP88 adds
+the same appearance to the WP84 route. Resolve layers with the admitted generation, including
+on return, and keep the original closed entry, collision and water checks.
 
 ### What the maker writes
 

@@ -28,3 +28,7 @@ Once CONTENT-LOOP WP11 supplies the texture binding, use one hooked rock placeme
 For WP2.3, follow the shader selected for that detail-enabled placement from the G6 hook to shared lighting. Its base colour and roughness must reach the light step together with its perturbed normal. [WP2 acceptance items](DONE.json)
 
 TERRAIN WP1 owns the valley integration and its final walk. The witness and the material binding can be built independently of the unmerged terrain branch.
+
+## WP4 A shader samples the layers of the surface being drawn
+
+[Design](DESIGN.md#sampling-the-current-surface). Extend WP2 and exercise both submissions with independent fixtures.

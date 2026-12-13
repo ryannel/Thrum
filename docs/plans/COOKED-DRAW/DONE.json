@@ -216,6 +216,46 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "A shader samples the layers of the surface being drawn",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP23"
+      ],
+      "quality_bar": "WP2 projection and neutral shading with WP3 submitted placement identity.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "Validate the public prelude, G6-only and combined variants with Ground weather against the portable stage limit. Check selector propagation, sample bounds, neutral and depth variants and absence of new caster reads.",
+          "check": "python3 scripts/surface_draw.py layout cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do the custom and default paths share filtered samples and leave bias and coverage geometric?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "Read back distinct labelled layer values and the lit result for equal-roughness placements sharing a local key in Direct and indirect. Reverse order, cull the first, edit one layer, discard, submit and reuse its slot. Check the intended key, weight, colour, oriented normal and roughness against fixture values within format precision, missing key fallback, unchanged neighbour, legacy hook and failed reload.",
+          "check": "python3 scripts/surface_draw.py samples mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu"
+        },
+        {
+          "id": "WP4.3",
+          "statement": "Read back distinct labelled layer values and the lit result for equal-roughness placements sharing a local key in Direct and indirect. Reverse order, cull the first, edit one layer, discard, submit and reuse its slot. Check the intended key, weight, colour, oriented normal and roughness against fixture values within format precision, missing key fallback, unchanged neighbour, legacy hook and failed reload.",
+          "check": "python3 scripts/surface_draw.py samples web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome"
+        }
+      ]
     }
   ]
 }

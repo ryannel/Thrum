@@ -679,6 +679,36 @@
       ]
     },
     {
+      "id": "WP23",
+      "name": "Tiles share filtered maps and repeating layers within one texture budget",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-SDK:WP86"
+      ],
+      "quality_bar": "WP11 placement fidelity and C05 complete publication with exact byte accounting.",
+      "items": [
+        {
+          "id": "WP23.1",
+          "statement": "Decode a non-square field and asymmetric periodic triple through two levels and a partial tile. Compare edge, corner and final mips to independent linear and wrap-filtered values within format precision. Check shared references across two surfaces, distinct keys, repeat-only edit, one layer edit and legacy absence. Refuse dangling keys, invalid extents, truncated mips and overflow without publication.",
+          "check": "python3 scripts/surface_residency.py cook cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP23.2",
+          "statement": "Replay compressed and fallback allocations at both trial limits with unrelated content. Verify exact fit, one byte over, sharing, pending replacement, discarded submission, supersession, delayed retirement and slot reuse. Reconcile mip and padding bytes, staging and upload caps. Refusal keeps the old complete set and unchanged frames upload zero.",
+          "check": "python3 scripts/surface_residency.py budget cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Does one submitted generation own the descriptor and all its sampled products through retirement?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP13",
       "name": "A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows",
       "status": "not_started",

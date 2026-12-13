@@ -893,6 +893,28 @@ The earlier line of this design that "the cooker's version is in every action ke
 read as a new one" was true only while someone bumped the version; from WP12 it holds by construction for
 what the three parts cover. A change in a library the list leaves out, or in the compiler, is not covered.
 
+## Resident surface layers
+
+WP23 extends WP11 for the [optional surface](../GAME-SDK/DESIGN.md#authoring-surface-layers).
+One versioned C05 placement reference resolves the authored key, extent, fine slope, broad
+colour, coverage, wetness, default and local keys, repeat scales, linear means and texture
+references in the submitted publication. Validate counts, extents, formats, ranges, keys,
+mip lengths and references before allocation or promotion. Old roots resolve absence.
+Apply WP12 to independently keyed field and periodic products, including encoding, filter,
+source and recipe. Changing a repeat changes the descriptor alone. Preserve solid and rule keys.
+
+Cook [TERRAIN's filters](../TERRAIN/DESIGN.md#blend-on-one-terrain-extent) once per source.
+Share complete field chains across placements and periodic chains by content across surfaces,
+cells and levels. A 512² RGBA8 chain costs about 1.33 MiB, so four triples alone could cost
+16 MiB uncompressed. Select supported compressed or fallback formats through the registry.
+Sum actual mip blocks, array padding and live copies by allocation, including unrelated
+textures, pending uploads to destination and old generations until retirement. Report staging
+separately. Preflight overflow and budget before reserving. Spread uploads over frames within
+8 MiB Mac or 4 MiB Chrome. Submit the complete set atomically under the existing publication
+rules, retaining the previous one on refusal, discard or supersession. With no previous
+set report unavailable. Reuse this unit for WP18 admission and eviction, retaining shared
+products until the last submitted user retires. No frame scan or reupload on an unchanged set.
+
 ## The live arena's reservation (WP13)
 
 Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding R3-1, read again on main at `a24cb27b9`, where it stands unchanged.

@@ -624,6 +624,13 @@ game's folder. Defined in
 
 Proposed: the planner chose the name.
 
+### Surface layer
+
+A repeating patch of colour, normal and roughness at a scale in metres. A surface mixes these
+patches by coverage. A collision layer determines which objects interact.
+
+- **Source** — the owner's valley request.
+
 ### Layer
 
 In music, one of up to four recordings of a single piece, cut to one length, that a track plays in step while

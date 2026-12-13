@@ -12,6 +12,10 @@ Resume the unmerged `build/terrain-d3d6d530` work at `9adc218736f9` from the [bu
 
 ## WP2 Follow a small running river through the dressed valley
 
+## WP4 Walk over a tile corner from fine gravel to a distant hillside
+
+[Design](DESIGN.md#walking-scale-materials-for-an-sdk-valley). Use WP1 transitions and WP2 fields before WP3 dressing. Supply the reusable bank for SDK proof.
+
 ## WP3 Stand on a bank of litter, moss and weathered rock beside a riffle that breaks white
 
 SHOWCASE WP15 is blocked on this. Read [the design](DESIGN.md#wp3-stand-on-a-bank-of-litter-moss-and-weathered-rock-beside-a-riffle-that-breaks-white) and the [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md) first. Reshape the bed before the material work, because every later take is on the new binding. WP3.3's test reads the solved river file, so it needs no GPU. Extend `scripts/route_cost_terrain.py` to take `WP3` for WP3.5 and WP3.6.
