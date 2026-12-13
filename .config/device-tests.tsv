@@ -3279,8 +3279,11 @@ thrum-nav::it	route_rest::a_goal_nudged_within_the_tolerance_every_tick_wakes_no
 thrum-nav::it	route_rest::a_goal_off_the_mesh_is_walked_to_its_nearest_reachable_point_and_rests_there	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_rest::a_search_limit_below_the_way_still_comes_to_rest_where_the_walker_stands	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_rest::the_three_goals_have_no_nearest_point_and_lie_inside_built_tiles	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_rest::dropping_a_usable_tile_elsewhere_wakes_only_the_incomplete_route	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_bytes::a_held_path_with_no_corners_or_an_empty_corridor_is_refused	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::no_bytes_given_to_the_decoder_make_the_route_pass_panic	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
+thrum-nav::it	route_bytes::usable_tiles_must_fit_the_padded_grid_on_both_axes	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
+thrum-nav::it	route_bytes::held_route_progress_must_point_to_a_corner_after_the_start	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-clouds	layer::light_cache::tests::alternate_selection_starts_with_the_cache	cpu	workspace	crates/thrum-clouds/src/layer/light_cache.rs
 thrum-water	quality::tests::quality_preset_none_named_is_high_and_prepares_what_the_water_did_before	cpu	workspace	crates/thrum-water/src/quality/tests.rs
 thrum-water	quality::tests::quality_preset_ultra_holds_every_setting_at_its_highest_level	cpu	workspace	crates/thrum-water/src/quality/tests.rs

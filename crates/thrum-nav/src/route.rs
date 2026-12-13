@@ -131,9 +131,9 @@ pub(crate) struct Held {
     outcome: PathOutcome,
     generations: Vec<([i32; 2], u32)>,
     crossings: Vec<Crossing>,
-    /// Whether a tile has become usable since the search that found the
-    /// path, which may give an incomplete path's search another answer.
-    grown: bool,
+    /// Whether a usable tile has come, been rebuilt or gone absent since the
+    /// search that found the path.
+    mesh_changed: bool,
 }
 
 impl Held {
@@ -163,7 +163,7 @@ impl Held {
             outcome: path.outcome,
             generations: path.generations,
             crossings,
-            grown: false,
+            mesh_changed: false,
         }
     }
 }
@@ -293,14 +293,14 @@ fn entry(
 }
 
 impl crate::NavState {
-    /// A tile has become usable, new or rebuilt: every incomplete held path
-    /// may now be searched again (mechanism 11's route at rest).
-    pub(crate) fn tile_grew(&mut self) {
+    /// Every incomplete held path may be searched again after a usable tile
+    /// changes (mechanism 11's route at rest).
+    pub(crate) fn usable_tiles_changed(&mut self) {
         for route in self.routes.values_mut() {
             if let Some(held) = &mut route.held
                 && held.outcome == PathOutcome::Incomplete
             {
-                held.grown = true;
+                held.mesh_changed = true;
             }
         }
     }
@@ -712,9 +712,8 @@ impl NavMesh {
         // function of its start, its goal, its filter and the mesh, so one
         // asked again from where the held path's search began, for a goal
         // within the tolerance, gives the answer the route holds. An
-        // incomplete path rests only while no tile has become usable since
-        // its search, as a new tile may take it further; a complete path is
-        // searched again for no new tile. A finished search that found no way
+        // incomplete path rests only while the usable tiles have stayed the
+        // same since its search. A finished search that found no way
         // keeps its answer while the goal stays within the tolerance,
         // wherever the character stands: the goal is still in ground it
         // cannot reach. A stale path is not at rest, through `wants` above.
@@ -724,7 +723,7 @@ impl NavMesh {
             !moved
                 && match held.outcome {
                     PathOutcome::NoWay => true,
-                    PathOutcome::Incomplete => !held.grown && began_here(),
+                    PathOutcome::Incomplete => !held.mesh_changed && began_here(),
                     PathOutcome::Complete => began_here(),
                 }
         };
@@ -1002,7 +1001,7 @@ impl StateEncode for Held {
             crossing.index.encode(digest);
             crossing.entry.encode(digest);
         }
-        self.grown.encode(digest);
+        self.mesh_changed.encode(digest);
     }
 
     fn is_finite(&self) -> bool {
@@ -1063,7 +1062,7 @@ impl StateDecode for Held {
             }
             crossings.push(crossing);
         }
-        let grown = bool::decode(reader)?;
+        let mesh_changed = bool::decode(reader)?;
         Ok(Self {
             goal,
             corridor,
@@ -1071,7 +1070,7 @@ impl StateDecode for Held {
             outcome,
             generations,
             crossings,
-            grown,
+            mesh_changed,
         })
     }
 }
@@ -1123,7 +1122,9 @@ impl StateDecode for Route {
         let passed = u32::decode(reader)?;
         let next = Next::decode(reader)?;
         if let Some(held) = &held
-            && (progress as usize > held.corners.len() || passed as usize > held.crossings.len())
+            && (progress == 0
+                || progress as usize >= held.corners.len()
+                || passed as usize > held.crossings.len())
         {
             return Err(StateDecodeError::Invalid);
         }

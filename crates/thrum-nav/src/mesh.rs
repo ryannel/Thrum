@@ -259,7 +259,7 @@ impl NavMesh {
             }
         }
         if !pending.is_empty() {
-            self.state.tile_grew();
+            self.state.usable_tiles_changed();
         }
         pending.len()
     }
@@ -274,7 +274,7 @@ impl NavMesh {
         });
         slot.status = TileStatus::Usable;
         self.state.queue.retain(|q| q.coord != coord);
-        self.state.tile_grew();
+        self.state.usable_tiles_changed();
         self.place(coord, price.identity, tile);
     }
 
@@ -398,9 +398,6 @@ impl NavMesh {
                 report.usable.push(coord);
             }
         }
-        if !report.usable.is_empty() {
-            self.state.tile_grew();
-        }
         let size = self.agent.tile_size();
         let distance = |coord: [i32; 2]| -> Option<Number> {
             interests
@@ -415,9 +412,14 @@ impl NavMesh {
             .copied()
             .filter(|&coord| distance(coord).is_none_or(|d| d > demand.margin))
             .collect();
+        let mut usable_dropped = false;
         for coord in &far {
-            self.state.slots.remove(coord);
+            let slot = self.state.slots.remove(coord);
+            usable_dropped |= slot.is_some_and(|slot| slot.status == TileStatus::Usable);
             self.resident.remove(coord);
+        }
+        if usable_dropped || !report.usable.is_empty() {
+            self.state.usable_tiles_changed();
         }
         self.state.queue.retain(|q| !far.contains(&q.coord));
         report.dropped = far;

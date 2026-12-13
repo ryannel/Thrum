@@ -10,7 +10,7 @@ use thrum_core::{
     profile::{Digest, StateDecode, StateDecodeError, StateEncode, StateReader},
 };
 
-use crate::route::Route;
+use crate::{agent::tile_coord_fits_grid, route::Route};
 
 /// A nav gate as the nav state holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,6 +183,9 @@ impl StateDecode for NavState {
         let mut slots = BTreeMap::new();
         for _ in 0..count {
             let coord = [i32::decode(reader)?, i32::decode(reader)?];
+            if !tile_coord_fits_grid(coord) {
+                return Err(StateDecodeError::Invalid);
+            }
             let generation = u32::decode(reader)?;
             let status = match u8::decode(reader)? {
                 0 => TileStatus::Queued,

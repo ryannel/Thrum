@@ -10,6 +10,8 @@ pub const TILE_CELLS: i32 = 64;
 /// to make its padded bounds.
 pub const BORDER_CELLS: i32 = 3;
 
+const MAX_CELL_DIVISIONS: i32 = 64;
+
 /// Cells per nav agent radius, the cell fraction's denominator, chosen by the
 /// cell comparison recorded in `docs/provenance/NAVIGATION.md`.
 pub const CELL_DIVISIONS: i32 = 4;
@@ -122,7 +124,7 @@ impl NavAgent {
         if self.radius <= Number::ZERO
             || self.height <= Number::ZERO
             || self.step_height < Number::ZERO
-            || !(1..=64).contains(&self.cell_divisions)
+            || !(1..=MAX_CELL_DIVISIONS).contains(&self.cell_divisions)
         {
             return Err(AgentError::Size);
         }
@@ -176,6 +178,15 @@ impl NavAgent {
         let high = tile.map(|t| n((t + 1) * TILE_CELLS + grid.border) * cs);
         (low, high)
     }
+}
+
+/// Saved tile coordinates must fit the padded cell grid for any nav agent:
+/// the nav state is decoded before an agent is supplied for restoration.
+pub(crate) fn tile_coord_fits_grid(coord: [i32; 2]) -> bool {
+    let border = MAX_CELL_DIVISIONS + BORDER_CELLS;
+    let first = (i32::MIN + border) / TILE_CELLS;
+    let last = (i32::MAX - border) / TILE_CELLS - 1;
+    coord.into_iter().all(|axis| (first..=last).contains(&axis))
 }
 
 /// Integer sizes of one agent's grid.

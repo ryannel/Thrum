@@ -1,14 +1,18 @@
 //! WP8.1: a route whose goal has no nearest point walks as near as it can
 //! and then rests, asking for no search until its goal moves past the
-//! tolerance or a tile it could use comes back; a route whose goal lies
+//! tolerance or a tile change can affect its answer; a route whose goal lies
 //! beyond the built tiles waits at the frontier for the next tile; and
 //! routes at rest take no turn from routes set after them.
 
 use std::collections::BTreeMap;
 
-use thrum_core::{StableId, profile::Number};
+use thrum_core::{
+    StableId,
+    profile::{Number, StateBytes, StateDecode, StateEncode, StateReader},
+};
 use thrum_nav::{
-    Demand, Interest, NavLevel, NavMesh, Next, NoStore, PathOutcome, RouteRequest, TileBuilder,
+    Demand, Interest, NavLevel, NavMesh, NavState, Next, NoStore, PathOutcome, RouteRequest,
+    TileBuilder,
 };
 use thrum_sim3d::{FixedLevel, Vector3};
 
@@ -422,6 +426,64 @@ fn a_goal_beyond_the_built_tiles_waits_at_the_frontier_until_the_next_tile_comes
     }
     assert_eq!(world.served, served + 1, "searched again on the way");
     assert!(flat(world.foot, goal) <= arrival());
+}
+
+#[test]
+fn dropping_a_usable_tile_elsewhere_wakes_only_the_incomplete_route() {
+    let (_, goal) = off_mesh_goals()[0];
+    let distant = v(n(202), Number::ZERO, n(202));
+    let distant_tile = tile_of(distant);
+    for (limit, outcome, extra_searches) in [
+        (1, PathOutcome::Incomplete, 1),
+        (UNREACHED as u32, PathOutcome::NoWay, 0),
+    ] {
+        let mut world = World::on_demand(n(26));
+        let interests = world.interests.as_mut().unwrap();
+        interests.push(Interest {
+            at: distant,
+            radius: Number::ONE,
+        });
+        for _ in 0..4 {
+            world.tick();
+        }
+        assert!(world.mesh.tile(distant_tile).is_some());
+        world.mesh.set_route(
+            ID,
+            RouteRequest::to(goal, arrival()).with_search_limit(limit),
+        );
+        let nearest = world.walk_to_no_way("distant tile");
+        let rest = Next::NoWay { nearest };
+        assert_eq!(world.mesh.route(ID).unwrap().outcome, Some(outcome));
+        world.quiet(QUIET, rest, "before the drop");
+        let served = world.served;
+
+        let interests = world.interests.as_mut().unwrap();
+        interests.pop();
+        let report = world
+            .mesh
+            .step(NavLevel::new(&world.level), interests, World::demand());
+        assert_eq!(report.dropped, vec![distant_tile]);
+        assert!(report.usable.is_empty() && report.admitted.is_empty());
+        // Save before the route has its turn. The drop must still wake it
+        // after restore, even though no further tile changes on that tick.
+        let budget = 1 << 20;
+        let mut bytes = StateBytes::new(budget);
+        bytes.record(|digest| world.mesh.state().encode(digest));
+        let bytes = bytes.into_bytes().unwrap();
+        let restored = NavState::decode(&mut StateReader::new(&bytes, budget).unwrap()).unwrap();
+        world.mesh.restore(&restored);
+        let next = world.tick();
+        assert_eq!(
+            next,
+            if outcome == PathOutcome::Incomplete {
+                Next::Searching
+            } else {
+                rest
+            }
+        );
+        assert_eq!(world.served, served + extra_searches, "{outcome:?}");
+        world.quiet(QUIET, rest, "after the drop");
+    }
 }
 
 /// Walkers on the whole rest ground, each with its own place.

@@ -11,14 +11,15 @@ use thrum_core::{
     },
 };
 use thrum_nav::{
-    NavFilter, NavGate, NavLevel, NavMesh, NavState, Next, NoStore, RouteRequest, TileBuilder,
+    BORDER_CELLS, NavFilter, NavGate, NavLevel, NavMesh, NavState, Next, NoStore, RouteRequest,
+    TILE_CELLS, TileBuilder,
 };
 use thrum_sim3d::{FixedLevel, Vector3};
 
 use thrum_nav_fixtures::{
     levels::{n, ratio, v, walker},
     mover::step_toward,
-    routes::{DOOR, across, gate_rooms, room_gates},
+    routes::{DOOR, across, gate_rooms, rest_ground, room_gates},
 };
 
 const BUDGET: usize = 1 << 22;
@@ -56,7 +57,7 @@ fn one_route(held: impl FnOnce(&mut Digest<'_>)) -> Vec<u8> {
         false.encode(d); // suspended
         true.encode(d); // holds a path
         held(d);
-        0u32.encode(d); // progress
+        1u32.encode(d); // progress
         0u32.encode(d); // crossings passed
         3u8.encode(d); // Searching
         false.encode(d); // no cursor
@@ -107,6 +108,94 @@ fn a_held_path_with_no_corners_or_an_empty_corridor_is_refused() {
             result.map(|_| ())
         );
     }
+}
+
+#[test]
+fn usable_tiles_must_fit_the_padded_grid_on_both_axes() {
+    let agent = walker().with_cell_divisions(64).unwrap();
+    let level = rest_ground();
+    let level = NavLevel::new(&level);
+    let mut mesh = NavMesh::new(agent);
+    let border = agent.cell_divisions + BORDER_CELLS;
+    let first = (i32::MIN + border) / TILE_CELLS;
+    let last = (i32::MAX - border) / TILE_CELLS - 1;
+    let extremes = [[first, last], [last, first]];
+    mesh.want(extremes);
+    assert_eq!(mesh.build_pending(level, &mut TileBuilder::default()), 2);
+    let bytes = encoded(mesh.state());
+    for (slot, coord) in extremes.into_iter().enumerate() {
+        for (axis, valid) in coord.into_iter().enumerate() {
+            let offset = size_of::<u64>() + slot * 13 + axis * size_of::<i32>();
+            assert_eq!(bytes[offset..offset + 4], valid.to_le_bytes());
+            for beyond in [first - 1, last + 1, i32::MIN, i32::MAX] {
+                let mut damaged = bytes.clone();
+                damaged[offset..offset + 4].copy_from_slice(&beyond.to_le_bytes());
+                assert!(
+                    matches!(decode(&damaged), Err(StateDecodeError::Invalid)),
+                    "slot {slot}, axis {axis}, coordinate {beyond}"
+                );
+            }
+        }
+    }
+
+    let restored = decode(&bytes).unwrap();
+    assert_eq!(encoded(&restored), bytes);
+    mesh.empty_cache();
+    mesh.restore(&restored);
+    mesh.ready(level, &NoStore, |jobs, build| {
+        jobs.iter_mut().for_each(build);
+    });
+    for coord in extremes {
+        assert!(mesh.tile(coord).is_some(), "{coord:?}");
+    }
+}
+
+#[test]
+fn held_route_progress_must_point_to_a_corner_after_the_start() {
+    let level = rest_ground();
+    let level = NavLevel::new(&level);
+    let mut mesh = NavMesh::build_whole(level, walker(), &mut TileBuilder::default());
+    let start = v(n(4), Number::ZERO, n(6));
+    let goal = v(n(36), Number::ZERO, n(8));
+    let pass = |mesh: &mut NavMesh| {
+        mesh.route_pass(&|_| Some(start), 10_000, |jobs, run| {
+            jobs.iter_mut().for_each(run);
+        });
+    };
+    mesh.set_route(CORNER, RouteRequest::to(goal, ratio(1, 4)));
+    pass(&mut mesh);
+    assert_eq!(mesh.next_step(CORNER), Some(Next::Searching));
+    let remaining = mesh.route(CORNER).unwrap().corners_left.len();
+    assert!(remaining > 1, "the route must turn before the goal");
+    let bytes = encoded(mesh.state());
+    // The only route ends with progress, crossings passed and Searching,
+    // then the nav state ends with the cursor flag and identity.
+    let offset = bytes.len() - (2 * size_of::<u32>() + 2 + size_of::<u128>());
+    assert_eq!(bytes[offset..offset + 4], 1u32.to_le_bytes());
+    let count = u32::try_from(remaining + 1).unwrap();
+    for progress in [0, count, count + 1, u32::MAX] {
+        let mut damaged = bytes.clone();
+        damaged[offset..offset + 4].copy_from_slice(&progress.to_le_bytes());
+        assert!(
+            matches!(decode(&damaged), Err(StateDecodeError::Invalid)),
+            "progress {progress} with {count} corners"
+        );
+    }
+
+    pass(&mut mesh);
+    let before = mesh.next_step(CORNER);
+    assert!(
+        matches!(before, Some(Next::Corner { at, last: false }) if at.x < n(24) && at.z > start.z),
+        "expected the walker to approach the doorway, got {before:?}"
+    );
+    let restored = decode(&bytes).unwrap();
+    assert_eq!(encoded(&restored), bytes);
+    mesh.restore(&restored);
+    mesh.ready(level, &NoStore, |jobs, build| {
+        jobs.iter_mut().for_each(build);
+    });
+    pass(&mut mesh);
+    assert_eq!(mesh.next_step(CORNER), before);
 }
 
 /// The gate level with its door shut, and five routes, one at each next
