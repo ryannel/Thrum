@@ -3,30 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review.md",
-    "commit": "795cc765d250236038f79fe4add2d9d7810da22b",
-    "hash": "ea26713c42e942f5b94e3f3616b05eebb0699c3d4a3ca8a348dc97fa9fb788bc",
+    "commit": "d0dcca77215ac7f04511cb0b8b55215653fceca4",
+    "hash": "74f7f63b845b58a630eb92c9d166b971ba81e8d6d9848715319a240e7c070d81",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.173.0-alpha.4.1",
+    "host": "antigravity",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 80066,
-      "cached": 959872,
-      "output": 4752,
+      "input": 0,
+      "cached": 1114724,
+      "output": 14772,
       "turns": 1
     },
-    "at": "2026-12-06T17:42:44Z",
-    "items_owed": [
-      "WP27",
-      "WP28",
-      "WP29"
-    ]
+    "at": "2026-12-13T11:34:33Z"
   },
   "work_packages": {
     "WP1": {
@@ -4448,6 +4440,34 @@
       "at": "2026-12-05T09:24:54Z",
       "items_owed": [
         "WP26"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review-40.md",
+      "commit": "795cc765d250236038f79fe4add2d9d7810da22b",
+      "hash": "ea26713c42e942f5b94e3f3616b05eebb0699c3d4a3ca8a348dc97fa9fb788bc",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.173.0-alpha.4.1",
+      "path": "headless",
+      "usage": {
+        "input": 80066,
+        "cached": 959872,
+        "output": 4752,
+        "turns": 1
+      },
+      "at": "2026-12-06T17:42:44Z",
+      "items_owed": [
+        "WP27",
+        "WP28",
+        "WP29"
       ]
     }
   ],
