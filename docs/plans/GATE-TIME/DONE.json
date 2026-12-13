@@ -1605,7 +1605,7 @@
     {
       "id": "WP37",
       "name": "A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As trustworthy as a red build on a well-run main branch: a failure names a fault someone can fix, and a busy machine is reported as a busy machine.",
       "items": [
         {
@@ -1614,7 +1614,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/load_verdict/)'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP37/WP37.1-load-verdict.log"
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP37/WP37.1-load-verdict.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP37-review.md"
         },
         {
           "id": "WP37.2",
@@ -1623,8 +1625,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP37/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP37-review.md"
         }
       ],
       "failed_reviews": 0,
