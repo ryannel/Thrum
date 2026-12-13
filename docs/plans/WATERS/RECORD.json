@@ -21,7 +21,16 @@
       "cost_usd": 0.542885,
       "turns": 1
     },
-    "at": "2026-12-13T09:05:36Z"
+    "at": "2026-12-13T09:05:36Z",
+    "items_owed": [
+      "WP42",
+      "WP43",
+      "WP44",
+      "WP45",
+      "WP46",
+      "WP47",
+      "WP48"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5198,6 +5207,69 @@
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
         "at": "2026-12-13T09:03:31Z"
       }
+    },
+    "WP42": {
+      "definitions": "cf58448093c2572e856ac47fea3f707989b46706689f830f1f370e4b7eb7dbcc",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
+    },
+    "WP43": {
+      "definitions": "f0a4984b5af38c532cd7176fb0c130e8375e2d8c18c28b6913c1ac87788f7c80",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
+    },
+    "WP44": {
+      "definitions": "10f3d6e35587a8cbfface98bc75185726dbe621103987e0eb669d8709403031d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
+    },
+    "WP45": {
+      "definitions": "3a6f5f2c067c327f9e43ffd2aa1e443e4bb78f7e059bbcd90464401d696567ac",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
+    },
+    "WP46": {
+      "definitions": "8e35bcc6f1c450a779fa1207c45204b2514022c7c9a4bc23f0a10e06db2f88e0",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
+    },
+    "WP47": {
+      "definitions": "bdbf8d0abc8f92da0224ce3418b1b36a69e3a5e5379844a87393b1785c2eb63d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
+    },
+    "WP48": {
+      "definitions": "8dac9faf7c17e9e9aeaa06d6a007199e86f547fa9c465e1acb6b55f399125c34",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:31:20Z"
+      }
     }
   },
   "tasks": [
@@ -5584,11 +5656,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-13T09:03:31Z"
+    },
+    {
+      "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
+      "at": "2026-12-13T11:31:20Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T09:03:31Z"
+    "at": "2026-12-13T11:31:20Z"
   },
   "design_history": [
     {
