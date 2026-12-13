@@ -529,7 +529,51 @@
     },
     "WP8": {
       "definitions": "6f21ad843452d5954a40c37c85e09f9e8be883b2d5ad59ea3ac374ba2bbde369",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "214b3fb691df692fe23f48c29f5b136e0f6abf95",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Decoded tile coordinate overflows during mesh readiness",
+              "repeat": false
+            },
+            {
+              "name": "Decoded route progress skips the doorway",
+              "repeat": false
+            },
+            {
+              "name": "Dropped tiles do not wake resting incomplete routes",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails despite passing all five listed proofs. A damaged save can panic during mesh readiness or give a walker a corner through a wall, and a resting incomplete route misses the wake-up when tiles drop out of demand. These are three verified failures outside the listed cases under mechanisms 3 and 11.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 71819,
+            "cached": 1108736,
+            "output": 5911,
+            "turns": 1
+          },
+          "at": "2026-12-13T14:30:59Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",

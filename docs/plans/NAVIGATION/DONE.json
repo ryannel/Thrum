@@ -727,7 +727,7 @@
     {
       "id": "WP8",
       "name": "A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: a route at rest asks for no search, and no bytes given to the decoder can make the route pass panic, the same on every device.",
       "items": [
         {
@@ -748,10 +748,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.1-check.log; the ask answered in .orchestrate/evidence/NAVIGATION/WP8/notes.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
         {
           "id": "WP8.2",
@@ -770,8 +770,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.2-check.log"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
         {
           "id": "WP8.3",
@@ -798,8 +800,10 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.3-check.log, mac-vectors.json, mac-trek.json, mac-route-trek.json; retained again: retain-vectors.json, retain-route-trek.json, notes.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
         {
           "id": "WP8.4",
@@ -826,8 +830,10 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.4-check.log, chrome-vectors.json, chrome-trek.json, chrome-route-trek.json"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
         {
           "id": "WP8.5",
@@ -854,12 +860,28 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/wp8.5-check.log, ios-vectors.json, ios-trek.json, ios-route-trek.json"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Decoded tile coordinate overflows during mesh readiness",
+          "repeat": false
+        },
+        {
+          "name": "Decoded route progress skips the doorway",
+          "repeat": false
+        },
+        {
+          "name": "Dropped tiles do not wake resting incomplete routes",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP9",
