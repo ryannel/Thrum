@@ -44,6 +44,8 @@ allowed_workspace_dependencies = ["thrum-build-id"]
 [packages.thrum-sim2d]
 manifest = "crates/thrum-sim2d/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-build-id", "thrum-core", "thrum-test-support"]
+profile_base = true
+profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.rs", environment_declaration = 'pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");', build_dependency = "thrum-build-id", dev_dependency = "thrum-test-support", reason = "The build script, env! declaration and build dependency fingerprint the crate for match identity. The dev dependency supplies the test-only counting allocator." }
 
 [packages.thrum-sim3d]
 manifest = "crates/thrum-sim3d/Cargo.toml"

@@ -256,7 +256,7 @@ class Rules:
         return cls(package, root, sources)
 
     def digest(self, profile):
-        lints = ",".join(sim2d_profile.LINTS).encode()
+        lints = ",".join(sim2d_profile.SDK_FINGERPRINT_LINTS).encode()
         digest = hashlib.sha256(b"thrum-rule-sources-v1\0" + lints + b"\0")
 
         def field(data):
@@ -386,7 +386,8 @@ def check(directory, *, validate_startup=False, outcomes=None):
         profile = sim2d_profile.PROFILE.read_bytes()
         rules.check_sources()
         rules.check_isolated(workspace, target_dir / "rules-check", profile, directory / "src" / "art.rs", outcomes)
-        digest = rules.digest(profile)
+        # Match the compiled SDK identity while GAME-SDK WP46 updates the packaged profile.
+        digest = rules.digest(sim2d_profile.SDK_FINGERPRINT_PROFILE.read_bytes())
         if compiled is not None and digest != compiled:
             raise ValueError("checked rules do not match the compiled digest. Rebuild with cargo play --check.")
         if validate_startup:

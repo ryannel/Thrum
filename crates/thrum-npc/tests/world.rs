@@ -1,7 +1,7 @@
 //! A small level of avoiding bodies, in 2D through SIM-2D's index or on flat ground in 3D through
 //! SIM-3D's, each moved by exactly the velocity avoidance gave it.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
 
 use thrum_core::{
     profile::{Number as N, Vector},
@@ -98,7 +98,7 @@ pub(crate) fn arrive(goal: Vector) -> Want {
 /// An edge source that counts how often it is asked.
 pub(crate) struct Counted {
     pub list: EdgeList,
-    pub asked: AtomicU64,
+    asked: Sender<()>,
 }
 
 impl EdgeSource for Counted {
@@ -106,7 +106,7 @@ impl EdgeSource for Counted {
         self.list.kind()
     }
     fn edges_near(&self, point: Vector, reach: N, out: &mut Vec<Edge>) {
-        self.asked.fetch_add(1, Ordering::Relaxed);
+        self.asked.send(()).expect("edge query receiver");
         self.list.edges_near(point, reach, out);
     }
 }
@@ -118,6 +118,7 @@ pub(crate) fn edge(a: Vector, b: Vector) -> Edge {
 pub(crate) struct Level {
     pub walkers: Vec<Walker>,
     pub source: Counted,
+    pub edge_queries: Receiver<()>,
     pub three_d: bool,
     pub group: Group,
 }
@@ -133,12 +134,14 @@ impl Level {
         kind: EdgeKind,
         edges: Vec<Edge>,
     ) -> Self {
+        let (asked, edge_queries) = mpsc::channel();
         Self {
             walkers,
             source: Counted {
                 list: EdgeList::new(kind, edges),
-                asked: AtomicU64::new(0),
+                asked,
             },
+            edge_queries,
             three_d,
             group: Group {
                 radius: n(6),

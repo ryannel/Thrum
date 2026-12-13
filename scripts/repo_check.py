@@ -3,6 +3,7 @@
 Markdown scope: inline local links and ATX headings/explicit HTML anchors, outside
 fenced code. Remote URLs are not fetched. This is not a general Markdown parser.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -929,22 +930,25 @@ def main():
     errors += check_maturity(ledger)
     errors += check_hashes(ROOT, ledger)
     policy = tomllib.loads((ROOT / ".config/architecture.toml").read_text(encoding="utf-8"))
-    rule_packages = {name for name, entry in policy["packages"].items() if entry.get("rule_package")}
-    for name in rule_packages:
-        manifest = ROOT / policy["packages"][name]["manifest"]
-        module = policy["packages"][name].get("rules_module", False)
-        allowed = {engine_package(ROOT)} if module else {"thrum-core", "thrum-sim2d", *rule_packages}
-        errors += [f"{name}: {error}" for error in sim2d_profile.configuration_errors(
-            manifest.parent, tomllib.loads(manifest.read_text()), allowed, module)]
+    profile_packages = sim2d_profile.profile_packages(policy["packages"])
+    allowed = {"thrum-core", *profile_packages}
+    for name, entry in profile_packages.items():
+        errors += [f"{name}: {error}" for error in sim2d_profile.package_configuration_errors(entry, allowed)]
     # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
     channel = tomllib.loads((ROOT / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
     output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=ROOT, encoding="utf-8")
     metadata = json.loads(output)
     errors += check_packages(ROOT, metadata, policy)
     errors += check_published_manifests(ROOT, metadata, policy)
-    for directory in ("tools/thrum-cli", "crates/thrum-derive"):
-        if (ROOT / directory / "support/portable-profile.toml").read_bytes() != sim2d_profile.PROFILE.read_bytes():
-            errors.append(f"{directory}: the packaged portable profile must match the workspace profile")
+    cli_profile = (ROOT / "tools/thrum-cli/support/portable-profile.toml").read_bytes()
+    derive_profile = sim2d_profile.SDK_FINGERPRINT_PROFILE.read_bytes()
+    # GAME-SDK WP46 copies the new profile. Until then accept only the exact predecessor.
+    previous_profile = "480eaa1e97742172c2d7383b88f2d3bf8efd510bc558dbe681de21821f73078f"
+    if cli_profile != derive_profile or (
+        derive_profile != sim2d_profile.PROFILE.read_bytes()
+        and hashlib.sha256(derive_profile).hexdigest() != previous_profile
+    ):
+        errors.append("the packaged portable profiles must match each other and the workspace profile")
     errors += check_shipping_runtime_closures(ROOT, channel)
     errors += check_sdk_headless_closure(ROOT, channel)
     errors += check_unused_direct_dependencies(metadata, policy)

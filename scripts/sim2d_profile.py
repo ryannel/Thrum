@@ -12,7 +12,11 @@ from sdk_release_name import sdk_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / ".config/sim2d-profile/clippy.toml"
-LINTS = ["float_arithmetic", "disallowed_methods", "disallowed_types"]
+SDK_FINGERPRINT_PROFILE = ROOT / "crates/thrum-derive/support/portable-profile.toml"
+SDK_FINGERPRINT_LINTS = ["float_arithmetic", "disallowed_methods", "disallowed_types"]
+PROFILE_LINT_FLAGS = ["-F", "unsafe_code", *[
+    flag for lint in [*SDK_FINGERPRINT_LINTS, "disallowed_macros"] for flag in ["-F", f"clippy::{lint}"]
+]]
 TARGETS = ("native", "wasm32-unknown-unknown", "aarch64-apple-ios-sim")
 PROFILES = ("dev", "release")
 
@@ -21,13 +25,28 @@ def packages(root=ROOT):
     return tomllib.loads((root / ".config/architecture.toml").read_text())["packages"]
 
 
+def profile_packages(registry):
+    return {name: entry for name, entry in registry.items()
+            if entry.get("rule_package") or entry.get("profile_base")}
+
+
+def package_configuration_errors(entry, allowed):
+    manifest = ROOT / entry["manifest"]
+    module = entry.get("rules_module", False)
+    return configuration_errors(
+        manifest.parent, tomllib.loads(manifest.read_text()),
+        {sdk_package_name()} if module else allowed, module,
+        entry["profile_exemptions"] if entry.get("profile_base") else None)
+
+
 SDK_RULE_PARAMETER_LINT = re.compile(
     r'#\s*\[\s*expect\s*\(\s*clippy\s*::\s*needless_pass_by_value\s*,'
     r'\s*reason\s*=\s*"(?:[^"\\]|\\.)*"\s*\)\s*\]'
 )
 
 
-def configuration_errors(directory, manifest, allowed, sdk_module=False):
+def configuration_errors(directory, manifest, allowed, sdk_module=False, exemptions=None):
+    exemptions = exemptions or {}
     errors = []
     config = directory / "clippy.toml"
     if not config.exists() or config.read_bytes() != PROFILE.read_bytes():
@@ -43,11 +62,18 @@ def configuration_errors(directory, manifest, allowed, sdk_module=False):
         # Refuse suppression even through cfg_attr, and compiler/environment macros.
         if re.search(r"#\s*!?\s*\[[^\]]*\b(?:allow|expect)\s*\(", source):
             errors.append(f"suppressed lint: {path.name}")
+        if path.relative_to(directory).as_posix() == exemptions.get("environment_source"):
+            declaration = exemptions["environment_declaration"]
+            if source.splitlines().count(declaration) == 1:
+                # Admit the one registered declaration, leaving every other macro visible.
+                source = re.sub(rf"^{re.escape(declaration)}$", "", source, count=1, flags=re.MULTILINE)
         if re.search(r"\b(?:env|option_env|include)\s*!", source):
             errors.append(f"environment read or outside source: {path.name}")
         if re.search(r"#\s*\[\s*path\s*=", source):
             errors.append(f"outside source: {path.name}")
-    if manifest.get("package", {}).get("build") or (directory / "build.rs").exists():
+    build = manifest.get("package", {}).get("build")
+    default_build = (directory / "build.rs").exists()
+    if (build or default_build) and (build or "build.rs") != exemptions.get("build_script"):
         errors.append("outside dependency: rule packages cannot execute build scripts")
     if manifest.get("lib", {}).get("proc-macro"):
         errors.append("outside dependency: rule packages cannot be proc macros")
@@ -58,7 +84,11 @@ def configuration_errors(directory, manifest, allowed, sdk_module=False):
         for kind in ["dependencies", "dev-dependencies", "build-dependencies"]:
             for alias, spec in scope.get(kind, {}).items():
                 name = spec.get("package", alias) if isinstance(spec, dict) else alias
-                if name not in allowed:
+                exempt_dependency = scope is manifest and name == alias and (
+                    (kind == "build-dependencies" and name == exemptions.get("build_dependency"))
+                    or (kind == "dev-dependencies" and name == exemptions.get("dev_dependency"))
+                )
+                if name not in allowed and not exempt_dependency:
                     errors.append(f"outside dependency: {name}")
                 if isinstance(spec, dict) and spec.get("features"):
                     errors.append(f"outside dependency: {name} feature selection is not in the profile")
@@ -78,23 +108,21 @@ def clippy(manifest, target, profile, build_directory=None):
     result = subprocess.run(["rustup", "run", "stable", "cargo", "clippy", "--offline",
                              "--manifest-path", str(manifest), "--target", triple, "--profile", profile,
                              "--all-targets", "--no-deps", "--",
-                             *[flag for lint in LINTS for flag in ["-F", f"clippy::{lint}"]]],
+                             *PROFILE_LINT_FLAGS],
                             cwd=ROOT, env=environment, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return result.returncode, result.stdout
 
 
 def check():
     registry = packages()
-    rules = {name: entry for name, entry in registry.items() if entry.get("rule_package")}
-    if not rules:
+    if not any(entry.get("rule_package") for entry in registry.values()):
         raise RuntimeError("no registered rule packages")
-    allowed = {"thrum-core", "thrum-sim2d", *rules}
+    checked = profile_packages(registry)
+    allowed = {"thrum-core", *checked}
     results = []
-    for name, entry in rules.items():
+    for name, entry in checked.items():
         manifest = ROOT / entry["manifest"]
-        module = entry.get("rules_module", False)
-        scoped = {sdk_package_name()} if module else allowed
-        errors = configuration_errors(manifest.parent, tomllib.loads(manifest.read_text()), scoped, module)
+        errors = package_configuration_errors(entry, allowed)
         if errors:
             raise RuntimeError(f"{name}: " + "; ".join(errors))
         if entry.get("rules_module"):
@@ -160,9 +188,8 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.action == "sync":
-        for entry in packages().values():
-            if entry.get("rule_package"):
-                (ROOT / entry["manifest"]).with_name("clippy.toml").write_bytes(PROFILE.read_bytes())
+        for entry in profile_packages(packages()).values():
+            (ROOT / entry["manifest"]).with_name("clippy.toml").write_bytes(PROFILE.read_bytes())
         return
     rows = globals()[args.action]()
     record = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),

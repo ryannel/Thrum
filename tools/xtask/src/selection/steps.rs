@@ -91,6 +91,7 @@ pub(crate) const GUARDS: &[Guard] = &[
             ".config/architecture.toml",
             ".config/sim2d-profile/",
             "tools/thrum-cli/support/rules-rustc.rs",
+            "crates/thrum-derive/support/portable-profile.toml",
         ],
         // The SDK package name, and the crates a rule package may depend on.
         packages: &["thrum-engine", "thrum-core", "thrum-sim2d"],

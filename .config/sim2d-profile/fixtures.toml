@@ -185,3 +185,54 @@ source = '''
 pub fn rule() -> usize { std::io::stdin().read_line(&mut String::new()).unwrap_or(0) }
 '''
 diagnostic = "standard input is outside the tick"
+
+[cases.random_state]
+source = '''
+pub fn rule() -> std::hash::RandomState { std::hash::RandomState::new() }
+'''
+diagnostic = "RandomState seeds differ between processes"
+
+[cases.hash_one]
+source = '''
+pub fn rule(hasher: &impl std::hash::BuildHasher) -> u64 { hasher.hash_one(0_u64) }
+'''
+diagnostic = "hash_one may depend on a process-local seed"
+
+[cases.static_atomic]
+source = '''
+pub static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+'''
+diagnostic = "atomic state is outside the rule inputs"
+
+[cases.static_mutex]
+source = '''
+pub static COUNT: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+'''
+diagnostic = "Mutex state is outside the rule inputs"
+
+[cases.static_once_lock]
+source = '''
+pub static COUNT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+'''
+diagnostic = "OnceLock state is outside the rule inputs"
+
+[cases.local_atomic]
+source = '''
+pub fn rule(value: u64) -> u64 {
+    let count = std::sync::atomic::AtomicU64::new(value);
+    count.into_inner()
+}
+'''
+diagnostic = "atomic state is outside the rule inputs"
+
+[cases.thread_local]
+source = '''
+std::thread_local! { pub static COUNT: u64 = const { 0 }; }
+'''
+diagnostic = "thread-local state is outside the rule inputs"
+
+[cases.unsafe_block]
+source = '''
+pub fn rule(value: u64) -> u64 { unsafe { std::ptr::read(&value) } }
+'''
+diagnostic = "usage of an `unsafe` block"

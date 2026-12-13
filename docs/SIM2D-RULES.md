@@ -56,7 +56,7 @@ python3 scripts/sim2d_profile.py check
 python3 scripts/sim2d_profile.py controls
 ```
 
-`sync` copies `.config/sim2d-profile/clippy.toml`, the single source, into rule packages.
+`sync` copies the canonical `.config/sim2d-profile/clippy.toml` into rule packages and `thrum-sim2d`.
 `check` compares its bytes and runs profile Clippy lints on native, browser Wasm and
 ARM64 iPhone simulator builds in both development and release profiles, including tests.
 `controls` verifies that a violation compiled only for one target or profile is still
@@ -68,6 +68,10 @@ configuration and dependencies too.
 | Arithmetic on raw `f32`/`f64` | Bypasses the closed profile API |
 | Raw float methods, including sine, powers, fused operations, bit access and min/max/clamp | Platform precision or observable NaN/signed-zero choices may differ |
 | `HashMap`, `HashSet`, `BinaryHeap` | Iteration order is unspecified |
+| `RandomState` and `BuildHasher::hash_one` | Hash seeds can differ between processes |
+| Atomics, `Mutex`, `RwLock`, `OnceLock`, `LazyLock`, `Once` and `Condvar` | Process-local state can survive across calls |
+| `thread_local!` | Worker-local state can survive across calls |
+| Unsafe code | Can read or write state outside the recorded inputs, including mutable statics |
 | Clocks | Wall time differs between peers |
 | Threads | Scheduling cannot choose authoritative order |
 | Process environment, including `env!` and `option_env!` | Machine-specific inputs are not recorded causes |
@@ -75,6 +79,7 @@ configuration and dependencies too.
 | Suppressed lints or missing/altered profile configuration | Bypasses the checks |
 | `usize`, pointers or raw floats encoded as state | Width or representation is outside canonical encoding |
 
+These refusals also apply in tests, including local uses of atomics and locks.
 Parallel rules use engine chunks and stable resolution. This is a development guard,
 not a sandbox for hostile Rust. Review complete encodings and complete sort keys;
 conformance samples executed behavior and cannot prove every future input.

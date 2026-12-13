@@ -1,8 +1,6 @@
 //! Fixed edges reach avoidance through an edge source: wall edges keep a body's centre its
 //! radius away, and boundary edges keep the centre on its side.
 
-use std::sync::atomic::Ordering;
-
 use thrum_core::profile::{Number as N, Vector, random};
 use thrum_npc::{EdgeKind, SteeringWant, Want};
 use thrum_sim3d::Vector3 as V;
@@ -44,7 +42,7 @@ fn kept(label: &str, make: impl Fn() -> Level, ticks: usize) -> (Run, Level) {
         "{label}: an answer exceeded its speed"
     );
     // The run above asked on one worker; the run with many asked a fresh source.
-    let asked = level.source.asked.load(Ordering::Relaxed);
+    let asked = level.edge_queries.try_iter().count() as u64;
     assert_eq!(
         asked, run.solved,
         "{label}: the source was not asked once for each body"
