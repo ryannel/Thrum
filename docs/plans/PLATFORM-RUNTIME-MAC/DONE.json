@@ -547,7 +547,7 @@
     {
       "id": "WP13",
       "name": "A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "As strict and as quiet as a build sandbox's network rule: ordinary unattended work (a leased window, an off-screen run, a headless browser) never meets it; the one thing it forbids fails at once, before any window, with the remedy in the message; and no flag, variable or argument in the run's own hands turns it off. The owner's own runs and a game built by an outside SDK user behave exactly as before.",
       "items": [
         {
@@ -598,7 +598,20 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_access",
+        "items": [
+          "WP13.4"
+        ],
+        "what": "WP13.4: The lead gives a sitting grant of ten minutes for this item with scripts/panel_sitting.py, with the built-in panel online. Nobody needs to be at the Mac.",
+        "work": {
+          "commit": "2042311a8399d65872f76da2c26b4a190399ee2b",
+          "branch": "build/platform-runtime-mac-wp12-review",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13-handoff.md"
+      }
     },
     {
       "id": "WP14",
