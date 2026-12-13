@@ -81,3 +81,5 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
 - 2026-12-13 Owner via valley handoff, “Leaves must be smoothly lit, and keep moving, from either side.”
   WP9 repairs WP1’s forward lighting exclusion after round one. The reported Metal reduction at e38ae2821 is diagnostic only.
   Existing WP6–8 and CONTENT-LOOP WP20–22 cover wind and tangents. WP10 requests separate cooked vertex colour and waits for that provider.
+- 2026-12-13 Owner via valley handoff. WP11 follows WP9 behind track 12 round one and precedes unstarted features.
+  The near-plane selection gap is independent of backface lighting. Generated CPU controls cover geometry and Sun cost.

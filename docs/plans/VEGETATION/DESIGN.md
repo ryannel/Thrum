@@ -10,6 +10,54 @@ Use opaque geometry for near branches and trunks, with tightly cut, mip-coverage
 
 Sample ENVIRONMENT's committed wind at plant height. For existing families, at each full or reduced mesh vertex sample the paired linear mask at cooked UV0, at the authored base level. Red scales trunk or stem sway and green scales phase-varied branch or tip motion. Both vanish at the root. Use the same stable instance phase for coarse sway of the distant crown about the planted root. Attenuate fine motion with distance. Geometry, impostors and their shadows evaluate the same current sample. WP1 drives the FOREST-ASSETS WP4 close spruce, WP5 shoulder fir and fixture understory with fixture wind. WP2 uses the full WP2 plant family and committed wind. At a fixed overlook, reverse the committed crosswind at a known tick, then change the solar hour with the wind held steady. A branch's mean bend should follow the wind edit and the lit side of near and far crowns should follow the Sun.
 
+## Walking past a plant (WP11)
+
+A player brushing through a shrub sees each branch until the branch itself clips out.
+The valley report and source trace isolate a selection gap. At finite pivot depth
+`clip.w <= 0.05`, projected height becomes infinity, outside even the half-open Full
+band. Non-finite depth gives the same value. Admitting infinity globally would also
+promote Sun-only plants across the entire rear half of the forest.
+
+Use the requested view's existing wind-expanded cell and individual plant bounds for
+a conservative visibility decision. In the finite depth guard region, keep Full alone
+for a plant that can still intersect the clip volume, independent of previous activity.
+The guard is a projection limit, not the camera's near distance. Use actual clip planes
+even for a reflected eye. Culling bypass alone cannot establish that intersection.
+Keep a conservative placement envelope available if a tight box is missing. Reject
+invalid projection inputs from this exception. Outside the guard keep the existing
+pixel thresholds, overlap and submitted history per view. Leave unbanded cell selection
+and ordinary Sun-only selection intact.
+
+Reuse the overlap result on the normal path. Bound extra work to a constant per candidate
+in the guard region, with no vertex scans, new plant lists, transfers for rejected plants
+or GPU waits. Main staging packs visible instances before Sun-only instances. Each restored
+shadow-casting instance costs one instance upload in that view and its indexed triangles
+per accepting shadow pass. Keep boxes aligned and retain cascade rejection and coarse
+impostor substitution. Reflected shadows use the selected secondary count after the batch
+volume test. Do not charge a second copy in the Sun-only tail.
+
+### Fast selection proof
+
+Exercise production CPU staging decisions before upload. Generate one still plant in its
+own cell with two identifiable leaf triangles and a stem reaching 0.30 m forward of the
+pivot. With a 0.05 m near plane, walk from pivot depth 0.07 through 0.05, 0.005, zero
+and −0.06 m, then past the whole bound. At −0.06 m the tips still have 0.24 m depth.
+Place interior points on all three primitives inside the side planes and verify them
+by independent clip coordinates at each pre-exit pose. Compare staged plant identity,
+transform and mesh ranges against those known primitives in both Full with lower tiers
+available and the identical unbanded batch. Repeat the negative pose on first entry.
+Use a reflected slot whose eye crosses independently. Check NaN and infinite depth,
+and the finite Full threshold with and without retained Reduced.
+
+For the caster guard compare a mixed cell with and without the crossing plant. Include
+several wholly rear boxes, a side-plane miss at guard depth and a positive-depth
+off-screen caster inside the light volume. Check normal and bypass selection. For a
+restored N-triangle mesh expect N extra triangles in a reaching fine Sun layer, zero
+in a missed layer and zero extra geometry where the coarse impostor takes over.
+Expect N extra in an accepting reflected shadow pass when selected there and zero
+in a rejected pass. Count actual staged ranges and index counts. Record before/after
+instance bytes and triangle deltas for these poses with the guard results.
+
 ## Two-sided foliage at walking height (WP9)
 
 A turn past a leaf or under a branch must keep the moving surface smoothly lit on either side.

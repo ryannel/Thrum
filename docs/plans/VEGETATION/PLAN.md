@@ -20,6 +20,14 @@ Take the [lighting repair](DESIGN.md#two-sided-foliage-at-walking-height-wp9) fi
 track 12 round one, ahead of unstarted features. It has no bank input or SDK prerequisite.
 Reproduce on the generated card before changing the forward path.
 
+## WP11 Branches stay in view as the eye passes the plant
+
+Take the [near-plane repair](DESIGN.md#walking-past-a-plant-wp11) alongside WP9 in priority,
+immediately after it behind track 12 round one and before WP5 or other unstarted features.
+Keep selection separate from lighting. Show the banded failure and unbanded control before
+the repair. Use only generated geometry and camera poses. Keep private valley inputs out of
+qualification, fixtures and source control.
+
 ## WP5 A forest view that has not changed costs no work for each plant
 
 The code review's AS1-1. [Staging plants each frame](DESIGN.md#staging-plants-each-frame-wp5) Add the counts and
