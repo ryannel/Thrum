@@ -26,7 +26,9 @@ Fixed views, with THRUM_WILDLIFE_FROM: `herd-ridge` at 700 (the herd in the stan
 at 1500 (strung across the valley past the log), `herd-walking-height` at 1700 (coming through the posts
 towards the eye), `herd-bank` at 3700 (standing along the bank), and `flock-floor` and `flock-ridge` at 600. The
 realtime take is `herd-walk-start` from 0, `herd-walk-mid` from 1200 and `herd-walk-finish` from 2400, and
-`flock-circle` from 600.
+`flock-circle` from 600. NPC WP4's turns at the drinking spots and perches add `bank-across`, `bank-above` and
+`perches`, fixed, and `bank-across-turns`, `bank-above-turns` and `perches-turns`, realtime, for any tick once
+the herd stands on the bank.
 """
 
 import argparse
@@ -126,6 +128,14 @@ def main():
             "flock-circle": ((40.0, g(40.0, 17.0) + 3.0, 17.0), (18.0, g(18.0, 6.0) + 20.0, 6.0),
                              WILDLIFE_PART, WILDLIFE_PART // 2),
         }
+        # NPC WP4's turns at the bank's drinking spots and the stand's perches, once the herd stands
+        # on the bank: from across the river, from above and of the perches, fixed and realtime.
+        across = ((-30.0, g(-30.0, -3.0) + 2.5, -3.0), (-10.0, g(-10.0, -3.0) + 0.5, -3.0))
+        above = ((-3.0, g(-3.0, -3.0) + 20.0, -3.0), (-11.0, g(-11.0, -3.0), -3.0))
+        perches = ((3.0, g(3.0, 7.0) + 3.0, 7.0), (10.0, g(10.0, 7.0) + 3.0, 7.0))
+        for name, (eye, target) in (("bank-across", across), ("bank-above", above), ("perches", perches)):
+            views[name] = (eye, target, 60, 20)
+            views[f"{name}-turns"] = (eye, target, WILDLIFE_PART, WILDLIFE_PART // 2)
     binding = args.output / "binding"
     binding.mkdir(parents=True, exist_ok=True)
     for packet in ("ground.bin", "surface.bin", "river.bin"):

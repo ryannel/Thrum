@@ -39,6 +39,9 @@ const NEAR_PLACE: f32 = 2.0;
 /// Least distance across the ground between a place and a drinking spot: room for a member to
 /// walk up to the spot and stand at it between the places either side.
 const SPOT_CLEARANCE: f32 = 3.0;
+/// How far back from the waterline a drinking spot stands: a body's radius, so the head reaches
+/// over the water.
+const SPOT_BACK: f32 = 0.5;
 /// Half the width of the lane kept clear of places inland from each drinking spot, so a member
 /// walks to the water past no one standing.
 const LANE: f32 = 1.5;
@@ -140,6 +143,9 @@ pub struct Errand {
     pub at: Vector3,
     /// The way it faces there, across the ground.
     pub facing: Vector3,
+    /// Where its route ends, on the mesh, if the spot lies off it: it steps
+    /// straight between the two.
+    pub approach: Option<Vector3>,
 }
 
 /// A member's own pace and weights, drawn once.
@@ -180,6 +186,11 @@ pub struct Animal {
     pub on_bank: bool,
     /// Where it is sent instead of its place, if anywhere.
     pub errand: Option<Errand>,
+    /// The approach it steps back up to from a spot off the mesh, before it
+    /// walks its route back to its place.
+    pub backing: Option<Vector3>,
+    /// Whether it has reached its errand's approach and steps down to the spot.
+    pub down: bool,
     tuning: Tuning,
 }
 
@@ -188,6 +199,18 @@ impl Animal {
     #[must_use]
     pub fn target(&self) -> Option<Vector3> {
         self.errand.map(|e| e.at).or(self.place)
+    }
+
+    /// Where it steps straight to, off the mesh and outside avoidance, if
+    /// anywhere: back up to the approach it came down from, or, its route
+    /// over, down from the approach to its spot.
+    #[must_use]
+    pub fn stepping(&self) -> Option<Vector3> {
+        if self.standing {
+            return None;
+        }
+        self.backing
+            .or_else(|| self.errand.filter(|_| self.down).map(|e| e.at))
     }
 }
 
@@ -413,6 +436,60 @@ fn walk(level: &FixedLevel, foot: Vector3, motion: Vector3) -> Vector3 {
     end - Vector3::new(Number::ZERO, lift, Number::ZERO)
 }
 
+/// A member's arrivals: at the approach it steps down, back on the mesh it takes its route on,
+/// and still at its place or spot it stands.
+fn arrive_or_stand(mesh: &mut NavMesh, animal: &mut Animal, speed: Number) {
+    let arrived = matches!(animal.next, Some(Next::Arrived | Next::NoWay { .. }));
+    if !animal.down && arrived && animal.errand.is_some_and(|e| e.approach.is_some()) {
+        // At the approach: the route is over, and it steps down to the spot.
+        animal.down = true;
+        mesh.clear_route(animal.id);
+        return;
+    }
+    if let Some(approach) = animal.backing
+        && across(animal.foot, approach) <= num(ARRIVAL)
+    {
+        // Back on the mesh: its route to its next spot, or back to its place.
+        animal.backing = None;
+        let goal = animal
+            .errand
+            .map(|e| e.approach.unwrap_or(e.at))
+            .or(animal.place);
+        if let Some(goal) = goal {
+            mesh.set_route(animal.id, request(goal));
+        }
+        return;
+    }
+    let there = animal
+        .errand
+        .is_none_or(|e| e.approach.is_none() || across(animal.foot, e.at) <= num(0.3));
+    if (arrived || animal.down)
+        && there
+        && animal.backing.is_none()
+        && animal.target().is_some()
+        && speed < num(STANDING_SPEED)
+    {
+        animal.standing = true;
+        animal.velocity = Vector3::ZERO;
+        mesh.clear_route(animal.id);
+    }
+}
+
+/// One tick of a step down the bank to a spot or back up it. The bank below the mesh is too
+/// steep to walk, so the step is a set move rather than SIM-3D's: straight towards `to` by at
+/// most `reach`, never past it, on the ground beneath.
+fn step(level: &FixedLevel, foot: Vector3, to: Vector3, reach: Number) -> Vector3 {
+    let gap = flat(to - foot);
+    let length = gap.length();
+    let at = if length <= reach || length == Number::ZERO {
+        Vector3::new(to.x, foot.y, to.z)
+    } else {
+        foot + gap * (reach / length)
+    };
+    let y = super::ground(level, at.x, at.z).unwrap_or(foot.y);
+    Vector3::new(at.x, y, at.z)
+}
+
 /// Share of the way a body turns towards its heading each tick: the body
 /// follows its velocity's direction over about a sixth of a second, so the
 /// tick-to-tick sway avoidance leaves in a velocity never shows as a shake.
@@ -427,6 +504,57 @@ fn turn_towards(facing: Vector3, heading: Vector3) -> Vector3 {
         mixed = facing + side * num(FACING_FOLLOW * 2.0);
     }
     mixed / mixed.length()
+}
+
+/// A drinking spot `u` along the bank from the goal: its approach, the first
+/// point inland on the mesh and joined to the goal, and its place, half a
+/// metre back from the waterline straight down the bank from the approach,
+/// with no rise between them and no more than six metres apart. The water's
+/// level is that of the first deep river piece, `(min, max)` with a metre
+/// over the level, straight down the bank.
+fn drinking_spot(
+    mesh: &NavMesh,
+    fixed: &FixedLevel,
+    goal: Vector3,
+    river: &[(Vector3, Vector3)],
+    (along, inland): (Vector3, Vector3),
+    u: Number,
+) -> Option<Errand> {
+    let approach = (0..40).find_map(|step| {
+        let flat_at = goal + along * u + inland * (n(step) / n(4));
+        let y = super::ground(fixed, flat_at.x, flat_at.z)?;
+        let candidate = Vector3::new(flat_at.x, y, flat_at.z);
+        let point = mesh.nearest_point(candidate)?;
+        (across(point.at, candidate) <= Number::ONE / n(100) && mesh.reachable(candidate, goal))
+            .then_some(Vector3::new(point.at.x, y, point.at.z))
+    })?;
+    let water = (1..=40).find_map(|step| {
+        let p = approach - inland * (n(step) / n(4));
+        river
+            .iter()
+            .find(|(min, max)| p.x >= min.x && p.x <= max.x && p.z >= min.z && p.z <= max.z)
+            .map(|(_, max)| max.y - Number::ONE)
+    })?;
+    let mut last = approach.y;
+    for step in 1..=24 {
+        let flat_at = approach - inland * (n(step) / n(4));
+        let y = super::ground(fixed, flat_at.x, flat_at.z)?;
+        if y > last + n(1) / n(20) {
+            // A boulder or a rise between the approach and the water.
+            return None;
+        }
+        last = y;
+        if y <= water {
+            let back = flat_at + inland * num(SPOT_BACK);
+            let y = super::ground(fixed, back.x, back.z)?;
+            return Some(Errand {
+                at: Vector3::new(back.x, y, back.z),
+                facing: -inland,
+                approach: Some(approach),
+            });
+        }
+    }
+    None
 }
 
 /// Frees the place at `held`, if one is.
@@ -453,10 +581,10 @@ fn held_up(
     // never makes a drinking spot its place.
     let beside = drinking
         .iter()
-        .any(|d| across(d.at, animal.foot) < num(SPOT_CLEARANCE));
+        .any(|d| across(d.approach.unwrap_or(d.at), animal.foot) < num(SPOT_CLEARANCE));
     if let Some(to) = animal
         .errand
-        .map(|e| e.at)
+        .map(|e| e.approach.unwrap_or(e.at))
         .or(animal.place.filter(|_| beside))
     {
         mesh.set_route(animal.id, request(to));
@@ -654,33 +782,41 @@ impl Herd {
                 held: 0,
                 on_bank: false,
                 errand: None,
+                backing: None,
+                down: false,
                 tuning,
             });
         }
         // Places on the bank: on the mesh, apart, between the water's edge and inland.
         let inland = Vector3::new(num(plan.inland[0]), Number::ZERO, num(plan.inland[1]));
         let along = Vector3::new(-inland.z, Number::ZERO, inland.x);
-        // Drinking spots at the water's edge, facing the water: the first
-        // point inland of each that is on the mesh and joined to the goal.
+        // Drinking spots at the water's edge, facing the water, each with its
+        // approach: the bank down to the water is steeper than the walker's
+        // mesh, so a member walks its route to the approach on the mesh and
+        // steps down from it to the spot.
+        let river: Vec<(Vector3, Vector3)> = valley
+            .closed_to_walkers()
+            .iter()
+            .filter(|b| b.max.y - b.min.y > n(2))
+            .map(|b| (b.min, b.max))
+            .collect();
         let drinking: Vec<Errand> = plan
             .drinking
             .iter()
             .map(|&u| {
-                let at = (0..40)
-                    .find_map(|step| {
-                        let flat_at = goal + along * num(u) + inland * (n(step) / n(4));
-                        let y = super::ground(fixed, flat_at.x, flat_at.z)?;
-                        let candidate = Vector3::new(flat_at.x, y, flat_at.z);
-                        let point = mesh.nearest_point(candidate)?;
-                        (across(point.at, candidate) <= Number::ONE / n(100)
-                            && mesh.reachable(candidate, goal))
-                        .then_some(Vector3::new(point.at.x, y, point.at.z))
+                [0, 2, -2, 4, -4, 6, -6]
+                    .into_iter()
+                    .find_map(|shift| {
+                        drinking_spot(
+                            &mesh,
+                            fixed,
+                            goal,
+                            &river,
+                            (along, inland),
+                            num(u) + n(shift),
+                        )
                     })
-                    .expect("a drinking spot on the mesh near the water's edge");
-                Errand {
-                    at,
-                    facing: -inland,
-                }
+                    .expect("a drinking spot with a clear way down to the water")
             })
             .collect();
         let mut places: Vec<Place> = Vec::new();
@@ -699,8 +835,9 @@ impl Herd {
                 .any(|p| across(p.at, candidate) < num(PLACE_SPACING))
                 || drinking.iter().any(|d| {
                     // Clear of the spot, and of a lane inland from it.
-                    across(d.at, candidate) < num(SPOT_CLEARANCE)
-                        || (candidate - d.at).dot(along).abs() < num(LANE)
+                    let at = d.approach.unwrap_or(d.at);
+                    across(at, candidate) < num(SPOT_CLEARANCE)
+                        || (candidate - at).dot(along).abs() < num(LANE)
                 })
             {
                 continue;
@@ -863,7 +1000,7 @@ impl Herd {
                 position: plane(animal.foot),
                 velocity: plane(animal.velocity),
                 radius,
-                avoids: !animal.standing,
+                avoids: !animal.standing && animal.stepping().is_none(),
                 priority: 0,
                 order: u32::try_from(order).expect("a small herd"),
                 remaining,
@@ -920,12 +1057,19 @@ impl Herd {
                 continue;
             }
             let answer = self.avoidance.answer(i).velocity;
-            let velocity = Vector3::new(answer.x, Number::ZERO, answer.y);
             let wanted = self.requests[i].wanted;
+            let stepping = animal.stepping();
+            let velocity = if stepping.is_some() {
+                Vector3::new(wanted.x, Number::ZERO, wanted.y)
+            } else {
+                Vector3::new(answer.x, Number::ZERO, answer.y)
+            };
             animal.wanted = Vector3::new(wanted.x, Number::ZERO, wanted.y);
             animal.intent = velocity;
             let start = animal.foot;
-            let end = if velocity.length() > Number::ZERO {
+            let end = if let Some(to) = stepping {
+                step(fixed, start, to, velocity.length() * dt())
+            } else if velocity.length() > Number::ZERO {
                 walk(fixed, start, velocity * dt())
             } else {
                 start
@@ -954,12 +1098,7 @@ impl Herd {
                     continue;
                 }
             }
-            let arrived = matches!(animal.next, Some(Next::Arrived | Next::NoWay { .. }));
-            if arrived && animal.target().is_some() && speed < num(STANDING_SPEED) {
-                animal.standing = true;
-                animal.velocity = Vector3::ZERO;
-                self.mesh.clear_route(animal.id);
-            }
+            arrive_or_stand(&mut self.mesh, animal, speed);
         }
         self.counts = counts;
     }
@@ -1080,6 +1219,12 @@ impl Herd {
         }
         let tuning = me.tuning;
         let speed = tuning.speed;
+        if let Some(to) = me.stepping() {
+            // A careful step down the bank or back up it.
+            let target = Vector3::new(to.x, me.foot.y, to.z);
+            let wanted = flat(arrive(me.foot, target, speed / n(2), Number::ONE, dt()));
+            return flat(limits(tuning).apply(me.velocity, wanted));
+        }
         let list = self.pass.list(i);
         let places = list.iter().map(|e| self.animals[e.slot as usize].foot);
         let velocities = list.iter().map(|e| self.animals[e.slot as usize].velocity);
@@ -1128,23 +1273,49 @@ impl Herd {
 
     /// Send a member standing on the bank to a spot instead of its place: it walks there on
     /// its route and stands at it, facing the spot's way.
+    ///
+    /// One sent while off the mesh first backs up to the approach it came down from.
     pub fn send(&mut self, i: usize, errand: Errand) {
         let animal = &mut self.animals[i];
+        if animal.errand.is_some_and(|e| e.at == errand.at) {
+            return;
+        }
+        let off = animal.backing.or_else(|| {
+            animal
+                .errand
+                .filter(|_| animal.down)
+                .and_then(|e| e.approach)
+        });
         animal.errand = Some(errand);
         animal.standing = false;
         animal.held = 0;
-        self.mesh.set_route(animal.id, request(errand.at));
+        animal.down = false;
+        animal.backing = off;
+        if off.is_some() {
+            self.mesh.clear_route(animal.id);
+        } else {
+            self.mesh
+                .set_route(animal.id, request(errand.approach.unwrap_or(errand.at)));
+        }
     }
 
     /// Send a member back from its spot to its place on the bank.
     pub fn send_back(&mut self, i: usize) {
         let animal = &mut self.animals[i];
-        if animal.errand.take().is_none() {
+        let Some(errand) = animal.errand.take() else {
             return;
-        }
+        };
         animal.standing = false;
         animal.held = 0;
-        if let Some(place) = animal.place {
+        // Off the mesh: first back up to the approach it came down from.
+        let off = animal
+            .backing
+            .or_else(|| errand.approach.filter(|_| animal.down));
+        animal.down = false;
+        animal.backing = off;
+        if off.is_some() {
+            self.mesh.clear_route(animal.id);
+        } else if let Some(place) = animal.place {
             self.mesh.set_route(animal.id, request(place));
         }
     }
@@ -1221,9 +1392,14 @@ impl StateEncode for Herd {
             animal.standing.encode(digest);
             animal.held.encode(digest);
             animal.on_bank.encode(digest);
+            animal.down.encode(digest);
             animal
                 .errand
                 .map_or([Number::ZERO; 3], |e| [e.at.x, e.at.y, e.at.z])
+                .encode(digest);
+            animal
+                .backing
+                .map_or([Number::ZERO; 3], |b| [b.x, b.y, b.z])
                 .encode(digest);
             animal
                 .place

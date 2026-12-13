@@ -22,8 +22,8 @@ const WATER: SpotTag = SpotTag::bit(0);
 const PERCH_TAG: SpotTag = SpotTag::bit(1);
 /// The place a deer waits for a drinking spot, a little way back from it.
 const QUEUE: SpotTag = SpotTag::bit(2);
-/// How far back from the water a deer waits for its turn.
-const QUEUE_BACK: f32 = 3.5;
+/// How far back from a drinking spot's approach a deer waits for its turn.
+const QUEUE_BACK: f32 = 2.5;
 /// The first post owner: drinking spots are pieces 0 to 2.
 const FIRST_PERCH: u32 = 3;
 
@@ -152,11 +152,12 @@ impl Turns {
         let mut queues = Vec::new();
         for (k, spot) in (0..).zip(&drinking) {
             // Its waiting place, back up the lane kept clear inland of it.
-            let back = spot.at - spot.facing * num(QUEUE_BACK);
+            let back = spot.approach.unwrap_or(spot.at) - spot.facing * num(QUEUE_BACK);
             let queue = herd.mesh().nearest_point(back).map_or(back, |p| p.at);
             queues.push(Errand {
                 at: queue,
                 facing: spot.facing,
+                approach: None,
             });
             spots
                 .place(
@@ -185,6 +186,7 @@ impl Turns {
                         Number::ZERO,
                     ),
                 facing: Vector3::new(-Number::ONE, Number::ZERO, Number::ZERO),
+                approach: None,
             })
             .collect();
         column.sort_by(|a, b| {
@@ -428,13 +430,15 @@ impl Turns {
                 herd.send_back(i);
             }
             let held: Vec<SpotRef> = self.spots.held_by(me).collect();
-            let foot = herd.animals()[i].foot;
+            let animal = &herd.animals()[i];
             for &spot in held.iter().filter(|&&spot| Some(spot) != wanted) {
-                // Given back once it has stepped off, so the next never walks into it.
-                if self
-                    .spots
-                    .pose(spot)
-                    .is_none_or(|(place, _)| across(place, foot) > num(STEPPED_OFF))
+                // Given back once it has stepped off and climbed back up the bank, so the next
+                // never walks into it.
+                if animal.backing.is_none()
+                    && self
+                        .spots
+                        .pose(spot)
+                        .is_none_or(|(place, _)| across(place, animal.foot) > num(STEPPED_OFF))
                 {
                     self.spots.release(spot, me);
                     freed |= self.spots.tags(spot).is_some_and(|t| t.carries(WATER));
@@ -487,7 +491,17 @@ impl Turns {
             let k = me.0 as usize;
             if self.spots.claim(spot, me).is_ok() {
                 let (at, facing) = self.spots.pose(spot).expect("a placed spot");
-                let errand = Errand { at, facing };
+                // A drinking spot comes with its approach on the mesh.
+                let errand = match spot.owner {
+                    Owner::Piece(k) if spot.index == 0 && (k as usize) < self.drinking.len() => {
+                        self.drinking[k as usize]
+                    }
+                    _ => Errand {
+                        at,
+                        facing,
+                        approach: None,
+                    },
+                };
                 if k < deer {
                     self.counts.granted += 1;
                     herd.send(k, errand);
