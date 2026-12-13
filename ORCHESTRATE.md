@@ -403,5 +403,5 @@ judges the record and reruns what it retains.
 |-----------------|----------------------|------------------------|------------------------|
 | Planner         | gpt-6.3-astra medium | -                      | -                      |
 | Builder         | gpt-6.3-astra medium | claude-opus-5-5 medium | -                      |
-| Reviewer        | gpt-6.3-astra medium | claude-opus-5-5 medium | claude-opus-5-5 medium |
+| Reviewer        | gpt-6.3-astra medium | claude-opus-5-5 medium | -                      |
 | Design reviewer | gpt-6.3-astra medium | claude-opus-5-5 medium | claude-opus-5-5 medium |
