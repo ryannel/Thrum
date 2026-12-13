@@ -961,7 +961,57 @@
     },
     "WP12": {
       "definitions": "8732f9a3cff4e743237fd96f5a9c9c037ed4e4685c50df8994ec1db9a7ad9be2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "b92e11423aa11b9f1c73bd8962c91a98ffa59287",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md",
+          "items": {
+            "WP12.1": "fail",
+            "WP12.2": "pass",
+            "WP12.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "lease-gate-lost-on-host-change",
+              "item": "WP12.3",
+              "repeat": false
+            },
+            {
+              "name": "failed-gate-write-still-grants",
+              "item": "WP12.3",
+              "repeat": false
+            },
+            {
+              "name": "host-setup-failure-retried",
+              "item": "WP12.1",
+              "repeat": false
+            },
+            {
+              "name": "stale-lock-pid-blocks-new-host",
+              "item": "WP12.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails because a later host can spend a creation at a ColorSync reading of 1.5 after a lease stated 1.39, and a running host can grant a lease after failing to save its tighter gate. A startup failure also triggered three host starts for one lease, and a stale process ID prevented a later lease from starting a host. The recurring refusal and timeout behavior passed.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 49734,
+            "cached": 644352,
+            "output": 4296,
+            "turns": 1
+          },
+          "at": "2026-12-13T12:53:36Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
