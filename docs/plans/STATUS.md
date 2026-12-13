@@ -506,7 +506,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47): Not Started · [plan](CLOUDS/PLAN.md)
-- SIM-2D's design: Design Changes Requested · [design](SIM-2D/DESIGN.md) · [plan](SIM-2D/PLAN.md)
+- The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call (SIM-2D WP4): Not Started · [plan](SIM-2D/PLAN.md)
 - REPO-RULES's design: Design Ready for Review · [design](REPO-RULES/DESIGN.md) · [plan](REPO-RULES/PLAN.md)
 - TEST-SUPPORT's design: Design Ready for Review · [design](TEST-SUPPORT/DESIGN.md) · [plan](TEST-SUPPORT/PLAN.md)
 - A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky (RAY-TRACING WP8): Not Started · [plan](RAY-TRACING/PLAN.md)
@@ -622,7 +622,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP47 of 47 · Not Started |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 15 · Parked |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
-| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Design Changes Requested |
+| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | WP4 of 4 · Not Started |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
