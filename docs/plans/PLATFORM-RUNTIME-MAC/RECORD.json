@@ -1019,14 +1019,30 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "87bdc5806a96d32f9d77422e8af254d0f3c096f2",
-        "checked": "87bdc5806a96d32f9d77422e8af254d0f3c096f2",
-        "at": "2026-12-13T12:50:00Z",
+        "commit": "194396181e5d729d6638ad7ef9bf445495ccdf07",
+        "checked": "194396181e5d729d6638ad7ef9bf445495ccdf07",
+        "at": "2026-12-13T14:35:07Z",
         "host": "codex",
         "model": "gpt-6.2-sol",
         "effort": "medium",
-        "observed": {},
-        "cli": "codex-cli 0.177.4"
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 163715,
+          "cached": 13537280,
+          "output": 34044,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 163715,
+          "cached": 13537280,
+          "output": 34044,
+          "turns": 6
+        }
       }
     },
     "WP13": {
