@@ -658,15 +658,10 @@
   `first_failure` fixture tests, the three `inventory_merges` cases, and a real merge check on a misformatted commit
   that failed on rustfmt 10.5 s after the guards with three steps stopped and none left running. Not shown: the
   saving across real merges. [Record](../../../.orchestrate/evidence/GATE-TIME/WP36/record.md).
-- 2026-12-13 WP37 built (Claude Opus 5.5). `./dev gpu-tests`, the feature lines of `./dev long-tests` and
-  `./dev check-all` run a case stopped by its time limit once more, alone, after the others, under the same limit,
-  sampling WP35's measure (runnable threads outside the retry against the processor count) throughout the retry.
-  A pass passes the run; stopped again on a busy Mac the command exits 75 naming the case and value; on a quiet Mac,
-  or with any assertion or runner error, it exits 1. `long-tests` now exits 75 without a device, as `gpu-tests`
-  does. `gpu-tests --case '<binary-id> <case>'` replays exact device cases. Verified: the 26 `load_verdict` fixture
-  tests; three loaded replays (42 spinning processes on 14 processors) exited 75, 0, 0 and a quiet control 0 with every case first time, the 75 naming
-  `water_governor_steps_down…` at 76.8 runnable threads. The reader-knob case was renamed by CLOUDS WP46; the replay
-  ran `heaped_knobs_reach_the_submitted_recording`. No kept `workspace-tests` record of 5–12 Dec shows a script
-  suite failing on its own wait (only tails survive); `sim2d_profile.py check` exit 120 (7 runs) is listed for
-  `SIM-2D`. Not shown: how often real main-branch runs now end unjudged.
+- 2026-12-13 WP37 built (Claude Opus 5.5). `gpu-tests`, `long-tests`' feature lines and `check-all` retry a
+  stopped case alone under the same limit while measuring the load: busy and stopped again exits 75, quiet or any
+  assertion exits 1. `gpu-tests --case` replays exact cases; `long-tests` exits 75 without a device. Verified: 26
+  `load_verdict` fixture tests; loaded replays exited 75, 0, 0 and the quiet control 0, first time. The reader-knob
+  case was renamed by CLOUDS WP46; its replacement ran. No kept record of 5–12 Dec shows a suite failing on its
+  own wait; `sim2d_profile.py` exit 120 is listed for `SIM-2D`. Not shown: how often main now ends unjudged.
   [Record](../../../.orchestrate/evidence/GATE-TIME/WP37/record.md).
