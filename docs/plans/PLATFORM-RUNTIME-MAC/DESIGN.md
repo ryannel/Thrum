@@ -630,11 +630,16 @@ its panel checks. What changes:
 | An attended window (`THRUM_BACKGROUND=0`, or the built-in panel required) inside a live sitting | As today. |
 | An attended window with no live sitting | Refused before any window opens, naming the lease for a run that needs a real window, the off-screen routes for one that does not, and the sitting for panel work. |
 
-The decision reads the asker's own environment, which a role run inherits; it does not read other processes, so
-that an engine crate carries no process inspection. A child whose role was cleared on purpose passes the
-decision and is left to the watch. A live sitting is one whose record is open, whose limit has not passed and
-whose sitting process is running and is an ancestor of the asker. The sitting passes its children a reference to its record; a reference copied from
-a sitting that has ended, or made up, is refused. Outside a role run nothing changes: the owner's `thrum run`,
+The decision reads the asker's own environment, which a role run inherits, and the sitting's record. It reads no
+other process's environment, arguments or parentage, so that an engine crate carries no process inspection. A
+child whose role was cleared on purpose passes the decision and is left to the watch. The sitting process holds
+a lock on its record from its admission to its end, one the system releases if that process dies, and gives its
+command, through the environment, a reference that no other run is given and that the record can recognise. A
+live sitting is one whose record is open, whose limit has not passed and whose lock is still held, and an asker
+is inside it when it presents that sitting's reference. So a run that was not started by the sitting has no
+reference to present, and a reference to a sitting that has ended, or whose process died without closing its
+record, or a made-up one, is refused. A bundle started through LaunchServices inherits nothing, which is why
+the reference is a value that can be passed to it and not the asker's place in the process tree. Outside a role run nothing changes: the owner's `thrum run`,
 a playtest and a game built by an outside SDK user open an ordinary window as they do now, and no SDK behaviour
 depends on a sitting.
 
@@ -662,6 +667,16 @@ their own, most by wrapping a command in `caffeinate -d`, some through `awake_di
   fails when a tracked script takes a display-sleep or user-activity assertion (through `caffeinate`, `pmset` or
   the IOKit power API) anywhere but the helper, the sitting and the short wake inside them, and when the record
   lists a place that is gone.
+- How each outcome is proved. A place that is leased, needs no hold or takes the display hold has its own
+  command run once after the change, and keeps every assertion. An attended place (today the panel arms of
+  `scripts/apple_presentation.py`, `scripts/apple_output_scale_proof.py`, `scripts/apple_paired_proof.py`,
+  `scripts/showcase_cost_capture.py` and `scripts/game_sdk_proof.py`, among others) can run only in a sitting
+  after WP13, and several are long qualifications, so WP14 does not run them and asks for no grant. Its change
+  there is only the removal of the place's own wake and hold, which a reviewer reads; the record names the call
+  to `attended` or `physical_panel` by which the place reaches the panel, and the CPU test fails if the call is
+  missing. That a sitting's own wake and hold serve a window on the panel is WP13's to prove (its faked case for
+  the hold and its one granted run). Each attended command's first run after WP14 is its owning module's next
+  sitting.
 - The same record lists each tracked script that can open a window off the shared display in a role run (today
   `scripts/game_ui_status.py` falls back to the built-in panel when it has no lease), and each either leases or
   is attended and needs a sitting.
@@ -696,7 +711,8 @@ holds, only when all four are true:
 
 1. WP13's live replay of the incident passes: from a role run, the bench's own sequence opens no window on the
    built-in panel, and the ordinary routes beside it still work.
-2. WP14's sweep reran every command it changed, and none lost an assertion.
+2. WP14's sweep reran every leased or unheld command it changed, and none lost an assertion; each attended
+   place lost only its own wake and hold.
 3. The checkout audit names no checkout that predates WP14, so no builder's tracked script is ended for a hold
    it was written with.
 4. The watch has run in report mode through at least one night of ordinary building, and the lead has read
@@ -708,7 +724,8 @@ holds, only when all four are true:
 route for the measurement that caused the incident, every cost comparison waits for a grant. WP16 measures once,
 in one sitting, the same two builds of the proving ground (one with a known extra cost) three ways: on the
 built-in panel, in a leased run area, and off-screen. The record under `tests/fixtures/platform-runtime-mac/`
-gives each route's GPU and CPU frame cost for each build. An unattended route is **trusted for comparison** when
+gives each route's GPU and CPU frame cost for each build, with its spread within the run, so a reader can tell
+a route that agrees from one that agreed by chance. An unattended route is **trusted for comparison** when
 it orders the two builds as the panel does and its difference between them is within a quarter of the panel's.
 `docs/CAPTURE.md` then names the trusted route, or says there is none and that a cost comparison takes a
 sitting. Absolute cost on the panel, cadence and smoothness stay sitting work either way. What other modules'
@@ -716,8 +733,8 @@ items and tools do with the result is for their planners.
 
 **What this does not reach.** A process started through LaunchServices with no variables passed (`open` on an
 app bundle, a double click) has no role and no family, so neither the decision nor the watch can tell an
-agent's from the owner's. A role run that forges a sitting record by hand, or clears the role in a process whose
-whole family then exits, is not stopped; it is a deliberate act where the old flag was an offered option, and
+agent's from the owner's. A role run that forges a sitting record by hand, copies a live sitting's reference out of another run's
+environment, or clears the role in a process whose whole family then exits, is not stopped; it is a deliberate act where the old flag was an offered option, and
 the sitting log and the watch's record make the first of these visible. With no watch running, between a boot
 and its first lease, sitting or status command, nothing observes. The lease's own hold still lights the panel
 for up to its limit; WP9 measured that a window cannot present without it.

@@ -42,6 +42,9 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 - Assumption: the panel watch ends a builder's hold or window only after the lead has turned that on; until
   then it reports. The owner asked that the guard not trip ordinary work.
 - Assumption: the watch stops the one process that owns the hold or the window, and nothing else of that run.
+- Assumption: WP14 does not rerun the attended commands whose hold it removes (the panel arms of the Apple
+  presentation, output scale, paired and SDK proofs and the showcase cost capture). It would take a sitting
+  for each; a reviewer reads each change instead, and the command's first run is its module's next sitting.
 
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
@@ -106,6 +109,10 @@ how each wakes and holds the display, and note in the log, for that module's pla
 would need new words. The games repository's scripts are in scope: the record lists them and the audit reads
 them. Add the display hold only if the sweep finds a place that needs it; the faked cases of WP14.1 stand
 either way.
+
+Run each leased, no-hold and display-hold place's command once after changing it. Do not run an attended
+place's command, open a sitting or ask for a grant: change only its wake and hold, and record the call by which
+it reaches the panel. WP14 never ends `BLOCKED needs_access`.
 
 ## WP15 A hold or a window that gets past the rules is found within half a minute, and ended once the lead turns that on
 
