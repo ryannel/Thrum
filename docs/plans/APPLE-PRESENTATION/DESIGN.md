@@ -28,7 +28,9 @@ after the owner answered the question
 [the WP17 planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) put, and again that
 day after [that revision's design review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md), and a third time that day after the review that followed, for the hold across a full-screen change. It answers the three independent reviews of revision 1
 (`86ec3b6b`) and the re-reviews of revision 2 (`c507ad3d`) recorded in [the log](LOG.md). Interface and path names below are
-proposals. The [local patch plan](#local-metal-pipeline-cache-patches-u2-and-u3) follows the owner’s U2.2 answer on 27 November.
+proposals. The [local patch plan](#local-metal-pipeline-cache-patches-u2-and-u3) follows the owner’s U2.2 answer on 27 November. Revised 13 December 2026 for
+[three fixes from the code review of 12 December](#fixes-from-the-code-review-of-12-december-2026-wp27-to-wp29),
+which change no mechanism WP1 to WP26 proved on a healthy device and no picture.
 
 **The owner's request.** The V1 exit in [the build plan](../VISION.md#goal-and-exit-rule) asks for "MetalFX,
 EDR and a quality governor" and gate G4 for "No pipeline compilation during play." The 10 November planning task
@@ -1876,3 +1878,127 @@ work packages, not the boundary ruling.
 Use the smallest scene and minimum accepted samples that carry the incident meter, exposure scale and
 displayed luma through from twilight into night. Put the response arithmetic on the CPU where possible.
 Keep a Metal submission witness for the actual metering and output handoff.
+
+## Fixes from the code review of 12 December 2026 (WP27 to WP29)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december),
+findings U1-1, U1-2 (reported again as GAP6-3) and GAP1-1. The lead's task, word for word: "Plan work packages
+that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding
+only where it shares the fix or the root cause with a must-fix." The findings were read against main at
+`a24cb27b9`: none of the files they name has changed since the review's revision `038917660`, and all three
+stand as written. Each finding's evidence is in `tmp/code-review-2026-12-12/result.json` in the main checkout,
+under its ID.
+
+The three have three causes, so they are three work packages. None changes a pixel, an exact baseline, a
+public signature or the [native provider interface](../ARCHITECTURE.md#interfaces), and none needs another
+module's work. WP27 changes files of `APPLE-TILE`'s native segment, which is Done; the module list gives this
+module the fix.
+
+### A native segment on a device that has just been lost (WP27, finding U1-1)
+
+**What goes wrong.** The Mac host checks the device before it advances the world, and again after the frame is
+encoded, where a lost device abandons the frame (`check_encoded_device` in `thrum-app/src/app/render_actor.rs`).
+A loss is found in between, while completions are polled. Encoding is meant to pass through that window
+harmlessly, and on the portable path it does: wgpu hands out an invalid encoder and every recording on it is a
+no-op. The native segment is the exception. `apple_tile/metal.rs` `record` asks the encoder for its raw Metal
+command buffer and unwraps the answer twice, and wgpu answers `None` both for an invalid encoder and for one
+whose raw buffer could not be opened. The frame panics on the render worker before the check that would have
+abandoned it, and the worker has no way back.
+
+**The mechanism.** A refused raw command buffer is an outcome of recording, and the segment handles it:
+
+- the provider records nothing for that frame, and no receipt is kept;
+- the candidate is failed, so the provider's history is invalid whichever way the frame ends. A frame that
+  recorded nothing native can never complete as a valid native frame, be counted as one in the native witness
+  report, or leave history a later frame accepts;
+- encoding returns normally with the encoders the frame needs to finish, so the host's own check after encoding
+  decides what happens next, as it does on the portable path.
+
+No host gains a check. The Mac actor abandons the frame at the check it has. A host with no check after
+encoding, such as the offscreen host, may submit, and wgpu drops an invalid buffer; the failed candidate is
+what keeps that from reading as a presented native frame.
+The segment does not draw the twin in place of the refused recording: the twin's targets belong to the same
+device.
+
+`NativeProvider` and what a provider sees on a healthy device are unchanged. The refusal is not told apart
+from "the backend is not Metal": the registry admits the native segment only on Metal, and a device that stops
+answering as Metal is handled the same way.
+
+**Range.** Both refusals wgpu can give (an invalid encoder, and a raw buffer that would not open); the render
+worker's own recording and the recording that runs beside the helper thread; the first native frame of a
+generation and a later one with accepted history.
+
+### The render worker drains its autorelease pool every request (WP28, findings U1-2 and GAP6-3)
+
+**What goes wrong.** `thrum_render::frame::FrameWorker` runs every frame of the Mac game and of the iPhone
+shell on one resident thread. Objective-C calls made there each frame (the MetalFX encode, which creates
+Apple's own command encoders outside wgpu's pools; the Mac game controller poll inside the world's advance) may
+return autoreleased objects. A thread with no pool of its own frees them only when it exits, so they collect
+for the length of the session.
+
+**The mechanism.** On Apple targets the worker runs each request's work inside its own autorelease pool,
+which is drained before the worker publishes the reply and waits for the next request. It lives in
+`FrameWorker`, not in its users, so the Mac render actor, the iPhone render owner and any later user get it
+with no change to `FrameWorker::start` or to their code, and nothing they call needs to know. The wait for a
+request is outside the pool. A reply is a Rust value and carries no autoreleased reference out.
+
+This is done without measuring the growth first. Whether a given Apple call autoreleases depends on the OS
+release, the pool costs a push and a pop a frame, and wgpu's Metal backend wraps the same kinds of call for
+the same reason.
+
+**What needs nothing.** A thread that lives for one frame or one launch frees its objects when it exits: the
+segment's helper thread and the pipeline preparation workers. The offscreen host steps on its caller's thread
+and the caller owns that thread's pool. The medium finding U1-5 (what makes the game controller handle safe to
+send between threads) names the same poll but has another cause, the handle's `Send` claim, and is not part of
+this.
+
+### A pipeline the archive cannot serve is still compiled (WP29, finding GAP1-1)
+
+**What goes wrong.** In the pinned backend's archive patch (`vendor/wgpu-hal-30.0.1/src/metal/archive.rs`,
+`create_pipeline`), a creation under any policy attaches the archive with Metal's option that turns a miss into
+an error. Metal gives no error code for a miss, so the patch reads the error's English text, and only a
+recognised miss is compiled again without the archive. Any other text is returned as a failed pipeline, though
+Metal would have compiled the same pipeline had no archive been attached. A changed wording in a later macOS
+would turn every pipeline missing from a valid archive into a failed pipeline at launch. Thrum's own second
+attempt after a cooked stage fails (`capabilities/metallib.rs`) goes through the same archive and fails the
+same way, and a pipeline with no cooked stage is not checked at all.
+
+**The mechanism.** What Metal's message says decides nothing a launch depends on. Outside the strict witness,
+the two attempts decide:
+
+| Policy | The attempt with the archive fails, for any reason | Then |
+|---|---|---|
+| Fallback (an ordinary launch) | Create the pipeline again with no archive attached and with Metal's ordinary options | The second attempt's result is the pipeline's result |
+| Repair (a launch that may mend the archive) | The same, and when the second attempt succeeds the pipeline is added to the archive being written, as a recognised miss is today | The second attempt's result is the pipeline's result; the next launch finds the pipeline in the archive |
+| Strict (the witness) | Nothing more is tried | The failure is the result, as today |
+
+- When the second attempt succeeds, the archive could not serve a pipeline Metal can build. That is a miss,
+  whatever the message said, and it is reported and repaired as one.
+- When the second attempt fails too, the pipeline itself is at fault. That is the only case reported as an
+  error, the error returned is the second attempt's, and a launch that sees it does not save its archive, as
+  today.
+- The message's text may still name the outcome in the strict witness's report, where the pipeline fails
+  whichever name it gets.
+
+So under Fallback and Repair, attaching an archive can never fail a pipeline that Metal would have compiled
+without one, and that holds for Thrum's second attempt after a failed cooked stage and for a pipeline with no
+cooked stage, because both reach Metal through this one function. Whether Thrum's second attempt also leaves
+the archive out is the builder's choice.
+
+The change is made to the archive patch, `vendor/wgpu-hal-patches/0002-metal-pipeline-archive.patch`, and the
+vendored copy stays exactly the release with the patches applied, which the pin check verifies. The wgpu-core
+pin and the stage-record patch are not touched. [U2](#local-metal-pipeline-cache-patches-u2-and-u3) reviews the
+patch as this leaves it, so WP29 comes before U2.
+
+The vendored backend's unit tests cannot run from this workspace (Cargo refuses to test a crate outside the
+workspace that has test-only dependencies), so the proof is at Thrum's level, in `thrum-render`'s
+`pipeline_archive` tests, with a reviewer's reading of the patch for the one thing no test on one macOS release
+can show: that no branch under Fallback or Repair turns on the message.
+
+**Range.** Render and compute pipelines; a pipeline left out of an otherwise valid archive under each of the
+three policies; a creation with no policy in force, which attaches the archive as advice and is unchanged.
+
+**Not brought in.** GAP1-2 (a pipeline cache that will not open reads as a lost device for a caller outside a
+policy), GAP1-3 (no merge check compares the vendored crates with their patches), GAP1-5 (the cooked-stage
+key's toolchain identity is written by hand), GAP1-4 and GAP1-6 are in the same files and have other causes.
+They wait for the medium round, and U2's review reads the whole patch in any case.

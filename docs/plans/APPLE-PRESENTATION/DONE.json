@@ -1603,6 +1603,85 @@
       "diagnoses": 1
     },
     {
+      "id": "WP27",
+      "name": "A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on",
+      "status": "not_started",
+      "quality_bar": "A shipped Mac game's handling of a lost graphics device: the frame in flight is dropped and the game goes on to recover, with MetalFX on exactly as with it off. Nothing is judged by eye, and no picture or exact baseline changes on a healthy device.",
+      "items": [
+        {
+          "id": "WP27.1",
+          "statement": "On Metal, with a native provider active and the device destroyed after the world has advanced and before the scene is encoded, encoding the frame returns without a panic and the frame is abandoned as a lost-device frame. The provider recorded nothing for it. The native witness report counts no submitted or completed native frame for it, and the provider's history is invalid afterwards. The same host on a healthy device still records, submits and completes a native frame.",
+          "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(native_recording_refused)\"",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP27.2",
+          "statement": "In the Mac render actor with the MetalFX provider active, a device lost between the check before the world advances and the check after encoding ends as an abandoned frame and a device-lost error to the shell, as it does with the portable reconstructor. This holds for both refusals wgpu gives (an invalid encoder, and a raw command buffer that could not be opened) and for both recording arrangements (on the render worker alone, and beside the helper thread).",
+          "ask": "Read `record` in `apple_tile/metal.rs`, `NativeFrame::encode` in `apple_tile/segment.rs` and the Mac actor's frame path up to `check_encoded_device`. For each of the two refusals and each of the two recording arrangements: does encoding return with no unwrap of a raw Metal handle, with the candidate failed? Can a frame whose native recording was refused be counted as submitted or completed native work, or leave history the next frame accepts, in the Mac actor or in a host that submits without a check after encoding? Is what a provider sees on a healthy device unchanged?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP28",
+      "name": "A long Mac or iPhone session no longer collects Objective-C objects on the render thread",
+      "status": "not_started",
+      "quality_bar": "The render thread of a shipped Metal game: whatever one frame's work autoreleases is gone before the next frame's work starts, as wgpu's own Metal backend arranges around its command buffers. Nothing is judged by eye.",
+      "items": [
+        {
+          "id": "WP28.1",
+          "statement": "On macOS, an Objective-C object autoreleased inside one request's work on a `FrameWorker` thread has been deallocated before the worker starts the next request's work, for each of 100 consecutive requests. The pool is inside `FrameWorker`: `FrameWorker::start` keeps its signature, the Mac render actor and the iPhone render owner are not edited, and the same code is compiled for iOS and left out on other targets.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(frame_worker_drains)\"",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP29",
+      "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
+      "status": "not_started",
+      "quality_bar": "A warm start as a shipped Metal game with binary archives has it: an archive can make a launch faster and can never make a pipeline fail that Metal would have compiled without it, on any macOS release or system language. The strict witness stays as strict as WP12 proved it.",
+      "items": [
+        {
+          "id": "WP29.1",
+          "statement": "The vendored wgpu-hal and wgpu-core are exactly release 30.0.1 with their patch files applied. With a render pipeline and a compute pipeline left out of an otherwise valid archive: under the fallback policy each is created valid and reported as a miss; under repair each is created valid, and a fresh process that loads the saved cache data then hits both under the strict policy; under the strict policy, before repair, each fails. WP12's public cache round trip still passes.",
+          "check": "python3 scripts/apple_presentation.py wgpu-pin --crate wgpu-hal --crate wgpu-core && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --test pipeline_archive --no-tests=fail -E \"test(archive_miss)\" && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --test pipeline_archive --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP29.2",
+          "statement": "Under the fallback and repair policies, nothing the archive patch's pipeline creation decides depends on the text of Metal's error. Whether the pipeline is created again without the archive, whether it is added to the archive under repair, and which result is returned follow only from whether each attempt succeeded. An error is reported only when the attempt without the archive also fails, and the error returned is that attempt's.",
+          "ask": "Read `create_pipeline` in `vendor/wgpu-hal-30.0.1/src/metal/archive.rs` and the archive patch file. Under Fallback and Repair, is every failure of the attempt with the archive followed by an attempt with no archive attached and without the fail-on-miss option? Is any reading of the error's description confined to naming the outcome under Strict? When the second attempt fails, is its error returned, the outcome Error, and the launch's archive left unsaved? When it succeeds under Repair, is the pipeline added once and are the archive's existing entries kept? Do Thrum's second attempt after a failed cooked stage and a pipeline with no cooked stage both reach Metal only through this function?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP29.3",
+          "statement": "WP12's three archive fault cases still pass on the changed backend: a stale file, a file with one changed byte and an intact file that holds only part of the manifest each end in a game that reaches readiness, repairs its archive once before readiness, plays the route with no pipeline compiled during play, and is counted under its own cause.",
+          "check": "python3 scripts/apple_presentation.py archive-faults --target mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP17",
       "name": "The valley holds the display's full 120 Hz at full screen on the built-in display",
       "status": "not_started",

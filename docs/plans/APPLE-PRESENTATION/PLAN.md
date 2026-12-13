@@ -123,6 +123,24 @@ the pale post at 0.80. Use the retained failing shader as the negative control. 
 WP18 the reviewed resolve and the WP25 dusk and cost evidence for the shader it will activate.
 [Crossing design](DESIGN.md#opaque-beam-crossing-a-post-wp26)
 
+## WP27 A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on
+
+Finding U1-1 of the 12 December code review. The lost-device case in `runtime/tests/device/native.rs` destroys
+the device after encoding; this one destroys it before.
+[Design](DESIGN.md#a-native-segment-on-a-device-that-has-just-been-lost-wp27-finding-u1-1)
+
+## WP28 A long Mac or iPhone session no longer collects Objective-C objects on the render thread
+
+Findings U1-2 and GAP6-3. Do not measure the growth first.
+[Design](DESIGN.md#the-render-worker-drains-its-autorelease-pool-every-request-wp28-findings-u1-2-and-gap6-3)
+
+## WP29 A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says
+
+Finding GAP1-1. Change the archive patch file and the vendored copy together, so the pin check passes. Cargo will
+not run the vendored backend's own unit tests from this workspace, so the cases go in `thrum-render`'s
+`pipeline_archive` tests. U2 reviews the patch as this leaves it.
+[Design](DESIGN.md#a-pipeline-the-archive-cannot-serve-is-still-compiled-wp29-finding-gap1-1)
+
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 After V1-FRAME-COST WP10 delivers its [qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10),

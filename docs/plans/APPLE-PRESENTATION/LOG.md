@@ -1050,3 +1050,11 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   | `chrome-day-scene-linear` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` | `2e58866f75b0ccfa84c417132ead1ea4e60aec235d5f4d0c32c80acd40347c63` | Refreshed (WP18) |
   | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `94763d9d84ab826a891741b92d56f9e64adbf163d3286ae4b9f3510d720b67bb` | Refreshed (WP18) |
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | Unchanged (unaffected) |
+- 2026-12-13 Lead, for round two of the 12 December code review: "Plan work packages that fix this module's
+  must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares
+  the fix or the root cause with a must-fix." Read against main at `a24cb27b9`: U1-1, U1-2 (also GAP6-3) and
+  GAP1-1 all stand, in files unchanged since the review's `038917660`. Planned as WP27, WP28 and WP29, one for
+  each cause, ahead of WP17, U2 and U3; WP29 precedes U2 because U2 reviews the patch it changes. No medium
+  finding shares a fix or a cause with them: U1-5, GAP1-2, GAP1-3 and GAP1-5 wait for the medium round. None of
+  the three is judged not worth fixing.
+  [Design](DESIGN.md#fixes-from-the-code-review-of-12-december-2026-wp27-to-wp29)
