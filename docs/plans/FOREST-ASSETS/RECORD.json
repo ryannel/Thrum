@@ -728,11 +728,15 @@
     {
       "task": "FOREST-ASSETS WP7 is Blocked, needs_context: WP7.1 and WP7.2 judge the 12 m ground-kit patch alone at the whole-look bar, and eleven fresh readers failed question 1 (duff knitting with cover at 2-10 m) while citing things outside the kit: no foliage shadows on the ground, no context trees, a plain surround. Read .orchestrate/evidence/FOREST-ASSETS/WP7-handoff.md in that worktree and the unmerged branch build/forest-assets-ff03e040 at 0bf625184481. Lead decision: narrow WP7.1 and WP7.2 to what the kit owns (questions 2-5), and move the whole-look judgement of ground cover, question 1 included, to where the full scene exists (TERRAIN WP3 or SHOWCASE, whichever first has foliage shadows and conifer context trees), so the whole look is still judged first there and is not dropped. Keep the bar; only move where it is judged. Keep the finished WP7 work.",
       "at": "2026-12-11T19:27:27Z"
+    },
+    {
+      "task": "Owner, 13 Dec 2026: \"Yes, please prioritise what it needs as well. We're going to start building the valley show case but I'm going to work directly with another agent to do that.\" The forest valley showcase moves out of Thrum, to a separate repository (/Users/ryannel/Workspace/valley-showcase) that the owner runs with another agent, which will consume Thrum's SDK. Park this module's unfinished showcase and forest-asset work packages (SHOWCASE WP15 to WP17; FOREST-ASSETS WP7 and WP8, and WP6 stays parked) with a note naming that repository, so no Thrum builder starts them. Keep the V1 qualification, its tests, the records and historic captures exactly as they are. Engine modules (terrain, vegetation, rivers, waters, clouds, atmosphere, SDK) are not part of this change.",
+      "at": "2026-12-13T14:38:08Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-11T19:27:27Z"
+    "host": "codex",
+    "at": "2026-12-13T14:38:08Z"
   },
   "design_history": [
     {
