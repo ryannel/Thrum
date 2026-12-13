@@ -1048,7 +1048,7 @@ impl StateDecode for Held {
             generations.push((<[i32; 2]>::decode(reader)?, u32::decode(reader)?));
         }
         let count = decode_count(reader, size_of::<Crossing>())?;
-        let mut crossings = Vec::with_capacity(count);
+        let mut crossings: Vec<Crossing> = Vec::with_capacity(count);
         for _ in 0..count {
             let crossing = Crossing {
                 gate: u16::decode(reader)?,
@@ -1057,7 +1057,14 @@ impl StateDecode for Held {
                 index: u32::decode(reader)?,
                 entry: u32::decode(reader)?,
             };
-            if crossing.index as usize >= corners.len() {
+            // Each crossing enters a new corridor polygon. Several can lie
+            // on one stretch, whose end is always after the start corner.
+            if !(1..corners.len()).contains(&(crossing.index as usize))
+                || !(1..corridor.len()).contains(&(crossing.entry as usize))
+                || crossings
+                    .last()
+                    .is_some_and(|prev| crossing.entry <= prev.entry || crossing.index < prev.index)
+            {
                 return Err(StateDecodeError::Invalid);
             }
             crossings.push(crossing);
@@ -1121,11 +1128,28 @@ impl StateDecode for Route {
         let progress = u32::decode(reader)?;
         let passed = u32::decode(reader)?;
         let next = Next::decode(reader)?;
-        if let Some(held) = &held
-            && (progress == 0
-                || progress as usize >= held.corners.len()
-                || passed as usize > held.crossings.len())
-        {
+        if let Some(held) = &held {
+            if !(1..held.corners.len()).contains(&(progress as usize))
+                || passed as usize > held.crossings.len()
+            {
+                return Err(StateDecodeError::Invalid);
+            }
+            let (behind, ahead) = held.crossings.split_at(passed as usize);
+            if behind.last().is_some_and(|c| c.index > progress) {
+                return Err(StateDecodeError::Invalid);
+            }
+            // A newly served path retains the previous step for one tick,
+            // but always resets progress and passed. Otherwise a Gate step
+            // must still have its stop ahead on the current stretch.
+            if (progress > 1 || passed > 0)
+                && let Next::Gate { gate, stop } = next
+                && !ahead
+                    .iter()
+                    .any(|c| c.index == progress && c.gate == gate && c.stop == stop)
+            {
+                return Err(StateDecodeError::Invalid);
+            }
+        } else if passed != 0 || progress > 1 {
             return Err(StateDecodeError::Invalid);
         }
         Ok(Self {

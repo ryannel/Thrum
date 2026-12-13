@@ -364,3 +364,72 @@ fn no_bytes_given_to_the_decoder_make_the_route_pass_panic() {
     assert_eq!(refused + ran, bytes.len() * 4);
     assert!(ran > 0 && refused > 0);
 }
+
+#[test]
+fn restored_crossings_must_name_a_segment_and_a_corridor_transition() {
+    let mut scene = Scene::new();
+    for id in [CORNER, ARRIVED, NO_WAY, SEARCHING] {
+        assert!(scene.mesh.clear_route(id));
+    }
+    let (west, east) = across(n(6));
+    let path = scene
+        .mesh
+        .path_filtered(west, east, 10_000, &NavFilter::new().opens_gates(n(5)))
+        .unwrap();
+    assert_eq!(path.crossings.len(), 1);
+    let crossing = &path.crossings[0];
+    assert!(crossing.in_corners);
+    let gate = Some(Next::Gate {
+        gate: DOOR,
+        stop: crossing.stop,
+    });
+    assert_eq!(scene.mesh.next_step(GATE), gate);
+
+    let bytes = encoded(scene.mesh.state());
+    // After the crossing come mesh_changed, progress, passed, Next::Gate and the cursor.
+    let mut step = StateBytes::new(BUDGET);
+    step.record(|d| gate.unwrap().encode(d));
+    let passed = bytes.len() - (4 + step.into_bytes().unwrap().len() + 1 + 16);
+    let entry = passed - 4 - 1 - 4;
+    let index = entry - 4;
+    let word = |offset| u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
+    assert_eq!(word(index) as usize, crossing.corner - 1);
+    assert_eq!(word(entry) as usize, crossing.entry);
+    assert_eq!(word(passed), 0);
+    for (offset, bound) in [
+        (index, path.corners.len() - 1),
+        (entry, path.corridor.len()),
+        (passed, 1),
+    ] {
+        let bound = u32::try_from(bound).unwrap();
+        for bad in [0, bound, bound + 1, u32::MAX] {
+            if bad == word(offset) {
+                continue;
+            }
+            let mut damaged = bytes.clone();
+            damaged[offset..offset + 4].copy_from_slice(&bad.to_le_bytes());
+            assert!(
+                matches!(decode(&damaged), Err(StateDecodeError::Invalid)),
+                "offset {offset}, value {bad}"
+            );
+        }
+    }
+
+    let restored = decode(&bytes).unwrap();
+    assert_eq!(encoded(&restored), bytes);
+    scene.mesh.restore(&restored);
+    scene
+        .mesh
+        .ready(nav(&scene.level, &scene.gates), &NoStore, |jobs, build| {
+            jobs.iter_mut().for_each(build)
+        });
+    for _ in 0..3 {
+        scene.tick();
+        assert_eq!(scene.mesh.next_step(GATE), gate);
+    }
+    scene.mesh.set_gate_open(DOOR, true);
+    scene.tick();
+    assert!(
+        matches!(scene.mesh.next_step(GATE), Some(Next::Corner { at, last: true }) if at.x == east.x && at.z == east.z)
+    );
+}
